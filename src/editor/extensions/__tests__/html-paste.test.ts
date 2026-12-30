@@ -1,14 +1,6 @@
 /**
- * Tests for the async HTML-paste insertion path.
- *
- * `convertAndInsert` runs AFTER the handler synchronously claims the paste, via
- * a dynamic `import()` + DOM walk. By the time it resolves the single-block
- * roving editor view may have been destroyed (blur / navigation / Android
- * suspend), and the focused block may have changed. These tests lock down two
- * guards:
- *   (a) a destroyed view is never dispatched against (no throw, no dispatch);
- *   (b) multi-block content threads the paste-time `targetBlockId` so the
- *       receiver can reject a paste whose focus has since moved.
+ * Tests for the HTML paste: `convertAndInsert` puts one line in at the caret and
+ * sends more than one through `PASTE_BLOCKS`.
  * They also pin which plain-text pastes `handlePaste` routes to the block path,
  * spliced into the block at the selection, the
  * Ctrl/Cmd+Shift+V plain paste, and the one-line paste read as inline
@@ -26,7 +18,6 @@ import Link from '@tiptap/extension-link'
 import { BulletList, ListItem } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import Text from '@tiptap/extension-text'
-import type { EditorView } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -45,71 +36,19 @@ vi.mock('@/stores/block-command-bus', () => ({
   dispatchBlockCommand: (...args: unknown[]) => dispatchBlockCommand(...args),
 }))
 
-// The currently-focused block id is read at runtime from the global block store
-// (`useBlockStore.getState().focusedBlockId`) — the same source convertAndInsert
-// samples SYNCHRONOUSLY at paste time. Drive it per test to model a roving-editor
-// focus handoff DURING the async convert turn.
-let mockFocusedBlockId: string | null = null
-
-vi.mock('@/stores/blocks', () => ({
-  useBlockStore: {
-    getState: () => ({ focusedBlockId: mockFocusedBlockId }),
-  },
-}))
-
-// Lazy-loaded inside convertAndInsert; control their output per test.
-const htmlBodyToOutline = vi.fn()
+// Its output is set per test.
+const htmlToOutline = vi.fn()
 
 vi.mock('@/editor/inline-turndown', () => ({
-  createInlineTurndown: () => ({ inline: (el: Element) => el.textContent ?? '' }),
-}))
-
-vi.mock('@/editor/html-to-blocks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/editor/html-to-blocks')>()),
-  htmlBodyToOutline: (...args: unknown[]) => htmlBodyToOutline(...args),
+  htmlToOutline: (body: ParentNode) => htmlToOutline(body),
 }))
 
 afterEach(() => {
   vi.clearAllMocks()
-  mockFocusedBlockId = null
 })
 
-interface FakeView {
-  isDestroyed: boolean
-  dispatch: ReturnType<typeof vi.fn>
-  state: { tr: { insertText: () => unknown }; schema: unknown; selection: unknown }
-}
-
-/** Minimal EditorView stand-in: only the members convertAndInsert touches. */
-function makeView(isDestroyed: boolean): FakeView {
-  const tr = { insertText: () => tr }
-  return {
-    isDestroyed,
-    dispatch: vi.fn(),
-    state: { tr, schema: {}, selection: {} },
-  }
-}
-
-/**
- * A view that is LIVE at first inspection but becomes destroyed after the
- * `flipAfter`-th read of `isDestroyed`. Models the race: the view is
- * alive when `convertAndInsert` claims the paste (the synchronous guard at the
- * top passes), then the roving editor is torn down (blur / navigation / Android
- * suspend) WHILE the dynamic `import()` is in flight. The post-await re-check
- * (`if (view.isDestroyed) return`) and the per-insert guards must then catch it.
- */
-function makeViewDestroyedAfter(flipAfter: number): FakeView {
-  const tr = { insertText: () => tr }
-  let reads = 0
-  return {
-    get isDestroyed() {
-      reads += 1
-      return reads > flipAfter
-    },
-    dispatch: vi.fn(),
-    state: { tr, schema: {}, selection: {} },
-  } as unknown as FakeView
-}
+/** The body of clipboard `html`, as `handlePaste` reads it. */
+const bodyOf = (html: string): ParentNode => new DOMParser().parseFromString(html, 'text/html').body
 
 async function loadModule() {
   return import('@/editor/extensions/html-paste')
@@ -155,123 +94,7 @@ const EMPTY_PARAGRAPH = { type: 'doc', content: [{ type: 'paragraph' }] }
 const HELLO_WORLD = paragraphDoc('Hello world')
 const HELLO_BIG_WORLD = paragraphDoc('Hello big world')
 
-describe('convertAndInsert — destroyed-view guard (#2033)', () => {
-  it('no-ops without throwing when the view is already destroyed', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(true)
-
-    await expect(
-      convertAndInsert(view as unknown as EditorView, '<p>hi</p>', 'hi', 'BLOCK_A'),
-    ).resolves.toBeUndefined()
-
-    expect(view.dispatch).not.toHaveBeenCalled()
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
-    // Conversion is short-circuited before the dynamic import even resolves.
-    expect(htmlBodyToOutline).not.toHaveBeenCalled()
-  })
-
-  it('does not dispatch the plain-text fallback against a destroyed view', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(true)
-
-    // Even with content that would normally fall back to plain text, a destroyed
-    // view must never be dispatched against.
-    await expect(
-      convertAndInsert(view as unknown as EditorView, '<p>hi</p>', 'plain', 'BLOCK_A'),
-    ).resolves.toBeUndefined()
-
-    expect(view.dispatch).not.toHaveBeenCalled()
-  })
-
-  it('does not dispatch when the view is destroyed AFTER the conversion import resolves', async () => {
-    const { convertAndInsert } = await loadModule()
-    // Live at the synchronous top-of-function guard, destroyed by the time the
-    // dynamic `import()` resolves (the post-await `if (view.isDestroyed) return`
-    // at html-paste.ts ~line 127). flipAfter=1 → read #1 (top guard) sees a live
-    // view and proceeds; read #2 (post-await) sees it destroyed and bails.
-    const view = makeViewDestroyedAfter(1)
-
-    // The conversion WOULD route a multi-block paste through the bus if it ran.
-    htmlBodyToOutline.mockReturnValue([
-      { content: 'one', depth: 0 },
-      { content: 'two', depth: 0 },
-    ])
-
-    await expect(
-      convertAndInsert(
-        view as unknown as EditorView,
-        '<p>one</p><p>two</p>',
-        'one\ntwo',
-        'BLOCK_A',
-      ),
-    ).resolves.toBeUndefined()
-
-    // Post-await guard fired: the body was never walked, no block event routed,
-    // and nothing dispatched into the now-destroyed view. If that guard were
-    // removed, htmlBodyToOutline would run and dispatchBlockCommand would fire.
-    expect(htmlBodyToOutline).not.toHaveBeenCalled()
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
-    expect(view.dispatch).not.toHaveBeenCalled()
-  })
-})
-
-describe('convertAndInsert — single-inline focus-handoff guard (#2454)', () => {
-  it('does NOT inline-insert when focus moved to a different block during the async turn', async () => {
-    const { convertAndInsert } = await loadModule()
-    // Live view throughout: the roving view is handed to another block WITHOUT
-    // being destroyed, so isDestroyed never catches this — only the focus check.
-    const view = makeView(false)
-
-    // Single top-level, non-structural block → the inline-insert path.
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    // Focus has since moved from the paste-time target to a different block.
-    mockFocusedBlockId = 'BLOCK_B'
-
-    await expect(
-      convertAndInsert(view as unknown as EditorView, '<p>hello</p>', 'hello', 'BLOCK_A'),
-    ).resolves.toBeUndefined()
-
-    // The inline insert was aborted: nothing dispatched into the (wrong) block,
-    // and the block-paste bus was not used (this was the inline path).
-    expect(view.dispatch).not.toHaveBeenCalled()
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
-  })
-
-  it('inline-inserts when focus is unchanged (happy path)', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(false)
-
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    // Focus is still on the paste-time target block.
-    mockFocusedBlockId = 'BLOCK_A'
-
-    await convertAndInsert(view as unknown as EditorView, '<p>hello</p>', 'hello', 'BLOCK_A')
-
-    // The inline insert ran: exactly one dispatch into the view, no block event.
-    expect(view.dispatch).toHaveBeenCalledTimes(1)
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
-  })
-
-  it('inline-inserts when targetBlockId is null regardless of current focus', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(false)
-
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    // A null capture keeps the prior behaviour (mirrors the multi-block guard):
-    // even if some block is now focused, the null target does not abort.
-    mockFocusedBlockId = 'BLOCK_B'
-
-    await convertAndInsert(view as unknown as EditorView, '<p>hello</p>', 'hello', null)
-
-    expect(view.dispatch).toHaveBeenCalledTimes(1)
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
-  })
-})
-
-describe('convertAndInsert — captured paste target (#2033)', () => {
+describe('convertAndInsert — blocks', () => {
   let editor: Editor | null = null
 
   afterEach(() => {
@@ -279,7 +102,7 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
     editor = null
   })
 
-  it('sends the converted blocks, with the captured targetBlockId and the splice, as a PASTE_BLOCKS payload', async () => {
+  it('sends the converted blocks, with the splice, as a PASTE_BLOCKS payload', async () => {
     const { convertAndInsert } = await loadModule()
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(7)
@@ -289,13 +112,12 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
       { content: '```js\nconst a = 1\n```', depth: 0 },
       { content: 'two', depth: 1, listMarker: '- ' },
     ]
-    htmlBodyToOutline.mockReturnValue(blocks)
+    htmlToOutline.mockReturnValue(blocks)
 
-    await convertAndInsert(editor.view, '<p>one</p><p>two</p>', 'one\ntwo', 'BLOCK_A')
+    convertAndInsert(editor.view, bodyOf('<p>one</p><p>two</p>'), 'one\ntwo')
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text: '```js\nconst a = 1\n```\n\n  - two\n' },
-      targetBlockId: 'BLOCK_A',
       splice: { before: 'Hello ', after: 'world' },
       asText: expect.any(String),
     })
@@ -306,33 +128,12 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
   it('sends a single list item as its block, not inline text', async () => {
     const { convertAndInsert } = await loadModule()
     editor = await buildEditor(EMPTY_PARAGRAPH)
-    htmlBodyToOutline.mockReturnValue([{ content: 'item', depth: 0, listMarker: '- ' }])
+    htmlToOutline.mockReturnValue([{ content: 'item', depth: 0, listMarker: '- ' }])
 
-    await convertAndInsert(editor.view, '<ul><li>item</li></ul>', 'item', null)
+    convertAndInsert(editor.view, bodyOf('<ul><li>item</li></ul>'), 'item')
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text: '- item\n' },
-      targetBlockId: null,
-      splice: { before: '', after: '' },
-      asText: expect.any(String),
-    })
-  })
-
-  it('forwards a null targetBlockId (no focused block) unchanged', async () => {
-    const { convertAndInsert } = await loadModule()
-    editor = await buildEditor(EMPTY_PARAGRAPH)
-
-    const blocks = [
-      { content: 'one', depth: 0 },
-      { content: 'two', depth: 0 },
-    ]
-    htmlBodyToOutline.mockReturnValue(blocks)
-
-    await convertAndInsert(editor.view, '<p>one</p><p>two</p>', 'one\ntwo', null)
-
-    expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
-      input: { kind: 'text', text: 'one\n\ntwo\n' },
-      targetBlockId: null,
       splice: { before: '', after: '' },
       asText: expect.any(String),
     })
@@ -344,12 +145,12 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
     const { convertAndInsert } = await loadModule()
     editor = await buildEditor(HELLO_BIG_WORLD)
     editor.commands.setTextSelection({ from: 7, to: 11 })
-    htmlBodyToOutline.mockReturnValue([
+    htmlToOutline.mockReturnValue([
       { content: 'one', depth: 0 },
       { content: 'two', depth: 0 },
     ])
 
-    await convertAndInsert(editor.view, '<p>one</p><p>two</p>', 'one\ntwo', 'BLOCK_A')
+    convertAndInsert(editor.view, bodyOf('<p>one</p><p>two</p>'), 'one\ntwo')
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith(
       'PASTE_BLOCKS',
@@ -357,50 +158,6 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
         splice: { before: 'Hello ', after: 'world', remaining: 'Hello world' },
       }),
     )
-  })
-})
-
-// `handlePaste` now parses the clipboard HTML once (via
-// `parseUsableHtmlBody`) and threads the result into `convertAndInsert`
-// instead of letting it re-parse the same string a second time.
-describe('convertAndInsert — precomputed body plumbing (#3277)', () => {
-  it('walks the SAME body object handlePaste already parsed, not a fresh re-parse', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(false)
-
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    // A marker object standing in for the body `handlePaste` parsed — if the
-    // conversion silently re-parsed `html` instead of using this, the object
-    // identity check below would fail (a fresh `DOMParser` result is a
-    // DIFFERENT object even for identical HTML).
-    const precomputedBody = { marker: 'precomputed-body' } as unknown as ParentNode
-
-    await convertAndInsert(
-      view as unknown as EditorView,
-      '<p>hello</p>',
-      'hello',
-      null,
-      precomputedBody,
-    )
-
-    expect(htmlBodyToOutline).toHaveBeenCalledWith(precomputedBody, expect.any(Function))
-  })
-
-  it('falls back to parsing `html` itself when no precomputed body is given (existing callers unaffected)', async () => {
-    const { convertAndInsert } = await loadModule()
-    const view = makeView(false)
-
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    await convertAndInsert(view as unknown as EditorView, '<p>hello</p>', 'hello', null)
-
-    // Called with SOME body (a real parsed DOM node), not the precomputed
-    // marker from the previous test — confirms the 5-arg call above is what
-    // engages the shortcut, not a permanently-cached body.
-    const [bodyArg] = htmlBodyToOutline.mock.calls[0] as [unknown, unknown]
-    expect(bodyArg).not.toEqual({ marker: 'precomputed-body' })
-    expect(bodyArg).toBeTruthy()
   })
 })
 
@@ -459,7 +216,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     ['a task with a child', '- [ ] buy milk\n  - oat'],
     ['an empty block with a child', '-\n  - child'],
   ])('routes %s as text, spliced at the caret', async (_name, text) => {
-    mockFocusedBlockId = 'BLOCK_A'
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(7)
 
@@ -468,7 +224,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text },
-      targetBlockId: 'BLOCK_A',
       splice: { before: 'Hello ', after: 'world' },
       asText: expect.any(String),
     })
@@ -484,7 +239,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     ['a single `*` item, a bullet as `-` is', '* one'],
     ['a single bullet with trailing blank lines', '- only one\n\n  \n'],
   ])('routes %s as text, spliced at the start of the block', async (_name, text) => {
-    mockFocusedBlockId = 'BLOCK_A'
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(1)
 
@@ -493,7 +247,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text },
-      targetBlockId: 'BLOCK_A',
       splice: { before: '', after: 'Hello world' },
       asText: expect.any(String),
     })
@@ -528,7 +281,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
       expect(paste(editor, 'tâche', htmlOf(SOURCE))).toBe(true)
 
-      expect(htmlBodyToOutline).not.toHaveBeenCalled()
+      expect(htmlToOutline).not.toHaveBeenCalled()
       expect(dispatchBlockCommand).toHaveBeenCalledWith(
         'PASTE_BLOCKS',
         expect.objectContaining({ input: { kind: 'blocks', text: SOURCE, cut: [] } }),
@@ -650,7 +403,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text: '- a\n- b' },
-      targetBlockId: null,
       splice: { before: '', after: '' },
       asText: expect.any(String),
     })
@@ -691,7 +443,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       pasteFromBuffer(editor, text)
 
       expect(dispatchBlockCommand).not.toHaveBeenCalled()
-      expect(htmlBodyToOutline).not.toHaveBeenCalled()
+      expect(htmlToOutline).not.toHaveBeenCalled()
       expect(editor.state.doc.textContent).toBe(line)
     })
   })
@@ -882,7 +634,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     const ed = await buildEditor(TABLE_DOC)
     editor = ed
     ed.commands.setTextSelection(endOf(ed, 'one'))
-    htmlBodyToOutline.mockReturnValue([{ content: '# Title', depth: 0 }])
+    htmlToOutline.mockReturnValue([{ content: '# Title', depth: 0 }])
 
     expect(paste(ed, 'Title', '<h1>Title</h1>')).toBe(true)
     await vi.waitFor(() => expect(ed.state.doc.textContent).toContain('Title'))
@@ -901,7 +653,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     const ed = await buildEditor(LIST_DOC)
     editor = ed
     ed.commands.setTextSelection(endOf(ed, 'one'))
-    htmlBodyToOutline.mockReturnValue([{ content: '| a | b |\n| --- | --- |', depth: 0 }])
+    htmlToOutline.mockReturnValue([{ content: '| a | b |\n| --- | --- |', depth: 0 }])
 
     expect(paste(ed, 'a\tb', '<table><tr><td>a</td><td>b</td></tr></table>')).toBe(true)
     await vi.waitFor(() => expect(ed.state.doc.child(0).child(0).textContent).toBe('onea\tb'))
@@ -928,7 +680,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(paste(editor, 'big ', htmlOf('big '))).toBe(true)
 
     expect(editor.state.doc.textContent).toBe('Hello big world')
-    expect(htmlBodyToOutline).not.toHaveBeenCalled()
+    expect(htmlToOutline).not.toHaveBeenCalled()
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
@@ -948,7 +700,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     editor = ed
     const end = endOf(ed, 'one')
     ed.commands.setTextSelection({ from: end - 3, to: end })
-    htmlBodyToOutline.mockReturnValue([
+    htmlToOutline.mockReturnValue([
       { content: '# Title', depth: 0 },
       { content: 'Body', depth: 0 },
     ])
@@ -968,7 +720,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     const ed = await buildEditor(TABLE_DOC)
     editor = ed
     ed.commands.setTextSelection(endOf(ed, 'one'))
-    htmlBodyToOutline.mockReturnValue([
+    htmlToOutline.mockReturnValue([
       { content: 'item', depth: 0, listMarker: '- ' },
       { content: 'Body', depth: 0 },
     ])
@@ -1045,7 +797,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     ['LaTeX \\[math\\]', 'see \\[\\pi r^2\\]'],
     ['an Obsidian ![[Note]] embed', '![[Fresh page]]'],
   ])('routes one line holding %s as text, spliced at the caret', async (_name, text) => {
-    mockFocusedBlockId = 'BLOCK_A'
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(7)
 
@@ -1054,7 +805,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
     expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', {
       input: { kind: 'text', text },
-      targetBlockId: 'BLOCK_A',
       splice: { before: 'Hello ', after: 'world' },
       asText: expect.any(String),
     })
@@ -1234,7 +984,6 @@ describe('html paste — every path lands the pasted text', () => {
   function blockText(text: string, splice: PasteSplice) {
     return {
       input: { kind: 'text', text },
-      targetBlockId: null,
       splice,
       asText: expect.any(String),
     }
@@ -1248,13 +997,13 @@ describe('html paste — every path lands the pasted text', () => {
       const { convertAndInsert } = await loadModule()
       const warn = vi.spyOn(logger, 'warn')
       const failure = new Error('boom')
-      htmlBodyToOutline.mockImplementation(() => {
+      htmlToOutline.mockImplementation(() => {
         throw failure
       })
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<p>x</p>', 'pasted ', null)
+      convertAndInsert(editor.view, bodyOf('<p>x</p>'), 'pasted ')
 
       expect(editor.state.doc.textContent).toBe('Hello pasted world')
       expect(warn).toHaveBeenCalledWith(
@@ -1267,32 +1016,15 @@ describe('html paste — every path lands the pasted text', () => {
 
     it('keeps the selection when a failed conversion has no plain text to paste', async () => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockImplementation(() => {
+      htmlToOutline.mockImplementation(() => {
         throw new Error('boom')
       })
       editor = await buildEditor(HELLO_BIG_WORLD)
       editor.commands.setTextSelection({ from: 7, to: 11 })
 
-      await convertAndInsert(editor.view, '<p>x</p>', '', null)
+      convertAndInsert(editor.view, bodyOf('<p>x</p>'), '')
 
       expect(editor.state.doc.textContent).toBe('Hello big world')
-    })
-
-    it('leaves the block alone and logs why when focus moved during the conversion', async () => {
-      const { convertAndInsert } = await loadModule()
-      const warn = vi.spyOn(logger, 'warn')
-      htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-      mockFocusedBlockId = 'BLOCK_B'
-      editor = await buildEditor(HELLO_WORLD)
-
-      await convertAndInsert(editor.view, '<p>hello</p>', 'hello', 'BLOCK_A')
-
-      expect(editor.state.doc.textContent).toBe('Hello world')
-      expect(warn).toHaveBeenCalledWith(
-        'htmlPaste',
-        'Discarding inline HTML paste: focus moved since paste',
-        { targetBlockId: 'BLOCK_A', focusedBlockId: 'BLOCK_B' },
-      )
     })
 
     it.each([
@@ -1303,11 +1035,11 @@ describe('html paste — every path lands the pasted text', () => {
       ['a lone two-line block', { content: 'one\ntwo', depth: 0 }, 'one\ntwo\n'],
     ])('sends %s as a block, not inline', async (_name, block, text) => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockReturnValue([block])
+      htmlToOutline.mockReturnValue([block])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+      convertAndInsert(editor.view, bodyOf('<p>x</p>'), 'x')
 
       expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', blockText(text, AT_CARET))
       expect(editor.state.doc.textContent).toBe('Hello world')
@@ -1321,17 +1053,17 @@ describe('html paste — every path lands the pasted text', () => {
       'puts a lone %s in a line as its text, and over a whole line as the block it is (#7964)',
       async (_name, block, text) => {
         const { convertAndInsert } = await loadModule()
-        htmlBodyToOutline.mockReturnValue([block])
+        htmlToOutline.mockReturnValue([block])
         editor = await buildEditor(HELLO_WORLD)
         editor.commands.setTextSelection(7)
 
-        await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+        convertAndInsert(editor.view, bodyOf('<p>x</p>'), 'x')
 
         expect(editor.state.doc.textContent).toBe('Hello Subworld')
         expect(dispatchBlockCommand).not.toHaveBeenCalled()
 
         editor.commands.selectAll()
-        await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+        convertAndInsert(editor.view, bodyOf('<p>x</p>'), 'x')
 
         expect(dispatchBlockCommand).toHaveBeenCalledWith(
           'PASTE_BLOCKS',
@@ -1345,11 +1077,11 @@ describe('html paste — every path lands the pasted text', () => {
       ['the end', 12, 'Hello worldSub'],
     ])('puts a lone heading at %s of a line in it as its text (#7964)', async (_, caret, line) => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockReturnValue([{ content: '## Sub', depth: 0 }])
+      htmlToOutline.mockReturnValue([{ content: '## Sub', depth: 0 }])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(caret)
 
-      await convertAndInsert(editor.view, '<h2>Sub</h2>', 'Sub', null)
+      convertAndInsert(editor.view, bodyOf('<h2>Sub</h2>'), 'Sub')
 
       expect(editor.state.doc.textContent).toBe(line)
       expect(dispatchBlockCommand).not.toHaveBeenCalled()
@@ -1357,22 +1089,22 @@ describe('html paste — every path lands the pasted text', () => {
 
     it('keeps a `#` past the start of a list item put in a line', async () => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockReturnValue([{ content: 'C# notes', depth: 0, listMarker: '- ' }])
+      htmlToOutline.mockReturnValue([{ content: 'C# notes', depth: 0, listMarker: '- ' }])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<ul><li>C# notes</li></ul>', 'C# notes', null)
+      convertAndInsert(editor.view, bodyOf('<ul><li>C# notes</li></ul>'), 'C# notes')
 
       expect(editor.state.doc.textContent).toBe('Hello C# notesworld')
     })
 
     it('inlines a lone line with a list marker past its start', async () => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockReturnValue([{ content: 'a - b ', depth: 0 }])
+      htmlToOutline.mockReturnValue([{ content: 'a - b ', depth: 0 }])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<p>a - b</p>', 'a - b', null)
+      convertAndInsert(editor.view, bodyOf('<p>a - b</p>'), 'a - b')
 
       expect(dispatchBlockCommand).not.toHaveBeenCalled()
       expect(editor.state.doc.textContent).toBe('Hello a - b world')
@@ -1380,11 +1112,11 @@ describe('html paste — every path lands the pasted text', () => {
 
     it('inlines a lone line shaped like a `*` item as its text, without splitting the block', async () => {
       const { convertAndInsert } = await loadModule()
-      htmlBodyToOutline.mockReturnValue([{ content: '* item ', depth: 0 }])
+      htmlToOutline.mockReturnValue([{ content: '* item ', depth: 0 }])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<div>* item</div>', '* item', null)
+      convertAndInsert(editor.view, bodyOf('<div>* item</div>'), '* item')
 
       expect(editor.getJSON().content).toEqual([
         {
@@ -1398,11 +1130,11 @@ describe('html paste — every path lands the pasted text', () => {
     it('pastes a line as its text when the schema lacks one of its marks, and logs why', async () => {
       const { convertAndInsert } = await loadModule()
       const warn = vi.spyOn(logger, 'warn')
-      htmlBodyToOutline.mockReturnValue([{ content: '**big** deal ', depth: 0 }])
+      htmlToOutline.mockReturnValue([{ content: '**big** deal ', depth: 0 }])
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      await convertAndInsert(editor.view, '<p><b>big</b> deal</p>', 'big deal', null)
+      convertAndInsert(editor.view, bodyOf('<p><b>big</b> deal</p>'), 'big deal')
 
       expect(editor.state.doc.textContent).toBe('Hello **big** deal world')
       expect(warn).toHaveBeenCalledWith(
@@ -1663,7 +1395,7 @@ describe('html paste — every path lands the pasted text', () => {
       const ed = await buildEditor(HELLO_WORLD)
       editor = ed
       ed.commands.setTextSelection(7)
-      htmlBodyToOutline.mockReturnValue([{ content: 'bold ', depth: 0 }])
+      htmlToOutline.mockReturnValue([{ content: 'bold ', depth: 0 }])
 
       keyDown(ed, { key: 'V', ctrlKey: true, shiftKey: true })
       expect(paste(ed, '', '<p>bold</p>')).toBe(true)

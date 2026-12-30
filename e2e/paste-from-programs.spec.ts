@@ -297,6 +297,29 @@ test.describe('What other programs copy pastes as what it was (#8033) @editor @p
   })
 })
 
+for (const mode of ['block', 'page'] as const) {
+  test(`in ${mode} mode, a paste of HTML stays when the page is left while the program still loads @editor`, async ({
+    page,
+  }) => {
+    const { pageId: otherId } = await seedPage(page, 'Another page', [[0, 'elsewhere']])
+    const pageId = await writeAfter(page, mode, 'Note: ', 'Note: ')
+    // From here, no part of the program that is not there yet arrives.
+    const held: Array<() => void> = []
+    await page.route('**/*.js', async (route) => {
+      await new Promise<void>((resolve) => held.push(resolve))
+      await route.continue()
+    })
+    await copyFrom(page, 'big news', '<p><b>big</b> news</p>')
+
+    await page.keyboard.press('Control+v')
+    await openPageByTitle(page, 'Another page')
+    for (const release of held) release()
+
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['Note: **big** news'])
+    expect(await backendTexts(page, otherId)).toEqual(['elsewhere'])
+  })
+}
+
 test('a picture dropped on a line at rest is attached to it and shows under it @attachments @editor', async ({
   page,
 }) => {

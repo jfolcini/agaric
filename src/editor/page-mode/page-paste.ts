@@ -19,8 +19,7 @@
  * read as above, or as one line below. So each item of a list is a block where
  * ProseMirror's own paste would put the whole list in one, and text showing
  * Markdown stays text, as block mode keeps it, where ProseMirror's paste rules
- * would read it. It lands at the selection as it is once the conversion, loaded
- * on first use, answers. A copy from an editor of ours, and HTML that reads as
+ * would read it. A copy from an editor of ours, and HTML that reads as
  * no blocks or as one line of its own text where it lands, keep ProseMirror's
  * own paste.
  *
@@ -87,6 +86,7 @@ import {
   spliceAround,
 } from '@/editor/extensions/html-paste'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
+import { htmlToDocument } from '@/editor/inline-turndown'
 import { parse } from '@/editor/markdown-serializer'
 import {
   blockIndex,
@@ -96,12 +96,7 @@ import {
 } from '@/editor/page-mode/page-document'
 import { treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
-import {
-  htmlToDocument,
-  ownCopy,
-  type PastedBlocksInput,
-  parseUsableHtmlBody,
-} from '@/editor/pasted-input'
+import { ownCopy, type PastedBlocksInput, parseUsableHtmlBody } from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
@@ -523,9 +518,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
-    const pasteOwn = (view: EditorView, html: string): void => {
-      if (!view.isDestroyed) view.pasteHTML(html)
-    }
+    const pasteOwn = (view: EditorView, html: string): boolean => view.pasteHTML(html)
     /** Paste `text`, what `html` holds as Document text. */
     const pasteDocument = (view: EditorView, html: string, text: string, ours: boolean): void => {
       const { selection } = view.state
@@ -535,10 +528,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
         pasteOwn(view, html)
     }
-    const pasteConverted = async (view: EditorView, html: string, body: Element, plain: string) => {
+    const pasteConverted = (view: EditorView, html: string, body: Element, plain: string) => {
       try {
-        const text = await htmlToDocument(body)
-        if (view.isDestroyed) return
+        const text = htmlToDocument(body)
         // Code would break a table's row, or a list's item, in lines of its own; a list, only a row.
         const breaks = body.querySelector(isInTable(view.state) ? 'pre, ul, ol' : 'pre') !== null
         if (breaks && insideListOrTable(view.state.selection.$from))
@@ -659,7 +651,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             const body = inCode ? null : outsideHtml(html)
             if (body !== null) {
-              void pasteConverted(view, html, body, text)
+              pasteConverted(view, html, body, text)
               return true
             }
             const blocks = read
