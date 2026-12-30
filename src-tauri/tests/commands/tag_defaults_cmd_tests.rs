@@ -568,8 +568,8 @@ async fn a_nested_tag_gives_its_own_default_then_its_parents_7857() {
     assert_eq!(f.stage(&other).await, None, "no nested name");
 }
 
-/// Blocks that only inherit the tag, a template's blocks, a saved view and a
-/// file's blocks get no default; a template's copy does.
+/// Blocks that only inherit the tag, a template's blocks, a saved view, a query
+/// block and a file's blocks get no default; a template's copy does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn no_default_by_inheritance_template_or_import_7857() {
     let f = fixture().await;
@@ -594,6 +594,8 @@ async fn no_default_by_inheritance_template_or_import_7857() {
     f.set(&view, "saved_view", text("{}")).await.unwrap();
     f.attach(&view, &f.book).await;
     assert_eq!(f.stage(&view).await, None, "a saved view");
+    let query = f.block(&format!("{{{{query tag:#[{}]}}}}", f.book)).await;
+    assert_eq!(f.stage(&query).await, None, "a query for the tag");
     let tag = f.tag("paper").await;
     f.attach(&tag, &f.book).await;
     assert_eq!(f.stage(&tag).await, None, "a tag");
@@ -750,7 +752,10 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
     let captured = quick_capture_block_inner(pool, DEV, mat, f.inline("captured"), &f.space)
         .await
         .unwrap();
-    assert_eq!(f.stage(&captured.id).await, some("draft"));
+    assert_eq!(
+        f.stage(&captured.appended.blocks[0].id).await,
+        some("draft")
+    );
     let task = quick_capture_block_inner(
         pool,
         DEV,
@@ -760,7 +765,7 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
     )
     .await
     .unwrap();
-    assert_eq!(f.stage(&task.id).await, some("draft"));
+    assert_eq!(f.stage(&task.appended.blocks[0].id).await, some("draft"));
 
     let drafted = f.block("drafted").await;
     agaric_engine::draft::save_draft(pool, DEV, drafted.as_str(), &f.inline("drafted"), None)

@@ -54,6 +54,7 @@ import {
   definitionSpaceOf,
   isKeyList,
   isLiveSpace,
+  isQueryBlock,
   notFoundRejection,
   onLocalDay,
   ownerSpaceOf,
@@ -843,7 +844,7 @@ function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boole
  * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
  * `includeNested`, a tag named under it) attached or inline, neither a
- * template's nor a saved view.
+ * template's, a saved view nor a query block, which names the tag it looks for.
  */
 function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
   const tag = blocks.get(tagId)
@@ -853,6 +854,7 @@ function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
       (b) =>
         tag !== undefined &&
         isQueriedRow(b, ownerSpaceOf(tag)) &&
+        !isQueryBlock(b['content']) &&
         [...refInclusiveTags(b['id'] as string)].some((t) => tagIds.has(t)),
     )
     .map((b) => b['id'] as string)
@@ -913,7 +915,8 @@ function suggestedProperties(blockId: string): Record<string, string>[] {
     !block ||
     block['deleted_at'] != null ||
     properties.get(block['page_id'] as string)?.get('template')?.['value_text'] === 'true' ||
-    properties.get(blockId)?.has('saved_view')
+    properties.get(blockId)?.has('saved_view') ||
+    isQueryBlock(block['content'])
   ) {
     return []
   }

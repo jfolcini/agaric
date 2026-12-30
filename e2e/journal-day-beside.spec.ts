@@ -282,3 +282,34 @@ for (const { where, width } of [
     await expect(page.getByRole('button', { name: 'Add block' }).first()).toBeVisible()
   })
 }
+
+test('a click on the empty room under the notes starts a line at 1440 px too @journal @editor', async ({
+  page,
+}) => {
+  await openDay(page)
+  const pane = await box(page.locator('#main-content'))
+  const x = (await box(notes(page))).x + 200
+  await page.mouse.click(x, pane.bottom - 60)
+  const editor = page.getByRole('textbox', { name: 'Block editor' })
+  await expect(editor).toBeFocused()
+  await expect(editor).toHaveText('')
+})
+
+for (const [where, at] of [
+  ['under', async (page: Page) => [600, (await box(page.locator('#main-content'))).bottom - 60]],
+  [
+    'on the message of',
+    async (page: Page) => {
+      const words = await box(page.getByText(/^Nothing written on/))
+      return [words.x + 20, words.y + 5]
+    },
+  ],
+] as const)
+  test(`a click ${where} an empty day starts it @journal @editor`, async ({ page }) => {
+    await openDay(page)
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await expect(page.getByText(/^Nothing written on/)).toBeVisible()
+    const [x = 0, y = 0] = await at(page)
+    await page.mouse.click(x, y)
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  })

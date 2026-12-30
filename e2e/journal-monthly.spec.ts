@@ -114,3 +114,41 @@ test('the date picker dots each source on a day and none on an empty day @journa
   await expect(cell(EMPTY_DAY)).toBeVisible()
   await expect(cell(EMPTY_DAY).getByTestId('calendar-dots')).toHaveCount(0)
 })
+
+test('an open task with two dates has its dot on the first of them only @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const [planned, due] = DOTTED_DAYS as [string, string]
+  await seedSearchBlocks(page, [
+    { content: 'Renew the visa', todo: 'TODO', scheduled: planned, due },
+  ])
+
+  await page.getByRole('button', { name: /Open calendar picker$/ }).click()
+  const picker = page.getByRole('dialog', { name: 'Date picker' })
+  await picker.getByRole('button', { name: 'Go to the Next Month' }).click()
+  const dots = (date: string) =>
+    picker.locator(`[role="gridcell"][data-day="${date}"]`).getByTestId('calendar-dots')
+  await expect(dots(planned).locator('span.bg-date-scheduled-foreground')).toHaveCount(1)
+  await expect(picker).toHaveAttribute('aria-busy', 'false')
+  await expect(dots(due)).toHaveCount(0)
+})
+
+test('a press on a day of the month beside opens it @journal', async ({ page }) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Monthly view' }).click()
+  const grid = page.getByRole('grid', { name: 'Monthly calendar' })
+  // A month fills whole weeks only four times in a leap cycle's Februaries: page to one that does not.
+  const beside = grid.locator('[role="gridcell"]:not([tabindex])').last()
+  if ((await beside.count()) === 0) await page.getByRole('button', { name: 'Next month' }).click()
+  const date = new Date(`${await beside.getAttribute('data-date')}T12:00`)
+  await beside.click()
+  await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.getByTestId('date-display')).toHaveText(
+    date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    { useInnerText: true },
+  )
+})

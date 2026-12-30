@@ -47,7 +47,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
-  Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
+  Blocks that only inherit the tag, blocks in the Trash, template pages, saved views and query blocks are offered nothing.
   The list, its defaults and the tag whose pages each key takes travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
   Renaming a property or merging it into another changes every tag that lists it, defaults, the tag it takes pages from and how the table shows it included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default, and the column with its sort, of the one merged into; its filters by either stay.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
@@ -55,7 +55,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   One Undo takes back the tag and the value.
   A date can be *Day tagged*, the day the block gets the tag; properties that hold pages or several values take no default.
   A nested tag gives its own defaults first, then its parents'.
-  A value the block holds stays, blocks already tagged stay as they are (*Set on tagged blocks* is for those), and nothing is written by sync, import, duplicating, on template pages or on a block that only inherits the tag.
+  A value the block holds stays, blocks already tagged stay as they are (*Set on tagged blocks* is for those), and nothing is written by sync, import, duplicating, on template pages, on a query block or on a block that only inherits the tag.
   Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
   Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
   A default that no longer fits its property, such as a removed option, is left out.
@@ -69,7 +69,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
   One toast Undo takes every block back.
-  The value must fit the key's type, the Trash, template pages, tasks on the journal template and saved views are left alone, and a change to more blocks than one Undo can take back is refused.
+  The value must fit the key's type, the Trash, template pages, tasks on the journal template, saved views and query blocks are left alone, and a change to more blocks than one Undo can take back is refused.
 - **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline; without blocks there is no block panel.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, and each expands to show its children.

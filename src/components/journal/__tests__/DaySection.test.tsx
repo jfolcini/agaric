@@ -496,13 +496,13 @@ describe('DaySection', () => {
     expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
   })
 
-  // 8b. Full EmptyState renders muted hint about slash commands and journal templates
-  it('renders muted hint about slash commands and journal templates in full empty state', () => {
+  // 8b. Full EmptyState renders muted hint about slash commands
+  it('renders muted hint about slash commands in full empty state', () => {
     const entry = makeDayEntry({ pageId: null, displayDate: 'Sun, Jun 15, 2025' })
 
     render(<DaySection entry={entry} mode="daily" onAddBlock={noop} />)
 
-    const hint = screen.getByText('Type / for commands · journal templates configurable per space')
+    const hint = screen.getByText('Type / for commands')
     expect(hint).toBeInTheDocument()
     expect(hint.className).toContain('text-xs')
     expect(hint.className).toContain('text-muted-foreground')

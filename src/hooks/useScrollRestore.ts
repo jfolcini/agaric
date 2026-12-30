@@ -38,7 +38,7 @@ interface Left {
  * from a view still loading.
  *
  * From one week, day or stream of the journal to another, only Back and Forward go to the place
- * left there: the arrows and the mode tabs open it at its top.
+ * left there: the arrows and the mode tabs open it at its top, or Week on today (`openMode`).
  *
  * Respects `prefers-reduced-motion` automatically — the global CSS rule
  * in `index.css` sets `scroll-behavior: auto` when reduced motion is

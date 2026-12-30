@@ -549,22 +549,28 @@ function DaySectionInner({
             </WriteBelow>
           )}
           {!entry.pageId && !compact && templatePreview == null && (
-            <EmptyState
-              icon={CalendarIcon}
-              message={t('journal.noBlocks', { date: entry.displayDate })}
-              compact
-              action={
-                <>
-                  <Button variant="ghost" size="sm" onClick={handleAddFirstBlock}>
-                    <Plus />
-                    {t('journal.addFirstBlock')}
-                  </Button>
-                  <p className="basis-full text-xs text-muted-foreground">
-                    {t('journal.emptyHint')}
-                  </p>
-                </>
-              }
-            />
+            <WriteBelow
+              onWrite={handleAddFirstBlock}
+              // A click on the message is one on the room around it.
+              className="*:pointer-events-none [&_button]:pointer-events-auto"
+            >
+              <EmptyState
+                icon={CalendarIcon}
+                message={t('journal.noBlocks', { date: entry.displayDate })}
+                compact
+                action={
+                  <>
+                    <Button variant="ghost" size="sm" onClick={handleAddFirstBlock}>
+                      <Plus />
+                      {t('journal.addFirstBlock')}
+                    </Button>
+                    <p className="basis-full text-xs text-muted-foreground">
+                      {t('journal.emptyHint')}
+                    </p>
+                  </>
+                }
+              />
+            </WriteBelow>
           )}
 
           {otherTasks && (
@@ -594,7 +600,8 @@ function DaySectionInner({
           the panels. A panel with nothing to show would still take a gap of it, so
           it is hidden. Beside the notes the tasks take the day's second grid
           column, stuck below the formatting toolbar and as tall as the pane, and
-          share that height: each its own, up to half when both are long. */}
+          share that height: each its own, up to half when both are long. The links are only as
+          tall as they are, or they would take the clicks on the empty room under the notes. */}
         {mode === 'daily' && (
           <div
             data-slot="below-notes"
@@ -630,7 +637,7 @@ function DaySectionInner({
               </div>
             </div>
             {entry.pageId && (
-              <div className="contents tasks-beside:col-start-1 tasks-beside:mt-6 tasks-beside:flex tasks-beside:flex-col tasks-beside:gap-4">
+              <div className="contents tasks-beside:col-start-1 tasks-beside:mt-6 tasks-beside:flex tasks-beside:flex-col tasks-beside:gap-4 tasks-beside:self-start">
                 <ReferencingSections pageId={entry.pageId} onNavigateToPage={onNavigateToPage} />
                 <div id="journal-references-panel" className={PANEL_CLASS}>
                   <LinkedReferences
