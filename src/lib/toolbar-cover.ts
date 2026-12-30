@@ -37,24 +37,33 @@ export function viewToolbarCover(): number {
   return Math.max(0, bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top)
 }
 
-/** Half of what the toolbars leave of the scroller's height, less a line of text. */
-function halfTheRoom(): number {
+/** Half of what the toolbars leave of the scroller's height, `covered` px of it theirs, less a line. */
+function halfTheRoom(covered: number): number {
   const bar = document.querySelector<HTMLElement>('.formatting-toolbar')
   const scroller = bar && scrollParentY(bar)
   if (!scroller) return Infinity
   const shown = window.innerHeight - scroller.getBoundingClientRect().top
-  return Math.max(0, (shown - viewToolbarCover() - pinnedToolbarCover() - 28) / 2)
+  return Math.max(0, (shown - covered - 28) / 2)
+}
+
+interface Room {
+  top: number
+  bottom: number
 }
 
 /**
- * The room the caret keeps from an edge of the view, or from the toolbar covering it: nearer than
- * `threshold` the view scrolls until `margin` is left. After a press only a caret out of sight
+ * The room the caret keeps from an edge of the view, with what the toolbar covers there: nearer
+ * than `threshold` the view scrolls until `margin` is left. After a press only a caret out of sight
  * scrolls, so the line pressed stays under the pointer. In a window too low for both margins (a
  * phone on its side, its keyboard open) they share the height, or each key would scroll it back
  * and forth.
  */
-export function caretRoom(): { threshold: number; margin: number } {
-  if (document.documentElement.hasAttribute('data-pointer')) return { threshold: 0, margin: 5 }
-  const most = halfTheRoom()
-  return { threshold: Math.min(24, most), margin: Math.min(48, most) }
+export function caretRoom(): { threshold: Room; margin: Room } {
+  const top = viewToolbarCover()
+  const bottom = pinnedToolbarCover()
+  const past = (room: number): Room => ({ top: top + room, bottom: bottom + room })
+  if (document.documentElement.hasAttribute('data-pointer'))
+    return { threshold: past(0), margin: past(5) }
+  const most = halfTheRoom(top + bottom)
+  return { threshold: past(Math.min(24, most)), margin: past(Math.min(48, most)) }
 }

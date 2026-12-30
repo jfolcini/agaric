@@ -61,6 +61,7 @@ import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { pathParts } from '@/lib/page-tree'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
   dropOtherSpacesTagChips,
@@ -318,7 +319,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // (keeps its dependency surface tight and lets oxlint's
   // react-hooks/exhaustive-deps trace stay clean).
   const hasAnyNamespacedPage = useMemo(
-    () => pages.some((p) => (p.content ?? '').includes('/')),
+    () => pages.some((p) => pathParts(p.content ?? '').length > 1),
     [pages],
   )
   const isSinglePageVault = pages.length <= 1 && !hasAnyNamespacedPage

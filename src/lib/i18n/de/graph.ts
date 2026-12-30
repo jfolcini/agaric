@@ -12,7 +12,7 @@ export const graph: Record<string, string> = {
   'graph.tagsLoadFailed': 'Tags für den Filter konnten nicht geladen werden',
   'graph.title': 'Seitenbeziehungen',
   'graph.keyboardHint':
-    'Mit Tab gelangst du in den Graphen, danach bewegst du dich mit den Pfeiltasten oder durch Eintippen eines Namens zwischen den Knoten. Die Leertaste oder ein Klick wählt einen Knoten aus; Enter oder ein zweiter Klick öffnet seine Seite; Escape hebt die Auswahl auf.',
+    'Mit Tab gelangst du in den Graphen, danach bewegst du dich mit den Pfeiltasten oder durch Eintippen eines Namens zwischen den Knoten. Die Leertaste oder ein Klick wählt einen Knoten aus; die Eingabetaste oder ein zweiter Klick öffnet seine Seite; Esc hebt die Auswahl auf.',
   'graph.selected': '"{{page}}" ausgewählt',
   'graph.zoomIn': 'Vergrößern',
   'graph.zoomOut': 'Verkleinern',

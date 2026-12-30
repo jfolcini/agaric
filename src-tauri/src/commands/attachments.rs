@@ -1157,26 +1157,28 @@ pub async fn read_attachment_meta(
         .map_err(sanitize_internal_error)
 }
 
-/// Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`].
+/// Tauri command: delete an attachment, answering the op it appended. Delegates to
+/// [`delete_attachment_inner`].
 #[tauri::command]
 pub async fn delete_attachment<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
     attachment_id: AttachmentId,
-) -> Result<(), AppError> {
+) -> Result<Vec<OpRef>, AppError> {
     // Via the `app_paths` seam so attachment bytes land in the SAME
     // directory boot opened `notes.db` in. A direct `app.path().app_data_dir()`
     // here would write into the real vault while a sandboxed run's database
     // lived elsewhere: rows pointing at files nobody sandboxed.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
-    delete_attachment_inner(
+    capture_op_refs(delete_attachment_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
         &app_data_dir,
         attachment_id,
-    )
+    ))
     .await
+    .map(|deleted| deleted.op_refs)
     .map_err(sanitize_internal_error)
 }
 

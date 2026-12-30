@@ -215,7 +215,7 @@ function pickDate(mode: DatePickerMode): Promise<void> {
 /** Types a checkbox at block A's start, which has no promise of its own. */
 async function typeCheckbox(): Promise<void> {
   const { result } = renderHook(() =>
-    useCheckboxSyntax({ focusedBlockId: 'A', rootParentId: 'PAGE_1', pageStore: store, t }),
+    useCheckboxSyntax({ focusedBlockId: 'A', pageStore: store, t }),
   )
   result.current('DOING')
   await answer.promise

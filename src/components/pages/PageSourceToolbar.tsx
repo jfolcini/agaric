@@ -73,6 +73,7 @@ import {
   turnInto,
 } from '@/editor/source-buffer-blocks'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useRovingTabindex } from '@/hooks/useRovingTabindex'
 import type { ToolbarItem } from '@/hooks/useToolbarOverflow'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { formatDate } from '@/lib/date-utils'
@@ -386,9 +387,18 @@ interface SourceMenuProps {
 /** Format's marks, each wrapping the selection in its markdown. */
 function SourceFormatMenu({ editor, run }: SourceMenuProps) {
   const { t } = useTranslation()
+  const roving = useRovingTabindex()
   const marks = useMemo(() => createMarkToggles(editor), [editor])
   return (
-    <div role="toolbar" aria-label={t('toolbar.format')} className="flex items-center gap-0.5">
+    <div
+      ref={roving.containerRef}
+      role="toolbar"
+      tabIndex={-1}
+      aria-label={t('toolbar.format')}
+      className="flex items-center gap-0.5"
+      onKeyDown={roving.onKeyDown}
+      onFocus={roving.onFocus}
+    >
       {marks.map(({ icon, label, tip }) => {
         const wrap = SOURCE_MARKS[label]
         if (wrap === undefined) return null

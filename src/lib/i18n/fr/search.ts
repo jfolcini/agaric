@@ -322,7 +322,7 @@ export const search: Record<string, string> = {
   'search.help.boolean.regexNote':
     'Ils ne fonctionnent pas quand Regex est activé\u00A0: tout fait alors partie du motif.',
   'search.help.tips.recall':
-    '<strong>Rappelez les requêtes récentes avec</strong> <kbd>↑</kbd> / <kbd>↓</kbd> lorsque le champ est vide\u00A0; <kbd>Delete</kbd> retire de l’historique la requête rappelée.',
+    '<strong>Rappelez les requêtes récentes avec</strong> <kbd>↑</kbd> / <kbd>↓</kbd> lorsque le champ est vide\u00A0; <kbd>Suppr</kbd> retire de l’historique la requête rappelée.',
   'search.help.tips.dedupe': 'Refaire la même recherche la place en tête.',
   'search.help.tips.perSpace': 'Chaque espace garde ses propres recherches.',
   'search.help.tips.dropdown':

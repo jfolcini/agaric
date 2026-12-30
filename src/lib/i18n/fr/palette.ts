@@ -12,7 +12,7 @@ export const palette: Record<string, string> = {
   'palette.inputLabel': 'Rechercher des pages et des blocs',
   'palette.resultsLabel': 'Résultats de la palette',
   'palette.recentTitle': 'Récents',
-  'palette.linkModeBadge': 'Lien vers une page — Enter pour insérer',
+  'palette.linkModeBadge': 'Lien vers une page — Entrée pour insérer',
   'palette.noPageMatch': 'Aucune page nommée “{{query}}”. Tapez davantage pour affiner.',
   'palette.linkNotInserted':
     'Le lien vers «\u00A0{{title}}\u00A0» n’a pas été inséré\u00A0: le bloc prévu n’existe plus.',
@@ -88,7 +88,7 @@ export const palette: Record<string, string> = {
   'palette.modeBackHint': 'Revenir à la recherche',
   'palette.tagsTitle': 'Étiquettes',
   'palette.tagsWelcomeEmpty':
-    'Tapez pour filtrer les étiquettes. Enter ouvre l’étiquette dans la recherche.',
+    'Tapez pour filtrer les étiquettes. Entrée ouvre l’étiquette dans la recherche.',
   'palette.tagsNoResults': 'Aucune étiquette ne correspond.',
   'palette.tagsUnnamed': '(sans nom)',
   'palette.helpEmpty': 'Aucun raccourci ne correspond au filtre.',

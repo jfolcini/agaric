@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 export interface ResultCountSummaryProps {
   /** Total matching blocks across all groups. */
   matchCount: number
-  /** Total distinct pages containing at least one match. */
+  /** Total distinct pages containing at least one match: none when only tags match. */
   pageCount: number
   /** More matches are there to load, so neither number is the whole. */
   hasMore: boolean
@@ -29,12 +29,15 @@ export function ResultCountSummary({
   const { t } = useTranslation()
   if (matchCount === 0) return null
 
-  const text = hasMore
-    ? t('search.firstMatches', { count: matchCount })
-    : t('search.matchCount', {
-        count: matchCount,
-        pages: t('search.pageCount', { count: pageCount }),
-      })
+  let text: string
+  if (hasMore) text = t('search.firstMatches', { count: matchCount })
+  else if (pageCount > 0) {
+    text = t('search.matchCount', {
+      count: matchCount,
+      pages: t('search.pageCount', { count: pageCount }),
+    })
+  } else if (matchCount === 1) text = t('search.matchCountInGroupSingular')
+  else text = t('search.matchCountInGroupPlural', { count: matchCount })
 
   return (
     <div

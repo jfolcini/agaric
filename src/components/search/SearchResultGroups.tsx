@@ -93,7 +93,8 @@ export function SearchResultGroups({
   const focusedGroupId = focusedRow && groupKeyOf(focusedRow)
   // Every loaded row, collapsed groups included: `flatRows` drops collapsed rows.
   const totalMatches = groups.reduce((n, g) => n + g.blocks.length, 0)
-  const pageCount = groups.length
+  // The tags' group is no page.
+  const pageCount = groups.filter((g) => g.page_id !== '').length
 
   // Resolve, per group, the id of the row that should drive
   // `aria-activedescendant`. Only the group containing the currently-
