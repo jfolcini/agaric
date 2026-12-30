@@ -68,7 +68,6 @@ describe('a sign typed over selected words', () => {
     ['~', 'buy ~~milk~~ now'],
     ['~~', 'buy ~~milk~~ now'],
     ['==', 'buy ==milk== now'],
-    ['[', 'buy \\[milk\\] now'],
   ])('%s keeps them selected, and one undo gives them back plain', (signs, expected) => {
     select('<p>buy milk now</p>', 5, 9)
     type(signs)
@@ -142,6 +141,9 @@ describe('a sign typed over selected words', () => {
 describe('a sign that replaces the selection, as any letter does', () => {
   it.each([
     ['another character', '<p>buy milk now</p>', 5, 9, 'x', 'buy x now'],
+    ['one [', '<p>buy milk now</p>', 5, 9, '[', 'buy [ now'],
+    ['[ and a letter', '<p>buy milk now</p>', 5, 9, '[x', 'buy [x now'],
+    ['[ over words and their spaces', '<p>buy milk now</p>', 4, 10, '[', 'buy[now'],
     ['only a space selected', '<p>buy milk now</p>', 4, 5, '=', 'buy=milk now'],
     ['words of two lines', '<p>one</p><p>two</p>', 2, 7, '*', 'o*wo'],
     ['words in inline code', '<p><code>a b c</code></p>', 3, 4, '*', 'a * c'],
