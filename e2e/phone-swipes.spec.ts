@@ -292,6 +292,27 @@ test.describe('a finger on a picture @attachments @editor @mobile', () => {
     await expect(bar).toHaveCount(0)
   })
 
+  for (const [align, width] of [
+    ['left', 412],
+    ['right', 412],
+    ['center', 360],
+    ['right', 360],
+  ] as const) {
+    test(`a small picture on the ${align} has its size bar whole on a ${width} px screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 839 })
+      await ipc(page, 'set_property', {
+        blockId: SEED_IDS.BLOCK_GS_1,
+        key: 'image_alignment',
+        value: { value_text: align },
+      })
+      await openPicture(page, pictureOf(60, 60))
+      await fingerTap(page, page.getByRole('button', { name: 'Toggle resize toolbar' }))
+      await expect(page.getByTestId('image-resize-toolbar')).toBeInViewport({ ratio: 1 })
+    })
+  }
+
   test('a picture narrower than its caption holds the arrows in its corner', async ({ page }) => {
     await openPicture(page, pictureOf(60, 60))
     const wrapper = page.getByTestId('image-resize-wrapper')

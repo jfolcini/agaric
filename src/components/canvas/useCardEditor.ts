@@ -19,6 +19,7 @@
  * and centred rather than edited.
  */
 
+import type { Transaction } from '@tiptap/pm/state'
 import {
   createElement,
   type ReactNode,
@@ -79,6 +80,7 @@ export interface CardEditor extends CardEditing {
 }
 
 const NUMBERED = /^\d+\./
+const SIGNED_AMOUNT = /^[-+]\s+\p{Sc}?\s*\d/u
 const CALLOUT = /^\s*>\s\[!/
 
 /** `line` without what puts it in a quote, the indent after that kept; itself in none. */
@@ -87,21 +89,24 @@ const unquoted = (line: string): string =>
 
 /**
  * A line of Markdown without what makes it a heading or a list item. Its indent stays, and what
- * says something as text too: a numbered item's number and a task's box.
+ * says something as text too: a numbered item's number, a task's box, and the `-` or `+` before an
+ * amount, which may be its sign.
  */
 function unmarked(line: string): string {
   const text = line.trimStart()
-  if (NUMBERED.test(text)) return line
+  if (NUMBERED.test(text) || SIGNED_AMOUNT.test(text)) return line
   return line.slice(0, line.length - text.length) + stripBlockMarker(text)
 }
-
-const isMathFence = (line: string): boolean => line.trim() === '$$'
 
 /** What ends the code or display math `line` opens, in a list item too, or null if it opens none. */
 function verbatimEnd(line: string): ((line: string) => boolean) | null {
   const fence = documentFenceOpener(line)
   if (fence !== null) return (later) => closesFence(later, fence)
-  return isMathFence(stripBlockMarker(line.trimStart())) ? isMathFence : null
+  const text = stripBlockMarker(line.trimStart())
+  if (/^\$\$(?!.*\$\$)/.test(text)) return (later) => later.includes('$$')
+  // As chat assistants write it.
+  if (/^\\\[(?!.*\\\])/.test(text)) return (later) => later.includes('\\]')
+  return null
 }
 
 /**
@@ -132,7 +137,11 @@ function asLines(text: string): InlineNode[] {
 
 export function useCardEditor(
   store: CanvasStore,
-  { viewportRef, reveal }: Pick<CanvasController, 'viewportRef' | 'reveal'>,
+  {
+    viewportRef,
+    reveal,
+    followCaret,
+  }: Pick<CanvasController, 'viewportRef' | 'reveal' | 'followCaret'>,
   openEditorRef: OpenEditorRef | undefined,
   onNavigateToPage: NavigateToPageFn | undefined,
 ): CardEditor {
@@ -214,6 +223,17 @@ export function useCardEditor(
       editor.off('focus', publish)
       if (getActiveEditor() === editor) setActiveEditor(null)
     }
+  }, [editor])
+
+  // ProseMirror asks for the caret in sight after a key: the canvas has no scroll, so the camera goes.
+  const follow = useEffectEvent((transaction: Transaction) => {
+    if (transaction.scrolledIntoView) followCaret()
+  })
+  useEffect(() => {
+    if (editor === null) return
+    const onTransaction = (e: { transaction: Transaction }): void => follow(e.transaction)
+    editor.on('transaction', onTransaction)
+    return () => void editor.off('transaction', onTransaction)
   }, [editor])
 
   useEffect(() => {

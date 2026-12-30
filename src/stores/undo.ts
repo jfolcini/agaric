@@ -236,7 +236,7 @@ interface UndoStore {
     pageId: string,
     opRefs?: OpRef[],
     coalesceKey?: string,
-    opts?: { merge?: boolean; offPage?: boolean; name?: string },
+    opts?: { merge?: boolean; offPage?: boolean; name?: string | undefined },
   ) => void
 
   /**

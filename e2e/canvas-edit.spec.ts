@@ -617,6 +617,36 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     expect(await world.evaluate((el) => el.style.transform)).toBe(camera)
   })
 
+  test('the camera follows the caret in a card taller than the view, and typing brings a card panned away back', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await seedBoard(page, Array.from({ length: 60 }, (_, at) => `line ${at + 1}`).join('\n'))
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await page.getByTestId('canvas-zoom-actual').click()
+
+    const view = await viewport(page).boundingBox()
+    const tall = await card(page, 'line 1').boundingBox()
+    if (view === null || tall === null) throw new Error('no layout box')
+    await page.mouse.click(tall.x + 20, view.y + view.height / 2)
+    await page.keyboard.press('F2')
+    await editing(page)
+    await expect.poll(() => caretInView(page)).toBe(true)
+
+    await page.keyboard.press('Control+Home')
+    await expect.poll(() => caretInView(page)).toBe(true)
+    await page.keyboard.press('Control+End')
+    await expect.poll(() => caretInView(page)).toBe(true)
+
+    // Letters that leave the card as tall as it was.
+    await page.mouse.move(view.x + view.width - 40, view.y + view.height / 2)
+    await page.mouse.wheel(0, -900)
+    await expect.poll(() => caretInView(page)).toBe(false)
+    await page.keyboard.type('x')
+    await expect.poll(() => caretInView(page)).toBe(true)
+  })
+
   // Ctrl+E from the canvas goes to the outline in the device's editing mode, after the card's save
   // has landed: page mode reads the page once, as it opens.
   for (const [mode, view, outline] of [

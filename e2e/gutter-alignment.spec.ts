@@ -11,7 +11,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, test, waitForBoot } from './helpers'
+import { expect, ipc, openPageMobile, test, waitForBoot } from './helpers'
 import { seedPage } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -186,12 +186,15 @@ test.describe('marks stand on the capitals of the note typeface @editor @setting
   /** Each mark's middle minus the middle of the first line's capitals, in px. */
   const fromCapitals = (row: Locator): Promise<Record<string, number>> =>
     row.evaluate((el) => {
-      const text = el.querySelector('[data-testid="block-static"]') as HTMLElement
-      const words = [...text.childNodes].findLast((node) => node.textContent?.trim()) as Node
+      const text = el.querySelector(
+        '.page-block-content, [data-testid="block-static"]',
+      ) as HTMLElement
+      const inner = text.querySelector('p') ?? text
+      const words = [...inner.childNodes].findLast((node) => node.textContent?.trim()) as Node
       const range = document.createRange()
       range.selectNodeContents(words)
       const pen = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
-      const { fontSize, fontFamily } = getComputedStyle(text)
+      const { fontSize, fontFamily } = getComputedStyle(inner)
       pen.font = `${fontSize} ${fontFamily}`
       const letter = pen.measureText('H')
       const capitals =
@@ -203,8 +206,16 @@ test.describe('marks stand on the capitals of the note typeface @editor @setting
         return box.top + box.height / 2 - capitals
       }
       const out: Record<string, number> = {}
-      const checkbox = el.querySelector('.task-checkbox')
-      if (checkbox) out['checkbox'] = middle(checkbox)
+      for (const [name, control] of Object.entries({
+        checkbox: el.querySelector('.task-checkbox'),
+        chevron: el.querySelector('[data-testid="collapse-toggle"] svg'),
+        // Page mode's one grip sits outside the row.
+        grip:
+          el.querySelector('[data-testid="drag-handle"] svg') ??
+          document.querySelector('[data-page-grip] svg'),
+      })) {
+        if (control) out[name] = middle(control)
+      }
       const marker = el.querySelector('.list-marker')
       if (marker) {
         const dot = getComputedStyle(marker, '::before')
@@ -249,4 +260,70 @@ test.describe('marks stand on the capitals of the note typeface @editor @setting
       expect(Math.abs(dot), `the bullet is ${dot}px off`).toBeLessThan(0.75)
     })
   }
+
+  /** The page *Marks* in Literata, open: a task with a block under it. Answers the task's id. */
+  async function openTask(page: Page, goTo: typeof open): Promise<string> {
+    await page.addInitScript(() => localStorage.setItem('agaric:note-font', 'literata'))
+    await waitForBoot(page)
+    const { ids } = await seedPage(page, 'Marks', [
+      [0, 'Hand in the report'],
+      [1, 'By Friday'],
+    ])
+    const [task = ''] = ids
+    await ipc(page, 'set_todo_state', { blockId: task, state: 'TODO' })
+    await goTo(page, 'Marks')
+    return task
+  }
+
+  function expectOnCapitals(found: Record<string, number>, marks: readonly string[]): void {
+    expect(Object.keys(found).toSorted()).toEqual(marks)
+    for (const [name, off] of Object.entries(found)) {
+      expect(Math.abs(off), `the ${name} is ${off}px off`).toBeLessThan(0.75)
+    }
+  }
+
+  test('a checkbox, a chevron and a grip in literata, in block mode and in page mode', async ({
+    page,
+  }) => {
+    const task = await openTask(page, open)
+    const row = page.locator(`[data-testid="sortable-block"][data-block-id="${task}"]`)
+    await row.hover()
+    expectOnCapitals(await fromCapitals(row), ['checkbox', 'chevron', 'grip'])
+
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    const block = page.locator(`${EDITOR} [data-page-block-id="${task}"]`)
+    await block.hover()
+    await expect(block).toHaveAttribute('data-page-grip-on', '')
+    expectOnCapitals(await fromCapitals(block), ['checkbox', 'chevron', 'grip'])
+  })
+
+  test.describe('on a phone @mobile', () => {
+    test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true })
+
+    test('a checkbox and a chevron in literata', async ({ page }) => {
+      const task = await openTask(page, openPageMobile)
+      const row = page.locator(`[data-testid="sortable-block"][data-block-id="${task}"]`)
+      expectOnCapitals(await fromCapitals(row), ['checkbox', 'chevron'])
+    })
+  })
+
+  test('a card’s checkbox in literata, on a canvas', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('agaric:note-font', 'literata'))
+    await waitForBoot(page)
+    const { pageId, ids } = await seedPage(page, 'Marks', [[0, 'Hand in the report']])
+    const [task = ''] = ids
+    await ipc(page, 'set_todo_state', { blockId: task, state: 'TODO' })
+    await ipc(page, 'set_property', {
+      blockId: pageId,
+      key: 'canvas',
+      value: { value_text: 'true' },
+    })
+    await open(page, 'Marks')
+    const card = page.locator(`[data-testid="canvas-card"][data-card-id="${task}"]`)
+    await expect(card.locator('.task-checkbox')).toBeVisible()
+    expectOnCapitals(await fromCapitals(card), ['checkbox'])
+  })
 })

@@ -51,6 +51,13 @@ export const IMAGE_ALIGNMENTS = [
 /** Default image alignment when no `image_alignment` property is set. */
 export const DEFAULT_IMAGE_ALIGNMENT: ImageAlignment = 'center'
 
+/** Where the bar stands across its picture. */
+const ALIGNMENT_EDGE: Record<ImageAlignment, string> = {
+  left: 'left-0',
+  center: 'left-1/2 -translate-x-1/2',
+  right: 'right-0',
+}
+
 /** Floating toolbar for resizing and aligning images via presets. */
 export function ImageResizeToolbar({
   blockId,
@@ -109,12 +116,15 @@ export function ImageResizeToolbar({
     <div
       ref={place}
       className={cn(
-        'absolute left-1/2 z-10 -translate-x-1/2',
+        'absolute z-10',
         above ? 'bottom-full pb-2' : 'top-2',
+        // Over a picture narrower than the bar, at the picture's own edge, or it runs off the row.
+        ALIGNMENT_EDGE[above ? currentAlignment : 'center'],
       )}
     >
       <div
-        className="flex items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
+        // Two lines on a phone too narrow for one, less the room a row leaves at its end.
+        className="flex w-max max-w-[calc(100vw-1.75rem)] flex-wrap items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
         data-testid="image-resize-toolbar"
       >
         <ToggleGroup

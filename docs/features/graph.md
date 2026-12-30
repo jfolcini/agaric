@@ -18,13 +18,13 @@ A force-directed graph of pages and the links between them.
 - **Zoom / pan** with mouse / trackpad / touch.
   One notch of the wheel zooms by a step, with `Ctrl` or without; a drag from empty canvas pans, and a drag from a node moves the node.
   A finger pans and two fingers zoom wherever they land, on a node too; a flick glides on and slows down.
-  A pan or zoom leaves part of the graph in view, so it cannot be lost.
+  A pan or zoom keeps part of the area the graph covers in view, so it cannot be lost; zoomed far in, that part can be a gap between nodes.
   A fresh layout appears fitted to the view, and again once it settles unless you have moved it; *Fit to view* (`0`) frames every node again.
   When the window changes size or a tablet is turned, a fitted graph is fitted again, and one you have zoomed or panned keeps its zoom and what was in its middle.
 - **Labels** show a page's own name: `Work/Projects/Kitchen` reads *Kitchen*, and in full once selected or in its tooltip.
   They stay the same size on screen at every zoom, with a halo in the background colour so they read over edges.
   The open page, the hovered, focused and selected nodes, and their neighbours are always labelled; other nodes are labelled once they are big enough on screen, so hubs come first and more appear as you zoom in, and a label that would overlap one already shown is hidden.
-  A name stands right of its dot, or left, below or above it where the right side is cut off by the edge; the always-labelled ones also move to clear each other.
+  A name stands right of its dot, or left, below or above it where the right side is cut off by the edge; the always-labelled ones also move to clear each other, and the dots where they can.
 - **Select, then open**: a click or tap selects a node, which takes the accent, keeps its neighbourhood highlighted and shows its full title.
   A click or tap on empty canvas clears the selection, and so does Android's Back before it leaves the graph.
   A second click on the selected node opens it in place; Ctrl/Cmd-click or middle-click opens it in a background tab (on mobile, in place).

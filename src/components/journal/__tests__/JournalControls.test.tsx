@@ -141,6 +141,10 @@ describe('JournalControls', () => {
     await user.click(trigger)
     const current = await screen.findByRole('button', { name: 'Day' })
     expect(current.lastElementChild).toHaveClass('lucide-check', 'ml-auto')
+    // Its name is said once, not again by the list in it.
+    expect(
+      within(screen.getByRole('dialog', { name: 'Journal view mode' })).getByRole('list'),
+    ).not.toHaveAttribute('aria-label')
     await user.click(screen.getByRole('button', { name: 'Week' }))
 
     expect(useJournalStore.getState().mode).toBe('weekly')

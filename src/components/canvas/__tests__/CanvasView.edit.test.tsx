@@ -639,6 +639,11 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     ['code that starts a line with >', '```\n> - a\n```\n- b', '```\n> - a\n```\nb'],
     ['display math in a quote', '> $$\n> - x\n> $$\n# after', '$$\n- x\n$$\nafter'],
     ['display math in a numbered item', '1. $$\n   - x\n   $$\n- b', '1. $$\n   - x\n   $$\nb'],
+    ['display math that starts on its fence', '$$a\n- x\n+ y$$\n- z', '$$a\n- x\n+ y$$\nz'],
+    ['display math in brackets', '\\[\na\n- x\n+ y\n\\]\n- z', '[\na\n- x\n+ y\n]\nz'],
+    // The formula between `$$` is read, and has no text.
+    ['math on a line of its own', '$$a$$\n\\[b\\]\n- z', '\n[b]\nz'],
+    ['amounts', 'rent\n- 20 EUR\n+ €5\n- tea', 'rent\n- 20 EUR\n+ €5\ntea'],
     ['a callout', '> [!NOTE] Mind\n> - this\n>_<', 'Mind\nthis\n>_<'],
     ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],
   ])('pasted %s keeps the signs that are its own', async (_what, pasted, shown) => {

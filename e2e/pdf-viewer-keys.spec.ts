@@ -233,6 +233,32 @@ test.describe('Reading a PDF by keyboard and wheel @attachments', () => {
   })
 })
 
+test('PDF viewer: Dark pages darkens the white of the pages in the dark theme, and stays on @attachments @settings', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('theme-preference', 'dark'))
+  await waitForBoot(page)
+  await attachFile(page, BLOCK_GS_1, 'three.pdf', 'application/pdf', pdfOfPages(3))
+  await openPage(page, 'Getting Started')
+  const open = page.getByRole('button', { name: 'Open file three.pdf' })
+  const first = page.locator('.page[data-page-number="1"]')
+  const button = page.getByRole('button', { name: 'Dark pages' })
+  await open.click()
+  await expect(first).toBeVisible({ timeout: 15000 })
+  await expect(first).toHaveCSS('filter', 'none')
+
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect(first).toHaveCSS('filter', /^invert\(0\.9\)/)
+
+  await page.keyboard.press('Escape')
+  await expect(first).toHaveCount(0)
+  await open.click()
+  await expect(first).toHaveCSS('filter', /^invert\(0\.9\)/, { timeout: 15000 })
+  await button.click()
+  await expect(first).toHaveCSS('filter', 'none')
+})
+
 test.describe('Closing the PDF reader keeps what was marked in it @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)

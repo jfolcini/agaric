@@ -168,6 +168,9 @@ export function persistUnmount(
 /** Files smaller than this show no progress toast — the IPC round-trip is fast enough. */
 const ATTACH_PROGRESS_THRESHOLD_BYTES = 1_048_576 // 1 MB
 
+/** What the clipboard, or a paste from it, calls every picture: it says nothing of this one. */
+const MADE_UP_NAME = /^(?:image\.[^.]+|pasted-\d+)$/
+
 /** Whether a file's resolved MIME type is an image (drives inline insertion). */
 function isImageMime(mimeType: string): boolean {
   return mimeType.startsWith('image/')
@@ -213,8 +216,7 @@ export async function processFileAttachments(
           return false
         // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
         const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
-        // The clipboard calls every picture that: it says nothing of this one.
-        const alt = info.filename === 'image.png' ? '' : info.filename
+        const alt = MADE_UP_NAME.test(info.filename) ? '' : info.filename
         chain.insertImage({ src: attachmentRef(row.id), alt }).run()
         pictureInserted(blockId, row)
         return true

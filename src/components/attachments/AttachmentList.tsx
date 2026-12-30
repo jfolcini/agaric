@@ -55,10 +55,10 @@ function RenameField({
   const [value, setValue] = useState(name)
   const givenUp = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const saveTyped = useEffectEvent((typed: string) => {
+  const saveTyped = useEffectEvent(() => {
+    const typed = value.trim()
     if (!givenUp.current && typed !== '' && typed !== opened) onSave(typed)
   })
-  const typedRef = useRef(name)
 
   useEffect(() => {
     // The field shows only once *Rename* is pressed, and all but the ending is there to type over.
@@ -66,7 +66,7 @@ function RenameField({
     const dot = opened.lastIndexOf('.')
     input?.focus()
     input?.setSelectionRange(0, dot > 0 ? dot : opened.length)
-    return () => saveTyped(typedRef.current.trim())
+    return () => saveTyped()
   }, [opened])
 
   return (
@@ -76,10 +76,7 @@ function RenameField({
       aria-label={t('attachments.rename', { name })}
       className="flex-1"
       value={value}
-      onChange={(e) => {
-        typedRef.current = e.target.value
-        setValue(e.target.value)
-      }}
+      onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return
         if (e.key !== 'Enter' && e.key !== 'Escape') return

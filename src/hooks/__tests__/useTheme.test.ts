@@ -25,7 +25,7 @@ import {
 } from '@/hooks/useTheme'
 import type { AndroidThemeBridge } from '@/lib/platform/android-theme-bridge'
 import { LOOK_NAMES } from '@/lib/preferences'
-import { PRINT_FILL } from '@/lib/print-fill'
+import { fillPageForPrint } from '@/lib/print-fill'
 
 // Mock matchMedia
 let mockDarkQuery = false
@@ -531,19 +531,23 @@ describe('useTheme', () => {
       expect([shown(), classList.contains('dark')]).toEqual(['spore', true])
     })
 
-    it('is Light, in Plain, from *Print…* to the end of the print, also for what mounts meanwhile', () => {
+    it('is Light, in Plain, from *Print…* to the end of the print, also for what mounts meanwhile', async () => {
       localStorage.setItem('agaric:look', 'spore')
       localStorage.setItem('theme-preference', 'dark')
       const { result } = renderHook(() => useTheme())
       const { classList } = document.documentElement
       expect(result.current.isDark).toBe(true)
 
-      act(() => void window.dispatchEvent(new Event(PRINT_FILL)))
+      let filled = Promise.resolve()
+      act(() => {
+        filled = fillPageForPrint()
+      })
       const late = renderHook(() => useTheme())
       expect([result.current.isDark, late.result.current.isDark]).toEqual([false, false])
       expect([shown(), classList.contains('dark')]).toEqual(['plain', false])
       expect(result.current.theme).toBe('dark')
 
+      await act(() => filled)
       act(() => void window.dispatchEvent(new Event('afterprint')))
       expect([result.current.isDark, late.result.current.isDark]).toEqual([true, true])
       expect([shown(), classList.contains('dark')]).toEqual(['spore', true])

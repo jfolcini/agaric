@@ -2641,6 +2641,9 @@ describe('EditableBlock', () => {
       ['paste.png', 'paste.png'],
       // What the clipboard calls every picture says nothing of this one.
       ['image.png', ''],
+      ['image.jpeg', ''],
+      // A file with no name takes this one.
+      ['pasted-1767052800000', ''],
     ])('inserts an inline image node on image paste, %s described as "%s"', async (name, alt) => {
       const { editor, insertImage } = makeChainEditor()
       render(

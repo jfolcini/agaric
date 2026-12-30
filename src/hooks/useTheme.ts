@@ -51,10 +51,10 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
+import { useIsPrinting } from '@/hooks/useIsPrinting'
 import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
 import { type Look, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
-import { PRINT_FILL } from '@/lib/print-fill'
 
 export type ThemePreference =
   | 'light'
@@ -158,26 +158,6 @@ function setPreference(next: ThemePreference): void {
     localStorageBroken = true
   }
   for (const listener of preferenceListeners) listener()
-}
-
-/**
- * True from *Print…* to the end of the print. The page is light from the wait on, not only
- * from `beforeprint`: a diagram is drawn in the theme's colours, and takes time to be drawn again.
- */
-let printing = false
-
-function subscribePrinting(callback: () => void): () => void {
-  const set = (next: boolean) => () => {
-    printing = next
-    callback()
-  }
-  const [start, end] = [set(true), set(false)]
-  window.addEventListener(PRINT_FILL, start)
-  window.addEventListener('afterprint', end)
-  return () => {
-    window.removeEventListener(PRINT_FILL, start)
-    window.removeEventListener('afterprint', end)
-  }
 }
 
 /** Subscribe to OS-level prefers-color-scheme changes. */
@@ -309,12 +289,9 @@ export function useTheme(): UseThemeReturn {
   // Track OS dark mode for 'auto' — listen for changes via useSyncExternalStore
   const systemDark = useSyncExternalStore(subscribeMediaQuery, getSystemDark, getSystemDarkServer)
 
-  // Paper is white: print Light, in Plain.
-  const isPrinting = useSyncExternalStore(
-    subscribePrinting,
-    () => printing,
-    () => false,
-  )
+  // Paper is white: print Light, in Plain. From *Print…* on, not only as the paper is taken: a
+  // diagram is drawn in the theme's colours, and takes time to be drawn again.
+  const isPrinting = useIsPrinting()
 
   const resolved = isPrinting ? 'light' : resolveTheme(theme, systemDark)
   const isDark = isResolvedDark(resolved)
@@ -327,16 +304,6 @@ export function useTheme(): UseThemeReturn {
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
-    // For a print the webview starts itself. `beforeprint` runs before it lays
-    // the page out.
-    const printLight = () => applyTheme('light', 'plain')
-    const restore = () => applyTheme(resolved, look)
-    window.addEventListener('beforeprint', printLight)
-    window.addEventListener('afterprint', restore)
-    return () => {
-      window.removeEventListener('beforeprint', printLight)
-      window.removeEventListener('afterprint', restore)
-    }
   }, [resolved, look])
 
   const setTheme = useCallback((next: ThemePreference) => {

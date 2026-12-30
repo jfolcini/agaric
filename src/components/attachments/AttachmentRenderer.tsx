@@ -107,6 +107,8 @@ function AttachmentImage({
   onImageCaptionChange,
   onLightboxOpen,
   onImageUrlChange,
+  barOpen,
+  onBarOpenChange,
   fallback,
 }: {
   att: Attachment
@@ -119,6 +121,9 @@ function AttachmentImage({
   onImageCaptionChange: (caption: string) => void
   onLightboxOpen: (attachmentId: string) => void
   onImageUrlChange: (attachmentId: string, url: string | null) => void
+  /** Whether this image shows the block's one size bar. */
+  barOpen: boolean
+  onBarOpenChange: (open: boolean) => void
   /** Stands in for an image that cannot be shown, so that its file can be downloaded. */
   fallback: React.ReactNode
 }): React.ReactElement {
@@ -127,7 +132,6 @@ function AttachmentImage({
   // until the placeholder actually approaches the viewport.
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const isTouch = useIsTouch()
-  const [imageHovered, setImageHovered] = useState(false)
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
   const saveProperty = useSaveImageProperty(blockId)
   // The bytes are there and are no image this webview can draw.
@@ -336,7 +340,7 @@ function AttachmentImage({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- this focusable group is the disclosure trigger for the inner ImageResizeToolbar: hover/focus reveal it and Enter/Space toggle it. It can't be a <button> because it wraps the <img> and a toolbar of nested buttons (nested interactive content is invalid), so the keyboard/pointer handlers must live on the group.
     <div
       ref={wrapperRef}
-      className={cn('group relative inline-block', ALIGNMENT_TEXT[imageAlignment])}
+      className={cn('group/picture relative inline-block', ALIGNMENT_TEXT[imageAlignment])}
       // While dragging, the live preview percent overrides the stored width.
       style={{ maxWidth: `${dragWidth ?? imageWidth}%` }}
       data-testid="image-resize-wrapper"
@@ -348,10 +352,10 @@ function AttachmentImage({
       tabIndex={0}
       // A finger enters and leaves with each tap, before its click: the arrows open the bar for it.
       onPointerEnter={(e) => {
-        if (e.pointerType !== 'touch') setImageHovered(true)
+        if (e.pointerType !== 'touch') onBarOpenChange(true)
       }}
       onPointerLeave={(e) => {
-        if (e.pointerType !== 'touch') setImageHovered(false)
+        if (e.pointerType !== 'touch') onBarOpenChange(false)
       }}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
@@ -359,19 +363,19 @@ function AttachmentImage({
         // not when the inner lightbox button bubbles its Enter/Space activation.
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
-          setImageHovered(!imageHovered)
+          onBarOpenChange(!barOpen)
         }
       }}
       onFocus={() => {
-        if (!isTouch) setImageHovered(true)
+        if (!isTouch) onBarOpenChange(true)
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
-          setImageHovered(false)
+          onBarOpenChange(false)
         }
       }}
     >
-      {imageHovered && (
+      {barOpen && (
         <ImageResizeToolbar
           blockId={blockId}
           currentWidth={imageWidth}
@@ -431,11 +435,11 @@ function AttachmentImage({
             size="icon-xs"
             tooltip={t('attachment.toggleResizeToolbar')}
             ariaLabel={t('attachment.toggleResizeToolbar')}
-            aria-expanded={imageHovered}
+            aria-expanded={barOpen}
             // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
             // whose touch area reaches it on a small one.
             className="absolute top-1 right-1 z-[7] print:hidden bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
-            onClick={() => setImageHovered(!imageHovered)}
+            onClick={() => onBarOpenChange(!barOpen)}
           >
             <MoveHorizontal />
           </IconButton>
@@ -444,13 +448,13 @@ function AttachmentImage({
             only — it signals the already-working resize toolbar exists. CSS-only
             so it adds no render churn: hidden at rest, fades in on hover/focus
             of the group. Suppressed once the toolbar is
-            actually open (`imageHovered`) to avoid two overlapping affordances.
+            actually open (`barOpen`) to avoid two overlapping affordances.
             `pointer-events-none` so it never intercepts the image/lightbox click. */}
-        {!isTouch && !imageHovered && (
+        {!isTouch && !barOpen && (
           <span
             aria-hidden="true"
             data-testid="image-resize-hint"
-            className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
+            className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within/picture:opacity-50 group-hover/picture:opacity-50"
           >
             <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
@@ -462,7 +466,7 @@ function AttachmentImage({
         <span
           data-testid="image-resize-handle"
           aria-hidden="true"
-          className={`touch-hit-area absolute bottom-1 z-[6] h-3.5 w-3.5 touch-none rounded-sm border border-white/70 bg-popover/80 opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-70 group-hover:opacity-70 coarse:opacity-60 ${
+          className={`touch-hit-area absolute bottom-1 z-[6] h-3.5 w-3.5 touch-none rounded-sm border border-white/70 bg-popover/80 opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within/picture:opacity-70 group-hover/picture:opacity-70 coarse:opacity-60 ${
             handleOnLeft ? 'left-1 cursor-nesw-resize' : 'right-1 cursor-nwse-resize'
           }`}
           onPointerDown={handleResizeStart}
@@ -739,6 +743,9 @@ export function AttachmentRenderer({
   const recording = useMemo(() => groupRecording(attachments), [attachments])
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
 
+  // One picture may hold the focus while the mouse is on another: the bar goes to the later.
+  const [barOf, setBarOf] = useState<string | null>(null)
+
   if (attachments.length === 0) return null
 
   const images = recording.rest.filter((att) => att.mime_type.startsWith('image/'))
@@ -746,7 +753,7 @@ export function AttachmentRenderer({
 
   return (
     <div
-      className="mt-1 flex flex-col gap-2 px-3 pb-1"
+      className="attachment-section mt-1 flex flex-col gap-2 px-3 pb-1"
       data-testid="attachment-section"
       data-alignment={imageAlignment}
     >
@@ -774,6 +781,10 @@ export function AttachmentRenderer({
               onImageCaptionChange={onImageCaptionChange}
               onLightboxOpen={onLightboxOpen}
               onImageUrlChange={onImageUrlChange}
+              barOpen={barOf === att.id}
+              onBarOpenChange={(open) =>
+                setBarOf((shown) => (open ? att.id : shown === att.id ? null : shown))
+              }
               fallback={chip(att)}
             />
           ))}

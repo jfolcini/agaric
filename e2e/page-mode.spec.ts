@@ -1543,6 +1543,26 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     expect(await axeViolations(page, '.page-editor')).toEqual([])
   })
 
+  test('a file under a block starts where its text does', async ({ page }) => {
+    const { ids } = await seedRows(page, 'Page file chip', [[0, 'notes']])
+    await ipc(page, 'add_attachment_with_bytes', {
+      blockId: ids[0],
+      filename: 'report.zip',
+      mimeType: 'application/zip',
+      bytes: btoa('zip'),
+    })
+    await openInPageMode(page, 'Page file chip', 1)
+    const block = page.locator(`${EDITOR} [data-page-block-id="${ids[0]}"]`)
+    const chip = block.getByRole('button', { name: 'Open file report.zip' })
+    await expect(chip).toBeVisible()
+    const text = await block.locator('p').evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().left
+    })
+    expect(await chip.evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(text, 0)
+  })
+
   test('an image dragged to a new size keeps it once Tab draws its block anew', async ({
     page,
   }) => {
