@@ -137,8 +137,8 @@ function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
 
 export type InPageFindVariant = 'pane' | 'overlay' | 'embedded'
 
-/** As wide as the strip, and never what makes it wider. */
-const UNDER_THE_ROW = 'w-0 min-w-full'
+/** As wide as the strip, and never what makes it wider: the margin takes back the strip's gap. */
+const UNDER_THE_ROW = '-mr-1.5 w-0 min-w-full'
 
 interface InPageFindProps {
   /**
