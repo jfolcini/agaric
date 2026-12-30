@@ -1921,42 +1921,31 @@ async fn run_fixture(path: &PathBuf) {
 mod conformance_fixtures_match_backend {
     use super::{fixture_paths, run_fixture};
 
+    /// A part's number is its place in the list.
     macro_rules! parts {
-        ($($name:ident = $part:literal),+ $(,)?) => {
-            const PARTS: &[usize] = &[$($part),+];
+        ($($name:ident),+ $(,)?) => {
+            #[allow(non_camel_case_types, reason = "named like their tests")]
+            enum Part {
+                $($name),+
+            }
+            const PARTS: usize = [$(Part::$name),+].len();
             $(
                 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
                 async fn $name() {
-                    run_part($part).await;
+                    run_part(Part::$name as usize).await;
                 }
             )+
         };
     }
 
     parts!(
-        part_0 = 0,
-        part_1 = 1,
-        part_2 = 2,
-        part_3 = 3,
-        part_4 = 4,
-        part_5 = 5,
-        part_6 = 6,
-        part_7 = 7,
+        part_0, part_1, part_2, part_3, part_4, part_5, part_6, part_7
     );
-
-    // A number left out would leave its fixtures out.
-    const _: () = {
-        let mut i = 0;
-        while i < PARTS.len() {
-            assert!(PARTS[i] == i, "the parts are numbered from 0, in order");
-            i += 1;
-        }
-    };
 
     async fn run_part(part: usize) {
         let paths = fixture_paths();
-        assert!(paths.len() > PARTS.len(), "too few conformance fixtures");
-        for path in paths.iter().skip(part).step_by(PARTS.len()) {
+        assert!(paths.len() > PARTS, "too few conformance fixtures");
+        for path in paths.iter().skip(part).step_by(PARTS) {
             run_fixture(path).await;
         }
     }

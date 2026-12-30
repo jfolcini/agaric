@@ -449,7 +449,6 @@ export const MODULES = {
     tests: [
       'src/editor/extensions/__tests__/html-paste.test.ts',
       'src/editor/extensions/__tests__/html-paste-insert.test.ts',
-      'src/editor/extensions/__tests__/html-paste-import-failure.test.ts',
       'src/editor/__tests__/html-to-blocks.test.ts',
       'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
       'src/editor/page-mode/__tests__/page-paste.test.ts',

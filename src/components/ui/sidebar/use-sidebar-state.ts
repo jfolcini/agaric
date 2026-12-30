@@ -66,8 +66,7 @@ export function useSidebarState({
   // pre-registry code.
   const [sidebarWidth, _setSidebarWidth] = React.useState(() => {
     const stored = readPreference(PREFERENCES.sidebarWidth)
-    if (stored >= SIDEBAR_WIDTH_MIN) return Math.min(stored, window.innerWidth * 0.5)
-    return SIDEBAR_WIDTH_DEFAULT
+    return stored >= SIDEBAR_WIDTH_MIN ? stored : SIDEBAR_WIDTH_DEFAULT
   })
   const setSidebarWidth = React.useCallback((width: number) => {
     const maxWidth = Math.floor(window.innerWidth * 0.5)

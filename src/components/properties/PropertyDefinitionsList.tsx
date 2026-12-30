@@ -56,6 +56,7 @@ import {
   selectOptionsJson,
   VALUE_TYPES,
   valueTypeLabel,
+  valueTypeName,
 } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -408,7 +409,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
           <SelectContent>
             {VALUE_TYPES.map((vt) => (
               <SelectItem key={vt} value={vt}>
-                {vt}
+                {valueTypeName(vt, t)}
               </SelectItem>
             ))}
           </SelectContent>

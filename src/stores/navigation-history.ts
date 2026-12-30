@@ -11,7 +11,7 @@
  * Back / Forward move the index, then replay the location. The recorder then
  * finds the screen equal to the current entry and records nothing. A replay
  * that lands somewhere slightly different (the tab was closed, so the page
- * opened in the active one) REPLACES the current entry instead of pushing, so
+ * opened in the empty one) REPLACES the current entry instead of pushing, so
  * it cannot cut off the forward half of the list.
  *
  * Cross-store like `page-rename`: it reads navigation, tabs, journal, space
@@ -44,7 +44,7 @@ export function periodStart(mode: JournalMode, date: Date): string {
 }
 
 /** Where the user is now, or `null` for the page editor with nothing open. */
-function currentNavLocation(): NavLocation | null {
+export function currentNavLocation(): NavLocation | null {
   const view = useNavigationStore.getState().currentView
   if (view === 'journal') {
     const { mode, currentDate } = useJournalStore.getState()
@@ -153,7 +153,7 @@ function openPage(loc: Extract<NavLocation, { kind: 'page' }>): void {
     return
   }
   // Forward to a page Back popped, a page deeper in the stack, or one whose
-  // tab was closed: open it in the active tab, under its current title in
+  // tab was closed, with an empty one left: open it in the active tab, under its current title in
   // case it was renamed since.
   const resolve = useResolveStore.getState()
   const title = resolve.has(loc.pageId) ? resolve.resolveTitle(loc.pageId) : loc.title
@@ -180,14 +180,37 @@ function replay(loc: NavLocation): void {
   }
 }
 
+/** Whether the page's tab was closed, and opening it would put it into a tab that holds another. */
+function isInClosedTab(loc: NavLocation): boolean {
+  if (loc.kind !== 'page') return false
+  const { tabs, activeTabIndex } = useTabsStore.getState()
+  return (
+    !tabs.some((tab) => tab.id === loc.tabId) && (tabs[activeTabIndex]?.pageStack.length ?? 0) > 0
+  )
+}
+
 /** The index Back (-1) or Forward (1) lands on, or `-1` when there is none. */
 function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
+  const here = entries[index]
+  // A deleted page would open as a dead editor; step over it, and over the place on the screen,
+  // which can be the next one past what was stepped over.
+  const skipped = (loc: NavLocation) =>
+    isDeletedPage(loc) || isInClosedTab(loc) || (here !== undefined && sameLocation(loc, here))
   let target = index + delta
-  // A deleted page would open as a dead editor; step over it.
-  while (entries[target] !== undefined && isDeletedPage(entries[target] as NavLocation)) {
-    target += delta
-  }
+  while (entries[target] !== undefined && skipped(entries[target] as NavLocation)) target += delta
   return entries[target] === undefined ? -1 : target
+}
+
+/** `entries`, those of a closed tab moved to the empty one that opens the page at `target`. */
+function inOpenTab(entries: readonly NavLocation[], target: number): NavLocation[] {
+  const loc = entries[target]
+  const { tabs, activeTabIndex } = useTabsStore.getState()
+  const tabId = tabs[activeTabIndex]?.id
+  if (loc?.kind !== 'page' || tabId === undefined || tabs.some((tab) => tab.id === loc.tabId))
+    return [...entries]
+  return entries.map((entry) =>
+    entry.kind === 'page' && entry.tabId === loc.tabId ? { ...entry, tabId } : entry,
+  )
 }
 
 function step(delta: -1 | 1): void {
@@ -195,11 +218,12 @@ function step(delta: -1 | 1): void {
   const nav = useNavigationStore.getState()
   const history = selectNavHistory(nav, space)
   const target = stepTarget(history, delta)
-  const loc = history.entries[target]
+  const entries = inOpenTab(history.entries, target)
+  const loc = entries[target]
   if (loc === undefined) return
   replaying = true
   steppedTo = loc
-  nav.setNavHistory(space, { entries: history.entries, index: target })
+  nav.setNavHistory(space, { entries, index: target })
   replay(loc)
 }
 

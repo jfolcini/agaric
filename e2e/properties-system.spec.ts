@@ -118,7 +118,7 @@ test.describe('Property drawer @editor', () => {
     await expect(sheet.getByText('Block properties')).toBeVisible()
 
     // Verify both properties are listed: context and project
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 
@@ -205,7 +205,7 @@ test.describe('Set property via drawer @editor', () => {
     await expect(sheet.getByText('No properties set')).not.toBeVisible()
 
     // The new property should now appear in the drawer
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
   })
 })
 
@@ -303,7 +303,7 @@ test.describe('Delete property via drawer @editor', () => {
     await expect(sheet.getByText('Block properties')).toBeVisible()
 
     // Both properties should be visible
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
 
     // Click the delete (X) button for the first property
@@ -313,7 +313,7 @@ test.describe('Delete property via drawer @editor', () => {
 
     // The "context" property should disappear from the drawer
     // (project should remain)
-    await expect(sheet.getByText('context', { exact: true })).not.toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).not.toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 })

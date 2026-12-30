@@ -2062,8 +2062,8 @@ describe('PageHeader breadcrumb', () => {
     expect(nav.textContent ?? '').not.toContain('/')
   })
 
-  it('does not show breadcrumb for flat page title', () => {
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Simple Page" />)
+  it.each(['Simple Page', 'https://example.com'])('does not show one for %s', (title) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
 
     expect(screen.queryByRole('navigation', { name: /page breadcrumb/i })).not.toBeInTheDocument()
   })
