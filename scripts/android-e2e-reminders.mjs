@@ -31,6 +31,7 @@ import { english } from './android-ui-labels.mjs'
 
 const ADD_BLOCK = english('action.addBlock')
 const CAPTURE = english('quickCapture.saveButton')
+const CAPTURED = english('quickCapture.successToast')
 const MENU = english('sidebar.openMenu')
 const SETTINGS = english('sidebar.settings')
 const REMINDERS_TAB = english('settings.tabNotifications')
@@ -140,6 +141,10 @@ async function main() {
   await waitFor(`'${TASK}' never reached the journal`, (nodes) =>
     labelled(ADD_BLOCK)(nodes) && box(TODO)(nodes) ? onTask(nodes) : undefined,
   )
+  // On a screen this small the capture's message lies over the slash menu and takes its tap.
+  await waitFor("the capture's message did not go away", (nodes) =>
+    labelled(CAPTURED)(nodes) ? undefined : onTask(nodes),
+  )
   // A tap can land while the keyboard moves the page, so it repeats until the
   // cursor is in the task.
   await waitFor('the task did not open for editing', (nodes) => {
@@ -151,14 +156,11 @@ async function main() {
   key(KEYCODE_MOVE_END)
   type(' /due')
   tap(await waitFor('the slash menu never offered DUE', starting('DUE')))
-  // The sheet ignores a tap in its first moment, so the tap repeats until the
-  // date is on the task, named as in `Tomorrow, Due …`.
-  await waitFor('the task got no due date', (nodes) => {
-    const date = nodes.find((n) => n.label.startsWith(TOMORROW) && n.label.includes(DUE))
-    const tomorrow = labelled(TOMORROW)(nodes)
-    if (!date && tomorrow) tap(tomorrow)
-    return date
-  })
+  tap(await waitFor(`the date sheet never offered '${TOMORROW}'`, labelled(TOMORROW)))
+  // The date's name starts with the word on it, as in `Tomorrow, Due …`.
+  await waitFor('the task got no due date', (nodes) =>
+    nodes.find((n) => n.label.startsWith(TOMORROW) && n.label.includes(DUE)),
+  )
   key(KEYCODE_ESCAPE)
 
   await leave()
