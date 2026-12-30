@@ -1211,7 +1211,7 @@ describe('SortableBlock priority badge', () => {
     await user.click(badge)
 
     expect(onTogglePriority).toHaveBeenCalledOnce()
-    expect(onTogglePriority).toHaveBeenCalledWith('BLOCK_42')
+    expect(onTogglePriority.mock.calls[0]?.[0]).toBe('BLOCK_42')
   })
 
   it('does not crash when onTogglePriority is not provided', async () => {
@@ -3138,6 +3138,8 @@ describe('SortableBlock property chips', () => {
 describe('SortableBlock property chip click-to-edit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // Definitions are per space; the block is in the active one.
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockUseSortable.mockReturnValue(makeSortable())
     mockSetProperty.mockResolvedValue({ op_refs: [] })
   })

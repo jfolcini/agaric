@@ -341,14 +341,13 @@ beforeEach(() => {
     currentView: 'page-editor',
     selectedBlockId: null,
   })
+  // Page-blocks `load()` early-returns without a space. Set before the tabs: a
+  // change of space brings in that space's own.
+  useSpaceStore.setState({ currentSpaceId: TEST_SPACE_ID })
   useTabsStore.setState({
     tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
     activeTabIndex: 0,
   })
-  // Page-blocks `load()` now early-returns when `currentSpaceId`
-  // is null. Seed a non-null space so existing tests keep driving the
-  // IPC path.
-  useSpaceStore.setState({ currentSpaceId: TEST_SPACE_ID })
   stubInvoke()
 })
 

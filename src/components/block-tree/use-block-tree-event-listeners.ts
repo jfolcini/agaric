@@ -33,31 +33,23 @@ import { pasteIntoBlock, type PastePayload } from '@/components/block-tree/paste
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { useBlockFlush } from '@/components/block-tree/use-block-flush'
 import { setBlockPriority } from '@/components/block-tree/use-block-properties'
-import {
-  applyContentEdit,
-  notifyUndo,
-  readCurrentContent,
-} from '@/components/block-tree/use-block-slash-commands/helpers'
+import { notifyUndo } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
 import { handleAttach } from '@/components/block-tree/use-block-slash-commands/useSlashCommandProperty'
 import {
   handleCallout,
   handleDivider,
+  turnInto,
 } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
-import { type BlockTypeToken, convertBlockContent } from '@/lib/block-type-convert'
-import {
-  contentShowsListMarker,
-  type ListStyle,
-  listStyleForBlockType,
-  setListStyle,
-} from '@/lib/list-style'
+import type { BlockTypeToken } from '@/lib/block-type-convert'
+import { contentShowsListMarker, type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { type BlockCommandHandler, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
-import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
+import type { PageBlockState } from '@/stores/page-blocks'
 import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 /** Known callout variants (mirrors `CALLOUT_CONFIG` in RichContentRenderer). */
@@ -214,29 +206,10 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     }
 
     // Turn-into menu: convert the focused block to `detail.type`
-    // (a BlockTypeToken) via the shared markdown convert + content-edit path,
-    // identical to the slash `/turn-*` family and the context-menu Turn-into.
-    // Also writes the `listStyle` property `type` implies
-    // (see `useSlashCommandStructural.handleTurnInto`'s matching comment),
-    // then, for a list, clears the task state, both in the edit's
-    // undo entry.
+    // (a BlockTypeToken), as the slash `/turn-*` family does.
     const onTurnInto: BlockCommandHandler = (blockId, detail) => {
       const type = (detail as { type?: BlockTypeToken } | undefined)?.type
-      if (!type) return
-      const ctx = buildCtx(blockId)
-      void holdUndoWhile(rootParentId, async () => {
-        const newContent = convertBlockContent(readCurrentContent(ctx), type)
-        if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) return
-        const style = listStyleForBlockType(type)
-        try {
-          notifyUndo(rootParentId, await setListStyle(blockId, style))
-        } catch (err) {
-          logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
-          notify.error(t('slash.turnIntoFailed'))
-          return
-        }
-        if (style !== 'none') await clearTaskStates(pageStore, [blockId])
-      })
+      if (type) void turnInto(buildCtx(blockId), type)
     }
 
     // The editor's undo took back a change that left the block's list

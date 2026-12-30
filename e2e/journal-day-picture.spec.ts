@@ -35,6 +35,12 @@ async function openDay(page: Page, look = 'spore') {
   await page.addInitScript((name) => localStorage.setItem('agaric:look', name), look)
   await waitForBoot(page)
   await expect(canvas(page)).toBeVisible()
+  // The picture is there before the seed's notes and tasks of the day are.
+  await expect(page.locator('.block-static')).toHaveCount(5)
+  const tasks = page.getByTestId('day-tasks')
+  await expect(tasks.getByRole('tab', { name: 'All 4' })).toBeVisible()
+  // The page a task is on comes last.
+  await expect(tasks.getByRole('link', { name: 'Projects' }).first()).toBeVisible()
 }
 
 /**

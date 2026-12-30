@@ -174,6 +174,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -1532,6 +1533,20 @@ describe('PageModeEditor', () => {
       expect(document.activeElement === editor.view.dom).toBe(focused)
       unmount()
     }
+  })
+
+  it('an empty page leaves the focus on a button pressed as it opened', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const { pageId } = seedPage([''])
+    const { container } = renderPageMode(pageId)
+    await screen.findByRole('textbox', { name: t('pageMode.editorLabel') })
+    const button = document.createElement('button')
+    container.append(button)
+
+    button.focus()
+    act(() => frames.splice(0).forEach((frame) => frame(0)))
+    expect(button).toHaveFocus()
   })
 
   it('opens another page while the save of the one left is still out', async () => {
@@ -3563,13 +3578,13 @@ describe('PageModeEditor properties (#5743)', () => {
       )
     })
 
-    // The completion appends the next occurrence under the page (`build_recurrence_sibling_in_tx`).
+    // The completion makes the next occurrence right after the task (`build_recurrence_sibling_in_tx`).
     await waitFor(() => {
       expect(editor.state.doc.childCount).toBe(3)
     })
-    const next = blockIdOf(editor.state.doc.child(2))
+    const next = blockIdOf(editor.state.doc.child(1))
     expect([...ids, pageId]).not.toContain(next)
-    expect(docTexts(editor)).toEqual(['water plants', 'plain', 'water plants'])
+    expect(docTexts(editor)).toEqual(['water plants', 'water plants', 'plain'])
     await waitFor(() => {
       expect(
         container
@@ -5097,8 +5112,6 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     const query = inBlock(container, ids[1] as string).getByTestId('query-result')
     const asked = callsTo('run_advanced_query')
     const draw = vi.spyOn(ReactRenderer.prototype, 'render')
-    // An earlier test's spy on the prototype is this one, and counted this page's first draws.
-    draw.mockClear()
     act(() => {
       editor.view.focus()
     })
@@ -5253,6 +5266,25 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     await waitFor(async () => {
       expect(await axe(screen.getByTestId('suggestion-popup'))).toHaveNoViolations()
     })
+  })
+
+  it('/date puts the link to the day where the caret is', async () => {
+    const { pageId, ids } = seedPage(['alpha beta'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeIn(editor, 0, 6, '/date')
+    await pick(/^DATE /)
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+    fireEvent.change(field, { target: { value: '2026-12-24' } })
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter' })
+    })
+    await inBlock(container, ids[0] as string, '[data-testid="block-link-chip"]')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(backendText(ids[0] as string)).toMatch(/^alpha \[\[[0-9A-Z]{26}\]\]beta$/)
   })
 
   it('Enter picks from the open menu, not a split; Escape closes it and writes nothing', async () => {

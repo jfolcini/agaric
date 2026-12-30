@@ -10,7 +10,6 @@
 
 import { devices } from '@playwright/test'
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSheet,
   expect,
@@ -22,37 +21,13 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { PAGE_EDITOR, seedPage } from './page-mode'
 
 type Page = import('@playwright/test').Page
-
-const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
-
-/** A page titled `title` holding `texts`, top-level; resolves the blocks' ids. */
-async function seedPage(page: Page, title: string, texts: readonly string[]): Promise<string[]> {
-  const pageId = await ipc<string>(page, 'create_page_in_space', {
-    parentId: null,
-    content: title,
-    spaceId: SCOPE.space_id,
-  })
-  const ids: string[] = []
-  for (const content of texts) {
-    const row = await ipc<{ id: string }>(page, 'create_block', {
-      blockType: 'content',
-      content,
-      parentId: pageId,
-      index: null,
-      scope: SCOPE,
-    })
-    ids.push(row.id)
-  }
-  return ids
-}
 
 const toolbar = (page: Page) => page.getByTestId('formatting-toolbar')
 
 const row = (page: Page, id: string | undefined) => page.locator(`li[data-block-id="${id}"]`)
-
-const PAGE_EDITOR = '[data-testid="page-mode-editor"]'
 
 /** Tap into a page-mode block's text, once ProseMirror has taken the focus and put its selection back. */
 async function tapIntoPageBlock(page: Page, id: string | undefined): Promise<void> {
@@ -124,7 +99,12 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
   test('Indent makes the block a child of the one above, Outdent takes it back out', async ({
     page,
   }) => {
-    const [first, second] = await seedPage(page, 'Phone indent', ['first', 'second'])
+    const {
+      ids: [first, second],
+    } = await seedPage(page, 'Phone indent', [
+      [0, 'first'],
+      [0, 'second'],
+    ])
     await openPageMobile(page, 'Phone indent')
     await expect(row(page, second)).toHaveAttribute('aria-level', '1')
 
@@ -147,11 +127,21 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
     await expect(row(page, second)).toHaveAttribute('aria-level', '1')
   })
 
-  test('in page mode, Indent and Outdent move the block the caret is in', async ({ page }) => {
-    const [first, second] = await seedPage(page, 'Phone page indent', ['first', 'second'])
-    await openPageMobile(page, 'Phone page indent')
+  /** Open the page and switch it to page mode, which it is remembered for. */
+  async function openInPageMode(page: Page, title: string): Promise<void> {
+    await openPageMobile(page, title)
     await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
     await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
+  }
+
+  test('in page mode, Indent moves the block the caret is in', async ({ page }) => {
+    const {
+      ids: [first, second],
+    } = await seedPage(page, 'Phone page indent', [
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await openInPageMode(page, 'Phone page indent')
     const pageBlock = page.locator(`${PAGE_EDITOR} [data-page-block-id="${second}"]`)
     await expect(pageBlock).toHaveAttribute('data-depth', '0')
 
@@ -159,13 +149,23 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
     await toolbar(page).getByRole('button', { name: 'Indent', exact: true }).tap()
     await expect(pageBlock).toHaveAttribute('data-depth', '1')
 
-    // Page mode is remembered for the page, so it opens in page mode again.
     await reopen(page, 'Phone page indent')
     await expect(pageBlock).toHaveAttribute('data-depth', '1')
     const indented = await ipc<{ parent_id: string | null }>(page, 'get_block', {
       blockId: second,
     })
     expect(indented.parent_id).toBe(first)
+  })
+
+  test('in page mode, Outdent moves the block the caret is in', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Phone page outdent', [
+      [0, 'first'],
+      [1, 'second'],
+    ])
+    const second = ids[1]
+    await openInPageMode(page, 'Phone page outdent')
+    const pageBlock = page.locator(`${PAGE_EDITOR} [data-page-block-id="${second}"]`)
+    await expect(pageBlock).toHaveAttribute('data-depth', '1')
 
     // Page mode's bar also carries Block actions, which takes Outdent's slot: it is under More.
     await tapIntoPageBlock(page, second)
@@ -176,7 +176,7 @@ test.describe('Indent and Outdent on the phone toolbar @editor @mobile', () => {
       .tap()
     await expect(pageBlock).toHaveAttribute('data-depth', '0')
 
-    await reopen(page, 'Phone page indent')
+    await reopen(page, 'Phone page outdent')
     await expect(pageBlock).toHaveAttribute('data-depth', '0')
   })
 })
@@ -200,7 +200,9 @@ test.describe('closing a toolbar menu on a phone @editor @mobile', () => {
     test(`${path.join(', ')}: what is typed after closing it goes on in the block`, async ({
       page,
     }) => {
-      const [id] = await seedPage(page, 'Phone menus', ['first'])
+      const {
+        ids: [id],
+      } = await seedPage(page, 'Phone menus', [[0, 'first']])
       await openPageMobile(page, 'Phone menus')
       const editor = await focusBlockById(page, id as string)
       await page.keyboard.press('Control+a')
@@ -276,7 +278,9 @@ test.describe('the Date menu on a phone @editor @mobile', () => {
   })
 
   test('opens as a sheet, and the due date set from it persists', async ({ page }) => {
-    const [id] = await seedPage(page, 'Phone date menu', ['a task'])
+    const {
+      ids: [id],
+    } = await seedPage(page, 'Phone date menu', [[0, 'a task']])
     await openPageMobile(page, 'Phone date menu')
     await focusBlockById(page, id as string)
     await toolbar(page).getByRole('button', { name: 'Date', exact: true }).tap()

@@ -63,9 +63,11 @@ test('coming back to a long page restores the row the user left @pages @editor',
   await page.mouse.move((pane?.x ?? 0) + 300, (pane?.y ?? 0) + 300)
   for (let i = 1; i <= 30; i++) {
     await page.mouse.wheel(0, 200)
-    await expect
-      .poll(() => page.locator('#main-content').evaluate((el) => el.scrollTop))
-      .toBe(i * 200)
+    // Asked every frame: `expect.poll` would sleep at each step.
+    await page.waitForFunction(
+      (top) => document.getElementById('main-content')?.scrollTop === top,
+      i * 200,
+    )
   }
   const left = await topRow(page)
   expect(left?.text).toMatch(/^row \d+/)

@@ -171,6 +171,37 @@ describe('attachment links (#6032)', () => {
   })
 })
 
+describe('a press on a web link', () => {
+  const renderLink = () => {
+    mockOpenUrl.mockClear()
+    render(
+      <>
+        {renderTextInline(
+          textNode('the docs', [{ type: 'link', attrs: { href: 'https://ok.test' } }]),
+          'k',
+          ctx,
+        )}
+      </>,
+    )
+    return screen.getByRole('link')
+  }
+
+  it('opens it once for a double click', () => {
+    const link = renderLink()
+    fireEvent.click(link, { detail: 1 })
+    fireEvent.click(link, { detail: 2 })
+    expect(mockOpenUrl).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens nothing for a press that selected words of it', () => {
+    const link = renderLink()
+    window.getSelection()?.selectAllChildren(link)
+    fireEvent.click(link, { detail: 1 })
+    expect(mockOpenUrl).not.toHaveBeenCalled()
+    window.getSelection()?.removeAllRanges()
+  })
+})
+
 describe('highlight text colour (#6528)', () => {
   // Without a text colour the browser paints `<mark>` text black, 4.2:1 on the
   // Dark theme's highlight; the token is the one the contrast test measures.

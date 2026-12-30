@@ -82,6 +82,32 @@ test('the Agenda checkbox ticks the task like a block @journal @editor', async (
   await expect(page.getByTestId('agenda-view')).toBeVisible()
 })
 
+test('a press just off the checkbox ticks the task and opens no page @journal', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])
+  await navigateToView(page, 'Agenda')
+  const row = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
+  const box = row.getByTestId('task-checkbox-todo')
+  for (const [x, y] of [
+    [-3, 0],
+    [3, 0],
+    [0, -3],
+    [0, 3],
+  ] as const) {
+    const at = await box.boundingBox()
+    if (at === null) throw new Error('the checkbox is not laid out')
+    await page.mouse.click(
+      x < 0 ? at.x + x : at.x + (x > 0 ? at.width : at.width / 2) + x,
+      y < 0 ? at.y + y : at.y + (y > 0 ? at.height : at.height / 2) + y,
+    )
+    await expect(row.getByTestId('task-checkbox-done')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Undo', exact: true }).last().click()
+    await expect(box).toHaveCount(1)
+  }
+  await expect(page.getByTestId('agenda-view')).toBeVisible()
+})
+
 test('in a narrow window only a tag row with a date takes two lines @pages', async ({ page }) => {
   await seedSearchBlocks(page, [
     { content: TASK, todo: 'TODO', due: 0, tagIds: [SEED_IDS.TAG_IDEA] },

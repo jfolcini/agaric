@@ -154,12 +154,15 @@ test('Enter in the search box opens the page found, and the arrows choose anothe
   await waitForBoot(page)
   await navigateToView(page, 'Pages')
   const search = page.getByPlaceholder('Search pages...')
+  // The box narrows the pages that are there: none before the list is in.
+  await expect(pageRow(page, 'Projects')).toBeVisible()
   await search.fill('quick')
   await expect(pageRow(page, 'Projects')).toHaveCount(0)
   await search.press('Enter')
   await expect(pageTitle(page)).toHaveText('Quick Notes')
 
   await navigateToView(page, 'Pages')
+  await expect(pageRow(page, 'Quick Notes')).toBeVisible()
   await search.fill('meeting')
   await expect(pageRow(page, 'Quick Notes')).toHaveCount(0)
   const second = page.locator('[data-page-item] .page-browser-item-title').nth(1)

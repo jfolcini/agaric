@@ -171,14 +171,9 @@ beforeEach(() => {
     currentView: 'page-editor',
     selectedBlockId: null,
   })
-  useTabsStore.setState({
-    tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
-    activeTabIndex: 0,
-  })
-  useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  useUndoStore.setState({ pages: new Map() })
   // seed two spaces so the "Move to space" sub-menu
   // (which filters out the current space) has a non-empty target list.
+  // Before the tabs: a switch of space brings that space's own.
   useSpaceStore.setState({
     currentSpaceId: SEED_IDS.SPACE_PERSONAL,
     availableSpaces: [
@@ -187,6 +182,12 @@ beforeEach(() => {
     ],
     isReady: true,
   })
+  useTabsStore.setState({
+    tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
+    activeTabIndex: 0,
+  })
+  useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
+  useUndoStore.setState({ pages: new Map() })
   // Default: no tags exist, no tags applied
   mockedInvoke.mockImplementation(async (cmd: string) => {
     if (cmd === 'list_blocks') return emptyPage

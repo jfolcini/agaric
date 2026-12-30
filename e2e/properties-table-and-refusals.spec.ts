@@ -208,6 +208,7 @@ test.describe('Page Properties table @editor', () => {
   test('add from a definition, create a definition, edit and delete each survive reopening', async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     // Add from the existing `reviewer` definition.
     const properties = await openPagePropertiesFromMenu(page)
     await properties.getByRole('button', { name: 'Add property', exact: true }).click()

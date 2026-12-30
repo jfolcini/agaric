@@ -202,6 +202,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
   test('Move up, Move down, Duplicate and Merge act on the block under the pointer, not the caret', async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     const { pageId, ids } = await seedRows(page, 'Menu arrange', [
       [0, 'one '],
       [0, 'two'],
@@ -378,6 +379,8 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
       .click()
     await expect(menu(page)).toBeHidden()
     await expect.poll(() => readClipboard(page)).toBe('- b one\n  - b child\n\nb two\n')
+    // It lies over the block pressed next until it goes by itself.
+    await page.getByRole('button', { name: 'Close toast' }).click()
 
     await selectBlocks(page, 1, 3)
     await rightClick(page, ids[3])

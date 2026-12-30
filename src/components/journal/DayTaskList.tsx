@@ -16,6 +16,7 @@ import { BlockListItem } from '@/components/editor/BlockListItem'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { taskRowKeys } from '@/lib/agenda-projection'
 import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 
@@ -61,7 +62,15 @@ export function DayTaskList({
       const row = shown[index]?.task ?? projected[index - shown.length]?.block
       if (row) handleBlockClick(row)
     },
-    { homeEnd: true, pageUpDown: true, resetKey: label },
+    {
+      homeEnd: true,
+      pageUpDown: true,
+      resetKey: label,
+      rowKeys: taskRowKeys(
+        shown.map(({ task }) => task),
+        projected,
+      ),
+    },
   )
   return (
     // Roving tabindex: the focused row is the one tab stop, and its keys bubble up to here.

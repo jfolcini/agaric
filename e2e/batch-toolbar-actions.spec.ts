@@ -72,9 +72,7 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     await blurEditors(page)
     await page.keyboard.press('Control+z')
     await expect(
-      page
-        .getByLabel('Notifications alt+T')
-        .getByText(`Undid ${ids.length} changes`, { exact: true }),
+      page.getByLabel('Notifications F8').getByText(`Undid ${ids.length} changes`, { exact: true }),
     ).toBeVisible()
 
     await reopenPage(page, PAGE)
@@ -179,7 +177,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()
-    const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 5,?001 blocks/)
+    const deleted = page.getByLabel('Notifications F8').getByText(/Deleted 5,?001 blocks/)
     await expect(deleted).toBeVisible({ timeout: BULK_WRITE_MS })
     // The emptied page offers one blank block to type in.
     await expect(page.getByText('block 0', { exact: true })).toHaveCount(0)
@@ -190,7 +188,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
       .getByRole('button', { name: 'Undo' })
       .click()
     await expect(
-      page.getByLabel('Notifications alt+T').getByText('Undone', { exact: true }),
+      page.getByLabel('Notifications F8').getByText('Undone', { exact: true }),
     ).toBeVisible({ timeout: BULK_WRITE_MS })
     await reopenPage(page, title)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()

@@ -492,12 +492,12 @@ describe('BlockMetadataRow', () => {
     expect(container.querySelector('.block-metadata-row')).not.toBeInTheDocument()
   })
 
-  it('calls onTogglePriority on priority badge click', async () => {
+  it('a click on the priority badge steps to the next level, from the last to the first', async () => {
     const user = userEvent.setup()
-    const onToggle = vi.fn()
-    renderMetadata(makeMetaProps({ priority: '2', onTogglePriority: onToggle }))
+    const onToggle = vi.fn<NonNullable<BlockMetadataRowProps['onTogglePriority']>>()
+    renderMetadata(makeMetaProps({ priority: '3', onTogglePriority: onToggle }))
     await user.click(screen.getByTestId('priority-badge'))
-    expect(onToggle).toHaveBeenCalledWith('BLOCK_1')
+    expect(onToggle.mock.calls.map(([id, next]) => [id, next?.('3')])).toEqual([['BLOCK_1', '1']])
   })
 
   // The priority badge is a toggle button; it must expose its
@@ -1085,7 +1085,7 @@ describe('BlockInlineControls focus retention (#1498)', () => {
     const btn = screen.getByTestId('priority-badge')
     fireMouseDownAndAssertPrevented(btn)
     await user.click(btn)
-    expect(onTogglePriority).toHaveBeenCalledWith('BLOCK_1')
+    expect(onTogglePriority).toHaveBeenCalledTimes(1)
   })
 
   it('attachment-badge: prevents default on mousedown and still fires onToggleAttachments', async () => {

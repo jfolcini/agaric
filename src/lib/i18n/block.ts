@@ -350,7 +350,8 @@ export const block: Record<string, string> = {
   // blocks changed; {{state}} = a task keyword (TODO, DOING, DONE) or the task.noneState
   // translation when the state was cleared; {{count}} = blocks.
   'blockTree.updateFailedMessage': '{{failCount}} of {{totalCount}} failed to update',
-  'blockTree.setStateMessage': 'Set {{successCount}} block(s) to {{state}}',
+  'blockTree.setStateMessage_one': 'Set {{count}} block to {{state}}',
+  'blockTree.setStateMessage_other': 'Set {{count}} blocks to {{state}}',
   'blockTree.deleteFailedMessage': '{{failCount}} of {{totalCount}} failed to delete',
   // The toast carries its own Undo action; Ctrl+Z does not reach it in the journal.
   'blockTree.deletedMessageUndo_one': 'Deleted {{count}} block',

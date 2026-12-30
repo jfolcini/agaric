@@ -104,6 +104,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
+import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
@@ -183,6 +184,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -714,7 +716,7 @@ function PageModeDocument({
         },
         cycle: (id: string) => actions.current.cycle(id),
         setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
-        cyclePriority: (id: string) => actions.current.cyclePriority(id),
+        cyclePriority: (id: string, next?: PriorityStep) => actions.current.cyclePriority(id, next),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
@@ -826,7 +828,9 @@ function PageModeDocument({
   const shown = useEffectEvent(() => onShown?.())
   const cycleTask = useEffectEvent((id: string) => handleToggleTodo(id))
   const setTask = useEffectEvent((id: string, state: TodoState | null) => handleSetTodo(id, state))
-  const cyclePriority = useEffectEvent((id: string) => handleTogglePriority(id))
+  const cyclePriority = useEffectEvent((id: string, next?: PriorityStep) =>
+    handleTogglePriority(id, next),
+  )
   const openDatePicker = useEffectEvent((id: string, mode: 'due' | 'schedule') =>
     openDatePickerFor(id, mode),
   )
@@ -1140,7 +1144,7 @@ function PageModeDocument({
         void afterSaveAll(ids, async (saved) => {
           await setTodoStateOnBlocks(pageStore, pageId, saved, state, t, clearLists)
         }),
-      cyclePriority: (id) => afterSave(id, () => cyclePriority(id)),
+      cyclePriority: (id, next) => afterSave(id, () => cyclePriority(id, next)),
       // A refusal puts back the priorities it showed itself.
       cyclePriorities: (ids) =>
         void afterSaveAll(ids, async (saved) => {
@@ -1405,7 +1409,7 @@ function PageModeDocument({
     else {
       takeFocused()
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-      if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus()
+      if (blocks.length <= 1 && !blocks[0]?.content) focusSoon(editor)
     }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()

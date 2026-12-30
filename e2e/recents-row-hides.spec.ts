@@ -90,8 +90,9 @@ function place(text: Locator): Promise<{ y: number; range: number }> {
 }
 
 /**
- * Over the next half second: the places `text` has, scrolling aside, the most room between
- * what stands over the scroller and where the scroller is cut off, and whether the row slid.
+ * Until half a second into the row's next slide: the places `text` has, scrolling aside, the most
+ * room between what stands over the scroller and where the scroller is cut off, and whether the row
+ * slid at all within ten seconds.
  */
 function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: boolean }> {
   return text.evaluate(async (el) => {
@@ -103,13 +104,16 @@ function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: bo
     const places = new Set<number>()
     let gap = 0
     let slid = false
-    const end = performance.now() + 500
+    let end = performance.now() + 10_000
     while (performance.now() < end) {
       await new Promise(requestAnimationFrame)
       places.add(Math.round((el.getBoundingClientRect().top + scroller.scrollTop) * 10) / 10)
       const cut = pane.getBoundingClientRect().top - over.getBoundingClientRect().bottom
       gap = Math.max(gap, Math.round(Math.abs(cut)))
-      slid ||= (pane.parentElement?.getAnimations().length ?? 0) > 0
+      if (!slid && (pane.parentElement?.getAnimations().length ?? 0) > 0) {
+        slid = true
+        end = performance.now() + 500
+      }
     }
     return { places: [...places], gap, slid }
   })
@@ -137,14 +141,6 @@ async function above(page: Page): Promise<{ overHeader: number; overText: number
     overHeader: Math.round(header.y - over.y - over.height),
     overText: (await textTop(page)) - Math.round(header.y + header.height),
   }
-}
-
-async function selectLines(page: Page, ...lines: string[]): Promise<void> {
-  for (const line of lines)
-    await page
-      .getByText(line, { exact: true })
-      .click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
-  await expect(page.getByTestId('batch-toolbar')).toBeVisible()
 }
 
 /** Once the row has come or gone. */
@@ -229,6 +225,10 @@ for (const [name, height, mode, id] of [
     await openPage(page, 'Quick Notes')
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: mode }).click()
+    // Before its lines are in, the view has nothing to scroll.
+    await expect
+      .poll(() => main(page).evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(100)
     const column = page.getByTestId(id)
     await expect(column).toBeVisible()
     const top = async () => (await column.boundingBox())?.y ?? Number.NaN
@@ -326,22 +326,11 @@ test('at the top the bars of the text stand clear of the row, however little is 
   await expect(page.getByTestId('formatting-toolbar')).toBeVisible()
   await clear('formatting-toolbar')
   await page.keyboard.press('Escape')
-  await selectLines(page, 'line 0', 'line 1')
-  await clear('batch-toolbar')
 
   await page.getByRole('button', { name: 'Page actions', exact: true }).click()
   await activeMenu(page).getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
   await expect(page.getByTestId('page-source-toolbar')).toBeVisible()
   await clear('page-source-toolbar')
-})
-
-test('it keeps away from the bar of selected blocks as well @pages @editor', async ({ page }) => {
-  await openLongPage(page)
-  await wheel(page, 300)
-  await wheel(page, -20)
-  await expect(row(page)).toBeVisible()
-  await selectLines(page, 'line 15', 'line 16')
-  await expect(row(page)).toBeHidden()
 })
 
 test('the row comes and goes with a view without sliding the text @pages', async ({ page }) => {

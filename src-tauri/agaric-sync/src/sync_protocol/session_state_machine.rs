@@ -1819,7 +1819,10 @@ impl SyncOrchestrator {
     async fn collect_op_batches_for_peer(&self) -> Result<Vec<Vec<OpTransfer>>, AppError> {
         use crate::sync_constants::{MAX_OP_LOG_BATCH_PAYLOAD_SIZE, OP_LOG_BATCH_INLINE_MAX_BYTES};
         let records = collect_ops_for_peer(&self.pool, &self.peer_advertised_heads).await?;
-        let mut batches = batch_ops_for_wire(records, OP_LOG_BATCH_INLINE_MAX_BYTES);
+        let mut batches = batch_ops_for_wire(
+            records,
+            agaric_store::pagination::or_lowered(OP_LOG_BATCH_INLINE_MAX_BYTES),
+        );
         // `batch_ops_for_wire` isolates any over-bound record in its own
         // batch, so filtering at the batch level drops exactly that record.
         batches.retain(|batch| {

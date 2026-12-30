@@ -18,12 +18,14 @@ async function addJournalBlock(page: import('@playwright/test').Page, text: stri
     .first()
     .click()
   const editor = page.getByRole('textbox', { name: 'Block editor' })
-  await expect(editor).toBeVisible({ timeout: 5000 })
-  await editor.pressSequentially(text, { delay: 15 })
-  await editor.press('Enter')
-  const fresh = page.getByRole('textbox', { name: 'Block editor' })
-  if (await fresh.isVisible().catch(() => false)) await fresh.press('Escape')
-  await expect(page.getByText(text, { exact: false }).first()).toBeVisible()
+  await expect(editor).toBeFocused()
+  await page.keyboard.type(text)
+  await page.keyboard.press('Enter')
+  // The new line under it takes the editor, and goes again when it is left empty.
+  await expect(page.getByTestId('block-static').filter({ hasText: text })).toBeVisible()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
 }
 
 const dragHandleOpacity = (block: import('@playwright/test').Locator) =>
@@ -40,15 +42,12 @@ test.describe('Journal gutter controls reveal per-block (#1243) @editor @journal
   test('hovering one block reveals only its own gutter controls, not every block', async ({
     page,
   }) => {
-    // Two sibling blocks are enough to prove the contract; the daily-view
-    // Enter/Escape flow nets a variable count, so assert ≥ 2 rather than a
-    // fixed number.
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    await expect(page.getByText('Buy groceries')).toBeVisible()
+    const seeded = await blocks.count()
     await addJournalBlock(page, 'Alpha journal block')
     await addJournalBlock(page, 'Bravo journal block')
-    await addJournalBlock(page, 'Charlie journal block')
-
-    const blocks = page.locator('[data-testid="sortable-block"]')
-    await expect.poll(() => blocks.count()).toBeGreaterThanOrEqual(2)
+    await expect(blocks).toHaveCount(seeded + 2)
 
     const first = blocks.nth(0)
     const second = blocks.nth(1)

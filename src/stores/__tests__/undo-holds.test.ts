@@ -7,6 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -108,6 +109,39 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
 
   await useUndoStore.getState().redo(PAGE)
   expect(await storedRows()).not.toEqual(before)
+})
+
+it.each([
+  ['the tidying of a blank line', { undoable: false }],
+  ['a delete by hand', {}],
+])('%s of a block an undo has just taken back is no error', async (_, options) => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  await page.getState().createBelow(FIRST, '', NEW_ID)
+  // Taken back in the backend; the store shows the block until it loads again.
+  await useUndoStore.getState().undo(PAGE)
+  expect(page.getState().blocksById.has(NEW_ID)).toBe(true)
+
+  await page.getState().remove(NEW_ID, options)
+  expect(page.getState().blocks.map((b) => b.id)).toEqual(before.map(([id]) => id))
+  expect(toast.error).not.toHaveBeenCalled()
+
+  await useUndoStore.getState().redo(PAGE)
+  expect((await storedRows()).map(([id]) => id)).toContain(NEW_ID)
+})
+
+it('an undo of a blank line already tidied leaves it gone, and so does the redo', async () => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  await page.getState().createBelow(FIRST, '', NEW_ID)
+  const tidied = page.getState().remove(NEW_ID, { undoable: false })
+  expect(await useUndoStore.getState().undo(PAGE)).toMatchObject({ changeType: 'create_block' })
+  await tidied
+  expect(await storedRows()).toEqual(before)
+
+  await useUndoStore.getState().redo(PAGE)
+  expect(await storedRows()).toEqual(before)
+  expect(toast.error).not.toHaveBeenCalled()
 })
 
 const translate = ((key: string) => key) as unknown as TFunction

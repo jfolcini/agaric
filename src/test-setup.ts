@@ -1,15 +1,17 @@
 import { cleanup, configure } from '@testing-library/react'
 import type * as React from 'react'
 import { afterAll, afterEach, beforeEach, expect, vi } from 'vitest'
+import * as matchers from 'vitest-axe/matchers'
 import '@testing-library/jest-dom/vitest'
 import 'vitest-axe/extend-expect'
-import * as matchers from 'vitest-axe/matchers'
+import type { StateCreator } from 'zustand'
 
 import { takeUnstubbedInvokes } from '@/__tests__/helpers/invoke'
 import {
   beginOnceResidueTest,
   installOnceResidueTracking,
   onceLeakMessage,
+  restoreMockImplementations,
   takeOnceLeaks,
 } from '@/__tests__/helpers/once-residue'
 import { prototypeLeakMessage, snapshotPrototypes } from '@/__tests__/helpers/prototype-residue'
@@ -102,6 +104,7 @@ afterEach(() => {
 beforeEach(() => {
   takeOnceLeaks()
   beginOnceResidueTest()
+  restoreMockImplementations()
 })
 afterEach(() => {
   const found = takeOnceLeaks()
@@ -145,9 +148,43 @@ beforeEach(() => {
 // test's save of it would send that one's base. Imported on demand: the module
 // reaches the generated bindings, which need the `@tauri-apps/api/core` mock
 // set up below.
+// The rows a test pressed would stand still in the next one, on the same terms.
 beforeEach(async () => {
   const { _resetUnsavedEditsForTest } = await import('@/lib/unsaved-edits')
   _resetUnsavedEditsForTest()
+  const { releaseRows } = await import('@/hooks/pressed-rows')
+  releaseRows()
+})
+
+// Every test starts on the stores as they were created and on empty storage. What one test
+// left in them made the next one pass or fail by the order they ran in.
+const storeResets = vi.hoisted(() => new Set<() => void>())
+vi.mock('zustand', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('zustand')>()
+  // The resolve store writes to its maps in place, so also to those of its initial state.
+  const copyMaps = (state: unknown) =>
+    Object.fromEntries(
+      Object.entries(state as object).map(([key, value]) => [
+        key,
+        value instanceof Map ? new Map(value) : value instanceof Set ? new Set(value) : value,
+      ]),
+    )
+  const track = (initializer: StateCreator<unknown>) => {
+    const store = actual.create(initializer)
+    const created = copyMaps(store.getInitialState())
+    storeResets.add(() => store.setState(copyMaps(created), true))
+    return store
+  }
+  // `create<T>()(initializer)` is the form TypeScript asks for with a middleware.
+  const create = (initializer?: StateCreator<unknown>) =>
+    initializer === undefined ? track : track(initializer)
+  return { ...actual, create }
+})
+beforeEach(() => {
+  for (const reset of storeResets) reset()
+  // oxlint-disable-next-line eslint/no-restricted-properties -- a test may have stored any key
+  localStorage.clear()
+  sessionStorage.clear()
 })
 
 // RTL auto-cleanup relies on a global `afterEach`, which isn't available

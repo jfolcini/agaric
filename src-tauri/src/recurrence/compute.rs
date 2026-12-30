@@ -161,10 +161,6 @@ mod counter_toctou_tests {
         (pool, dir)
     }
 
-    async fn settle() {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-
     /// Find TODO siblings (the recurrence-created sibling has todo_state=TODO,
     /// distinct from the original's DONE state).
     async fn find_todo_siblings(pool: &SqlitePool, original_id: &str) -> Vec<BlockRow> {
@@ -231,7 +227,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_due_date_inner(
             &pool,
@@ -243,7 +238,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         // Plant a whitespace `repeat` directly, bypassing the
         // empty/whitespace guard in `set_property_inner`. The
@@ -331,7 +325,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         let block = create_block_inner(
             &pool,
@@ -345,7 +338,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_todo_state_inner(
             &pool,
@@ -357,7 +349,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_due_date_inner(
             &pool,
@@ -369,7 +360,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_property_inner(
             &pool,
@@ -387,7 +377,6 @@ mod counter_toctou_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         // We deliberately skip flipping the original to DONE here:
         // production wires this through `set_todo_state_inner`, which
@@ -539,10 +528,6 @@ mod repeat_validation_tests {
         (pool, dir)
     }
 
-    async fn settle() {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-
     /// Find TODO siblings (the recurrence-created sibling has todo_state=TODO,
     /// distinct from the original's DONE state). Mirrors the helper in
     /// `counter_toctou_tests` so each test module is self-contained.
@@ -578,13 +563,11 @@ mod repeat_validation_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_due_date_inner(pool, DEV, mat, block.id.as_str().into(), Some(due.into()))
             .await
             .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         set_property_inner(
             pool,
@@ -602,7 +585,6 @@ mod repeat_validation_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         block.id.into_string()
     }
@@ -644,7 +626,6 @@ mod repeat_validation_tests {
         .await
         .unwrap();
         mat.flush_background().await.unwrap();
-        settle().await;
 
         let created = handle_recurrence(&pool, DEV, &mat, &id).await.unwrap();
         assert!(
@@ -652,7 +633,6 @@ mod repeat_validation_tests {
             "recurrence should create a sibling when no end condition fires (no repeat-count, no repeat-until past deadline)"
         );
         mat.flush_background().await.unwrap();
-        settle().await;
 
         let siblings = find_todo_siblings(&pool, &id).await;
         assert_eq!(siblings.len(), 1, "expected exactly one TODO sibling");
@@ -863,7 +843,6 @@ mod repeat_validation_tests {
             "daily recurrence with no end condition must create a sibling"
         );
         mat.flush_background().await.unwrap();
-        settle().await;
 
         let siblings = find_todo_siblings(&pool, &id).await;
         assert_eq!(siblings.len(), 1, "expected exactly one TODO sibling");

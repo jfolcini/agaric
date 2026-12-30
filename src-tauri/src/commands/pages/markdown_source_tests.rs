@@ -158,15 +158,17 @@ fn arb_prose() -> impl Strategy<Value = String> {
         })
 }
 
-/// Whether `line` holds a `\(` or `\[` with its closer later on the line,
-/// which a foreign read takes as math. No writer stores one.
-fn holds_foreign_math(line: &str) -> bool {
-    [("\\(", "\\)"), ("\\[", "\\]")]
+/// Whether `line` holds what a foreign read takes as math, a `\(` or `\[` with
+/// its closer later on the line, or as a highlight, two `^^`. No writer stores
+/// either.
+fn holds_foreign_form(line: &str) -> bool {
+    let math = [("\\(", "\\)"), ("\\[", "\\]")]
         .iter()
         .any(|(open, close)| {
             line.split_once(open)
                 .is_some_and(|(_, after)| after.contains(close))
-        })
+        });
+    math || line.matches("^^").count() > 1
 }
 
 /// A prose line, often opening with something the grammar reads as a marker,
@@ -185,7 +187,7 @@ fn arb_line() -> impl Strategy<Value = String> {
         1 => (proptest::sample::select(&PLANNING[..]), arb_prose())
             .prop_map(|(keyword, prose)| format!("{keyword}: <2026-10-01> {prose}")),
     ]
-    .prop_filter("no foreign math", |line| !holds_foreign_math(line))
+    .prop_filter("no foreign form", |line| !holds_foreign_form(line))
 }
 
 /// A fenced code block of backticks or tildes, sometimes left open: its body

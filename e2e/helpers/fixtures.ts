@@ -1,9 +1,25 @@
 import { basename, relative } from 'node:path'
 
-import { test as baseTest, expect, type Page } from '@playwright/test'
+import { expect as baseExpect, test as baseTest, type Page } from '@playwright/test'
 
 import { BRIDGE_BINARY, type Bridge, startBridge } from '../bridge'
 import { COVERAGE_DIR, recordCoverage } from '../coverage'
+
+/**
+ * Playwright's `expect`, whose `poll` looks every 100 ms. Its own looks grow to one a second, so a
+ * save that lands just after a look is seen a second late, in a test that polls after every step.
+ */
+export const expect: typeof baseExpect = new Proxy(baseExpect, {
+  get(target, key, receiver) {
+    if (key !== 'poll') return Reflect.get(target, key, receiver) as unknown
+    const poll: typeof baseExpect.poll = (look, options) =>
+      target.poll(look, {
+        intervals: [100],
+        ...(typeof options === 'string' ? { message: options } : options),
+      })
+    return poll
+  },
+})
 
 // ---------------------------------------------------------------------------
 // Console-error watcher.
@@ -122,6 +138,8 @@ function makeLate({ answers, frames }: typeof LATE): void {
     window.cancelAnimationFrame = (id) => window.clearTimeout(id)
   }
   if (answers === 0) return
+  // Kept from before a test's `page.clock` replaces it: an answer waiting on a stopped clock never comes.
+  const wait = window.setTimeout.bind(window)
   const slowed =
     (invoke: Invoke): Invoke =>
     async (cmd, ...rest) => {
@@ -129,7 +147,7 @@ function makeLate({ answers, frames }: typeof LATE): void {
         return await invoke(cmd, ...rest)
       } finally {
         if (!cmd.startsWith('plugin:')) {
-          await new Promise((done) => window.setTimeout(done, Math.random() * answers))
+          await new Promise((done) => wait(done, Math.random() * answers))
         }
       }
     }
@@ -271,8 +289,6 @@ export const test = baseTest.extend<
     { auto: true },
   ],
 })
-
-export { expect }
 
 /** A PNG of `width` × `height` that the page draws: a square of its own colour in each corner. */
 export async function drawnPng(page: Page, width: number, height: number): Promise<Buffer> {

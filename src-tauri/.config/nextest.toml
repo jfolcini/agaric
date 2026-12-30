@@ -18,6 +18,9 @@
 nextest-version = "0.9.98"
 experimental = ["setup-scripts"]
 
+[scripts.setup.no-midnight]
+command = ["bash", "scripts/nextest-no-midnight.sh"]
+
 [scripts.setup.iroh-no-proxy-unix]
 command = ["bash", "scripts/nextest-iroh-no-proxy.sh"]
 
@@ -35,6 +38,11 @@ slow-timeout = { period = "30s", terminate-after = 2 }
 # sync_daemon tests spawn TCP listeners that occasionally need a moment to
 # release sockets; 30s is generous enough to avoid false-positive leak reports.
 leak-timeout = "30s"
+
+[[profile.default.scripts]]
+filter = 'all()'
+platform = { host = 'cfg(unix)' }
+setup = "no-midnight"
 
 # The two LAN-only DNS guards each contain their permissive control in the same test
 # outcome. Bypass ambient proxies only for those exact children so each control must

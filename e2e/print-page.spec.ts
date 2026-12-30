@@ -356,6 +356,7 @@ test.describe('printing a page @pages @editor', () => {
   test('every line of a page with headings is on paper', async ({ page }) => {
     await seedHeadedPage(page, 'Headed')
     await openSeeded(page, 'Headed')
+    await expect(page.getByText(headedRow(1), { exact: true })).toBeVisible()
 
     const { text } = await printed(page)
     const rows = Array.from({ length: HEADED_ROWS }, (_, i) => headedRow(i + 1))

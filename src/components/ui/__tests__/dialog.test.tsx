@@ -4,10 +4,11 @@
  * Validates:
  *  - displayName is set on all exported components
  *  - ref forwarding for styled sub-components (Header, Footer, Title, Description)
- *  - a press in a toast leaves the dialog open; one elsewhere outside closes it
+ *  - a press in a toast leaves the dialog open, as does the second press of the double click
+ *    that opened it; one elsewhere outside closes it
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -237,6 +238,47 @@ describe('DialogContent outside presses (#7165)', () => {
     render(<Harness onOpenChange={onOpenChange} />)
     await press('Elsewhere')
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ['Dialog', Dialog, DialogContent, DialogTitle, 'dialog-overlay'],
+    ['Sheet', Sheet, SheetContent, SheetTitle, 'sheet-overlay'],
+  ] as const)('the scrim of a %s ignores the second press of a double click', async (...on) => {
+    const [, Root, Content, Title, slot] = on
+    function Opener() {
+      const [open, setOpen] = React.useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <Root open={open} onOpenChange={setOpen}>
+            <Content aria-describedby={undefined}>
+              <Title>Title</Title>
+              <input aria-label="Name" />
+            </Content>
+          </Root>
+        </>
+      )
+    }
+    render(<Opener />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    const field = await screen.findByRole('textbox', { name: 'Name' })
+    act(() => field.focus())
+    const scrim = document.querySelector<HTMLElement>(`[data-slot="${slot}"]`) as HTMLElement
+    const pressScrim = (detail: number) => {
+      fireEvent.pointerDown(scrim)
+      const kept = fireEvent.mouseDown(scrim, { detail })
+      fireEvent.click(scrim, { detail })
+      return kept
+    }
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(pressScrim(2)).toBe(false)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(field).toBeInTheDocument()
+    expect(pressScrim(1)).toBe(true)
+    await waitFor(() => expect(field).not.toBeInTheDocument())
   })
 })
 

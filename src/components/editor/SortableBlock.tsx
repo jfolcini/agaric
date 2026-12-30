@@ -76,6 +76,7 @@ import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText, takesSidewaysDrag } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
@@ -291,7 +292,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
-  onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined
   onNavigate?: ((id: string) => void) | undefined
   onToggleAttachments: () => void
@@ -751,7 +752,7 @@ function SortableBlockInner({
       const page = pageId ? getPageStore(pageId)?.getState() : undefined
       const text = shownText((id === blockId ? content : page?.blocksById.get(id)?.content) ?? '')
       const refs = await onDelete(id)
-      // None when it failed, which the store said.
+      // None when it failed, which the store said, or when the block was already gone.
       if (!refs || refs.length === 0) return
       const undo = () => void takeBack(pageId ? [pageId] : [], refs)
       offerUndo(text === '' ? t('block.swipe.deleted') : t('undo.deleted', { text }), refs, undo)

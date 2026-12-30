@@ -1,4 +1,4 @@
-import { createContext, type FocusEvent } from 'react'
+import { createContext, type FocusEvent, type MouseEvent, useRef } from 'react'
 
 // Whether the modal is open, for its content: Radix keeps its own state to itself. A `Dialog` or
 // `AlertDialog` left to a trigger counts as closed, and Radix gives the focus back to that.
@@ -22,8 +22,10 @@ export const DIALOG_CONTENT_BASE =
 // own muted text. A closed scrim takes no taps while it fades out, so a tap
 // meant for the view below reaches it; `!` beats the `pointer-events: auto`
 // Radix sets on the overlay inline.
+// It leaves with its dialog, at the same pace: asked for again between the two,
+// the dialog would get a new scrim above it and take no press.
 export const OVERLAY_SCRIM_CLASS =
-  'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:!pointer-events-none data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/20 dark:bg-black/70'
+  'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:!pointer-events-none data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 duration-moderate bg-black/20 dark:bg-black/70'
 
 // Radix ScrollArea's Viewport wraps its children in an inner
 // `<div style="min-width:100%; display:table">`. `display:table` shrink-wraps
@@ -41,6 +43,24 @@ export const DIALOG_BODY_VIEWPORT_CLASS = 'px-6 py-1 [&>div]:!block'
 export function keepOpenOnToast(event: Event): void {
   if (event.target instanceof Element && event.target.closest('[data-sonner-toaster]')) {
     event.preventDefault()
+  }
+}
+
+/**
+ * The second press of a double click on what opens a modal lands on its scrim: it closes nothing
+ * and takes no focus from the modal's field. `onMouseDown` is the scrim's, where the browser says
+ * which press it is; `keepOpen` is for the modal's `onInteractOutside`, which comes after it.
+ */
+export function useSecondPressGuard() {
+  const isSecond = useRef(false)
+  return {
+    onMouseDown: (event: MouseEvent) => {
+      isSecond.current = event.detail > 1
+      if (isSecond.current) event.preventDefault()
+    },
+    keepOpen: (event: Event) => {
+      if (isSecond.current) event.preventDefault()
+    },
   }
 }
 

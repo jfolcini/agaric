@@ -541,42 +541,25 @@ async fn set_on_tagged_blocks_refuses_a_missing_tag_and_app_keys_6755() {
 }
 
 /// A write one undo could not take back is refused before anything is
-/// written. The tagged blocks are seeded straight into `blocks` and
-/// `block_tags`: that many created through the commands would take minutes,
-/// and the refusal comes before any engine apply.
+/// written; one that takes a whole undo is made.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_on_tagged_blocks_over_one_undo_is_refused_6755() {
     let f = fixture().await;
-    let over = i64::try_from(history::MAX_REVERT_OPS).unwrap() + 1;
-    for i in 0..over {
-        let id = format!("01J{i:023}");
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?1, 'content', 'x', ?2, ?3, ?2, ?4)",
-        )
-        .bind(&id)
-        .bind(f.page.as_str())
-        .bind(i + 1)
-        .bind(&f.space)
-        .execute(&f.pool)
-        .await
-        .unwrap();
-        sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
-            .bind(&id)
-            .bind(f.book.as_str())
-            .execute(&f.pool)
-            .await
-            .unwrap();
+    for content in ["one", "two", "three"] {
+        f.tagged(content, &f.book).await;
     }
+    settle(&f.mat).await;
     let ops = f.op_count().await;
-    let refused = capture_op_refs(set_property_on_tagged_blocks_inner(
-        &f.pool,
-        DEV,
-        &f.mat,
-        f.write("final", false, false),
-        counts(over, 0),
-    ))
-    .await;
-    assert_validation(refused, "more than one undo can take back");
+    let set_within = |cap| {
+        let write = f.write("final", false, false);
+        // Boxed: inlined, the write trips `clippy::large_futures`.
+        Box::pin(pagination::with_lowered_cap(
+            cap,
+            f.apply(write, counts(3, 0)),
+        ))
+    };
+    assert_validation(set_within(2).await, "more than one undo can take back");
     assert_eq!(f.op_count().await, ops, "nothing was written");
+    set_within(3).await.unwrap();
+    assert_eq!(f.op_count().await, ops + 3);
 }

@@ -129,6 +129,26 @@
     }
   }
 }
+/* A list's row opens its page all around its checkbox, so with a mouse the checkbox takes the
+ * row's start: its padding, the gap to the title, and as far up and down as stays inside the
+ * lowest row. In the notes the grip stands there. In a layer, so a row that places its
+ * checkbox (`absolute`) still does. */
+@layer components {
+  li > .task-marker {
+    @variant not-coarse {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -6px -7px;
+      }
+      &:first-child::after {
+        left: -13px;
+      }
+    }
+  }
+}
 /* The chevron's hit area ends with the chevron, short of the block's first glyph,
  * so a tap there edits the text or ticks the task rather than folding. */
 .collapse-toggle {
@@ -321,17 +341,18 @@
     --touch-target: 2.75rem;
     /* The phone header's height (`App.tsx`), where a bottom sheet stops. */
     --phone-header-h: 3.5rem;
-    /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
-     * their foot for it; 0 where there is none. The media queries are
-     * `usePhoneLayout`'s. A selection's bar standing in its place sets its own
-     * height here (`BatchActionToolbar`). */
-    --phone-nav-h: 0px;
+    /* The height of the phone's bottom bar (`PhoneNavBar`); 0 where there is
+     * none. The media queries are `usePhoneLayout`'s. */
+    --nav-bar-h: 0px;
+    /* The room the views keep at their foot for it. The bar for picked rows
+     * (`SelectionBar`) sets what it takes here, on a wide screen too. */
+    --phone-nav-h: var(--nav-bar-h);
     @variant coarse {
       @media (max-width: 767px) {
-        --phone-nav-h: 4rem;
+        --nav-bar-h: 4rem;
       }
       @media (max-device-height: 499px) {
-        --phone-nav-h: 3rem;
+        --nav-bar-h: 3rem;
       }
     }
   }
@@ -373,10 +394,9 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  /* The bar comes above the rows, so not until the release: it would move them under the pointer. */
+  /* The bar comes over the rows at the foot, so not until the release: the drag may go on to them. */
   .block-drag-selecting .batch-toolbar {
-    /* Over its own `flex`, a later layer's. */
-    display: none !important;
+    visibility: hidden;
   }
 
   /* ── Cross-webview normalization ─────────────────────────────────────

@@ -30,6 +30,7 @@ import {
   installIpcRecorder,
   ipc,
   openPageMobile,
+  renderedFrame,
   test,
   touchLongPress,
   waitForBoot,
@@ -196,8 +197,8 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.closest('[role="menu"]') !== null))
       .toBe(true)
-    // Nothing re-mounts the editor or closes the menu once things settle.
-    await page.waitForTimeout(300)
+    // Nothing re-mounts the editor or closes the menu once the release has been drawn.
+    await renderedFrame(page)
     await expect(menu).toBeVisible()
     await expect(page.getByTestId('block-editor')).toHaveCount(0)
     await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
@@ -261,8 +262,8 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
 
     await touchLongPress(page, '[data-testid="block-editor"] [contenteditable="true"]')
 
-    // An absence check: give an erroneous menu a beat to open.
-    await page.waitForTimeout(300)
+    // A menu the lift opens is drawn by the next frame.
+    await renderedFrame(page)
     await expect(page.getByRole('menu', { name: 'Block actions' })).toHaveCount(0)
     await expect(editor).toBeVisible()
   })

@@ -355,32 +355,35 @@ describe('WelcomeModal', () => {
       expect(keepsLetter()).toBe(true)
     })
 
-    describe('over a day that has lines, none with the caret', () => {
-      const overLines = () => {
-        render(
-          <PageBlockStoreProvider pageId="DAY">
-            <WelcomeModal />
-          </PageBlockStoreProvider>,
-        )
-        getPageStore('DAY')?.setState({ blocks: [makeBlock({ id: 'B1' })] })
-      }
-
-      it('are the app’s again after Escape', async () => {
-        overLines()
-
-        pressEscape()
-
-        await waitFor(() => expect(keepsLetter()).toBe(false), { timeout: 1000 })
+    /** The journal behind the welcome holds a line, which had no caret. */
+    function renderOverWrittenDay() {
+      useBlockStore.setState({ focusedBlockId: null })
+      render(
+        <PageBlockStoreProvider pageId="TODAY">
+          <WelcomeModal />
+        </PageBlockStoreProvider>,
+      )
+      getPageStore('TODAY')?.setState({
+        blocksById: new Map([['B1', makeBlock({ id: 'B1', parent_id: 'TODAY' })]]),
       })
+    }
 
-      it('are kept on after Start writing, for the line it goes to', async () => {
-        overLines()
+    it('are the app’s again where the journal’s lines are there and none had the caret', async () => {
+      renderOverWrittenDay()
 
-        fireEvent.click(screen.getByRole('button', { name: 'Start writing' }))
-        await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+      pressEscape()
+      expect(keepsLetter()).toBe(true)
 
-        expect(keepsLetter()).toBe(true)
-      })
+      await waitFor(() => expect(keepsLetter()).toBe(false), { timeout: 1000 })
+    })
+
+    it('are kept on while Start writing looks for the last of today’s lines', async () => {
+      renderOverWrittenDay()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start writing' }))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+      expect(keepsLetter()).toBe(true)
     })
 
     it('are the app’s again in a week, whose days get no line by themselves', async () => {

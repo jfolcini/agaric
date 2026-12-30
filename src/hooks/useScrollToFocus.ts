@@ -102,13 +102,22 @@ export function follow(
   onEnd?: () => void,
 ): () => void {
   let place = ''
-  return whileLoading(() => {
-    const el = find()
-    const scroller = el?.closest('[data-slot="scroll-area-viewport"]')
-    const top = Math.round((el?.getBoundingClientRect().top ?? 0) + (scroller?.scrollTop ?? 0))
-    const now = `${top}/${scroller?.scrollHeight}`
-    if (el && now !== place) el.scrollIntoView(options)
-    if (el) place = now
-    return true
-  }, onEnd)
+  return whileLoading(
+    () => {
+      const el = find()
+      const scroller = el?.closest('[data-slot="scroll-area-viewport"]')
+      const top = Math.round((el?.getBoundingClientRect().top ?? 0) + (scroller?.scrollTop ?? 0))
+      const now = `${top}/${scroller?.scrollHeight}`
+      if (el && now !== place) el.scrollIntoView(options)
+      if (el) place = now
+      return true
+    },
+    (act) => {
+      // A smooth scroll still on its way would take the page back from where the wheel puts it.
+      const scroller = find()?.closest('[data-slot="scroll-area-viewport"]')
+      if (act?.type === 'wheel')
+        scroller?.scrollTo({ top: scroller.scrollTop, behavior: 'instant' })
+      onEnd?.()
+    },
+  )
 }

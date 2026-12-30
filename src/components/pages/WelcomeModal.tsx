@@ -194,12 +194,12 @@ export function WelcomeModal() {
     typeAhead.current.handOver()
   }
 
+  const startsWriting = useRef(false)
   // Today's page is already behind the welcome on a first run, not when Settings opened it.
-  const toToday = useRef(false)
   const startWriting = () => {
-    toToday.current = true
     useNavigationStore.getState().setView('journal')
     useJournalStore.getState().navigateToDate(new Date(), 'daily')
+    startsWriting.current = true
     keepKeys()
     handleDismiss()
     void focusToday().catch((err: unknown) => {
@@ -281,14 +281,15 @@ export function WelcomeModal() {
     let hasLines = false
     forEachPageStore((_pageId, store) => {
       shown ||= storeOwnsBlock(store, blockId)
-      hasLines ||= store.getState().blocks.length > 0
+      hasLines ||= store.getState().blocksById.size > 0
     })
     if (!shown || isOverlayOpen()) {
-      // Start writing goes to a line; a day without one is still making it, and it takes the caret.
+      // *Start writing* is still finding today's line, or the journal still making its first
+      // one, which takes the caret itself.
       const inDay =
         useNavigationStore.getState().currentView === 'journal' &&
         useJournalStore.getState().mode === 'daily'
-      const lineToCome = toToday.current || (inDay && !hasLines)
+      const lineToCome = startsWriting.current || (inDay && !hasLines)
       if (!lineToCome || isOverlayOpen()) typeAhead.current?.drop()
       return
     }

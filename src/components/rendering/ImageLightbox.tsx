@@ -91,7 +91,7 @@ export function ImageLightbox({
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- a new image or a fresh open gets a fresh load attempt; see #4407
     setImgError(false)
-  }, [safeIndex, open])
+  }, [current?.src, open])
 
   // Zoom/pan: zoom 1 is the fitted image. Arrows navigate the set
   // while not zoomed in, and pan it once zoomed.
@@ -104,7 +104,7 @@ export function ImageLightbox({
     },
     [hasMultiple, goPrev, goNext],
   )
-  const zoomPan = useZoomPan({ active: open, resetKey: safeIndex, onUnzoomedArrow })
+  const zoomPan = useZoomPan({ active: open, resetKey: current?.src, onUnzoomedArrow })
   const { zoom, zoomed, dragging, setNode, setGestureNode, style, gestureHandlers } = zoomPan
   // A press on the ground, until it moves. A drag that ends there is no click on it, and its
   // captured pointer makes the ground the click's target wherever the press was.

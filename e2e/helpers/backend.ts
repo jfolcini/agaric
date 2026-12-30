@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
+import { expect } from './fixtures'
 import { navigateToDataSettings } from './navigation'
 
 /** Call a mock backend command directly, the way the frontend's IPC does; resolves to its result. */
@@ -322,8 +323,12 @@ export async function holdAnswer(page: Page, command: string, toText = ''): Prom
     ([held, start]) => {
       const w = window as unknown as HeldAnswerWindow
       const { invoke } = w.__TAURI_INTERNALS__
+      const answerEarlier = w.__answerHeld
       const answered = new Promise<void>((resolve) => {
-        w.__answerHeld = resolve
+        w.__answerHeld = () => {
+          answerEarlier?.()
+          resolve()
+        }
       })
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
         const answer = await invoke(cmd, args, opts)
@@ -336,6 +341,7 @@ export async function holdAnswer(page: Page, command: string, toText = ''): Prom
   )
 }
 
+/** Every command held so far answers, in the same moment. */
 export const answerHeld = (page: Page) =>
   page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
 
@@ -402,14 +408,22 @@ export function streamSyncProgress(page: Page, update: unknown): Promise<void> {
   }, update)
 }
 
-/** Pair one device as the mock completes a pairing: it appears a moment after the confirm. */
+/** Pair one device: the confirm, and the other device's answer to it. */
 export async function pairOnePeer(page: Page): Promise<void> {
   const peerCount = () => ipc<unknown[]>(page, 'list_peer_refs', undefined).then((r) => r.length)
   await ipc(page, 'confirm_pairing', {
     passphrase: 'alpha bravo charlie delta',
     scannedPeer: null,
   })
+  await answerPairing(page)
   await expect.poll(peerCount).toBe(1)
+}
+
+/** The other device answers the pairing under way now, not after the mock's wait. */
+export function answerPairing(page: Page): Promise<void> {
+  return page.evaluate(() =>
+    (window as unknown as { __answerMockPairing: () => void }).__answerMockPairing(),
+  )
 }
 
 /** The sidebar Sync row. Its name changes with the network, so find it by the state it names. */

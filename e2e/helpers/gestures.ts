@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 // dnd-kit drag helpers — split by sensor.
 //
 // The product picks its @dnd-kit sensor by pointer coarseness
-// (`src/components/block-tree/use-block-dnd.ts`):
+// (`src/components/layout/reorder-dnd.ts`):
 //
 //   - FINE pointer (mouse / desktop): a PointerSensor with `{ distance: 8 }` on
 //     the gutter grip — the drag activates as soon as the pointer travels 8 px,
@@ -78,6 +78,14 @@ export async function renderedFrame(page: Page): Promise<void> {
 }
 
 /**
+ * Stop the installed clock, so only `runFor` moves it. It stops a minute ahead: `pauseAt` refuses a
+ * time already past, and a slow page takes over a second to stop.
+ */
+export async function pauseClock(page: Page): Promise<void> {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)
+}
+
+/**
  * Resolve once a dnd-kit gesture that just ended lets clicks through again. Its
  * sensors swallow every click until a 50 ms timer set at the release runs, to
  * eat the release's own; a click or tap sent at machine speed beats that timer
@@ -85,6 +93,15 @@ export async function renderedFrame(page: Page): Promise<void> {
  */
 export async function dndClickGuardLifted(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+}
+
+/**
+ * Keep a finger that is down where it is for `ms` of the page's own time. A page
+ * that is busy runs its timers late, and this one after the press's own: a hold
+ * timed out here instead could lift before the page has seen it.
+ */
+export async function holdStill(page: Page, ms: number): Promise<void> {
+  await page.evaluate((hold) => new Promise((resolve) => setTimeout(resolve, hold)), ms)
 }
 
 /**
@@ -267,8 +284,7 @@ export async function touchLongPress(
   const point = await centerOf(page.locator(selector).first(), `touchLongPress ${selector}`)
   await withTouch(page, async (touch) => {
     await touch.start(point.x, point.y)
-    // The hold is the gesture: the row's timers need it to pass in real time.
-    await page.waitForTimeout(holdMs)
+    await holdStill(page, holdMs)
     await touch.end()
   })
   // A hold on a block row lifts it for the TouchSensor, so this release ends a dnd-kit gesture.

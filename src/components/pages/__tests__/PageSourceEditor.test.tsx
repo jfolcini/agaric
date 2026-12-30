@@ -1209,12 +1209,13 @@ describe('PageSourceEditor with a draft from before the line ids (#5160 D-f)', (
   })
 
   it('a failed Copy says so and logs', async () => {
+    // First: it puts a clipboard of its own in place.
+    const user = userEvent.setup()
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const failure = new Error('clipboard denied')
     vi.mocked(pluginWriteText).mockRejectedValueOnce(failure)
     const fallback = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(failure)
     localStorage.setItem(draftKey(), JSON.stringify(OLD))
-    const user = userEvent.setup()
     renderEditor()
     await loadedEditor()
 

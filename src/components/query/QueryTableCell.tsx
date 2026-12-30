@@ -300,10 +300,7 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
           ? t('queryResult.cell.set', { column: label })
           : t('queryResult.cell.edit', { column: label, value: display })
       }
-      onClick={(e) => {
-        e.stopPropagation()
-        setOpen(true)
-      }}
+      onClick={() => setOpen(true)}
     >
       {shown}
     </button>
