@@ -307,8 +307,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
   The page's references show under the outline only.
   Opening a card from search, a backlink or a link selects it, with the canvas centred on it; a block nested under a card is not drawn, so the outline goes to it once switched to.
+  A canvas opens with all its cards in view, or, on a phone where they would be too small to read, at the first one; come back to before the app closes, it is where you left it, with the same cards selected.
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
-- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans, and `Shift` turns the wheel sideways; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+  The 100 % button shows how far in you are.
   The keys work as soon as the canvas has opened.
   Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
@@ -318,21 +320,27 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A middle click or `Ctrl+click` opens a link's page in a background tab and `Shift+click` in the side pane, the canvas staying, as in a block.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, `Ctrl+A` selects them all, and `Escape` clears the selection.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader announces each card and each change.
-  A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step), a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
+  A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step); a drag held at the edge moves the canvas on, and so does the wheel under it.
+  A single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
-  Each move, resize or restyle is one undo step.
+  A selected card shows over the ones it overlaps.
+  Each move, resize or restyle is one undo step, and the message of an undo names it.
+  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
 - **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
   They are there to read: tick a task or change its date in the Blocks view.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
-  A click selects a connector, and its toolbar sets its line, ends and colour, or deletes it.
+  The mouse over a connector shows a hand and a thicker line; a click selects it, and its toolbar sets its line, ends and colour, or deletes it.
   *Connections* in the card's `⋯` menu lists its connectors, to and from it, and selects the one chosen, so `F6` reaches its toolbar.
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
-  The label shows in a chip at the middle of the connector, and hides when zoomed far out.
+  The label shows in a chip at the middle of the connector, two lines at most with all of it on hover, and hides when zoomed far out.
   A connector whose card is deleted disappears, and comes back if the card is restored.
-- **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
+- **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans, a flick gliding on; two fingers zoom.
   Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it; it stays in sight as the keyboard comes up.
+  Two taps on empty canvas add a card there, and on a connector open its label.
+  *Select more* in the card's menu makes each tap on a card add it to the selection, or take it off, until none is selected.
+  Android's Back ends the selection before it leaves the page.
   On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
 - **Nested blocks**: a nested block is not drawn on the canvas.
   *+2 nested* in a card's corner says how many blocks lie under it, at any depth; a click or tap on it opens the Blocks view at that block.

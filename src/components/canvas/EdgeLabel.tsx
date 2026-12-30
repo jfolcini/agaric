@@ -1,7 +1,8 @@
 /**
- * EdgeLabels — the connectors' labels: each an opaque chip at its connector's midpoint, in
- * the world over the cards, and the field that edits one, opened by a double-click on the
- * connector or its toolbar's Label. Zoomed far out the chips hide; an open field stays, never
+ * EdgeLabels — the connectors' labels: each an opaque chip at its connector's midpoint, in the
+ * world over the cards, a selected one too, but under the one being edited. A chip has two lines at
+ * most, and shows a longer label in full on hover. A double-click on the connector or its toolbar's
+ * Label opens the field that edits one. Zoomed far out the chips hide; an open field stays, never
  * smaller on screen than at 100 %. Enter or a blur writes the trimmed label into the connector's
  * value as one undo step (`restyleEdge`), a blank one removes it, and Esc closes the field writing
  * nothing. Like the connectors, each is placed in the DOM whenever the scene changes, not in React.
@@ -140,7 +141,7 @@ export function EdgeLabels({
   }
 
   return (
-    <div ref={layerRef} className="absolute top-0 left-0">
+    <div ref={layerRef} className="absolute top-0 left-0 z-10">
       {shown.map(({ source, target, edge }) => (
         <div key={`${source}>${target}`} className="absolute top-0 left-0">
           {isEdge({ source, target }, editing) ? (
@@ -150,7 +151,7 @@ export function EdgeLabels({
             />
           ) : (
             <TruncatedText
-              className="block max-w-48 -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card px-1.5 py-0.5 text-sm text-card-foreground"
+              className="line-clamp-2 w-max max-w-48 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-md text-center whitespace-normal wrap-anywhere border border-border bg-card px-1.5 py-0.5 text-sm text-card-foreground"
               data-testid="canvas-edge-label"
               data-edge-label=""
               data-edge-source={source}

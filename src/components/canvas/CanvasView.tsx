@@ -10,6 +10,7 @@ import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -54,6 +55,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -114,7 +116,10 @@ function CanvasSurface({
   onNavigateToPage,
 }: CanvasSurfaceProps) {
   const { t } = useTranslation()
-  const controller = useCanvasController(store)
+  const touch = useIsTouch()
+  // A touch phone views the canvas: its cards are edited in the outline.
+  const viewOnly = usePhoneLayout() && touch
+  const controller = useCanvasController(store, pageId, viewOnly)
   const cardEditor = useCardEditor(store, controller, editorRef, onNavigateToPage)
   const openLinkInNewTab = useOpenLinkInNewTab(cardEditor.navigateTo)
   const middlePress = useRef({ x: 0, y: 0 })
@@ -137,14 +142,11 @@ function CanvasSurface({
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
   const [pickingEmoji, setPickingEmoji] = useState(false)
-  const touch = useIsTouch()
-  // A touch phone views the canvas: its cards are edited in the outline.
-  const viewOnly = usePhoneLayout() && touch
   const toolbarRef = useRef<ToolbarHandle>(null)
   const gestures = useCanvasGestures(
     store,
     pageId,
-    controller.viewportRef,
+    controller,
     cardEditor,
     announcer,
     setLabelling,
@@ -153,6 +155,10 @@ function CanvasSurface({
   )
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
+  const subscribeSelection = useCallback(
+    (notify: () => void) => store.subscribe('selection', notify),
+    [store],
+  )
   const active = useOnlySelected(store)
   const blocks = usePageBlockStore((s) => s.blocks)
   const nested = useMemo(() => nestedCounts(pageId, blocks), [pageId, blocks])
@@ -177,6 +183,20 @@ function CanvasSurface({
     return undefined
   }, [target, order, store, announcer, centre, viewportRef])
 
+  // Android's Back ends the selection, and the edit of a card, before it leaves the page.
+  const hasSelection = useSyncExternalStore(
+    subscribeSelection,
+    () => store.selection.size > 0 || store.selectedEdge !== null,
+  )
+  useEffect(() => {
+    if (!hasSelection) return
+    return registerBackHandler(() => {
+      viewportRef.current?.focus({ preventScroll: true })
+      announcer.select([])
+      return true
+    }, BACK_PRIORITY_ZOOM)
+  }, [hasSelection, announcer, viewportRef])
+
   // Opening a page leaves the focus on the body, on what scrolls the page or in the palette that
   // opened it, on its way out: the canvas takes its keys from there. A focus the user put
   // elsewhere, as on the header's switch, stays. No frame
@@ -200,7 +220,8 @@ function CanvasSurface({
       })) ||
     (matchesShortcutBinding(e, 'canvasFocusToolbar') && focusToolbar(e.currentTarget.parentElement))
   return (
-    <div className="relative min-h-80 flex-1">
+    // On a phone held sideways its buttons just clear the bottom bar.
+    <div className="relative min-h-52 flex-1">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the canvas is an application widget: it takes the zoom and pan keys itself */}
       <div
         ref={controller.viewportRef}
@@ -216,7 +237,9 @@ function CanvasSurface({
         // `scrollIntoView`, which would move the world behind the camera's back. `peer`: the
         // toolbar hides while it moves (`SelectionToolbar`).
         className={cn(
-          'peer absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-pan:cursor-grab',
+          'peer absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-on-connector:cursor-pointer data-pan:cursor-grab',
+          // A closed hand while the camera or a card is moved, over whatever lies under it.
+          'data-grabbing:cursor-grabbing data-grabbing:**:cursor-grabbing!',
           // A selected card or connector shows where the keys act: the frame is for when none is.
           'data-just-opened:outline-none! has-[[data-selected]]:outline-none!',
           // Zoomed far out the dots would run together.
@@ -234,7 +257,6 @@ function CanvasSurface({
         onDragStart={(e) => e.preventDefault()}
         onDoubleClick={gestures.onDoubleClick}
         onContextMenu={gestures.onContextMenu}
-        onTouchEnd={gestures.onTouchEnd}
         onKeyDown={(e) => {
           // Not for a Ctrl held to zoom with the wheel.
           if (!e.ctrlKey && !e.metaKey) e.currentTarget.removeAttribute('data-just-opened')
@@ -267,7 +289,7 @@ function CanvasSurface({
           className="absolute top-0 left-0 origin-top-left"
           data-testid="canvas-world"
         >
-          <EdgesLayer store={store} />
+          <EdgesLayer store={store} viewportRef={controller.viewportRef} />
           <EditorSurfaceContext.Provider value={cardEditor.surface}>
             {cardEditor.host}
             {/* The cards, as a screen reader takes them: picked, one or many, in a tree. */}
@@ -331,6 +353,7 @@ function CanvasSurface({
           }}
           openInOutline={openInOutline}
           removeSelected={gestures.removeSelected}
+          selectMore={touch ? gestures.selectMore : undefined}
           viewOnly={viewOnly}
         />
       )}
@@ -359,7 +382,7 @@ function CanvasSurface({
           <EmptyState
             icon={StickyNote}
             message={t('canvas.empty')}
-            // A tablet has no double-click: the button below says how.
+            // On a tablet the button below says how.
             description={
               viewOnly ? t('canvas.emptyHintTouch') : touch ? undefined : t('canvas.emptyHint')
             }
