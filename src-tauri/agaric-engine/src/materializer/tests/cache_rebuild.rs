@@ -722,18 +722,17 @@ fn lifecycle_debounce_fires(mat: &Materializer) -> u64 {
 /// inline per op, as before #2935), the debounce loop is never armed, so
 /// `fanout_fires` stays 0 and the post-window `== 1` collapse assertion fails.
 ///
-/// Real time (multi-thread runtime) is used deliberately: `tokio::time::pause`
-/// is unavailable here, and the wide margin between the 300ms trailing window
-/// and the 2s max-wait cap makes a burst of a few fast local ops
-/// deterministically coalesce to a single fire.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// The ops are written before the clock is paused: a paused clock moves on while
+/// a query runs.
+#[tokio::test]
 async fn local_lifecycle_rebuild_debounce_coalesces_delete_burst() {
     const N: usize = 5;
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // Seed N content blocks, each with a direct `fts_blocks` row, so each
+    // N deleted content blocks, each with a direct `fts_blocks` row, so each
     // op's inline `RemoveFtsBlock` has an observable row to remove.
+    let mut deletes = Vec::new();
     for i in 0..N {
         let id = format!("LC_DEL_{i}");
         insert_block_direct(&pool, &id, "content", "burst body").await;
@@ -743,42 +742,35 @@ async fn local_lifecycle_rebuild_debounce_coalesces_delete_burst() {
             .execute(&pool)
             .await
             .unwrap();
+        soft_delete_block_direct(&pool, &id).await;
+        let delete = OpPayload::DeleteBlock(DeleteBlockPayload {
+            block_id: BlockId::test_id(&id),
+        });
+        deletes.push(make_op_record(&pool, delete).await);
     }
 
-    // Burst: N deletes, each its own `dispatch_op` (its own bg drain point),
-    // fired back-to-back so they land well inside the 300ms trailing window.
-    for i in 0..N {
-        let id = format!("LC_DEL_{i}");
-        soft_delete_block_direct(&pool, &id).await;
-        let del = make_op_record(
-            &pool,
-            OpPayload::DeleteBlock(DeleteBlockPayload {
-                block_id: BlockId::test_id(&id),
-            }),
-        )
-        .await;
-        mat.dispatch_op(&del).await.unwrap();
+    tokio::time::pause();
+    for delete in &deletes {
+        mat.dispatch_background(delete).unwrap();
+        settle().await;
+        tokio::time::advance(std::time::Duration::from_millis(250)).await;
         settle().await;
     }
-
-    // The global fan-out must NOT have fired yet: the burst finishes far
-    // inside the trailing window, and every successive delete resets it.
     assert_eq!(
         lifecycle_debounce_fires(&mat),
         0,
         "the global rebuild fan-out must not fire mid-burst (each delete resets the trailing window)"
     );
 
-    // Wait out the trailing window from the last delete: the whole burst
-    // collapses to exactly ONE global fan-out (well under the 2s max-wait, so
-    // never two).
-    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    // A timer rounds its deadline up to the next millisecond.
+    tokio::time::advance(std::time::Duration::from_millis(51)).await;
     settle().await;
     assert_eq!(
         lifecycle_debounce_fires(&mat),
         1,
         "a burst of {N} deletes within the debounce window must collapse to exactly ONE global rebuild fan-out"
     );
+    tokio::time::resume();
 
     // Drain everything, then confirm each op's TARGETED per-block FTS removal
     // ran INLINE — the global set never touches `fts_blocks`, so every row

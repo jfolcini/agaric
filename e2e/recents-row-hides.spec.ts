@@ -90,8 +90,9 @@ function place(text: Locator): Promise<{ y: number; range: number }> {
 }
 
 /**
- * Over the next half second: the places `text` has, scrolling aside, the most room between
- * what stands over the scroller and where the scroller is cut off, and whether the row slid.
+ * Until half a second into the row's next slide: the places `text` has, scrolling aside, the most
+ * room between what stands over the scroller and where the scroller is cut off, and whether the row
+ * slid at all within ten seconds.
  */
 function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: boolean }> {
   return text.evaluate(async (el) => {
@@ -103,13 +104,16 @@ function watch(text: Locator): Promise<{ places: number[]; gap: number; slid: bo
     const places = new Set<number>()
     let gap = 0
     let slid = false
-    const end = performance.now() + 500
+    let end = performance.now() + 10_000
     while (performance.now() < end) {
       await new Promise(requestAnimationFrame)
       places.add(Math.round((el.getBoundingClientRect().top + scroller.scrollTop) * 10) / 10)
       const cut = pane.getBoundingClientRect().top - over.getBoundingClientRect().bottom
       gap = Math.max(gap, Math.round(Math.abs(cut)))
-      slid ||= (pane.parentElement?.getAnimations().length ?? 0) > 0
+      if (!slid && (pane.parentElement?.getAnimations().length ?? 0) > 0) {
+        slid = true
+        end = performance.now() + 500
+      }
     }
     return { places: [...places], gap, slid }
   })
@@ -221,6 +225,10 @@ for (const [name, height, mode, id] of [
     await openPage(page, 'Quick Notes')
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: mode }).click()
+    // Before its lines are in, the view has nothing to scroll.
+    await expect
+      .poll(() => main(page).evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(100)
     const column = page.getByTestId(id)
     await expect(column).toBeVisible()
     const top = async () => (await column.boundingBox())?.y ?? Number.NaN

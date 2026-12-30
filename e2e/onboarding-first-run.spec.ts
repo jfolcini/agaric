@@ -95,6 +95,36 @@ async function typeAfterClosing(
   await expect(page.getByTestId('block-static')).toHaveText(['Buy milk'])
 }
 
+/** Holds the backend's answer to the day's first block until the welcome `has the focus` or `has gone`. */
+async function holdFirstBlock(page: Page, until: 'has the focus' | 'has gone'): Promise<void> {
+  await page.addInitScript((gone) => {
+    const nextFrame = () => new Promise(requestAnimationFrame)
+    const welcomeIs = async () => {
+      while (!document.activeElement?.closest('[data-testid="welcome-modal"]')) await nextFrame()
+      while (gone && document.querySelector('[data-testid="welcome-modal"]')) await nextFrame()
+    }
+    type Invoke = (cmd: string, ...rest: unknown[]) => Promise<unknown>
+    let internals: object | undefined
+    let invoke: Invoke | undefined
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      get: () => internals,
+      set: (installed: object) => {
+        internals ??= Object.defineProperty(installed, 'invoke', {
+          get:
+            () =>
+            async (cmd: string, ...rest: unknown[]) => {
+              if (cmd === 'create_block') await welcomeIs()
+              return invoke?.(cmd, ...rest)
+            },
+          set: (mocked: Invoke) => {
+            invoke = mocked
+          },
+        })
+      },
+    })
+  }, until === 'has gone')
+}
+
 const gestures = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Two gestures worth knowing' })
 
@@ -215,37 +245,20 @@ test.describe('on a desktop @boot @journal', () => {
   // On a slow first start the welcome is up before the day has its first block, so that
   // block's editor opens behind the dialog, which refuses it the focus.
   test('closing the welcome puts the caret in a block that opened behind it', async ({ page }) => {
-    await page.addInitScript(() => {
-      const welcomeHasFocus = async () => {
-        while (!document.activeElement?.closest('[data-testid="welcome-modal"]')) {
-          await new Promise(requestAnimationFrame)
-        }
-      }
-      type Invoke = (cmd: string, ...rest: unknown[]) => Promise<unknown>
-      let internals: object | undefined
-      let invoke: Invoke | undefined
-      Object.defineProperty(window, '__TAURI_INTERNALS__', {
-        get: () => internals,
-        set: (installed: object) => {
-          internals ??= Object.defineProperty(installed, 'invoke', {
-            get:
-              () =>
-              async (cmd: string, ...rest: unknown[]) => {
-                if (cmd === 'create_block') await welcomeHasFocus()
-                return invoke?.(cmd, ...rest)
-              },
-            set: (mocked: Invoke) => {
-              invoke = mocked
-            },
-          })
-        },
-      })
-    })
+    await holdFirstBlock(page, 'has the focus')
     await typeAfterClosing(page, async (welcome) => {
       await expect(editor(page)).toBeVisible()
       await welcome.page().keyboard.press('Escape')
     })
   })
+
+  // Slower still: the press on the button must not count as one that wants the focus elsewhere.
+  for (const name of ['Close', 'Start writing']) {
+    test(`${name} in the welcome puts the caret in a block that comes after`, async ({ page }) => {
+      await holdFirstBlock(page, 'has gone')
+      await typeAfterClosing(page, (welcome) => welcome.getByRole('button', { name }).click())
+    })
+  }
 
   test("letters typed while the welcome fades away are the first of today's block", async ({
     page,

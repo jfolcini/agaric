@@ -1,6 +1,14 @@
 import { devices } from '@playwright/test'
 
-import { expect, navigateToView, renderedFrame, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  holdAnswer,
+  navigateToView,
+  renderedFrame,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * "Add block" pressed while the roving editor sits on a fresh empty block, by a
@@ -136,4 +144,28 @@ test.describe('on touch @editor @journal @mobile', () => {
     await navigateToView(page, 'Journal')
     await expect(committed).toBeVisible()
   })
+})
+
+// The day is on screen as soon as its page is written, before the press hears of it.
+test('a line being written keeps the caret when the press on Add your first block hears of the day after it @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await holdAnswer(page, 'create_page_in_space')
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await page.keyboard.type('first')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('second')
+
+  await answerHeld(page)
+  // At a typist's pace: the answer is worked through between two letters.
+  await page.keyboard.type(' line of the day', { delay: 50 })
+  await page.keyboard.press('Escape')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.getByTestId('sortable-block')).toHaveText(['first', 'second line of the day'])
 })

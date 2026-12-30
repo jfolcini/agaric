@@ -4315,7 +4315,8 @@ async fn each_write_tool_checks_its_space_inside_its_one_transaction_5402() {
 }
 
 /// `list_spaces` reads the reader pool, so it answers while every writer
-/// connection is taken.
+/// connection is taken. The writer pool is closed here: asking it for a
+/// connection then fails at once instead of waiting.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_spaces_answers_while_the_writers_are_busy_5402() {
     let dir = TempDir::new().unwrap();
@@ -4333,15 +4334,11 @@ async fn list_spaces_answers_while_the_writers_are_busy_5402() {
     let space = mk_space(&pools.write, "Readable").await;
     settle(&mat).await;
 
-    let _first = pools.write.acquire().await.unwrap();
-    let _second = pools.write.acquire().await.unwrap();
-    let spaces = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        tools.call_tool("list_spaces", json!({}), &test_ctx_agent()),
-    )
-    .await
-    .expect("list_spaces waited for a writer connection")
-    .expect("list_spaces must succeed");
+    pools.write.close().await;
+    let spaces = tools
+        .call_tool("list_spaces", json!({}), &test_ctx_agent())
+        .await
+        .expect("list_spaces must not ask for a writer connection");
     let ids: Vec<&str> = spaces
         .as_array()
         .unwrap()

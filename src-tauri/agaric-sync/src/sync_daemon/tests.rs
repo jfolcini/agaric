@@ -54,7 +54,7 @@ fn spawn_responder(
 ) -> tokio::task::JoinHandle<Result<(), AppError>> {
     let service = harness.service.clone();
     let device_id = device_id.to_string();
-    tokio::spawn(async move {
+    tokio::spawn(agaric_store::pagination::keep_lowered_cap(async move {
         let session = service
             .accept()
             .await
@@ -73,7 +73,7 @@ fn spawn_responder(
             cancel,
         )
         .await
-    })
+    }))
 }
 
 /// The dialling endpoint's authenticated key, in the canonical `Display` spelling
@@ -4515,19 +4515,7 @@ async fn daemon_start_and_shutdown() {
     // Shutdown should exit cleanly
     daemon.shutdown();
 
-    // Poll until the spawned task finishes; 4× cap on the
-    // original 200 ms guess so a real hang fails fast.
-    wait_for(
-        || {
-            daemon
-                .handle
-                .as_ref()
-                .is_none_or(tokio::task::JoinHandle::is_finished)
-        },
-        std::time::Duration::from_millis(800),
-        "daemon_start_and_shutdown: handle.is_finished()",
-    )
-    .await;
+    daemon.handle.unwrap().await.expect("the daemon task ends");
 
     mat.shutdown();
 }
@@ -4578,21 +4566,8 @@ async fn two_daemons_start_on_different_ports() {
 
     d1.shutdown();
     d2.shutdown();
-    // Poll until BOTH daemon tasks finish; 4× cap on 200 ms.
-    wait_for(
-        || {
-            d1.handle
-                .as_ref()
-                .is_none_or(tokio::task::JoinHandle::is_finished)
-                && d2
-                    .handle
-                    .as_ref()
-                    .is_none_or(tokio::task::JoinHandle::is_finished)
-        },
-        std::time::Duration::from_millis(800),
-        "two_daemons_start_on_different_ports: both handles finished",
-    )
-    .await;
+    d1.handle.unwrap().await.expect("daemon 1 ends");
+    d2.handle.unwrap().await.expect("daemon 2 ends");
 
     mat1.shutdown();
     mat2.shutdown();
@@ -14946,15 +14921,15 @@ async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claima
 /// dropped batch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
-    use crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES;
     use crate::sync_protocol::SyncState;
     use crate::sync_protocol::{batch_ops_for_wire, collect_ops_for_peer};
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{CreateBlockPayload, OpPayload};
+    use agaric_store::pagination::with_lowered_cap;
 
     const PAGES: usize = 3;
     const BLOCKS_PER_PAGE: usize = 20;
-    const PADDING: usize = 100_000;
+    const BATCH_BYTES: usize = 6_000;
     let devices = make_n_devices_2141(&["DEV5739AA", "DEV5739BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
@@ -14982,7 +14957,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
         let mut ops = vec![create(&page, "page", None, format!("Large vault page {p}"))];
         for i in 0..BLOCKS_PER_PAGE {
             let block = format!("01HZ5739BLK{p:0>3}{i:0>12}");
-            let text = format!("{block} {}", "x".repeat(PADDING));
+            let text = format!("the text of {block}");
             ops.push(create(&block, "content", Some(&page), text));
         }
         for (payload, at) in ops {
@@ -14992,7 +14967,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
     let last_block = written.last().unwrap().0.clone();
     let batches = batch_ops_for_wire(
         collect_ops_for_peer(&a.pool, &[]).await.unwrap(),
-        OP_LOG_BATCH_INLINE_MAX_BYTES,
+        BATCH_BYTES,
     )
     .len();
     assert!(
@@ -15001,7 +14976,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
     );
 
     assert_eq!(
-        run_session_2141(b, a).await,
+        Box::pin(with_lowered_cap(BATCH_BYTES, run_session_2141(b, a))).await,
         SyncState::Complete,
         "B's pull completes"
     );
@@ -15014,16 +14989,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
     .await
     .unwrap();
     written.sort_unstable();
-    // Compared by hand: a failed `assert_eq!` would print 6 MB twice.
-    assert_eq!(
-        held.len(),
-        written.len(),
-        "B holds every page and block A wrote"
-    );
-    assert!(
-        held == written,
-        "B holds every page and block with A's text"
-    );
+    assert_eq!(held, written, "B holds every page and block with A's text");
 
     let history: Vec<(String, String, i64)> = sqlx::query_as(
         "SELECT device_id, op_type, is_replicated FROM op_log WHERE block_id = ? ORDER BY seq",
