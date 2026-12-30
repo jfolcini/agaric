@@ -142,7 +142,8 @@ export function HistoryListView({
     // The rows read again after a revert are not ones *Load more* brought.
     prevLoadedRef.current = loadedCount
     const added = entries.findIndex((entry) => {
-      const parts = groups.get(entryKey(entry))?.parts ?? [entry]
+      const group = groups.get(entryKey(entry))
+      const parts = group && !group.open ? group.parts : [entry]
       return parts.some((part) => entryKey(part) === newest)
     })
     if (added <= 0) return

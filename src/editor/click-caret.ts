@@ -65,6 +65,10 @@ export function endOfChange(before: string, after: string): TextPoint | null {
   const shorter = Math.min(was.length, is.length)
   let kept = 0
   while (kept < shorter && was.at(-1 - kept) === is.at(-1 - kept)) kept += 1
+  // Text put in the place of other text can share its last letters: "one" for "X three".
+  const replaced = !was.startsWith(is.slice(0, shorter - kept))
+  const inWord = (text: string) => /[\p{L}\p{N}]{2}/u.test(text.slice(-kept - 1).slice(0, 2))
+  while (replaced && kept > 0 && (inWord(was) || inWord(is))) kept -= 1
   const textOffset = is.length - kept
   return { textOffset, bias: textOffset === 0 ? 'after' : 'before' }
 }

@@ -189,8 +189,9 @@ export function HistoryView(): React.ReactElement {
   )
 
   // ── Edit groups ──────────────────────────────────────────────────
-  // A closed group is one row, its newest edit; an open one lists them all. By the key of the
-  // oldest edit at the press: newer edits, and older ones from a Load more, join it.
+  // A closed group is one row, its newest edit; an open one lists them all. By the keys of its
+  // edits at the press: newer edits, and older ones from a Load more, join it, and a revert's own
+  // edit can part it in two.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
   const { entries, groups } = useMemo(() => {
     const rows: HistoryEntry[] = []
@@ -272,8 +273,7 @@ export function HistoryView(): React.ReactElement {
     (entry: HistoryEntry) => {
       const key = entryKey(entry)
       const keys = groups.get(key)?.parts.map(entryKey)
-      const oldest = keys?.at(-1)
-      if (!keys || oldest === undefined) return
+      if (!keys) return
       const index = entries.indexOf(entry)
       // The tick stood for other edits than it would now.
       if (selectedIds.has(key)) toggleSelectedIndex(index)
@@ -281,7 +281,7 @@ export function HistoryView(): React.ReactElement {
       setFocusedIndex(index)
       setOpenGroups((open) => {
         const others = new Set([...open].filter((other) => !keys.includes(other)))
-        return others.size < open.size ? others : others.add(oldest)
+        return others.size < open.size ? others : new Set([...open, ...keys])
       })
     },
     [entries, groups, selectedIds, toggleSelectedIndex, setFocusedIndex],

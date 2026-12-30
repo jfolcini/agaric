@@ -461,6 +461,24 @@ describe('endOfChange', () => {
     ['a sentence put back at the end', 'One.', 'One. Two.', { textOffset: 9, bias: 'after' }],
     ['all of it taken', 'one', '', { textOffset: 0, bias: 'after' }],
     ['text after a mark', '**bold** and x', '**bold** and', { textOffset: 8, bias: 'after' }],
+    [
+      'a letter put back in a word',
+      'the cat sat',
+      'the cart sat',
+      { textOffset: 7, bias: 'before' },
+    ],
+    [
+      'words that end as those did',
+      'alpha one',
+      'alpha X three',
+      { textOffset: 13, bias: 'before' },
+    ],
+    [
+      'a word that ends as that did',
+      'go home now',
+      'go there now',
+      { textOffset: 8, bias: 'before' },
+    ],
     ['the same text as a heading', 'title', '## title', null],
   ] as const)('of %s', (_, before, after, expected) => {
     expect(endOfChange(before, after)).toEqual(expected)

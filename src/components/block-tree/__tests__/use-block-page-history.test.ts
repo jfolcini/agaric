@@ -120,7 +120,10 @@ describe('useBlockPageHistory (#6556)', () => {
     },
   )
 
-  it('puts the caret where a row took back the text split off it', async () => {
+  it.each([
+    ['one ', { textOffset: 4, bias: 'before' }],
+    ['', { textOffset: 0, bias: 'after' }],
+  ])('puts the caret where a row of "%s" took back the text split off it', async (above, at) => {
     useNavigationStore.setState({ currentView: 'page-editor' })
     const handle = makeHandle('B')
     const blocks = (contents: Record<string, string>) => {
@@ -128,9 +131,9 @@ describe('useBlockPageHistory (#6556)', () => {
       return { blocks: rows, blocksById: new Map(rows.map((b) => [b.id, b])) }
     }
     const { current: pageHistory, pageStore } = renderPageHistory(handle, undefined, ['A', 'B'])
-    pageStore.setState(blocks({ A: 'one ', B: 'two' }))
+    pageStore.setState(blocks({ A: above, B: 'two' }))
     performPageUndo.mockImplementationOnce(async () => {
-      pageStore.setState(blocks({ A: 'one two' }))
+      pageStore.setState(blocks({ A: `${above}two` }))
       return true
     })
 
@@ -139,9 +142,7 @@ describe('useBlockPageHistory (#6556)', () => {
     })
 
     await waitFor(() =>
-      expect(handle.mount).toHaveBeenCalledWith('A', 'one two', {
-        cursorPlacement: { textOffset: 4, bias: 'before' },
-      }),
+      expect(handle.mount).toHaveBeenCalledWith('A', `${above}two`, { cursorPlacement: at }),
     )
   })
 })

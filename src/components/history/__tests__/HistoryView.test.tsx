@@ -2197,6 +2197,34 @@ describe('HistoryView — edits in a row', () => {
     expect(rows()).toEqual(['text 4', 'text 1'])
   })
 
+  it('stay open when a new edit of the block leaves the oldest out of the group', async () => {
+    const user = userEvent.setup()
+    const minute = (seq: number, at: number) =>
+      makeHistoryEntry(
+        seq,
+        'edit_block',
+        { block_id: 'A', to_text: `text ${seq}` },
+        NOW + at * 60_000,
+      )
+    let items = [minute(3, 4), minute(2, 2), minute(1, 0)]
+    stubHistory({
+      list_page_history: () => ({ ...page, items }),
+      revert_ops: () => {
+        items = [minute(4, 6), ...items]
+        return []
+      },
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 3')
+    await user.click(edits())
+    expect(rows()).toEqual(['text 3', 'text 2', 'text 1'])
+
+    await user.click(within(screen.getByTestId('history-item-1')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /Revert selected/ }))
+    await user.click(screen.getByRole('button', { name: /^Revert$/ }))
+    await waitFor(() => expect(rows()).toEqual(['text 4', 'text 3', 'text 2', 'text 1']))
+  })
+
   it('go back together when their row is ticked', async () => {
     const user = userEvent.setup()
     const asked: unknown[] = []

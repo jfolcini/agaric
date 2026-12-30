@@ -163,6 +163,16 @@ describe('HistoryListView live region (#2245)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loaded 3 more entries')
   })
 
+  it('counts the rows added above an edit of an open group, not above the group', () => {
+    const onRowsAdded = vi.fn()
+    const all = makeEntries(4)
+    const groups = new Map([['DEVICE01:1', { parts: all.slice(0, 3), open: true }]])
+    const shown = { newestBefore: 'DEVICE01:2', onRowsAdded, groups }
+    const { rerender } = render(<Harness entries={all.slice(1)} {...shown} />)
+    rerender(<Harness entries={all} {...shown} />)
+    expect(onRowsAdded).toHaveBeenCalledWith(1)
+  })
+
   it('says nothing of a load when a row of several edits opens', () => {
     const all = makeEntries(4)
     const parts = all.slice(0, 3)

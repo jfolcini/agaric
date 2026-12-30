@@ -93,8 +93,11 @@ export function useBlockPageHistory({
       // is where the two meet, the end of the old text.
       const joined = target.id !== blockId && text.startsWith(old)
       const end = joined ? endOfChange('', old) : endOfChange(old, text)
-      // `before`: not past a chip that the joined text starts with.
-      const caret = joined && end ? { ...end, bias: 'before' as const } : end
+      // `before`: not past a chip that the text taken back starts with.
+      const meet = end
+        ? { ...end, bias: 'before' as const }
+        : ({ textOffset: 0, bias: 'after' } as const)
+      const caret = joined ? meet : end
       const kept = target.id === blockId ? held : null
       handle.mount(target.id, text, { cursorPlacement: caret ?? kept ?? 'end' })
     },
