@@ -103,24 +103,24 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // rather than the op it re-applies.
   undo_op: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id', 'property_key?'],
     lists: [],
   },
   undo_ops: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id', 'property_key?'],
     lists: [],
   },
   redo_page_op: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id', 'property_key?'],
     lists: [],
   },
   // A LIST of the same shape: one headed row per `UndoResult`, in the order
   // the group reversed them.
   undo_page_group: {
     idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id'],
+    attrs: ['reversed_op_type', 'new_op_type', 'is_redo', 'block_id', 'property_key?'],
     lists: [],
   },
   // The `property_definitions` writers answer with the row (a delete
@@ -184,7 +184,11 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // The row the state was set on. The `completed_at` it stamps or
   // clears carries a clock date, so the snapshot drops it and a
   // `query_by_property` step reads which blocks hold one.
-  set_todo_state: { idKey: 'id', attrs: ['todo_state', 'repeat_needs_date?'], lists: [] },
+  set_todo_state: {
+    idKey: 'id',
+    attrs: ['todo_state', 'repeat_needs_date?', 'next_date?'],
+    lists: [],
+  },
   // The three single-column setters, each the row it set.
   set_priority: { idKey: 'id', attrs: ['priority'], lists: [] },
   set_due_date: { idKey: 'id', attrs: ['due_date'], lists: [] },

@@ -196,6 +196,7 @@ export function useBlockZoomEmptySeed({
               zoomedBlockId: currentContextRef.current?.zoomedBlockId ?? null,
               spaceId,
               remove: removeLeftEmpty,
+              whenEditsSettle: pageStore.getState().whenEditsSettle,
               readBlocks: () => pageStore.getState().blocks,
               isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
               isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,

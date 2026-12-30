@@ -341,7 +341,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A drop needs no click first: the block under the pointer shows a ring and takes the file, on its text, on a query or an embed, or on its chips and files.
-  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
+  Beside the text it goes to the nearest line, and below the last one to that line; the ring shows which.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none, nor does what is listed under the page.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
@@ -492,7 +493,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
-  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
   A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.

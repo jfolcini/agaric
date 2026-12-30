@@ -118,7 +118,7 @@
       "name": "takes_the_older_line_and_the_property",
       "returns": [
         "undo_page_group#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false#block_id=B4",
-        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2"
+        "undo_page_group#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2#property_key=source"
       ]
     },
     {
