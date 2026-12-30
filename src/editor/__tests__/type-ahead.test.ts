@@ -181,6 +181,12 @@ describe('keepTypedDuringPaste', () => {
     expect(kept()).toBe('')
   })
 
+  it('a press puts what was typed on one line', () => {
+    press('Enter', 'a', 'Enter', 'b', 'Enter')
+    fireEvent.pointerDown(editor.view.dom)
+    expect(editor.getText()).toBe('line a b')
+  })
+
   it('leaves the keys of a field alone', () => {
     fireEvent.keyDown(field, { key: 'a' })
     expect(kept()).toBe('')

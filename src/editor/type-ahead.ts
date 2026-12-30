@@ -114,13 +114,12 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
   let text = ''
   const end = (): string => {
     window.removeEventListener('keydown', onKeyDown, true)
-    window.removeEventListener('pointerdown', onPress, true)
+    window.removeEventListener('pointerdown', placeInLine, true)
     window.removeEventListener('blur', onBlur, true)
     const typed = text
     text = ''
     return typed
   }
-  const place = (): void => typeInto(view, end())
   const onKeyDown = (e: KeyboardEvent): void => {
     if (
       !view.dom.contains(e.target as Node) ||
@@ -134,22 +133,25 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
     else if (plain && e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
     else if (plain && e.key === 'Backspace') text = text.slice(0, -1)
     else if (!plain || !/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
-      place()
+      typeInto(view, end())
       return
     }
     e.preventDefault()
     e.stopImmediatePropagation()
   }
-  const onPress = (e: PointerEvent): void => {
-    // What is pressed gets the click, also when the lines put in move it from under the pointer.
-    if (text !== '') (e.target as Element).setPointerCapture(e.pointerId)
-    place()
-  }
+  // On one line: a new one would move what is pressed from under the pointer.
+  const placeInLine = (): void =>
+    typeInto(
+      view,
+      end()
+        .replace(/[\n\v]+$/, '')
+        .replace(/[\n\v]+/g, ' '),
+    )
   const onBlur = (e: FocusEvent): void => {
-    if (e.target === view.dom) place()
+    if (e.target === view.dom) placeInLine()
   }
   window.addEventListener('keydown', onKeyDown, true)
-  window.addEventListener('pointerdown', onPress, true)
+  window.addEventListener('pointerdown', placeInLine, true)
   // Before the editor's own, which saves what it holds.
   window.addEventListener('blur', onBlur, true)
   return end
