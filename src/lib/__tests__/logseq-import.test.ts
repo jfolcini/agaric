@@ -5,6 +5,9 @@ import {
   isLogseqGraph,
   logseqAliases,
   logseqGraph,
+  logseqPropertyLines,
+  logseqReferences,
+  logseqRefKeys,
   logseqTagPages,
   logseqTitleProperty,
 } from '@/lib/logseq-import'
@@ -233,5 +236,74 @@ describe('logseqTitleProperty', () => {
     expect(logseqTitleProperty('- title:: x')).toBeNull()
     expect(logseqTitleProperty('intro\ntitle:: x')).toBeNull()
     expect(logseqTitleProperty('title::   \n- body')).toBeNull()
+  })
+})
+
+describe("logseqGraph markup of Logseq's own", () => {
+  const rewrite = (content: string) => logseqGraph(null, []).rewrite(content)
+
+  it('makes a numbered item one of a numbered list, and drops its other `logseq.` properties', () => {
+    expect(
+      rewrite(
+        '- one\n  logseq.order-list-type:: number\n\t- two\n\t  logseq.tldraw.page:: x\n- logseq.order-list-type:: number\n- logseq.other:: x',
+      ),
+    ).toBe('- one\n  listStyle:: ordered\n\t- two\n- 1.\n-')
+  })
+
+  it('writes a video or a post as its address, but neither one by an id nor code', () => {
+    expect(
+      rewrite(
+        '- {{video https://youtu.be/x}} and {{tweet https://x.com/a/1 }}\n- {{youtube abc}} `{{video https://a.b}}`\n- ```\n  {{video https://a.b}}\n  ```',
+      ),
+    ).toBe(
+      '- https://youtu.be/x and https://x.com/a/1\n- {{youtube abc}} `{{video https://a.b}}`\n- ```\n  {{video https://a.b}}\n  ```',
+    )
+  })
+
+  it("keeps a page's dates as `created` and `updated`, but no block's", () => {
+    expect(
+      rewrite(
+        'title:: Atlas\ncreated-at:: 1609459200000\nupdated-at:: 1609545600000\nlast-modified-at:: 1609545600001\n\n- a\n  created-at:: 1609459200000',
+      ),
+    ).toBe(
+      'title:: Atlas\ncreated:: 2021-01-01T00:00:00.000Z\nupdated:: 2021-01-02T00:00:00.000Z\nlast-modified-at:: 1609545600001\n\n- a\n  created-at:: 1609459200000',
+    )
+    expect(rewrite('created:: long ago\ncreated-at:: 1609459200000')).toBe(
+      'created:: long ago\ncreated-at:: 1609459200000',
+    )
+    expect(rewrite('created-at:: spring')).toBe('created-at:: spring')
+  })
+})
+
+describe('logseqRefKeys', () => {
+  const keys = (...texts: string[]) => [...logseqRefKeys(texts.map(logseqPropertyLines))]
+
+  it('takes a key whose every value is links to pages, however it is spelled', () => {
+    expect(
+      keys(
+        'Owner:: [[Marta Vidal]]\n\n- task\n  owner:: [[Rui]], [[Ana]]\n  effort:: 3',
+        '- reviewer:: [[Ana]]\n- ```\n  reviewer:: code\n  ```',
+      ),
+    ).toEqual(['owner', 'reviewer'])
+  })
+
+  it.each([
+    ['words beside a link', 'owner:: [[Marta]] and Rui'],
+    ['a page in a namespace', 'owner:: [[People/Marta]]'],
+    ['a link to a heading', 'owner:: [[Marta#Address]]'],
+    ['text elsewhere', 'owner:: [[Marta]]\n- owner:: nobody'],
+    ['the names of the page or its tags', 'tags:: [[a]]\nalias:: [[b]]\ntitle:: [[c]]'],
+    ['a key the app keeps', 'template:: [[a]]'],
+  ])('takes none for %s', (_, text) => {
+    expect(keys(text)).toEqual([])
+  })
+
+  it("answers a note's own keys as it spells them, and the pages they name", () => {
+    expect(
+      logseqReferences(
+        'Owner:: [[Rui]]\n- owner:: [[Ana]], [[Rui]]\n- effort:: 3',
+        new Set(['owner']),
+      ),
+    ).toEqual({ keys: ['Owner', 'owner'], names: ['Rui', 'Ana'] })
   })
 })

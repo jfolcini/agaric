@@ -14,6 +14,7 @@
 import { format, isValid } from 'date-fns'
 
 import { closesFence, documentFenceOpener, type FenceRun } from '@/editor/source-buffer-document'
+import { FOLDED_RESERVED_KEYS, foldPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { tagPageTitle } from '@/lib/name-tokens'
 
@@ -37,6 +38,25 @@ const PROPERTY_LINE_RE = /^\s*(?:-\s+)?[A-Za-z0-9_-]+::\s/
 
 /** A page property line `key:: value` of the lines a Logseq page opens with. */
 const PAGE_PROPERTY_RE = /^([A-Za-z0-9_-]+)::(.*)$/
+
+/** A property line of a page or a block: group 1 is its key, group 2 its value. */
+const PROPERTY_RE = /^\s*(?:-\s+)?([A-Za-z0-9_-]+)::\s+(.*\S)\s*$/
+
+/** A property value that is nothing but links to pages. */
+const LINKS_RE = /^\[\[[^\]\n]+\]\](?:\s*,\s*\[\[[^\]\n]+\]\])*$/
+
+/** A property line of Logseq's own, `logseq.<name>:: value`: its indent, bullet, name and value. */
+const LOGSEQ_PROPERTY_RE = /^(\s*)(-\s+)?logseq\.([\w.-]+)::\s*(.*?)\s*$/
+
+/** A macro that plays or shows the page at a URL, its group 1. */
+const MEDIA_MACRO_RE = /\{\{(?:video|youtube|tweet|twitter)\s+(https?:\/\/[^\s}]+)\s*\}\}/gi
+
+/** The properties Logseq dates a page by, in milliseconds, and the ones an Evernote note's dates are. */
+const PAGE_DATES: Readonly<Record<string, 'created' | 'updated'>> = {
+  'created-at': 'created',
+  'updated-at': 'updated',
+  'last-modified-at': 'updated',
+}
 
 /**
  * Whether the vault-relative paths of a pick read as a Logseq graph: it holds
@@ -172,7 +192,10 @@ export interface LogseqGraph {
    * `content` with each link naming a day by its Logseq title naming the day
    * instead, each naming a page of `tagPages` ({@link logseqTagPages}) naming
    * that page's title, and each naming one of `aliases`, a page's title by its
-   * alias in lowercase, naming that page with the alias as its label.
+   * alias in lowercase, naming that page with the alias as its label. A macro
+   * that shows a URL is the URL, a numbered item's `logseq.order-list-type` its
+   * `listStyle`, any other `logseq.` property goes, and a page's own dates are
+   * its `created` and `updated`.
    */
   rewrite: (
     content: string,
@@ -208,7 +231,7 @@ export function logseqGraph(edn: string | null, paths: readonly string[]): Logse
   return {
     titles,
     rewrite: (content, tagPages = new Map(), aliases = new Map()) =>
-      rewriteLinks(content, dayOf, tagPages, aliases),
+      rewriteLinks(pageDates(content), dayOf, tagPages, aliases),
   }
 }
 
@@ -250,16 +273,15 @@ function rewriteLinks(
   tagPages: ReadonlyMap<string, string>,
   aliases: ReadonlyMap<string, string>,
 ): string {
-  let fence: FenceRun | null = null
+  const inFence = fenceReader()
   return content
     .split('\n')
-    .map((line) => {
-      const before = fence
-      if (fence === null) fence = documentFenceOpener(line)
-      else if (closesFence(line, fence)) fence = null
-      if (before !== null || fence !== null) return line
+    .flatMap((written) => {
+      if (inFence(written)) return written
+      const line = ownProperty(written)
+      if (line === null) return []
       const names = NAMES_LINE_RE.test(line)
-      return line.replace(PAGE_LINK_RE, (link, name: string, at: number) => {
+      return mediaLinks(line).replace(PAGE_LINK_RE, (link, name: string, at: number) => {
         const key = name.trim().toLowerCase()
         const day = dayOf(key)
         if (day !== undefined) return `[[${day}]]`
@@ -275,6 +297,102 @@ function rewriteLinks(
       })
     })
     .join('\n')
+}
+
+/** What tells, line by line, whether each is in a code fence or opens or closes one. */
+function fenceReader(): (line: string) => boolean {
+  let fence: FenceRun | null = null
+  return (line) => {
+    const before = fence
+    if (fence === null) fence = documentFenceOpener(line)
+    else if (closesFence(line, fence)) fence = null
+    return before !== null || fence !== null
+  }
+}
+
+/** Whether the property `name` of Logseq's own makes its block an item of a numbered list. */
+const isNumbered = (name: string, value: string | undefined): boolean =>
+  name === 'order-list-type' && value === 'number'
+
+/** `line`, one of Logseq's own properties as {@link LogseqGraph.rewrite} says, or null for no line. */
+function ownProperty(line: string): string | null {
+  const [, indent = '', bullet = '', name, value] = LOGSEQ_PROPERTY_RE.exec(line) ?? []
+  if (name === undefined) return line
+  if (bullet === '') return isNumbered(name, value) ? `${indent}listStyle:: ordered` : null
+  // A property the bullet opens with would be its text.
+  return `${indent}-${isNumbered(name, value) ? ' 1.' : ''}`
+}
+
+/** `line` with each {@link MEDIA_MACRO_RE} outside inline code as its URL. */
+function mediaLinks(line: string): string {
+  return line.replace(MEDIA_MACRO_RE, (macro, url: string, at: number) =>
+    line.slice(0, at).split('`').length % 2 === 0 ? macro : url,
+  )
+}
+
+/** `content` with the dates Logseq gave the page as an Evernote note's are written. */
+function pageDates(content: string): string {
+  const properties = leadingProperties(content)
+  const held = new Set(properties.map(([key]) => key))
+  const lines = content.split('\n')
+  for (const [index, [key, value]] of properties.entries()) {
+    const name = PAGE_DATES[key]
+    if (name === undefined || held.has(name) || !/^\d{12,13}$/.test(value)) continue
+    held.add(name)
+    lines[index] = `${name}:: ${new Date(Number(value)).toISOString()}`
+  }
+  return lines.join('\n')
+}
+
+/** The property lines of `content` outside its code fences. */
+export function logseqPropertyLines(content: string): string {
+  const inFence = fenceReader()
+  return content
+    .split('\n')
+    .filter((line) => !inFence(line) && PROPERTY_RE.test(line))
+    .join('\n')
+}
+
+/** The names the links of a property `value` hold, or null when it is not only links. */
+function linkedNames(value: string): string[] | null {
+  if (!LINKS_RE.test(value)) return null
+  return [...value.matchAll(PAGE_LINK_RE)].map((match) => (match[1] as string).trim())
+}
+
+/**
+ * The property keys, as {@link foldPropertyKey} folds them, that every value in
+ * a graph's `texts` gives nothing but links, so that a space without them gets
+ * them as page references. Not one with a link to a page in a namespace, whose
+ * title is not shipped, or to a heading, nor a key with a meaning of its own.
+ */
+export function logseqRefKeys(texts: readonly string[]): Set<string> {
+  const refs = new Set<string>()
+  const others = new Set(['tags', 'alias', 'aliases', 'title', ...FOLDED_RESERVED_KEYS])
+  for (const line of texts.flatMap((text) => text.split('\n'))) {
+    const [, key, value] = PROPERTY_RE.exec(line) ?? []
+    if (key === undefined || value === undefined) continue
+    const names = linkedNames(value)
+    const linkable = names?.every((name) => !/[/|#]/.test(name)) === true
+    ;(linkable ? refs : others).add(foldPropertyKey(key))
+  }
+  return new Set([...refs].filter((key) => !others.has(key)))
+}
+
+/** The properties of `content` under `refKeys` ({@link logseqRefKeys}): their keys and the pages they name. */
+export function logseqReferences(
+  content: string,
+  refKeys: ReadonlySet<string>,
+): { keys: string[]; names: string[] } {
+  if (refKeys.size === 0) return { keys: [], names: [] }
+  const keys = new Set<string>()
+  const names = new Set<string>()
+  for (const line of logseqPropertyLines(content).split('\n')) {
+    const [, key, value] = PROPERTY_RE.exec(line) ?? []
+    if (key === undefined || value === undefined || !refKeys.has(foldPropertyKey(key))) continue
+    keys.add(key)
+    for (const name of linkedNames(value) ?? []) names.add(name)
+  }
+  return { keys: [...keys], names: [...names] }
 }
 
 /** The `key:: value` lines a Logseq page opens with, each key in lowercase. */

@@ -149,8 +149,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'agentAccess.agents.title',
     'blockContext.date',
     'canvas.shape.rectangle',
-    'data.importResultNotesTitle_one',
-    'data.importResultNotesTitle_other',
     'duePanel.duePanelLabel',
     'editor.suggestion.fallback',
     'errorBoundary.section.notifications',
