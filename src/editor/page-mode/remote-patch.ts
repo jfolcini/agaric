@@ -23,7 +23,7 @@
  * (`forgetHistory`).
  */
 
-import { closeHistory } from '@tiptap/pm/history'
+import { closeHistory, undo } from '@tiptap/pm/history'
 import { Fragment, type Node as PMNode, type NodeType, type Schema } from '@tiptap/pm/model'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
@@ -67,16 +67,75 @@ function contentOf(schema: Schema, markdown: string): Fragment {
   return Fragment.fromJSON(schema, parse(markdown).content as unknown as Record<string, unknown>[])
 }
 
+/** Whether a line of `block` starts or ends at `at`, a position in its content. */
+function atLineEdge(block: PMNode, at: number): boolean {
+  const { parent, nodeBefore, nodeAfter } = block.resolve(at)
+  if (!parent.isTextblock || nodeBefore === null || nodeAfter === null) return true
+  return [nodeBefore, nodeAfter].some((node) => node.type.name === 'hardBreak')
+}
+
+function hardBreaksIn(content: Fragment): Set<PMNode> {
+  const breaks = new Set<PMNode>()
+  content.descendants((node) => {
+    if (node.type.name === 'hardBreak') breaks.add(node)
+  })
+  return breaks
+}
+
+/**
+ * Which of `ranges`, each a line of `block` and the break on one side of it, was typed last in
+ * `state`: undoing takes its break away first. The other's break is one the line was typed
+ * next to, and with that one gone an undo of the line would join its two neighbours.
+ */
+function typedLast(
+  state: EditorState,
+  block: PMNode,
+  ranges: Array<[start: number, end: number]>,
+): number | undefined {
+  const breaks = ranges.map(([start, end]) => [...hardBreaksIn(block.slice(start, end).content)])
+  // The history alone: no other plugin is to hear of these undos.
+  let past: EditorState | null = state.reconfigure({
+    // Its key is not exported; `use-roving-editor.test.ts` fails should it change.
+    plugins: state.plugins.filter((plugin) =>
+      (plugin as unknown as { key: string }).key.startsWith('history$'),
+    ),
+  })
+  while (past !== null) {
+    const there = hardBreaksIn(past.doc.content)
+    const typed = breaks.findIndex((own) => !own.some((node) => there.has(node)))
+    if (typed !== -1) return ranges[typed]?.[0]
+    const now: EditorState = past
+    past = null
+    undo(now, (tr) => {
+      past = now.apply(tr)
+    })
+  }
+  return ranges[0]?.[0]
+}
+
 /** Replace the content of the block at `pos` in `tr` with `content`, touching only what differs. */
-function replaceContent(tr: Transaction, pos: number, content: Fragment): void {
+function replaceContent(state: EditorState, tr: Transaction, pos: number, content: Fragment): void {
   const block = tr.doc.nodeAt(pos) as PMNode
-  const start = block.content.findDiffStart(content)
-  if (start === null) return
+  const last = block.content.findDiffStart(content)
+  if (last === null) return
   // Content that differs from some point on also differs up to some point.
   const end = block.content.findDiffEnd(content) as { a: number; b: number }
-  const overlap = Math.max(0, start - Math.min(end.a, end.b))
-  const endA = end.a + overlap
-  const endB = end.b + overlap
+  const first = Math.min(last, end.a, end.b)
+  // Taking the line `cost:: 3` off above `cake` could as well take `ost:: 3`, its end and `c`.
+  // A commit takes whole lines, or a line's start, so it took the one from a line's edge.
+  const edges = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter((at) =>
+    atLineEdge(block, at),
+  )
+  const start =
+    edges.length < 2
+      ? (edges[0] ?? last)
+      : (typedLast(
+          state,
+          block,
+          edges.map((at) => [at, end.a + at - first]),
+        ) ?? last)
+  const endA = end.a + start - first
+  const endB = end.b + start - first
   const holder = block.type.create(block.attrs, content)
   tr.replace(pos + 1 + start, pos + 1 + endA, holder.slice(start, endB))
   // A range that does not cut cleanly is fitted differently; the whole content always fits.
@@ -279,6 +338,7 @@ function movedElsewhere(doc: PMNode, save: PageSaveState, fresh: Tree): Set<stri
 
 /** Patch in the text of each block edited elsewhere and untouched here. */
 function patchTexts(
+  state: EditorState,
   tr: Transaction,
   save: PageSaveState,
   content: ReadonlyMap<string, string>,
@@ -292,7 +352,12 @@ function patchTexts(
     if (saved === undefined || markdown === undefined || written.has(id)) return
     if (markdown === saved.markdown || !untouched(saved, node)) return
     const pos = tr.mapping.slice(from).map(offset)
-    replaceContent(tr, pos, contentOf(tr.doc.type.schema, markdown))
+    // One at a time: a range over two changes takes the text between them, typed here, out of
+    // the undo history, which then neither takes it back nor leaves it its block's id. The
+    // saved text first: it can read otherwise than the document, with a bold space not bold.
+    for (const text of [saved.markdown, ...(saved.committed ?? []), markdown]) {
+      replaceContent(state, tr, pos, contentOf(tr.doc.type.schema, text))
+    }
     written.set(id, markdown)
   })
 }
@@ -343,7 +408,7 @@ export function remotePatch(
   if (blockIdOf(tr.doc.lastChild as PMNode) === null)
     tr.delete(startOf(tr.doc, tr.doc.childCount - 1), tr.doc.content.size)
   if (tr.docChanged) restoreSelection(tr, ends)
-  patchTexts(tr, save, fresh.content, written)
+  patchTexts(state, tr, save, fresh.content, written)
   tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true)
   return { tr, rows, written, dropped, keptAsNew, reshaped: removed > 0 || moved.size > 0 }
 }

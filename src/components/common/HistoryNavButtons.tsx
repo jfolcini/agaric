@@ -26,6 +26,7 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { marksBack } from '@/lib/mark-above'
 import { NAV_ITEMS } from '@/lib/nav-items'
+import { cn } from '@/lib/utils'
 import { locationName } from '@/stores/location-name'
 import {
   type NavHistory,
@@ -123,6 +124,8 @@ function HistoryButton({ delta }: { delta: -1 | 1 }): React.ReactElement {
         onPointerDown={onPointerDown}
         onPointerUp={letGo}
         onPointerLeave={letGo}
+        // The journal's date needs Forward's room in a window as narrow.
+        className={cn(delta === 1 && 'max-[380px]:hidden')}
       >
         {delta === -1 ? <ArrowLeft /> : <ArrowRight />}
       </IconButton>

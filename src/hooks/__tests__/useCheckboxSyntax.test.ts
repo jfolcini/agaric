@@ -139,6 +139,45 @@ describe('useCheckboxSyntax', () => {
     expect(mockedSetTodoState).toHaveBeenCalledOnce()
   })
 
+  it('an undo before the checkbox is sent gives back what a list marker left, not what it took', async () => {
+    const pageStore = createPageBlockStore('R1')
+    pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: 'TODO' })] })
+    const shown = () => pageStore.getState().blocksById.get('B1')?.todo_state
+    let answer = (): void => undefined
+    const { optimisticWrite } = pageStore.getState()
+    const noted = { failed: () => undefined, commit: () => undefined }
+    void optimisticWrite('B1', () => ({
+      ...noted,
+      send: () => new Promise<void>((resolve) => (answer = resolve)),
+    }))
+    void optimisticWrite('B1', () => ({
+      ...noted,
+      patch: { todo_state: null },
+      send: () => Promise.resolve(),
+    }))
+    mockedSetTodoState.mockResolvedValue({
+      status: 'ok',
+      data: withOps(makeBlockRow({ id: 'B1' })),
+    } as never)
+    stubInvoke(vi.mocked(invoke), {})
+    const { result } = renderHook(() =>
+      useCheckboxSyntax({
+        focusedBlockId: 'B1',
+        pageStore,
+        t: ((k: string) => k) as unknown as TFunction,
+      }),
+    )
+    act(() => {
+      result.current('DONE')
+      result.current(null)
+    })
+    answer()
+    await waitFor(() =>
+      expect(mockedSetTodoState.mock.calls.map(([, state]) => state)).toEqual(['DONE', null]),
+    )
+    expect(shown()).toBeNull()
+  })
+
   it('treats a { status: "error" } envelope as a failure, not a silent success (#2927)', async () => {
     // The retired hand-written wrapper owned the `unwrap`; the call site now
     // does. `commands.*` RESOLVES a `{ status: 'error' }` envelope instead of
@@ -175,6 +214,34 @@ describe('useCheckboxSyntax', () => {
     })
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setTaskStateFailed')
   })
+
+  it.each([null, 'DOING'])(
+    'null, the undo of a typed checkbox, puts back the state the block had: %j',
+    async (state) => {
+      mockedSetTodoState.mockResolvedValue({
+        status: 'ok',
+        data: withOps(makeBlockRow({ id: 'B1' })),
+      } as never)
+      stubInvoke(vi.mocked(invoke), {})
+      const pageStore = createPageBlockStore('R1')
+      pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: state })] })
+      const { result } = renderHook(() =>
+        useCheckboxSyntax({
+          focusedBlockId: 'B1',
+          pageStore,
+          t: ((k: string) => k) as unknown as TFunction,
+        }),
+      )
+      const shown = () => pageStore.getState().blocksById.get('B1')?.todo_state
+
+      await act(async () => result.current('DONE'))
+      expect(shown()).toBe('DONE')
+      await act(async () => result.current(null))
+
+      await waitFor(() => expect(shown()).toBe(state))
+      expect(mockedSetTodoState).toHaveBeenLastCalledWith('B1', state, false)
+    },
+  )
 
   it('reverts the optimistic todo_state mutation when setTodoState rejects', async () => {
     mockedSetTodoState.mockRejectedValue(new Error('ipc failed'))

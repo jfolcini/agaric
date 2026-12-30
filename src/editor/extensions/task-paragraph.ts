@@ -26,6 +26,8 @@ import { isTodoState, type TodoState } from '@/lib/task-states'
  * stock `Paragraph` in the editor extension list.
  */
 export const TaskParagraph = Paragraph.extend({
+  // The stock key is `turnIntoChord`'s, which takes a list style off too.
+  addKeyboardShortcuts: () => ({}),
   addAttributes() {
     return {
       ...this.parent?.(),

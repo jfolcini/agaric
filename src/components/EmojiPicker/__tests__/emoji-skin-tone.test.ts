@@ -14,11 +14,11 @@ import {
 // tests are about the tone-application logic, not dataset content (that's
 // covered by `emoji-data.test.ts`).
 const FIXTURE_TONABLE = computeTonableBases([
-  { char: '\u{1F44D}', name: 'thumbsup', keywords: [], skin: true }, // thumbsup
-  { char: '\u{1F44B}', name: 'wave', keywords: [], skin: true }, // wave
-  { char: '\u{1F590}\u{FE0F}', name: 'raised_hand', keywords: [], skin: true }, // raised_hand
-  { char: '\u{1F600}', name: 'grinning', keywords: [] }, // grinning face — not tonable
-  { char: '\u{2705}', name: 'check_mark', keywords: [] }, // check mark — not tonable
+  { char: '\u{1F44D}', name: 'thumbsup', otherNames: [], keywords: [], skin: true }, // thumbsup
+  { char: '\u{1F44B}', name: 'wave', otherNames: [], keywords: [], skin: true }, // wave
+  { char: '\u{1F590}\u{FE0F}', name: 'raised_hand', otherNames: [], keywords: [], skin: true }, // raised_hand
+  { char: '\u{1F600}', name: 'grinning', otherNames: [], keywords: [] }, // grinning face — not tonable
+  { char: '\u{2705}', name: 'check_mark', otherNames: [], keywords: [] }, // check mark — not tonable
 ])
 
 describe('emoji-skin-tone', () => {

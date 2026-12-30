@@ -48,14 +48,17 @@ export interface UseBlockDatePickerReturn {
   datePickerOpen: boolean
   datePickerMode: DatePickerMode
   datePickerCursorPos: RefObject<number | undefined>
-  setDatePickerOpen: (open: boolean) => void
+  /** `word`: the day its field opens on, `today`. */
+  setDatePickerOpen: (open: boolean, word?: string) => void
   setDatePickerMode: (mode: DatePickerMode) => void
   /**
    * Open the picker for these blocks instead of the focused one (a date chip, page mode's
    * `/due`, its selected lines).
    */
-  openDatePickerFor: (blockIds: string | string[], mode: DatePickerMode) => void
+  openDatePickerFor: (blockIds: string | string[], mode: DatePickerMode, word?: string) => void
   handleDatePick: (d: Date) => Promise<void>
+  /** The day the picker opens on, as its command was typed. */
+  datePickerWord: string | undefined
   /** The due or scheduled date the open picker edits, if its one block has one. */
   datePickerValue: string | null
   /** The picker is open for several blocks, which have no one date. */
@@ -325,16 +328,23 @@ export function useBlockDatePicker({
   const [openedFor, setOpenedFor] = useState<string[]>([])
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
-  const setDatePickerOpen = useCallback((open: boolean) => {
+  const [datePickerWord, setWord] = useState<string>()
+
+  const setDatePickerOpen = useCallback((open: boolean, word?: string) => {
     setOpenedFor([])
+    setWord(word)
     setOpen(open)
   }, [])
 
-  const openDatePickerFor = useCallback((blockIds: string | string[], mode: DatePickerMode) => {
-    setOpenedFor(typeof blockIds === 'string' ? [blockIds] : blockIds)
-    setDatePickerMode(mode)
-    setOpen(true)
-  }, [])
+  const openDatePickerFor = useCallback(
+    (blockIds: string | string[], mode: DatePickerMode, word?: string) => {
+      setOpenedFor(typeof blockIds === 'string' ? [blockIds] : blockIds)
+      setDatePickerMode(mode)
+      setWord(word)
+      setOpen(true)
+    },
+    [],
+  )
 
   // Invariant — `handleDatePick` reads the editor through this ref, so it is not
   // rebuilt whenever the handle changes. Block mode's handle is created once per
@@ -407,6 +417,7 @@ export function useBlockDatePicker({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     datePickerForSeveral,
     clearPickerDate,

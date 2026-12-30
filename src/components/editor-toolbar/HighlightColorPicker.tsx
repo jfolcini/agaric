@@ -58,8 +58,14 @@ export function HighlightColorPicker({
     >
       <ColorSwatchPicker
         disabled={disabled}
+        tooltips
         aria-label={t('toolbar.highlightColor')}
-        swatches={SWATCHES.map(({ value, label, color }) => ({ value, label: t(label), color }))}
+        swatches={SWATCHES.map(({ value, label, color }) => ({
+          value,
+          label: t(label),
+          color,
+          isDefault: value === DEFAULT,
+        }))}
         value={current}
         onValueChange={(value) => {
           editor
