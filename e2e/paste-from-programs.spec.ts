@@ -410,6 +410,24 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
         .toEqual([content, 'dropped', 'too', 'after'])
     })
 
+  test('on a line of a page whose editor is still loading', async ({ page }) => {
+    let load = () => {}
+    const held = new Promise<void>((resolve) => (load = resolve))
+    await page.route(/\/RovingEditorHost\b.*\.(js|tsx)/, async (route) => {
+      await held
+      await route.continue()
+    })
+    const { pageId } = await seedPage(page, 'Dropped early', [[0, 'Read this today']])
+    await openPageByTitle(page, 'Dropped early')
+    await addDragSource(page, '', 'only ')
+    const { height } = page.viewportSize() ?? { height: 0 }
+
+    await dragBefore(page, { x: 20, y: height - 20 }, 'this')
+    load()
+
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['Read only this today'])
+  })
+
   test('a word dragged out of the line being written moves to the line at rest', async ({
     page,
   }) => {
