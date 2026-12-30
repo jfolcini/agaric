@@ -4189,14 +4189,13 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
       await waitFor(() => {
         expect(capturedBlockActions?.onTurnInto).toBeDefined()
       })
-      const answered = mockedInvoke.getMockImplementation()
       let shownAtEdit: unknown[] = []
-      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        if (cmd === 'edit_block') {
+      stubBlockTree({
+        edit_block: (args) => {
           shownAtEdit = [...seen]
           if (refused) throw new Error('refused')
-        }
-        return answered?.(cmd, args as never)
+          return echoEditBlock(args)
+        },
       })
       await act(async () => {
         await capturedBlockActions?.onTurnInto?.('b1', 'numbered-list')
