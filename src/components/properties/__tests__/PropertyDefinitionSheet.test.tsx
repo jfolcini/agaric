@@ -152,6 +152,20 @@ describe('PropertyDefinitionSheet', () => {
     )
   })
 
+  it('takes no offence at a name beyond a to z the property has', async () => {
+    spacePropertyDefs(PERSONAL.id).set('Größe', {
+      key: 'Größe',
+      value_type: 'text',
+      options: null,
+    })
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('Größe')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await typeKey(dialog, 'Länge')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.keySigns'))
+  })
+
   it('renames to a name with spaces as a key with hyphens, and refuses other signs', async () => {
     const user = userEvent.setup()
     render(<PropertyDefinitionsList />)

@@ -77,6 +77,8 @@ import {
   previewPropertyMerge,
   refuseBuiltinKey,
   refuseInternalKey,
+  refuseNewDefinitionKey,
+  refuseNewPropertyName,
   renamePropertyKey,
   renamePropertyOption,
   retypeKey,
@@ -1120,6 +1122,7 @@ export const propertiesHandlers = {
     if (target['deleted_at'] != null) {
       throw validationRejection(`block '${blockId}' has been soft-deleted`)
     }
+    refuseNewPropertyName(defSpace, key)
     // `read_typed_ref`: text under a `ref` definition is the block
     // it names in the block's space.
     if (
@@ -1552,6 +1555,7 @@ export const propertiesHandlers = {
     // Nothing is written, so no op is appended.
     const existing = propertyDefinition(spaceId, key)
     if (existing) return { ...existing, op_refs: [] }
+    refuseNewDefinitionKey(spaceId, key)
     const def = {
       key,
       value_type: valueType,

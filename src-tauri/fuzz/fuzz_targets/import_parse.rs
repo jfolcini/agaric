@@ -26,9 +26,10 @@ use libfuzzer_sys::fuzz_target;
 // `ImportProgressSink` seam once #2897 removed the re-export shim, so the
 // parsers are no longer reachable through it.
 use agaric_engine::import::{
-    parse_document_outline, parse_document_text, parse_logseq_markdown, parse_markdown_file,
+    parse_document_outline_of, parse_document_text, parse_logseq_markdown, parse_markdown_file,
     parse_pasted_text,
 };
+use agaric_store::property_names::PropertyNames;
 
 fuzz_target!(|data: &[u8]| {
     // The parsers take `&str`; only valid UTF-8 reaches them, and
@@ -39,7 +40,8 @@ fuzz_target!(|data: &[u8]| {
         let _ = parse_markdown_file(s);
         let _ = parse_logseq_markdown(s);
         let _ = parse_pasted_text(s);
-        let _ = parse_document_outline(s);
+        let names: PropertyNames = ["Größe"].into_iter().collect();
+        let _ = parse_document_outline_of(s, &names);
         // A line carries a block's id unless it is blank or indented, so the
         // blocks the ids start have continuation lines and children too.
         let id_lines = s
@@ -48,6 +50,6 @@ fuzz_target!(|data: &[u8]| {
             .filter(|(_, line)| line.starts_with(|c: char| !c.is_whitespace()))
             .map(|(index, _)| index + 1)
             .collect();
-        let _ = parse_document_text(s, &id_lines);
+        let _ = parse_document_text(s, &id_lines, &names);
     }
 });

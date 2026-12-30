@@ -19,6 +19,7 @@ use sqlx::SqlitePool;
 use agaric_core::error::AppError;
 use agaric_core::word_diff::equal_pairs;
 use agaric_store::op::OpRef;
+use agaric_store::property_names::PropertyNames;
 
 use super::assets::{self, Links};
 use super::splice::splice;
@@ -171,7 +172,8 @@ pub async fn ingest(
         None if shadow.text == render.text => render.buffer.clone(),
         None => return Err(NotIngested::NoBase),
     };
-    let (edited, anchors, kept) = anchor_free_kept(&text);
+    let names = &render.property_names;
+    let (edited, anchors, kept) = anchor_free_kept(&text, names);
     let known: HashSet<&str> = shadow
         .line_ids
         .iter()
@@ -180,8 +182,8 @@ pub async fn ingest(
         .map(String::as_str)
         .collect();
     let anchors = only(anchors, &known);
-    let (written, written_ids) = free_of(&shadow.text, &shadow.line_ids);
-    let line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors);
+    let (written, written_ids) = free_of(&shadow.text, &shadow.line_ids, names);
+    let line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors, names);
     let source = assets::delocalize(read_pool, &edited)
         .await
         .map_err(refused)?;
@@ -245,7 +247,8 @@ pub async fn create(
 ) -> Result<(String, Ingested), NotIngested> {
     let refused = |e: AppError| NotIngested::Refused(e.to_string());
     let text = file_text(bytes)?;
-    let (edited, _, kept) = anchor_free_kept(&text);
+    let names = property_names(read_pool, space_id).await.map_err(refused)?;
+    let (edited, _, kept) = anchor_free_kept(&text, &names);
     let line_ids = vec![None; edited.split('\n').count()];
     let source = assets::delocalize(read_pool, &edited)
         .await
@@ -284,12 +287,23 @@ pub async fn create(
     Ok((page_id, Ingested { shadow, event }))
 }
 
-/// The ids the anchors in `bytes`, a file, give its lines; none when it
-/// cannot be read.
+async fn property_names(pool: &SqlitePool, space_id: &str) -> Result<PropertyNames, AppError> {
+    PropertyNames::of_space(&mut *pool.acquire().await?, Some(space_id)).await
+}
+
+/// The block ids that end a line of `bytes`, a file, as an anchor does; none
+/// when it cannot be read. Read line by line, not as blocks: which space's
+/// property lines may follow an anchor is not known here.
 pub fn anchors(bytes: &[u8]) -> Vec<String> {
+    let anchor = |line: &str| {
+        let (before, word) = line.trim_end().rsplit_once('^')?;
+        let starts = before.is_empty() || before.ends_with(char::is_whitespace);
+        let id = BlockId::from_string(word).ok().filter(|_| starts)?;
+        Some(id.into_string())
+    };
     file_text(bytes).map_or_else(
         |_| Vec::new(),
-        |text| anchor_free_kept(&text).1.into_iter().flatten().collect(),
+        |text| text.lines().filter_map(anchor).collect(),
     )
 }
 
@@ -421,17 +435,30 @@ fn write_back(
     saved_ids: &[Option<String>],
     now: &PageFile,
 ) -> Shadow {
-    let (rendered, rendered_ids) = free_of(&now.text, &now.line_ids);
+    let (rendered, rendered_ids) = free_of(&now.text, &now.line_ids, &now.property_names);
     let live: HashSet<&str> = now.line_ids.iter().flatten().map(String::as_str).collect();
     let saved = only(saved_ids.to_vec(), &live);
-    let paired = pair_unanchored_lines(&rendered, &rendered_ids, edited, &saved);
+    let paired = pair_unanchored_lines(
+        &rendered,
+        &rendered_ids,
+        edited,
+        &saved,
+        &now.property_names,
+    );
     let mut ids = vec![None; text.split('\n').count()];
     for (line, id) in kept.iter().zip(paired) {
         if let Some(slot) = ids.get_mut(*line) {
             *slot = id;
         }
     }
-    let (text, line_ids) = splice(text, &ids, None, &now.text, &now.line_ids);
+    let (text, line_ids) = splice(
+        text,
+        &ids,
+        None,
+        &now.text,
+        &now.line_ids,
+        &now.property_names,
+    );
     Shadow {
         text,
         line_ids,
@@ -452,8 +479,12 @@ fn only(mut ids: Vec<Option<String>>, known: &HashSet<&str>) -> Vec<Option<Strin
 
 /// A text written by the mirror as its anchor-free text, with the ids of its
 /// lines carried onto the lines they were kept as.
-fn free_of(text: &str, line_ids: &[Option<String>]) -> (String, Vec<Option<String>>) {
-    let (free, _, kept) = anchor_free_kept(text);
+fn free_of(
+    text: &str,
+    line_ids: &[Option<String>],
+    names: &PropertyNames,
+) -> (String, Vec<Option<String>>) {
+    let (free, _, kept) = anchor_free_kept(text, names);
     let ids = kept
         .iter()
         .map(|&line| line_ids.get(line).cloned().flatten())

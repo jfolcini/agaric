@@ -3,6 +3,7 @@
 
 use agaric_core::base64_bytes::Base64Bytes;
 use agaric_core::ulid::BlockId;
+use agaric_store::property_names::PropertyNames;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -148,3 +149,7 @@ mod tests_property_list_6741;
 /// `comment` callout; one inside text stays text.
 #[cfg(test)]
 mod tests_comment_callout;
+
+/// A property's name beyond a to z, read where the space has it.
+#[cfg(test)]
+mod tests_names_beyond_a_z;
