@@ -270,6 +270,17 @@ describe('a tag with fields', () => {
     expect(await toggle()).toBeChecked()
     expect(titles()).toHaveLength(2)
 
+    // One of them may have the nested tag alone.
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('button', { name: 'Atlas' }),
+    })
+    expect(await screen.findByRole('menuitem', { name: t('action.delete') })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: t('taggedItems.removeTag', { name: 'book' }) }),
+    ).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
     await user.click(await toggle())
     await waitFor(() => expect(titles()).toEqual(['Atlas']))
     expect(await toggle()).not.toBeChecked()

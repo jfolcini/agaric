@@ -287,6 +287,14 @@ test('New makes a page with the tag, or tags the page that has the title @pages'
   })
   const named = (title: string) => pages.filter((p) => p.content === title).length
   expect([named('Piranesi'), named('Solaris'), named('solaris')]).toEqual([1, 1, 0])
+
+  // The row's menu takes the tag off again.
+  await titles(table).filter({ hasText: 'Solaris' }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Remove #book' }).click()
+  await expect(titles(table)).toHaveText(['Piranesi', 'Dune'])
+  expect(await ipc<string[]>(page, 'list_tags_for_block', { blockId: old })).toEqual([])
+  await undoToast(page, '#book').last().click()
+  await expect(titles(table)).toHaveText(['Piranesi', 'Dune', 'Solaris'])
 })
 
 test('a nested tag also has its parents’ columns, and + adds one of its own @pages', async ({
@@ -411,6 +419,15 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
   expect(
     await title.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(0)
+
+  // One word that is longer than that is broken, not cut.
+  await tag(page, await createPage(page, `Report_${'section_'.repeat(8)}final`), book)
+  const [word] = await titles(await openTag(page, 'book'))
+    .filter({ hasText: 'Report_' })
+    .all()
+  expect(
+    await word?.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0)
 })
 
 test('on a wide window the table leaves the reading column, no wider than its content or the pane @pages', async ({
@@ -527,6 +544,7 @@ test('120 pages load in batches, and a heading sorts all of them, kept on the ta
   const table = await openTag(page, 'book')
   await expect(titles(table)).toHaveCount(50)
   await expect(titles(table).first()).toHaveText('Book 120')
+  await expect(page.getByText('Loaded 50 of 120')).toBeVisible()
   await clearInvokeCalls(page)
   await page.getByRole('button', { name: 'Load more' }).click()
   await expect(titles(table)).toHaveCount(100)
@@ -680,7 +698,12 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   await navigateToView(page, 'Pages')
   await openTag(page, 'book')
   await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune'])
-  await page.getByRole('button', { name: 'Remove filter Lent is not checked' }).click()
+
+  await page.getByRole('button', { name: 'Lent is not checked', exact: true }).click()
+  await ask('is checked')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(titles(table)).toHaveText(['Dune'])
+  await page.getByRole('button', { name: 'Remove filter Lent is checked' }).click()
   await page.getByRole('button', { name: 'Remove filter Writer is Frank Herbert' }).click()
   await expect(titles(table)).toHaveCount(4)
 

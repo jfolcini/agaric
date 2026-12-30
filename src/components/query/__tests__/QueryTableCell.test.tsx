@@ -22,10 +22,13 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import { formatCompactDate } from '@/lib/date-utils'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
+import { openUrl } from '@/lib/open-url'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
+
+vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn() }))
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -222,8 +225,9 @@ describe('a query table cell against the mock backend', () => {
     )
   })
 
-  it('follows the page a cell holds on a Ctrl+click and a middle click, and opens no editor', async () => {
+  it('follows the page or the address a cell holds on a Ctrl+click and a middle click, and opens no editor', async () => {
     const user = userEvent.setup()
+    const site = 'https://example.com/a?b=c'
     const openInBackgroundTab = vi.spyOn(useTabsStore.getState(), 'openInBackgroundTab')
     useTabsStore.setState({ openInBackgroundTab })
     onTestFinished(() => openInBackgroundTab.mockRestore())
@@ -242,19 +246,27 @@ describe('a query table cell against the mock backend', () => {
         columns={[
           { key: 'content', label: 'Title' },
           { key: 'prop:owner', label: 'Owner', propKey: 'owner' },
+          { key: 'prop:site', label: 'Site', propKey: 'site' },
         ]}
         pageTitles={new Map()}
         sort={[]}
-        customProps={new Map([['B1', new Map([['owner', 'P2']])]])}
-        propertyRows={{ B1: [makePropertyRow({ key: 'owner', value_ref: 'P2' })] }}
+        customProps={new Map([['B1', new Map(Object.entries({ owner: 'P2', site }))]])}
+        propertyRows={{
+          B1: [
+            makePropertyRow({ key: 'owner', value_ref: 'P2' }),
+            makePropertyRow({ key: 'site', value_text: site }),
+          ],
+        }}
       />,
     )
-    const cell = await editCell('Owner', 'Ann')
-    await user.keyboard('{Control>}')
-    await user.click(cell)
-    await user.keyboard('{/Control}')
-    await user.pointer({ keys: '[MouseMiddle]', target: cell })
+    for (const cell of [await editCell('Owner', 'Ann'), await editCell('Site', site)]) {
+      await user.keyboard('{Control>}')
+      await user.click(cell)
+      await user.keyboard('{/Control}')
+      await user.pointer({ keys: '[MouseMiddle]', target: cell })
+    }
     expect(openInBackgroundTab.mock.calls.map(([id]) => id)).toEqual(['P2', 'P2'])
+    expect(vi.mocked(openUrl).mock.calls).toEqual([[site], [site]])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

@@ -73,6 +73,9 @@ function complete(kind: ColumnKind, op: ColumnFilterOp, values: string[]): strin
   return reversed ? [to, from] : given
 }
 
+const optionsOf = (def: PropertyDefinition | undefined): string[] =>
+  selectOptions(def?.options ?? '[]').map(String)
+
 export function ColumnFilterForm({
   column,
   label,
@@ -114,7 +117,11 @@ function Form({
   // One written before the property's type changed asks what this type cannot.
   const kept = initial && ops.includes(initial.op) ? initial : undefined
   const [op, setOp] = useState<ColumnFilterOp>(kept?.op ?? (ops[0] as ColumnFilterOp))
-  const [values, setValues] = useState<string[]>(kept?.values ?? [])
+  const [values, setValues] = useState<string[]>(() => {
+    const written = kept?.values ?? []
+    // An option taken off the property since has no box to untick.
+    return kind === 'options' ? written.filter((v) => optionsOf(def).includes(v)) : written
+  })
   // A field to type in is what the form is opened for. By touch the keyboard would cover it.
   const typesValue = !useIsTouch() && (kind === 'text' || kind === 'number') && valueCount(op) !== 0
   const asked = complete(kind, op, values)
@@ -183,11 +190,10 @@ function Values({
   const [first = '', second = ''] = values
   if (count === 0) return null
   if (count === 'many') {
-    const options = selectOptions(def?.options ?? '[]').map(String)
     return (
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0 coarse:gap-0">
         <legend className="sr-only">{t('queryResult.filter.value')}</legend>
-        {options.map((option) => (
+        {optionsOf(def).map((option) => (
           <CheckRow
             key={option}
             label={def?.key === 'priority' ? priorityLabel(option) : option}

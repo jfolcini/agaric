@@ -18,6 +18,7 @@ import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/in
 import { ColumnFilterForm } from '@/components/query/ColumnFilterForm'
 import { QueryResult } from '@/components/query/QueryResult'
 import type { FilterExpr } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -48,8 +49,15 @@ const choose = async (user: UserEvent, list: string, option: string) => {
 
 describe('the form', () => {
   const onAdd = vi.fn()
-  const show = async (column: string) => {
-    const view = render(<ColumnFilterForm column={column} label="Column" onAdd={onAdd} />)
+  const show = async (column: string, initial?: ColumnFilter) => {
+    const view = render(
+      <ColumnFilterForm
+        column={column}
+        label="Column"
+        onAdd={onAdd}
+        {...(initial && { initial })}
+      />,
+    )
     await screen.findByRole('combobox', { name: 'What to ask' })
     return view
   }
@@ -98,6 +106,21 @@ describe('the form', () => {
     unmount()
     await show('due_date')
     expect(screen.getByRole('combobox', { name: 'What to ask' })).toHaveFocus()
+  })
+
+  it('drops from a filter what its property can no longer ask or hold', async () => {
+    await define('shelf', 'select', ['read'])
+    const { unmount } = await show('shelf', {
+      column: 'shelf',
+      op: 'any',
+      values: ['gone', 'read'],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onAdd).toHaveBeenCalledWith({ column: 'shelf', op: 'any', values: ['read'] })
+    unmount()
+    await show('note', { column: 'note', op: 'gte', values: ['3'] })
+    expect(screen.getByRole('combobox', { name: 'What to ask' })).toHaveDisplayValue('contains')
+    expect(screen.getByRole('textbox', { name: 'Value' })).toHaveValue('')
   })
 
   it('takes a word for a day', async () => {

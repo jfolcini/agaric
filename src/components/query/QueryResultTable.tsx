@@ -242,7 +242,9 @@ export function QueryResultTable({
                                 }}
                               >
                                 {/* Inside, for a clipped button would clip its press area too. */}
-                                <span className={roomy ? 'line-clamp-2' : 'block truncate'}>
+                                <span
+                                  className={roomy ? 'line-clamp-2 break-words' : 'block truncate'}
+                                >
                                   <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
                                   {displayMarkdown !== null ? (
                                     <QueryResultRowContent content={displayMarkdown} />
