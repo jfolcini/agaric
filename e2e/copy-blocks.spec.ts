@@ -1242,6 +1242,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect(page.getByRole('menu')).toBeVisible()
       await page.keyboard.press('e')
       await page.keyboard.press('Backspace')
+      await paste(page, 'pasted')
       await page.getByRole('menuitem', { name: 'Delete page' }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toBeVisible()
@@ -1275,6 +1276,29 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       })
       await expectPage(page, pageId, after('alpha 한글 three'))
     })
+
+    for (const [what, press] of [
+      ['another block', (page: Page) => page.getByText('delta four').click()],
+      [
+        'a button',
+        (page: Page) => page.getByRole('button', { name: 'Bookmark this page' }).click(),
+      ],
+    ] as const) {
+      test(`a word still being composed is kept by a press on ${what}`, async ({ page }) => {
+        const { pageId, ids, first, after } = await over(page)
+        await page.keyboard.press('Control+c')
+        // The same words again: that is a new highlight to write over.
+        await highlight(page, [first, 6], [ids[2] as string, 5])
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.imeSetComposition', {
+          text: 'にほん',
+          selectionStart: 3,
+          selectionEnd: 3,
+        })
+        await press(page)
+        await expectPage(page, pageId, after('alpha にほん three'))
+      })
+    }
 
     test('a letter over a whole code block stays in it', async ({ page }) => {
       const seeded = await open(page, [

@@ -264,14 +264,14 @@ describe('the keys on a highlight', () => {
       await Promise.resolve()
     }
     const today = { key: '†', code: 'KeyT', altKey: true }
-    const accented = { key: 'ś', code: 'KeyS', altKey: true }
+    const accented = { key: 'ł', code: 'KeyL', altKey: true }
     await chord({ key: '€', ctrlKey: true, altKey: true }, true)
     await chord(accented)
     vi.mocked(isMac).mockReturnValue(true)
     await chord(today)
     await chord(accented)
     vi.mocked(isMac).mockReturnValue(false)
-    expect(vi.mocked(removeHighlight).mock.calls.map((call) => call[3])).toEqual(['€', 'ś'])
+    expect(vi.mocked(removeHighlight).mock.calls.map((call) => call[3])).toEqual(['€', 'ł'])
   })
 
   it('leaves the keys to the ticked blocks', () => {

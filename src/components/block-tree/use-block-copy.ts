@@ -213,7 +213,8 @@ export function useBlockCopy({
   )
   const pasteOver = useCallback(
     (target: EventTarget | null) => {
-      const blocks = highlightFrom(target)
+      // A paste's own target is in the highlight, whatever has the focus.
+      const blocks = isForHighlight(document.activeElement) ? highlightFrom(target) : []
       const schema = rovingEditorRef.current?.editor?.schema
       if (blocks.length === 0 || schema === undefined) return null
       return (clipboardData: DataTransfer) =>
@@ -286,8 +287,9 @@ export function useBlockCopy({
       // In one block it is the word a right-click selects on macOS.
       if (highlightFrom(e.target).length > 1) e.stopPropagation()
     }
+    // Before the press itself changes it, but once `pointerdown` has dropped an old highlight.
     let endsBefore: readonly unknown[] = []
-    const onPointerDown = () => {
+    const onMouseDown = () => {
       endsBefore = highlightEnds()
     }
     // Only the drag that made the highlight: a press on a button keeps its focus, and a right-click
@@ -298,14 +300,14 @@ export function useBlockCopy({
       if (highlightFrom(e.target).length < 2) return
       stopComposing = composeOverHighlight((text) => typeOver(highlightFrom(null), text))
     }
-    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('pointerup', onPointerUp)
     document.addEventListener('copy', onCopy)
     document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('contextmenu', onContextMenu, true)
     return () => {
       stopComposing?.()
-      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('pointerup', onPointerUp)
       document.removeEventListener('copy', onCopy)
       document.removeEventListener('keydown', onKeyDown, true)

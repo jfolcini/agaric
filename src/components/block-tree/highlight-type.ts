@@ -51,6 +51,7 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   }
   // Korean ends a syllable and starts the next with one key, so the word waits for that.
   const onEnd = (): void => {
+    clearTimeout(ending)
     ending = setTimeout(() => {
       const word = box?.textContent?.replaceAll('\u00A0', ' ') ?? ''
       if (word !== '') {
@@ -74,6 +75,8 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (box === null && !MAY_COMPOSE.test(e.key)) stop()
   }
+  // A word being composed is kept, as the browser keeps one in a text that is left.
+  const onLeave = (): void => (box === null ? stop() : onEnd())
   const ends = ['pointerdown', 'copy', 'cut', 'paste'] as const
   const stop = (): void => {
     clearTimeout(ending)
@@ -81,7 +84,7 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     host.removeEventListener('compositionend', onEnd)
     host.removeEventListener('beforeinput', onBeforeInput)
     window.removeEventListener('keydown', onKeyDown, true)
-    for (const type of ends) window.removeEventListener(type, stop, true)
+    for (const type of ends) window.removeEventListener(type, onLeave, true)
     if (!host.hasAttribute('contenteditable')) return
     for (const name of ['contenteditable', 'inputmode', 'spellcheck']) host.removeAttribute(name)
     host.style.outline = ''
@@ -101,6 +104,6 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   host.addEventListener('compositionend', onEnd)
   host.addEventListener('beforeinput', onBeforeInput)
   window.addEventListener('keydown', onKeyDown, true)
-  for (const type of ends) window.addEventListener(type, stop, true)
+  for (const type of ends) window.addEventListener(type, onLeave, true)
   return stop
 }
