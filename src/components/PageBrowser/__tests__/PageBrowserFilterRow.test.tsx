@@ -69,6 +69,11 @@ describe('pageFilterSummary', () => {
     ['HasNoInboundLinks', { type: 'HasNoInboundLinks' }, 'No inbound links'],
     ['Tag', { type: 'Tag', tag: 'urgent' }, 'tag: urgent'],
     ['Priority', { type: 'Priority', values: ['A'], is_null: false, exclude: false }, 'priority A'],
+    [
+      'Priority exclude=true, or none',
+      { type: 'Priority', values: ['A'], is_null: true, exclude: true },
+      'priority not: A, none',
+    ],
     ['Space', { type: 'Space', space_id: 's-1' }, 'this space'],
     // PathGlob — both exclude values (the path-exclude toggle ships, so the
     // Pages popover emits exclude=true too).

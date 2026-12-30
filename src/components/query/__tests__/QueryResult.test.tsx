@@ -415,15 +415,18 @@ describe('QueryResult', () => {
     expect(await screen.findByText(/empty/i)).toBeInTheDocument()
   })
 
-  it('offers the form for an error in the text, which no other try can mend', async () => {
-    const user = userEvent.setup()
-    render(<QueryResult expression="type:backlinks" blockId="BLOCK1" />)
-    const alert = await screen.findByRole('alert')
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
-    expect(screen.queryByText('0 results')).not.toBeInTheDocument()
-    await user.click(within(alert).getByRole('button', { name: 'Edit query' }))
-    expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
-  })
+  it.each(['type:backlinks', 'table:true'])(
+    'offers the form for an error in the text %s, which no other try can mend',
+    async (text) => {
+      const user = userEvent.setup()
+      render(<QueryResult expression={text} blockId="BLOCK1" />)
+      const alert = await screen.findByRole('alert')
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+      expect(screen.queryByText('0 results')).not.toBeInTheDocument()
+      await user.click(within(alert).getByRole('button', { name: 'Edit query' }))
+      expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
+    },
+  )
 
   it('renders backlinks query results (reroutes to LinksTo via run_advanced_query)', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {

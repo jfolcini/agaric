@@ -401,7 +401,8 @@ export function QueryResult({
 
   // The form cannot hold a search text that does not read, so that opens as the block's text.
   const editQuery = (id: string): void => {
-    if (isLegacyQueryText(expression)) setBuilderOpen(true)
+    const empty = readQueryText(expression).source.trim() === ''
+    if (empty || isLegacyQueryText(expression)) setBuilderOpen(true)
     else useBlockStore.getState().setFocused(id)
   }
 

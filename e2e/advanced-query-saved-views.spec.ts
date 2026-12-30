@@ -504,6 +504,8 @@ test('a press on the next cell opens it, though the last one is being saved @sea
   const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
   const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
   const editor = (n: number) => rows.nth(n).getByRole('textbox')
+  // Clear of the notice each save slides in at the lower right, which takes a release it is under.
+  await page.getByTestId('advanced-query-table').evaluate((el) => el.scrollIntoView())
   await cell(0).click()
   for (const n of [0, 1, 2, 3, 4]) {
     await editor(n).fill('3')

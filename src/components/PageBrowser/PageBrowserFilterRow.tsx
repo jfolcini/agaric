@@ -193,6 +193,20 @@ function stateSummary(filter: Extract<FilterPrimitive, { type: 'State' }>, t: TF
     : t('pageBrowser.filter.summaryState', { values: parts })
 }
 
+/** "priority 1, none" / "priority not: 1". */
+function prioritySummary(
+  filter: Extract<FilterPrimitive, { type: 'Priority' }>,
+  t: TFunction,
+): string {
+  const values = [
+    ...filter.values,
+    ...(filter.is_null ? [t('pageBrowser.filter.summaryPriorityNone')] : []),
+  ].join(', ')
+  return filter.exclude
+    ? t('pageBrowser.filter.summaryPriorityExclude', { values })
+    : t('pageBrowser.filter.summaryPriority', { priority: values })
+}
+
 /** #1280 D2 — "type: content, page" / negated "type not: …". */
 function blockTypeSummary(
   filter: Extract<FilterPrimitive, { type: 'BlockType' }>,
@@ -358,7 +372,7 @@ export function pageFilterSummary(
       return t('pageBrowser.filter.summarySpace')
     }
     case 'Priority': {
-      return t('pageBrowser.filter.summaryPriority', { priority: filter.values.join(', ') })
+      return prioritySummary(filter, t)
     }
     case 'State': {
       return stateSummary(filter, t)

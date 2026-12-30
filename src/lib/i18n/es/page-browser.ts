@@ -184,6 +184,8 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.summaryLastEditedRange': 'editada {{start}}…{{end}}',
   'pageBrowser.filter.summarySpace': 'este espacio',
   'pageBrowser.filter.summaryPriority': 'prioridad {{priority}}',
+  'pageBrowser.filter.summaryPriorityExclude': 'prioridad no: {{values}}',
+  'pageBrowser.filter.summaryPriorityNone': 'ninguna',
   'pageBrowser.filter.summaryUnknown': 'filtro',
   'pageBrowser.filter.announceAdded': 'Filtro añadido: {{label}}.',
   'pageBrowser.filter.announceRemoved': 'Filtro quitado: {{label}}.',

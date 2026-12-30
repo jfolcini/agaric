@@ -151,4 +151,17 @@ describe('FilterGroup', () => {
       expect(onSetLeaf).toHaveBeenCalledExactlyOnceWith([0], primitive)
     },
   )
+
+  it('leaves a priority of none as a text: its form has no row for none', () => {
+    const primitive: FilterPrimitive = {
+      type: 'Priority',
+      values: [],
+      is_null: true,
+      exclude: false,
+    }
+    renderRoot({ ...root, children: [{ kind: 'leaf', id: 1, primitive, negated: false }] })
+    const leaf = screen.getByTestId('filter-group-leaf')
+    expect(leaf).toHaveTextContent('priority none')
+    expect(within(leaf).getAllByRole('button')).toHaveLength(2)
+  })
 })

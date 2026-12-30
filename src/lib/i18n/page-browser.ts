@@ -323,6 +323,8 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.summaryLastEditedRange': 'edited {{start}}…{{end}}',
   'pageBrowser.filter.summarySpace': 'this space',
   'pageBrowser.filter.summaryPriority': 'priority {{priority}}',
+  'pageBrowser.filter.summaryPriorityExclude': 'priority not: {{values}}',
+  'pageBrowser.filter.summaryPriorityNone': 'none',
   'pageBrowser.filter.summaryUnknown': 'filter',
 
   // A11y: live-region announcements + facet descriptions
