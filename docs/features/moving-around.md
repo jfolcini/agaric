@@ -65,5 +65,5 @@ Android's back gesture, the phone's way back, closes an open dialog, menu or pop
 Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 You come back to the place you left: the line that was at the top of the view stands there again, on a page with references and in a journal week, month or stream too, until you scroll, click or press a key.
 A row of Agenda, Pages or Search that you opened with the keyboard is the current one again, so the arrow keys go on from it.
-On a desktop, a page in block mode that you left while you were writing opens that line again, with the caret where it was. One you had left with `Escape` or a click elsewhere on the page stays closed.
+On a desktop, a page in block mode that you left while you were writing opens that line again, with the caret where it was. It stays closed if you had left it with `Escape` or a click elsewhere on the page, or had scrolled on past it.
 A zoom that ends, by Back, `Escape` or the path, leaves its block where it was on screen, selected.

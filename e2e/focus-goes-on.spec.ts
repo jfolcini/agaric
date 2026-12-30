@@ -8,6 +8,7 @@ import {
   openPage,
   openPageInNewTab,
   pageTitle,
+  renderedFrame,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -87,6 +88,40 @@ test('Enter restores one row of the Trash after another, and never deletes one @
   await expect(rows.last().getByTestId('trash-purge-btn')).toBeFocused()
 })
 
+test('a button scrolled out of the Trash leaves the list where the wheel took it, and one still drawn knows its row @pages', async ({
+  page,
+}) => {
+  const contents = Array.from({ length: 40 }, (_, n) => ({ content: `Trashed ${n}` }))
+  const blockIds = await seedSearchBlocks(page, contents)
+  await ipc(page, 'delete_blocks_by_ids', { blockIds })
+  await navigateToView(page, 'Trash')
+  const rows = page.getByTestId('trash-item')
+  const list = page.getByRole('grid')
+  const top = () => list.evaluate((el) => el.scrollTop)
+  await rows.nth(1).getByTestId('trash-purge-btn').focus()
+  await page.keyboard.press('Enter')
+  await expect(activeAlertDialog(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(rows.nth(1).getByTestId('trash-purge-btn')).toBeFocused()
+  await list.hover()
+  for (let at = 300; at <= 1500; at += 300) {
+    await page.mouse.wheel(0, 300)
+    await expect.poll(top).toBe(at)
+  }
+
+  // In the middle of what is drawn; the wheel then takes rows off above it and the key acts on it.
+  const drawn = await rows.count()
+  const middle = rows.nth(Math.floor(drawn / 2))
+  const index = Number(await middle.getAttribute('data-index'))
+  await middle.getByTestId('trash-restore-btn').focus()
+  const before = await top()
+  await page.mouse.wheel(0, 150)
+  await expect.poll(top).toBe(before + 150)
+  const after = await page.locator(`[data-index="${index + 1}"]`).getAttribute('id')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`#${after}`).getByTestId('trash-restore-btn')).toBeFocused()
+})
+
 test('the Agenda takes the arrow keys as it opens @journal', async ({ page }) => {
   await navigateToView(page, 'Agenda')
   const rows = page.locator('.agenda-results [data-row-index]')
@@ -144,6 +179,49 @@ test('Back opens the line that was being written, at its caret, and not one left
   await expect(editor).toHaveCount(0)
 })
 
+test('Back to a page that had been scrolled on goes to the place, and opens no line @editor', async ({
+  page,
+}) => {
+  await openPage(page, 'Projects')
+  const contents = Array.from({ length: 60 }, (_, n) => ({
+    content: `Line ${n}`,
+    parentId: SEED_IDS.PAGE_GETTING_STARTED,
+  }))
+  await seedSearchBlocks(page, contents)
+  await openPage(page, 'Getting Started')
+  const editor = await focusBlock(page, 1)
+  const scroller = page.locator('#main-content')
+  const top = () => scroller.evaluate((el) => el.scrollTop)
+  await editor.hover()
+  await page.mouse.wheel(0, 1000)
+  await expect.poll(top).toBe(1000)
+  // The place is kept once the scroller has rested.
+  const atTop = await page.getByText('Line 30', { exact: true }).boundingBox()
+  await navigateToView(page, 'Pages')
+  await page.keyboard.press('Control+Alt+ArrowLeft')
+  await expect(pageTitle(page)).toHaveText('Getting Started')
+  await expect
+    .poll(async () => (await page.getByText('Line 30', { exact: true }).boundingBox())?.y)
+    .toBe(atTop?.y)
+  await renderedFrame(page)
+  await renderedFrame(page)
+  await expect(editor).toHaveCount(0)
+  expect(await top()).toBe(1000)
+})
+
+test('after Back, a block left for the title stays closed @editor', async ({ page }) => {
+  await openPage(page, 'Getting Started')
+  await navigateToView(page, 'Pages')
+  await page.keyboard.press('Control+Alt+ArrowLeft')
+  await expect(pageTitle(page)).toHaveText('Getting Started')
+  const editor = await focusBlock(page, 1)
+  await pageTitle(page).click()
+  await renderedFrame(page)
+  await renderedFrame(page)
+  await expect(pageTitle(page)).toBeFocused()
+  await expect(editor).toHaveCount(0)
+})
+
 test('Alt+F10 goes to the formatting bar, or to the bubble over a selection, and Esc back @editor', async ({
   page,
 }) => {
@@ -154,11 +232,28 @@ test('Alt+F10 goes to the formatting bar, or to the bubble over a selection, and
   await page.keyboard.press('Escape')
   await expect(editor).toBeFocused()
 
+  // An open list of commands keeps the keys.
+  await page.keyboard.type(' /')
+  const commands = page.getByTestId('suggestion-list')
+  await expect(commands).toBeVisible()
+  await page.keyboard.press('F6')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(commands).toHaveCount(0)
+
   await page.keyboard.press('Shift+Home')
   const bubble = page.getByTestId('selection-bubble-menu')
   await expect(bubble).toBeVisible()
   await page.keyboard.press('Alt+F10')
   await expect(bubble.getByRole('button', { name: 'Bold' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(editor).toBeFocused()
+  await expect(bubble).toBeVisible()
+
+  // The colours close back to the text as well, from where the key works again.
+  await page.keyboard.press('Alt+F10')
+  await bubble.getByRole('button', { name: 'Highlight colour' }).press('Enter')
+  await expect(page.getByTestId('highlight-color-picker').locator(':focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(editor).toBeFocused()
   await expect(bubble).toBeVisible()
@@ -176,7 +271,7 @@ test('Alt+F10 goes to the bar in page mode too, and Esc back to the text @editor
   await expect(text).toBeFocused()
 })
 
-test('the ring of a link in a line of History is whole @history', async ({ page }) => {
+test('the ring of a link in a line of History is whole @pages', async ({ page }) => {
   const [first] = await seedSearchBlocks(page, [{ content: 'Before' }])
   await ipc(page, 'edit_block', {
     blockId: first,

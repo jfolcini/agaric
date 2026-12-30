@@ -95,3 +95,47 @@ it('takes no focus after a press, nor from what has it', async () => {
   await waitFor(() => expect(screen.queryByText('Restore a')).toBeNull())
   expect(field).toHaveFocus()
 })
+
+/** A list that draws three of its rows, from `from` on. *Pin* is off on `c`. */
+function Window({ names, from }: { names: string[]; from: number }) {
+  const ref = useFocusNear<HTMLUListElement>('li', (row) => names.includes(row.id))
+  return (
+    <ul ref={ref}>
+      {names.slice(from, from + 3).map((name) => (
+        <li key={name} id={name}>
+          <input aria-label={`Name ${name}`} />
+          <button type="button" disabled={name === 'c'}>
+            Pin {name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const names = ['a', 'b', 'c', 'd', 'e', 'f']
+
+it('leaves a row that was only scrolled out alone, and counts from where a drawn one is now', async () => {
+  const { rerender } = render(<Window names={names} from={0} />)
+  button('Pin a').focus()
+  rerender(<Window names={names} from={1} />)
+  await waitFor(() => expect(screen.queryByText('Pin a')).toBeNull())
+  await Promise.resolve()
+  expect(document.body).toHaveFocus()
+
+  rerender(<Window names={names} from={2} />)
+  button('Pin e').focus()
+  rerender(<Window names={names} from={3} />)
+  await Promise.resolve()
+  rerender(<Window names={names.filter((name) => name !== 'e')} from={3} />)
+  await waitFor(() => expect(button('Pin f')).toHaveFocus())
+})
+
+it('passes over a row where the button is off, and takes its first field when no row has it on', async () => {
+  const { rerender } = render(<Window names={['b', 'c', 'd']} from={0} />)
+  button('Pin b').focus()
+  rerender(<Window names={['c', 'd']} from={0} />)
+  await waitFor(() => expect(button('Pin d')).toHaveFocus())
+  rerender(<Window names={['c']} from={0} />)
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name c' })).toHaveFocus())
+})

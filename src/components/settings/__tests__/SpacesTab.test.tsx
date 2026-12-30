@@ -134,6 +134,20 @@ describe('SpacesTab', () => {
     expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
+  it('gives the focus back to its button as the form closes, and takes none as the tab opens', async () => {
+    const user = userEvent.setup()
+    render(<SpacesTab />)
+    const opener = () => screen.getByRole('button', { name: t('space.createSpaceLabel') })
+    expect(document.body).toHaveFocus()
+    for (const keys of ['{Escape}', 'Side Project{Enter}']) {
+      opener().focus()
+      await user.keyboard('{Enter}')
+      await user.keyboard(keys)
+      await waitFor(() => expect(opener()).toHaveFocus())
+    }
+    await settleProbes()
+  })
+
   it('keeps the form and reports a failed create', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(

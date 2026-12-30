@@ -6,7 +6,7 @@
 
 import { Check, Pencil, Search, X } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -85,21 +85,32 @@ export function KeyboardTab(): React.ReactElement {
   // blocking errors rendered inline next to the input.
   const inlineError = validationError === 'modifierOnly' || validationError === 'unknownKey'
 
+  // The field or button a key was pressed on goes as the shortcut is set, and the row's *Edit* is
+  // back or still there to take the focus.
+  const editedLast = useRef<string | null>(null)
+  useEffect(() => {
+    if (editedLast.current === null) return
+    document.querySelector<HTMLElement>(`[data-edit-shortcut="${editedLast.current}"]`)?.focus()
+    editedLast.current = null
+  })
+
   const startEdit = useCallback((id: string, currentKeys: string) => {
     setEditingId(id)
     setEditValue(currentKeys)
   }, [])
 
   const cancelEdit = useCallback(() => {
+    editedLast.current = editingId
     setEditingId(null)
     setEditValue('')
-  }, [])
+  }, [editingId])
 
   const saveEdit = useCallback(() => {
     if (!editingId) return
     const trimmed = editValue.trim()
     if (validateBindingInput(trimmed)) return
     setCustomShortcut(editingId, trimmed)
+    editedLast.current = editingId
     setEditingId(null)
     setEditValue('')
     setVersion((v) => v + 1)
@@ -107,6 +118,7 @@ export function KeyboardTab(): React.ReactElement {
 
   const handleReset = useCallback((id: string) => {
     resetShortcut(id)
+    editedLast.current = id
     setVersion((v) => v + 1)
   }, [])
 
@@ -310,6 +322,7 @@ export function KeyboardTab(): React.ReactElement {
                             <IconButton
                               variant="ghost"
                               size="icon-xs"
+                              data-edit-shortcut={shortcut.id}
                               onClick={() => startEdit(shortcut.id, shortcut.keys)}
                               tooltip={t('keyboard.settings.editShortcutFor', {
                                 action: t(shortcut.description),

@@ -13,8 +13,8 @@
   Radix dialogs / sheets / popovers trap focus automatically.
   Lists with multiple items use roving tabindex via `useListKeyboardNavigation`.
   `Dialog`, `Sheet` and `AlertDialog` content gives the focus back to what had it, the block being written with its caret included (`src/hooks/useReturnFocus.ts`), so a call site adds nothing. One whose focus belongs elsewhere prevents the event in `onCloseAutoFocus`. An overlay of its own making calls `rememberFocus()` as it opens.
-  A list whose rows hold a button that takes its row away, as *Restore* or a chip's × does, puts `useFocusNear(rowSelector)` on the list: after a key, the same button of the row now in that place gets the focus. One whose rows take the focus themselves uses `useKeepListFocus`.
-  A button that is on every row says which row in its name: *Restore Old draft*, not *Restore*.
+  A list whose rows hold a button that takes its row away, as *Restore* or a chip's × does, puts `useFocusNear(rowSelector)` on the list: after a key, the same button of the row now in that place gets the focus. A list that draws only the rows in view also says which rows it holds. One whose rows take the focus themselves uses `useKeepListFocus`.
+  A button that is on every row says which row in its name: *Restore Old draft*, not *Restore*. A button whose name is its value, as a task's date, needs none.
   Auto-focus the first input on dialog open.
 - **One focus ring.**
   Every focusable element, a bare `<button>`, a `tabIndex` row or a `role="link"` span included, draws `focus-ring-visible`: a 3 px outline of opaque `--ring` (each theme's `--primary`) 2 px off the control, the gap transparent so the ring stays apart from a control filled with the same ink (#7155).

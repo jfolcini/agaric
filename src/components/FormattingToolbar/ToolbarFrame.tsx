@@ -27,6 +27,7 @@ import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
@@ -109,7 +110,7 @@ export function ToolbarFrame({
     const bubble = document.querySelector('.selection-bubble-menu')
     const target = e.target as Node
     if (editor.view.dom.contains(target)) {
-      if (!matchesShortcutBinding(e, 'focusToolbar')) return
+      if (!matchesShortcutBinding(e, 'focusToolbar') || isSuggestionPopupVisible()) return
       const shown = bubble ?? containerRef.current
       shown?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus()
     } else if (

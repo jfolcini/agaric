@@ -48,9 +48,13 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   const [accent, setAccent] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(false)
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
+    else if (wasOpen.current) openerRef.current?.focus()
+    wasOpen.current = open
   }, [open])
 
   const handleSubmit = useCallback(async () => {
@@ -74,6 +78,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   if (!open) {
     return (
       <Button
+        ref={openerRef}
         type="button"
         variant="default"
         onClick={() => setOpen(true)}

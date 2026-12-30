@@ -145,7 +145,6 @@ interface TagListProps {
 
 export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const { t } = useTranslation()
-  const rowsRef = useFocusNear<HTMLUListElement>('li')
   const [tags, setTags] = useState<TagCacheRow[]>([])
   const [loading, setLoading] = useState(false)
   // A settled load failure must be distinguishable from an empty
@@ -170,6 +169,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   // `#` is how a tag is written, never part of its name.
   const query = fieldText.trim().replace(/^#/, '')
   const rows = useMemo(() => shownRows(tags, query, sort), [tags, query, sort])
+  const rowsRef = useFocusNear<HTMLUListElement>('li', (li) =>
+    rows.some((row) => row.key === li.getAttribute('data-row-key')),
+  )
   const namedTag = tags.find((tag) => tagKey(tag.name) === tagKey(query))
   const offersCreate = query !== '' && namedTag === undefined && !loading && !loadError
   // oxlint-disable-next-line react/incompatible-library -- The Compiler skips memoizing a component that calls this API, so nothing virtualizer-derived is cached inside this component. Its values reach only `ListItem`, a plain function component (not `memo`): `measureElement`, assigned once in the Virtualizer constructor, and a `style` rebuilt from `start` every render.
@@ -455,6 +457,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                   const rowProps = {
                     ref: virtualizer.measureElement,
                     'data-index': virtualRow.index,
+                    'data-row-key': rowAt(rows, virtualRow.index).key,
                     // The DOM holds only the window; these give assistive tech the whole list.
                     'aria-setsize': rows.length,
                     'aria-posinset': virtualRow.index + 1,

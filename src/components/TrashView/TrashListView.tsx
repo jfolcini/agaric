@@ -108,7 +108,9 @@ export function TrashListView({
   ref,
 }: TrashListViewProps): React.ReactElement {
   const { t } = useTranslation()
-  const rowsRef = useFocusNear<HTMLDivElement>('[data-trash-item]')
+  const rowsRef = useFocusNear<HTMLDivElement>('[data-trash-item]', (row) =>
+    filteredBlocks.some((block) => row.id === `trash-item-${block.id}`),
+  )
 
   // Internal scroll-element ref for the virtualizer. The forwarded `ref`
   // is wired to the same viewport via `ScrollArea.viewportRef` so the
