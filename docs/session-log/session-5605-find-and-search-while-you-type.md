@@ -1,4 +1,4 @@
-# Session 5588 — find where there is text, and a search that does not judge half a word
+# Session 5605 — find where there is text, and a search that does not judge half a word
 
 The search and find entries of #8053, built in two halves. The first is N3-16, N3-22 with W4-28, N3-23 with E5-32, N3-17, N3-18, N3-19, N3-13, N6-10, C3-09 with N3-29, N3-14 and N3-10. The second is N3-25, N3-26, N3-28, N3-30, V1-29, V1-30 and V6-23. N3-24 was gone already with #8085. N3-12, the same filter in four views, is large and stays open.
 
