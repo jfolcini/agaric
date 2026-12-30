@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
+import { offerPropertyBack } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -55,6 +56,7 @@ export function PageTaskRows({
           ? await setTodoState(pageId, value)
           : unwrap(await commands.setPropertyBatch([pageId], key, value))
       onWritten(op_refs)
+      if (value === null) offerPropertyBack(pageId, key, op_refs)
     } catch (err) {
       if (err instanceof TaskStateKept) return
       reportIpcErrorWithReason('PageTaskRows', 'pageProperty.saveFailed', err, t, { pageId, key })

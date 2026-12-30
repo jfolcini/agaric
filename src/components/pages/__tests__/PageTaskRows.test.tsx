@@ -10,8 +10,9 @@ import { axe } from 'vitest-axe'
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageTaskRows } from '@/components/pages/PageTaskRows'
-import type { PropertyDefinition } from '@/lib/bindings'
+import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { formatPropertyName } from '@/lib/property-utils'
 
 const PRIORITY: PropertyDefinition = {
   key: 'priority',
@@ -49,6 +50,47 @@ describe('PageTaskRows', () => {
     expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(t('pageProperty.saveFailed'))
     expect(onWritten).not.toHaveBeenCalled()
     expect(remove).toBeInTheDocument()
+  })
+
+  it('offers a date taken away back, and shows it again', async () => {
+    let due: string | null = '2026-03-05'
+    const refs = [{ device_id: 'D1', seq: 7 }]
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        get_block: () => makeBlockRow({ id: 'P1', due_date: due }),
+        set_property_batch: () => {
+          due = null
+          return { updated: 1, op_refs: refs }
+        },
+        undo_op: ({ opRef }) => {
+          due = '2026-03-05'
+          return {
+            reversed_op: opRef as OpRef,
+            new_op_ref: { device_id: 'D1', seq: 8 },
+            block_id: 'P1',
+            property_key: null,
+            new_op_type: 'set_property',
+            reversed_op_type: 'set_property',
+            is_redo: false,
+          }
+        },
+        list_spaces: () => [],
+      }),
+    )
+    const user = userEvent.setup()
+    render(<PageTaskRows pageId="P1" definitions={[]} onWritten={vi.fn()} />)
+    const name = t('pageProperty.deletePropertyLabel', { key: 'due_date' })
+
+    await user.click(await screen.findByRole('button', { name }))
+    await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull())
+    const [message, options] = vi.mocked(toast).mock.calls[0] as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe(t('property.deleted', { name: formatPropertyName('due_date', t) }))
+    options.action.onClick()
+
+    expect(await screen.findByRole('button', { name })).toBeVisible()
   })
 
   it('shows the stored priority again when another is refused', async () => {

@@ -21,6 +21,7 @@ import { ViewHeader } from '@/components/layout/ViewHeader'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
+import { PageFieldChips } from '@/components/pages/PageFieldChips'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
 import { PageOutline } from '@/components/pages/PageOutline'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
@@ -59,6 +60,7 @@ import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { headingLevel } from '@/lib/section-fold'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isPageCovered } from '@/stores/back-handlers'
+import { closePalette } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { openPageFolder } from '@/stores/open-page-folder'
@@ -340,10 +342,13 @@ export function PageHeader({
     function handlePageShortcut(e: KeyboardEvent) {
       if (matchesShortcutBinding(e, 'exportPageMarkdown')) {
         e.preventDefault()
-        if (!isPageCovered()) void copyPageMarkdownToClipboard()
+        if (isPageCovered()) return
+        closePalette()
+        void copyPageMarkdownToClipboard()
       } else if (matchesShortcutBinding(e, 'showPageInGraph')) {
         e.preventDefault()
         if (isPageCovered()) return
+        closePalette()
         leaveUnsavedField()
         showPageInGraph()
       }
@@ -821,6 +826,13 @@ export function PageHeader({
               returnFocusRef={kebab}
             />
           )}
+
+          <PageFieldChips
+            pageId={pageId}
+            tags={appliedTags.filter((tag) => !tag.inherited)}
+            allTags={allTags}
+            onOpenProperties={() => setPropertiesOpen(true)}
+          />
 
           {/* Wrapped in FeatureErrorBoundary so a custom property editor
               throwing on a malformed value doesn't blank the page header
