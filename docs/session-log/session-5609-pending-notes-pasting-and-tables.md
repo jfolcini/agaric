@@ -10,7 +10,7 @@ Clears the lines of #7338 about the editor's pasting, tables, code, footnotes an
 
 **Page mode, tables selected from a line.** `Shift+↓` goes back to the line `Shift+↑` took the table from. prosemirror-tables turns that selection into cells, so where it started is read off its shape: all cells, from the last to the first. Backspace, Delete and a cut take the table whole when only empty cells are left after the selection (`deleteSelected`): a selection cannot end in an empty cell, and the table used to stay as one.
 
-**The rest.** A date picked in a cell stays in it when the table is left before the day's page is made: `splitAtCaret` in a table splits its one text, where it cut the table in two. A footnote being written says nothing on a click. The reason under a broken equation is outside what scrolls. *Copy code* has its room wherever it is drawn, the Agenda too. `↓` in the title steps over an embed. `Ctrl+K` on a button drawn in the editor is the palette's.
+**The rest.** A date picked in a cell stays in it when the table is left before the day's page is made: `aroundTableCaret` gives the text on each side of the caret, where `splitAtCaret` cuts the table in two. Enter needs that cut: `↓` out of a table that ends the page is Enter at its end. A footnote being written says nothing on a click. The reason under a broken equation is outside what scrolls. *Copy code* has its room wherever it is drawn, the Agenda too. `↓` in the title steps over an embed. `Ctrl+K` on a button drawn in the editor is the palette's.
 
 ## Lines with nothing to do
 

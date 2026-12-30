@@ -16,6 +16,7 @@ import {
   addTableColumnAtEnd,
   addTableRowAtEnd,
   alignTableColumn,
+  aroundTableCaret,
   moveTableColumnTo,
   moveTableRowTo,
   pastesCells,
@@ -281,10 +282,25 @@ describe('a row added under a column that is aligned', () => {
   }
 })
 
+describe('aroundTableCaret', () => {
+  it('is the one text on each side of the caret, at the end of the table too', () => {
+    const ed = setup('| a | b |\n| --- | --- |\n| one two | 2 |')
+    caretInCell(ed, 'one two')
+    ed.commands.setTextSelection(ed.state.selection.from + 'one '.length)
+    expect(aroundTableCaret(ed.state)).toEqual({
+      before: '| a | b |\n| --- | --- |\n| one ',
+      after: 'two | 2 |',
+    })
+    ed.commands.focus('end')
+    expect(aroundTableCaret(ed.state)?.after).toBe(' |')
+  })
+})
+
 describe('outside a table', () => {
   it('does nothing', () => {
     const ed = setup('plain text')
     expect(tableCaret(ed.state)).toBeNull()
+    expect(aroundTableCaret(ed.state)).toBeNull()
     expect(moveTableRowTo(ed, 1)).toBe(false)
     expect(moveTableColumnTo(ed, 1)).toBe(false)
     expect(sortTableByColumn(ed, 'asc')).toBe(false)

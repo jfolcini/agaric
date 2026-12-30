@@ -1524,30 +1524,6 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  it('splitAtCaret() in a table splits its text, not the table in two', async () => {
-    const { result, unmount: unmountHook } = await setup()
-    act(() => {
-      result.current.mount('block-table', '| a | b |\n| --- | --- |\n| one two | 2 |')
-    })
-    const editor = result.current.editor as Editor
-    let at = 0
-    editor.state.doc.descendants((node, pos) => {
-      if (node.isText && node.text === 'one two') at = pos
-    })
-    act(() => {
-      editor.commands.setTextSelection(at + 4)
-    })
-
-    expect(result.current.splitAtCaret()).toEqual({
-      before: '| a | b |\n| --- | --- |\n| one ',
-      after: 'two | 2 |',
-      atStart: false,
-    })
-
-    result.current.editor?.destroy()
-    unmountHook()
-  })
-
   it('stores an address typed last in its block as a link, on Enter and as the block is left', async () => {
     const { result, unmount: unmountHook } = await setup()
     const typeAddress = () => {

@@ -39,8 +39,9 @@ import {
 import type { EditorView } from '@tiptap/pm/view'
 
 import { parseUsableHtmlBody } from '@/editor/clipboard-html'
+import { serialize } from '@/editor/markdown-serializer'
 import { isRtlAt } from '@/editor/text-direction'
-import type { TableCellAlign } from '@/editor/types'
+import type { DocNode, TableCellAlign } from '@/editor/types'
 import type { PasteInput } from '@/lib/bindings'
 import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -93,6 +94,20 @@ export function deleteSelected({ doc, selection, tr }: EditorState): Transaction
   const from = first && isEmpty(first.start, $from.pos) ? first.start : $from.pos
   tr.delete(from, last.end)
   return tr.setSelection(Selection.near(tr.doc.resolve(from)))
+}
+
+/** Stands for the caret in the text `aroundTableCaret` reads. */
+const CARET_MARK = '\uE0FF'
+
+/**
+ * The text of the caret's block before and after a caret in a table, where cutting the document
+ * would make two tables; null outside one.
+ */
+export function aroundTableCaret(state: EditorState): { before: string; after: string } | null {
+  if (tableCaret(state) === null) return null
+  const marked = serialize(state.tr.insertText(CARET_MARK).doc.toJSON() as DocNode)
+  const [before = '', after = ''] = marked.split(CARET_MARK)
+  return { before, after }
 }
 
 /** Puts the caret at the start of the cell at `row`, `col` of the table at `tablePos`. */

@@ -103,7 +103,7 @@ import { pastedFiles } from '@/editor/pasted-input'
 import { openMathSource, selectedMath } from '@/editor/selected-math'
 import { cleanupOrphanedPopups } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
-import { tableCaret, TableMoveKeys, toCellBelow } from '@/editor/table-edit'
+import { TableMoveKeys, toCellBelow } from '@/editor/table-edit'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import type { DocNode } from '@/editor/types'
 import { inlineImageIds } from '@/lib/attachment-ref'
@@ -877,8 +877,7 @@ export interface RovingEditorHandle {
    * Split the document at the caret, any selected text deleted first. Returns
    * the markdown before and after the caret, and whether the caret is at the
    * block's very start; null when the editor is unmounted or a node (an image,
-   * an equation) is selected. In a table they are the two parts of its text, not a table each.
-   * Does NOT split the document itself.
+   * an equation) is selected. Does NOT split the document itself.
    */
   splitAtCaret: () => { before: string; after: string; atStart: boolean } | null
   /**
@@ -923,9 +922,6 @@ export interface RovingEditorHandle {
    */
   readAsTyped: (untyped: string) => void
 }
-
-/** Stands for the caret in a table's text while `splitAtCaret` reads it. */
-const CARET_MARK = '\uE0FF'
 
 /**
  * Replace the editor document without adding to undo history.
@@ -1469,13 +1465,6 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     const { from } = editor.state.selection
     const { doc } = linkAddressBeforeCut(editor.state) ?? editor.state
     const atStart = from === Selection.atStart(doc).from
-    if (tableCaret(editor.state) !== null) {
-      const marked = editor.state.tr.insertText(CARET_MARK).doc.toJSON() as DocNode
-      const [before = '', after = ''] = serialize(marked, notifyUnknownNodeTypeToast).split(
-        CARET_MARK,
-      )
-      return { before, after, atStart }
-    }
     // At the start of a paragraph below another block, all of that paragraph is after: the cut
     // would keep an empty one, stored as a trailing line break.
     const $from = doc.resolve(from)
