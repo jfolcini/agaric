@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
-import { withOps } from '@/__tests__/fixtures'
+import { makeBlock, makePageHeading, withOps } from '@/__tests__/fixtures'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
@@ -2018,20 +2018,44 @@ describe('PageHeader breadcrumb', () => {
     const nav = screen.getByRole('navigation', { name: /page breadcrumb/i })
     expect(nav).toBeInTheDocument()
 
-    // Ancestor segments should appear as buttons
-    expect(screen.getByRole('button', { name: 'work' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'project-alpha' })).toBeInTheDocument()
+    // The page's own part would lead nowhere new.
+    const parts = within(nav).getAllByRole('button')
+    expect(parts.map((part) => part.textContent)).toEqual(['work', 'project-alpha'])
+    expect(nav).toHaveTextContent('workproject-alpha')
+    expect(nav.querySelector('[aria-current="page"]')).toBeNull()
+  })
 
-    // Final segment should appear as plain text (not a button)
-    expect(nav).toHaveTextContent('tasks')
-    const buttons = nav.querySelectorAll('button')
-    const buttonTexts = Array.from(buttons).map((b) => b.textContent)
-    expect(buttonTexts).not.toContain('tasks')
+  it('opens the page a crumb stands for in a tab behind, by the middle button and with Ctrl', async () => {
+    const pages = [makePageHeading({ id: 'PAGE_WORK', content: 'work' })]
+    const answer = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd, args) =>
+      cmd === 'list_all_pages_in_space' ? pages : answer?.(cmd, args),
+    )
+    const user = userEvent.setup()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="work/alpha/tasks" />)
+    const openInBackgroundTab = vi.fn()
+    act(() => {
+      useTabsStore.setState({ openInBackgroundTab })
+    })
+    const crumb = (name: string) => screen.getByRole('button', { name })
 
-    // Final crumb is the active step and carries aria-current="page".
-    const finalCrumb = nav.querySelector('[aria-current="page"]')
-    expect(finalCrumb).not.toBeNull()
-    expect(finalCrumb?.textContent).toBe('tasks')
+    fireEvent(crumb('work'), new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    await waitFor(() => expect(openInBackgroundTab).toHaveBeenCalledTimes(1))
+    await user.keyboard('{Control>}')
+    await user.click(crumb('work'))
+    await waitFor(() => expect(openInBackgroundTab).toHaveBeenCalledTimes(2))
+    expect(openInBackgroundTab.mock.calls.map(([id]) => id)).toEqual(['PAGE_WORK', 'PAGE_WORK'])
+  })
+
+  it('leaves bold, italic and underline out of the title', () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    const title = screen.getByRole('textbox', { name: t('pageHeader.pageTitle') })
+    for (const key of ['b', 'i', 'U']) {
+      expect(fireEvent.keyDown(title, { key, ctrlKey: true })).toBe(false)
+      expect(fireEvent.keyDown(title, { key, metaKey: true })).toBe(false)
+      expect(fireEvent.keyDown(title, { key })).toBe(true)
+    }
+    expect(fireEvent.keyDown(title, { key: 'z', ctrlKey: true })).toBe(true)
   })
 
   // Slashes are replaced with the canonical chevron separator from
@@ -2042,8 +2066,8 @@ describe('PageHeader breadcrumb', () => {
     const nav = screen.getByRole('navigation', { name: /page breadcrumb/i })
 
     const seps = nav.querySelectorAll('[data-slot="breadcrumb-separator"]')
-    // 3 segments → 2 separators (no home in PageHeader)
-    expect(seps.length).toBe(2)
+    // Between the two folders the page is in (no home in PageHeader).
+    expect(seps.length).toBe(1)
 
     // Each separator is the mocked ChevronRight stub (svg with the testid).
     for (const sep of seps) {
@@ -2099,7 +2123,7 @@ describe('PageHeader breadcrumb', () => {
 
   it('opens a folder behind the … of a deep path', async () => {
     const user = userEvent.setup()
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="a/b/c/d/e/f" />)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="a/b/c/d/e/f/g" />)
 
     await user.click(screen.getByRole('button', { name: t('breadcrumb.showHidden') }))
     await user.click(await screen.findByRole('menuitem', { name: 'b' }))
@@ -2131,6 +2155,17 @@ describe('PageHeader breadcrumb', () => {
 // ── Kebab menu ─────────────────────────────────────────────────────
 
 describe('PageHeader kebab menu (#639)', () => {
+  it('ends in how long the page is', async () => {
+    const user = userEvent.setup()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'A', content: 'one two' }), makeBlock({ id: 'B', content: '- x' })],
+    })
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await user.click(screen.getByRole('button', { name: t('pageHeader.pageActions') }))
+    const menu = await screen.findByRole('menu', { name: t('pageHeader.pageActions') })
+    expect(menu).toHaveTextContent(/3 words · 2 blocks$/)
+  })
+
   it('Open outline opens the outline sheet, and closing it returns focus to the kebab', async () => {
     const user = userEvent.setup()
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)

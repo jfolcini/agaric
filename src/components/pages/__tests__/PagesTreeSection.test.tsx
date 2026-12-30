@@ -108,7 +108,7 @@ describe('PagesTreeSection', () => {
 
     // Expand the panel — collapsed by default per plan.
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /pages tree/i }))
+    await user.click(screen.getByRole('button', { name: 'Pages inside 2' }))
 
     expect(await screen.findByText('2026')).toBeInTheDocument()
     expect(screen.getByText('2025')).toBeInTheDocument()
@@ -165,7 +165,7 @@ describe('PagesTreeSection', () => {
     )
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /pages tree/i }))
+    await user.click(screen.getByRole('button', { name: /pages inside/i }))
     expect(await screen.findByText('plan')).toBeInTheDocument()
     // Exactly one leaf: the decoy the widened glob let through is filtered out.
     expect(screen.getAllByText('plan')).toHaveLength(1)
@@ -185,7 +185,7 @@ describe('PagesTreeSection', () => {
     await screen.findByTestId('pages-tree-section')
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /pages tree/i }))
+    await user.click(screen.getByRole('button', { name: /pages inside/i }))
     expect(await screen.findByText('2026')).toBeInTheDocument()
     expect(screen.getByText('2025')).toBeInTheDocument()
   })
@@ -218,7 +218,7 @@ describe('PagesTreeSection', () => {
 
     // Expand
     const user = userEvent.setup()
-    const header = await screen.findByRole('button', { name: /pages tree/i })
+    const header = await screen.findByRole('button', { name: /pages inside/i })
     await user.click(header)
 
     // Click the leaf — PageTreeItem renders the leaf name as a clickable
@@ -239,7 +239,7 @@ describe('PagesTreeSection', () => {
     try {
       render(<PagesTreeSection pageId="PARENT" pageTitle="Notes" onNavigateToPage={vi.fn()} />)
       const user = userEvent.setup()
-      await user.click(await screen.findByRole('button', { name: /pages tree/i }))
+      await user.click(await screen.findByRole('button', { name: /pages inside/i }))
       await user.click(
         screen.getByRole('button', { name: t('pageTree.createUnder', { path: 'Notes/2026' }) }),
       )
@@ -264,7 +264,7 @@ describe('PagesTreeSection', () => {
     recordGraphStructureChange()
 
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /pages tree/i }))
+    await user.click(await screen.findByRole('button', { name: /pages inside/i }))
     expect(await screen.findByText('2027')).toBeInTheDocument()
   })
 
@@ -292,7 +292,7 @@ describe('PagesTreeSection', () => {
     )
 
     // Wait for the section to mount; expand so axe sees the tree.
-    const header = await screen.findByRole('button', { name: /pages tree/i })
+    const header = await screen.findByRole('button', { name: /pages inside/i })
     const user = userEvent.setup()
     await user.click(header)
     await screen.findByText('2026')

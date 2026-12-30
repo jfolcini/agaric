@@ -24,6 +24,7 @@ import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
+import { cn } from '@/lib/utils'
 
 /** A tag set on the page itself: the tag chip, in the tag's colour, which opens the tag, with its remove button. */
 function AppliedTag({
@@ -189,10 +190,12 @@ export function PageTagSection({
             ref={addTagRef}
             variant="ghost"
             size="xs"
-            className="gap-1 text-muted-foreground"
+            // Alone in the row, its plus stands on the text's edge and its word says what it adds.
+            className={cn('gap-1 text-muted-foreground', appliedTags.length === 0 && '-ml-3')}
             aria-label={t('pageHeader.addTag')}
           >
             <Plus />
+            {appliedTags.length === 0 && t('pageHeader.tag')}
           </Button>
         </PopoverTrigger>
         <MenuPopoverContent

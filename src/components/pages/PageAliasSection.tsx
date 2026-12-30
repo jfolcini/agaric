@@ -1,15 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { Input } from '@/components/ui/input'
+import type { AliasRefusal } from '@/hooks/usePageAliases'
 
 export interface PageAliasSectionProps {
   aliases: string[]
   editingAliases: boolean
   aliasInput: string
+  aliasRefusal?: AliasRefusal | null
   onAliasInputChange: (value: string) => void
   onAddAlias: () => void
   onRemoveAlias: (alias: string) => void
@@ -23,6 +26,7 @@ export function PageAliasSection({
   aliases,
   editingAliases,
   aliasInput,
+  aliasRefusal = null,
   onAliasInputChange,
   onAddAlias,
   onRemoveAlias,
@@ -32,6 +36,7 @@ export function PageAliasSection({
 }: PageAliasSectionProps) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
+  const refusalId = useId()
 
   // It mounts only when the user asks to add an alias, and the kebab row or
   // Edit button that asked is gone by then. Focused in an effect, not with
@@ -84,6 +89,8 @@ export function PageAliasSection({
               if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancelEditing()
             }}
             aria-label={t('pageHeader.newAliasInput')}
+            aria-invalid={aliasRefusal !== null || undefined}
+            aria-describedby={aliasRefusal === null ? undefined : refusalId}
           />
           <Button type="submit" variant="ghost" size="xs">
             {t('pageHeader.add')}
@@ -101,6 +108,11 @@ export function PageAliasSection({
         >
           {t('pageHeader.edit')}
         </Button>
+      )}
+      {editingAliases && aliasRefusal !== null && (
+        <FieldError id={refusalId} className="basis-full">
+          {aliasRefusal === 'title' ? t('pageHeader.aliasIsTitle') : t('pageHeader.aliasRepeated')}
+        </FieldError>
       )}
     </div>
   )

@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { PageTreeItem } from '@/components/pages/PageTreeItem'
+import { SectionCount } from '@/components/ui/section-count'
 import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
 import { unwrap } from '@/lib/app-error'
 import type { PageResponse, PageWithMetadataRow } from '@/lib/bindings'
@@ -203,7 +204,7 @@ export function PagesTreeSection({
         onToggle={() => setCollapsed((prev) => !prev)}
         className="pages-tree-section-header"
       >
-        {t('pagesTree.title')}
+        <SectionCount label={t('pagesTree.title')} count={pages.length} />
       </CollapsiblePanelHeader>
 
       {!collapsed && (

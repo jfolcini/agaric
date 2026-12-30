@@ -42,6 +42,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
+import { countWords } from '@/lib/count-words'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 
 interface SelectionBubbleMenuProps {
@@ -220,8 +221,10 @@ export function SelectionBubbleMenu({
           underline: false,
           highlight: false,
           link: false,
+          words: 0,
         }
       }
+      const { doc, selection } = ctx.editor.state
       return {
         bold: ctx.editor.isActive('bold'),
         italic: ctx.editor.isActive('italic'),
@@ -234,6 +237,7 @@ export function SelectionBubbleMenu({
         underline: ctx.editor.isActive('underline'),
         highlight: ctx.editor.isActive('highlight'),
         link: ctx.editor.isActive('link'),
+        words: countWords(doc.textBetween(selection.from, selection.to, '\n', ' ')),
       }
     },
   })
@@ -463,6 +467,11 @@ export function SelectionBubbleMenu({
           <Link2 />
         </Button>
       </Tip>
+      {state.words > 1 && (
+        <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {t('metadata.wordCount', { count: state.words })}
+        </span>
+      )}
       <Popover
         open={linkPopoverOpen}
         onOpenChange={setLinkPopoverOpen}

@@ -52,6 +52,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
   const props = {
     pageId: 'PAGE_01',
     selectedBlockIds: ['BLOCK_01', 'BLOCK_02'],
+    words: 7,
     batchInProgress: false,
     batchDeleteConfirm: false,
     onBatchSetTodo: vi.fn(),
@@ -99,6 +100,11 @@ describe('BlockBatchActionMenu', () => {
     expect(result.current).toBe(phone)
     act(() => unmount())
     expect(result.current).toBe(false)
+  })
+
+  it('says how many blocks and words are selected', () => {
+    renderToolbar()
+    expect(screen.getByTestId('batch-toolbar')).toHaveTextContent(/^2 selected · 7 words/)
   })
 
   // A phone has no Escape: the bar's ✕ ends the selection.

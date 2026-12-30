@@ -78,6 +78,15 @@ describe('PageTitleEditor rendering', () => {
     expect(el).toHaveAttribute('contenteditable', 'true')
   })
 
+  it('says Untitled while it is empty, which is no part of its text', () => {
+    const { rerender } = render(<PageTitleEditor {...defaultProps} title="" editableTitle="" />)
+    const el = screen.getByRole('textbox', { name: /page title/i })
+    expect(el).toHaveAttribute('data-placeholder', 'Untitled')
+    expect(el).toHaveTextContent('')
+    rerender(<PageTitleEditor {...defaultProps} title="" editableTitle="A" />)
+    expect(el).not.toHaveAttribute('data-placeholder')
+  })
+
   it('sets the ref on the div element', () => {
     const ref = createRef<HTMLDivElement>()
     render(<PageTitleEditor {...defaultProps} titleRef={ref as RefObject<HTMLDivElement | null>} />)

@@ -119,6 +119,7 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
+import { countBlockWords } from '@/lib/count-words'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import {
@@ -283,6 +284,10 @@ export function BlockTree({
   )
   const selectedBlockIds = useBlockStore(
     useShallow((s) => s.selectedBlockIds.filter((id) => blocksById.has(id))),
+  )
+  const selectedWords = useMemo(
+    () => countBlockWords(selectedBlockIds.flatMap((id) => blocksById.get(id) ?? [])),
+    [selectedBlockIds, blocksById],
   )
   // The block-select cursor: only while no block is being edited.
   const cursorBlockId = useBlockStore((s) => {
@@ -1863,6 +1868,7 @@ export function BlockTree({
     <BlockBatchActionMenu
       pageId={rootParentId}
       selectedBlockIds={selectedBlockIds}
+      words={selectedWords}
       batchInProgress={batchInProgress}
       batchDeleteConfirm={batchDeleteConfirm}
       onBatchSetTodo={handleBatchSetTodo}

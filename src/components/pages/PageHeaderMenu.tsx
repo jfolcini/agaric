@@ -71,6 +71,8 @@ export interface PageHeaderMenuProps {
   onFindInPage?: (() => void) | undefined
   /** Fold every heading, or unfold them all; the two rows are hidden without it. */
   onFoldHeadings?: ((fold: boolean) => void) | undefined
+  /** What stands under the rows, its rule included. */
+  foot?: React.ReactNode
   onShowInGraph: () => void
   /** The page has an icon, which the row then changes. */
   hasIcon: boolean
@@ -397,6 +399,7 @@ export function PageHeaderMenu({
   onOpenOutline,
   onFindInPage,
   onFoldHeadings,
+  foot,
   onShowInGraph,
   hasIcon,
   onSetIcon,
@@ -850,6 +853,7 @@ export function PageHeaderMenu({
         <Trash2 />
         {t('pageHeader.deletePage')}
       </button>
+      {foot}
     </>
   )
 

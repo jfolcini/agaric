@@ -157,7 +157,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Aliases**: *Add alias* in the page's *Page actions* menu (⋮) gives a page other names, shown under its title as *Also known as:*.
   Typing an alias in the page picker finds the page, and the result shows the alias.
   *Done* adds the one you are typing too; `Esc` drops it.
-  An alias another page already holds, or that is another page's title in the space (in any case), is refused.
+  An alias another page already holds, or that is another page's title in the space (in any case), is refused; the page's own title, and an alias it has already, are not added, and a line under the field says so.
 
 ## Embeds
 

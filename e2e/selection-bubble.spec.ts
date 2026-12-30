@@ -41,6 +41,9 @@ test.describe('Selection bubble menu (#924) @editor', () => {
     await page.keyboard.press('Control+a')
     await page.keyboard.type('hello world')
 
+    await selectEditorRange(page, 0, 11)
+    await expect(page.locator('[data-testid="selection-bubble-menu"]')).toContainText('2 words')
+
     // Select "world" — chars 6..11 ("hello " prefix is 6 chars).
     await selectEditorRange(page, 6, 11)
 

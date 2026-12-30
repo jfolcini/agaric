@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { countWords, PageMetadataBar } from '@/components/pages/PageMetadataBar'
+import { PageMetadataBar } from '@/components/pages/PageMetadataBar'
 import { i18n } from '@/lib/i18n'
 
 // A valid ULID encoding 2026-04-09 timestamp.
@@ -31,46 +31,6 @@ import { i18n } from '@/lib/i18n'
 const TEST_ULID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
 
 describe('PageMetadataBar', () => {
-  describe('countWords', () => {
-    it('counts words across multiple blocks', () => {
-      const blocks = [
-        makeBlock({ id: '1', content: 'hello world' }),
-        makeBlock({ id: '2', content: 'foo bar baz' }),
-      ]
-      expect(countWords(blocks)).toBe(5)
-    })
-
-    it('returns 0 for empty blocks array', () => {
-      expect(countWords([])).toBe(0)
-    })
-
-    it('handles blocks with null content', () => {
-      const blocks = [
-        makeBlock({ id: '1', content: null }),
-        makeBlock({ id: '2', content: 'one two' }),
-      ]
-      expect(countWords(blocks)).toBe(2)
-    })
-
-    it('handles blocks with empty string content', () => {
-      const blocks = [makeBlock({ id: '1', content: '' }), makeBlock({ id: '2', content: '  ' })]
-      expect(countWords(blocks)).toBe(0)
-    })
-
-    it('leaves out the markers of Markdown', () => {
-      const blocks = [
-        makeBlock({ id: '1', content: '## Notes' }),
-        makeBlock({ id: '2', content: '> 3 días – ok' }),
-      ]
-      expect(countWords(blocks)).toBe(4)
-    })
-
-    it('handles blocks with extra whitespace', () => {
-      const blocks = [makeBlock({ id: '1', content: '  hello   world  ' })]
-      expect(countWords(blocks)).toBe(2)
-    })
-  })
-
   describe('component', () => {
     it('is a plain line, no control to open it', () => {
       render(<PageMetadataBar blocks={[]} pageId={TEST_ULID} />)

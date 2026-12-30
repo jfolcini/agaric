@@ -29,10 +29,12 @@ import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
 import { PageTitleIcon } from '@/components/pages/PageTitleIcon'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
+import { Separator } from '@/components/ui/separator'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { startTypeAhead } from '@/editor/type-ahead'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
+import { useOpenInBackgroundTab, useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
@@ -44,6 +46,7 @@ import { saveBlob } from '@/lib/attachment-utils'
 import type { OpRef } from '@/lib/bindings'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
+import { countBlockWords } from '@/lib/count-words'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -61,7 +64,7 @@ import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isPageCovered } from '@/stores/back-handlers'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
-import { openPageFolder } from '@/stores/open-page-folder'
+import { openPageFolder, pageAtPath } from '@/stores/open-page-folder'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
@@ -109,6 +112,22 @@ interface TitleDraft {
   refused?: 'entered' | 'left'
 }
 
+/** How long the page is, as its last line says. */
+function PageLength(): React.ReactElement {
+  const { t } = useTranslation()
+  const blocks = usePageBlockStore((s) => s.blocks)
+  return (
+    <>
+      <Separator className="my-1" />
+      <p className="m-0 px-2 py-1.5 text-xs text-muted-foreground">
+        {t('metadata.wordCount', { count: countBlockWords(blocks) })}
+        {' · '}
+        {t('metadata.blockCount', { count: blocks.length })}
+      </p>
+    </>
+  )
+}
+
 /** The menu's *Collapse all headings* and *Expand all headings*; none for a page without a heading. */
 function useFoldHeadings(
   pageId: string,
@@ -150,15 +169,23 @@ export function PageHeader({
   const { requestDelete, confirmDialogProps: deleteConfirmDialogProps } = usePageDeleteAction()
 
   // --- Breadcrumb navigation for namespaced pages ---
+  // Up to the folder the page is in: its own part would lead nowhere new.
+  const openPage = useOpenPageOnClick()
+  const openInTab = useOpenInBackgroundTab()
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
-    if (!title.includes('/')) return []
     const segments = title.split('/')
-    return segments.map((segment, i) => ({
-      id: `${i}-${segment}`,
-      label: segment,
-      onSelect: () => void openPageFolder(segments.slice(0, i + 1).join('/')),
-    }))
-  }, [title])
+    return segments.slice(0, -1).map((segment, i) => {
+      const path = segments.slice(0, i + 1).join('/')
+      return {
+        id: `${i}-${segment}`,
+        label: segment,
+        onSelect: (e) => void openPageFolder(path, (id, name) => openPage(e, id, name)),
+        onOpenInTab:
+          openInTab &&
+          (() => void pageAtPath(path).then((page) => page && openInTab(page.id, path))),
+      }
+    })
+  }, [title, openPage, openInTab])
 
   // --- Title editing ---
   const titleRef = useRef<HTMLDivElement>(null)
@@ -243,9 +270,10 @@ export function PageHeader({
     startEditing: startEditingAliases,
     stopEditing: stopEditingAliases,
     cancelEditing: cancelEditingAliases,
+    aliasRefusal,
     handleAddAlias,
     handleRemoveAlias,
-  } = usePageAliases(pageId, t)
+  } = usePageAliases(pageId, t, title)
 
   // --- Copy as Markdown (copies to clipboard) ---
   // Shared by the kebab menu item and the Ctrl+Shift+E shortcut below; the
@@ -620,6 +648,9 @@ export function PageHeader({
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+    // A title is plain text: the webview would show it bold, which no save keeps.
+    if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(e.key.toLowerCase()))
+      e.preventDefault()
     const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
     const down = e.key === 'ArrowDown' && plainKey && onWriteInText !== undefined
     if (e.key === 'Enter' || (down && onLastLine(e.currentTarget))) {
@@ -692,6 +723,7 @@ export function PageHeader({
         onOpenOutline={handleKebabOpenOutline}
         onFindInPage={onPhone ? handleKebabFindInPage : undefined}
         onFoldHeadings={handleFoldHeadings}
+        foot={<PageLength />}
         onShowInGraph={handleKebabShowInGraph}
         hasIcon={hasIcon}
         onSetIcon={handleKebabSetIcon}
@@ -737,6 +769,7 @@ export function PageHeader({
         <div className="page-header outline-column space-y-2 max-w-reading mx-auto">
           <Breadcrumb
             items={breadcrumbItems}
+            endsAtParent
             ariaLabel={t('pageHeader.breadcrumbLabel')}
             // Its own padding would start the path right of the title.
             className="-ml-2"
@@ -785,6 +818,7 @@ export function PageHeader({
             aliases={aliases}
             editingAliases={editingAliases}
             aliasInput={aliasInput}
+            aliasRefusal={aliasRefusal}
             onAliasInputChange={setAliasInput}
             onAddAlias={handleAddAlias}
             onRemoveAlias={handleRemoveAlias}

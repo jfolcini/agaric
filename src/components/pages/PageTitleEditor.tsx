@@ -41,11 +41,16 @@ const TITLE_CLASS = cn(
   'hover:bg-accent/5 focus-within:bg-accent/5 transition-colors',
 )
 
+/** What an emptied title says, out of the line, so the caret stands at its start. */
+const PLACEHOLDER_CLASS =
+  'data-placeholder:before:pointer-events-none data-placeholder:before:float-start data-placeholder:before:h-0 data-placeholder:before:text-muted-foreground data-placeholder:before:content-[attr(data-placeholder)]'
+
 /** The view's one heading. The text box sits in it, since a role on it would hide its own. */
 const HEADING_CLASS = 'flex-auto min-w-0'
 
 export function PageTitleEditor({
   title,
+  editableTitle,
   invalid,
   titleRef,
   onInput,
@@ -73,7 +78,8 @@ export function PageTitleEditor({
             aria-invalid={invalid || undefined}
             contentEditable
             suppressContentEditableWarning
-            className={TITLE_CLASS}
+            className={cn(TITLE_CLASS, PLACEHOLDER_CLASS)}
+            data-placeholder={editableTitle === '' ? t('common.untitled') : undefined}
             onInput={onInput}
             // The webview's own paste brings its lines and cells as elements, whose text runs together.
             onPaste={(e) => {

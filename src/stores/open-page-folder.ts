@@ -1,7 +1,4 @@
-/**
- * Open a folder of a page's path: the page with that title, or Pages at the
- * folder, until Pages is left, when no page has it.
- */
+/** A folder of a page's path: the page with that title, or Pages at the folder. */
 
 import type { PageHeading } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -13,18 +10,29 @@ import { usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
-export async function openPageFolder(path: string): Promise<void> {
+/** The page whose title is `path`, where there is one. */
+export async function pageAtPath(path: string): Promise<PageHeading | undefined> {
   const { currentSpaceId } = useSpaceStore.getState()
-  if (currentSpaceId == null) return
-  let page: PageHeading | undefined
+  if (currentSpaceId == null) return undefined
   try {
     const pages = await queryClient.query(pageIndexQuery(currentSpaceId))
-    page = pages.find((p) => p.content === path)
+    return pages.find((p) => p.content === path)
   } catch (err) {
-    logger.warn('openPageFolder', 'page list unread, showing the folder', { path }, err)
+    logger.warn('open-page-folder', 'page list unread', { path }, err)
+    return undefined
   }
+}
+
+/** Open the page at `path`, by `open`, or Pages at the folder, until Pages is left, when no page is there. */
+export async function openPageFolder(
+  path: string,
+  open: (pageId: string, title: string) => void = useTabsStore.getState().navigateToPage,
+): Promise<void> {
+  const { currentSpaceId } = useSpaceStore.getState()
+  if (currentSpaceId == null) return
+  const page = await pageAtPath(path)
   if (page) {
-    useTabsStore.getState().navigateToPage(page.id, path)
+    open(page.id, path)
     return
   }
   const { showFolder, leaveFolder } = usePageBrowserFiltersStore.getState()

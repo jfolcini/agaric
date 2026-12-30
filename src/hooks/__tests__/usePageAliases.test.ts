@@ -221,28 +221,26 @@ describe('usePageAliases — add / remove', () => {
     expect(result.current.aliasInput).toBe('standup')
   })
 
-  it("does not call a case variant of the page's own alias taken (#5280)", async () => {
+  it("says why the page's own title and an alias it has are not added, until another is typed", async () => {
     mockedGet.mockResolvedValueOnce(['Standup'])
-    // The write keeps the page's own spelling and drops the variant: no op.
-    mockedSet.mockResolvedValueOnce({ aliases: ['Standup'], op_refs: [] })
-    const { result } = renderHook(() => usePageAliases('page-1', t))
-    await waitFor(() => {
-      expect(result.current.aliases).toEqual(['Standup'])
-    })
+    const { result } = renderHook(() => usePageAliases('page-1', t, 'Daily Meeting'))
+    await waitFor(() => expect(result.current.aliases).toEqual(['Standup']))
 
-    act(() => {
-      result.current.setAliasInput('standup')
-    })
-    act(() => {
-      result.current.handleAddAlias()
-    })
+    const refused = [
+      ['daily meeting', 'title'],
+      [' standup ', 'repeated'],
+    ] as const
+    for (const [typed, why] of refused) {
+      act(() => result.current.setAliasInput(typed))
+      expect(result.current.aliasRefusal).toBeNull()
+      act(() => result.current.handleAddAlias())
+      expect(result.current.aliasRefusal).toBe(why)
+      expect(result.current.aliasInput).toBe(typed)
+    }
+    expect(mockedSet).not.toHaveBeenCalled()
 
-    await waitFor(() => {
-      expect(result.current.aliasInput).toBe('')
-    })
-    expect(result.current.aliases).toEqual(['Standup'])
-    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
-    expect(mockedAnnounce).toHaveBeenCalledWith('announce.aliasAdded')
+    act(() => result.current.setAliasInput('standups'))
+    expect(result.current.aliasRefusal).toBeNull()
   })
 
   it('handleAddAlias rolls back the optimistic list and keeps the draft when the write fails', async () => {
@@ -419,11 +417,11 @@ describe('usePageAliases — undo', () => {
   })
 
   it('a write that appended nothing pushes no undo entry', async () => {
-    mockedGet.mockResolvedValueOnce(['Standup'])
+    mockedGet.mockResolvedValueOnce([])
     mockedSet.mockResolvedValueOnce({ aliases: ['Standup'], op_refs: [] })
     const { result } = renderHook(() => usePageAliases('page-1', t))
     await waitFor(() => {
-      expect(result.current.aliases).toEqual(['Standup'])
+      expect(mockedGet).toHaveBeenCalled()
     })
 
     act(() => {

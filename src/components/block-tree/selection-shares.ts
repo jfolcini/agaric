@@ -15,6 +15,8 @@ export interface SelectionShare {
   pageId: string | null
   /** The selected blocks that the tree holds. */
   selectedBlockIds: string[]
+  /** How many words those hold. */
+  words: number
   /** A batch has yet to answer: *Move to page…* and *Delete* wait for it. */
   batchInProgress: boolean
   batchDeleteConfirm: boolean

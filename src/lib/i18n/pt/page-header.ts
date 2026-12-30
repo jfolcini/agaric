@@ -43,6 +43,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.aliasUpdateFailed': 'Não foi possível atualizar os aliases',
   'pageHeader.aliasTaken':
     'Esse alias já é usado por outra página, que pode estar em outro espaço ou na Lixeira',
+  'pageHeader.aliasIsTitle': 'Esse é o título da própria página',
+  'pageHeader.aliasRepeated': 'A página já tem esse alias',
   'pageHeader.loadAliasesFailed': 'Não foi possível carregar os aliases',
   'pageHeader.newAliasPlaceholder': 'Novo alias...',
   'pageHeader.newAliasInput': 'Campo de novo alias',
@@ -55,6 +57,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.copy': 'Copiar',
   'pageHeader.paste': 'Colar',
   'pageHeader.insertEmoji': 'Inserir emoji',
+  'pageHeader.tag': 'Etiqueta',
   'pageHeader.addTag': 'Adicionar etiqueta',
   'pageHeader.removeTag': 'Remover etiqueta {{name}}',
   'pageHeader.inheritedTag': 'Etiqueta herdada {{name}}',

@@ -131,6 +131,14 @@ describe('PageTagSection rendering', () => {
     expect(screen.getByRole('button', { name: /add tag/i })).toBeInTheDocument()
   })
 
+  it('says what the plus adds while there is no tag', () => {
+    const { rerender } = render(<PageTagSection {...defaultProps} />)
+    const add = screen.getByRole('button', { name: /add tag/i })
+    expect(add).toHaveTextContent('Tag')
+    rerender(<PageTagSection {...defaultProps} appliedTags={[TAG_1]} />)
+    expect(add).toHaveTextContent('')
+  })
+
   it('shows tag picker content when showTagPicker is true', () => {
     render(
       <PageTagSection

@@ -27,6 +27,7 @@ function share(pageId: string, selectedBlockIds: string[]): SelectionShare {
   return {
     pageId,
     selectedBlockIds,
+    words: 7,
     batchInProgress: false,
     batchDeleteConfirm: false,
     onBatchSetTodo: vi.fn(),

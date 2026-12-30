@@ -116,6 +116,7 @@ const mockEditorState = {
   underline: false,
   highlight: false,
   link: false,
+  words: 1,
 }
 
 vi.mock('@tiptap/react', () => ({
