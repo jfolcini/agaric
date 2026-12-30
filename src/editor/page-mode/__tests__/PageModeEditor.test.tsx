@@ -1535,6 +1535,20 @@ describe('PageModeEditor', () => {
     }
   })
 
+  it('an empty page leaves the focus on a button pressed as it opened', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const { pageId } = seedPage([''])
+    const { container } = renderPageMode(pageId)
+    await screen.findByRole('textbox', { name: t('pageMode.editorLabel') })
+    const button = document.createElement('button')
+    container.append(button)
+
+    button.focus()
+    act(() => frames.splice(0).forEach((frame) => frame(0)))
+    expect(button).toHaveFocus()
+  })
+
   it('opens another page while the save of the one left is still out', async () => {
     const from = renderPageMode(seedPage(['first']).pageId)
     const left = await editorIn(from.container)
