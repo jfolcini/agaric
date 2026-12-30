@@ -176,6 +176,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'pageMode.page',
     'pageProperty.dateType',
     'palette.cmdGroupAction',
+    'palette.footerHintActions',
     'pdfViewer.source',
     'pdfViewer.sourceUnknown',
     'properties.optionsCount_one',
