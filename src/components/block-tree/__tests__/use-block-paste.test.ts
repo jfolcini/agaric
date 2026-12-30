@@ -477,6 +477,16 @@ describe('useBlockPaste', () => {
     },
   )
 
+  it('with nothing selected and a menu open, pastes nowhere', () => {
+    setup([])
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+
+    expect(pasteEvent({ 'text/plain': 'x' }, menu).defaultPrevented).toBe(false)
+    menu.remove()
+  })
+
   it('with nothing selected and two days shown, pastes nowhere', () => {
     setup([])
     setup([])

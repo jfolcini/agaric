@@ -34,7 +34,7 @@ import { t } from '@/lib/i18n'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { isPageCovered } from '@/stores/back-handlers'
+import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
@@ -184,12 +184,12 @@ export function useBlockPaste(
   useEffect(() => {
     /**
      * The selection, if this tree's page holds its last block, empty if nothing is selected and this
-     * is the one page; null too where `event` is a field's or a window's.
+     * is the one page; null too where `event` is a field's or a window's, or then a menu's.
      */
     const ownSelection = (event: Event): string[] | null => {
       const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
       if (focusedBlockId !== null || isEditableTarget(event.target) || isPageCovered()) return null
-      if (selectedBlockIds.length === 0 && mountedTrees === 1) return []
+      if (selectedBlockIds.length === 0 && mountedTrees === 1 && !isOverlayOpen()) return []
       return storeOwnsBlock(pageStore, selectedBlockIds.at(-1) ?? null) ? selectedBlockIds : null
     }
     const anchorOf = (selected: readonly string[]): string | undefined =>
