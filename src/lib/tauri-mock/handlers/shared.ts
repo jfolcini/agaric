@@ -2466,6 +2466,19 @@ export function payloadBlockId(payload: Record<string, unknown>): unknown {
   return payload['block_id'] ?? payload['page_id'] ?? payload['space_id']
 }
 
+/** The ops only the mock has, where the backend logs a `set_property` of the key. */
+const MOCK_PROPERTY_OPS = new Map([
+  ['set_priority', 'priority'],
+  ['set_due_date', 'due_date'],
+  ['set_scheduled_date', 'scheduled_date'],
+])
+
+/** `OpPayload::property_key`: the property a `set_property` or `delete_property` op is of. */
+export function payloadPropertyKey(opType: string, payload: Record<string, unknown>): unknown {
+  if (opType === 'set_property' || opType === 'delete_property') return payload['key']
+  return MOCK_PROPERTY_OPS.get(opType) ?? null
+}
+
 /**
  * Reverse op_type stamped on the appended reverse op. Mirrors the per-type
  * mapping for the block-row ops, extended to the property/tag ops that are
@@ -2874,6 +2887,7 @@ export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, un
     reversed_op: { device_id: effective.device_id, seq: effective.seq },
     reversed_op_type: (redo ?? effective).op_type,
     block_id: payloadBlockId(reversePayload) ?? null,
+    property_key: payloadPropertyKey(reverseOpType, reversePayload),
     new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
     new_op_type: reverseOpType,
     is_redo: false,

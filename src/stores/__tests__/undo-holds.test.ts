@@ -512,6 +512,7 @@ describe('one action over two pages', () => {
     new_op_type: 'edit_block',
     is_redo: false,
     block_id: null,
+    property_key: null,
   })
   const store = () => useUndoStore.getState()
   const seqs = () =>

@@ -5871,11 +5871,14 @@ export type TodoStateBatch = {
 };
 
 /**
- *  Reply of [`set_todo_state`]: the block, and whether completing it made no
- *  next occurrence because its `repeat` has no due or scheduled date to shift.
+ *  Reply of [`set_todo_state`]: the block, and the day of the next occurrence
+ *  the write made, or whether completing it made none because its `repeat` has
+ *  no due or scheduled date to shift.
  */
 export type TodoStateSet = {
 	repeat_needs_date?: boolean,
+	/**  The first of the next occurrence's two dates, where the task lists have it. */
+	next_date?: string | null,
 } & BlockRow;
 
 /**  The menu's words, in the UI language. */
@@ -5897,6 +5900,11 @@ export type UndoResult = {
 	reversed_op_type: string,
 	/**  The block the reverse op names ([`OpPayload::block_id`]), whose text the toast shows. */
 	block_id: string | null,
+	/**
+	 *  The property the reverse op sets or deletes ([`OpPayload::property_key`]), so the toast
+	 *  can say that a date or a tick was undone.
+	 */
+	property_key: string | null,
 	/**  The newly appended reverse op. */
 	new_op_ref: OpRef,
 	/**  The op_type of the newly appended op. */
