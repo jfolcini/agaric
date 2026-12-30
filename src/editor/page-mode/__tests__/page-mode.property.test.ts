@@ -426,6 +426,64 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // A peer's text kept a cut block's id at one undo; the next brings the block's own text back.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      { action: { kind: 'enter', block: 1, at: 0 }, peer: null, failures: null },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'edit', block: 0, text: 'peer alpha' },
+        failures: null,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      {
+        action: { kind: 'pasteOutside', block: 0, at: 0, html: false },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+    ],
+  ],
+  // A restore brings a block a peer deleted back above it, and the save deletes it as its own.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      {
+        action: { kind: 'cutPaste', from: 1, count: 1, to: 0 },
+        peer: { kind: 'move', block: 0, parent: 1, at: 0 },
+        failures: null,
+      },
+      { action: { kind: 'undo' }, peer: { kind: 'delete', block: 0 }, failures: null },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true },
+      {
+        action: { kind: 'type', block: 0, at: 0, text: 'a' },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+    ],
+  ],
   // A peer deletes a block a save here then deletes too: undoing that one leaves the peer's.
   [
     [
@@ -1193,7 +1251,7 @@ function parents(rows: readonly TreeRow[], pageId: string): Map<string, string> 
 type PeerMark =
   | { kind: 'text'; id: string; markdown: string; content: Fragment }
   | { kind: 'created'; id: string }
-  | { kind: 'deleted'; id: string }
+  | { kind: 'deleted'; id: string; deletedAt: unknown }
   | { kind: 'moved'; id: string; parent: string }
 
 /** Make `change` as a peer; resolves what it left, if anything is the peer's to keep. */
@@ -1236,7 +1294,7 @@ function peerChange(
         mark = { kind: 'text', id, markdown: change.text, content: parse(change.text) as never }
     } else if (change.kind === 'delete') {
       page.peer('delete_block', { blockId: id })
-      mark = { kind: 'deleted', id }
+      mark = { kind: 'deleted', id, deletedAt: mockBlocks.get(id)?.['deleted_at'] }
     } else {
       const inSubtree = new Set([id])
       for (const row of rows) if (inSubtree.has(row.parent_id ?? '')) inSubtree.add(row.id)
@@ -1321,6 +1379,8 @@ function expectPeersKept(ed: Editor, page: MockPage, marks: Map<string, PeerMark
   for (const [key, mark] of marks) {
     if (mark.kind === 'deleted') {
       expect(live.has(mark.id)).toBe(false)
+      // A restore under it brought it back, and the same save deleted it: a delete made here.
+      if (mockBlocks.get(mark.id)?.['deleted_at'] !== mark.deletedAt) marks.delete(key)
       continue
     }
     const node = nodeById(ed.state.doc, mark.id)

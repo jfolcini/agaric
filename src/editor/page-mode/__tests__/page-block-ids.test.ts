@@ -459,6 +459,52 @@ describe('undo and redo after a peer’s change', () => {
     ])
   })
 
+  it('give a block back its id with its text, which a peer’s text had kept at the undo before', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 5)
+    press(ed, 'Enter')
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 0))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 0, 0, 'peer ')
+    const pasted = rowsOf(ed.state.doc)
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'peer ']])
+
+    ed.commands.undo()
+
+    const [first, second] = rowsOf(ed.state.doc)
+    expect([first, second?.[2]]).toEqual([[A, 0, 'alpha'], 'peer '])
+    ed.commands.redo()
+    ed.commands.redo()
+    expect(rowsOf(ed.state.doc)).toEqual(pasted)
+  })
+
+  it('leave a block a peer brought back its id, though a peer’s text once kept it at an undo', () => {
+    const ed = build([
+      [B, 0, 'beta'],
+      [A, 0, 'alpha'],
+    ])
+    const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 5))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 1, 0, 'peer ')
+    ed.commands.undo()
+    ed.commands.redo()
+    expect(idsOf(ed.state.doc)).toEqual([B, A])
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    caret(ed, 1, 0)
+    press(ed, 'Backspace')
+    peerAdds(ed, 1, A, 'from a peer')
+
+    ed.commands.undo()
+
+    const rows = rowsOf(ed.state.doc)
+    expect(rows).toHaveLength(3)
+    expect(rows[2]).toEqual([A, 0, 'from a peer'])
+  })
+
   it('put back the id of an empty block the page had, a peer’s text in it or not', () => {
     const ed = build([
       [A, 0, 'alpha'],

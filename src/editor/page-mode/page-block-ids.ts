@@ -35,6 +35,7 @@ import {
 import {
   blockIdOf,
   goneAt,
+  holdsId,
   idsAfter,
   pasteKeepingIds,
   takesIds,
@@ -128,18 +129,25 @@ function incoming(
  * other block takes its id by the rules, unless a block kept that id. Text never
  * goes under one of `blank`, the ids minted for a block left empty: it is a peer's,
  * patched in since, and stays under the id its block `had` before the undo, unless
- * the undo gave that to another block.
+ * the undo gave that to another block. A later undo may bring that id's own text back
+ * in a block beside it: `lent` holds which id the peer's text then goes under.
  */
 function restoredIds(
   doc: PMNode,
   ids: ReadonlyArray<string | null>,
   had: ReadonlyMap<number, string | null>,
   blank: ReadonlySet<string | null>,
+  lent: Map<string, string | null>,
 ): Array<string | null> {
   const put = doc.children.map(blockIdOf)
   const held = put.map((id, i) => {
     const before = had.get(i) ?? null
-    return blank.has(id) && hasContent(doc.child(i)) && !put.includes(before) ? before : id
+    if (before !== null && blank.has(id) && hasContent(doc.child(i)) && !put.includes(before)) {
+      lent.set(before, id)
+      return before
+    }
+    const back = before !== null && before === id ? lent.get(before) : undefined
+    return back !== undefined && put.indexOf(id) !== put.lastIndexOf(id) ? back : id
   })
   const sole = (id: string | null): id is string =>
     id !== null && held.indexOf(id) === held.lastIndexOf(id)
@@ -190,6 +198,8 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
     const known = new Set<string | null>()
     // The ids minted here for a block that has had nothing in it since.
     const blank = new Set<string | null>()
+    // By the id a peer's text kept in an undo, the one the undo had put back (`restoredIds`).
+    const lent = new Map<string, string | null>()
     return [
       new Plugin({
         key: pageBlockIdsKey,
@@ -207,6 +217,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
           const remote = transactions.some((tr) => tr.getMeta(REMOTE_PATCH) === true)
           const structural = transactions.some((tr) => tr.docChanged && changesBlocks(tr, type))
           if (!remote && !structural && !takesIds(transactions)) return null
+          for (const id of lent.keys()) if (!holdsId(oldState.doc, id)) lent.delete(id)
           const rules = remote
             ? null
             : idsAfter(transactions, oldState.doc, newState.doc, PAGE_BLOCK_TOKENS)
@@ -217,6 +228,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
                   rules,
                   idsBefore(transactions, oldState.doc, newState.doc),
                   blank,
+                  lent,
                 )
               : rules
           const tr = newState.tr
