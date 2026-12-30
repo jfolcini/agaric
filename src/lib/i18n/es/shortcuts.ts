@@ -37,6 +37,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atEnd': 'Down en la última línea, Right al final',
   'keyboard.condition.onEmptyBlock': 'en un bloque vacío',
   'keyboard.condition.atStartOfBlock': 'al principio del bloque',
+  'keyboard.condition.atEndOfBlock': 'al final del bloque',
   'keyboard.condition.inEditor': 'en el editor',
   'keyboard.condition.inTable': 'en una tabla',
   'keyboard.condition.notEditing': 'sin estar editando',
@@ -55,6 +56,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.leaveBlockAndSelect': 'Guardar el bloque, cerrar el editor y seleccionar el bloque',
   'keyboard.deleteBlock': 'Eliminar bloque',
   'keyboard.mergeWithPrevious': 'Combinar con el anterior',
+  'keyboard.mergeWithNext': 'Combinar con el siguiente',
   'keyboard.indentBlock': 'Aumentar la sangría del bloque',
   'keyboard.dedentBlock': 'Reducir la sangría del bloque',
   'keyboard.cycleTaskState':

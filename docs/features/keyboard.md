@@ -69,6 +69,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
 | `Backspace` (on empty block) | Delete the block |
+| `Backspace` (at the start) / `Delete` (at the end) | Join the block to the one above / the next one to it; a task's checkbox goes first |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 | `Alt+↓` (on a focused block reference) | Open its peek |
 
