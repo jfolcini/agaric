@@ -290,6 +290,7 @@ async fn plan(
                                AND tp.value_text = 'true')
              AND NOT EXISTS (SELECT 1 FROM block_properties sv
                              WHERE sv.block_id = b.id AND sv.key = 'saved_view')
+             AND COALESCE(b.content, '') NOT GLOB '{{query *}}'
            ORDER BY b.id"#,
         ids,
     )
