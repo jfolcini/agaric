@@ -41,26 +41,35 @@ export function useCheckboxSyntax({
   return useCallback(
     (state: TodoState) => {
       if (!focusedBlockId) return
-      void pageStore.getState().optimisticWrite(focusedBlockId, ({ blocksById }) => {
-        const wasTask = (blocksById.get(focusedBlockId)?.todo_state ?? null) !== null
-        return {
-          patch: { todo_state: state },
-          send: () => setTodoState(focusedBlockId, state),
-          failed: (err: unknown) => {
-            if (err instanceof TaskStateKept) return
-            logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
-            notify.error(t('blockTree.setTaskStateFailed'))
-          },
-          commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
-            // The state and the style it takes off are one undo entry.
-            const cleared = wasTask ? [] : await clearListStyles([focusedBlockId])
-            if (rootParentId) {
-              useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
-            }
-            void reloadIfRepeating(focusedBlockId, state, pageStore)
-          },
-        }
-      })
+      const { blocksById, optimisticWrite } = pageStore.getState()
+      const before = blocksById.get(focusedBlockId)?.todo_state ?? null
+      const show = (from: string | null, to: string | null) =>
+        pageStore.setState((s) => ({
+          blocks: s.blocks.map((b) =>
+            b.id === focusedBlockId && b.todo_state === from ? { ...b, todo_state: to } : b,
+          ),
+        }))
+      // Not only once the write is sent, which waits for the one of the `- ` typed first: an
+      // Enter meanwhile makes the next line what this one shows.
+      show(before, state)
+      void optimisticWrite(focusedBlockId, () => ({
+        patch: { todo_state: state },
+        send: () => setTodoState(focusedBlockId, state),
+        failed: (err: unknown) => {
+          show(state, before)
+          if (err instanceof TaskStateKept) return
+          logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
+          notify.error(t('blockTree.setTaskStateFailed'))
+        },
+        commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
+          // The state and the style it takes off are one undo entry.
+          const cleared = before !== null ? [] : await clearListStyles([focusedBlockId])
+          if (rootParentId) {
+            useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
+          }
+          void reloadIfRepeating(focusedBlockId, state, pageStore)
+        },
+      }))
     },
     [focusedBlockId, rootParentId, t, pageStore],
   )
