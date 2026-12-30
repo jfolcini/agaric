@@ -51,6 +51,10 @@ function node(page: Page, label: string) {
   return page.getByRole('option', { name: label, exact: true })
 }
 
+function dot(page: Page, label: string) {
+  return node(page, label).locator('circle:not(.hit-area)')
+}
+
 async function openGraph(page: Page): Promise<void> {
   await navigateToView(page, 'Graph')
   await expect(page.locator(NODES).first()).toBeVisible()
@@ -306,10 +310,13 @@ test.describe('Graph view happy paths @graph', () => {
     const g = page.locator('[data-testid="graph-svg"] > g').first()
     const fitted = await settledTransform(page)
 
-    // The canvas is one tab stop and its first node the next.
-    await page.getByTestId('graph-svg').focus()
+    // The graph is one tab stop, its first node, ringed round its dot and not round its name.
+    await page.getByRole('button', { name: 'Why focus is unavailable' }).focus()
     await page.keyboard.press('Tab')
     await expect(node(page, 'Getting Started')).toBeFocused()
+    await expect(node(page, 'Getting Started')).toHaveCSS('outline-style', 'none')
+    await expect(dot(page, 'Getting Started')).toHaveCSS('stroke-width', '3px')
+    await expect(dot(page, 'Quick Notes')).toHaveCSS('stroke', 'none')
 
     const rightOfStart = await labelsRightOf(page, 'Getting Started')
     expect(rightOfStart.length).toBeGreaterThan(0)
@@ -338,7 +345,6 @@ test.describe('Graph view happy paths @graph', () => {
 test.describe('Graph view under a finger @graph @mobile', () => {
   test.use({ hasTouch: true })
 
-  const dot = (page: Page, label: string) => node(page, label).locator('circle:not(.hit-area)')
   const view = (page: Page) => page.locator('[data-testid="graph-svg"] > g').first()
 
   test.beforeEach(async ({ page }) => {

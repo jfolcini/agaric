@@ -144,6 +144,7 @@ describe('attachment links (#6032)', () => {
     )
     const link = screen.getByRole('link', { name: 'paper' })
     expect(link).toHaveAttribute('data-testid', 'attachment-link')
+    expect(link).toHaveClass('focus-ring-visible')
     expect(container.querySelector('[data-testid="external-link"]')).toBeNull()
 
     fireEvent.click(link)

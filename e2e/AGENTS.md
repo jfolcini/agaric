@@ -130,7 +130,7 @@ Radix portals mount to `document.body`; under parallel runs a vanilla `getByRole
 | `activeSheet(page)` | `[data-slot="sheet-content"]` |
 | `activePopover(page)` | `[data-slot="popover-content"]` |
 | `activeMenu(page)` | `[role="menu"]` (block-context menu) |
-| `activeRoleDialog(page)` | generic `[role="dialog"]` when no `data-slot` exists (e.g. `TemplatePicker`) |
+| `activeRoleDialog(page)` | any `[role="dialog"]`, with or without a `data-slot` |
 | `activeSuggestionPopup(page)` | `[data-testid="suggestion-popup"]` (TipTap) |
 | `activeSuggestionList(page)` | `[data-testid="suggestion-list"]` (its `role="listbox"` child) |
 

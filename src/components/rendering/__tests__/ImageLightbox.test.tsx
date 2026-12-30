@@ -7,17 +7,22 @@
  *  - Single image: no nav chrome, arrow keys ignored
  *  - Multiple images: prev/next buttons + counter, arrow-key navigation,
  *    end-clamping disables the boundary button, out-of-range index clamps
- *  - Open-externally button callback
+ *  - Download button callback
+ *  - A finger's sideways stroke turns to the next picture, up to the last
+ *  - Dark ink on a clear ground gets a light one
  *  - axe(container) a11y audit
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { ImageLightbox, type LightboxImage } from '@/components/rendering/ImageLightbox'
+
+const darkInk = vi.fn(() => false)
+vi.mock('@/lib/dark-ink', () => ({ isDarkInkOnClear: () => darkInk() }))
 
 const IMAGES: LightboxImage[] = [
   { src: 'blob:one', alt: 'one.png' },
@@ -94,14 +99,14 @@ describe('ImageLightbox', () => {
       expect(fallback).toHaveTextContent("Couldn't load image")
     })
 
-    it('keeps the Open-externally affordance inside the fallback', () => {
-      const onOpenExternal = vi.fn()
-      renderLightbox({ images: SINGLE, onOpenExternal })
+    it('keeps the Download button inside the fallback', () => {
+      const onDownload = vi.fn()
+      renderLightbox({ images: SINGLE, onDownload })
       fireEvent.error(screen.getByTestId('lightbox-image'))
 
-      const openBtn = screen.getByTestId('lightbox-error-open-external')
+      const openBtn = screen.getByTestId('lightbox-error-download')
       fireEvent.click(openBtn)
-      expect(onOpenExternal).toHaveBeenCalledTimes(1)
+      expect(onDownload).toHaveBeenCalledTimes(1)
       // The regular zoom cluster is hidden once the image errored.
       expect(screen.queryByTestId('lightbox-zoom-controls')).not.toBeInTheDocument()
     })
@@ -169,11 +174,28 @@ describe('ImageLightbox', () => {
     })
   })
 
-  it('renders the open-externally button only when onOpenExternal is provided', () => {
+  it('puts dark ink on a clear ground on white, and the next picture back on black', () => {
+    const picture = () => screen.getByTestId('lightbox-image')
     const { rerender } = render(
       <ImageLightbox images={IMAGES} index={0} onIndexChange={noop} open onOpenChange={noop} />,
     )
-    expect(screen.queryByTestId('lightbox-open-external')).not.toBeInTheDocument()
+    darkInk.mockReturnValue(true)
+    fireEvent.load(picture())
+    expect(picture()).toHaveClass('bg-white')
+
+    darkInk.mockReturnValue(false)
+    rerender(
+      <ImageLightbox images={IMAGES} index={1} onIndexChange={noop} open onOpenChange={noop} />,
+    )
+    fireEvent.load(picture())
+    expect(picture()).not.toHaveClass('bg-white')
+  })
+
+  it('renders the Download button only when onDownload is provided', () => {
+    const { rerender } = render(
+      <ImageLightbox images={IMAGES} index={0} onIndexChange={noop} open onOpenChange={noop} />,
+    )
+    expect(screen.queryByTestId('lightbox-download')).not.toBeInTheDocument()
     rerender(
       <ImageLightbox
         images={IMAGES}
@@ -181,25 +203,25 @@ describe('ImageLightbox', () => {
         onIndexChange={noop}
         open
         onOpenChange={noop}
-        onOpenExternal={vi.fn()}
+        onDownload={vi.fn()}
       />,
     )
-    expect(screen.getByTestId('lightbox-open-external')).toBeInTheDocument()
+    expect(screen.getByTestId('lightbox-download')).toBeInTheDocument()
   })
 
-  it('calls onOpenExternal when the external button is clicked', async () => {
+  it('calls onDownload when the Download button is clicked', async () => {
     const user = userEvent.setup()
-    const onOpenExternal = vi.fn()
-    renderLightbox({ onOpenExternal })
-    await user.click(screen.getByTestId('lightbox-open-external'))
-    expect(onOpenExternal).toHaveBeenCalledTimes(1)
+    const onDownload = vi.fn()
+    renderLightbox({ onDownload })
+    await user.click(screen.getByTestId('lightbox-download'))
+    expect(onDownload).toHaveBeenCalledTimes(1)
   })
 
-  // Prev/next/open-external buttons use the canonical focus-ring-visible
+  // Prev/next/Download buttons use the canonical focus-ring-visible
   // utility, not the legacy 2px ring.
-  it('#1092: nav + external buttons use focus-ring-visible (no legacy 2px ring)', () => {
-    renderLightbox({ onOpenExternal: vi.fn() })
-    for (const testId of ['lightbox-prev', 'lightbox-next', 'lightbox-open-external']) {
+  it('#1092: nav + Download buttons use focus-ring-visible (no legacy 2px ring)', () => {
+    renderLightbox({ onDownload: vi.fn() })
+    for (const testId of ['lightbox-prev', 'lightbox-next', 'lightbox-download']) {
       const btn = screen.getByTestId(testId)
       expect(btn.className).toContain('focus-ring-visible')
       expect(btn.className).not.toContain('focus-visible:ring-2')
@@ -295,6 +317,22 @@ describe('ImageLightbox', () => {
       expect(screen.getByTestId('lightbox-next')).toBeDisabled()
       await user.keyboard('{ArrowRight}')
       expect(onIndexChange).not.toHaveBeenCalled()
+    })
+
+    it('turns to the next picture on a stroke to the left, and stops at the last', () => {
+      const stroke = (from: number, to: number) => {
+        const ground = screen.getByTestId('lightbox-ground')
+        fireEvent.pointerDown(ground, { pointerId: 1, pointerType: 'touch', clientX: from })
+        fireEvent.pointerUp(ground, { pointerId: 1, pointerType: 'touch', clientX: to })
+      }
+      const onIndexChange = renderLightbox({ index: 1 })
+      stroke(300, 200)
+      stroke(200, 300)
+      expect(onIndexChange.mock.calls).toEqual([[2], [0]])
+      cleanup()
+      const atLast = renderLightbox({ index: 2 })
+      stroke(300, 200)
+      expect(atLast).not.toHaveBeenCalled()
     })
 
     it('clamps an out-of-range index to the last image', () => {

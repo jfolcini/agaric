@@ -26,7 +26,8 @@
  *
  * ## Envelope
  * `INITIAL_MOUNT_LIMIT` rows mount on first render; `MOUNT_LIMIT_STEP` more
- * mount per "Show more" click. Both are measured — `docs/architecture/editor-and-content.md`
+ * mount per "Show more" click, and a print mounts them all. Both are
+ * measured — `docs/architecture/editor-and-content.md`
  * § "Measured envelope" has the numbers and the fixture.
  *
  * ## What this deliberately does NOT do
@@ -49,6 +50,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { useIsPrinting } from '@/hooks/useIsPrinting'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks, ZoomedBlocks } from '@/lib/zoom-scope'
 
@@ -124,10 +126,12 @@ export function useBlockMountLimit(
   // it. Waiting for the effect below would commit one render with the previous
   // scope's expanded limit, briefly mounting the very rows this envelope is
   // meant to keep out of the React tree.
-  const mountLimit = mountScope.pageKey === pageKey ? mountScope.limit : initialLimit
+  const screenLimit = mountScope.pageKey === pageKey ? mountScope.limit : initialLimit
+  // A print has no "Show more" to press.
+  const mountLimit = useIsPrinting() ? Number.POSITIVE_INFINITY : screenLimit
   useEffect(() => {
     if (mountScope.pageKey === pageKey) return
-    // oxlint-disable-next-line react/set-state-in-effect -- resets the mount ceiling when `pageKey` changes; the render-phase `mountLimit` above already overrides, so this only stores the reset back; see #4407
+    // oxlint-disable-next-line react/set-state-in-effect -- resets the mount ceiling when `pageKey` changes; the render-phase `screenLimit` above already overrides, so this only stores the reset back; see #4407
     setMountScope({ pageKey, limit: initialLimit })
   }, [mountScope.pageKey, pageKey, initialLimit])
 
