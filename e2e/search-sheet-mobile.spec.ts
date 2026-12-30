@@ -216,6 +216,33 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect.poll(() => marked('find-match')).toEqual(['block', 'block'])
   })
 
+  test('the page scrolls behind find and takes a tap, and neither ends the search', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await openFindInPageMobile(page)
+    const counter = page.getByTestId('in-page-find-counter')
+    await page.getByTestId('in-page-find-input').fill('block')
+    await expect(counter).toHaveText('1 of 3')
+    await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0)
+
+    const title = page.locator('[aria-label="Page title"]')
+    const top = async () => (await box(title)).top
+    const before = await top()
+    await page.mouse.move(200, 200)
+    await page.mouse.wheel(0, 200)
+    await expect.poll(top).toBeLessThan(before)
+
+    await page
+      .locator('[data-testid="block-static"]')
+      .first()
+      .tap({ position: { x: 5, y: 5 } })
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+    await expect(page.getByTestId('search-sheet')).toHaveAttribute('data-state', 'open')
+    await expect(counter).toContainText('of 3')
+  })
+
   test('closing find gives the focus to the page', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')

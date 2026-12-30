@@ -91,9 +91,7 @@ test.describe('In-page replace @pages @search @editor', () => {
     await expect.poll(() => storedCount(page, pageId, 'row 4 pin')).toBe(1)
 
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(bar.status).toHaveText(
-      'Replaced 39 matches · 1 in a link, tag or reference left as it is',
-    )
+    await expect(bar.status).toHaveText('39 replaced · 1 in a link, tag or reference left as it is')
     await expect(bar.counter).toHaveText('1 of 1')
 
     await reopenPage(page, TITLE)
@@ -107,7 +105,7 @@ test.describe('In-page replace @pages @search @editor', () => {
     await expect(again.counter).toHaveText('1 of 40')
     await again.replace.fill('thread')
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(again.status).toHaveText('Replaced 40 matches')
+    await expect(again.status).toHaveText('40 replaced')
     await expect.poll(() => storedCount(page, pageId, 'thread')).toBe(40)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('toolbar', { name: /find/i })).toHaveCount(0)
@@ -148,7 +146,7 @@ test.describe('In-page replace @pages @search @editor', () => {
     await expect(bar.counter).toHaveText('1 of 2')
     await bar.replace.fill('pin')
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(bar.status).toHaveText('Replaced 2 matches')
+    await expect(bar.status).toHaveText('2 replaced')
     await expect(page.getByTestId('page-mode-editor')).toContainText('one pin here')
     // Find ran again: a second Replace all on the old matches would overwrite `pin th`.
     await expect(bar.counter).toHaveText('0 of 0')

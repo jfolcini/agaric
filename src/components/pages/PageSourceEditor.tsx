@@ -584,7 +584,7 @@ export function PageSourceEditor({
               />
             </div>
           </Suspense>
-          <p id={hintId} className="text-xs text-muted-foreground">
+          <p id={hintId} data-find-skip className="text-xs text-muted-foreground">
             {t('pageSource.hint')}
           </p>
         </div>

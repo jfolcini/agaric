@@ -137,6 +137,9 @@ function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
 
 export type InPageFindVariant = 'header' | 'overlay' | 'embedded'
 
+/** As wide as the strip, and never what makes it wider. */
+const UNDER_THE_ROW = 'w-0 min-w-full'
+
 interface InPageFindProps {
   /**
    * Render style. `'header'` sits in the App header's row (desktop Ctrl+F).
@@ -613,11 +616,11 @@ export function InPageFind({
           // `fixed` so it floats above whichever view is rendered
           // without each view having to participate. It hangs below the
           // App header, whose Today and Search it covered.
-          'fixed top-(--phone-header-h) right-2 md:right-4 z-50 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1.5 shadow-(--shadow-floating)',
+          'fixed top-(--phone-header-h) right-2 md:right-4 z-50 flex flex-col gap-1.5 rounded-md border border-border bg-popover px-2 py-1.5 shadow-(--shadow-floating)',
         variant === 'header' &&
-          // The same strip in the header's flow; it wraps, and the header
-          // grows, when the replace row opens.
-          'my-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1',
+          // The same strip in the header's flow; the header grows when the
+          // replace row opens under it.
+          'my-1 flex flex-col gap-1.5 rounded-md border border-border bg-popover px-2 py-1',
         variant === 'embedded' &&
           // Two intentional rows inside the search sheet — row 1 is
           // the input across the full width; row 2 is the controls.
@@ -629,117 +632,120 @@ export function InPageFind({
           'flex flex-col gap-2',
       )}
     >
-      <Input
-        ref={inputRef}
-        type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={handleInputKeyDown}
-        placeholder={t('findInPage.inputPlaceholder')}
-        aria-label={t('findInPage.inputLabel')}
-        aria-invalid={regexError != null ? true : undefined}
-        aria-describedby={regexError ? 'in-page-find-error' : undefined}
-        data-testid="in-page-find-input"
-        // Narrow enough to fit the header's row beside Today and Search; a row
-        // of its own in the sheet.
-        size={variant === 'embedded' ? 'default' : 'sm'}
-        className={variant === 'embedded' ? undefined : 'w-48'}
-      />
-      {/* Controls split into two logical groups: toggles (case /
-          whole-word / regex, then replace) and navigation (counter +
-          prev/next/close). On the overlay and in the header both groups
-          inline into a single flat row (outer `flex items-center`); on embedded the outer
-          is `flex flex-col` so the groups stack — overlapping the
-          input at row 1 — into a stable 3-row layout whose rows each fit
-          a phone's width at the 44 px touch size, without flex-wrap chaos. */}
-      <div className="flex items-center gap-1.5" data-testid="in-page-find-toggles">
-        {/* Search's mode toggles, then Replace, which opens a row instead. */}
-        <SearchToggleRow toggles={toggles} onChange={setToggles} size="icon-xs" />
-        <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-pressed={replaceOpen}
-          aria-expanded={replaceOpen}
-          // The binding stays in the name: the replace row's own button is also named Replace.
-          ariaLabel={`${t('findInPage.toggleReplace')} (${replaceKeys})`}
-          tooltip={t('findInPage.toggleReplace')}
-          shortcut={replaceKeys}
-          data-testid="in-page-find-toggle-replace"
-          onClick={() => {
-            setReplaceOpen(!replaceOpen)
-            if (replaceOpen) inputRef.current?.focus()
-          }}
-        >
-          <Replace aria-hidden="true" />
-        </IconButton>
-      </div>
-
-      <div
-        className={cn(
-          'flex items-center gap-1.5',
-          // On embedded, push the close button to the right by
-          // stretching this row to full width; elsewhere the row
-          // sits inline with the toggle group above.
-          variant === 'embedded' && 'w-full',
-        )}
-        data-testid="in-page-find-nav"
-      >
-        <output
-          aria-live="polite"
-          data-testid="in-page-find-counter"
-          className={cn(
-            'min-w-[4.5rem] text-center text-xs',
-            totalMatches === 0 || regexError ? 'text-muted-foreground' : 'text-foreground',
-          )}
-        >
-          {counterText}
-        </output>
-        {variant === 'embedded' && <span className="flex-1" />}
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          ariaLabel={t('findInPage.previousMatch')}
-          tooltip={t('findInPage.previousMatch')}
-          shortcut={prevKeys}
-          aria-keyshortcuts={toAriaKeyshortcuts(prevKeys)}
-          disabled={totalMatches === 0}
-          data-testid="in-page-find-previous"
-          onClick={() => prevMatch()}
-        >
-          <ChevronUp aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          ariaLabel={t('findInPage.nextMatch')}
-          tooltip={t('findInPage.nextMatch')}
-          shortcut={nextKeys}
-          aria-keyshortcuts={toAriaKeyshortcuts(nextKeys)}
-          disabled={totalMatches === 0}
-          data-testid="in-page-find-next"
-          onClick={() => nextMatch()}
-        >
-          <ChevronDown aria-hidden="true" />
-        </IconButton>
-        {/* Embedded, the sheet's own close button is the one close. */}
-        {variant !== 'embedded' && (
+      {/* It alone sets the strip's width: a row below it takes that (`UNDER_THE_ROW`). */}
+      <div className={variant === 'embedded' ? 'contents' : 'flex flex-wrap items-center gap-1.5'}>
+        <Input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleInputKeyDown}
+          placeholder={t('findInPage.inputPlaceholder')}
+          aria-label={t('findInPage.inputLabel')}
+          aria-invalid={regexError != null ? true : undefined}
+          aria-describedby={regexError ? 'in-page-find-error' : undefined}
+          data-testid="in-page-find-input"
+          // Narrow enough to fit the header's row beside Today and Search; a row
+          // of its own in the sheet.
+          size={variant === 'embedded' ? 'default' : 'sm'}
+          className={variant === 'embedded' ? undefined : 'w-48'}
+        />
+        {/* Controls split into two logical groups: toggles (case /
+            whole-word / regex, then replace) and navigation (counter +
+            prev/next/close). On the overlay and in the header both groups
+            inline into a single flat row (outer `flex items-center`); on embedded the outer
+            is `flex flex-col` so the groups stack — overlapping the
+            input at row 1 — into a stable 3-row layout whose rows each fit
+            a phone's width at the 44 px touch size, without flex-wrap chaos. */}
+        <div className="flex items-center gap-1.5" data-testid="in-page-find-toggles">
+          {/* Search's mode toggles, then Replace, which opens a row instead. */}
+          <SearchToggleRow toggles={toggles} onChange={setToggles} size="icon-xs" />
+          <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
           <IconButton
             type="button"
             variant="ghost"
             size="icon-xs"
-            ariaLabel={t('findInPage.close')}
-            tooltip={t('findInPage.close')}
-            shortcut="Esc"
-            data-testid="in-page-find-close"
-            onClick={handleClose}
+            aria-pressed={replaceOpen}
+            aria-expanded={replaceOpen}
+            // The binding stays in the name: the replace row's own button is also named Replace.
+            ariaLabel={`${t('findInPage.toggleReplace')} (${replaceKeys})`}
+            tooltip={t('findInPage.toggleReplace')}
+            shortcut={replaceKeys}
+            data-testid="in-page-find-toggle-replace"
+            onClick={() => {
+              setReplaceOpen(!replaceOpen)
+              if (replaceOpen) inputRef.current?.focus()
+            }}
           >
-            <X aria-hidden="true" />
+            <Replace aria-hidden="true" />
           </IconButton>
-        )}
+        </div>
+
+        <div
+          className={cn(
+            'flex items-center gap-1.5',
+            // On embedded, push the close button to the right by
+            // stretching this row to full width; elsewhere the row
+            // sits inline with the toggle group above.
+            variant === 'embedded' && 'w-full',
+          )}
+          data-testid="in-page-find-nav"
+        >
+          <output
+            aria-live="polite"
+            data-testid="in-page-find-counter"
+            className={cn(
+              'min-w-[4.5rem] text-center text-xs',
+              totalMatches === 0 || regexError ? 'text-muted-foreground' : 'text-foreground',
+            )}
+          >
+            {counterText}
+          </output>
+          {variant === 'embedded' && <span className="flex-1" />}
+          <IconButton
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            ariaLabel={t('findInPage.previousMatch')}
+            tooltip={t('findInPage.previousMatch')}
+            shortcut={prevKeys}
+            aria-keyshortcuts={toAriaKeyshortcuts(prevKeys)}
+            disabled={totalMatches === 0}
+            data-testid="in-page-find-previous"
+            onClick={() => prevMatch()}
+          >
+            <ChevronUp aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            ariaLabel={t('findInPage.nextMatch')}
+            tooltip={t('findInPage.nextMatch')}
+            shortcut={nextKeys}
+            aria-keyshortcuts={toAriaKeyshortcuts(nextKeys)}
+            disabled={totalMatches === 0}
+            data-testid="in-page-find-next"
+            onClick={() => nextMatch()}
+          >
+            <ChevronDown aria-hidden="true" />
+          </IconButton>
+          {/* Embedded, the sheet's own close button is the one close. */}
+          {variant !== 'embedded' && (
+            <IconButton
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              ariaLabel={t('findInPage.close')}
+              tooltip={t('findInPage.close')}
+              shortcut="Esc"
+              data-testid="in-page-find-close"
+              onClick={handleClose}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          )}
+        </div>
       </div>
 
       {replaceOpen && (
@@ -767,7 +773,7 @@ export function InPageFind({
           id="in-page-find-error"
           role="alert"
           data-testid="in-page-find-error"
-          className="text-xs text-destructive"
+          className={cn(UNDER_THE_ROW, 'text-xs text-destructive')}
         >
           {regexErrorText(t, regexError)}
         </span>
@@ -776,7 +782,7 @@ export function InPageFind({
         <output
           aria-live="polite"
           data-testid="in-page-find-skipped"
-          className="text-xs text-muted-foreground"
+          className={cn(UNDER_THE_ROW, 'text-xs text-muted-foreground')}
         >
           {t('findInPage.skippedLongPassages', { count: skippedLongNodes })}
         </output>

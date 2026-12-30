@@ -88,6 +88,11 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () => {
+  // A page is on screen to find in.
+  beforeEach(() => {
+    useInPageFindStore.setState({ container: document.createElement('div') })
+  })
+
   it('Ctrl+F (findInPage,) opens the in-page find toolbar', () => {
     // Reset the find store explicitly so prior test runs don't leak state.
     useInPageFindStore.setState({ open: false, query: '', lastQuery: '' })
@@ -129,6 +134,23 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     }
     expect(useInPageFindStore.getState().open).toBe(false)
     dialog.remove()
+  })
+
+  it('Ctrl+F in a view with no page goes to its own search field, and opens no bar without one', () => {
+    useInPageFindStore.setState({ open: false, query: '', container: null })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
+    expect(useInPageFindStore.getState().open).toBe(false)
+
+    const view = document.createElement('div')
+    view.innerHTML = '<div data-slot="search-input"><input value="milk" /></div>'
+    document.body.append(view)
+    const field = view.querySelector('input') as HTMLInputElement
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4])
+    expect(useInPageFindStore.getState().open).toBe(false)
+    view.remove()
   })
 
   it('Ctrl+Shift+F (focusSearch) sets navigation view to "search"', () => {
