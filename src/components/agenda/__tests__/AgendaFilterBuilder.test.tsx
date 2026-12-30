@@ -131,6 +131,43 @@ describe('AgendaFilterBuilder', () => {
     expect(onFiltersChange).toHaveBeenCalledWith([{ dimension: 'priority', values: ['1'] }])
   })
 
+  it('names the priorities as the rows do, in the chip and in its choices (#8049)', async () => {
+    const user = userEvent.setup()
+    const onFiltersChange = vi.fn()
+    renderBuilder({ filters: [{ dimension: 'priority', values: ['1', '3'] }], onFiltersChange })
+
+    await user.click(screen.getByText('Priority: P1, P3'))
+    const group = screen.getByRole('group', { name: /Priority options/i })
+    await user.click(within(group).getByRole('checkbox', { name: 'P2' }))
+    expect(onFiltersChange).toHaveBeenCalledWith([
+      expect.objectContaining({ dimension: 'priority', values: ['1', '3', '2'] }),
+    ])
+  })
+
+  it('drops the chip whose last value was cleared, once its choices close (#8049)', async () => {
+    const user = userEvent.setup()
+    function Held(): ReactElement {
+      const [filters, setFilters] = useState<AgendaFilter[]>([
+        { dimension: 'status', values: ['TODO'] },
+      ])
+      return <AgendaFilterBuilder filters={filters} onFiltersChange={setFilters} />
+    }
+    render(<Held />)
+    const chips = screen.getByRole('list', { name: t('agendaFilter.appliedFilters') })
+    await user.click(within(chips).getByText('State: TODO'))
+    await user.click(screen.getByRole('checkbox', { name: 'TODO' }))
+    expect(within(chips).getByText('State')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('checkbox', { name: 'DONE' }))
+    await user.keyboard('{Escape}')
+    expect(within(chips).getByText('State: DONE')).toBeInTheDocument()
+
+    await user.click(within(chips).getByText('State: DONE'))
+    await user.click(screen.getByRole('checkbox', { name: 'DONE' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText(/^State/)).not.toBeInTheDocument()
+  })
+
   // -----------------------------------------------------------------------
   // 5. "Filters combined with AND" label with 2+ filters
   // -----------------------------------------------------------------------
@@ -225,9 +262,9 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // 9. Selecting Priority dimension shows 1/2/3 checkboxes
+  // 9. Selecting Priority dimension shows P1/P2/P3 checkboxes
   // -----------------------------------------------------------------------
-  it('selecting Priority dimension shows 1/2/3 checkboxes', async () => {
+  it('selecting Priority dimension shows P1/P2/P3 checkboxes', async () => {
     const user = userEvent.setup()
     renderBuilder()
 
@@ -235,9 +272,9 @@ describe('AgendaFilterBuilder', () => {
     await user.click(screen.getByText(t('agendaFilter.priority')))
 
     const group = screen.getByRole('group', { name: /Priority options/i })
-    expect(within(group).getByRole('checkbox', { name: '1' })).toBeInTheDocument()
-    expect(within(group).getByRole('checkbox', { name: '2' })).toBeInTheDocument()
-    expect(within(group).getByRole('checkbox', { name: '3' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'P1' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'P2' })).toBeInTheDocument()
+    expect(within(group).getByRole('checkbox', { name: 'P3' })).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------

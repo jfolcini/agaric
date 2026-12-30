@@ -52,7 +52,25 @@ describe('searchSettings', () => {
       'settings.themeLabel',
       'settings.editor.editModeLabel',
     ])
-    expect(found('zoom')).toEqual(['settings.zoomLabel'])
+    expect(found('zoom')).toEqual(['settings.zoomLabel', 'settings.fontSizeLabel'])
+  })
+
+  it.each([
+    ['background', 'settings.themeLabel'],
+    ['property', 'settings.tabProperties'],
+    ['password', 'settings.tabIntegrations'],
+    ['reset', 'settings.tabKeyboard'],
+    ['defaults', 'settings.tabKeyboard'],
+    ['cloud', 'settings.tabSync'],
+    ['offline', 'settings.tabSync'],
+    ['storage', 'data.snapshotLabel'],
+    ['tray', 'settings.keepRunning.label'],
+    ['quit', 'settings.keepRunning.label'],
+    ['reduce motion', 'settings.motionLabel'],
+    ['accessibility', 'settings.motionLabel'],
+    ['accessibility', 'settings.fontSizeLabel'],
+  ])('finds by the everyday word “%s” the setting %s', (word, labelKey) => {
+    expect(found(word)).toContain(labelKey)
   })
 
   it('finds each section by its name', () => {

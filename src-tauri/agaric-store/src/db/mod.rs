@@ -367,12 +367,18 @@ pub fn base_connect_options(db_path: &Path) -> SqliteConnectOptions {
         .pragma("temp_store", "MEMORY")
         .busy_timeout(std::time::Duration::from_secs(5))
         .collation(TEXT_ORDER, agaric_core::title_sort::cmp_sort_key)
+        .collation(IGNORE_CASE, agaric_core::text_case::cmp_ignoring_case)
 }
 
 /// The collation that orders text as `pages_cache.title_sort_key` orders
 /// titles: without regard to case or accents. For a query's `ORDER BY` only,
 /// never an index or a column: a connection without it could not write there.
 pub const TEXT_ORDER: &str = "TEXT_ORDER";
+
+/// The collation of texts without the case of their letters, in every
+/// alphabet, where `NOCASE` folds `A` to `Z` alone. For a query's comparisons
+/// only, as [`TEXT_ORDER`] is for its order.
+pub const IGNORE_CASE: &str = "IGNORE_CASE";
 
 /// Map a reserved property key to the `blocks` column that is its single
 /// source of truth (#534 / migration 0088). Returns `None` for non-reserved

@@ -33,7 +33,7 @@ import { nameKey, tagOfPageTitle } from '@/lib/name-tokens'
 import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
 import { pageGlobFilterMatches } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
-import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { compareUtf8Bytes, foldAsciiUppercase, foldCase } from '@/lib/sqlite-collation'
 import { RUST_TRIM, coerce } from '@/lib/tauri-mock/coerce'
 import { definitionSpaceOf, linksTo, ownerSpaceOf } from '@/lib/tauri-mock/link-index'
 import { type MockLinkEdge, linkTokenRe, scanLinkTargets } from '@/lib/tauri-mock/link-scan'
@@ -1646,7 +1646,7 @@ export function onLocalDay(
 
 /**
  * `text_is` (`agaric-store/src/filters/primitive.rs`): the same text, whatever
- * the case of its ASCII letters; an option of a select in `spaceId` is told
+ * the case of its letters; an option of a select in `spaceId` is told
  * apart by case.
  */
 export function sameText(
@@ -1659,7 +1659,7 @@ export function sameText(
   const defs = spaceId === null ? undefined : propertyDefs.get(spaceId)
   return defs?.get(key)?.['value_type'] === 'select'
     ? held === wanted
-    : foldAsciiUppercase(held) === foldAsciiUppercase(wanted)
+    : foldCase(held) === foldCase(wanted)
 }
 
 /**
@@ -1800,11 +1800,10 @@ function propertyBetweenMatches(
 }
 
 /**
- * `Contains`/`StartsWith`: `LIKE ? ESCAPE '\'` over a text column, or over a
- * list's string items; a `Num` comparand short-circuits to no match (a numeric
- * column has no substring).
- * SQLite `LIKE` is ASCII-case-insensitive and `escape_like` makes the needle
- * literal, so this is an ASCII-case-insensitive literal substring/prefix test.
+ * `Contains`/`StartsWith` (`like_test`, `agaric-store/src/filters/primitive.rs`)
+ * over a text column, or over a list's string items: a literal part of the
+ * text, or its start, whatever the case of its letters. A `Num` comparand
+ * short-circuits to no match (a numeric column has no substring).
  */
 export function propertyLikeMatches(
   prop: StoredProp,
@@ -1816,9 +1815,9 @@ export function propertyLikeMatches(
   // `value_num` is excluded above, so the remaining columns, and the list
   // items a text comparand takes, are all TEXT, which is what the fold needs:
   // it is a `.replace`, not a coercion.
-  const needle = foldAsciiUppercase(String(vc.wanted))
+  const needle = foldCase(String(vc.wanted))
   return heldValues(prop, vc).some((held) => {
-    const hay = foldAsciiUppercase(held as string)
+    const hay = foldCase(held as string)
     return contains ? hay.includes(needle) : hay.startsWith(needle)
   })
 }
@@ -2466,6 +2465,19 @@ export function payloadBlockId(payload: Record<string, unknown>): unknown {
   return payload['block_id'] ?? payload['page_id'] ?? payload['space_id']
 }
 
+/** The ops only the mock has, where the backend logs a `set_property` of the key. */
+const MOCK_PROPERTY_OPS = new Map([
+  ['set_priority', 'priority'],
+  ['set_due_date', 'due_date'],
+  ['set_scheduled_date', 'scheduled_date'],
+])
+
+/** `OpPayload::property_key`: the property a `set_property` or `delete_property` op is of. */
+export function payloadPropertyKey(opType: string, payload: Record<string, unknown>): unknown {
+  if (opType === 'set_property' || opType === 'delete_property') return payload['key']
+  return MOCK_PROPERTY_OPS.get(opType) ?? null
+}
+
 /**
  * Reverse op_type stamped on the appended reverse op. Mirrors the per-type
  * mapping for the block-row ops, extended to the property/tag ops that are
@@ -2874,6 +2886,7 @@ export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, un
     reversed_op: { device_id: effective.device_id, seq: effective.seq },
     reversed_op_type: (redo ?? effective).op_type,
     block_id: payloadBlockId(reversePayload) ?? null,
+    property_key: payloadPropertyKey(reverseOpType, reversePayload),
     new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
     new_op_type: reverseOpType,
     is_redo: false,

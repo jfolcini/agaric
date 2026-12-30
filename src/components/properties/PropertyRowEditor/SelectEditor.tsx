@@ -26,7 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SelectOptionsEditorState } from '@/hooks/useSelectOptionsDraft'
+import { isComposingKey } from '@/lib/composing-key'
 
 export interface SelectEditorProps {
   state: SelectEditorState
@@ -85,6 +87,7 @@ export interface SelectOptionsPopoverProps {
 export function SelectOptionsPopover({ propKey, state }: SelectOptionsPopoverProps) {
   const { t } = useTranslation()
   const { open, setOpen, options, handleOpen, handleSave } = state
+  const isTouch = useIsTouch()
   return (
     <Popover
       open={open}
@@ -104,6 +107,14 @@ export function SelectOptionsPopover({ propKey, state }: SelectOptionsPopoverPro
       <PopoverContent
         className="w-64 space-y-2"
         aria-label={t('pageProperty.editOptionsLabel', { key: propKey })}
+        // Not the first option's button, whose tooltip would take the first Escape; by touch the
+        // keyboard would come up.
+        onOpenAutoFocus={(e) => {
+          const field = isTouch ? null : (e.currentTarget as HTMLElement).querySelector('input')
+          if (!field) return
+          e.preventDefault()
+          field.focus()
+        }}
       >
         <div
           className="flex items-center justify-between"
@@ -156,7 +167,7 @@ export function SelectOptionsList({
           value={newOptionInput}
           onChange={(e) => setNewOptionInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !isComposingKey(e)) {
               e.preventDefault()
               handleAdd()
             }
@@ -282,14 +293,15 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
       >
         <ArrowDown className="h-3 w-3" />
       </Button>
-      <button
-        type="button"
-        className="shrink-0 text-muted-foreground hover:text-destructive active:text-destructive active:scale-95 focus-ring-visible"
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="shrink-0 text-muted-foreground hover:text-destructive active:text-destructive"
         onClick={() => handleRemove(opt)}
         aria-label={t('pageProperty.removeOptionLabel', { option: opt })}
       >
         <X className="h-3 w-3" />
-      </button>
+      </Button>
     </div>
   )
 }

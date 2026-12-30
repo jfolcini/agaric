@@ -33,7 +33,7 @@ const LEVELS: [(i64, &str, bool); 9] = [
 ];
 
 /// The tables whose rows are the user's notes, not derived from them.
-const USER_TABLES: [&str; 9] = [
+pub(crate) const USER_TABLES: [&str; 9] = [
     "blocks",
     "block_properties",
     "block_tags",
@@ -51,7 +51,7 @@ const USER_TABLES: [&str; 9] = [
 /// land.
 const NOT_COPIED: [&str; 3] = ["_sqlx_migrations", "app_settings", "spaces"];
 
-type Rows = BTreeMap<String, Vec<String>>;
+pub(crate) type Rows = BTreeMap<String, Vec<String>>;
 
 /// A vault at an old schema holding the released vault's rows.
 struct OldVault {
@@ -71,7 +71,11 @@ struct OldVault {
 
 const DEFINITION: &str = "json_array(key, value_type, options)";
 
-async fn columns(conn: &mut sqlx::SqliteConnection, schema: &str, table: &str) -> Vec<String> {
+pub(crate) async fn columns(
+    conn: &mut sqlx::SqliteConnection,
+    schema: &str,
+    table: &str,
+) -> Vec<String> {
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT name FROM pragma_table_info('{table}', '{schema}') ORDER BY cid"
     )))
@@ -104,7 +108,7 @@ async fn rows(conn: &mut sqlx::SqliteConnection, table: &str, columns: &[String]
     .await
 }
 
-async fn user_rows(
+pub(crate) async fn user_rows(
     conn: &mut sqlx::SqliteConnection,
     user_columns: &BTreeMap<String, Vec<String>>,
 ) -> Rows {

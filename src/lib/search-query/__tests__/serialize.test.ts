@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from '@/lib/search-query/classify'
 import {
   addFilter,
+  quoteOperatorWords,
   quoteValueIfNeeded,
   removeFilterAt,
   serialize,
@@ -437,5 +438,16 @@ describe('serialize round-trip', () => {
     const ast = parse('bogus:foo tag:#a')
     expect(ast.filters[0]).toMatchObject({ kind: 'invalid', source: 'bogus:foo' })
     expect(serialize(ast)).toBe('bogus:foo tag:#a')
+  })
+})
+
+describe('quoteOperatorWords', () => {
+  it.each([
+    ['not today', '"not" today'],
+    ['salt AND pepper Or', 'salt "AND" pepper "Or"'],
+    ['notes on oranges, android', 'notes on oranges, android'],
+    ['"salt and pepper" not', '"salt and pepper" not'],
+  ])('%j looks for %j', (typed, query) => {
+    expect(quoteOperatorWords(typed)).toBe(query)
   })
 })

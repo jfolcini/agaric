@@ -92,8 +92,7 @@ export const toolbar: Record<string, string> = {
   'toolbar.insertDateTip': 'Insert date',
   'toolbar.dueDateTip': 'Due date (/due)',
   'toolbar.scheduledDateTip': 'Scheduled date (/schedule)',
-  // Translators: TODO is the task-state keyword, written in English in notes; keep it as is.
-  'toolbar.todoToggleTip': 'TODO cycle',
+  'toolbar.todoToggleTip': 'Make this a task',
   // Translators: Opens the BlockPropertyDrawer, a side panel of the block's fields (due date,
   // assignee …).
   'toolbar.properties': 'Properties',
