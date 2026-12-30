@@ -202,6 +202,11 @@ export interface DeleteIfLeakedEmptyParams {
    * reverted on the next sync.
    */
   remove: (blockId: string, options?: { undoable?: boolean }) => Promise<unknown>
+  /**
+   * The page store's `whenEditsSettle`. `remove` waits for the block's create,
+   * so without this wait first, a caret back in the block by then loses it.
+   */
+  whenEditsSettle: (blockId: string) => Promise<void>
   /** The live flat tree, read before the probe and again after it. */
   readBlocks: () => readonly FlatBlock[]
   /**
@@ -226,6 +231,7 @@ export async function deleteBlockIfLeakedEmpty({
   zoomedBlockId,
   spaceId,
   remove,
+  whenEditsSettle,
   readBlocks,
   isPageTruncated,
   isStillBlurred,
@@ -243,6 +249,7 @@ export async function deleteBlockIfLeakedEmpty({
   // until when the block can look blank. Decide on the settled block.
   try {
     await settlePendingSaves(blockId)
+    await whenEditsSettle(blockId)
   } catch (err: unknown) {
     logger.warn('emptyBlockCleanup', 'pending save rejected — keeping the block', { blockId }, err)
     return false
