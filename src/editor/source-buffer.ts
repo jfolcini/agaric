@@ -24,6 +24,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
+import { ShiftEnterInput } from '@/editor/extensions/shift-enter-input'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
 import { markdownSource } from '@/editor/inline-turndown'
 import { copiedDocumentText, isBufferCopy, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
@@ -353,5 +354,6 @@ export function sourceBufferExtensions(pageIds: ReadonlyArray<string | null>) {
     SourceBufferBehaviour.configure({ pageIds: new Set(pageIds) }),
     SourceBufferKeys,
     SourceBufferUlids,
+    ShiftEnterInput,
   ]
 }

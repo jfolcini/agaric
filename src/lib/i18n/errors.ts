@@ -106,14 +106,14 @@ export const errors: Record<string, string> = {
   'error.pageInTrash': 'This page is in the trash',
 
   // Translators: Toasts (brief pop-up messages) when editing or moving blocks fails.
-  // "Indent" = move a block one level deeper in the outline; "dedent" = one level out.
+  // "Indent" = move a block one level deeper in the outline; "outdent" = one level out.
   'error.deleteBlockFailed': 'Failed to delete block',
   'error.reorderBlockFailed': 'Failed to reorder block',
   'error.moveBlockFailed': 'Failed to move block',
   'error.indentBlockFailed': 'Failed to indent block',
   // Translators: Indent refused because the outline cannot go one level deeper.
   'error.maxNestingReached': 'Max nesting level reached',
-  'error.dedentBlockFailed': 'Failed to dedent block',
+  'error.dedentBlockFailed': 'Failed to outdent block',
   'error.moveBlockUpFailed': 'Failed to move block up',
   'error.moveBlockDownFailed': 'Failed to move block down',
   'error.createPageFailed': 'Failed to create page',

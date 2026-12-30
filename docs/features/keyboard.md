@@ -67,7 +67,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Enter` / `Shift+Enter` (in a table) | Go to the cell below; in the last row, add a row |
 | `Alt+Shift+↑` / `Alt+Shift+↓` (in a table) | Move the cursor's table row up / down; the header row stays first |
 | `Alt+Shift+←` / `Alt+Shift+→` (in a table) | Move the cursor's table column left / right. On macOS these four stay the system's selection keys (Option+Shift+arrows), so move from the Table menu or by dragging, or rebind them |
-| `Tab` / `Shift+Tab` | Indent / dedent the focused block. On by default; turn it off with *Tab indents blocks* in Settings → Editor to get plain focus navigation back, and give *Indent block* and *Dedent block*, which have no other default key, one of your own in Settings → Keyboard. While a picker has something to pick, `Tab` picks it |
+| `Tab` / `Shift+Tab` | Indent / outdent the focused block. On by default; turn it off with *Tab indents blocks* in Settings → Editor to get plain focus navigation back, and give *Indent block* and *Outdent block*, which have no other default key, one of your own in Settings → Keyboard. While a picker has something to pick, `Tab` picks it |
 | `Tab` / `Shift+Tab` (in a code block) | Put two spaces at the cursor / take two off the start of its line; with a selection, both act where it starts and on each further line it covers; follows *Tab indents blocks* too |
 | `Enter` / `F2` (on a selected equation) | Edit its LaTeX |
 | `Ctrl+.` | Collapse / expand block children |
@@ -144,12 +144,13 @@ The buffer uses the block editor's bindings, your rebinds included, on the block
 | --- | --- |
 | `Enter` | Start a new block; on a list line, continue the list with the same marker (on a line holding only its marker, end the list); in a fenced code block or the front matter, a new line |
 | `Shift+Enter` | Line break inside the block |
-| `Tab` / `Shift+Tab` | Indent / dedent the blocks at the cursor or selection, with their children (follows *Tab indents blocks*; a key of your own for *Indent block* and *Dedent block* works whatever that says) |
+| `Tab` / `Shift+Tab` | Indent / outdent the blocks at the cursor or selection, with their children (follows *Tab indents blocks*; a key of your own for *Indent block* and *Outdent block* works whatever that says) |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
 | `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
 | `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
 | `Ctrl+Alt+0` | Turn the block into plain text |
 | `Ctrl+Shift+7` / `Ctrl+Shift+8` | Turn the block into a numbered / bulleted item |
+| `Ctrl+B`, `Ctrl+I` and the block editor's other keys for marks | Put the mark's signs around the selection or the caret, or take them off |
 | `Ctrl+S` | Save |
 | `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode, saving a changed buffer first |
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |

@@ -109,6 +109,13 @@ function typeAt(editor: Editor, index: number, offset: number, text: string): vo
   })
 }
 
+/** Type `text` at the caret as the keyboard does, input rules included. */
+function typeKeys(editor: Editor, text: string): void {
+  act(() => {
+    typeText(editor, text)
+  })
+}
+
 function caretTo(editor: Editor, index: number): void {
   act(() => {
     editor.commands.setTextSelection(at(editor, index, 0))
@@ -2045,33 +2052,121 @@ describe('PageModeEditor tasks (#5743)', () => {
     await checkbox(container, added)
   })
 
-  it('a typed marker becomes the task once the caret leaves the block, not before', async () => {
+  it('a marker typed becomes the task on its space; Ctrl+Z gives it back as text, which stays', async () => {
     const { pageId, ids } = seedPage(['first', 'buy milk'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    const id = ids[1] as string
+    const save = () =>
+      act(async () => {
+        await handle.current?.flush()
+      })
+    act(() => editor.view.focus())
+    caretTo(editor, 1)
+
+    typeKeys(editor, '[x] ')
+    expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+    await checkbox(container, id)
+    expect(backendState(id)).toBe('DONE')
+    expect(editor.state.selection.$from.index(0)).toBe(1)
+
+    act(() => void editor.commands.undo())
+    expect(docTexts(editor)).toEqual(['first', '\\[x\\] buy milk'])
+    await waitFor(() => {
+      expect(backendState(id)).toBeNull()
+    })
+    caretTo(editor, 0)
+    await save()
+    expect(backendState(id)).toBeNull()
+    expect(backendText(id)).toBe('\\[x\\] buy milk')
+
+    act(() => void editor.commands.redo())
+    expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+    await waitFor(() => {
+      expect(backendState(id)).toBe('DONE')
+    })
+  })
+
+  it('`[] ` typed becomes a task to do on its space, as in block mode', async () => {
+    const { pageId, ids } = seedPage(['buy milk'])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
-    act(() => {
-      editor.view.focus()
-    })
-
-    typeAt(editor, 1, 0, '[ ] ')
-    await act(async () => {
-      await flushActiveDraft()
-    })
-    expect(backendText(ids[1] as string)).toBe('\\[ \\] buy milk')
-    expect(backendState(ids[1] as string)).toBeNull()
-    expect(container.querySelector('[data-testid="task-marker"]')).toBeNull()
-
+    act(() => editor.view.focus())
     caretTo(editor, 0)
+
+    typeKeys(editor, '[] ')
+    expect(docTexts(editor)).toEqual(['buy milk'])
     await waitFor(() => {
-      expect(backendState(ids[1] as string)).toBe('TODO')
+      expect(backendState(ids[0] as string)).toBe('TODO')
     })
+  })
+
+  it('the grip shows block mode’s tooltip, and a click on it still opens the menu', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    fireEvent.pointerMove(container.querySelector('[data-page-block-id]') as HTMLElement)
+
+    const tip = await screen.findByTestId('page-grip-tip')
+    fireEvent.pointerMove(tip, { pointerType: 'mouse' })
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(t('block.reorderTip'))
+
+    // A key hides the grip, and with it the tooltip.
+    act(() => editor.view.dispatch(editor.state.tr.insertText('x', at(editor, 0, 0))))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+
+    const block = container.querySelector('[data-page-block-id]') as HTMLElement
+    fireEvent.pointerMove(block)
     await waitFor(() => {
-      expect(backendText(ids[1] as string)).toBe('buy milk')
+      expect(block).toHaveAttribute('data-page-grip-on')
     })
-    await waitFor(() => {
-      expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+    fireEvent.click(screen.getByTestId('page-grip-tip'))
+    expect(await screen.findByRole('menu')).toBeInTheDocument()
+  })
+
+  it('Backspace right after a typed marker takes the checkbox off, before it is saved too', async () => {
+    const { pageId, ids } = seedPage(['first', 'buy milk'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    caretTo(editor, 1)
+
+    typeKeys(editor, '[ ] ')
+    press(editor, 'Backspace')
+
+    expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+    await act(async () => {
+      await handle.current?.flush()
     })
-    await checkbox(container, ids[1] as string)
+    expect(backendState(ids[1] as string)).toBeNull()
+  })
+
+  it('a marker that comes in with other text, not pasted, stays text while the caret is in the block', async () => {
+    const { pageId, ids } = seedPage(['first', 'about [ ] milk'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    const save = () =>
+      act(async () => {
+        await flushActiveDraft()
+      })
+
+    act(() => editor.view.focus())
+    // Enter in front of brackets that are text.
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 6))
+    })
+    press(editor, 'Enter')
+    await save()
+    expect(docTexts(editor)).toEqual(['first', 'about ', '\\[ \\] milk'])
+    act(() => void editor.commands.undo())
+    await save()
+    expect(docTexts(editor)).toEqual(['first', 'about \\[ \\] milk'])
+    expect(backendState(ids[1] as string)).toBeNull()
+
+    // What a phone's keyboard brings while it composes.
+    typeAt(editor, 0, 0, '[ ] be ')
+    await save()
+    expect(docTexts(editor)[0]).toBe('\\[ \\] be first')
+    expect(backendState(ids[0] as string)).toBeNull()
   })
 
   it('a marker typed and left while an earlier save runs becomes the task after the next one', async () => {
@@ -2252,10 +2347,6 @@ describe('PageModeEditor tasks (#5743)', () => {
         editor.view.focus()
       })
       typeAt(editor, 1, 0, '[ ] ')
-      await act(async () => {
-        await flushActiveDraft()
-      })
-      expect(backendState(id)).toBeNull()
 
       remove(1, 2)
       await save()
@@ -2449,7 +2540,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(backendText(ids[2] as string)).toBe('TODO later')
   })
 
-  it('pasted task lines each become a task once left', async () => {
+  it('pasted task lines each become a task, the last with the caret still in it', async () => {
     const { pageId, ids } = seedPage(['first', ''])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -2459,7 +2550,6 @@ describe('PageModeEditor tasks (#5743)', () => {
       pasteForms(editor.view, '- [ ] one\n- [/] two', null)
     })
     const pasted = blockIdOf(editor.state.doc.child(2)) as string
-    caretTo(editor, 0)
 
     await waitFor(() => {
       expect(backendState(ids[1] as string)).toBe('TODO')
@@ -2470,6 +2560,7 @@ describe('PageModeEditor tasks (#5743)', () => {
     await waitFor(() => {
       expect(docTexts(editor)).toEqual(['first', 'one', 'two'])
     })
+    expect(editor.state.selection.$from.index(0)).toBe(2)
   })
 
   it('lines pasted into an empty task are a task each', async () => {
@@ -3020,7 +3111,7 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     act(() => {
       editor.view.focus()
     })
-    typeAt(editor, 1, 0, '[ ] ')
+    typeAt(editor, 1, 0, 'on:: ')
     const caret = editor.state.selection.from
 
     fireEvent.click(await inBlock(container, ids[0] as string, '.due-date-chip'))
@@ -3028,11 +3119,11 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     await waitFor(() => {
       expect(field).toHaveFocus()
     })
-    // The blur's save has run: the text is saved, the marker not committed.
+    // The blur's save has run: the text is saved, the property not committed.
     await waitFor(() => {
-      expect(backendText(ids[1] as string)).toBe('\\[ \\] buy milk')
+      expect(backendText(ids[1] as string)).toBe('on:: buy milk')
     })
-    expect(backendRow(ids[1] as string).todo_state).toBeNull()
+    expect(dispatch('get_properties', { blockId: ids[1] })).toEqual([])
     expect(editor.state.selection.from).toBe(caret)
 
     await act(async () => {
@@ -3047,8 +3138,8 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     await act(async () => {
       await flushActiveDraft()
     })
-    expect(backendRow(ids[1] as string).todo_state).toBeNull()
-    expect(docTexts(editor)).toEqual(['pay rent', '\\[ \\] buy milk'])
+    expect(dispatch('get_properties', { blockId: ids[1] })).toEqual([])
+    expect(docTexts(editor)).toEqual(['pay rent', 'on:: buy milk'])
     expect(editor.state.selection.from).toBe(caret)
   })
 
@@ -4630,13 +4721,6 @@ describe('PageModeEditor lists (#5743)', () => {
     )
   }
 
-  /** Type `text` at the caret as the keyboard does, input rules included. */
-  function typeKeys(editor: Editor, text: string): void {
-    act(() => {
-      typeText(editor, text)
-    })
-  }
-
   /** A page of `texts`, each given the style beside it. */
   function seedList(rows: ReadonlyArray<[string, 'bullet' | 'ordered' | null]>) {
     const seeded = seedPage(rows.map(([text]) => text))
@@ -4769,8 +4853,7 @@ describe('PageModeEditor lists (#5743)', () => {
     caretTo(editor, 0)
     typeKeys(editor, '- [ ] ')
 
-    expect(docTexts(editor)).toEqual(['\\[ \\] first'])
-    expect(markers(container)).toEqual(['•'])
+    expect(docTexts(editor)).toEqual(['first'])
     await act(async () => {
       await handle.current?.flush()
     })

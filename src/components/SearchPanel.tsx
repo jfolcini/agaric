@@ -937,7 +937,7 @@ export function SearchPanel(): React.ReactElement {
           query={debouncedAst.freeText}
           regexMode={toggles.isRegex}
           replaced={replace.replaced}
-          onClearFilters={ast.filters.length > 0 ? handleClearAllFilters : undefined}
+          onClearFilters={shownAst.filters.length > 0 ? handleClearAllFilters : undefined}
         />
       )}
 

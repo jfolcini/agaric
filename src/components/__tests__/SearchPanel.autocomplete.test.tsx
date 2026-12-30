@@ -152,6 +152,16 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
     await waitFor(() => expect(searched).toHaveBeenCalledTimes(2))
   })
 
+  it('offers a page of the words, not to clear a filter it still completes', async () => {
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'budget state:')
+    await screen.findByTestId('autocomplete-item-TODO')
+    expect(await screen.findByRole('button', { name: 'Create page “budget”' })).toBeInTheDocument()
+    expect(screen.queryByTestId('search-no-results-clear-filters')).not.toBeInTheDocument()
+  })
+
   it('a chip after the word it completes goes when it is removed, not the word', async () => {
     render(<SearchPanel />)
     const input = getInput()

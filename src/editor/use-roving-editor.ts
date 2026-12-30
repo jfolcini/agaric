@@ -86,6 +86,7 @@ import {
 import { QueryHint } from '@/editor/extensions/query-hint'
 import { QueryPicker, queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { RefPaste } from '@/editor/extensions/ref-paste'
+import { ShiftEnterInput } from '@/editor/extensions/shift-enter-input'
 import { SlashCommand, slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { TagRef } from '@/editor/extensions/tag-ref'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
@@ -697,6 +698,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     HardBreakOutsideCells,
     UndoRedoKeys,
     KeyEndsFocusReset,
+    ShiftEnterInput,
   ]
   const inline: Extensions = [
     ExternalLink,

@@ -302,9 +302,8 @@ test.describe('Markdown syntax around chips in page mode (#5974) @editor @markdo
     await expect(page.locator(PAGE_EDITOR).getByTestId('block-link-chip')).toHaveCount(1)
     expect(await syntax(page)).toEqual([])
     await reopenPage(page, TITLE)
-    await expect(page.getByTestId('block-static').first()).not.toContainText('#')
-    await expect(
-      page.getByTestId('block-static').first().getByTestId('block-link-chip'),
-    ).toHaveCount(1)
+    const block = page.locator(`${PAGE_EDITOR} [data-page-block]`).first()
+    await expect(block).not.toContainText('#')
+    await expect(block.getByTestId('block-link-chip')).toHaveCount(1)
   })
 })

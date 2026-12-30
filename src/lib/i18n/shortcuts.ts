@@ -84,7 +84,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atLink': 'At a page link or block reference',
 
   // Translators: Editing section: action labels for keys used while typing in a block. "Indent" /
-  // "Dedent" move the block one level right / left in the outline; "children" are the blocks
+  // "Outdent" move the block one level right / left in the outline; "children" are the blocks
   // nested under it. TODO, DOING, DONE and CANCELLED are task-state keywords; keep them.
   'keyboard.saveBlockAndClose': 'Save block and add a new block below',
   'keyboard.leaveBlockAndSelect': 'Save block, close editor and select the block',
@@ -93,7 +93,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.mergeWithPrevious': 'Merge with previous',
   'keyboard.mergeWithNext': 'Merge with next',
   'keyboard.indentBlock': 'Indent block',
-  'keyboard.dedentBlock': 'Dedent block',
+  'keyboard.dedentBlock': 'Outdent block',
   'keyboard.cycleTaskState': 'Cycle task state (TODO → DOING → DONE → CANCELLED → none)',
   'keyboard.collapseExpandChildren': 'Collapse / expand children',
   'keyboard.insertOrEditLink': 'Insert or edit external link',
