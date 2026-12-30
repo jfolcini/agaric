@@ -21,6 +21,7 @@ import { ViewHeader } from '@/components/layout/ViewHeader'
 import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageBookmarkButton } from '@/components/pages/PageBookmarkButton'
+import { PageFieldChips } from '@/components/pages/PageFieldChips'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
 import { PageOutline } from '@/components/pages/PageOutline'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
@@ -789,6 +790,13 @@ export function PageHeader({
               returnFocusRef={kebab}
             />
           )}
+
+          <PageFieldChips
+            pageId={pageId}
+            tags={appliedTags.filter((tag) => !tag.inherited)}
+            allTags={allTags}
+            onOpenProperties={() => setPropertiesOpen(true)}
+          />
 
           {/* Wrapped in FeatureErrorBoundary so a custom property editor
               throwing on a malformed value doesn't blank the page header
