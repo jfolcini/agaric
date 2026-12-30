@@ -323,8 +323,8 @@
     --phone-header-h: 3.5rem;
     /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
      * their foot for it; 0 where there is none. The media queries are
-     * `usePhoneLayout`'s. A selection's bar standing in its place sets its own
-     * height here (`BatchActionToolbar`). */
+     * `usePhoneLayout`'s. The bar for picked rows (`SelectionBar`) sets the room
+     * it takes here, on a wide screen too. */
     --phone-nav-h: 0px;
     @variant coarse {
       @media (max-width: 767px) {
@@ -373,10 +373,9 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  /* The bar comes above the rows, so not until the release: it would move them under the pointer. */
+  /* The bar comes over the rows at the foot, so not until the release: the drag may go on to them. */
   .block-drag-selecting .batch-toolbar {
-    /* Over its own `flex`, a later layer's. */
-    display: none !important;
+    visibility: hidden;
   }
 
   /* ── Cross-webview normalization ─────────────────────────────────────

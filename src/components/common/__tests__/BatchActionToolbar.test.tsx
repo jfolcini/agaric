@@ -178,7 +178,7 @@ describe('BatchActionToolbar', () => {
     })
   })
 
-  describe('on a phone', () => {
+  describe('its place', () => {
     const desktopWidth = window.innerWidth
     const setWidth = (value: number) =>
       Object.defineProperty(window, 'innerWidth', { configurable: true, value })
@@ -232,9 +232,11 @@ describe('BatchActionToolbar', () => {
       vi.unstubAllGlobals()
     })
 
-    it('elsewhere stays in the flow and claims no room', () => {
-      renderToolbar(112)
-      expect(screen.getByRole('toolbar')).not.toHaveClass('fixed')
+    it('elsewhere floats over the pane, and the views keep its height and margin free', () => {
+      const { unmount } = renderToolbar(56)
+      expect(screen.getByRole('toolbar')).toHaveClass('absolute', 'bottom-4')
+      expect(room()).toBe('calc(56px + 1rem)')
+      unmount()
       expect(room()).toBe('')
     })
   })

@@ -177,10 +177,16 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
       position={toTop ? 'top-left' : phoneLayout ? 'bottom-left' : 'bottom-right'}
       // `mobileOffset` applies up to sonner's own 600 px breakpoint, `offset`
       // above it: both, so the placement follows `usePhoneLayout` alone.
-      {...(phoneLayout ? { offset: mobile, mobileOffset: mobile } : {})}
-      {...(!phoneLayout && toolbarPinned
-        ? { offset: { bottom: 'calc(5rem + var(--safe-area-bottom))' } }
-        : {})}
+      // Wide, they stand above a pinned toolbar and the bar for picked rows (`SelectionBar`).
+      {...(phoneLayout
+        ? { offset: mobile, mobileOffset: mobile }
+        : {
+            offset: {
+              bottom: toolbarPinned
+                ? 'calc(5rem + var(--safe-area-bottom))'
+                : 'calc(1.5rem + var(--phone-nav-h))',
+            },
+          })}
       onShown={uncoverCursor}
       theme={isDark ? 'dark' : 'light'}
       richColors

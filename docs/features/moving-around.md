@@ -50,7 +50,7 @@ The page on screen is not in it; in any other view the page you came from is.
 A page opened in a background tab counts as opened once you see its tab, here, in the palette's recent pages and in *Last opened* alike.
 Click to re-open; Ctrl/Cmd-click or middle-click opens it in a background tab.
 The strip slides away as you scroll down and comes back as you scroll up, or at the top, without moving the text.
-While the formatting bar or the bar for selected blocks stands above the text it stays away until you reach the top, and a list that scrolls in itself, as in Pages, does not move it.
+While the formatting bar stands above the text it stays away until you reach the top, and a list that scrolls in itself, as in Pages, does not move it.
 It gives way to the tab bar, which lists the open pages itself: from the second tab on it is gone, and it returns when one tab is left.
 A touch phone and Settings do not show it; on a phone the search sheet's all-pages list and the command palette offer the same recent pages, without the one on screen.
 

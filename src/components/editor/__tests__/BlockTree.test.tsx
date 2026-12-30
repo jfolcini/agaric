@@ -8778,18 +8778,6 @@ describe('the bar of several selected blocks', () => {
     useBlockStore.setState({ selectedBlockIds: ['A', 'B'] })
   })
 
-  it.each([
-    ['above the list on a desktop', 1200, Node.DOCUMENT_POSITION_FOLLOWING],
-    ['below it on a phone', 400, Node.DOCUMENT_POSITION_PRECEDING],
-  ])('stands %s', async (_name, width, position) => {
-    vi.stubGlobal('innerWidth', width)
-    renderBlockTree()
-    const row = await screen.findByTestId('sortable-block-A')
-    const bars = screen.getAllByTestId('batch-toolbar')
-    expect(bars).toHaveLength(1)
-    expect(bars[0]?.compareDocumentPosition(row)).toBe(position)
-  })
-
   it('moves the selected blocks to a page', async () => {
     renderBlockTree()
     await userEvent
