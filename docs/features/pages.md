@@ -46,7 +46,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
 To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.
 Each opens the **New page** dialog; the last fills in the search text.
 A title typed and not used is there the next time the dialog opens; *Cancel* clears it.
-As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
+As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included); a click on one opens it, and `↓` goes from the title to them.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 In a space with [templates](templates.md), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`, and one that ends in a `/` the first free one in that folder.
