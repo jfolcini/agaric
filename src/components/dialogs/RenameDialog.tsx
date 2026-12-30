@@ -56,7 +56,8 @@ export function validateRenameInput(
 interface RenameDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (name: string) => void
+  /** An answer to wait for is why the name was refused, which keeps the dialog open, or `null`. */
+  onConfirm: (name: string) => void | Promise<string | null>
   currentName: string
   title?: string
   description?: string
@@ -91,6 +92,8 @@ export function RenameDialog({
   const { t } = useTranslation()
   const [name, setName] = useState(currentName)
   const [touched, setTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [refused, setRefused] = useState<{ name: string; reason: string } | null>(null)
   const errorId = useId()
 
   // Reset when dialog opens with new name, in the same render: the field selects
@@ -102,30 +105,44 @@ export function RenameDialog({
     if (seed !== null) {
       setName(seed)
       setTouched(false)
+      setRefused(null)
     }
   }
 
   const sanitized = sanitizeRenameInput(name)
   const cleaned = isPath ? cleanPath(sanitized) : sanitized
   const builtinError = validateRenameInput(cleaned, maxLength)
-  const callerError = builtinError === null ? (validate?.(cleaned) ?? null) : null
+  const callerError =
+    builtinError === null
+      ? (validate?.(cleaned) ?? (refused?.name === cleaned ? refused.reason : null))
+      : null
   const validationError = builtinError ?? callerError
   // Show inline error after the user has interacted with the input or
   // attempted to submit (avoids flagging the empty initial state).
   const showError = touched && validationError !== null
-  const errorMessage =
-    builtinError === 'empty'
-      ? t('rename.errorEmpty')
-      : builtinError === 'tooLong'
-        ? t('rename.errorTooLong', { max: maxLength })
-        : callerError
+  const builtinMessages = {
+    empty: t('rename.errorEmpty'),
+    tooLong: t('rename.errorTooLong', { max: maxLength }),
+  }
+  const errorMessage = builtinError === null ? callerError : builtinMessages[builtinError]
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (validationError !== null) {
       setTouched(true)
       return
     }
-    onConfirm(cleaned)
+    if (saving) return
+    const answer = onConfirm(cleaned)
+    if (answer !== undefined) {
+      setSaving(true)
+      const reason = await answer
+      setSaving(false)
+      if (reason !== null) {
+        setTouched(true)
+        setRefused({ name: cleaned, reason })
+        return
+      }
+    }
     onOpenChange(false)
   }
 
@@ -136,7 +153,7 @@ export function RenameDialog({
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        handleSave()
+        void handleSave()
       }}
     >
       <Input
@@ -186,7 +203,7 @@ export function RenameDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('rename.cancel')}
           </Button>
-          <Button onClick={handleSave} disabled={validationError !== null}>
+          <Button onClick={() => void handleSave()} disabled={validationError !== null}>
             {t('rename.save')}
           </Button>
         </Footer>
