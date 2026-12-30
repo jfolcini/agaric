@@ -1,11 +1,12 @@
 /**
  * useListMultiSelect — shared multi-select logic for flat list views.
  *
- * Provides selection management (single toggle, shift-range, select-all, clear)
- * With shift-state-propagation: shift-click applies the *target* state
- * (add or remove) of the clicked item to the entire range.
+ * Provides selection management (single toggle, shift-range, select-all, clear).
+ * A shift-click selects from the row clicked last without Shift to its own, in
+ * place of what was selected, as `rangeSelect` in `stores/blocks.ts` does: a
+ * second one nearer that row shrinks the range.
  *
- * Used by TrashView and HistoryView.
+ * Used by Pages, Trash and History.
  */
 
 import type React from 'react'
@@ -24,11 +25,11 @@ export interface UseListMultiSelectReturn {
   selected: Set<string>
   /** `rowKey` says which row was pressed, in a list with `getRowKey`. */
   toggleSelection: (id: string, rowKey?: string) => void
-  rangeSelect: (id: string, targetState: boolean, rowKey?: string) => void
+  rangeSelect: (id: string, rowKey?: string) => void
   selectAll: () => void
   clearSelection: () => void
   handleRowClick: (id: string, e: React.MouseEvent | React.KeyboardEvent, rowKey?: string) => void
-  /** The key of the row pressed last, which a range starts at; its item's id with no `getRowKey`. */
+  /** The key of the row last pressed without Shift, which a range starts at; its item's id with no `getRowKey`. */
   lastClickedKey: string | null
 }
 
@@ -63,19 +64,14 @@ export function useListMultiSelect<T>({
     setLastClickedKey((prev) => (prev !== null && liveKeys.has(prev) ? prev : null))
   }, [idSignature, keySignature])
 
-  // Keep a ref to `selected` so handleRowClick can read current state without
-  // adding `selected` to its dependency array (avoids re-creating on every change).
-  const selectedRef = useRef(selected)
-
   // Read `items` via a ref inside toggleSelection so its identity stays
   // stable across paginated loads — memoized children (rows) won't re-render
   // just because the items array reference changed.
   const itemsRef = useRef(items)
 
-  // Both mirrors are refreshed on every commit (no dep array), before any
-  // passive effect or user event can read them.
+  // Refreshed on every commit (no dep array), before any passive effect or
+  // user event can read it.
   useLayoutEffect(() => {
-    selectedRef.current = selected
     itemsRef.current = items
   })
 
@@ -102,7 +98,7 @@ export function useListMultiSelect<T>({
   )
 
   const rangeSelect = useCallback(
-    (id: string, targetState: boolean, rowKey = id) => {
+    (id: string, rowKey = id) => {
       // With no row pressed yet, from the first.
       const fromIndex = Math.max(
         0,
@@ -114,19 +110,17 @@ export function useListMultiSelect<T>({
       const start = Math.min(fromIndex, toIndex)
       const end = Math.max(fromIndex, toIndex)
 
-      setSelected((prev) => {
-        const next = new Set(prev)
-        for (let i = start; i <= end; i++) {
-          const item = items[i]
-          if (!item) continue
-          if (!isSelectable(item)) continue
-          const itemId = getItemId(item)
-          if (targetState) next.add(itemId)
-          else next.delete(itemId)
-        }
-        return next
-      })
-      setLastClickedKey(rowKey)
+      setSelected(
+        new Set(
+          items
+            .slice(start, end + 1)
+            .filter(isSelectable)
+            .map(getItemId),
+        ),
+      )
+      // The next one starts at the same row, also where that was the first for want of another.
+      const from = items[fromIndex]
+      if (from) setLastClickedKey(getRowKey(from))
     },
     [items, getItemId, getRowKey, isSelectable, lastClickedKey],
   )
@@ -147,11 +141,7 @@ export function useListMultiSelect<T>({
   const handleRowClick = useCallback(
     (id: string, e: React.MouseEvent | React.KeyboardEvent, rowKey = id) => {
       if (e.shiftKey) {
-        // Propagate the clicked item's *target* state to the range.
-        // If the item is currently selected the user wants to deselect → false.
-        // If not selected → true.
-        const isCurrentlySelected = selectedRef.current.has(id)
-        rangeSelect(id, !isCurrentlySelected, rowKey)
+        rangeSelect(id, rowKey)
       } else {
         toggleSelection(id, rowKey)
       }
