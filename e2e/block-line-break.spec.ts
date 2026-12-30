@@ -146,7 +146,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
     const rowCount = await rows.count()
 
     await focusBlock(page, 0)
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await page.keyboard.type('!')
     // A genuine blur (focus leaves the editor for another block's static
     // surface) runs the classifying flush.
