@@ -7,6 +7,29 @@ function isTypingIn(selector: string): boolean {
   return isEditableTarget(el) && el?.closest(selector) != null
 }
 
+/** Taller than any change of the keyboard's own height, lower than any keyboard. */
+const KEYBOARD_PX = 120
+
+/**
+ * Takes the focus off the text field when the on-screen keyboard is put away with Back, which
+ * leaves it there: the app takes a focused field for the keyboard being up. The webview ends at
+ * the keyboard's top (`MainActivity.kt`), so it grows by it, in one step or in several.
+ */
+export function useLeaveFieldWithKeyboard(): void {
+  useEffect(() => {
+    let { innerWidth: width, innerHeight: lowest } = window
+    const onResize = () => {
+      const { innerWidth, innerHeight } = window
+      const grown = innerWidth === width && innerHeight - lowest > KEYBOARD_PX
+      if (grown && isTypingIn('*')) (document.activeElement as HTMLElement).blur()
+      lowest = innerWidth === width && !grown ? Math.min(lowest, innerHeight) : innerHeight
+      width = innerWidth
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+}
+
 /**
  * Whether focus is in a text field (one inside `selector`). On a touch phone that means the
  * on-screen keyboard is up.

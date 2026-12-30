@@ -32,8 +32,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
-import type { AddMeetingInput, BlockRow, MeetingFileInput, MeetingResult } from '@/lib/bindings'
+import type {
+  AddMeetingInput,
+  BlockRow,
+  MeetingFileInput,
+  MeetingResult,
+  WithOps,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
@@ -42,6 +49,7 @@ import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
+import { writesSettled } from '@/lib/unanswered-writes'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -60,6 +68,15 @@ async function defaultMeetingDate(blockId: string | undefined): Promise<string> 
   const page = unwrap(await commands.getBlock(block.page_id ?? block.id))
   const title = String(page.content)
   return JOURNAL_DAY.test(title) ? title : format(new Date(), 'yyyy-MM-dd')
+}
+
+/** Take the meeting back and close its page, once what was typed there is saved: a save after it finds no line. */
+async function undoMeeting(created: WithOps<MeetingResult>, pages: string[]): Promise<void> {
+  await flushActiveDraft()
+  await writesSettled()
+  if (await takeBack(pages, created.op_refs)) {
+    useTabsStore.getState().removePages([created.page_id])
+  }
 }
 
 async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
@@ -91,7 +108,7 @@ export interface MeetingDialogProps {
   linkBlockId?: string
   onClose: () => void
   /** Called once the meeting exists, and again after its Undo, so the link's page reloads. */
-  onCreated: (created: MeetingResult) => void
+  onCreated: (created: MeetingResult) => void | Promise<void>
   /** Opens the meeting's page, `blockId` taking the caret; without it the user stays. */
   onOpenPage?: (pageId: string, title: string, blockId: string) => void
 }
@@ -161,7 +178,8 @@ export function MeetingDialog({
         summary_file: summaryMode === 'file' ? await fileInput(summaryFile) : null,
       }
       const created = unwrap(await commands.addMeeting(input))
-      onCreated(created)
+      // Closed, the dialog gives the caret back to the block, which is to open with its link in it.
+      await onCreated(created)
       const page = onOpenPage && (await openedMeeting(created, spaceId))
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
       const linkPage = await meetingLinkPage(created)
@@ -170,11 +188,7 @@ export function MeetingDialog({
       offerUndo(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
         created.op_refs,
-        () =>
-          void takeBack(pages, created.op_refs).then((undone) => {
-            onCreated(created)
-            if (undone) useTabsStore.getState().removePages([created.page_id])
-          }),
+        () => void undoMeeting(created, pages).then(() => onCreated(created)),
         { kind: 'success' },
       )
       if (page) onOpenPage(created.page_id, page.title, page.freeLine)

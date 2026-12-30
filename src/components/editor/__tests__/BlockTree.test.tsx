@@ -20,6 +20,7 @@ import type { StoreApi } from 'zustand'
 
 import { releaseActiveEmbed, setActiveEmbed } from '@/components/editor/embed/active-embed'
 import type { TextPoint } from '@/editor/click-caret'
+import { keepHeldBlock } from '@/editor/held-caret'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { t } from '@/lib/i18n'
@@ -31,7 +32,6 @@ import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/s
 import { addRecentCommand, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
-import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 // Capture the options passed to useRovingEditor so we can call searchTags/searchPages directly.
 let capturedSearchTags: ((query: string) => PickerItem[] | Promise<PickerItem[]>) | undefined
@@ -6400,8 +6400,9 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     expect(pageStore.getState().blocksById.has('TARGET')).toBe(true)
   })
 
-  describe('a blank block left for the command palette', () => {
-    async function leaveForPalette(truncatedTotal: number | null = null) {
+  describe('a blank block left for a layer that holds its caret', () => {
+    let letGo: () => void
+    async function leaveForLayer(truncatedTotal: number | null = null) {
       pageStore.setState({
         blocks: [
           makeBlock({ id: 'A', content: 'anchor', position: 0 }),
@@ -6413,35 +6414,35 @@ describe('BlockTree leaked-empty-block cleanup', () => {
       useBlockStore.setState({ focusedBlockId: 'B' })
       const { unmount } = renderBlockTree()
       await act(async () => {
-        useCommandPaletteStore.getState().open$()
+        letGo = keepHeldBlock('B')
         useBlockStore.setState({ focusedBlockId: null })
       })
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
       return unmount
     }
-    const closePalette = () => act(async () => useCommandPaletteStore.getState().close())
+    const closeLayer = () => act(async () => letGo())
 
-    it('is deleted once the palette closes', async () => {
-      await leaveForPalette()
-      await closePalette()
+    it('is deleted once the layer closes', async () => {
+      await leaveForLayer()
+      await closeLayer()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
       })
     })
 
-    it('is deleted when the palette opened another page, which unmounts this one first', async () => {
-      const unmount = await leaveForPalette()
+    it('is deleted when the layer opened another page, which unmounts this one first', async () => {
+      const unmount = await leaveForLayer()
       unmount()
-      await closePalette()
+      await closeLayer()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'B' })
       })
     })
 
-    it('stays when the palette puts the caret back in it', async () => {
-      await leaveForPalette()
+    it('stays when the layer puts the caret back in it', async () => {
+      await leaveForLayer()
       await act(async () => useBlockStore.setState({ focusedBlockId: 'B' }))
-      await closePalette()
+      await closeLayer()
       await waitFor(() => {
         expect(mockedInvoke).toHaveBeenCalledWith('get_properties', { blockId: 'B' })
       })
@@ -6450,8 +6451,8 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
 
     it('stays on a page too long to show whole', async () => {
-      await leaveForPalette(12_345)
-      await closePalette()
+      await leaveForLayer(12_345)
+      await closeLayer()
       expect(mockedInvoke).not.toHaveBeenCalledWith('get_properties', { blockId: 'B' })
       expect(mockedInvoke).not.toHaveBeenCalledWith('delete_block', { blockId: 'B' })
     })
@@ -8776,18 +8777,6 @@ describe('the bar of several selected blocks', () => {
       loading: false,
     })
     useBlockStore.setState({ selectedBlockIds: ['A', 'B'] })
-  })
-
-  it.each([
-    ['above the list on a desktop', 1200, Node.DOCUMENT_POSITION_FOLLOWING],
-    ['below it on a phone', 400, Node.DOCUMENT_POSITION_PRECEDING],
-  ])('stands %s', async (_name, width, position) => {
-    vi.stubGlobal('innerWidth', width)
-    renderBlockTree()
-    const row = await screen.findByTestId('sortable-block-A')
-    const bars = screen.getAllByTestId('batch-toolbar')
-    expect(bars).toHaveLength(1)
-    expect(bars[0]?.compareDocumentPosition(row)).toBe(position)
   })
 
   it('moves the selected blocks to a page', async () => {

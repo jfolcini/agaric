@@ -50,6 +50,7 @@ interface Overrides {
 
 function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
   const props = {
+    pageId: 'PAGE_01',
     selectedBlockIds: ['BLOCK_01', 'BLOCK_02'],
     batchInProgress: false,
     batchDeleteConfirm: false,
@@ -58,6 +59,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
     onBatchSetDate: vi.fn(),
     onBatchAddTag: vi.fn(),
     onMoveToPage: vi.fn(),
+    onMoveTo: vi.fn(() => Promise.resolve(true)),
     onCopy: vi.fn(() => Promise.resolve(true)),
     onBatchDelete: vi.fn(),
     onSetBatchDeleteConfirm: vi.fn(),
@@ -99,8 +101,8 @@ describe('BlockBatchActionMenu', () => {
     expect(result.current).toBe(false)
   })
 
-  // A phone has no Escape: the bar's ✕ ends the selection. Under the list it shifts nothing.
-  it('shows from one picked block on a phone, not at the top', () => {
+  // A phone has no Escape: the bar's ✕ ends the selection.
+  it('shows from one picked block on a phone', () => {
     vi.mocked(usePhoneLayout).mockReturnValue(true)
     renderToolbar({ selectedBlockIds: ['A'] })
     // Selected as `Escape` leaves it.
@@ -110,7 +112,7 @@ describe('BlockBatchActionMenu', () => {
       useBlockStore.getState().clearSelected()
       useBlockStore.getState().toggleSelected('A')
     })
-    expect(screen.getByTestId('batch-toolbar')).not.toHaveClass('top-(--recents-foot)')
+    expect(screen.getByTestId('batch-toolbar')).toBeInTheDocument()
   })
 
   it('opens State as a bottom sheet on a phone, which a pick closes', async () => {

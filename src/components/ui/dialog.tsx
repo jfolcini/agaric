@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import type * as React from 'react'
+import { use } from 'react'
 
 import { CloseButtonIcon, closeButtonClassName } from '@/components/ui/close-button'
 import {
@@ -7,13 +8,20 @@ import {
   DIALOG_CONTENT_BASE,
   keepFocusFromBehind,
   keepOpenOnToast,
+  ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { cn } from '@/lib/utils'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  return (
+    <ModalOpenContext value={props.open ?? false}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} />
+    </ModalOpenContext>
+  )
 }
 Dialog.displayName = 'Dialog'
 
@@ -47,28 +55,34 @@ const DialogContent = ({
   className,
   children,
   onInteractOutside,
+  onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      data-slot="dialog-content"
-      className={cn(DIALOG_CONTENT_BASE, className)}
-      onBlur={keepFocusFromBehind}
-      onInteractOutside={(event) => {
-        keepOpenOnToast(event)
-        onInteractOutside?.(event)
-      }}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close data-slot="dialog-close" className={closeButtonClassName}>
-        <CloseButtonIcon />
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-)
+}: React.ComponentProps<typeof DialogPrimitive.Content>) => {
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
+  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus, ref)
+  return (
+    <DialogPortal>
+      <DialogOverlay onMouseDown={onMouseDown} />
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(DIALOG_CONTENT_BASE, className)}
+        onBlur={keepFocusFromBehind}
+        onInteractOutside={(event) => {
+          keepOpenOnToast(event)
+          keepOpen(event)
+          onInteractOutside?.(event)
+        }}
+        {...returnFocus}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close data-slot="dialog-close" className={closeButtonClassName}>
+          <CloseButtonIcon />
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+}
 
 DialogContent.displayName = 'DialogContent'
 

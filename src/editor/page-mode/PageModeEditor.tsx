@@ -59,6 +59,7 @@ import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Selection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
+import type { EditorView } from '@tiptap/pm/view'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { FileCode } from 'lucide-react'
 import type React from 'react'
@@ -97,16 +98,17 @@ import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubble
 import { processFileAttachments } from '@/components/editor/EditableBlock'
 import { RestingDayContext } from '@/components/editor/resting-day'
 import { writeBuiltQuery } from '@/components/editor/useBlockDialogs'
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
+import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { isBesideText } from '@/editor/page-mode/page-gutter'
 import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
@@ -259,6 +261,8 @@ export interface PageModeEditorHandle {
   cursor: () => BlockCaret | null
   /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
   writeAtEnd?: () => void
+  /** Put the caret at the start of block `id`, by default the page's first; a canvas has none. */
+  writeAt?: (id: string | undefined) => void
 }
 
 export interface PageModeEditorProps {
@@ -754,21 +758,11 @@ function PageModeDocument({
         'data-anchor-scope': '',
         class: 'page-mode-editor',
       },
-      // The cursor scrolls into view above the toolbar pinned on touch, not under it.
-      scrollThreshold: {
-        top: 0,
-        right: 0,
-        left: 0,
-        get bottom() {
-          return pinnedToolbarCover()
-        },
-      },
-      scrollMargin: {
-        top: 5,
-        right: 5,
-        left: 5,
-        get bottom() {
-          return 5 + pinnedToolbarCover()
+      ...CARET_PROPS,
+      handleDOMEvents: {
+        // The press itself put the caret there, or on the line it started under a last table.
+        click(view: EditorView, event: MouseEvent) {
+          if (!isBesideText(view, event)) CARET_PROPS.handleDOMEvents.click(view, event)
         },
       },
     },
@@ -1483,6 +1477,11 @@ function PageModeDocument({
         if (current === null) return
         writeAtEnd(current.state, current.view.dispatch)
         current.commands.focus()
+      },
+      writeAt: (id) => {
+        const current = editorRef.current
+        if (current === null) return
+        if (id === undefined || !cursorInto(current, id)) current.commands.focus('start')
       },
     }),
     [],

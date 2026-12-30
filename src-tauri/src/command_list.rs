@@ -224,6 +224,8 @@ macro_rules! agaric_commands {
             $crate::commands::gtk_clipboard::read_primary_selection::<tauri::Wry>,
             // Whether a system-wide shortcut reaches an app in the background
             $crate::commands::desktop::get_on_wayland,
+            // Misspelt words marked in the user's languages
+            $crate::commands::desktop::set_spell_check_language::<tauri::Wry>,
             // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,

@@ -19,10 +19,11 @@ function renderInlineNode(
   node: InlineNode,
   key: string,
   ctx: RenderContext,
+  next: InlineNode | undefined,
 ): React.ReactElement | null {
   switch (node.type) {
     case 'text': {
-      return renderTextInline(node, key, ctx)
+      return renderTextInline(node, key, ctx, next)
     }
     case 'tag_ref': {
       return renderTagRef(node, key, ctx)
@@ -59,7 +60,7 @@ export function renderInlineContent(
   const out: React.ReactNode[] = []
   for (let i = 0; i < content.length; i++) {
     const node = content[i] as InlineNode
-    const el = renderInlineNode(node, `${keyPrefix}-${i}`, ctx)
+    const el = renderInlineNode(node, `${keyPrefix}-${i}`, ctx, content[i + 1])
     if (el !== null) out.push(el)
   }
   return out

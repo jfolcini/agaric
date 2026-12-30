@@ -18,7 +18,6 @@ import { flushSync } from 'react-dom'
 
 import { SNAP } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
 import {
   fitTransform,
@@ -29,6 +28,7 @@ import {
   wheelStep,
 } from '@/lib/graph-sim-helpers'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { pinnedToolbarCover } from '@/lib/toolbar-cover'
 
 const MAX_ZOOM = 4
 /** How far out the zoom goes when the whole board already fits at a larger scale. */

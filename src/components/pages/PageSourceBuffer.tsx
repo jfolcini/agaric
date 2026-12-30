@@ -25,6 +25,7 @@ import {
 } from '@/editor/source-buffer'
 import { pickerOpen, SourceBufferPickers } from '@/editor/source-buffer-pickers'
 import { activeUlidToken } from '@/editor/source-buffer-ulids'
+import { isEditableTarget } from '@/lib/keyboard-config'
 
 /** Clear of the toolbar, which sticks to the top of the view. */
 const UNDER_TOOLBAR = 96
@@ -122,9 +123,12 @@ export function PageSourceBuffer({
   const open = useEffectEvent((opened: Editor) => {
     const at = openAt?.blockId ?? null
     const line = at === null ? -1 : initial.lineIds.indexOf(at)
-    opened.commands.focus(line < 0 ? 'start' : lineStart(opened.state.doc, line), {
-      scrollIntoView: line < 0,
-    })
+    opened.commands.setTextSelection(lineStart(opened.state.doc, Math.max(line, 0)))
+    // The text took its time: whoever went on to the title meanwhile keeps the keyboard.
+    if (!isEditableTarget(document.activeElement)) {
+      opened.view.focus()
+      if (line < 0) opened.commands.scrollIntoView()
+    }
     const { dom } = opened.view
     const box = dom.closest<HTMLElement>('#main-content')
     const row = dom.children[line]

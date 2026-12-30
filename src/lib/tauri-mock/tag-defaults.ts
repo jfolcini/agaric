@@ -9,7 +9,12 @@ import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { recordDefaultsGiven } from '@/lib/tauri-mock/change-feed'
 import { coerce } from '@/lib/tauri-mock/coerce'
 import { writePropertyRow } from '@/lib/tauri-mock/handlers/properties'
-import { propertyDefinition, refInclusiveTags, TAG_REF_RE } from '@/lib/tauri-mock/handlers/shared'
+import {
+  isQueryBlock,
+  propertyDefinition,
+  refInclusiveTags,
+  TAG_REF_RE,
+} from '@/lib/tauri-mock/handlers/shared'
 import { ownerSpaceOf } from '@/lib/tauri-mock/link-index'
 import { blocks, properties, todayDate } from '@/lib/tauri-mock/seed'
 
@@ -82,7 +87,8 @@ function takesDefaults(block: Record<string, unknown>): boolean {
     block['deleted_at'] == null &&
     page?.get('template')?.['value_text'] !== 'true' &&
     page?.get('journal-template')?.['value_text'] !== 'true' &&
-    !properties.get(block['id'] as string)?.has('saved_view')
+    !properties.get(block['id'] as string)?.has('saved_view') &&
+    !isQueryBlock(block['content'])
   )
 }
 

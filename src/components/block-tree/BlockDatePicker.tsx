@@ -3,8 +3,7 @@
  * due or scheduled date, a repeat's end or a link to a day. *Clear* shows only
  * while the block has the date, and always for a selection of blocks.
  *
- * No trigger opens the dialog, so `useReturnFocus` gives the focus back. On a
- * phone it is a bottom sheet (`useDialogOrSheet`), in thumb reach.
+ * On a phone it is a bottom sheet (`useDialogOrSheet`), in thumb reach.
  */
 
 import type React from 'react'
@@ -15,7 +14,6 @@ import { DateEditor } from '@/components/common/DateEditor'
 import { DialogBody } from '@/components/ui/dialog'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { parseISODate } from '@/stores/journal'
 
 const TITLE_KEYS: Partial<Record<DatePickerMode, string>> = {
@@ -46,7 +44,6 @@ export function BlockDatePicker({
   const title = t(TITLE_KEYS[mode ?? 'date'] ?? 'journal.datePickerLabel')
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description } = parts
-  const returnFocus = useReturnFocus(true)
 
   const body = (
     <DateEditor
@@ -73,7 +70,6 @@ export function BlockDatePicker({
         }
         data-testid="date-picker-popup"
         data-editor-portal=""
-        onCloseAutoFocus={returnFocus}
       >
         <Header>
           <Title>{title}</Title>

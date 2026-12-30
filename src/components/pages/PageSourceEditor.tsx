@@ -185,6 +185,25 @@ export interface PageSourceEditorProps {
   pageModeBlocked?: string | null | undefined
 }
 
+/**
+ * In view wherever the page is scrolled to, as Save is, since a key saves from anywhere in the
+ * text: above Save in its row, or on the bar pinned on touch, less the view's padding.
+ */
+function SaveError({ text, overBar }: { text: UiCopy; overBar: boolean }): React.ReactElement {
+  return (
+    <p
+      role="alert"
+      className={cn(
+        'text-sm text-destructive',
+        overBar &&
+          'sticky bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))] z-10 bg-background py-2',
+      )}
+    >
+      {text}
+    </p>
+  )
+}
+
 export function PageSourceEditor({
   pageId,
   openAt = null,
@@ -580,39 +599,27 @@ export function PageSourceEditor({
           <PageSourceChanges diff={diff} />
         </TabsContent>
       </Tabs>
-      {saveError !== null && (
-        // In view wherever the page is scrolled to: Save is on the bar pinned on touch, and a
-        // key saves from anywhere in the text.
-        <p
-          role="alert"
-          className={cn(
-            'sticky z-10 bg-background py-2 text-sm text-destructive',
-            // Less the view's padding: at the window's foot, or on the bar pinned there.
-            isTouch && mode === 'edit'
-              ? 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]'
-              : 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]',
-          )}
-        >
-          {saveError}
-        </p>
-      )}
       <div
-        className={cn(
-          'flex justify-end gap-2',
-          actionsHere && 'sticky -bottom-(--pane-gutter) z-10 -mx-1 bg-background px-1 py-2',
-        )}
+        className={
+          actionsHere
+            ? 'sticky -bottom-(--pane-gutter) z-10 -mx-1 flex flex-col gap-2 bg-background px-1 py-2'
+            : 'contents'
+        }
       >
-        <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
-        {actionsHere && (
-          <>
-            <Button variant="outline" onClick={handleCancel} disabled={saving}>
-              {t('action.cancel')}
-            </Button>
-            <Button onClick={handleSave} loading={saving} disabled={unchanged}>
-              {saveLabel}
-            </Button>
-          </>
-        )}
+        {saveError !== null && <SaveError text={saveError} overBar={!actionsHere} />}
+        <div className="flex justify-end gap-2">
+          <PageModeLink blocked={pageModeBlocked} disabled={saving} onClick={handleSwitchToPage} />
+          {actionsHere && (
+            <>
+              <Button variant="outline" onClick={handleCancel} disabled={saving}>
+                {t('action.cancel')}
+              </Button>
+              <Button onClick={handleSave} loading={saving} disabled={unchanged}>
+                {saveLabel}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       <ConfirmDialog
         open={confirmingDeleteAll}

@@ -332,7 +332,7 @@ test.describe('page mode (#5691) @editor @pages', () => {
 
     await blurEditors(page)
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await reopenPage(page, 'Page mode spike')
 
     await expect(page.getByText('block 10 A', { exact: true })).toBeVisible()

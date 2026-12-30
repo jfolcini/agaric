@@ -21,6 +21,7 @@ vi.mock('@/lib/attachment-utils', () => ({ openAttachmentLink: mockOpenAttachmen
 vi.mock('@/lib/open-url', () => ({ openUrl: mockOpenUrl }))
 
 import type { RenderContext } from '@/components/RichContentRenderer/context'
+import { renderInlineContent } from '@/components/RichContentRenderer/marks/inline'
 import { renderTextInline } from '@/components/RichContentRenderer/marks/text'
 import type { PMMark, TextNode } from '@/editor/types'
 
@@ -170,6 +171,37 @@ describe('attachment links (#6032)', () => {
   })
 })
 
+describe('a press on a web link', () => {
+  const renderLink = () => {
+    mockOpenUrl.mockClear()
+    render(
+      <>
+        {renderTextInline(
+          textNode('the docs', [{ type: 'link', attrs: { href: 'https://ok.test' } }]),
+          'k',
+          ctx,
+        )}
+      </>,
+    )
+    return screen.getByRole('link')
+  }
+
+  it('opens it once for a double click', () => {
+    const link = renderLink()
+    fireEvent.click(link, { detail: 1 })
+    fireEvent.click(link, { detail: 2 })
+    expect(mockOpenUrl).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens nothing for a press that selected words of it', () => {
+    const link = renderLink()
+    window.getSelection()?.selectAllChildren(link)
+    fireEvent.click(link, { detail: 1 })
+    expect(mockOpenUrl).not.toHaveBeenCalled()
+    window.getSelection()?.removeAllRanges()
+  })
+})
+
 describe('highlight text colour (#6528)', () => {
   // Without a text colour the browser paints `<mark>` text black, 4.2:1 on the
   // Dark theme's highlight; the token is the one the contrast test measures.
@@ -200,5 +232,37 @@ describe('highlight colours (#6759)', () => {
       <>{renderTextInline(textNode('x', [{ type: 'highlight' }]), 'k', ctx)}</>,
     )
     expect(container.querySelector('mark')).not.toHaveAttribute('data-highlight-color')
+  })
+})
+
+describe('the arrow of a link of several runs', () => {
+  const run = (text: string, href: string, ...marks: PMMark[]) =>
+    textNode(text, [{ type: 'link', attrs: { href } }, ...marks])
+
+  it('is drawn once, after the last of them, and after each of two links', () => {
+    const map = 'https://example.com/map'
+    const { container } = render(
+      <>
+        {renderInlineContent(
+          [
+            run('the ', map),
+            run('old', map, { type: 'bold' }),
+            run(' map', map),
+            run('two', 'https://example.com/2'),
+            textNode(' end'),
+          ],
+          'k',
+          ctx,
+        )}
+      </>,
+    )
+    const links = [...container.querySelectorAll('.external-link')]
+    const drawn = links.map((link) => [link.textContent, link.querySelector('svg') !== null])
+    expect(drawn).toEqual([
+      ['the ', false],
+      ['old', false],
+      [' map', true],
+      ['two', true],
+    ])
   })
 })

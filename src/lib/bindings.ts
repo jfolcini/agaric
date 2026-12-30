@@ -783,6 +783,13 @@ export const commands = {
 	 * front: the shortcut plugin knows X11 alone on Linux.
 	 */
 	getOnWayland: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_on_wayland", undefined, options)),
+	/**
+	 * Mark misspelt words in the languages of the session and in `language`, the one the app is
+	 * shown in. Linux alone needs telling: Windows, macOS and Android check by themselves, and
+	 * WebKitGTK does not until the program turns it on. It passes over a language that has no
+	 * dictionary installed.
+	 */
+	setSpellCheckLanguage: (language: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_spell_check_language", { language }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -1162,10 +1169,10 @@ export const commands = {
 	 */
 	createSpace: (name: string, accentColor: string | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_space", { name, accentColor }, options)),
 	/**
-	 * Tauri command: quick-capture a single content block onto today's
+	 * Tauri command: quick-capture `content` onto today's
 	 * journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 	 */
-	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
+	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<WithOps<JournalCapture>, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
 	/**
 	 * Tauri command: look up a journal page by date. Delegates to
 	 * [`get_journal_page_by_date_inner`].
@@ -2998,6 +3005,15 @@ export type IssueStatus = {
 	state: IssueState,
 	title: string | null,
 };
+
+/**
+ *  What a capture wrote: the day page, then the pages and
+ *  tags the outline's names created and the appended blocks, as
+ *  [`append_markdown_inner`] returns them.
+ */
+export type JournalCapture = {
+	page: BlockRow,
+} & PastedBlocks;
 
 /**
  *  `edited:` time-window spec.

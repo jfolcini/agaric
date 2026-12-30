@@ -1174,7 +1174,7 @@ function inOrNullMatches(column: string | null, f: Record<string, unknown>): boo
 }
 
 /** `content GLOB '{{query *}}'`: a block whose text names what it looks for, not what it holds. */
-const isQueryBlock = (content: unknown): boolean =>
+export const isQueryBlock = (content: unknown): boolean =>
   typeof content === 'string' && content.startsWith('{{query ') && content.endsWith('}}')
 
 /** The tags a `Tag` leaf reads off a row: not those a query block's text looks for. */

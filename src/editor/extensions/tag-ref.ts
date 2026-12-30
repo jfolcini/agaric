@@ -85,15 +85,16 @@ export const TagRef = Node.create<TagRefOptions>({
       // Its own direction, so its name does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
+      let currentName = ''
 
       function render(tagId: string) {
         currentId = tagId
-        const name = options.resolveName(tagId)
+        currentName = options.resolveName(tagId)
         const style = tagColorStyle(
           useResolveStore.getState().tagColors[tagId] ?? getTagColor(tagId),
         )
 
-        dom.textContent = name
+        dom.textContent = currentName
         dom.className = 'tag-ref-chip'
         dom.setAttribute('data-type', 'tag-ref')
         dom.setAttribute('data-id', currentId)
@@ -106,6 +107,11 @@ export const TagRef = Node.create<TagRefOptions>({
       }
 
       render(currentId)
+
+      // The block can be open while its tag gets another name.
+      const unwatchName = useResolveStore.subscribe(() => {
+        if (options.resolveName(currentId) !== currentName) render(currentId)
+      })
 
       // Register click / keydown listeners ONCE in the outer closure so every
       // NodeView `update()` (which calls `render()`) does not leak a fresh
@@ -150,6 +156,7 @@ export const TagRef = Node.create<TagRefOptions>({
         destroy() {
           dom.removeEventListener('click', clickHandler)
           dom.removeEventListener('keydown', keydownHandler)
+          unwatchName()
         },
       }
     }

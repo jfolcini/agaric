@@ -147,6 +147,7 @@ beforeEach(() => {
     self_update_disabled: () => false,
     get_keep_running: () => false,
     set_reminder_text: () => null,
+    set_spell_check_language: () => null,
   })
 })
 

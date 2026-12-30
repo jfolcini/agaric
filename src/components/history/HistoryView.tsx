@@ -304,22 +304,19 @@ export function HistoryView(): React.ReactElement {
 
           {/* Filter bar */}
           <HistoryFilterBar opTypeFilter={opTypeFilter} onFilterChange={setOpTypeFilter} />
-
-          {/* Selection toolbar — only render when items are selected so that
-              batch actions (revert, clear) disappear after completion. Keeps
-              the "N selected" text out of the DOM when nothing is selected. */}
-          {selectedIds.size > 0 && (
-            <HistorySelectionToolbar
-              selectedCount={selectedIds.size}
-              listRef={listRef}
-              reverting={false}
-              onRevertClick={() => setConfirmRevert(true)}
-              onClearSelection={clearSelection}
-              olderNotLoaded={hasMore && allSelected}
-            />
-          )}
         </div>
       </ViewHeader>
+
+      {selectedIds.size > 0 && (
+        <HistorySelectionToolbar
+          selectedCount={selectedIds.size}
+          listRef={listRef}
+          reverting={false}
+          onRevertClick={() => setConfirmRevert(true)}
+          onClearSelection={clearSelection}
+          olderNotLoaded={hasMore && allSelected}
+        />
+      )}
 
       {/* Loading skeletons */}
       {loading && entries.length === 0 && (

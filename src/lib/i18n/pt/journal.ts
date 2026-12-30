@@ -30,7 +30,7 @@ export const journal: Record<string, string> = {
   'journal.addFirstBlock': 'Adicione seu primeiro bloco',
   'journal.templatePreviewHint':
     'Clique para começar a escrever. O dia é salvo quando você fizer isso.',
-  'journal.emptyHint': 'Digite / para comandos · modelos de diário configuráveis por espaço',
+  'journal.emptyHint': 'Digite / para comandos',
   'journal.dayAriaLabel': 'Diário de {{date}}',
   'journal.dueBadge': 'venc.',
   'journal.refsBadge': 'refs',

@@ -141,9 +141,11 @@ describe('giveFocusTo', () => {
     expect(document.getSelection()?.focusOffset).toBe('Water the'.length)
   })
 
-  it('gives any other element the focus', () => {
+  it('gives any other element the focus, without scrolling to it', () => {
     const { getByRole } = render(<button type="button">Open</button>)
+    const focus = vi.spyOn(getByRole('button'), 'focus')
     act(() => giveFocusTo(getByRole('button')))
     expect(getByRole('button')).toHaveFocus()
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
   })
 })

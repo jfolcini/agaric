@@ -17,7 +17,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { type NavRow, useJournalNavRows } from '@/hooks/useJournalNavRows'
 import { useIsShortScreen, usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrolledUp } from '@/hooks/useScrolledUp'
-import { useTyping } from '@/hooks/useTyping'
+import { useLeaveFieldWithKeyboard, useTyping } from '@/hooks/useTyping'
 import { PAGES_NAV_ITEM, SEARCH_NAV_ITEM } from '@/lib/nav-items'
 import { getPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
@@ -66,6 +66,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
   const short = useIsShortScreen()
   const scrolledUp = useScrolledUp()
   const typing = useTyping()
+  useLeaveFieldWithKeyboard()
   const toolbarPinned = usePinnedToolbarShown()
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)
@@ -106,7 +107,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
       data-testid="phone-nav-bar"
       // `invisible` takes a hidden bar out of the tab order and the accessibility tree too.
       className={cn(
-        'fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--phone-nav-h)+var(--safe-area-bottom))] border-t bg-background pb-(--safe-area-bottom)',
+        'fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--nav-bar-h)+var(--safe-area-bottom))] border-t bg-background pb-(--safe-area-bottom)',
         short && 'transition-[translate,visibility] duration-normal ease-smooth',
         !shown && 'invisible',
         !shown && short && 'translate-y-full',
