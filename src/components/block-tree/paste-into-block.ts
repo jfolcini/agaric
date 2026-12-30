@@ -141,7 +141,7 @@ function endPaste(
   const after = ids.length === 0 || ids.includes(target.blockId) ? spliceAfter : ''
   if (activeBlockId !== target.blockId) {
     writeAtJoin(target.pageStore, last, after, typed)
-    return typed !== ''
+    return onOneLine(typed) !== ''
   }
   caretAtJoin(target, ids, after)
   if (editor === null || typed === '') return false
