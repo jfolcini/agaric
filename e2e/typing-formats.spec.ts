@@ -271,7 +271,7 @@ for (const mode of MODES) {
       await page.keyboard.press('Escape')
       await page.getByText('arr[0]').first().click({ button: 'right' })
       await page.getByRole('menuitem', { name: /Turn into/ }).click()
-      await page.getByRole('menuitem', { name: 'Code block', exact: true }).click()
+      await page.getByRole('menuitem', { name: /^Code block/ }).click()
       await expectStored(page, mode, pageId, ['```\narr[0] and *x*\n```'])
     })
 
