@@ -464,6 +464,42 @@ describe('PageTagSection interaction', () => {
     expect(onCreateTag).not.toHaveBeenCalled()
   })
 
+  it('the arrow keys choose which tag Enter adds, the row that creates one last', async () => {
+    const onAddTag = vi.fn()
+    const onCreateTag = vi.fn()
+    const user = userEvent.setup()
+    const tags = [
+      { id: 'T_HOME', name: 'homework' },
+      { id: 'T_WORK', name: 'workshop' },
+    ]
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="work"
+        availableTags={tags}
+        allTags={tags}
+        onAddTag={onAddTag}
+        onCreateTag={onCreateTag}
+      />,
+    )
+    const marked = () => document.querySelector('[data-highlighted]')
+    const input = screen.getByLabelText('Search tags')
+    expect(marked()).toHaveTextContent('homework')
+    expect(input).toHaveAttribute('aria-activedescendant', marked()?.id)
+
+    await user.type(input, '{ArrowDown}')
+    expect(marked()).toHaveTextContent('workshop')
+    await user.type(input, '{Enter}')
+    expect(onAddTag.mock.calls).toEqual([['T_WORK']])
+
+    await user.type(input, '{ArrowDown}')
+    expect(marked()).toHaveTextContent('Create "work"')
+    await user.type(input, '{Enter}')
+    expect(onCreateTag).toHaveBeenCalledTimes(1)
+    expect(onAddTag).toHaveBeenCalledTimes(1)
+  })
+
   it('Enter adds nothing when the name typed is a tag the page has', async () => {
     const onAddTag = vi.fn()
     const onCreateTag = vi.fn()
