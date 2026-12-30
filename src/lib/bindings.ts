@@ -1573,6 +1573,11 @@ export type AdvancedQueryRequest = {
 	 *  each level.
 	 */
 	inGroups?: InGroup[],
+	/**
+	 *  Whether a [`DateBucketUnit::Week`] runs Sunday to Saturday, as the
+	 *  user's week does, rather than Monday to Sunday.
+	 */
+	weekStartsSunday?: boolean,
 };
 
 /**
@@ -2230,7 +2235,7 @@ export type DailySnapshot = {
 export type DateBucketUnit = 
 /**  One bucket per calendar day, rendered `YYYY-MM-DD`. */
 "day" | 
-/**  One bucket per week, rendered as its Monday, `YYYY-MM-DD`. */
+/**  One bucket per week, rendered as its first day, `YYYY-MM-DD`. */
 "week" | 
 /**  One bucket per calendar month, rendered `YYYY-MM`. */
 "month";
@@ -2243,12 +2248,13 @@ export type DateField =
 "scheduled" | 
 /**
  *  Creation time: the epoch-ms embedded in the block's ULID id, as the
- *  `Created` sort uses.
+ *  `Created` sort uses, on the device's calendar.
  */
 "created" | 
 /**
  *  Last-edited time: the LATEST `op_log.created_at` (epoch-ms) for the
- *  block, else its creation time once compaction pruned its ops.
+ *  block, else its creation time once compaction pruned its ops, on the
+ *  device's calendar.
  */
 "lastEdited";
 

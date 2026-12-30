@@ -861,7 +861,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     };
     let mut in_groups_sql = String::new();
     for InGroup { by, key } in &request.in_groups {
-        let (key_expr, join, bind) = group_key_expr(by, 1, next_pos);
+        let (key_expr, join, bind) = group_key_expr(by, request.week_starts_sunday, 1, next_pos);
         filter_binds.extend(bind);
         filter_binds.push(Bind::Text(key.clone()));
         next_pos = space_pos + 1 + filter_binds.len();
@@ -906,6 +906,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         next_pos,
         match_sanitized,
         filter_binds,
+        week_starts_sunday: request.week_starts_sunday,
     })
 }
 
@@ -1401,6 +1402,8 @@ struct QueryCtx {
     match_sanitized: Option<String>,
     /// The compiled filter binds (bound in order after the space bind).
     filter_binds: Vec<Bind>,
+    /// [`AdvancedQueryRequest::week_starts_sunday`].
+    week_starts_sunday: bool,
 }
 
 impl QueryCtx {
@@ -1414,12 +1417,15 @@ impl QueryCtx {
 }
 
 /// The bucket a date falls in, as SQL. `date` is what SQLite's date functions
-/// take first: the value, with its modifiers. A week is named by its Monday, so
-/// that the one around New Year is one bucket.
-fn date_bucket_sql(unit: DateBucketUnit, date: &str) -> String {
+/// take first: the value, with its modifiers. A week is named by its first day,
+/// so that the one around New Year is one bucket.
+fn date_bucket_sql(unit: DateBucketUnit, week_starts_sunday: bool, date: &str) -> String {
     match unit {
         DateBucketUnit::Day => format!("strftime('%Y-%m-%d', {date})"),
-        DateBucketUnit::Week => format!("date({date}, '-6 days', 'weekday 1')"),
+        DateBucketUnit::Week => {
+            let first = u8::from(!week_starts_sunday);
+            format!("date({date}, '-6 days', 'weekday {first}')")
+        }
         DateBucketUnit::Month => format!("strftime('%Y-%m', {date})"),
     }
 }
@@ -1475,7 +1481,12 @@ fn canonical_number(expr: &str) -> String {
 /// positional, so its number is independent of textual placement.
 ///
 /// `level` numbers the joined aliases, so two levels can join the same table.
-fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Option<Bind>) {
+fn group_key_expr(
+    key: &GroupKey,
+    week_starts_sunday: bool,
+    level: u8,
+    pos: usize,
+) -> (String, String, Option<Bind>) {
     let (gp, gi) = (format!("gp{level}"), format!("gi{level}"));
     match key {
         GroupKey::Tag => (
@@ -1525,7 +1536,8 @@ fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Opt
                 DateField::Due => "b.due_date".to_string(),
                 DateField::Scheduled => "b.scheduled_date".to_string(),
                 // Created is the ULID's embedded epoch-ms (as the Created sort);
-                // LastEdited is the newest op, else that creation time.
+                // LastEdited is the newest op, else that creation time. Both are
+                // instants, so their day is the device's.
                 //
                 // DELIBERATELY a correlated scalar subquery, NOT a pre-aggregated
                 // `LEFT JOIN (SELECT block_id, MIN|MAX(created_at) … GROUP BY
@@ -1543,13 +1555,23 @@ fn group_key_expr(key: &GroupKey, level: u8, pos: usize) -> (String, String, Opt
                 // candidate sets grouped queries run over.
                 // NULL only for a non-ULID id with no op → the `none` bucket.
                 DateField::Created => {
-                    format!("{} / 1000, 'unixepoch'", ulid_created_ms_sql("b.id"))
+                    format!(
+                        "{} / 1000, 'unixepoch', 'localtime'",
+                        ulid_created_ms_sql("b.id")
+                    )
                 }
                 DateField::LastEdited => {
-                    format!("{} / 1000, 'unixepoch'", last_edited_ms_sql("b.id"))
+                    format!(
+                        "{} / 1000, 'unixepoch', 'localtime'",
+                        last_edited_ms_sql("b.id")
+                    )
                 }
             };
-            (date_bucket_sql(*unit, &date), String::new(), None)
+            (
+                date_bucket_sql(*unit, week_starts_sunday, &date),
+                String::new(),
+                None,
+            )
         }
     }
 }
@@ -1646,7 +1668,8 @@ async fn run_grouped(
 ) -> Result<AdvancedQueryResponse, AppError> {
     // The group keys' property binds (if any) occupy the first free slots after
     // the space + filter binds; every subsequent bind follows them.
-    let (raw_key_expr, join, key_bind) = group_key_expr(&spec.key, 1, ctx.next_pos);
+    let (raw_key_expr, join, key_bind) =
+        group_key_expr(&spec.key, ctx.week_starts_sunday, 1, ctx.next_pos);
     let key_binds: Vec<Bind> = key_bind.into_iter().collect();
     // The rendered key: NULL/absent → the `"none"` bucket. Reused verbatim in
     // SELECT / GROUP BY / HAVING / PARTITION BY / IN so a single key bind (if
@@ -1736,7 +1759,8 @@ async fn nested_groups(
     buckets: &[GroupBucketRow],
     page_keys: &[String],
 ) -> Result<Vec<QueryGroup>, AppError> {
-    let (raw_key_expr, join, bind) = group_key_expr(inner, 2, outer.first_free_pos(ctx));
+    let (raw_key_expr, join, bind) =
+        group_key_expr(inner, ctx.week_starts_sunday, 2, outer.first_free_pos(ctx));
     let inner_expr = format!("COALESCE({raw_key_expr}, 'none')");
     let join = format!("{}{join}", outer.join);
     let binds: Vec<Bind> = outer.binds.iter().cloned().chain(bind).collect();

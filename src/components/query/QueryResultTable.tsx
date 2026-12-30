@@ -22,9 +22,9 @@ import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
-import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
+import type { BlockRow, PropertyDefinition, PropertyRow, SortKey } from '@/lib/bindings'
 import type { ColumnFilter } from '@/lib/column-filter'
-import { formatCompactDate } from '@/lib/date-utils'
+import { formatCompactDatetime } from '@/lib/datetime-value'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
@@ -93,9 +93,12 @@ function cellProperty(
   return DATE_COLUMNS.has(key) ? { ...empty, value_date: value } : { ...empty, value_text: value }
 }
 
-/** A cell's value as the rest of the app writes it: "Feb 14", "P1". */
-function shownValue(value: string, prop: PropertyRow): string {
-  if (prop.value_date !== null) return formatCompactDate(value)
+/** A cell's value as the rest of the app writes it: "Feb 14", "Feb 14 09:30", "P1". */
+function shownValue(value: string, prop: PropertyRow, def: PropertyDefinition | undefined): string {
+  if (prop.value_date !== null) return formatCompactDatetime(prop.value_date)
+  if (prop.value_list && (def?.value_type === 'date' || def?.value_type === 'datetime')) {
+    return prop.value_list.map((item) => formatCompactDatetime(String(item))).join(', ')
+  }
   return prop.key === 'priority' && value !== '' ? priorityLabel(value) : value
 }
 
@@ -257,7 +260,10 @@ export function QueryResultTable({
             })}
             {lastRow && (
               <tr>
-                <td colSpan={columns.length + (showPage ? 1 : 0) + (headEnd ? 1 : 0)}>{lastRow}</td>
+                <td colSpan={columns.length + (showPage ? 1 : 0) + (headEnd ? 1 : 0)}>
+                  {/* As wide as the table's box, and still while the columns scroll. */}
+                  <div className="sticky left-0 max-w-[100cqw]">{lastRow}</div>
+                </td>
               </tr>
             )}
           </tbody>
@@ -283,14 +289,14 @@ function ValueCell({
   defs: ReturnType<typeof useSpacePropertyDefs>
   onEditing: QueryResultTableProps['onEditing']
 }): React.ReactElement {
-  const display = shownValue(value, prop)
+  const def = defs?.get(prop.key)
+  const display = shownValue(value, prop, def)
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
   if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
     return (
       <span className={cn('text-muted-foreground', QUERY_VALUE_CLASS)}>{display || '\u2014'}</span>
     )
   }
-  const def = defs.get(prop.key)
   if (def?.value_type === 'boolean' && !def.multiple) {
     return <QueryCheckboxCell block={block} label={col.label} prop={prop} />
   }

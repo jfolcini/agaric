@@ -27,6 +27,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
 import { useLoadMore } from '@/hooks/useLoadMore'
+import { useWeekStart } from '@/hooks/useWeekStart'
 import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
@@ -90,6 +91,8 @@ interface UseAdvancedQueryResult {
    * groups via the same cursor.
    */
   groups: QueryGroup[] | null
+  /** What `groups` are of: not yet what was asked for last, while that is being read. */
+  groupedBy: GroupSpec | null
   /**
    * Global aggregate results (request order), or `null` when no aggregates were
    * requested. Computed over the full match set on the first page only.
@@ -171,6 +174,7 @@ interface QueryInputs {
  */
 function buildQueryArgs(
   inputs: QueryInputs,
+  weekStartsSunday: boolean,
   currentSpaceId: string,
   trimmedFulltext: string,
   pageCursor: string | undefined,
@@ -206,6 +210,7 @@ function buildQueryArgs(
     ...(groupBySpec != null ? { groupBy: groupBySpec } : {}),
     ...(aggregateSpecs.length > 0 ? { aggregates: aggregateSpecs } : {}),
     ...(inGroups.length > 0 ? { inGroups: [...inGroups] } : {}),
+    ...(weekStartsSunday ? { weekStartsSunday } : {}),
     ...(pageCursor != null ? { cursor: pageCursor } : {}),
   }
   return { request, groupBy: groupBySpec }
@@ -241,6 +246,7 @@ function titleSources(
 interface AdvancedQueryPage {
   rows: BlockRow[]
   groups: QueryGroup[] | null
+  groupedBy: GroupSpec | null
   nextCursor: string | null
   hasMore: boolean
   totalCount: number | null
@@ -260,6 +266,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     enabled = true,
   } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const weekStartsSunday = useWeekStart().weekStartsOn === 0
 
   // Serialise every structural input into a value-stable key (the parent churns
   // array/object identity every render). These keys form the `queryKey`, so a
@@ -306,6 +313,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         groupByKey,
         aggregatesKey,
         inGroupsKey,
+        weekStartsSunday,
       ],
       queryFn: async ({ pageParam }): Promise<AdvancedQueryPage> => {
         // The engine requires a space; with none known, nothing runs.
@@ -313,6 +321,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           return {
             rows: [],
             groups: null,
+            groupedBy: null,
             nextCursor: null,
             hasMore: false,
             totalCount: null,
@@ -327,6 +336,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           // post-response branching keys off it.
           const { request, groupBy: parsedGroupBy } = buildQueryArgs(
             { filters, filterExpr, sort, groupBy, aggregates, inGroups },
+            weekStartsSunday,
             currentSpaceId,
             trimmedFulltext,
             pageParam,
@@ -348,6 +358,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
             return {
               rows: [],
               groups: pageGroups,
+              groupedBy: parsedGroupBy,
               nextCursor: response.nextCursor,
               hasMore: response.hasMore,
               totalCount: response.totalCount,
@@ -364,6 +375,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           return {
             rows: items,
             groups: null,
+            groupedBy: null,
             nextCursor: response.nextCursor,
             hasMore: response.hasMore,
             totalCount: response.totalCount,
@@ -456,6 +468,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   return {
     results,
     groups,
+    groupedBy: data?.pages[0]?.groupedBy ?? null,
     aggregates: aggregateResults,
     // `loading` = a PAGE-1 fetch is in flight (initial load, input-change
     // refetch, or explicit retry) — NOT a load-more, which is surfaced via
