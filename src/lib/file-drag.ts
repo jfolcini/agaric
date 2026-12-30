@@ -60,8 +60,8 @@ function lineBeside(target: Element, y: number): Element | null {
   for (const line of area.querySelectorAll(`:is(${LINE}):not([data-slot="below-notes"] *)`)) {
     if (lineOf(line) !== line) continue
     const { top, bottom } = line.getBoundingClientRect()
-    // Scrolled away or folded, it could show no ring.
-    if (bottom <= view.top) continue
+    // Out of sight or folded, it could show no ring.
+    if (bottom <= view.top || top >= view.bottom) continue
     if (nearest === null && y < top) return null
     const distance = Math.max(top - y, y - bottom, 0)
     if (distance < least) {

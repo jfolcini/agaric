@@ -3,7 +3,17 @@ import { writeFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlockById, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
+import {
+  blurEditors,
+  expect,
+  focusBlockById,
+  ipc,
+  openPage,
+  reopenPage,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 import { openInPageMode, openPageByTitle, seedPage } from './page-mode'
 
 /**
@@ -327,6 +337,60 @@ test('A file dropped on the row under a day of the week goes to its last line @a
       ),
     )
     .toEqual(['w.txt'])
+})
+
+test('A file beside two days of the week goes to the line in sight, not to the one just below @attachments @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  // The day after today's, or before it on the last of the week.
+  const days = page.locator('section[id^="journal-2"]')
+  const lines = (day: Locator) => day.locator('li[data-block-id]')
+  await expect(lines(days).first()).toBeAttached()
+  const today = await days.evaluateAll((all) =>
+    all.findIndex((day) => day.querySelector('li[data-block-id]')),
+  )
+  const next = today === 6 ? 5 : today + 1
+  const other = days.nth(next)
+  await other.getByRole('button', { name: 'Add block' }).click()
+  await expect(other.locator('[contenteditable="true"]')).toBeFocused()
+  await page.keyboard.type('Neighbour day note')
+  await blurEditors(page)
+  await expect(lines(other)).toHaveCount(1)
+  await settleBackend(page)
+
+  const main = page.locator('#main-content')
+  await main.evaluate((el) => el.scrollTo({ top: 0 }))
+  const upper = lines(days.nth(Math.min(today, next))).last()
+  const lower = lines(days.nth(Math.max(today, next))).first()
+  const topOf = async (at: Locator) => ((await at.boundingBox()) as DOMRect).y
+  const bottomOf = async (at: Locator) =>
+    (await topOf(at)) + ((await at.boundingBox())?.height ?? 0)
+  const { height } = page.viewportSize() as { height: number }
+  const under = height - (await bottomOf(main))
+  await page.setViewportSize({ width: 1280, height: Math.floor((await topOf(lower)) + under - 4) })
+  expect(await topOf(lower)).toBeGreaterThan(await bottomOf(main))
+  expect(await bottomOf(upper)).toBeLessThan((await bottomOf(main)) - 40)
+
+  await page.evaluate(
+    ([x, y]) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['words'], 'n.txt', { type: 'text/plain' }))
+      const init = { clientX: x, clientY: y, bubbles: true, cancelable: true, dataTransfer: data }
+      for (const type of ['dragover', 'drop'])
+        document.elementFromPoint(x, y)?.dispatchEvent(new DragEvent(type, init))
+    },
+    [1250, (await bottomOf(main)) - 10] as const,
+  )
+  const names = async (at: Locator) =>
+    (
+      await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
+        blockId: await at.getAttribute('data-block-id'),
+      })
+    ).map((row) => row.filename)
+  await expect.poll(() => names(upper)).toEqual(['n.txt'])
+  expect(await names(lower)).toEqual([])
 })
 
 test.describe('A file dropped where a block shows more than text @attachments @editor', () => {
