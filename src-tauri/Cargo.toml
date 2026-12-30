@@ -602,6 +602,69 @@ debug = false
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3
 
+# So are the crates where the Loro, search and sync tests spend their time: at
+# opt-level 0 the longest of them passed nextest's 60 s limit on a busy machine.
+[profile.dev.package.loro]
+opt-level = 2
+[profile.dev.package.loro-common]
+opt-level = 2
+[profile.dev.package.loro-delta]
+opt-level = 2
+[profile.dev.package.loro-internal]
+opt-level = 2
+[profile.dev.package.loro-kv-store]
+opt-level = 2
+[profile.dev.package.loro-rle]
+opt-level = 2
+[profile.dev.package.loro_fractional_index]
+opt-level = 2
+[profile.dev.package.append-only-bytes]
+opt-level = 2
+[profile.dev.package.generic-btree]
+opt-level = 2
+[profile.dev.package.lz4_flex]
+opt-level = 2
+[profile.dev.package.serde_columnar]
+opt-level = 2
+[profile.dev.package.postcard]
+opt-level = 2
+[profile.dev.package.xxhash-rust]
+opt-level = 2
+[profile.dev.package.hashbrown]
+opt-level = 2
+[profile.dev.package.rustc-hash]
+opt-level = 2
+[profile.dev.package.smallvec]
+opt-level = 2
+[profile.dev.package.aho-corasick]
+opt-level = 2
+[profile.dev.package.memchr]
+opt-level = 2
+[profile.dev.package.regex-automata]
+opt-level = 2
+[profile.dev.package.regex-syntax]
+opt-level = 2
+[profile.dev.package.unicode-normalization]
+opt-level = 2
+[profile.dev.package.blake3]
+opt-level = 2
+[profile.dev.package.serde_json]
+opt-level = 2
+[profile.dev.package.base64]
+opt-level = 2
+[profile.dev.package.bytes]
+opt-level = 2
+[profile.dev.package.iroh]
+opt-level = 2
+[profile.dev.package.noq]
+opt-level = 2
+[profile.dev.package.noq-udp]
+opt-level = 2
+[profile.dev.package.noq-proto]
+opt-level = 2
+[profile.dev.package.tokio]
+opt-level = 2
+
 # Dev-build link-time trim, part 2 (companion to the dep-debuginfo override
 # above and the mold/lld linker auto-wired by scripts/setup.sh). Default Linux
 # `split-debuginfo` packs DWARF into the linked artifact; `"unpacked"` leaves it

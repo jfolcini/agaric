@@ -130,16 +130,19 @@ fn initialize_request() -> Value {
 /// mid-dispatch, `run_connection` must wrap the in-flight future in
 /// a 2 s timeout so the call gets a chance to return its CallToolResult
 /// before the stream is dropped. This test exercises the happy path:
-/// the tool finishes well within the grace period, so the agent sees
-/// the reply.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// the tool finishes just inside the grace period, so the agent sees
+/// the reply. The clock is paused once the call is under way, so the
+/// grace period is spent only while every task waits.
+#[tokio::test]
 async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call() {
-    let slow = || SlowRegistry {
-        sleep: Duration::from_millis(500),
+    let (entered, released) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let hanging = || HangingRegistry {
+        entered: entered.clone(),
+        released: released.clone(),
     };
     let (pool, agent, _dir) =
         test_support::vault_with_agent("grace", McpAgentMode::ReadOnly, None).await;
-    let server = test_support::server(slow(), slow(), pool);
+    let server = test_support::server(hanging(), hanging(), pool);
     let lifecycle = McpLifecycle::new();
 
     let (server_io, mut client_io) = tokio::io::duplex(4096);
@@ -158,45 +161,34 @@ async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call() {
         .await
         .expect("client handshake");
 
-    // Spawn the slow call_tool as a background task so we can fire
-    // `disconnect_all` while it is parked inside the registry. We
-    // hold the `RunningService` (the rmcp client) by reference via
-    // the spawned closure's move — the actual `peer().call_tool` runs
-    // through the client's request channel.
     let call_task = {
         let peer = client.peer().clone();
-        tokio::spawn(async move { peer.call_tool(CallToolRequestParams::new("slow")).await })
+        tokio::spawn(async move { peer.call_tool(CallToolRequestParams::new("hang")).await })
     };
 
-    // Park long enough for the dispatch to enter the registry's
-    // `call_tool` body (which then parks on `sleep(500ms)`). Without
-    // this, `disconnect_all` races the dispatch and `notify_waiters`
-    // misses the connection task (edge-triggered semantics).
-    tokio::time::sleep(Duration::from_millis(100)).await;
-
+    entered.notified().await;
+    tokio::time::pause();
     lifecycle.disconnect_all();
+    tokio::time::sleep(MCP_DISCONNECT_GRACE_PERIOD - Duration::from_millis(1)).await;
+    // rmcp has a grace period of its own, so the reply alone does not show this
+    // one.
+    assert!(!server_task.is_finished(), "the connection is still served");
+    released.notify_one();
 
-    // The slow tool finishes in ~500 ms, well under the 2 s grace
-    // period, so the CallToolResult must arrive at the client before
-    // the grace timeout drops the stream.
-    let outcome = tokio::time::timeout(
-        MCP_DISCONNECT_GRACE_PERIOD + Duration::from_millis(500),
-        call_task,
-    )
-    .await
-    .expect("call_tool must complete within the  grace period")
-    .expect("call_task did not panic");
-
-    let result = outcome.expect("tools/call must succeed under the grace period");
+    let result = call_task
+        .await
+        .expect("call_task did not panic")
+        .expect("tools/call must succeed under the grace period");
+    tokio::time::resume();
     assert_eq!(
         result.is_error,
         Some(false),
         "is_error must be false: {result:?}"
     );
     assert_eq!(
-        crate::mcp::rmcp_adapter::tool_result_json(&result)["slept"],
+        crate::mcp::rmcp_adapter::tool_result_json(&result)["released"],
         true,
-        "payload must echo the slow tool body"
+        "payload must echo the tool's answer"
     );
 
     // Tear down the client so the server task observes EOF / drop.

@@ -950,16 +950,10 @@ async fn rebuild_all_split_takes_no_writer_lock_when_nothing_is_stale_6522() {
     insert_tag_assoc(&pool, "PAGE", "TAG").await;
     rebuild_all(&pool).await.unwrap();
 
-    let _writer = crate::db::begin_immediate_logged(&pool, "test_holds_the_lock")
+    let _writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    rebuild_all_split(&pool, &pool)
         .await
-        .unwrap();
-    tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        rebuild_all_split(&pool, &pool),
-    )
-    .await
-    .expect("the rebuild must not wait for the writer lock")
-    .unwrap();
+        .expect("the rebuild must not ask for the writer lock");
 }
 
 #[tokio::test]

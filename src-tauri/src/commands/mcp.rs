@@ -650,6 +650,7 @@ mod tests {
         // a single-threaded runtime and await the notification.
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
+            .start_paused(true)
             .build()
             .unwrap()
             .block_on(async {
@@ -682,6 +683,7 @@ mod tests {
     fn disconnect_all_wakes_waiters() {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
+            .start_paused(true)
             .build()
             .unwrap()
             .block_on(async {

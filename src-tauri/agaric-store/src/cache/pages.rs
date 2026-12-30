@@ -1284,15 +1284,13 @@ mod tests {
         rebuild_pages_cache(&pool).await.unwrap();
         rebuild_pages_cache_counts(&pool).await.unwrap();
 
-        let _writer = crate::db::begin_immediate_logged(&pool, "test_holds_the_lock")
+        let _writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        rebuild_pages_cache(&pool)
             .await
-            .unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(2), async {
-            rebuild_pages_cache(&pool).await.unwrap();
-            rebuild_pages_cache_counts(&pool).await.unwrap();
-        })
-        .await
-        .expect("the rebuilds must not wait for the writer lock");
+            .expect("the rebuild must not ask for the writer lock");
+        rebuild_pages_cache_counts(&pool)
+            .await
+            .expect("the count rebuild must not ask for the writer lock");
     }
 
     /// What runs under the writer lock seeks the stale and the
