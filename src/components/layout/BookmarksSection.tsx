@@ -22,7 +22,13 @@
  * the bookmarks themselves.
  */
 
-import { closestCenter, DndContext, type DragEndEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type UniqueIdentifier,
+} from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS, getEventCoordinates } from '@dnd-kit/utilities'
 import { Bookmark, BookmarkX } from 'lucide-react'
@@ -53,7 +59,7 @@ import { resolveStoreTitle } from '@/lib/block-title'
 import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
-import { dropPageAt } from '@/lib/page-drag'
+import { dragPageOver, dropPageAt, leavePageDrag } from '@/lib/page-drag'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -117,6 +123,11 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
           tooltip={fullTitle}
           {...attributes}
           {...listeners}
+          onKeyDown={(e) => {
+            listeners?.['onKeyDown']?.(e)
+            // dnd-kit hears the arrows after the view's own list does.
+            if (isDragging) e.preventDefault()
+          }}
           isActive={isOpen}
           aria-current={isOpen ? 'page' : undefined}
           onClick={(e) => onOpen(e, pageId, title)}
@@ -259,21 +270,35 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
     t('bookmarks.reorderInstructions'),
   )
 
+  /** Where a drag is once it has left the sidebar, or null. */
+  const outOfSidebar = ({ activatorEvent, delta }: DragMoveEvent) => {
+    const start = getEventCoordinates(activatorEvent)
+    const sidebar = (activatorEvent.target as Element | null)?.closest('[data-sidebar="sidebar"]')
+    const box = sidebar?.getBoundingClientRect()
+    if (start === null || box === undefined) return null
+    const x = start.x + delta.x
+    const y = start.y + delta.y
+    return x < box.left || x > box.right || y < box.top || y > box.bottom ? { x, y } : null
+  }
+
+  // The text under it shows where the link would land, as for a recent page's native drag.
+  const handleDragMove = (e: DragMoveEvent) => {
+    const at = outOfSidebar(e)
+    if (at) dragPageOver(String(e.active.id), at.x, at.y)
+    else leavePageDrag(String(e.active.id))
+  }
+
   // A bookmark dragged out of the sidebar is a page dragged into what it is
   // dropped on (`page-drag.ts`). One task later: a press that blurred the block
   // editor keeps it on its block until the press ends (`useEditorBlur`), and a
   // link dropped into it then would be lost.
-  const handleDragEnd = ({ active, over, activatorEvent, delta }: DragEndEvent) => {
-    const start = getEventCoordinates(activatorEvent)
-    const sidebar = (activatorEvent.target as Element | null)?.closest('[data-sidebar="sidebar"]')
-    const box = sidebar?.getBoundingClientRect()
-    if (start !== null && box !== undefined) {
-      const x = start.x + delta.x
-      const y = start.y + delta.y
-      if (x < box.left || x > box.right || y < box.top || y > box.bottom) {
-        setTimeout(() => dropPageAt(String(active.id), x, y))
-        return
-      }
+  const handleDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e
+    const at = outOfSidebar(e)
+    leavePageDrag(String(active.id))
+    if (at) {
+      setTimeout(() => dropPageAt(String(active.id), at.x, at.y))
+      return
     }
     if (over) move(String(active.id), String(over.id))
   }
@@ -318,7 +343,9 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              onDragMove={handleDragMove}
               onDragEnd={handleDragEnd}
+              onDragCancel={({ active }) => leavePageDrag(String(active.id))}
               accessibility={dndAccessibility}
             >
               <SortableContext

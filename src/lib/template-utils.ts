@@ -111,7 +111,8 @@ export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<s
 
 /**
  * Load template pages with a preview of their first child's content.
- * Returns the page data plus a truncated preview string.
+ * Returns the page data plus that text whole: a list cuts the drawn line, and a cut in the
+ * stored text could fall inside a link or bold text.
  *
  * `spaceId` — when set, restricts templates to the
  * active space.
@@ -177,11 +178,7 @@ async function withPreviews(
 
   return pages.map((page) => {
     const child = firstChildren[page.id]
-    let preview: string | null = null
-    if (child) {
-      const text = child.content ?? ''
-      preview = text.length > 60 ? `${text.slice(0, 60)}…` : text
-    }
+    const preview = child ? (child.content ?? '') : null
     return { id: page.id, content: page.content ?? '', preview }
   })
 }

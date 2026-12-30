@@ -154,6 +154,20 @@ describe('TableHandles', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('Escape closes the menu, and the block does not hear it', async () => {
+    const user = userEvent.setup()
+    const ed = setup()
+    render(<TableHandles editor={ed} />)
+    caretIn(ed, 'a')
+    await user.click(screen.getByRole('button', { name: 'Row actions' }))
+    const heard = vi.fn()
+    document.body.addEventListener('keydown', heard)
+    await user.keyboard('{Escape}')
+    document.body.removeEventListener('keydown', heard)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(heard).not.toHaveBeenCalled()
+  })
+
   it('a menu the caret left stays closed when the caret comes back', async () => {
     const user = userEvent.setup()
     const ed = setup()
