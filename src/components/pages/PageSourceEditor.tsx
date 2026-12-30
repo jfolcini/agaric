@@ -588,9 +588,9 @@ export function PageSourceEditor({
           className={cn(
             'sticky z-10 bg-background py-2 text-sm text-destructive',
             // Less the view's padding: at the window's foot, or on the bar pinned there.
-            isTouch && mode === 'edit'
-              ? 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]'
-              : 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]',
+            actionsHere
+              ? 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]'
+              : 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]',
           )}
         >
           {saveError}
