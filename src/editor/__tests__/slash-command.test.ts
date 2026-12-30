@@ -210,6 +210,8 @@ describe('slash-command — a space in what is typed', () => {
     '/priority 1',
     '/repeat weekly',
     '/turn into quote',
+    '/turn ',
+    '/turn quo',
   ])('keeps the menu open on "%s", which starts a name or holds none', (typed) => {
     expect(isOpen(typed)).toBe(true)
   })

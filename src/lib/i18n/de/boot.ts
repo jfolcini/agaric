@@ -52,24 +52,25 @@ export const boot: Record<string, string> = {
   'welcome.exampleDueTouch':
     'Diese Aufgabe ist heute fällig. Tippe auf das Datum, um es zu ändern.',
   'welcome.exampleUnder': 'Zeilen können unter anderen Zeilen stehen.',
-  'welcome.exampleIndent': 'Tab rückt eine Zeile ein, Umschalt+Tab rückt sie wieder aus.',
+  'welcome.exampleIndent': 'Umschalt+Tab rückt diese Zeile aus, Tab rückt sie wieder ein.',
   'welcome.exampleIndentTouch':
-    'Wische nach rechts, um eine Zeile einzurücken, und nach links, um sie wieder auszurücken.',
+    'Wische nach links, um diese Zeile auszurücken, und nach rechts, um sie wieder einzurücken.',
   'welcome.exampleSlash':
-    'Tippe /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
+    'Tippe in einer neuen Zeile /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
   'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
   'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
   'welcome.exampleUndo':
     'Etwas gelöscht? Rückgängig holt es zurück, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleUndoTouch':
     'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
-  'welcome.exampleDone': 'Fertig? Lösche diese Seite über ihr Menü ⋮.',
+  'welcome.exampleDone':
+    'Fertig? Lösche diese Seite und die Seite „Ideen“, jeweils über das Menü ⋮.',
 
   'gestures.coachmark.title': 'Zwei Gesten, die sich lohnen',
   'gestures.coachmark.dismiss': 'Verstanden',
   'gestures.swipe.title': 'Eine Zeile wischen',
   'gestures.swipe.desc':
-    'Wische nach rechts zum Einrücken, kurz nach links zum Ausrücken oder weiter nach links, um Löschen einzublenden.',
+    'Wische nach rechts, um eine Zeile einzurücken, und nach links, um sie auszurücken. Wische weiter nach links, um sie zu löschen.',
   'gestures.longPress.title': 'Eine Zeile gedrückt halten',
   'gestures.longPress.desc':
     'Halte eine Zeile gedrückt und ziehe sie, um sie zu verschieben, oder lass los, um ihr Menü zu öffnen.',

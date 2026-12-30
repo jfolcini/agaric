@@ -138,6 +138,8 @@ export async function commitInlineProperties(opts: {
   inlineProps: InlinePropertyLine[]
   mySeq: number
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
+  /** Hears, before `edit`, `content` with each line gone after the one before, up to all of them. */
+  onSteps?: (steps: string[]) => void
   pageStore?: PageBlockStoreLike | undefined
   rootParentId: string | null
   /** The space of the block's page, whose definitions apply. */
@@ -213,7 +215,11 @@ export async function commitInlineProperties(opts: {
   // Superseded: skip `edit()` and resolve `true`. Re-seeding a draft with this
   // stale content would resurrect the stripped line over the newer text.
   if (readFlushSeq(blockId) !== mySeq) return true
-  const outcome = edit(blockId, stripPropertyLines(content, strippedLines))
+  const steps = [...strippedLines].map((_, i, lines) =>
+    stripPropertyLines(content, new Set(lines.slice(0, i + 1))),
+  )
+  opts.onSteps?.(steps)
+  const outcome = edit(blockId, steps.at(-1) ?? content)
   // So Ctrl+Z can revert the property write; `onNewAction` ignores empty refs.
   if (strippedLines.size > 0 && rootParentId) {
     useUndoStore.getState().onNewAction(rootParentId, opRefs)
@@ -374,6 +380,8 @@ export async function commitTypedTags(opts: {
   textSaved: Promise<boolean> | void
   mySeq: number
   edit: (blockId: string, content: string) => Promise<boolean | void> | void
+  /** Hears, before `edit`, `content` with one tag more each time, up to all of them. */
+  onSteps?: (steps: string[]) => void
   /** The space of the block's page, whose tags these are. */
   spaceId: string | null
 }): Promise<boolean> {
@@ -387,10 +395,16 @@ export async function commitTypedTags(opts: {
     current,
   )
   let named = content
+  const steps: string[] = []
   for (const tag of tags.toReversed()) {
     const id = ids.get(tag.name.toLowerCase())
-    if (id !== undefined) named = `${named.slice(0, tag.start)}#[${id}]${named.slice(tag.end)}`
+    if (id === undefined) continue
+    named = `${named.slice(0, tag.start)}#[${id}]${named.slice(tag.end)}`
+    steps.push(named)
   }
-  if (named !== content && current()) await saved(edit(blockId, named), blockId)
+  if (steps.length > 0 && current()) {
+    opts.onSteps?.(steps)
+    await saved(edit(blockId, named), blockId)
+  }
   return true
 }

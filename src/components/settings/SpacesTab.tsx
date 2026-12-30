@@ -26,7 +26,7 @@ import { notify } from '@/lib/notify'
 import { listBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { accentTokenSwatches } from '@/lib/tag-colors'
-import { useSpaceStore } from '@/stores/space'
+import { DEFAULT_ACCENT_TOKEN, useSpaceStore } from '@/stores/space'
 import { withoutStep } from '@/stores/undo'
 
 const LOG_MODULE = 'components/settings/SpacesTab'
@@ -46,11 +46,19 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   const [name, setName] = useState('')
   const [accent, setAccent] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
+  const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
   }, [open])
+
+  /** Opens on the first colour no space has, so a new space looks different from the start. */
+  const openForm = () => {
+    const taken = new Set(availableSpaces.map((s) => s.accent_color || DEFAULT_ACCENT_TOKEN))
+    setAccent(accentTokenSwatches(t).find(({ value }) => !taken.has(value))?.value)
+    setOpen(true)
+  }
 
   const handleSubmit = useCallback(async () => {
     const trimmed = name.trim()
@@ -75,7 +83,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
       <Button
         type="button"
         variant="default"
-        onClick={() => setOpen(true)}
+        onClick={openForm}
         aria-label={t('space.createSpaceLabel')}
       >
         <Plus className="h-4 w-4" />

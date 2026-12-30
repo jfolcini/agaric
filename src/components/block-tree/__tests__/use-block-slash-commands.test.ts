@@ -411,7 +411,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     })
 
     expect(params.setDatePickerMode).toHaveBeenCalledWith('date')
-    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('puts a 3 by 3 table in at once for /table on touch', async () => {
@@ -454,7 +454,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     })
 
     expect(params.setDatePickerMode).toHaveBeenCalledWith('due')
-    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('opens date picker for /schedule command', async () => {
@@ -466,7 +466,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     })
 
     expect(params.setDatePickerMode).toHaveBeenCalledWith('schedule')
-    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('does nothing when focusedBlockId is null', async () => {
@@ -555,7 +555,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
     })
 
     expect(params.setDatePickerMode).toHaveBeenCalledWith('repeat-until')
-    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true)
+    expect(params.setDatePickerOpen).toHaveBeenCalledWith(true, undefined)
   })
 
   it('sets repeat limit for repeat-limit-5 command', async () => {

@@ -33,6 +33,8 @@ interface JournalStore {
   scrollToDate: string | null
   /** Panel to scroll to after navigating to daily view, or null. */
   scrollToPanel: JournalPanel | null
+  /** Today was asked for: its blank line, once it shows, takes the caret (`useCaretInBlankToday`). */
+  caretInBlankToday: boolean
   setMode: (mode: JournalMode) => void
   /** Set the mode, and the date where one is given: Week opens on today where it holds it. */
   openMode: (mode: JournalMode, date?: Date) => void
@@ -218,6 +220,7 @@ export const useJournalStore = create<JournalStore>()(
       knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
+      caretInBlankToday: false,
       setMode: (mode) =>
         set((state) => journalSlice.applyActive(state, { date: state.currentDate, mode })),
       openMode: (mode, date) => {
@@ -251,9 +254,13 @@ export const useJournalStore = create<JournalStore>()(
       goToToday: () => {
         const { mode, navigateToDate, goToDateAndScroll, setCurrentDate } = get()
         const today = new Date()
-        if (mode === 'agenda' || mode === 'stream') navigateToDate(today, 'daily')
-        else if (mode === 'weekly' || mode === 'monthly') goToDateAndScroll(today, dateToISO(today))
-        else setCurrentDate(today)
+        if (mode === 'weekly' || mode === 'monthly') {
+          goToDateAndScroll(today, dateToISO(today))
+          return
+        }
+        if (mode === 'daily') setCurrentDate(today)
+        else navigateToDate(today, 'daily')
+        set({ caretInBlankToday: true })
       },
       followToday: () =>
         set((state) => {

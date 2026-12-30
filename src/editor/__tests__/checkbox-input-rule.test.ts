@@ -8,7 +8,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
-import { MarkerBefore } from '@/editor/extensions/typed-marker'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 
 describe('CheckboxInputRule extension', () => {
   it('creates without error', () => {
@@ -38,9 +38,9 @@ describe('CheckboxInputRule extension', () => {
 })
 
 /** The extension's two rules: the direct `- [ ] ` one, then the bare `[ ] ` one. */
-function rulesOf(onCheckbox: ((state: string) => void) | null) {
+function rulesOf(onCheckbox: ((state: string | null) => void) | null) {
   const ext = CheckboxInputRule.configure({ onCheckbox })
-  const storage = { before: new MarkerBefore(() => false) }
+  const storage = { before: new MarkerBefore(() => false), given: new GivenByMarker() }
   const context = { options: ext.options, storage, editor: { state: {} } }
   const rules = ext.config.addInputRules?.call(context as any)
   const direct = rules?.[0]
@@ -153,7 +153,10 @@ describe('CheckboxInputRule real-editor integration', () => {
    * we can drive Ctrl+Z (`editor.commands.undo()`) tests, and CodeBlock
    * so we can verify the rule does NOT fire inside code blocks.
    */
-  function buildEditor(onCheckbox: ((state: string) => void) | null, initialText = ''): Editor {
+  function buildEditor(
+    onCheckbox: ((state: string | null) => void) | null,
+    initialText = '',
+  ): Editor {
     return new Editor({
       element: document.createElement('div'),
       extensions: [
@@ -220,6 +223,8 @@ describe('CheckboxInputRule real-editor integration', () => {
 
   it.each([
     ['[ ]', ' call', 'TODO'],
+    ['[]', ' call', 'TODO'],
+    ['- []', ' call', 'TODO'],
     ['- [x]', ' call', 'DONE'],
     ['', '- [/] call', 'DOING'],
   ])('%j and then %j in one piece is a task that keeps the words', async (typed, piece, state) => {
@@ -286,6 +291,7 @@ describe('CheckboxInputRule real-editor integration', () => {
 
   it.each([
     ['[ ] ', 'TODO'],
+    ['[] ', 'TODO'],
     ['[/] ', 'DOING'],
     ['[X] ', 'DONE'],
     ['[-] ', 'CANCELLED'],
@@ -473,7 +479,7 @@ describe('CheckboxInputRule — typed path under BulletList shadowing (#1494)', 
   })
 
   function buildEditor(
-    onCheckbox: ((state: string) => void) | null,
+    onCheckbox: ((state: string | null) => void) | null,
     content: Array<Record<string, unknown>> = [{ type: 'paragraph' }],
   ): Editor {
     return new Editor({
@@ -536,6 +542,27 @@ describe('CheckboxInputRule — typed path under BulletList shadowing (#1494)', 
     expect(onCheckbox).toHaveBeenCalledWith('TODO')
     expect(editor.getJSON()).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
   })
+
+  it.each(['[] ', '[ ] ', '- [ ] '])(
+    'the undo of %j gives the sign back and asks for the state before it, and a redo takes both again',
+    (sign) => {
+      const onCheckbox = vi.fn()
+      editor = buildEditor(onCheckbox)
+      const text = () => editor?.state.doc.textContent
+      const asked = () => onCheckbox.mock.calls.flat()
+      typeChars(editor, sign)
+      expect([text(), asked()]).toEqual(['', ['TODO']])
+
+      editor.commands.undo()
+      expect([text(), asked()]).toEqual([sign.replace('- ', ''), ['TODO', null]])
+      editor.commands.redo()
+      expect([text(), asked()]).toEqual(['', ['TODO', null, 'TODO']])
+      // A later change and its undo are neither.
+      typeChars(editor, 'call')
+      editor.commands.undo()
+      expect([text(), asked()]).toEqual(['', ['TODO', null, 'TODO']])
+    },
+  )
 
   it('typing "- [x] " char-by-char fires onCheckbox(DONE)', async () => {
     const onCheckbox = vi.fn()
