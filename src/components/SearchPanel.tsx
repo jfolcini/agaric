@@ -72,7 +72,7 @@ import { openNewPageDialog } from '@/lib/overlay-events'
 import { recordPathHistory } from '@/lib/path-history'
 import type { FilterToken } from '@/lib/search-query'
 import { addFilter, parse, removeFilterAt, serialize } from '@/lib/search-query'
-import { withoutWordAt } from '@/lib/search-query/autocomplete'
+import { withoutWordAt, wordAt } from '@/lib/search-query/autocomplete'
 import { steppedBackTo } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
@@ -679,10 +679,15 @@ export function SearchPanel(): React.ReactElement {
     setSearched(nextValue !== '')
   }
   function handleRemoveFilter(index: number) {
-    const { at } = autocomplete
-    const typed =
-      at === null ? -1 : ast.filters.findIndex(({ span }) => span[0] < at && at <= span[1])
-    patchQuery((a) => removeFilterAt(a, typed === -1 || index < typed ? index : index + 1))
+    const word = wordAt(query, autocomplete.at)
+    const shownAt = shownAst.filters[index]?.span[0] ?? 0
+    const start = word !== null && shownAt >= word[0] ? shownAt + word[1] - word[0] : shownAt
+    patchQuery((a) =>
+      removeFilterAt(
+        a,
+        a.filters.findIndex(({ span }) => span[0] === start),
+      ),
+    )
   }
   function handleClearAllFilters() {
     // Keeps the LIVE free text (not the debounced/last-committed AST) so
@@ -738,6 +743,12 @@ export function SearchPanel(): React.ReactElement {
     <div
       className="search-panel mx-auto w-full max-w-list space-y-4"
       onKeyDown={(e) => onReplaceShortcut(e, handleReplaceShortcut)}
+      // Keeps the input focused: its blur has the half-typed filter judged, whose chip moves what
+      // is pressed from under the pointer before the click.
+      onMouseDown={(e) => {
+        const pressed = (e.target as Element).closest('button, a, [role="option"]')
+        if (autocomplete.at !== null && pressed) e.preventDefault()
+      }}
     >
       {/* Input form lifted into `SearchHeader`. */}
       {/* append toggle row + history dropdown + regex error slot. */}

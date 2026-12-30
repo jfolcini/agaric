@@ -76,6 +76,16 @@ test.describe('Search results — grouping + interaction @search', () => {
     ).toBeVisible()
   })
 
+  test('a click on a result opens it while a filter is half typed', async ({ page }) => {
+    const region = await runSearch(page, 'Welcome')
+    await page.getByRole('combobox', { name: 'Search blocks' }).pressSequentially(' state:TO')
+    await expect(page.getByTestId('autocomplete-popover')).toBeVisible()
+    // The press takes the focus from the field, where the filter would be judged and its chip
+    // would move the result away before the release.
+    await region.getByRole('option').first().click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+  })
+
   test('keyboard ArrowDown roves the active option', async ({ page }) => {
     const region = await runSearch(page, 'Review')
     const listbox = region.locator('[role="listbox"]').first()

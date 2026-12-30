@@ -80,10 +80,18 @@ export function unknownKeyWords(
   { filters }: SearchQueryAST,
 ): { source: string; error: string; span: [number, number] }[] {
   return tokenize(input, true).flatMap((tok) => {
-    const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(tok.text) : null
+    // The parentheses of a group stand on its words.
+    const word = tok.text.replace(/^\(+/, '').replace(/\)+$/, '')
+    const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(word) : null
     const [start, end] = tok.span
     if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
-    return [{ source: tok.text, error: unknownKeyError(unk.key), span: tok.span }]
+    return [
+      {
+        source: word,
+        error: unknownKeyError(unk.key),
+        span: [tok.text.indexOf(word) + start, end],
+      },
+    ]
   })
 }
 
