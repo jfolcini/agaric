@@ -6,7 +6,6 @@ import { useStore } from 'zustand'
 
 import { setColumnOnBlocks } from '@/components/block-tree/use-block-properties'
 import { parse, serialize } from '@/editor/markdown-serializer'
-import { aroundTableCaret } from '@/editor/table-edit'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
@@ -250,9 +249,8 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
   const { blockId, rovingEditor } = ctx
   try {
     // The split deletes selected text, which has to stay until the link replaces it.
-    const state = rovingEditor.editor?.state
-    const caret = state?.selection.empty
-      ? (aroundTableCaret(state) ?? rovingEditor.splitAtCaret?.() ?? null)
+    const caret = rovingEditor.editor?.state.selection.empty
+      ? (rovingEditor.splitAtCaret?.(true) ?? null)
       : null
     // Date pages must own a `space` property to surface
     // in PageBrowser. The legacy `createBlock({ blockType: 'page' })`

@@ -680,7 +680,7 @@ describe('useBlockDatePicker handleDatePick — the block left before its date p
       unknown
     >
     insertBlockLink.mockReturnValue(chain)
-    const selection = { empty: !selected, $head: { depth: 1 } }
+    const selection = { empty: !selected }
     const rovingEditor = {
       editor: { chain: () => chain, state: { selection } },
       activeBlockId: 'BLOCK_1' as string | null,
