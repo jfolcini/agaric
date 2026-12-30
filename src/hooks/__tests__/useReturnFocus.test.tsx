@@ -41,7 +41,8 @@ function focusedButton(name: string): HTMLElement {
   return button
 }
 
-/** Past the timers a close has set, which run in turn; a timer of some ms can overtake them. */
+// happy-dom runs the timers without a delay together, in their order: this one after the closing
+// layer's. One with a delay can come before them on a busy machine.
 const anExit = () => new Promise((resolve) => setTimeout(resolve))
 
 describe('useReturnFocus', () => {
