@@ -26,11 +26,13 @@ export interface PageFiltersProps extends PageBrowserFilterRowProps {
   /** In the header's row of controls, or under the header. */
   place: 'header' | 'body'
   hasPages: boolean
+  loading: boolean
 }
 
 export function PageFilters({
   place,
   hasPages,
+  loading,
   ...props
 }: PageFiltersProps): React.ReactElement | null {
   const { t } = useTranslation()
@@ -38,7 +40,8 @@ export function PageFilters({
   const phoneLayout = usePhoneLayout()
   if (!(isTouch && phoneLayout)) {
     // With no pages there is nothing to filter, unless a filter is what emptied the list.
-    const shown = hasPages || props.filters.length > 0
+    // While the list reloads too: the row would leave with the button that was pressed in it.
+    const shown = hasPages || loading || props.filters.length > 0
     return place === 'body' && shown ? <PageBrowserFilterRow {...props} /> : null
   }
 

@@ -54,6 +54,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atLink': 'Em um link de página ou referência de bloco',
   'keyboard.saveBlockAndClose': 'Salvar o bloco e adicionar um novo bloco abaixo',
   'keyboard.leaveBlockAndSelect': 'Salvar o bloco, fechar o editor e selecionar o bloco',
+  'keyboard.focusToolbar':
+    'Ir para a barra sobre a seleção ou, sem seleção, para a barra de formatação',
   'keyboard.deleteBlock': 'Excluir bloco',
   'keyboard.mergeWithPrevious': 'Mesclar com o anterior',
   'keyboard.mergeWithNext': 'Mesclar com o próximo',

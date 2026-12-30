@@ -627,7 +627,7 @@ export function UnlinkedReferences({
                   aria-activedescendant={
                     focusedBlockId ? unlinkedRowDomId(focusedBlockId) : undefined
                   }
-                  className="unlinked-references-list focus-ring-visible"
+                  className="unlinked-references-list focus-ring-visible aria-[activedescendant]:focus-visible:outline-none"
                 >
                   <CollapsibleGroupList
                     groups={groups}

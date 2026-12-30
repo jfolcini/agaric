@@ -174,6 +174,7 @@ A click on a row's checkbox opens the task again.
 ## Agenda mode
 
 A flat task list across a date range, with filtering, sorting and grouping.
+The arrow keys go through it as soon as it opens.
 The filters are chips; the *View ▾* button beside them sets *Group by* (Date, Priority, State, Page, None) and *Sort by* (Date, Priority, State, Page).
 
 - **State filter**: opens on TODO and DOING.

@@ -22,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, TrashMatch } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { blockFindText } from '@/lib/in-page-find/block-text'
@@ -122,6 +123,8 @@ export function TrashRowItem({
       t,
     ],
   )
+
+  const name = shownText(content ?? '') || t('trash.emptyContent')
 
   return (
     <div
@@ -235,6 +238,7 @@ export function TrashRowItem({
               size="sm"
               className="trash-restore-btn"
               data-testid="trash-restore-btn"
+              aria-label={`${t('trash.restoreButton')} ${name}`}
               onClick={() => onRestore(block)}
               tabIndex={-1}
               aria-keyshortcuts="Shift+R"
@@ -260,6 +264,7 @@ export function TrashRowItem({
               size="sm"
               className="trash-purge-btn text-destructive hover:text-destructive"
               data-testid="trash-purge-btn"
+              aria-label={`${t('trash.purgeButton')} ${name}`}
               onClick={() => onRequestPurge(block.id)}
               tabIndex={-1}
             >

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Input } from '@/components/ui/input'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -48,9 +49,13 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   const [submitting, setSubmitting] = useState(false)
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const inputRef = useRef<HTMLInputElement>(null)
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(false)
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
+    else if (wasOpen.current) openerRef.current?.focus()
+    wasOpen.current = open
   }, [open])
 
   /** Opens on the first colour no space has, so a new space looks different from the start. */
@@ -81,6 +86,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
   if (!open) {
     return (
       <Button
+        ref={openerRef}
         type="button"
         variant="default"
         onClick={openForm}
@@ -151,6 +157,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
 
 export function SpacesTab(): React.ReactElement {
   const { t } = useTranslation()
+  const listRef = useFocusNear<HTMLDivElement>('[data-slot="space-manage-row"]')
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const refreshAvailableSpaces = useSpaceStore((s) => s.refreshAvailableSpaces)
 
@@ -223,7 +230,7 @@ export function SpacesTab(): React.ReactElement {
       <CardContent className="space-y-6">
         <p className="text-sm text-muted-foreground">{t('settings.spaces.description')}</p>
         <div>
-          <div data-slot="space-manage-list">
+          <div ref={listRef} data-slot="space-manage-list">
             {availableSpaces.map((space) => (
               <SpaceRowEditor
                 key={space.id}

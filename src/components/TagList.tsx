@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { useRegisterSearchFocus } from '@/hooks/usePrimaryFocus'
 import { useTagColors } from '@/hooks/useTagColors'
 import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
@@ -173,6 +174,9 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const query = fieldText.trim().replace(/^#/, '')
   const newName = dashedTagName(query)
   const rows = useMemo(() => shownRows(tags, query, sort), [tags, query, sort])
+  const rowsRef = useFocusNear<HTMLUListElement>('li', (li) =>
+    rows.some((row) => row.key === li.getAttribute('data-row-key')),
+  )
   const namedTag =
     tags.find((tag) => tagKey(tag.name) === tagKey(query)) ??
     tags.find((tag) => tagKey(tag.name) === tagKey(newName))
@@ -454,12 +458,17 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
               viewportRef={listRef}
               after={createRow}
             >
-              <ul className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+              <ul
+                ref={rowsRef}
+                className="relative w-full"
+                style={{ height: `${virtualizer.getTotalSize()}px` }}
+              >
                 {virtualizer.getVirtualItems().map((virtualRow) => {
                   const { tag, depth, label } = rowAt(rows, virtualRow.index)
                   const rowProps = {
                     ref: virtualizer.measureElement,
                     'data-index': virtualRow.index,
+                    'data-row-key': rowAt(rows, virtualRow.index).key,
                     // The DOM holds only the window; these give assistive tech the whole list.
                     'aria-setsize': rows.length,
                     'aria-posinset': virtualRow.index + 1,

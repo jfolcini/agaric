@@ -4,11 +4,8 @@
  * next to the sort `Select`; on a phone it is that row's ⋮ menu instead. The
  * menu is a bottom-sheet list (`MenuSheet`) on a phone, as the page ⋮ is.
  *
- * Pure presentational + its own transient popover/dialog-open state (mirrors
- * `PageHeaderMenu`'s `moveSubmenuOpen` — it's idiomatic in this codebase for
- * a menu-shaped component to own its own open state rather than lifting it).
- * All persisted state (the views list, save/delete) lives in the parent,
- * passed in as props.
+ * It holds only what is open; the views and what saves and deletes them come
+ * from the parent.
  */
 
 import { ArrowLeft, Bookmark, MoreHorizontal, Save, Trash2 } from 'lucide-react'

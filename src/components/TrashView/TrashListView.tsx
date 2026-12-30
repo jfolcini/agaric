@@ -32,6 +32,7 @@ import type { TrashRow } from '@/components/TrashView/TrashRowItem'
 import { Button } from '@/components/ui/button'
 import { listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
 import { TOMBSTONE_RETENTION_DAYS } from '@/lib/bindings'
@@ -102,6 +103,9 @@ export function TrashListView({
   ref,
 }: TrashListViewProps): React.ReactElement {
   const { t } = useTranslation()
+  const rowsRef = useFocusNear<HTMLDivElement>('[data-trash-item]', (row) =>
+    blocks.some((block) => row.id === `trash-item-${block.id}`),
+  )
 
   // Internal scroll-element ref for the virtualizer. The forwarded `ref`
   // is wired to the same viewport via `ScrollArea.viewportRef` so the
@@ -197,6 +201,7 @@ export function TrashListView({
                   PageBrowser, where the `role="row"` element IS the
                   positioned + measured node so it stays a direct grid child). */}
             <div
+              ref={rowsRef}
               className="trash-view-list-inner relative"
               style={{ height: `${virtualizer.getTotalSize()}px`, width: '100%' }}
             >

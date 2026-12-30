@@ -213,6 +213,11 @@
 .block-ref-chip {
   @apply focus-ring-visible;
 }
+/* Text cut off after a line or two would clip a ring outside the chip. */
+:is(.truncate, [class*='line-clamp-'])
+  :is(.block-link-chip, .tag-ref-chip, .block-ref-chip):focus-visible {
+  outline-offset: -3px;
+}
 
 /* #6532 — a tag chip in a list row's text (`BlockListItem`, a projected
    occurrence) takes a 44 px tall touch area; in block text it would take taps

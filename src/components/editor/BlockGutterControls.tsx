@@ -16,7 +16,7 @@
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
 import type { LucideIcon } from 'lucide-react'
 import { GripVertical } from 'lucide-react'
-import React, { useId } from 'react'
+import React from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
@@ -25,10 +25,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { capturePreDragFocus } from '@/lib/pre-drag-focus'
 import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
+import { useResolveStore } from '@/stores/resolve'
 
 /**
  * Gutter radius scale — the proportional scale is intentional and
@@ -104,8 +106,8 @@ const MOVE_BLOCK_SHORTCUTS = ['moveBlockUp', 'moveBlockDown']
 
 interface BlockGutterControlsProps {
   blockId: string
-  /** The element holding the block's text, so each handle is announced with its own. */
-  textId?: string | undefined
+  /** The block's text: its first line tells its handle from the others. */
+  content?: string | undefined
   /** dnd-kit sortable `attributes` — spread onto the drag handle button. */
   dragAttributes?: DraggableAttributes
   /** dnd-kit sortable `listeners` — spread onto the drag handle button. */
@@ -119,15 +121,16 @@ interface BlockGutterControlsProps {
 export const BlockGutterControls = React.memo(
   ({
     blockId,
-    textId,
+    content = '',
     dragAttributes,
     dragListeners,
     isSelected,
     onSelect,
   }: BlockGutterControlsProps): React.ReactElement => {
     const { t } = useTranslation()
-    const handleId = useId()
     const isTouch = useIsTouch()
+    // An ordinary line whole, so that two which start alike are told apart.
+    const handleText = useResolveStore(() => shownText(content, 100))
     // Whether a multi-selection is currently in progress anywhere. Multi-select
     // is a rarely-used feature, so the checkbox shouldn't add chrome to the
     // common hover state — it only earns a place once you're actually selecting.
@@ -201,9 +204,7 @@ export const BlockGutterControls = React.memo(
         icon={GripVertical}
         label={t('block.reorderTip')}
         shortcutIds={MOVE_BLOCK_SHORTCUTS}
-        ariaLabel={t('block.reorder')}
-        id={handleId}
-        aria-labelledby={textId && `${handleId} ${textId}`}
+        ariaLabel={`${t('block.reorder')} ${handleText}`.trim()}
         testId="drag-handle"
         // The drag handle must follow the same per-block hover contract as
         // every other gutter control — hidden at rest (`opacity-0` from

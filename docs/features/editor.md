@@ -25,7 +25,8 @@ It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group
 On touch the bar adds *Indent* and *Outdent* and keeps *New line* on the bar, since a phone's keyboard has neither Tab nor `Shift+Enter`.
 On a phone the *Date* and *More* menus open as bottom sheets.
 Closing a toolbar menu leaves you in the block with the caret where it was; `Escape` closes only the menu.
-With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text moves into the bar and `Tab` back.
+`Alt+F10` moves from the text into the bar, `←` / `→` move between its buttons, and `Escape` goes back to the text.
+With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text moves into the bar too, and `Tab` back.
 
 When you select text inside a block, a formatting bubble appears above the selection (below it only where there is no room above).
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
@@ -33,7 +34,7 @@ It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline)
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
 On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
 A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
-With *Tab indents blocks* off, Tab moves into the bubble, `←` / `→` move between its buttons, and `Enter` or `Space` presses one.
+`Alt+F10` moves into the bubble, as `Tab` does with *Tab indents blocks* off; `←` / `→` move between its buttons, `Enter` or `Space` presses one, and `Escape` goes back to the text, still selected.
 
 ## Markdown surface
 
