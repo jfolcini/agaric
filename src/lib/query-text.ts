@@ -41,7 +41,13 @@ import {
 } from '@/lib/search-query/compile-filter'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
-import { readRange, readsAsTyped, readToday, shiftDay } from '@/lib/search-query/property-value'
+import {
+  readRange,
+  readsAsTyped,
+  readToday,
+  shiftDay,
+  THIS_PAGE,
+} from '@/lib/search-query/property-value'
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 
 /** The keys only the older query text reads (`parseQueryExpression` and its resolver). */
@@ -103,8 +109,7 @@ export interface QueryTextProblem {
  * What to run, or why not: the tokens the block cannot run, none when it holds
  * nothing to run at all. `fulltext` is the text outside every filter, empty for
  * none. `textOnly` marks what the builder's form has no control for (free text,
- * `under:`, a property's range, an `edited:` date, and `today`
- * and the like, which the form would save as the days they are now).
+ * `under:`, a property's range or its `today`, an `edited:` date).
  */
 export type CompiledQueryText =
   | { ok: true; filter: FilterExpr; fulltext: string; textOnly: boolean }
@@ -144,10 +149,12 @@ function isTextOnly(token: FilterToken): boolean {
     )
   }
   if (token.kind === 'edited') return token.value.type === 'Range'
-  if (token.kind !== 'due' && token.kind !== 'scheduled') return false
-  if (token.value.kind === 'named') return token.value.name !== 'none'
   // A word such as `tomorrow`, which the form would save as the day it is now.
-  return /^[a-z]/i.test(token.raw)
+  return (
+    (token.kind === 'due' || token.kind === 'scheduled') &&
+    token.value.kind === 'op' &&
+    /^[a-z]/i.test(token.raw)
+  )
 }
 
 /**
@@ -176,12 +183,13 @@ function tagConditionIn(
  * case), or is a chip's own id; the engine matches it with the tags nested
  * under it. A name no tag holds is an `Or` of the tags nested under it
  * (`projects` with only `projects/web`). A `[[Title]]` is looked up in `pages`.
- * A relative date is resolved on `today`, so on every run.
+ * A relative date is resolved on `today`, so on every run; with no day it stays
+ * the word it is (`relative-filter.ts`).
  */
 export function compileQueryTextWithTags(
   expression: string,
   tags: ReadonlyArray<{ tag_id: string; name: string }>,
-  today: Date = new Date(),
+  today: Date | null = new Date(),
   pages: PageIds = new Map(),
 ): CompiledQueryText {
   const { ast, source } = readQueryText(expression)
@@ -190,7 +198,7 @@ export function compileQueryTextWithTags(
 
 interface Names {
   tags: ReadonlyArray<{ tag_id: string; name: string }>
-  today: Date
+  today: Date | null
   pages: PageIds
 }
 
@@ -339,6 +347,7 @@ export async function compileQueryText(
   expression: string,
   deps: QueryTextDeps,
   thisPage: string | null = null,
+  today: Date | null = new Date(),
 ): Promise<CompiledQueryText> {
   const filters = everyToken(readQueryText(expression).ast)
   const namesATag = filters.some(
@@ -356,8 +365,11 @@ export async function compileQueryText(
     const id = ids[i]
     if (id) pages.set(title, id)
   })
-  return compileQueryTextWithTags(expression, tags, new Date(), pages)
+  return compileQueryTextWithTags(expression, tags, today, pages)
 }
+
+/** A page as a filter names it: its link, or `this-page`. */
+const pageWord = (id: string): string => (id === THIS_PAGE ? id : `[[${id}]]`)
 
 const DATE_OPS = { Before: '<', OnOrBefore: '<=', On: '', OnOrAfter: '>=', After: '>' } as const
 
@@ -384,10 +396,10 @@ function leafWords(leaf: FilterPrimitive): string[] {
       return leaf.values.map((value) => prefix + value)
     }
     case 'LinksTo': {
-      return [`links-to:[[${leaf.target}]]`]
+      return [`links-to:${pageWord(leaf.target)}`]
     }
     case 'LinkedFrom': {
-      return [`linked-from:[[${leaf.source}]]`]
+      return [`linked-from:${pageWord(leaf.source)}`]
     }
     case 'Created': {
       return createdWords(leaf)
@@ -474,7 +486,7 @@ function propertyWords(leaf: Extract<FilterPrimitive, { type: 'HasProperty' }>):
   }
   const prefix = name + PROPERTY_OPS[predicate.type]
   const { type, value } = predicate.value
-  if (type === 'Ref') return [`${prefix}[[${value}]]`]
+  if (type === 'Ref') return [`${prefix}${pageWord(value)}`]
   if (type !== 'Text') return [`${prefix}${value}`]
   return [prefix + (readsAsTyped(value) ? `"${value}"` : quoteValueIfNeeded(value, prefix))]
 }
@@ -591,7 +603,7 @@ export function filterToQueryText(filter: FilterExpr, fulltext = ''): string | n
   const words = fulltext.trim()
   const text = words === '' ? exprWords(filter) : textWithWords(words, filter)
   if (text === null || isLegacyQueryText(text)) return null
-  const read = compileQueryTextWithTags(text, [])
+  const read = compileQueryTextWithTags(text, [], null, new Map([['', THIS_PAGE]]))
   return read.ok &&
     read.fulltext === words &&
     normalisedTree(read.filter) === normalisedTree(filter)

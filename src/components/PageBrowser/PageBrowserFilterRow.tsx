@@ -22,7 +22,10 @@ import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import type { FilterExpr, DatePredicate, FilterPrimitive } from '@/lib/bindings'
+import { dateWordLabel } from '@/lib/column-filter'
 import type { PageFilterWithKey } from '@/lib/filters/page-filter-with-key'
+import { formatPropertyName } from '@/lib/property-utils'
+import { isDateWord } from '@/lib/relative-filter'
 import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 
 /** Soft cap above which the Add-Filter affordance warns about query cost. */
@@ -105,7 +108,8 @@ function hasPropertySummary(
    */
   refResolver?: (id: string) => string,
 ): string {
-  const { key, predicate } = filter
+  const { predicate } = filter
+  const key = formatPropertyName(filter.key, t)
   // The two nullary operators render as their own whole sentence, not as
   // `{key} {op} {value}`. Narrowing them off first leaves `predicate.type`
   // exactly `ValueBearingOpKind`, which is what makes the PROPERTY_OP_CHIP
@@ -140,6 +144,10 @@ function hasPropertySummary(
  * cognitive-complexity cap.
  */
 function datePredicateSummary(prefix: string, predicate: DatePredicate, t: TFunction): string {
+  if (predicate.type === 'On' && isDateWord(predicate.date)) {
+    const word = t(dateWordLabel(predicate.date))
+    return t('pageBrowser.filter.summaryDateWord', { prefix, word })
+  }
   switch (predicate.type) {
     case 'IsNull': {
       return t('pageBrowser.filter.summaryDateIsNull', { prefix })
@@ -183,6 +191,20 @@ function stateSummary(filter: Extract<FilterPrimitive, { type: 'State' }>, t: TF
   return filter.exclude
     ? t('pageBrowser.filter.summaryStateExclude', { values: parts })
     : t('pageBrowser.filter.summaryState', { values: parts })
+}
+
+/** "priority 1, none" / "priority not: 1". */
+function prioritySummary(
+  filter: Extract<FilterPrimitive, { type: 'Priority' }>,
+  t: TFunction,
+): string {
+  const values = [
+    ...filter.values,
+    ...(filter.is_null ? [t('pageBrowser.filter.summaryPriorityNone')] : []),
+  ].join(', ')
+  return filter.exclude
+    ? t('pageBrowser.filter.summaryPriorityExclude', { values })
+    : t('pageBrowser.filter.summaryPriority', { priority: values })
 }
 
 /** #1280 D2 — "type: content, page" / negated "type not: …". */
@@ -308,7 +330,10 @@ function relatedSummary(
       return t('pageBrowser.filter.summaryBelow', { matcher })
     }
     case 'Property': {
-      return t('pageBrowser.filter.summaryPropertyMatching', { key: filter.by.key, matcher })
+      return t('pageBrowser.filter.summaryPropertyMatching', {
+        key: formatPropertyName(filter.by.key, t),
+        matcher,
+      })
     }
   }
 }
@@ -347,7 +372,7 @@ export function pageFilterSummary(
       return t('pageBrowser.filter.summarySpace')
     }
     case 'Priority': {
-      return t('pageBrowser.filter.summaryPriority', { priority: filter.values.join(', ') })
+      return prioritySummary(filter, t)
     }
     case 'State': {
       return stateSummary(filter, t)

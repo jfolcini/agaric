@@ -208,7 +208,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
 
     await addFilter(page, 'Property', async (popover) => {
       await popover.getByRole('combobox', { name: 'Property key', exact: true }).click()
-      await page.getByRole('option', { name: 'context', exact: true }).click()
+      await page.getByRole('option', { name: 'Context', exact: true }).click()
       await popover.getByRole('textbox', { name: 'Value (optional)', exact: true }).fill('@office')
     })
     await expectListed(page, ['Ship v2.0 release', 'Fix login bug'])
@@ -216,7 +216,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
     // Its chip edits the value, and each edit asks for the list once: the picker used to ask on
     // every render, for as long as the popover stayed open.
     await installIpcRecorder(page)
-    await page.getByRole('button', { name: 'Edit context = @office filter', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit Context = @office filter', exact: true }).click()
     const popover = activePopover(page)
     const value = popover.getByRole('textbox', { name: 'Value (optional)', exact: true })
     await expect(value).toHaveValue('@office')
@@ -227,7 +227,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
     expect(await getInvokeCalls(page, 'filtered_blocks_query')).toHaveLength(2)
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Remove context = @office filter', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove Context = @office filter', exact: true }).click()
     await page.getByRole('button', { name: 'Remove Due date filter', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Edit State: TODO, DOING filter' })).toBeVisible()
     await expectListed(page, DEFAULT_LIST)

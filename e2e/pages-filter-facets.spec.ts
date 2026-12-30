@@ -81,7 +81,7 @@ test('Has property "is" compares a number property as a number @pages', async ({
   await openPagesView(page)
 
   const pop = await pickFilterRow(page, 'Has property', page.getByTestId('page-browser-filter-row'))
-  await chooseSelectOption(page, 'Property key', 'estimate')
+  await chooseSelectOption(page, 'Property key', 'Estimate')
   const value = pop.getByLabel('Value', { exact: true })
   await expect(value).toHaveAttribute('type', 'number')
   await value.fill('3')
@@ -89,7 +89,7 @@ test('Has property "is" compares a number property as a number @pages', async ({
 
   await navigateToView(page, 'Journal')
   await openPagesView(page)
-  await expect(page.getByRole('group', { name: 'Filter: estimate = 3' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Filter: Estimate = 3' })).toBeVisible()
   await expect(
     page.getByRole('grid').locator('[data-page-item] .page-browser-item-title'),
   ).toHaveText(['Getting Started'])

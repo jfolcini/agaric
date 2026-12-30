@@ -40,6 +40,10 @@ export const DATE_WORDS = [
   'older',
 ] as const
 
+/** `this-week` is `…date.thisWeek`: an i18n key has no hyphen. */
+export const dateWordLabel = (word: string): string =>
+  `queryResult.filter.date.${word.replace(/-./g, (hyphen) => hyphen.charAt(1).toUpperCase())}`
+
 export interface ColumnFilter {
   /** The property key the column stands for, a task field's own name included. */
   column: string
@@ -103,6 +107,18 @@ export function addColumnFilter(
 ): ColumnFilter[] {
   const word = filterWord([added])
   return [...filters.filter((one) => filterWord([one]) !== word), added]
+}
+
+/** `filters` with `next` in the place of the one at `index`, once when it is one of the others. */
+export function changeColumnFilter(
+  filters: readonly ColumnFilter[],
+  index: number,
+  next: ColumnFilter,
+): ColumnFilter[] {
+  const word = filterWord([next])
+  return filters.flatMap((one, i) =>
+    i === index ? [next] : filterWord([one]) === word ? [] : [one],
+  )
 }
 
 // ── The word of a text query ────────────────────────────────────────────

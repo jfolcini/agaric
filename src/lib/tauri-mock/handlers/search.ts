@@ -13,6 +13,7 @@ import {
   buildPageMetaRow,
   assertQueryFilterLeaves,
   datetimeDay,
+  isQueryBlock,
   fbqTagFilterMatches,
   listCandidates,
   propertyEqMatches,
@@ -170,7 +171,7 @@ export const searchHandlers = {
         !isSavedViewPage(b) &&
         (withTemplates || !isTemplateBlock(b)) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), filter) &&
-        (fulltext === '' || holdsText(b, fulltext)),
+        (fulltext === '' || (holdsText(b, fulltext) && !isQueryBlock(b['content']))),
     )
     const page = idPage(matched, cursor, limit)
     return {

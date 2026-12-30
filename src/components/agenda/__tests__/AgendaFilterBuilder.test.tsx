@@ -585,7 +585,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'property', values: ['project:alpha'] }]
     renderBuilder({ filters })
 
-    expect(screen.getByText('project = alpha')).toBeInTheDocument()
+    expect(screen.getByText('Project = alpha')).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -595,7 +595,7 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'property', values: ['project'] }]
     renderBuilder({ filters })
 
-    expect(screen.getByText('project')).toBeInTheDocument()
+    expect(screen.getByText('Project')).toBeInTheDocument()
   })
 
   // -----------------------------------------------------------------------
@@ -605,8 +605,8 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'property', values: ['project:alpha'] }]
     renderBuilder({ filters })
 
-    const editButton = screen.getByText('project = alpha').closest('button')
-    expect(editButton).toHaveTextContent('project = alpha')
+    const editButton = screen.getByText('Project = alpha').closest('button')
+    expect(editButton).toHaveTextContent('Project = alpha')
   })
 
   // -----------------------------------------------------------------------
@@ -616,8 +616,8 @@ describe('AgendaFilterBuilder', () => {
     const filters: AgendaFilter[] = [{ dimension: 'property', values: ['project:alpha'] }]
     renderBuilder({ filters })
 
-    const editButton = screen.getByText('project = alpha').closest('button')
-    expect(editButton).toHaveAttribute('aria-label', expect.stringContaining('project = alpha'))
+    const editButton = screen.getByText('Project = alpha').closest('button')
+    expect(editButton).toHaveAttribute('aria-label', expect.stringContaining('Project = alpha'))
   })
 
   // -----------------------------------------------------------------------
@@ -663,8 +663,8 @@ describe('AgendaFilterBuilder', () => {
 
       const list = screen.getByLabelText(t('agendaFilter.appliedFilters'))
       expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-      expect(within(list).getByText('effort = high')).toBeInTheDocument()
-      expect(within(list).getByText('context = home')).toBeInTheDocument()
+      expect(within(list).getByText('Effort = high')).toBeInTheDocument()
+      expect(within(list).getByText('Context = home')).toBeInTheDocument()
 
       // With `key={filter.dimension}` React logged "Encountered two
       // children with the same key" — the regression this pins against.
@@ -681,7 +681,7 @@ describe('AgendaFilterBuilder', () => {
       renderBuilder({ filters: twoPropertyFilters, onFiltersChange })
 
       await user.click(
-        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'effort = high' })),
+        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'Effort = high' })),
       )
 
       expect(onFiltersChange).toHaveBeenCalledWith([
@@ -695,7 +695,7 @@ describe('AgendaFilterBuilder', () => {
       renderBuilder({ filters: twoPropertyFilters, onFiltersChange })
 
       await user.click(
-        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'context = home' })),
+        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'Context = home' })),
       )
 
       expect(onFiltersChange).toHaveBeenCalledWith([
@@ -761,7 +761,7 @@ describe('AgendaFilterBuilder', () => {
       ]
       renderBuilder({ filters })
 
-      const valuedBtn = screen.getByText('project = alpha').closest('button') as HTMLButtonElement
+      const valuedBtn = screen.getByText('Project = alpha').closest('button') as HTMLButtonElement
       expect(valuedBtn).toHaveAttribute('aria-disabled', 'true')
       expect(valuedBtn.getAttribute('aria-label')).toContain(subsumedTitle)
 
@@ -780,7 +780,7 @@ describe('AgendaFilterBuilder', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: t('agendaFilter.subsumedInfoLabel', { label: 'project = alpha' }),
+          name: t('agendaFilter.subsumedInfoLabel', { label: 'Project = alpha' }),
         }),
       )
 
@@ -795,12 +795,12 @@ describe('AgendaFilterBuilder', () => {
       ]
       renderBuilder({ filters })
 
-      const valuedBtn = screen.getByText('effort = high').closest('button') as HTMLButtonElement
+      const valuedBtn = screen.getByText('Effort = high').closest('button') as HTMLButtonElement
       expect(valuedBtn).not.toHaveAttribute('aria-disabled')
       expect(valuedBtn.getAttribute('aria-label')).not.toContain(subsumedTitle)
       expect(
         screen.queryByRole('button', {
-          name: t('agendaFilter.subsumedInfoLabel', { label: 'effort = high' }),
+          name: t('agendaFilter.subsumedInfoLabel', { label: 'Effort = high' }),
         }),
       ).not.toBeInTheDocument()
 
@@ -818,7 +818,7 @@ describe('AgendaFilterBuilder', () => {
       renderBuilder({ filters, onFiltersChange })
 
       await user.click(
-        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'project = alpha' })),
+        screen.getByLabelText(t('agendaFilter.removeFilterLabel', { label: 'Project = alpha' })),
       )
 
       expect(onFiltersChange).toHaveBeenCalledWith([

@@ -8,7 +8,7 @@
  * from the parent.
  */
 
-import { ArrowLeft, Bookmark, MoreHorizontal, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Bookmark, MoreHorizontal, Plus, Save, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +34,8 @@ export interface SavedViewsDropdownProps<V extends NamedView> {
   /** The saved view the list or query on screen matches, or `null` if none does. */
   activeView: V | null
   onApply: (view: V) => void
+  /** With it the menu begins with a row that starts a query from nothing. */
+  onNew?: (() => void) | undefined
   onDelete: (view: V) => void
   /**
    * Rows for what else a view can do. With them a view has a ⋯ in place of its
@@ -60,6 +62,7 @@ export function SavedViewsDropdown<V extends NamedView>({
   views,
   activeView,
   onApply,
+  onNew,
   onDelete,
   renderViewActions,
   onSaveCurrentView,
@@ -98,7 +101,7 @@ export function SavedViewsDropdown<V extends NamedView>({
         fill={activeView ? 'currentColor' : 'none'}
         aria-hidden="true"
       />
-      <span className="truncate max-w-[8rem]">
+      <span className="truncate max-w-48">
         {activeView ? activeView.name : t('pageBrowser.savedViews.trigger')}
       </span>
     </Button>
@@ -137,6 +140,20 @@ export function SavedViewsDropdown<V extends NamedView>({
   )
   const rows = actionsMenu || (
     <>
+      {onNew && (
+        <>
+          <PopoverMenuItem
+            onClick={() => {
+              setOpen(false)
+              onNew()
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t('advancedQuery.savedViews.new')}
+          </PopoverMenuItem>
+          <Separator className="my-1" />
+        </>
+      )}
       {changedView && (
         <>
           <PopoverMenuItem

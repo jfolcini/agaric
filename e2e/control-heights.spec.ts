@@ -156,9 +156,12 @@ for (const profile of PROFILES) {
       const addSort = page.getByRole('button', { name: 'Add sort', exact: true })
       const select = page.getByRole('combobox', { name: 'Group by' })
       const view = page.getByRole('radiogroup', { name: 'View' })
-      const not = page.getByRole('button', { name: 'NOT', exact: true })
-      const match = page.getByRole('radiogroup', { name: 'Match' })
+      const not = page.getByRole('button', { name: 'NOT', exact: true }).first()
+      const match = page.getByRole('radiogroup', { name: 'Match' }).first()
       await expect(input).toBeVisible()
+      // How conditions join is asked once there are two.
+      await page.getByRole('button', { name: 'Add group', exact: true }).last().click()
+      await page.getByRole('button', { name: 'Add group', exact: true }).last().click()
 
       if (profile.name === 'phone') {
         for (const [name, el] of [

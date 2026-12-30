@@ -12,17 +12,22 @@
  * controlled `open` / `onOpenChange` API.
  */
 
+import type { TFunction } from 'i18next'
 import type React from 'react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PropertyValueField } from '@/components/filters/forms/PropertyForm'
 import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
-import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
+import { OffersThisPage, PageRefInput } from '@/components/PageBrowser/add-filter/editors'
+import {
+  propertyValueKindForType,
+  type ValueBearingOpKind,
+} from '@/components/PageBrowser/add-filter/vocab'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label, labelVariants } from '@/components/ui/label'
 import {
   Select,
@@ -35,9 +40,10 @@ import { SheetBody } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import type { FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, PropertyDefinition } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import {
   encodeInlineQueryPayload,
@@ -45,6 +51,7 @@ import {
   isInlineQueryV2,
 } from '@/lib/inline-query-spec'
 import { logger } from '@/lib/logger'
+import { formatPropertyName } from '@/lib/property-utils'
 import {
   readQueryColumns,
   readQueryFilters,
@@ -55,6 +62,8 @@ import {
 } from '@/lib/query-result-columns'
 import { compileQueryText, filterToQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { parseQueryExpression } from '@/lib/query-utils'
+import { leafOf } from '@/lib/search-query/compile-filter'
+import { THIS_PAGE } from '@/lib/search-query/property-value'
 import { requireActiveScope } from '@/lib/space-scope'
 import {
   addGroupToTree,
@@ -67,6 +76,7 @@ import {
   makeEmptyRoot,
   removeNodeFromTree,
   setGroupOpInTree,
+  setLeafInTree,
   toggleNegateInTree,
 } from '@/stores/advancedQuery'
 import { useResolveStore } from '@/stores/resolve'
@@ -127,6 +137,60 @@ const OPERATOR_OPTIONS: Array<{ value: string; symbol: string; descKey: string }
   { value: 'gte', symbol: '\u2265', descKey: 'query.operator.gteDesc' },
 ]
 
+const PREDICATES: Readonly<Record<string, ValueBearingOpKind>> = {
+  eq: 'Eq',
+  neq: 'Ne',
+  lt: 'Lt',
+  lte: 'Lte',
+  gt: 'Gt',
+  gte: 'Gte',
+}
+
+/**
+ * The simple form's property query. The older text compares a user's own
+ * property as text and ends a value at its first space, so a number, a date, a
+ * page and a value of several words are written in the search syntax instead.
+ */
+function propertyExpression(
+  key: string,
+  operator: string,
+  value: string,
+  def: PropertyDefinition | undefined,
+  table: boolean,
+): string {
+  const kind = propertyValueKindForType(def?.value_type)
+  if (value === '' || COLUMN_KEYS.includes(key) || (kind === 'Text' && !/\s/.test(value))) {
+    const compared = value === '' || operator === 'eq' ? '' : ` operator:${operator}`
+    return `type:property key:${key}${value === '' ? '' : ` value:${value}`}${compared}`
+  }
+  const type = PREDICATES[operator] ?? 'Eq'
+  const has: FilterExpr = leafOf({
+    type: 'HasProperty',
+    key,
+    predicate: {
+      type,
+      value: kind === 'Num' ? { type: kind, value: Number(value) } : { type: kind, value },
+    },
+  })
+  // As in the older text, a block without the property is not one with another value.
+  const holds: FilterExpr[] =
+    type === 'Ne' ? [leafOf({ type: 'HasProperty', key, predicate: { type: 'Exists' } })] : []
+  const filter: FilterExpr = { type: 'And', children: [...holds, has] }
+  return filterToQueryText(filter) ?? encodeInlineQueryPayload({ filter, table })
+}
+
+/** A property's value as the preview says it. */
+function valueText(value: string, def: PropertyDefinition | undefined, t: TFunction): string {
+  if (value === '') return ''
+  if (def?.value_type === 'boolean') {
+    return t(value === 'true' ? 'property.booleanTrue' : 'property.booleanFalse')
+  }
+  if (def?.value_type !== 'ref') return value
+  return value === THIS_PAGE
+    ? t('filters.thisPage')
+    : displayPageTitle(useResolveStore.getState().resolveTitle(value))
+}
+
 /** Opens the form on its first field, not on its tabs. A phone's keyboard would cover it. */
 function focusFirstField(event: Event): void {
   const dialog = event.currentTarget as HTMLElement
@@ -163,11 +227,16 @@ export function QueryBuilderModal({
   const [propertyOperator, setPropertyOperator] = useState('eq')
   const [backlinkTarget, setBacklinkTarget] = useState('')
   const backlinkTitle = useResolveStore((s) =>
-    backlinkTarget ? displayPageTitle(s.resolveTitle(backlinkTarget)) : '',
+    backlinkTarget === THIS_PAGE
+      ? t('filters.thisPage')
+      : backlinkTarget
+        ? displayPageTitle(s.resolveTitle(backlinkTarget))
+        : '',
   )
+  const propertyDef = useSpacePropertyDefs()?.get(propertyKey)
   const [showAsTable, setShowAsTable] = useState(false)
-  // A search-syntax text the builder has no leaf for (a relative date, free
-  // text): saving the form would overwrite it, so it stays editable as text.
+  // A search-syntax text the builder has no leaf for (free text, a day's
+  // word on a property): saving the form would overwrite it, so it stays editable as text.
   const [textOnly, setTextOnly] = useState(false)
 
   // ---- Advanced (nested-builder) state ----
@@ -182,6 +251,8 @@ export function QueryBuilderModal({
   }
   const handleAddLeaf = (path: BuilderPath, primitive: FilterPrimitive): void =>
     setBuilderRoot((root) => addLeafToTree(root, path, primitive, nextId()))
+  const handleSetLeaf = (path: BuilderPath, primitive: FilterPrimitive): void =>
+    setBuilderRoot((root) => setLeafInTree(root, path, primitive))
   const handleAddGroup = (path: BuilderPath): void =>
     setBuilderRoot((root) => addGroupToTree(root, path, nextId()))
   const handleRemoveNode = (path: BuilderPath): void =>
@@ -210,16 +281,22 @@ export function QueryBuilderModal({
     const parsed = parseQueryExpression(initialExpression)
     if (!isLegacyQueryText(initialExpression)) {
       let cancelled = false
-      compileQueryText(initialExpression, {
-        listTags: async () =>
-          spaceId === null
-            ? []
-            : unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
-        findPage: async (title) =>
-          spaceId === null
-            ? null
-            : unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
-      })
+      compileQueryText(
+        initialExpression,
+        {
+          listTags: async () =>
+            spaceId === null
+              ? []
+              : unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
+          findPage: async (title) =>
+            spaceId === null
+              ? null
+              : unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
+        },
+        // `this-page` and `this-week` stay the words they are.
+        THIS_PAGE,
+        null,
+      )
         .then((compiled) => {
           if (cancelled) return
           if (compiled.ok && !compiled.textOnly) {
@@ -275,18 +352,18 @@ export function QueryBuilderModal({
       expr = tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr}`
     } else if (queryType === 'property') {
       if (!propertyKey.trim()) return ''
-      expr = `type:property key:${propertyKey.trim()}`
-      if (propertyValue.trim()) {
-        expr += ` value:${propertyValue.trim()}`
-        if (propertyOperator !== 'eq') {
-          expr += ` operator:${propertyOperator}`
-        }
-      }
+      expr = propertyExpression(
+        propertyKey.trim(),
+        propertyOperator,
+        propertyValue.trim(),
+        propertyDef,
+        showAsTable,
+      )
     } else if (queryType === 'backlinks') {
       if (!backlinkTarget) return ''
       expr = `type:backlinks target:${backlinkTarget}`
     }
-    if (showAsTable) expr += ' table:true'
+    if (showAsTable && !isInlineQueryV2(expr)) expr += ' table:true'
     return expr
   }, [
     mode,
@@ -298,6 +375,7 @@ export function QueryBuilderModal({
     propertyKey,
     propertyValue,
     propertyOperator,
+    propertyDef,
     backlinkTarget,
     showAsTable,
   ])
@@ -314,10 +392,7 @@ export function QueryBuilderModal({
   }, [filterExpression, showAsTable, initialExpression])
 
   // ---- Plain-English readable summary ----
-  // Surfaces a humanised paraphrase of the generated `expression` above the
-  // raw `<code>` block so users unfamiliar with the `type:... key:...` syntax
-  // can verify intent. Mirrors `expression`'s empty-form gate so the line
-  // disappears whenever the raw preview would.
+  // Mirrors `expression`'s empty-form gate, so the preview goes with it.
   const humanReadable = useMemo(() => {
     if (mode !== 'simple') return ''
     if (queryType === 'tag') {
@@ -325,9 +400,9 @@ export function QueryBuilderModal({
       return t('queryBuilder.readable.tag', { expr: tagExpr })
     }
     if (queryType === 'property') {
-      const k = propertyKey.trim()
-      if (!k) return ''
-      const v = propertyValue.trim()
+      if (!propertyKey) return ''
+      const k = formatPropertyName(propertyKey, t)
+      const v = valueText(propertyValue.trim(), propertyDef, t)
       if (!v) return t('queryBuilder.readable.propertyKeyOnly', { key: k })
       const opLabel = t(`queryBuilder.readable.op.${propertyOperator}`)
       return t('queryBuilder.readable.propertyKeyValue', { key: k, op: opLabel, value: v })
@@ -344,6 +419,7 @@ export function QueryBuilderModal({
     propertyKey,
     propertyValue,
     propertyOperator,
+    propertyDef,
     backlinkTarget,
     backlinkTitle,
     t,
@@ -373,176 +449,185 @@ export function QueryBuilderModal({
         </Header>
 
         <Body>
-          {textOnly ? (
-            <p className="text-sm text-muted-foreground">{t('queryBuilder.textOnly')}</p>
-          ) : (
-            <>
-              {/* ---- Mode toggle (Simple text form vs. nested And/Or/Not builder) ---- */}
-              <Tabs
-                value={mode}
-                onValueChange={(next) => setMode(next === 'advanced' ? 'advanced' : 'simple')}
-              >
-                <TabsList aria-label={t('queryBuilder.mode.label')}>
-                  {(['simple', 'advanced'] as const).map((m) => (
-                    <TabsTrigger key={m} value={m}>
-                      {t(`queryBuilder.mode.${m}`)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                <TabsContent value="simple" className="mt-4 space-y-4">
-                  {/* ---- Query Type Selector ---- */}
-                  <ToggleGroup
-                    type="single"
-                    aria-label={t('queryBuilder.typeLabel')}
-                    value={queryType}
-                    onValueChange={(next) => {
-                      // Pressing the checked segment again reports '', which matches none.
-                      const type = QUERY_TYPES.find((q) => q === next)
-                      if (type) setQueryType(type)
-                    }}
-                  >
-                    {QUERY_TYPES.map((type) => (
-                      <ToggleGroupItem key={type} value={type}>
-                        {t(`queryBuilder.type.${type}`)}
-                      </ToggleGroupItem>
+          <OffersThisPage value>
+            {textOnly ? (
+              <p className="text-sm text-muted-foreground">{t('queryBuilder.textOnly')}</p>
+            ) : (
+              <>
+                {/* ---- Mode toggle (Simple text form vs. nested And/Or/Not builder) ---- */}
+                <Tabs
+                  value={mode}
+                  onValueChange={(next) => setMode(next === 'advanced' ? 'advanced' : 'simple')}
+                >
+                  <TabsList aria-label={t('queryBuilder.mode.label')}>
+                    {(['simple', 'advanced'] as const).map((m) => (
+                      <TabsTrigger key={m} value={m}>
+                        {t(`queryBuilder.mode.${m}`)}
+                      </TabsTrigger>
                     ))}
-                  </ToggleGroup>
+                  </TabsList>
+                  <TabsContent value="simple" className="mt-4 space-y-4">
+                    {/* ---- Query Type Selector ---- */}
+                    <ToggleGroup
+                      type="single"
+                      aria-label={t('queryBuilder.typeLabel')}
+                      value={queryType}
+                      onValueChange={(next) => {
+                        // Pressing the checked segment again reports '', which matches none.
+                        const type = QUERY_TYPES.find((q) => q === next)
+                        if (type) setQueryType(type)
+                      }}
+                    >
+                      {QUERY_TYPES.map((type) => (
+                        <ToggleGroupItem key={type} value={type}>
+                          {t(`queryBuilder.type.${type}`)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
 
-                  {/* ---- Tag Query Form ---- */}
-                  {queryType === 'tag' && (
-                    <fieldset className="space-y-2">
-                      <legend className={labelVariants()}>{t('queryBuilder.type.tag')}</legend>
-                      <div className="rounded-md border">
-                        <TagSearchList
-                          autoFocus={false}
-                          isSelected={(tag) => tag.name === tagExpr}
-                          onSelect={(tag) => {
-                            setTagExpr(tag.name)
-                            setTagId(tag.tag_id)
+                    {/* ---- Tag Query Form ---- */}
+                    {queryType === 'tag' && (
+                      <fieldset className="space-y-2">
+                        <legend className={labelVariants()}>{t('queryBuilder.type.tag')}</legend>
+                        <div className="rounded-md border">
+                          <TagSearchList
+                            autoFocus={false}
+                            isSelected={(tag) => tag.name === tagExpr}
+                            onSelect={(tag) => {
+                              setTagExpr(tag.name)
+                              setTagId(tag.tag_id)
+                            }}
+                          />
+                        </div>
+                      </fieldset>
+                    )}
+
+                    {/* ---- Property Query Form ---- */}
+                    {queryType === 'property' && (
+                      <div className="space-y-2">
+                        <Label htmlFor="qb-prop-key">{t('queryBuilder.propertyKey')}</Label>
+                        <PropertyKeySelect
+                          id="qb-prop-key"
+                          size="default"
+                          extraKeys={COLUMN_KEYS}
+                          value={propertyKey}
+                          onChange={(key) => {
+                            setPropertyKey(key)
+                            // A value of one property is none of another's.
+                            if (key !== propertyKey) setPropertyValue('')
                           }}
                         />
+
+                        <Label htmlFor="qb-prop-operator">
+                          {t('queryBuilder.propertyOperator')}
+                        </Label>
+                        <Select value={propertyOperator} onValueChange={setPropertyOperator}>
+                          <SelectTrigger
+                            id="qb-prop-operator"
+                            aria-label={t('queryBuilder.propertyOperator')}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {OPERATOR_OPTIONS.map((op) => (
+                              <SelectItem
+                                key={op.value}
+                                value={op.value}
+                                endContent={
+                                  <span className="ml-2 text-muted-foreground">
+                                    {t(op.descKey)}
+                                  </span>
+                                }
+                              >
+                                {op.symbol}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Label htmlFor="qb-prop-value">{t('queryBuilder.propertyValue')}</Label>
+                        <PropertyValueField
+                          id="qb-prop-value"
+                          def={propertyDef}
+                          value={propertyValue}
+                          onChange={setPropertyValue}
+                        />
                       </div>
-                    </fieldset>
-                  )}
+                    )}
 
-                  {/* ---- Property Query Form ---- */}
-                  {queryType === 'property' && (
-                    <div className="space-y-2">
-                      <Label htmlFor="qb-prop-key">{t('queryBuilder.propertyKey')}</Label>
-                      <PropertyKeySelect
-                        id="qb-prop-key"
-                        size="default"
-                        extraKeys={COLUMN_KEYS}
-                        value={propertyKey}
-                        onChange={setPropertyKey}
+                    {/* ---- Backlinks Query Form ---- */}
+                    {queryType === 'backlinks' && (
+                      <fieldset className="space-y-2">
+                        <legend className={labelVariants()}>
+                          {t('queryBuilder.backlinkTarget')}
+                        </legend>
+                        <PageRefInput value={backlinkTarget} onChange={setBacklinkTarget} />
+                      </fieldset>
+                    )}
+                  </TabsContent>
+
+                  {/* ---- Advanced (nested And/Or/Not) builder ---- */}
+                  <TabsContent value="advanced" className="mt-4 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {t('queryBuilder.advanced.hint')}
+                    </p>
+                    <Suspense fallback={<div className="text-xs text-muted-foreground">…</div>}>
+                      <FilterGroup
+                        node={builderRoot}
+                        path={[]}
+                        depth={0}
+                        onAddLeaf={handleAddLeaf}
+                        onSetLeaf={handleSetLeaf}
+                        onAddGroup={handleAddGroup}
+                        onRemoveNode={handleRemoveNode}
+                        onSetGroupOp={handleSetGroupOp}
+                        onToggleNegate={handleToggleNegate}
                       />
+                    </Suspense>
+                    <p
+                      className="text-xs text-muted-foreground"
+                      data-testid="advanced-filter-count"
+                    >
+                      {advancedLeafCount === 0
+                        ? t('queryBuilder.advanced.empty')
+                        : t('queryBuilder.advanced.filterCount', { count: advancedLeafCount })}
+                    </p>
+                  </TabsContent>
+                </Tabs>
 
-                      <Label htmlFor="qb-prop-operator">{t('queryBuilder.propertyOperator')}</Label>
-                      <Select value={propertyOperator} onValueChange={setPropertyOperator}>
-                        <SelectTrigger
-                          id="qb-prop-operator"
-                          aria-label={t('queryBuilder.propertyOperator')}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {OPERATOR_OPTIONS.map((op) => (
-                            <SelectItem
-                              key={op.value}
-                              value={op.value}
-                              endContent={
-                                <span className="ml-2 text-muted-foreground">{t(op.descKey)}</span>
-                              }
-                            >
-                              {op.symbol}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                {/* ---- Display Options ---- */}
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="qb-show-table"
+                    aria-label={t('queryBuilder.showAsTable')}
+                    checked={showAsTable}
+                    onCheckedChange={(next) => setShowAsTable(next === true)}
+                  />
+                  <Label htmlFor="qb-show-table" muted={false}>
+                    {t('queryBuilder.showAsTable')}
+                  </Label>
+                </div>
+              </>
+            )}
 
-                      <Label htmlFor="qb-prop-value">{t('queryBuilder.propertyValue')}</Label>
-                      <Input
-                        id="qb-prop-value"
-                        value={propertyValue}
-                        onChange={(e) => setPropertyValue(e.target.value)}
-                        placeholder={t('queryBuilder.propertyValuePlaceholder')}
-                      />
-                    </div>
-                  )}
+            {mode === 'advanced' && isInlineQueryV2(expression) && (
+              <p className="text-xs text-muted-foreground">{t('queryBuilder.advanced.notText')}</p>
+            )}
 
-                  {/* ---- Backlinks Query Form ---- */}
-                  {queryType === 'backlinks' && (
-                    <fieldset className="space-y-2">
-                      <legend className={labelVariants()}>
-                        {t('queryBuilder.backlinkTarget')}
-                      </legend>
-                      <PageRefInput value={backlinkTarget} onChange={setBacklinkTarget} />
-                    </fieldset>
-                  )}
-                </TabsContent>
-
-                {/* ---- Advanced (nested And/Or/Not) builder ---- */}
-                <TabsContent value="advanced" className="mt-4 space-y-2">
-                  <p className="text-xs text-muted-foreground">{t('queryBuilder.advanced.hint')}</p>
-                  <Suspense fallback={<div className="text-xs text-muted-foreground">…</div>}>
-                    <FilterGroup
-                      node={builderRoot}
-                      path={[]}
-                      depth={0}
-                      onAddLeaf={handleAddLeaf}
-                      onAddGroup={handleAddGroup}
-                      onRemoveNode={handleRemoveNode}
-                      onSetGroupOp={handleSetGroupOp}
-                      onToggleNegate={handleToggleNegate}
-                    />
-                  </Suspense>
-                  <p className="text-xs text-muted-foreground" data-testid="advanced-filter-count">
-                    {advancedLeafCount === 0
-                      ? t('queryBuilder.advanced.empty')
-                      : t('queryBuilder.advanced.filterCount', { count: advancedLeafCount })}
-                  </p>
-                </TabsContent>
-              </Tabs>
-
-              {/* ---- Display Options ---- */}
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="qb-show-table"
-                  aria-label={t('queryBuilder.showAsTable')}
-                  checked={showAsTable}
-                  onCheckedChange={(next) => setShowAsTable(next === true)}
-                />
-                <Label htmlFor="qb-show-table" muted={false}>
-                  {t('queryBuilder.showAsTable')}
-                </Label>
-              </div>
-            </>
-          )}
-
-          {isInlineQueryV2(expression) && (
-            <p className="text-xs text-muted-foreground">{t('queryBuilder.advanced.notText')}</p>
-          )}
-
-          {/* ---- Expression Preview (text only: a `v2:` payload is opaque base64) ---- */}
-          {!textOnly && expression && !isInlineQueryV2(expression) && (
-            <div className="space-y-1">
-              <Label>{t('queryBuilder.preview')}</Label>
-              {humanReadable && (
+            {!textOnly && humanReadable && (
+              <div className="space-y-1">
+                <Label>{t('queryBuilder.preview')}</Label>
                 <p className="text-xs text-muted-foreground" data-testid="readable-preview">
                   {humanReadable}
                 </p>
-              )}
-              <code
-                className="block rounded-sm bg-muted px-3 py-2 text-xs break-all"
-                data-testid="expression-preview"
-              >
-                {expression}
-              </code>
-              {showAsTable && (
-                <p className="text-xs text-muted-foreground">{t('queryBuilder.readable.table')}</p>
-              )}
-            </div>
-          )}
+                {showAsTable && (
+                  <p className="text-xs text-muted-foreground">
+                    {t('queryBuilder.readable.table')}
+                  </p>
+                )}
+              </div>
+            )}
+          </OffersThisPage>
         </Body>
 
         {/* ---- Footer ---- */}
