@@ -8,6 +8,7 @@ import {
   keepFocusFromBehind,
   keepOpenOnToast,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
@@ -48,27 +49,31 @@ const DialogContent = ({
   children,
   onInteractOutside,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      data-slot="dialog-content"
-      className={cn(DIALOG_CONTENT_BASE, className)}
-      onBlur={keepFocusFromBehind}
-      onInteractOutside={(event) => {
-        keepOpenOnToast(event)
-        onInteractOutside?.(event)
-      }}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close data-slot="dialog-close" className={closeButtonClassName}>
-        <CloseButtonIcon />
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-)
+}: React.ComponentProps<typeof DialogPrimitive.Content>) => {
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
+  return (
+    <DialogPortal>
+      <DialogOverlay onMouseDown={onMouseDown} />
+      <DialogPrimitive.Content
+        ref={ref}
+        data-slot="dialog-content"
+        className={cn(DIALOG_CONTENT_BASE, className)}
+        onBlur={keepFocusFromBehind}
+        onInteractOutside={(event) => {
+          keepOpenOnToast(event)
+          keepOpen(event)
+          onInteractOutside?.(event)
+        }}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close data-slot="dialog-close" className={closeButtonClassName}>
+          <CloseButtonIcon />
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+}
 
 DialogContent.displayName = 'DialogContent'
 

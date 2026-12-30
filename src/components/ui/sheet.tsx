@@ -10,6 +10,7 @@ import {
   keepFocusFromBehind,
   keepOpenOnToast,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSheetPull } from '@/components/ui/use-sheet-pull'
@@ -135,6 +136,7 @@ const SheetContent = ({
   showCloseButton?: boolean
 }) => {
   const close = use(SheetCloseContext)
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
   const pull = useSheetPull(side, use(SheetOpenContext), () => {
     // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
     const event = new CustomEvent('sheet.pull', {
@@ -146,7 +148,7 @@ const SheetContent = ({
   })
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay onMouseDown={onMouseDown} />
       <SheetPrimitive.Content
         ref={ref}
         data-slot="sheet-content"
@@ -171,6 +173,7 @@ const SheetContent = ({
         onBlur={keepFocusFromBehind}
         onInteractOutside={(event) => {
           keepOpenOnToast(event)
+          keepOpen(event)
           onInteractOutside?.(event)
         }}
         {...pull}
