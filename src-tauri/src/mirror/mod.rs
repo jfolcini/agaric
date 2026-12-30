@@ -922,7 +922,7 @@ impl Mirror {
     }
 
     /// [`Mirror::open`] with `ingest`, or `None` when it fails: a pause, told
-    /// as it starts, and its end once a later try works.
+    /// as it starts where the mirror is on, and its end once a later try works.
     async fn start(
         pool: &SqlitePool,
         device_id: &str,
@@ -939,7 +939,9 @@ impl Mirror {
             if let Some(error) = &error {
                 tracing::error!(error, "the Markdown mirror is paused");
             }
-            (ingest.notify_paused)(error.map(|_| Pause::Other));
+            if error.is_none() || matches!(store::folder(pool).await, Ok(Some(_))) {
+                (ingest.notify_paused)(error.map(|_| Pause::Other));
+            }
         }
         Some(opened.ok()?.with_ingest(ingest.clone()))
     }

@@ -3011,6 +3011,14 @@ async fn a_failed_start_is_told_as_a_pause_and_ends_when_a_later_one_works() {
     assert!(start().await.is_some());
     assert_eq!(*fx.told_paused.lock().unwrap(), [Some(Pause::Other), None]);
     assert_eq!(fx.status().await.paused, None);
+
+    // Whoever has no mirror is told of none.
+    crate::mirror::store::set_folder(&fx.pool, None)
+        .await
+        .unwrap();
+    rename("op_log", "op_log_away").await.unwrap();
+    assert!(start().await.is_none());
+    assert_eq!(fx.told_paused.lock().unwrap().len(), 2);
 }
 
 /// The hold is kept in memory only: files deleted while Agaric was closed, or
