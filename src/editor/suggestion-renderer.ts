@@ -342,6 +342,17 @@ export function createSuggestionRenderer(
   }
 
   return {
+    // The mark that has just wrapped the typed sign leaves the caret behind it. After a heading's or
+    // a list item's marker, Chrome would then put the next letter before the sign.
+    onBeforeStart({ decorationNode }: SuggestionProps) {
+      const shown = getSelection()
+      const text = decorationNode?.lastChild
+      if (!shown?.isCollapsed || text?.nodeType !== Node.TEXT_NODE) return
+      const { anchorNode, anchorOffset } = shown
+      if (anchorNode?.childNodes[anchorOffset - 1] === decorationNode)
+        shown.collapse(text, text.textContent?.length)
+    },
+
     onStart(props: SuggestionProps) {
       logger.debug('SuggestionRenderer', 'onStart', { label, query: props.query })
 

@@ -342,6 +342,26 @@ for (const mode of MODES) {
       await expect.poll(() => kinds(page, pageId)).toEqual([bullet('[docs](https://example.com)')])
     })
 
+    test('a sign that opens a list reads on in a heading, a quote and an item', async ({
+      page,
+    }) => {
+      await editEmpty(page, mode)
+      for (const [start, element] of [
+        ['## ', 'h2'],
+        ['> ', 'blockquote'],
+        ['- ', 'p'],
+      ]) {
+        await page.keyboard.type(`${start}:smi`, PACE)
+        const line = page.locator(`${editorOf(mode)} ${element}`).last()
+        await expect(line).toContainText(':smi')
+        await expect(page.locator('[data-testid="suggestion-list"]')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Control+a')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+      }
+    })
+
     test('Ctrl+Z after a list marker takes the bullet off', async ({ page }) => {
       const pageId = await editEmpty(page, mode)
       await page.keyboard.type('- ', PACE)
