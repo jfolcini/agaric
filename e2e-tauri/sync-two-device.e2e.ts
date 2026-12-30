@@ -1526,7 +1526,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         }
       })()
       await device.releaseSync()
-      let typed: string[] = []
+      const typed = new Set<string>()
       await browser
         .waitUntil(
           async () => {
@@ -1543,13 +1543,15 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
               PAGE_MODE,
               SYNC_BUTTON,
             )
-            if (at === 'merged away') typed = (await pageModeBlocks()).map(({ text }) => text)
+            if (at === 'merged away') for (const { text } of await pageModeBlocks()) typed.add(text)
             return at === 'surviving'
           },
           { timeout: NAV_TIMEOUT, interval: 30 },
         )
         .catch(() => {
-          throw new Error(`the caret never came to the surviving page after ${typed.join(' | ')}`)
+          throw new Error(
+            `the caret never came to the surviving page after ${[...typed].join(' | ')}`,
+          )
         })
       await browser.keys(['-', 'e', 'n', 'd'])
       const shown = (await pageModeBlocks()).map(({ text }) => text)
@@ -1574,12 +1576,14 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         )
         .catch(() => undefined)
       expect(stored).toEqual(shown)
-      // The other device's line, then each line as far as it was typed when the page changed.
+      // The other device's line, then every line read in the merged page, in the order typed. The
+      // merge takes the saved lines out of that page first, so its last read can lack some.
       const [others, ...own] = stored
       expect(others).toBe(PEER_PAGE_HALF)
-      typed
-        .filter((text) => text !== PEER_PAGE_HALF)
-        .forEach((text, i) => expect(own[i]?.slice(0, text.length)).toBe(text))
+      const read = [...typed].filter((text) => text.length > 2 && text !== PEER_PAGE_HALF)
+      expect(read.filter((text) => !own.some((line) => line.startsWith(text)))).toEqual([])
+      const places = read.map((text) => own.findIndex((line) => line.startsWith(text)))
+      expect(places).toEqual(places.toSorted((a, b) => a - b))
       // A line stored twice, the second time with what was typed after the move, starts the same.
       expect(new Set(own.map((text) => text.slice(0, 3))).size).toBe(own.length)
       // By its place: a line the page changed under is `-end` alone, as another day's line ends.
