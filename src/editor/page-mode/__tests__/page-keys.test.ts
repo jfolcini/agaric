@@ -1765,3 +1765,64 @@ describe('ArrowUp', () => {
     expect(press(ed, 'ArrowUp')).toBe(false)
   })
 })
+
+describe('Shift+Down and Shift+Up with a table on the way', () => {
+  const SMALL_TABLE = '| h | i |\n| --- | --- |\n| a | b |'
+  const extend = (key: string) => press(editor as Editor, key, { shiftKey: true })
+  /** The selection's ends, each as its block and its offset in it. */
+  const ends = () => {
+    const { $anchor, $head } = (editor as Editor).state.selection
+    return [$anchor, $head].map((at) => [at.index(0), at.parentOffset])
+  }
+
+  it('take the table whole, from the line before and from inside it', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 2)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()).toEqual([
+      [0, 2],
+      [2, 0],
+    ])
+    // In the first cell, where a drag can leave it.
+    const { doc, tr } = editor.state
+    editor.view.dispatch(
+      tr.setSelection(TextSelection.create(doc, posIn(editor, 0, 2), startOf(doc, 1) + 5)),
+    )
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()[1]).toEqual([2, 0])
+    caret(editor, 2, 3)
+    expect(extend('ArrowUp')).toBe(true)
+    expect(ends()).toEqual([
+      [2, 3],
+      [0, 5],
+    ])
+  })
+
+  it('to the end of a table that ends the page', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 0)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(editor.state.selection.$head.parent.textContent).toBe('b')
+    expect(editor.state.selection.$head.parentOffset).toBe(1)
+  })
+
+  it('are the browser’s away from a table', () => {
+    editor = openPage([
+      [A, 0, 'above'],
+      [B, 0, 'middle'],
+      [C, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(editor.view, 'endOfTextblock').mockReturnValue(true)
+    caret(editor, 0, 0)
+    expect(extend('ArrowDown')).toBe(false)
+  })
+})

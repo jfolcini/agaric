@@ -9,7 +9,7 @@ import { Extension } from '@tiptap/core'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { copiedForms, copiedTextForms } from '@/editor/block-clipboard'
+import { cellsText, copiedForms, copiedTextForms } from '@/editor/block-clipboard'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
@@ -76,6 +76,8 @@ export interface CopyFormsOptions {
 
 export const CopyForms = Extension.create<CopyFormsOptions>({
   name: 'copyForms',
+  // Ahead of TipTap's own text of a selection.
+  priority: 101,
   addOptions() {
     return { blocksText: () => null, onCut: () => {}, ownHtml: () => null }
   },
@@ -102,6 +104,13 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
     return [
       new Plugin({
         props: {
+          clipboardTextSerializer({ content }, { state }) {
+            if (!('$headCell' in state.selection)) return ''
+            // The rows, or the table whole.
+            const rows =
+              content.firstChild?.type.name === 'table' ? content.firstChild.content : content
+            return cellsText(rows.toJSON())
+          },
           handleDOMEvents: {
             copy: (view, event) => copy(view, event),
             cut(view, event) {

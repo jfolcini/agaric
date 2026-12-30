@@ -20,7 +20,13 @@ import {
   type Schema,
   Slice,
 } from '@tiptap/pm/model'
-import { type EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  Plugin,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import {
   addColumn,
   addRow,
@@ -34,6 +40,7 @@ import type { EditorView } from '@tiptap/pm/view'
 
 import { parseUsableHtmlBody } from '@/editor/pasted-input'
 import { isRtlAt } from '@/editor/text-direction'
+import type { TableCellAlign } from '@/editor/types'
 import type { PasteInput } from '@/lib/bindings'
 import { findTextPieces, type MarkdownNode } from '@/lib/in-page-find/block-text'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -130,6 +137,20 @@ export function moveTableColumnTo(editor: Editor, to: number): boolean {
     return row.copy(Fragment.from(moved(cells, at.col, to)))
   })
   return replaceRows(editor, at, rows, at.row, to)
+}
+
+/** Sets the alignment of the caret's column, on its header cell too. */
+export function alignTableColumn(editor: Editor, align: TableCellAlign): boolean {
+  const at = tableCaret(editor.state)
+  if (at === null) return false
+  const { map, tableStart } = wholeTable(editor.state, at)
+  const { tr } = editor.state
+  // One cell a row: the serializer reads a column's alignment off any of them.
+  for (let row = 0; row < at.rows; row++) {
+    const cell = map.map[row * map.width + at.col] as number
+    tr.setNodeAttribute(tableStart + cell, 'align', align)
+  }
+  return dispatch(editor, tr)
 }
 
 /** Rewrites the body rows in the caret column's order; nothing when they already are. */
@@ -282,6 +303,15 @@ function pasteIntoTable(view: EditorView, event: ClipboardEvent, slice: Slice): 
   return true
 }
 
+/** Ctrl+End, which the browser takes to the first cell of a table that ends the text. */
+function toTextEnd(view: EditorView, event: KeyboardEvent): boolean {
+  const { key, ctrlKey, shiftKey, altKey } = event
+  if (key !== 'End' || !ctrlKey || shiftKey || altKey) return false
+  const { doc, tr } = view.state
+  view.dispatch(tr.setSelection(Selection.atEnd(doc)).scrollIntoView())
+  return true
+}
+
 /**
  * A table's keys and pastes: Up and Down with a cell's text selected, pasted cells, and the
  * move chords, read through the keyboard config so a rebind is honoured. A chord at the
@@ -307,6 +337,7 @@ export const TableMoveKeys = Extension.create({
               !(event.ctrlKey || event.metaKey || event.altKey) &&
               event.key.startsWith('Arrow')
             if (extending) return isSelectedToEdge(view.state, event.key)
+            if (toTextEnd(view, event)) return true
             const rtl = () => isRtlAt(view, view.state.selection.from)
             // macOS extends the selection by word and paragraph with Option+Shift+arrows.
             if (isMac() && event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey) {

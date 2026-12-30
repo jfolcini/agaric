@@ -725,6 +725,7 @@ export function BlockTree({
   } = useBlockSlashCommands({
     focusedBlockId,
     rootParentId,
+    zoomedBlockId,
     pageStore,
     rovingEditor,
     datePickerCursorPos,

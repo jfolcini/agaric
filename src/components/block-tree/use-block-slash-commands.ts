@@ -148,6 +148,7 @@ export function useSlashHandlers(): SlashHandlerTables {
 export function useBlockSlashCommands({
   focusedBlockId,
   rootParentId,
+  zoomedBlockId = null,
   pageStore,
   rovingEditor,
   datePickerCursorPos,
@@ -187,6 +188,7 @@ export function useBlockSlashCommands({
   // `__tests__/useBlockSlashCommands.test.ts` pins the contract.
   const inputsRef = useRef({
     rootParentId,
+    zoomedBlockId,
     rovingEditor,
     pageStore,
     datePickerCursorPos,
@@ -206,6 +208,7 @@ export function useBlockSlashCommands({
   useLayoutEffect(() => {
     inputsRef.current = {
       rootParentId,
+      zoomedBlockId,
       rovingEditor,
       pageStore,
       datePickerCursorPos,

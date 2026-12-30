@@ -585,6 +585,40 @@ function toTitle(state: EditorState, view: EditorView): boolean {
   return view.endOfTextblock('up') && focusTitleAbove(view.dom)
 }
 
+/**
+ * Shift+Down (`dir` 1) or Shift+Up (-1) with the other end of the selection outside the table
+ * this end is in or comes to: past the table, which prosemirror-tables would take cells of alone.
+ */
+function extendPastTable(dir: 1 | -1): Command {
+  return ({ doc, selection: { $anchor, $head }, tr }, dispatch, view) => {
+    let table = tableAround($head, $anchor)
+    if (table === null && view?.endOfTextblock(dir > 0 ? 'down' : 'up')) {
+      const side = dir > 0 ? $head.after() : $head.before()
+      const next = Selection.findFrom(doc.resolve(side), dir, true)
+      table = next && tableAround(next.$head, $anchor)
+    }
+    if (table === null) return false
+    const edge = dir > 0 ? table.end : table.start
+    const past =
+      Selection.findFrom(doc.resolve(edge), dir, true) ?? Selection.near(doc.resolve(edge), -dir)
+    dispatch?.(tr.setSelection(TextSelection.create(doc, $anchor.pos, past.head)).scrollIntoView())
+    return true
+  }
+}
+
+/** The table `$pos` is in, where `$outside` is not in it. */
+function tableAround(
+  $pos: ResolvedPos,
+  $outside: ResolvedPos,
+): { start: number; end: number } | null {
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if ($pos.node(depth).type.name !== 'table') continue
+    const [start, end] = [$pos.before(depth), $pos.after(depth)]
+    return $outside.pos > start && $outside.pos < end ? null : { start, end }
+  }
+  return null
+}
+
 /** The attribute on the box around page mode's text: where Escape leaves the focus. */
 export const SURFACE = 'data-page-mode-surface'
 
@@ -650,6 +684,8 @@ export const PageKeys = Extension.create<PageKeysOptions>({
       Tab: run(indentBlocks, tabIndents, picking),
       'Shift-Tab': run(outdentBlocks, tabIndents, picking),
       ArrowUp: run((state, _dispatch, view) => toTitle(state, view as EditorView)),
+      'Shift-ArrowDown': run(extendPastTable(1)),
+      'Shift-ArrowUp': run(extendPastTable(-1)),
       Escape: run((_state, _dispatch, view) => leaveText(view as EditorView)),
     }
   },

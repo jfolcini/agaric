@@ -207,10 +207,20 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
     const update = () => setLayout(measure(editor, at))
     update()
     editor.on('update', update)
+    // Escape puts down what is dragged, and nothing else hears it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || press.current === null) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      press.current = null
+      setDrop(null)
+    }
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('scroll', update, true)
     window.addEventListener('resize', update)
     return () => {
       editor.off('update', update)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('scroll', update, true)
       window.removeEventListener('resize', update)
     }

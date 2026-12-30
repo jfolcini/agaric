@@ -40,7 +40,7 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
-import { writeText } from '@/lib/clipboard'
+import { copyCode } from '@/lib/copy-code'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -259,16 +259,7 @@ function PageCodeBubble({ editor }: { editor: Editor }): React.ReactElement {
     [editor],
   )
 
-  const copy = () => {
-    const text = around(editor.state.selection, 'codeBlock')?.node.textContent ?? ''
-    // Started inside the press: WebKit drops a clipboard write that follows an await.
-    writeText(text)
-      .then(() => notify.success(t('pageMode.codeCopied')))
-      .catch((err: unknown) => {
-        logger.warn('PageCodeBubble', 'copy failed', undefined, err)
-        notify.error(t('pageMode.codeCopyFailed'))
-      })
-  }
+  const copy = () => copyCode(around(editor.state.selection, 'codeBlock')?.node.textContent ?? '')
 
   const close = () => {
     setOpenOn(null)

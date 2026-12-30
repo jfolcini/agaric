@@ -110,6 +110,30 @@ test.describe('footnotes typed as [^label] (#6033) @editor @markdown', () => {
     expect(await storedContent(page, refId)).toBe('Claim[^1]')
     expect(await storedContent(page, defId)).toBe('[^1]: note')
   })
+
+  test('a number no note has stays on the line of its word, however wide the line is', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Loose note', ['words and claim[^9] here'])
+    await openPage(page, 'Loose note')
+    const ref = page.getByTestId('footnote-ref')
+    await expect(ref).toBeVisible()
+    const apart = await ref.evaluate((el) => {
+      const word = document.createRange()
+      word.selectNodeContents(el.previousSibling as Node)
+      const box = el.closest<HTMLElement>('[data-testid="block-static"]') as HTMLElement
+      const widths: number[] = []
+      // From wider than `claim1`, which breaks inside where it does not fit.
+      for (let width = 80; width < 220; width++) {
+        box.style.width = `${width}px`
+        const wordEnd = Array.from(word.getClientRects()).at(-1)?.right ?? 0
+        const number = el.firstElementChild?.getBoundingClientRect().left ?? 0
+        if (number < wordEnd - 1) widths.push(width)
+      }
+      return widths
+    })
+    expect(apart).toEqual([])
+  })
 })
 
 const iPhone13 = devices['iPhone 13']
@@ -132,7 +156,7 @@ test.describe('footnote reference touch target (#6033) @mobile @editor', () => {
       '[^a]: the note',
     ])
     await openPageMobile(page, 'Phone footnotes')
-    const reference = page.getByRole('link', { name: 'Footnote 1' })
+    const reference = page.getByRole('link', { name: 'Footnote 1', exact: true })
     await expect(reference).toBeVisible()
     // A tap 21 px left, right, above and below the centre: a 44 px box less a pixel.
     const taps = await reference.evaluate((node) => {

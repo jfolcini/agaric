@@ -193,6 +193,7 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['line', 'divider'],
     ['hr', 'divider'],
     ['divider', 'divider'],
+    ['footnote', 'footnote'],
     ['template', 'template'],
     ['query', 'query'],
     ['embed', 'embed'],

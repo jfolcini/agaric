@@ -53,7 +53,7 @@ Type, paste, or use the toolbar:
 | Callout | `/callout` |
 | Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
-| Footnote | `[^label]` |
+| Footnote | `/footnote`, or `[^label]` where you want the number and a block starting `[^label]:` and a space for the note |
 | Table | `/table` |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
@@ -76,14 +76,19 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; so does `Ctrl+Z`, there or in any other list or table, as long as it is your newest change.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
   A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition, whose own number leads back to the block that refers to it first; a reference nothing defines is muted and underlined with dots.
+  Clicking that one says that no block defines it.
+  `/footnote` puts the next free number at the cursor and takes you to its note, a new block at the end of the page, or of the block you are zoomed into.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts); on touch it puts in three rows and three columns at once.
   A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box and fades out on the side where it goes on.
   On a phone one of three columns or more keeps them wide enough to read a sentence in, and scrolls.
   `↑` in its first row and `↓` in its last leave it, from any column.
+  In page mode `Shift+↓` and `Shift+↑` from the text beside it select it whole.
   A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
   Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
-  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  Cells copied reach a plain text field with a tab between two and a line for each row.
+  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, align the column left, center or right, and delete; dragging a handle moves the row or column (`Escape` drops nothing), and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  *Insert row above* is off in the header row, which stays the first.
   *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations; a phone has no handles, only that menu.
   The header row stays first; a sort compares numbers and ISO dates by value when the whole column holds them, and one `Ctrl+Z` takes back a sort or a move.
 
@@ -188,6 +193,7 @@ Either drag scrolls on near the top or bottom of the view.
 On touch, *Select* in the block menu starts a selection.
 
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
+Footnotes are raised numbers there, counted from 1 in what you copied, and a note starts with its own.
 Pasted into Agaric it also keeps task states, priorities, dates, list styles, properties, references and attachments.
 
 ## Drag and drop
@@ -458,6 +464,7 @@ Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
 A line longer than the column wraps, `Enter` keeps the indent of the line, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
+*Copy code* is at its top right in blocks, while the pointer is over the code and always on touch; page mode has it in the bar under the code the cursor is in.
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
@@ -465,6 +472,7 @@ Where its source has a mistake, a message names the line, with what the diagram 
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
 A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
+One with a mistake shows in red what could not be read, and a display equation says what is wrong under it.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
 Both open in a full-screen viewer that zooms into what the pointer (`Ctrl` and the mouse wheel) or two fingers are on, with *Copy source*, and diagrams also with *Download SVG*.
