@@ -129,11 +129,11 @@ test.describe('Keyboard block movement @editor', () => {
     await focusBlock(page, 0) // GS_1
     await clearInvokeCalls(page)
     await page.keyboard.press('Control+Shift+ArrowUp')
+    // The keys are taken in turn: once this move is stored, the first has done all it does.
+    await page.keyboard.press('Control+Shift+ArrowDown')
 
-    // Give the handler a beat; assert nothing was sent.
-    await page.waitForTimeout(200)
-    expect(await getInvokeCalls(page, 'move_block')).toHaveLength(0)
-    expect(await storedChildren(page, PAGE_ID)).toEqual(SEED_ORDER)
+    await expectStored(page, [GS2, GS1, GS3, GS4, GS5])
+    expect(await getInvokeCalls(page, 'move_block')).toHaveLength(1)
   })
 
   // Pre-#400 this sent a position colliding with GS_3, so the ULID, not the
@@ -153,11 +153,11 @@ test.describe('Keyboard block movement @editor', () => {
     await focusBlock(page, 4) // GS_5
     await clearInvokeCalls(page)
     await page.keyboard.press('Control+Shift+ArrowDown')
+    // As above: the move after it is the only one.
+    await page.keyboard.press('Control+Shift+ArrowUp')
 
-    // Give the handler a beat; assert nothing was sent.
-    await page.waitForTimeout(200)
-    expect(await getInvokeCalls(page, 'move_block')).toHaveLength(0)
-    expect(await storedChildren(page, PAGE_ID)).toEqual(SEED_ORDER)
+    await expectStored(page, [GS1, GS2, GS3, GS5, GS4])
+    expect(await getInvokeCalls(page, 'move_block')).toHaveLength(1)
   })
 
   test('Tab indents and Shift+Tab dedents, as stored and shown after a reopen', async ({

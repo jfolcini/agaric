@@ -219,10 +219,9 @@ export const settings: Record<string, string> = {
   'bugReport.previewLabel': 'Vorschau von {{filename}} anzeigen',
   'bugReport.previewLoading': 'Vorschau wird geladen…',
   'bugReport.previewTitle': 'Vorschau',
-  'bugReport.previewTruncated': 'Die ersten {{shown}} von {{total}} Byte werden angezeigt…',
+  'bugReport.previewTruncated': 'Die ersten {{shown}} von {{total}} werden angezeigt…',
   'bugReport.logsListTitle': 'In der ZIP-Datei enthaltene Protokolldateien',
   'bugReport.logsListEmpty': 'Keine Protokolldateien zum Einschließen.',
-  'bugReport.logsSize': '{{size}} Byte',
   'bugReport.confirmCheckbox': 'Ich habe geprüft, was geteilt wird',
   'bugReport.viewFullLog': 'Vollständiges Protokoll anzeigen',
   'bugReport.collapseLog': 'Weniger anzeigen',
@@ -231,14 +230,12 @@ export const settings: Record<string, string> = {
   'bugReport.copied': 'Bericht in die Zwischenablage kopiert',
   'bugReport.copyFailed': 'Bericht konnte nicht kopiert werden',
   'bugReport.openIssue': 'Auf GitHub öffnen',
-  'bugReport.openGitHubIssue': 'GitHub-Issue öffnen',
   'bugReport.downloadZip': 'ZIP herunterladen',
   'bugReport.zipDownloadHint':
     'Speichert {{fileName}} in deinem Downloads-Ordner. Zieh die Datei in das GitHub-Issue, sobald es sich öffnet.',
   'bugReport.zipDownloaded':
     '{{fileName}} wurde in Downloads gespeichert. Öffne jetzt das GitHub-Issue und hänge die Datei an.',
-  'bugReport.submitted':
-    'Fehlerbericht gesendet. Das GitHub-Issue wird in einem neuen Tab geöffnet.',
+  'bugReport.submitted': 'GitHub wird geöffnet. Sende deinen Bericht dort ab.',
   'bugReport.loadMetadataFailed': 'Metadaten für den Fehlerbericht konnten nicht erfasst werden',
   'bugReport.readLogsFailed': 'Protokolle konnten nicht gelesen werden',
   'bugReport.buildZipFailed': 'ZIP-Datei konnte nicht erstellt werden',

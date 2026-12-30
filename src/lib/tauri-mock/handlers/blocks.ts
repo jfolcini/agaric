@@ -345,10 +345,12 @@ function compareSortKeys(x: SortKey, y: SortKey): number {
 }
 
 /**
- * The Trash lists a block with nothing in it only when asked to. Mirrors the
- * condition `pagination::list_trash` and `count_trash_inner` share.
+ * Whether a block holds anything: the Trash lists one that does not only when
+ * asked to, and an import asks about no page of only such blocks. Mirrors the
+ * condition `pagination::list_trash`, `count_trash_inner` and
+ * `list_import_merges_inner` share.
  */
-function hasSomethingToRestore(b: Record<string, unknown>): boolean {
+export function holdsSomething(b: Record<string, unknown>): boolean {
   const id = b['id'] as string
   return (
     ((b['content'] as string | null) ?? '').trim() !== '' ||
@@ -1568,7 +1570,7 @@ export const blocksHandlers = {
     const roots = [...blocks.values()].filter((b) => {
       if (!b['deleted_at']) return false
       if (ownerSpaceOf(b) !== spaceId) return false
-      if (!a['includeEmpty'] && !hasSomethingToRestore(b)) return false
+      if (!a['includeEmpty'] && !holdsSomething(b)) return false
       const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
       return parent == null || parent['deleted_at'] !== b['deleted_at']
     })
@@ -2437,7 +2439,7 @@ export const blocksHandlers = {
     const spaceId = readActiveSpaceScope('count_trash', a)
     let count = 0
     for (const b of blocks.values()) {
-      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId && hasSomethingToRestore(b)) count++
+      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId && holdsSomething(b)) count++
     }
     return count
   },

@@ -48,7 +48,7 @@ import { Button } from '@/components/ui/button'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
-import { Popover, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -86,8 +86,11 @@ export function focusToolbar(surface: Element | null): boolean {
 
 /** What the canvas's own Shift+F10 asks of the toolbar. */
 export interface ToolbarHandle {
-  /** Open the menu; `caret` is the right-clicked place in the card's text. */
-  openMenu: (caret?: TextPoint | null) => void
+  /**
+   * Open the menu, at its button or where a right click asked for it (`at`); `caret` is the
+   * right-clicked place in the card's text.
+   */
+  openMenu: (caret?: TextPoint | null, at?: { clientX: number; clientY: number }) => void
 }
 
 export interface SelectionToolbarProps {
@@ -348,8 +351,14 @@ function Toolbar({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [caret, setCaret] = useState<TextPoint | null>(null)
-  const openMenu = (at: TextPoint | null = null): void => {
-    setCaret(at)
+  // What the menu opens at in place of its button.
+  const [place, setPlace] = useState<{ current: { getBoundingClientRect: () => DOMRect } } | null>(
+    null,
+  )
+  const openMenu: ToolbarHandle['openMenu'] = (point = null, at) => {
+    setCaret(point)
+    const rect = at && new DOMRect(at.clientX, at.clientY, 0, 0)
+    setPlace(rect ? { current: { getBoundingClientRect: () => rect } } : null)
     setOpen(true)
   }
   useImperativeHandle(ref, () => ({ openMenu }))
@@ -410,7 +419,9 @@ function Toolbar({
             <Ellipsis aria-hidden />
           </IconButton>
         </PopoverTrigger>
+        {place && <PopoverAnchor virtualRef={place} />}
         <CardMenu
+          align={place ? 'start' : 'end'}
           only={only === '' ? undefined : only}
           store={store}
           pageId={pageId}
@@ -443,6 +454,7 @@ interface CardMenuProps extends Pick<
   only: string | undefined
   insertEmoji: (id: string) => void
   close: () => void
+  align: 'start' | 'end'
 }
 
 /**
@@ -461,6 +473,7 @@ function CardMenu({
   insertEmoji,
   openInOutline,
   removeSelected,
+  align,
   selectMore,
 }: CardMenuProps): React.ReactElement {
   const { t } = useTranslation()
@@ -485,7 +498,7 @@ function CardMenu({
   }
   return (
     <MenuPopoverContent
-      align="end"
+      align={align}
       className={list === null ? 'w-48' : 'w-64'}
       aria-label={t('canvas.moreActions')}
       onPointerDownOutside={() => {
@@ -563,7 +576,12 @@ function CardMenu({
           <li>
             {/* Its blocks' children go with it, which a canvas never shows. A visible line rather
                 than a tooltip: a tooltip opened by focus would take the menu's first Escape. */}
-            <PopoverMenuItem onClick={choose(removeSelected)} aria-describedby={deleteHintId}>
+            {only !== undefined && <Separator className="my-1" />}
+            <PopoverMenuItem
+              tone="destructive"
+              onClick={choose(removeSelected)}
+              aria-describedby={deleteHintId}
+            >
               {t('action.delete')}
             </PopoverMenuItem>
             <p id={deleteHintId} className="m-0 px-2 pb-1 text-xs text-muted-foreground">

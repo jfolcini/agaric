@@ -3,12 +3,14 @@ import { parseDate, parseDottedDay, readWeekday } from '@/lib/parse-date'
 
 /**
  * The ISO day a typed text names, or null. On top of `parseDate`, a weekday or
- * its beginning (`fri`) is that day of the coming week, today included.
- * `parseDate` must not take those: queries use it to tell a date from a word.
+ * its beginning (`fri`) is that day of the coming week, today included, and `25.12.` the next
+ * 25 December. `parseDate` must not take those: queries use it to tell a date from a word or a
+ * number. Without its last dot, `1.2` stays a number here too.
  */
 export function typedDay(text: string): string | null {
   const word = text.trim().toLowerCase()
-  return parseDate(readWeekday(word) === null ? word : `this ${word}`)
+  if (readWeekday(word) !== null) return parseDate(`this ${word}`)
+  return parseDate(word) ?? (word.endsWith('.') ? parseDottedDay(word) : null)
 }
 
 const SHORT_WORDS = new Map([
@@ -33,7 +35,7 @@ function nextDayOfMonth(day: number): string | null {
 
 /**
  * The ISO day a date field's text names, or null. On top of `typedDay`, `tom`, `tmr`,
- * `eow`, `eom`, `3d`, `3 days`, `a week`, `15th` and `1.12.`. `typedDay` must not take those: the
+ * `eow`, `eom`, `3d`, `3 days`, `a week`, `15th` and `1.12`. `typedDay` must not take those: the
  * palette and the link picker would offer a day for the page or tag "tom".
  */
 export function readDateField(text: string): string | null {

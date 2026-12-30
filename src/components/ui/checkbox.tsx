@@ -12,7 +12,9 @@ const Checkbox = ({
   const Mark = props.checked === 'indeterminate' ? Minus : Check
   return (
     <div
-      className="inline-flex items-center justify-center coarse:min-h-(--touch-target) coarse:min-w-(--touch-target)"
+      // As high as a finger needs, for two boxes under each other; no wider than the
+      // box, which stands on the edge of the fields over it.
+      className="inline-flex items-center justify-center coarse:min-h-(--touch-target)"
       data-slot="checkbox-hitbox"
     >
       <CheckboxPrimitive.Root

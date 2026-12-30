@@ -47,6 +47,7 @@ function renderGroups(content: string) {
       <CommandList>
         <SearchModeGroups
           groups={[group]}
+          query="road"
           linkMode={false}
           onNavigatePage={vi.fn()}
           onNavigateBlock={vi.fn()}
@@ -68,6 +69,17 @@ describe('SearchModeGroups', () => {
   ])('shows a hit without a snippet as its text, not its Markdown: %j', (content, shown) => {
     renderGroups(content)
     expect(screen.getByTestId('palette-block-BLOCK_1')).toHaveTextContent(new RegExp(`^${shown}$`))
+  })
+
+  it('names a query block, whose text is code', () => {
+    renderGroups('{{query tag:#road}}')
+    expect(screen.getByTestId('palette-block-BLOCK_1')).toHaveTextContent(/^Query$/)
+  })
+
+  it('marks the typed text in the title', () => {
+    renderGroups('a hit')
+    const title = screen.getByTestId('palette-page-header-PAGE_1')
+    expect(title.querySelector('mark')).toHaveTextContent(/^Road$/)
   })
 
   it('has no a11y violations', async () => {

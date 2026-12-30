@@ -134,7 +134,7 @@ for (const [name, width] of LAYOUTS) {
       await expect(row(day(page, THURSDAY), 'Oil the hinges')).toBeVisible()
       await expect(row(noDate, 'Oil the hinges')).toHaveCount(0)
 
-      await undo(page, /“Oil the hinges” is due Thu, /)
+      await undo(page, /“Oil the hinges” is due Thu,\s/)
       await expect(row(noDate, 'Oil the hinges')).toBeVisible()
       await expect(row(day(page, THURSDAY), 'Oil the hinges')).toHaveCount(0)
       await drag(page, row(noDate, 'Oil the hinges'), heading(page, THURSDAY))
@@ -335,7 +335,7 @@ test.describe(() => {
     expect(await datesOf(page, first)).toEqual({ due_date: TUESDAY, scheduled_date: null })
     expect(await datesOf(page, second)).toEqual({ due_date: null, scheduled_date: TUESDAY })
     expect(await datesOf(page, line)).toEqual({ due_date: null, scheduled_date: null })
-    await expect(toast(page, /3 tasks moved to Tue, /)).toBeVisible()
+    await expect(toast(page, /3 tasks moved to Tue,\s/)).toBeVisible()
 
     // One Ctrl+Z on their page takes all of it back.
     await page.keyboard.press('ControlOrMeta+z')
@@ -558,7 +558,7 @@ test('a day’s task goes to No date, to the next day, and through the calendar 
   await expect.poll(async () => (await datesOf(page, id)).due_date).toBe(target)
   await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
 
-  await undo(page, /“Oil the hinges” is due \w+, \w+ 15/)
+  await undo(page, /“Oil the hinges” is due \w+,\s\w+\s15/)
   await expect.poll(() => datesOf(page, id)).toEqual({ due_date: null, scheduled_date: null })
   await expect(task).toBeVisible()
 })
@@ -738,7 +738,7 @@ test.describe('With a finger @journal @mobile', () => {
     await task.scrollIntoViewIfNeeded()
 
     const at = await centerOf(task, 'the task')
-    const menu = page.getByRole('dialog', { name: 'Oil the hinges' })
+    const menu = page.getByRole('dialog', { name: 'Block actions' })
     await withTouch(page, async (touch) => {
       await touch.start(at.x, at.y)
       await expect(card(page)).toBeVisible()
@@ -756,7 +756,7 @@ test.describe('With a finger @journal @mobile', () => {
     await dragByFinger(page, task, heading(page, WEDNESDAY))
     await expect(row(day(page, WEDNESDAY), 'Oil the hinges')).toBeVisible()
     await expect(menu).toHaveCount(0)
-    await undo(page, /“Oil the hinges” is due Wed, /)
+    await undo(page, /“Oil the hinges” is due Wed,\s/)
     await expect(task).toBeVisible()
 
     // A swipe scrolls, and a tap opens.
@@ -787,7 +787,7 @@ test.describe('With a finger @journal @mobile', () => {
     })
     await dndClickGuardLifted(page)
     await expect.poll(async () => (await datesOf(page, id)).due_date).toBe(WEDNESDAY)
-    await undo(page, /“Oil the hinges” is due Wed, /)
+    await undo(page, /“Oil the hinges” is due Wed,\s/)
 
     await task.getByText('Oil the hinges').tap()
     await expect(page.getByTestId('header-label')).not.toContainText('Journal')

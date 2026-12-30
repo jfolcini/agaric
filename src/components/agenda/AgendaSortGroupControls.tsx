@@ -13,8 +13,8 @@ import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
-import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { AgendaGroupBy, AgendaSortBy } from '@/lib/agenda-sort'
+import { cn } from '@/lib/utils'
 
 const GROUP_OPTIONS: { value: AgendaGroupBy; labelKey: string }[] = [
   { value: 'date', labelKey: 'agenda.groupDate' },
@@ -33,8 +33,8 @@ const SORT_OPTIONS: { value: AgendaSortBy; labelKey: string }[] = [
 
 interface ChoiceListProps<T extends string> {
   label: string
-  /** Its sheet's title already says it on a phone. */
-  isTitled?: boolean
+  /** The sheet the list is in has the label for its title. */
+  labelHidden?: boolean
   value: T
   options: ReadonlyArray<{ value: T; labelKey: string }>
   onChange: (value: T) => void
@@ -43,20 +43,21 @@ interface ChoiceListProps<T extends string> {
 /** A titled list of choices, the current one checked. */
 export function ChoiceList<T extends string>({
   label,
-  isTitled = false,
+  labelHidden = false,
   value,
   options,
   onChange,
 }: ChoiceListProps<T>) {
   const { t } = useTranslation()
   const labelId = useId()
-  const phoneLayout = usePhoneLayout()
   return (
     <div>
       <p
         id={labelId}
-        hidden={isTitled && phoneLayout}
-        className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+        className={cn(
+          'px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground',
+          labelHidden && 'sr-only',
+        )}
       >
         {label}
       </p>

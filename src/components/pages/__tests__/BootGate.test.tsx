@@ -85,6 +85,9 @@ describe('BootGate', () => {
 
     expect(screen.getByText(/Starting Agaric/)).toBeInTheDocument()
     expect(screen.getByTestId('loader-icon')).toBeInTheDocument()
+    // A quick start shows neither: `appear-late`.
+    expect(screen.getByText(/Starting Agaric/).closest('.appear-late')).not.toBeNull()
+    expect(screen.getByTestId('loader-icon').closest('.appear-late')).not.toBeNull()
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
   })
 

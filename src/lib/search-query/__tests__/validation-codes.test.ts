@@ -114,6 +114,9 @@ describe('ValidationCode (#1061/#2251 shared contract)', () => {
       MoveUnderItself: 'MoveUnderItself',
       MoveTooDeep: 'MoveTooDeep',
       AlreadyReversed: 'AlreadyReversed',
+      MirrorFolderNotEmpty: 'MirrorFolderNotEmpty',
+      MirrorFolderOtherDevice: 'MirrorFolderOtherDevice',
+      MirrorFolderHoldsData: 'MirrorFolderHoldsData',
     })
   })
 

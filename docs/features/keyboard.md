@@ -122,7 +122,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` (`⌘⇧Enter` on macOS) | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
-| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
+| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead; in the journal's Week and Stream these keys and `Shift+↑` / `Shift+↓` go on into the next day |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
 | The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings, lists and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
@@ -177,7 +177,7 @@ The global shortcuts follow Obsidian's.
 | `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
 | `Page Up` / `Page Down` (in the command palette) | Move ten rows up or down |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
-| `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
+| `Backspace` (in the palette's commands, tags or shortcuts, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
 | `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |

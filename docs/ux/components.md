@@ -27,7 +27,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).
-  Icon and label are 8 px apart by themselves, so a row's icon takes no class. `tone="destructive"` is the row that deletes; `checked` is the choice in force, with a check at its end. A line between groups is `Separator`.
+  Icon and label are 8 px apart by themselves, so a row's icon takes no class. `tone="destructive"` is the row that deletes, in every menu; `checked` is the choice in force, with a check at its end. A line between groups is `Separator`.
   A row that opens a submenu ends in `MenuRowChevron`.
 - **ColorSwatchPicker** (`src/components/ui/`) — every row of colours: tags, canvas, spaces, highlights. The picked colour has a ring and a check.
   `onClear` adds the *no colour* swatch, `onCustomColor` the custom colour; the accents come from `accentTokenSwatches` (`src/lib/tag-colors.ts`).
@@ -53,8 +53,9 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **FilterPill** (`src/components/ui/`) — a chip that can be taken away: a filter, a tag of a page or block, a page's alias, a value of a list. Its × is a 24 px target.
   With `onClick` its text is a button too, and `<PopoverTrigger asChild>` can wrap the pill (the Agenda's filters).
 - **FilterBar** (`src/components/filters/`) — the chips of a view, then *Add filter*, *Clear all* (`onClearAll`, drawn by the bar) and the view's own controls on the same wrapping row; on touch the chips have a row of their own.
+  Search has *Add filter* in its header.
 - **AddFilterMenu** (`src/components/filters/`) — the one *Add filter*: the button and its menu, a popover or a phone's bottom sheet.
-  A view passes its rows (`AddFilterItem`: an icon from `FILTER_ICONS`, a label, an example of the value); a row adds its filter at once (`onSelect`) or turns into its form (`form`) with an arrow back.
+  A view passes its rows (`AddFilterItem`: an icon from `FILTER_ICONS`, a label, an example of the value); a row adds its filter at once (`onSelect`) or turns into its form (`form`) with an arrow back, which a phone's Back takes too.
   A form is built from `filters/forms/`: `FilterForm` (fields and *Add*), `ChoiceRows` (one value, added when pressed), `ValuesForm` (several), `PropertyForm`, `PathForm`, `CreatedForm`, `TextForm`.
 - **PropertyKeySelect** (`src/components/filters/forms/`) — a property is picked from the space's list, never typed.
 - **ChevronToggle** (`src/components/ui/`) — animated chevron; for expand/collapse triggers.
@@ -67,7 +68,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Where a heading already says the date, leave the chip out (`headingDate`, `RestingDayContext`).
   Each kind has one glyph (`DATE_ICONS`, `src/lib/date-icons.ts`: a flag for due, a calendar-clock for scheduled, also on the toolbar buttons, slash commands and drawer fields that set them) and one colour: a due date is red once past (with a solid flag), amber today and neutral later; a scheduled date is neutral, told apart by its glyph alone, since colour is for urgency.
 - **PriorityBadge** (`src/components/editor/`) — the priority a click steps to the next one, from 3 back to 1: on a block and in a task row. *No priority* is in the block's and the row's menu.
-- **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it; a phone shows a menu with items as a bottom sheet.
+- **NewTabTarget** (`src/components/common/`) — the right-click menu of a row that opens a page: *Open in new tab*, and above it the `items` the row gives it, each with its icon; a phone shows a menu with items as a bottom sheet, with the row's name above them (`MenuSheet`'s `subject`), since the sheet covers the row.
 - **metaChipVariants** (`src/components/ui/meta-chip.ts`) — the small chips of a block or a task row: priority, date, repeat, a PDF's place, `+N`. One height, 20 px at Medium text and growing with it. The neutral one is a wash of the text's colour (`--chip`), so it shows on a hovered row.
 - **Badge** chip tones (`src/components/ui/`) — a chip says what it is by its shape: `tag` is a tint (the tag's own colour where it has one), `property` an outline around `key: value` (a page's aliases too), `metadata` plain muted text for a type label or a count.
 - **FeaturePageHeader** (`src/components/ui/`) — every view's title, in its content: the `<h1>` with the view's actions on the same row, and under it a muted `subtitle` where the view has one.

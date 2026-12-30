@@ -160,6 +160,9 @@ export default defineConfig({
     },
   },
   envPrefix: ['VITE_', 'TAURI_'],
+  // 4 is lightningcss's `Features.DirSelector`: rewritten to a list of languages, `:dir()` never
+  // matches a `dir="auto"` direction.
+  css: { lightningcss: { exclude: 4 } },
   build: {
     // Tauri ships WebKitGTK / WebView2 / WKWebView — all current platform
     // webviews understand ES2023 natively. WebView2 on Windows is

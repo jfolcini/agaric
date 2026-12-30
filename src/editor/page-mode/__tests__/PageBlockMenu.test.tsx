@@ -1051,7 +1051,10 @@ describe('PageBlockMenu: Turn into', () => {
 })
 
 describe('PageBlockMenu: chips and links', () => {
-  it('opens a page link’s page in a background tab, from a right click on its chip', async () => {
+  it.each([
+    ['a right click on its chip', 'click'],
+    ['the menu key with the caret at it', 'key'],
+  ])('opens a page link’s page in a background tab, from %s', async (_, way) => {
     const target = dispatch('create_page_in_space', {
       parentId: null,
       content: 'Linked page',
@@ -1061,7 +1064,15 @@ describe('PageBlockMenu: chips and links', () => {
     const chip = view.container.querySelector('[data-type="block-link"]')
     expect(chip).not.toBeNull()
 
-    await rightClick(view, view.ids[0] as string, chip as Element)
+    if (way === 'click') await rightClick(view, view.ids[0] as string, chip as Element)
+    else {
+      const { editor } = view
+      vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue(new DOMRect())
+      act(() => void editor.commands.setTextSelection(editor.state.doc.content.size - 1))
+      await act(async () => {
+        fireEvent.keyDown(editor.view.dom, { key: 'ContextMenu' })
+      })
+    }
     fireEvent.click(row(t('tabs.openInNewTab')))
 
     await waitFor(() =>

@@ -54,6 +54,20 @@ describe('SearchResultBlockRow', () => {
     expect(option.tagName).toBe('LI')
   })
 
+  it('names a query block, whose text is code', () => {
+    const content = '{{query tag:#garden}}'
+    render(
+      <ul>
+        <SearchResultBlockRow
+          row={makeRow({ content, snippet: `{{query tag:#${OPEN}garden${CLOSE}}}` })}
+          isFocused
+          onClick={() => {}}
+        />
+      </ul>,
+    )
+    expect(screen.getByRole('option')).toHaveTextContent(/^Query$/)
+  })
+
   it('draws a task’s state, priority and dates as pictures, and redraws each one that changes', async () => {
     const draw = (over: Partial<SearchBlockRowT>) => (
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-element-to-interactive-role -- as in the axe case below

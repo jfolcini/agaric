@@ -11,6 +11,7 @@
  * Validates:
  *  - Renders the first letter of the space name, uppercased.
  *  - `aria-label` carries the space name + click affordance.
+ *  - The tooltip names the space, as the rail's other icons name theirs.
  *  - Default click handler cycles to the next space alphabetically.
  *  - Custom `onClick` override fires instead of cycling.
  *  - Accent color CSS variable is applied via inline style.
@@ -51,6 +52,13 @@ describe('SpaceAccentBadge', () => {
     render(<SpaceAccentBadge space={PERSONAL} />)
     const badge = screen.getByTestId('space-accent-badge')
     expect(badge).toHaveTextContent('P')
+  })
+
+  it('names the space in a tooltip', async () => {
+    render(<SpaceAccentBadge space={PERSONAL} />)
+
+    await userEvent.setup().hover(screen.getByTestId('space-accent-badge'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Personal$/)
   })
 
   it("fills with the space's accent, darkened under the white letter", () => {

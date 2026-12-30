@@ -7,7 +7,7 @@ import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ReactRenderer } from '@tiptap/react'
 import { createRef } from 'react'
@@ -2264,6 +2264,117 @@ describe('PageModeEditor tasks (#5743)', () => {
 
       expect(backendState(id)).toBe('TODO')
       expect(docTexts(editor)).toEqual(['first', 'buy milk', 'last'])
+    })
+
+    const words = (typed: string): JSONContent => ({ type: 'text', text: typed })
+
+    // What is committed changes the text at both its ends; what is between them was pasted here.
+    it.each<[string, Array<[offset: number, typed: JSONContent[]]>]>([
+      ['a marker', [[0, [words('[ ] ')]]]],
+      ['a tag before it', [[0, [words('#other ')]]]],
+      ['a tag after it', [[16, [words(' #other')]]]],
+      [
+        'property lines around it',
+        [
+          [0, [words('effort:: 3'), { type: 'hardBreak' }]],
+          [16, [{ type: 'hardBreak' }, words('assignee:: Ana')]],
+        ],
+      ],
+    ])('undoing past %s takes a cut and its paste back whole', async (_, typed) => {
+      const { editor, id, now, save, undo } = await open(['first', 'buy milk'])
+      dispatch('set_priority', { blockId: id, level: '1' })
+      const step = (edit: () => void) =>
+        act(() => {
+          editor.view.dispatch(closeHistory(editor.state.tr))
+          edit()
+        })
+      const clipboard = new DataTransfer()
+      const send = (type: 'cut' | 'paste') =>
+        editor.view.dom.dispatchEvent(
+          new ClipboardEvent(type, { clipboardData: clipboard, bubbles: true, cancelable: true }),
+        )
+      typeAt(editor, 1, 8, ' #newtag')
+      step(() => {
+        editor.commands.setTextSelection({ from: at(editor, 1, 0), to: at(editor, 1, 16) })
+        send('cut')
+      })
+      step(() => send('paste'))
+      expect(blockIdOf(editor.state.doc.child(1))).toBe(id)
+      for (const [offset, content] of typed.toReversed()) {
+        step(() => editor.commands.insertContentAt(at(editor, 1, offset), content))
+      }
+      caretTo(editor, 0)
+      await save()
+      expect(docTexts(editor)[1]).toMatch(/buy milk #\[/)
+
+      for (const _step of typed) undo()
+      undo()
+      expect(docTexts(editor)).toEqual(['first', ''])
+      undo()
+
+      expect(docTexts(editor)).toEqual(['first', 'buy milk #newtag'])
+      undo()
+      await save()
+      expect(now().stored).toEqual([
+        [expect.any(String), 'first'],
+        [id, 'buy milk'],
+      ])
+      expect((dispatch('get_block', { blockId: id }) as BlockRow).priority).toBe('1')
+    })
+
+    // Each line and the text it is typed next to share a letter, which either could give up.
+    it.each<[string, string, number, JSONContent[]]>([
+      ['over the text', 'call mum', 0, [words('context:: home'), { type: 'hardBreak' }]],
+      ['under the text', 'banana', 6, [{ type: 'hardBreak' }, words('assignee:: a')]],
+    ])('undoing past a property line %s takes no letter of it', async (_, text, offset, line) => {
+      const { editor, id, now, save, undo } = await open(['first', text])
+      act(() => void editor.commands.insertContentAt(at(editor, 1, offset), line))
+      caretTo(editor, 0)
+      await save()
+      expect(docTexts(editor)).toEqual(['first', text])
+
+      undo()
+      await save()
+
+      expect(docTexts(editor)).toEqual(['first', text])
+      expect(now().stored[1]).toEqual([id, text])
+    })
+
+    // Taken off between two lines, a line reads the same with either break: the one typed goes.
+    it.each<[string, number, JSONContent[]]>([
+      ['at the start of the line below', 4, [words('context:: home'), { type: 'hardBreak' }]],
+      ['at the end of the line above', 3, [{ type: 'hardBreak' }, words('context:: home')]],
+    ])('undoing past a property line typed %s joins no lines', async (_, offset, line) => {
+      const { editor, id, now, save, undo } = await open(['first', 'one\ncall mum'])
+      act(() => void editor.commands.insertContentAt(at(editor, 1, offset), line))
+      act(() => editor.view.dispatch(closeHistory(editor.state.tr)))
+      typeAt(editor, 1, 0, '[ ] ')
+      caretTo(editor, 0)
+      await save()
+      expect(docTexts(editor)).toEqual(['first', 'one\ncall mum'])
+
+      undo()
+      undo()
+      await save()
+
+      expect(docTexts(editor)).toEqual(['first', 'one\ncall mum'])
+      expect(now().stored[1]).toEqual([id, 'one\ncall mum'])
+    })
+
+    it('undoing past a marker takes back text whose bold ends in a space', async () => {
+      const { editor, save, undo } = await open(['first', ''])
+      const bread = { type: 'text', text: 'bread ', marks: [{ type: 'bold' }] }
+      act(() => void editor.commands.insertContentAt(at(editor, 1, 0), [bread, words('and milk')]))
+      act(() => editor.view.dispatch(closeHistory(editor.state.tr)))
+      typeAt(editor, 1, 0, '[ ] ')
+      caretTo(editor, 0)
+      await save()
+      expect(docTexts(editor)).toEqual(['first', '**bread** and milk'])
+
+      undo()
+      undo()
+
+      expect(docTexts(editor)).toEqual(['first', ''])
     })
 
     it('a typed marker undone, left and redone becomes the task', async () => {

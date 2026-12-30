@@ -22,6 +22,7 @@ name: CodeQL
 #   * workflow_dispatch: all three, for debugging.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   schedule:
     - cron: '0 6 * * 2'
   workflow_dispatch:
@@ -39,6 +40,7 @@ concurrency:
 jobs:
   languages:
     name: Pick languages
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

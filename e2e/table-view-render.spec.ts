@@ -129,4 +129,50 @@ test.describe('Table view-mode rendering (#215) @editor', () => {
     await modeSwitch(page, 'Page').click()
     await expectWhole(page.locator(PAGE_EDITOR).getByTestId('rich-table'), 'embedded, page mode')
   })
+
+  test('on a narrow screen a table of three columns scrolls, faded where it goes on, with its controls in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const notes = 'Look after three days of warm rain, on mossy slopes under beech and oak'
+    const { ids } = await seedPage(page, 'Wide table', [
+      [
+        0,
+        `| Species | Substrate | Notes |\n| --- | --- | --- |\n| Boletus | Soil | ${notes} |\n|  |  |  |`,
+      ],
+      [0, '| a | b |\n| --- | --- |\n| c | d |'],
+    ])
+    await openPageByTitle(page, 'Wide table')
+    const heights = (table: Locator) =>
+      table.locator('tr').evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height))
+    const table = page.getByTestId('rich-table').first()
+    const atRest = await heights(table)
+    expect(atRest[2], 'an empty row is a line high').toBe(atRest[0])
+
+    /** Both fades of the box `scroller` scrolls in. */
+    const fades = (scroller: Locator) =>
+      scroller.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return ['left', 'right'].map((side) => style.getPropertyValue(`--table-fade-${side}`))
+      })
+    const box = table.locator('..')
+    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expect.poll(() => fades(box)).toEqual(['0px', '32px'])
+    await box.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }))
+    await expect.poll(() => fades(box)).toEqual(['32px', '0px'])
+    await expect
+      .poll(() => fades(page.getByTestId('rich-table').last().locator('..')))
+      .toEqual(['0px', '0px'])
+
+    await focusBlockById(page, ids[0] as string)
+    const edited = page.locator('[data-testid="block-editor"] table')
+    await edited.locator('td').first().click()
+    expect((await heights(edited))[2], 'opening it moves nothing').toBe(atRest[2])
+    const controls = page.locator('[data-testid="table-handles"] button')
+    await expect(controls).toHaveCount(4)
+    for (const control of await controls.all()) {
+      const at = await control.boundingBox()
+      expect((at?.x ?? 0) + (at?.width ?? 999)).toBeLessThanOrEqual(390)
+    }
+  })
 })

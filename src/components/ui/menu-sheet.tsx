@@ -17,13 +17,16 @@ import { cn } from '@/lib/utils'
  * they dismiss the dropdown. A row that opens a question or a dialog keeps the
  * focus there: the sheet gives it back to its trigger only if nothing else took
  * it (`keepFocusThatMovedOn`). The title is for screen readers; the rows are
- * the visible content.
+ * the visible content, below the `subject` in a sheet that opens by holding a
+ * row, which has no button to say what it is for.
  */
 interface MenuSheetProps extends Omit<React.ComponentProps<typeof SheetContent>, 'title'> {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Accessible name of the sheet; matches the menu's own label. */
   title: string
+  /** The name of what was held, in one muted line above the rows. */
+  subject?: string | undefined
   /** A `SheetTrigger`, when the sheet has one. */
   trigger?: React.ReactNode
 }
@@ -32,6 +35,7 @@ export function MenuSheet({
   open,
   onOpenChange,
   title,
+  subject,
   trigger,
   className,
   children,
@@ -60,6 +64,7 @@ export function MenuSheet({
         }}
       >
         <SheetTitle className="sr-only">{title}</SheetTitle>
+        {subject && <p className="truncate px-2 pb-1 text-xs text-muted-foreground">{subject}</p>}
         <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block">
           {open ? children : rowsWhileOpen}
         </ScrollArea>

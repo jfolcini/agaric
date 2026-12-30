@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CreateAgentDialog } from '@/components/agent-access/CreateAgentDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ListErrorState } from '@/components/common/ListViewState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Badge } from '@/components/ui/badge'
@@ -121,9 +122,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
       </div>
 
       {loadFailed && (
-        <p className="text-sm text-destructive" role="alert">
-          {t('agentAccess.agents.loadFailed')}
-        </p>
+        <ListErrorState error={t('agentAccess.agents.loadFailed')} onRetry={() => void load()} />
       )}
 
       {agents === null ? (
@@ -143,7 +142,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
             <li key={agent.id} className="space-y-2 p-3" data-testid="mcp-agent-row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium break-all">{agent.name}</span>
-                <Badge tone={agent.mode === 'read_write' ? 'destructive' : 'secondary'}>
+                <Badge tone={agent.mode === 'read_write' ? 'outline' : 'secondary'}>
                   {agent.mode === 'read_write'
                     ? t('agentAccess.agents.modeReadWrite')
                     : t('agentAccess.agents.modeReadOnly')}

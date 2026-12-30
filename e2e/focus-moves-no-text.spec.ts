@@ -1,5 +1,5 @@
 /**
- * Clicking into a block moves none of its text sideways: a code block's lines,
+ * Clicking into a block moves none of its text: a code block's lines,
  * and the page links and tags of a paragraph, whether they touch or have words
  * between them. Page mode draws them at the same places.
  */
@@ -83,25 +83,56 @@ test.describe('focus moves no text sideways @editor @pages', () => {
     }
   })
 
-  test('a code block keeps its text and its box', async ({ page }) => {
+  test('a code block keeps its text and its box, and the block after it its place', async ({
+    page,
+  }) => {
     const { ids } = await seedPage(page, 'Code on focus', [
       [0, '```js\nconst answer = 42\nreturn answer\n```'],
+      [0, 'after'],
     ])
     await openPageByTitle(page, 'Code on focus')
     const id = ids[0] as string
-    /** Where the code's first word starts, and its box's height: the editor's fences are outside it. */
+    /** Where the code's first word starts, its box's height, and where the next block's text starts. */
     const place = (scope: Locator) =>
       scope.locator('pre').evaluate((pre) => {
         const box = pre.getBoundingClientRect()
         const word = (pre.querySelector('.hljs-keyword') as Element).getBoundingClientRect()
-        return { x: word.left, below: word.top - box.top, height: box.height }
+        return { x: word.left, y: word.top, below: word.top - box.top, height: box.height }
       })
+    const next = page.getByText('after', { exact: true })
+    const nextTop = async () => (await next.boundingBox())?.y
     const text = page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
     // The highlighter colours the code after the first paint.
     await expect(text.locator('.hljs-keyword').first()).toBeVisible()
-    const before = await place(text)
+    const before = [await place(text), await nextTop()]
     await focusBlockById(page, id)
     await expect(editorOf(page, id).locator('.hljs-keyword').first()).toBeVisible()
-    expect(await place(editorOf(page, id))).toEqual(before)
+    expect([await place(editorOf(page, id)), await nextTop()]).toEqual(before)
+  })
+
+  test('a click on a line in page mode leaves the diagram that starts the page drawn', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Diagram first', [
+      [0, '```mermaid\ngraph TD\n  A --> B\n```'],
+      [0, 'after'],
+    ])
+    await openPageByTitle(page, 'Diagram first')
+    await modeSwitch(page, 'Page').click()
+    const diagram = page.getByTestId('mermaid-rendered')
+    await expect(diagram.locator('svg').first()).toBeVisible()
+    await page.locator(PAGE_EDITOR).getByText('after', { exact: true }).click()
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await expect(diagram).toBeVisible()
+
+    await diagram.locator('svg').first().click()
+    const show = page.getByTestId('mermaid-toggle-source')
+    await expect(show).toHaveText('Show diagram')
+    // The fence's label would be drawn over it.
+    const label = await show.evaluate((button) => {
+      const host = button.closest('.md-reveal-block-syntax')
+      return host === null ? 'no syntax shown' : getComputedStyle(host, '::before').content
+    })
+    expect(label).toBe('none')
   })
 })

@@ -28,7 +28,7 @@ const menuRowVariants = cva(
       tone: {
         default: '',
         destructive:
-          'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive',
+          'text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/10 active:text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive',
       },
       active: {
         true: 'bg-accent font-medium',

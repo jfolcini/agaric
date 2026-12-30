@@ -2345,6 +2345,22 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     for (const row of rows) expect(screen.queryByText(t(`contextMenu.${row}`))).toBeNull()
   })
 
+  it.each([
+    ['a heading with its section beside it', '## Plan', 'PAGE_1', false],
+    ['a heading with a block inside', '## Plan', 'BLOCK_01', true],
+    ['a line with a block inside', 'Plan', 'BLOCK_01', true],
+  ])('zooms into what a zoom shows something of: %s', (_, content, parent_id, offered) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({
+      blocks: [makeBlock({ id: 'BLOCK_01', content }), makeBlock({ id: 'BLOCK_02', parent_id })],
+    })
+    renderMenu({ hasChildren: true, actions: { onZoomIn: vi.fn() } }, (menu) => (
+      <PageBlockContext.Provider value={store}>{menu}</PageBlockContext.Provider>
+    ))
+    expect(screen.getByText(t('contextMenu.collapse'))).toBeInTheDocument()
+    expect(screen.queryByText(t('contextMenu.zoomIn')) !== null).toBe(offered)
+  })
+
   it('offers Insert emoji on one block and not on a selection', () => {
     const onInsertEmoji = vi.fn()
     const { unmount } = renderMenu({ actions: { onInsertEmoji } }, onPage())
@@ -2695,6 +2711,24 @@ describe('BlockContextMenu on a phone', () => {
     expect(menu).not.toHaveAttribute('style')
     expect(vi.mocked(computePosition)).not.toHaveBeenCalled()
     expect(await axe(sheet)).toHaveNoViolations()
+  })
+
+  it('says which block it is for, and nothing for a selection', () => {
+    const store = createPageBlockStore('PAGE_1')
+    const blocks = [
+      { id: 'BLOCK_01', content: '**Buy** milk' },
+      { id: 'BLOCK_02', content: 'Eggs' },
+    ]
+    store.setState({ blocks: blocks as never })
+    const inPage = (children: React.ReactElement) => (
+      <PageBlockContext.Provider value={store}>{children}</PageBlockContext.Provider>
+    )
+    const { unmount } = renderMenu({}, inPage)
+    expect(screen.getByText('Buy milk')).toBeInTheDocument()
+    unmount()
+    renderMenu({ selectedBlockIds: ['BLOCK_01', 'BLOCK_02'] }, inPage)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText('Buy milk')).toBeNull()
   })
 
   it('a press inside the sheet but off the rows keeps it open', async () => {

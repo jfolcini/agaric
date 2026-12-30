@@ -1,40 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { AgendaSortGroupControlsProps } from '@/components/agenda/AgendaSortGroupControls'
-import { AgendaSortGroupControls, ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
+import { AgendaSortGroupControls } from '@/components/agenda/AgendaSortGroupControls'
 import { t } from '@/lib/i18n'
 
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-describe('ChoiceList', () => {
-  const width = window.innerWidth
-  afterEach(() => {
-    window.innerWidth = width
-  })
-
-  it.each([
-    ['in a phone’s sheet that has its label for a title, hides it', 412, true, false],
-    ['in a phone’s sheet beside another list, shows it', 412, false, true],
-    ['in a popover, which shows no title, shows it', 1280, true, true],
-  ])('%s, and has its name', (_, innerWidth, isTitled, shown) => {
-    window.innerWidth = innerWidth
-    render(
-      <ChoiceList
-        label="Group by"
-        isTitled={isTitled}
-        value="none"
-        options={[{ value: 'none', labelKey: 'agenda.groupNone' }]}
-        onChange={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('list', { name: 'Group by' })).toBeInTheDocument()
-    expect(screen.getByText('Group by').hidden).toBe(!shown)
-  })
 })
 
 describe('AgendaSortGroupControls', () => {

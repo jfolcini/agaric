@@ -334,18 +334,39 @@ async fn set_mirror_folder_refuses_a_folder_it_must_not_write_in() {
     std::fs::create_dir(&inside).unwrap();
     let missing = fx.data.join("missing");
 
-    for (folder, why) in [
-        (foreign.path(), "another device's mirror"),
-        (full.path(), "must be empty"),
-        (fx.data.as_path(), "Agaric's data"),
-        (inside.as_path(), "Agaric's data"),
-        (fx.data.parent().unwrap(), "Agaric's data"),
-        (Path::new("relative/folder"), "absolute"),
-        (missing.as_path(), "existing folder"),
+    for (folder, expected, why) in [
+        (
+            foreign.path(),
+            Some(ValidationCode::MirrorFolderOtherDevice),
+            "another device's mirror",
+        ),
+        (
+            full.path(),
+            Some(ValidationCode::MirrorFolderNotEmpty),
+            "must be empty",
+        ),
+        (
+            fx.data.as_path(),
+            Some(ValidationCode::MirrorFolderHoldsData),
+            "Agaric's data",
+        ),
+        (
+            inside.as_path(),
+            Some(ValidationCode::MirrorFolderHoldsData),
+            "Agaric's data",
+        ),
+        (
+            fx.data.parent().unwrap(),
+            Some(ValidationCode::MirrorFolderHoldsData),
+            "Agaric's data",
+        ),
+        (Path::new("relative/folder"), None, "absolute"),
+        (missing.as_path(), None, "existing folder"),
     ] {
         match refusal(folder).await {
-            Err(AppError::Validation { message, .. }) => {
+            Err(AppError::Validation { code, message }) => {
                 assert!(message.contains(why), "{folder:?}: {message}");
+                assert_eq!(code, expected, "{folder:?}");
             }
             other => panic!("{folder:?} must be refused, got {other:?}"),
         }

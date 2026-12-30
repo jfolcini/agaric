@@ -15,7 +15,7 @@
  */
 
 import { parseISO } from 'date-fns'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, CalendarX, Signal, SquareX } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type React from 'react'
 import { memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
@@ -62,6 +62,7 @@ import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { useToday } from '@/hooks/useToday'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { DATE_ICONS } from '@/lib/date-icons'
 import { dayFromToday, displayPageTitle, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lazyPart } from '@/lib/lazy-with-preload'
@@ -295,7 +296,9 @@ export function RowMenu({
   // A list can stay on screen past midnight.
   const day = useToday()
   const today = parseISO(day)
+  const DateIcon = movesDue ? DATE_ICONS.due : DATE_ICONS.scheduled
   const dayItem = (label: string, date: string): TargetMenuItem => ({
+    icon: <DateIcon />,
     label,
     note: formatShortDay(date),
     onSelect: () => void moveTo(date),
@@ -305,15 +308,19 @@ export function RowMenu({
         dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), day),
         dayItem(t('dateChip.tomorrow'), dayFromToday(1, today)),
         dayItem(t('dateChip.nextWeek'), nextWeekDay(today)),
-        { label: t('taskRow.menuPickDate'), onSelect: onPickDate },
-        ...(clearDates ? [{ label: t('agenda.noDate'), onSelect: () => void clearDates() }] : []),
+        { icon: <CalendarDays />, label: t('taskRow.menuPickDate'), onSelect: onPickDate },
+        ...(clearDates
+          ? [{ icon: <CalendarX />, label: t('agenda.noDate'), onSelect: () => void clearDates() }]
+          : []),
         {
+          icon: <Signal />,
           label: getPriorityLabel(priority, t),
           onSelect: () => void setRowTaskPriority(task, nextPriority(priority ?? null)),
         },
         ...(priority && nextPriority(priority) !== null
           ? [
               {
+                icon: <Signal />,
                 label: t('blockContext.noPriority'),
                 onSelect: () => void setRowTaskPriority(task, null),
               },
@@ -323,6 +330,7 @@ export function RowMenu({
     : []
   if (task?.todo_state && !isClosedTaskState(task.todo_state)) {
     items.push({
+      icon: <SquareX />,
       label: t('taskRow.menuCancel'),
       onSelect: () => void setRowTaskState(task, 'CANCELLED'),
     })
@@ -333,10 +341,7 @@ export function RowMenu({
       title={pageTitle}
       blockId={blockId}
       items={items}
-      {...(task && {
-        menuTitle: shownText(task.content ?? '') || t('common.empty'),
-        showsMenuTitle: true,
-      })}
+      menuSubject={shownText(task?.content ?? '')}
     >
       {children}
     </NewTabTarget>

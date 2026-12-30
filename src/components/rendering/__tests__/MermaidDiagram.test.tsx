@@ -8,10 +8,10 @@
  *  - a11y compliance
  */
 
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { useLook } from '@/hooks/useLook'
@@ -149,6 +149,66 @@ describe('MermaidDiagram', () => {
       expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
     })
     await screen.findByTestId('mermaid-diagram')
+    expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
+  })
+
+  it('keeps the drawing on a theme change until the next is ready, each under its own id', async () => {
+    let finish: (svg: string) => void = () => {}
+    mockedRender.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = (svg) => resolve({ svg, diagramType: 'flowchart', bindFunctions: vi.fn() })
+        }),
+    )
+    const { result } = renderHook(() => useTheme())
+    const { rerender } = render(<MermaidDiagram code="graph TD; A-->B;" />)
+    await act(async () => finish('<svg><text>light</text></svg>'))
+    act(() => {
+      result.current.setTheme('dark')
+    })
+    expect(screen.getByTestId('mermaid-diagram')).toHaveTextContent('light')
+    // Mermaid takes an element with the id it is given off the page.
+    const [first, second] = mockedRender.mock.calls.slice(-2).map(([id]) => id)
+    expect(second).not.toBe(first)
+    await act(async () => finish('<svg><text>dark</text></svg>'))
+    expect(screen.getByTestId('mermaid-diagram')).toHaveTextContent('dark')
+
+    rerender(<MermaidDiagram code="graph TD; C-->D;" />)
+    expect(screen.getByTestId('mermaid-loading')).toBeInTheDocument()
+  })
+
+  it('re-renders when more contrast comes on, which changes the tokens alone', async () => {
+    mockedRender.mockResolvedValue({
+      svg: '<svg><text>X</text></svg>',
+      diagramType: 'flowchart',
+      bindFunctions: vi.fn(),
+    })
+    let moreContrast = false
+    let tell: () => void = () => {}
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('prefers-contrast') && moreContrast,
+          addEventListener: (_: string, listener: () => void) => {
+            if (query.includes('prefers-contrast')) {
+              const before = tell
+              tell = () => {
+                before()
+                listener()
+              }
+            }
+          },
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    onTestFinished(() => matchMedia.mockRestore())
+    localStorage.setItem('theme-preference', 'dracula')
+    render(<MermaidDiagram code="graph TD; A-->B;" />)
+    await screen.findByTestId('mermaid-diagram')
+    const rendersBefore = mockedRender.mock.calls.length
+
+    moreContrast = true
+    await act(async () => tell())
     expect(mockedRender.mock.calls.length).toBe(rendersBefore + 1)
   })
 
@@ -315,6 +375,28 @@ describe('MermaidDiagram', () => {
     expect(errorEl.querySelector('code')?.textContent).toBe('invalid mermaid')
   })
 
+  it('says which line the mistake is on, the parser’s own words under it', async () => {
+    const words = 'Parse error on line 2:\n...TD; A--\n-----^\nExpecting LINK'
+    mockedRender.mockRejectedValue(new Error(words))
+    render(<MermaidDiagram code="graph TD; A--" />)
+
+    const error = await screen.findByTestId('mermaid-error')
+    expect(within(error).getByText('This diagram has a mistake on line 2')).toBeInTheDocument()
+    expect(error).toHaveTextContent('Expecting LINK')
+  })
+
+  // Mermaid counts the lines left once it has taken these out.
+  it.each(['%% a comment\ngraph TD; A--', '---\ntitle: x\n---\ngraph TD; A--'])(
+    'names no line of a source it does not count whole: %j',
+    async (code) => {
+      mockedRender.mockRejectedValue(new Error('Parse error on line 2:\nExpecting LINK'))
+      render(<MermaidDiagram code={code} />)
+
+      const error = await screen.findByTestId('mermaid-error')
+      expect(within(error).getByText('This diagram has a mistake')).toBeInTheDocument()
+    },
+  )
+
   it('shows error state with non-Error rejection', async () => {
     mockedRender.mockRejectedValue('string error')
 
@@ -415,7 +497,8 @@ describe('MermaidDiagram', () => {
     await user.click(screen.getByRole('button', { name: 'Expand' }))
 
     const dialog = screen.getByRole('dialog')
-    const svg = dialog.querySelector('svg')
+    const surface = screen.getByTestId('diagram-viewer-surface')
+    const svg = surface.querySelector('svg')
     expect(svg).toHaveAttribute('width', '300')
     expect(svg).toHaveAttribute('height', '100')
     expect(svg?.getAttribute('style') ?? '').not.toContain('max-width')
