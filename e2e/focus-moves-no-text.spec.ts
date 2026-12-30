@@ -101,13 +101,18 @@ test.describe('focus moves no text sideways @editor @pages', () => {
         const range = document.createRange()
         range.selectNodeContents(text)
         const box = el.getBoundingClientRect()
-        const starts = [...range.getClientRects()].map((line) => Math.round(line.left - box.left))
+        // By line: the editor has a box of its own for the space a line ends with.
+        const starts: Record<number, number> = {}
+        for (const { top, left } of range.getClientRects()) {
+          const line = Math.round(top - box.top)
+          starts[line] = Math.min(starts[line] ?? Infinity, Math.round(left - box.left))
+        }
         return { starts, height: Math.round(box.height) }
       })
     await expect(embedded.getByText('Walk the harbour')).toBeVisible()
     const locked = await lines()
-    expect(locked.starts.length).toBeGreaterThan(1)
-    expect(new Set(locked.starts).size, 'each line under the first').toBe(1)
+    expect(Object.keys(locked.starts).length).toBeGreaterThan(1)
+    expect(new Set(Object.values(locked.starts)).size, 'each line under the first').toBe(1)
     await embed.getByRole('button', { name: 'Edit this embed in place' }).click()
     await expect(embedded.locator('.ProseMirror')).toBeVisible()
     expect(await lines()).toEqual(locked)

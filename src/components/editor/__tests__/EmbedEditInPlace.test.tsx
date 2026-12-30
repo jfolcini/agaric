@@ -321,7 +321,9 @@ describe('the per-embed unlock', () => {
 
     // The row keeps what stood around its text.
     const editor = await screen.findByTestId('block-editor')
-    expect(editor.closest('.embed-row-text')?.querySelector('.embed-row-marker')).not.toBeNull()
+    expect(editor.closest('.embed-row-text')?.querySelector('.embed-row-marker')).toBeInstanceOf(
+      HTMLElement,
+    )
 
     // …and a click still moves it to any other row.
     await user.click(await embedRow('Child of target'))
