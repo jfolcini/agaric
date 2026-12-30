@@ -660,13 +660,11 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     openPalette()
     await screen.findByTestId('palette-recent-PAGE_R')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
-    const menu = await screen.findByTestId('palette-action-menu')
     // First action is auto-focused on mount.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByTestId('palette-action-open'))
     })
     fireEvent.keyDown(screen.getByTestId('palette-action-open'), { key: 'ArrowDown' })
-    expect(menu).toContainElement(document.activeElement as HTMLElement)
     expect(document.activeElement).toBe(screen.getByTestId('palette-action-open-new-tab'))
   })
 
@@ -869,6 +867,28 @@ describe('CommandPalette — partitioned query', () => {
     expect(screen.getByTestId('palette-page-header-PAGE_FRESH')).toBeInTheDocument()
     // …and the stale response never rendered.
     expect(screen.queryByTestId('palette-page-header-PAGE_STALE')).toBeNull()
+  })
+
+  it('stops loading when the space goes while a search is on its way, whose answer comes too late', async () => {
+    let answer: (found: ReturnType<typeof partitionedResp>) => void = () => {}
+    mockedSearchBlocksPartitioned.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'plan' } })
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    expect(screen.getByTestId('palette-loading-shimmer')).toBeInTheDocument()
+
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: null })
+    })
+    expect(screen.queryByTestId('palette-loading-shimmer')).toBeNull()
+
+    await act(async () => answer(partitionedResp([makePageRow('PAGE_LATE', 'Plan')], [])))
+    expect(screen.queryByTestId('palette-page-header-PAGE_LATE')).toBeNull()
   })
 
   it('does not repopulate stale results after the input is cleared mid-flight (#736)', async () => {

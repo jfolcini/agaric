@@ -95,6 +95,17 @@ async function place(el: Locator): Promise<[x: number, y: number]> {
   return [x, y]
 }
 
+/** How many of the cards drawn cover part of another. */
+const overlaps = (page: Page): Promise<number> =>
+  cards(page).evaluateAll((els) => {
+    const boxes = els.map((el) => el.getBoundingClientRect())
+    return boxes.filter((a, i) =>
+      boxes
+        .slice(i + 1)
+        .some((b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom),
+    ).length
+  })
+
 /** Drag card `el` by (`dx`, `dy`) world pixels; it is 240 world pixels wide. */
 async function dragBy(page: Page, el: Locator, dx: number, dy: number): Promise<void> {
   const box = await el.boundingBox()
@@ -165,16 +176,7 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await setCanvas(page, true)
     await expect(cards(page)).toHaveCount(10)
 
-    const overlaps = (): Promise<number> =>
-      cards(page).evaluateAll((els) => {
-        const boxes = els.map((el) => el.getBoundingClientRect())
-        return boxes.filter((a, i) =>
-          boxes
-            .slice(i + 1)
-            .some((b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom),
-        ).length
-      })
-    expect(await overlaps()).toBe(0)
+    expect(await overlaps(page)).toBe(0)
 
     // Written elsewhere, as on another device: they wait in a grid beside the placed cards.
     await add('Later and long\n'.repeat(12).trim())
@@ -182,7 +184,32 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await settleBackend(page)
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(16)
-    expect(await overlaps()).toBe(0)
+    expect(await overlaps(page)).toBe(0)
+  })
+
+  test('at the largest text size, leaves room for words of which one fits a line', async ({
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.setItem('agaric-font-size', 'large'))
+    await page.reload()
+    await waitForBoot(page)
+    const { pageId } = await seedPage(page)
+    const contents = ['Donaudampfschiff '.repeat(12).trim(), ...Array<string>(5).fill('Short')]
+    for (const content of contents) {
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+        blockId: null,
+      })
+    }
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveCount(8)
+    expect(await overlaps(page)).toBe(0)
   })
 
   test('leaves room for a heading, a task’s marks and the count of its nested blocks', async ({

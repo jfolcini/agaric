@@ -41,6 +41,7 @@ function renderBody(
   onEscalate: (query: string) => void = vi.fn(),
   currentSpaceId: string | null = 'space-1',
   allTags: readonly TagCacheRow[] = [],
+  onAnswer: (query: string | null) => void = vi.fn(),
 ) {
   // The search effect only fires once the space store is ready.
   useSpaceStore.setState({ currentSpaceId, isReady: true })
@@ -50,7 +51,7 @@ function renderBody(
   return render(
     <Command label="Palette">
       <CommandList>
-        <TagsModeBody allTags={allTags} onEscalate={onEscalate} onAnswer={() => {}} t={t} />
+        <TagsModeBody allTags={allTags} onEscalate={onEscalate} onAnswer={onAnswer} t={t} />
       </CommandList>
     </Command>,
   )
@@ -129,6 +130,15 @@ describe('TagsModeBody', () => {
     useCommandPaletteStore.setState({ query: '' })
     renderBody(vi.fn(), null)
     expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsWelcomeEmpty')
+    expect(mockSearch).not.toHaveBeenCalled()
+  })
+
+  it('answers what is typed with no tags when there is no space to search', async () => {
+    useCommandPaletteStore.setState({ query: '#plan' })
+    const onAnswer = vi.fn()
+    renderBody(vi.fn(), null, [], onAnswer)
+    await waitFor(() => expect(onAnswer).toHaveBeenLastCalledWith('#plan'))
+    expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsNoResults')
     expect(mockSearch).not.toHaveBeenCalled()
   })
 

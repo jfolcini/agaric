@@ -11,6 +11,7 @@ While the search text names no page, a **Create page "…"** row after the resul
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
 
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
+  The `//` of an address is no folder: a page titled `https://example.com` is one row, and one file in an export and in the Markdown mirror.
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
@@ -34,7 +35,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it, in the menu's *Rename* too; `Esc` gives the old one back.
   When it failed for another reason than the title, the message offers *Retry*.
   A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
-  What you paste into a title becomes one line of plain text.
+  What you paste or drop into a title becomes one line of plain text.
   Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
   Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).

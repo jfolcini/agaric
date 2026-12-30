@@ -12,7 +12,7 @@
  *  - axe(container) is clean for the typical empty + populated states
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -138,6 +138,25 @@ describe('Command (cmdk wrapper)', () => {
     await user.keyboard('{ArrowDown}{Enter}')
 
     expect(onSelect).toHaveBeenCalledWith('banana')
+  })
+
+  it.each([
+    ['J', 'о', 'KeyJ', 'banana'],
+    ['N', 'т', 'KeyN', 'banana'],
+    ['K', 'л', 'KeyK', 'apple'],
+    ['P', 'з', 'KeyP', 'apple'],
+  ])('Ctrl+%s moves the selection on a Russian keyboard too', async (_, key, code, landsOn) => {
+    const onSelect = vi.fn()
+    const user = userEvent.setup()
+    render(<Harness onSelect={onSelect} />)
+    const input = screen.getByRole('combobox')
+    await user.click(input)
+    if (landsOn === 'apple') await user.keyboard('{ArrowDown}')
+
+    fireEvent.keyDown(input, { key, code, ctrlKey: true })
+    await user.keyboard('{Enter}')
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(landsOn)
   })
 
   it('disabled item exposes data-disabled and is skipped by Enter', async () => {

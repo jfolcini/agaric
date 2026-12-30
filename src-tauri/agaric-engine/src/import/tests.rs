@@ -1117,7 +1117,7 @@ fn a_first_bullet_shaped_like_a_property_is_a_block() {
 /// tags, each a comma-separated list whose items may be written as
 /// `[[Page]]` or `#tag`; a comma inside `[[…]]` is the name's own. Other
 /// keys, `title::` included, are page properties as written, and a
-/// reserved key is filtered as front matter filters it.
+/// reserved key is text, as front matter keeps it.
 #[test]
 fn logseq_alias_and_tags_lines_are_lists() {
     let output = parse_logseq_markdown(
@@ -1141,7 +1141,8 @@ fn logseq_alias_and_tags_lines_are_lists() {
         ["project", "q3", "Q3 plans", "x"]
     );
     assert_eq!(output.blocks.len(), 1);
-    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    assert_eq!(output.frontmatter_text, ["space: S"]);
+    assert_eq!(output.warnings.len(), 1, "{:?}", output.warnings);
 }
 
 /// A Logseq `id:: <uuid>` line is its block's anchor, so a
@@ -2107,4 +2108,30 @@ fn snapshot_import_progress_update_wire_shapes() {
     for (name, update) in cases {
         insta::assert_yaml_snapshot!(format!("import_progress_{name}"), update);
     }
+}
+
+/// Red: a page property under a key the app keeps for itself was dropped
+/// without a word, as YAML and as Logseq's line alike.
+#[test]
+fn a_reserved_page_property_is_kept_as_text() {
+    let output = parse_logseq_markdown(
+        "---\ncreated_at: 2024-01-05\nwriter: Ana\n---\nspace:: Work\n- body",
+    );
+    assert_eq!(
+        output.frontmatter,
+        [("writer".to_string(), "Ana".to_string())]
+    );
+    assert_eq!(
+        output.frontmatter_text,
+        ["created_at: 2024-01-05", "space: Work"]
+    );
+    assert_eq!(
+        output.warnings,
+        [
+            "front matter `created_at: 2024-01-05` was kept as text: it names a property the app \
+             keeps for itself",
+            "front matter `space: Work` was kept as text: it names a property the app keeps for \
+             itself",
+        ]
+    );
 }
