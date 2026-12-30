@@ -542,6 +542,14 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       })
     }
 
+    /** Leaving the text saves it at once, where a pause in the typing takes its time. */
+    function typeAndLeave(editor: Editor, text: string): void {
+      type(editor, text)
+      act(() => {
+        editor.view.dom.blur()
+      })
+    }
+
     async function stored(): Promise<Array<string | null>> {
       const { blocks } = unwrap(await commands.loadPageSubtree(SEED_IDS.PAGE_DAILY, scope))
       return blocks.map(({ content }) => content)
@@ -558,7 +566,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       await merge(own)
 
       const next = await moved(editor)
-      type(next, 'ne')
+      typeAndLeave(next, 'ne')
 
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
       expect(toast.error).not.toHaveBeenCalled()
@@ -584,7 +592,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
 
       const next = await editorIn(todaySection())
       expect(next.view.hasFocus()).toBe(true)
-      type(next, 'ne')
+      typeAndLeave(next, 'ne')
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
     })
 
@@ -642,7 +650,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
         await waitFor(async () => expect(await stored()).toEqual([...peers, ...saved]))
 
       const next = await moved(editor)
-      type(next, 'second')
+      typeAndLeave(next, 'second')
 
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'first', 'second']))
       expect(toast.error).not.toHaveBeenCalled()
@@ -681,7 +689,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
         act(() => answer())
         const next = await editorIn(todaySection())
         await waitFor(() => expect(next.view.hasFocus()).toBe(true))
-        type(next, 'second')
+        typeAndLeave(next, 'second')
 
         await waitFor(async () => expect(await stored()).toEqual([...peers, 'first', 'second']))
       },
@@ -702,7 +710,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
         editor.view.focus()
       })
       const next = await moved(editor)
-      type(next, ' more')
+      typeAndLeave(next, ' more')
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line more']))
     })
 
@@ -723,7 +731,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       await merge(own)
 
       const next = await moved(editor)
-      type(next, ' more')
+      typeAndLeave(next, ' more')
 
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'stored and more']))
       expect(toast.error).not.toHaveBeenCalled()
@@ -751,7 +759,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       type(editor, 'over')
 
       const next = await moved(editor)
-      type(next, ' both')
+      typeAndLeave(next, ' both')
 
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'over both']))
       expect(toast.error).not.toHaveBeenCalled()
@@ -787,7 +795,7 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       await merge(own)
 
       const next = await moved(editor)
-      type(next, ' more')
+      typeAndLeave(next, ' more')
 
       await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line more']))
     })

@@ -21,11 +21,19 @@ import {
   startAlpha,
   warmUp,
 } from '@/lib/graph-forces'
-import { LABEL_FONT_PX, LABEL_GAP, LABEL_HALO_PX, visibleLabels } from '@/lib/graph-labels'
+import {
+  type Box,
+  LABEL_FONT_PX,
+  LABEL_GAP,
+  LABEL_HALO_PX,
+  type LabelSide,
+  visibleLabels,
+} from '@/lib/graph-labels'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
+import { glideAfterFlick } from '@/lib/pan-glide'
 import { shouldReduceMotion } from '@/lib/preferences'
 import type { NodePosition, WorkerNode, WorkerOutboundMessage } from '@/workers/graph-worker-types'
 
@@ -53,6 +61,11 @@ export const ZOOM_FIT_DURATION_MS = 300
  * phone's narrow canvas does not spend a third of its width on margins.
  */
 const FIT_PADDING = 64
+
+/** The size of the canvas, or the default before it is laid out. */
+function canvasSize(svg: SVGSVGElement | null): { width: number; height: number } {
+  return { width: svg?.clientWidth || DEFAULT_WIDTH, height: svg?.clientHeight || DEFAULT_HEIGHT }
+}
 
 function fitPadding(width: number, height: number): number {
   return Math.min(FIT_PADDING, Math.min(width, height) / 8)
@@ -268,6 +281,8 @@ function drawNodes(
         .append('g')
         .attr('class', 'node')
         .attr('role', 'option')
+        // Until `createApplyPositions` first places it: unplaced, it stands in the corner.
+        .attr('visibility', 'hidden')
         .style('cursor', 'pointer')
 
       // Hit-area circle for touch targets (44px diameter).
@@ -283,7 +298,6 @@ function drawNodes(
       // The halo, in the canvas colour, keeps a label legible over edges.
       grp
         .append('text')
-        .attr('dy', '0.35em')
         .attr('fill', 'var(--foreground)')
         .attr('stroke', 'var(--background)')
         .attr('stroke-linejoin', 'round')
@@ -302,7 +316,6 @@ function drawNodes(
     .attr('aria-label', (d) => d.label)
 
   node.select<SVGCircleElement>('circle:nth-child(2)').attr('r', radiusOf)
-  node.select<SVGTextElement>('text').attr('dx', (d) => radiusOf(d) + LABEL_GAP)
   markNodes(node, marks)
 
   // Roving tabindex: only ONE node is in the page tab order at a
@@ -499,11 +512,34 @@ function attachNodeActions(node: NodeSel, actions: NodeActions): void {
   })
 }
 
+/** Along the text: its anchor and its baseline, in em, which centres the line beside the node. */
+const LABEL_ATTRS: Readonly<Record<LabelSide, { anchor: string; dy: string }>> = {
+  right: { anchor: 'start', dy: '0.35em' },
+  left: { anchor: 'end', dy: '0.35em' },
+  below: { anchor: 'middle', dy: '0.95em' },
+  above: { anchor: 'middle', dy: '-0.3em' },
+}
+
+/** Show the label of each node in `shown` on its side of the disc, and hide the rest. */
+function drawLabels(node: NodeSel, shown: ReadonlyMap<string, LabelSide>): void {
+  node.select<SVGTextElement>('text').each(function (d) {
+    const side = shown.get(d.id)
+    const label = select(this).attr('display', side === undefined ? 'none' : null)
+    if (side === undefined) return
+    const away = nodeRadius(d.degree ?? 0) + LABEL_GAP
+    label
+      .attr('text-anchor', LABEL_ATTRS[side].anchor)
+      .attr('x', side === 'right' ? away : side === 'left' ? -away : 0)
+      .attr('y', side === 'below' ? away : side === 'above' ? -away : 0)
+      .attr('dy', LABEL_ATTRS[side].dy)
+  })
+}
+
 interface NeighbourhoodHighlight {
   hover: (id: string | null) => void
   focus: (id: string | null) => void
   mark: (marks: NodeMarks) => void
-  /** Show the labels `visibleLabels` picks at the current zoom and hide the rest. */
+  /** Show the labels `visibleLabels` picks in the current view and hide the rest. */
   placeLabels: () => void
 }
 
@@ -530,22 +566,23 @@ function createNeighbourhoodHighlight(
   let current = marks.currentPageId
 
   const pinnedLabels = (): Set<string> => {
-    const pinned = new Set<string>()
-    for (const id of [current, hovered, focused, selected]) {
-      if (id === null) continue
-      pinned.add(id)
-      for (const neighbour of neighbours.get(id) ?? []) pinned.add(neighbour)
-    }
+    // In the order they take their places: the node itself before its neighbours.
+    const centres = [hovered, focused, selected, current].filter((id) => id !== null)
+    const pinned = new Set(centres)
+    for (const id of centres) for (const next of neighbours.get(id) ?? []) pinned.add(next)
     return pinned
   }
 
   const placeLabels = (): void => {
     const first = node.node()
     if (!first) return
-    const shown = visibleLabels(node.data(), zoomTransform(first).k, pinnedLabels(), (d) =>
-      labelText(d, selected),
+    const { k, x, y } = zoomTransform(first)
+    const { width, height } = canvasSize(first.ownerSVGElement)
+    const view = { left: -x, right: width - x, top: -y, bottom: height - y }
+    drawLabels(
+      node,
+      visibleLabels(node.data(), k, pinnedLabels(), (d) => labelText(d, selected), view),
     )
-    node.select('text').attr('display', (d) => (shown.has(d.id) ? null : 'none'))
   }
 
   const apply = (): void => {
@@ -587,16 +624,10 @@ function createNeighbourhoodHighlight(
   }
 }
 
-/** The label keeps its size and weight, so focus never moves the text. */
-function attachNodeFocusStyles(node: NodeSel, highlight: NeighbourhoodHighlight): void {
-  node.on('focus', function (_event, d) {
-    select(this).select('circle:nth-child(2)').attr('stroke', 'var(--ring)').attr('stroke-width', 2)
-    highlight.focus(d.id)
-  })
-  node.on('blur', function () {
-    select(this).select('circle:nth-child(2)').attr('stroke', null).attr('stroke-width', null)
-    highlight.focus(null)
-  })
+/** The ring round a focused node's disc is `controls.css`'s, on keyboard focus only. */
+function attachNodeFocus(node: NodeSel, highlight: NeighbourhoodHighlight): void {
+  node.on('focus', (_event, d) => highlight.focus(d.id))
+  node.on('blur', () => highlight.focus(null))
 }
 
 /** Hover and press radii are relative to the node's own, so hover never shrinks a hub. */
@@ -660,7 +691,7 @@ export function patchGraphSelections(
   attachNodeActions(node, actions)
   attachNodeRovingKeys(node, actions.reveal)
   const highlight = createNeighbourhoodHighlight(node, link, simEdges, marks)
-  attachNodeFocusStyles(node, highlight)
+  attachNodeFocus(node, highlight)
   attachNodeHover(node, highlight, radiusOf)
 
   return { link, node, highlight }
@@ -673,8 +704,7 @@ export function renderGraphElements(
   actions: NodeActions,
   marks: NodeMarks = NO_MARKS,
 ): RenderResult {
-  const width = svg.clientWidth || DEFAULT_WIDTH
-  const height = svg.clientHeight || DEFAULT_HEIGHT
+  const { width, height } = canvasSize(svg)
 
   const svgSel = select(svg)
   svgSel.selectAll('*').remove()
@@ -753,11 +783,17 @@ export function setupZoomBehavior(
   const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = zoom<SVGSVGElement, unknown>()
     // d3's own reads the SVG's `100%` width, which throws once the view is left;
     // a transition still pending then reads it.
-    .extent(() => [
-      [0, 0],
-      [svg.clientWidth || DEFAULT_WIDTH, svg.clientHeight || DEFAULT_HEIGHT],
-    ])
+    .extent(() => {
+      const { width, height } = canvasSize(svg)
+      return [
+        [0, 0],
+        [width, height],
+      ]
+    })
     .scaleExtent([0.1, 4])
+    .constrain((transform, [, [width, height]]) =>
+      keepInSight(transform, g.selectAll<SVGGElement, GraphNode>('g.node').data(), width, height),
+    )
     .wheelDelta(wheelStep)
     // d3's own filter, but for a double tap on a node, which selects and opens it: d3 zooms on
     // the second lift, and asks here first.
@@ -773,7 +809,7 @@ export function setupZoomBehavior(
     })
     .on('end', onZoomEnd)
   svgSel.call(zoomBehavior)
-  svg.setAttribute('tabindex', '0')
+  glideAfterFlick(zoomBehavior)
   return zoomBehavior
 }
 
@@ -804,6 +840,24 @@ export function createZoomKeyHandler(
   }
 }
 
+/** The box round every placed node's centre, or null with none placed. */
+function boundsOf(nodes: readonly SimulationNodeDatum[]): Box | null {
+  const box = {
+    left: Number.POSITIVE_INFINITY,
+    right: Number.NEGATIVE_INFINITY,
+    top: Number.POSITIVE_INFINITY,
+    bottom: Number.NEGATIVE_INFINITY,
+  }
+  for (const { x, y } of nodes) {
+    if (x === undefined || y === undefined) continue
+    box.left = Math.min(box.left, x)
+    box.right = Math.max(box.right, x)
+    box.top = Math.min(box.top, y)
+    box.bottom = Math.max(box.bottom, y)
+  }
+  return box.left > box.right ? null : box
+}
+
 /**
  * The zoom that frames every placed node, centred, with `fitPadding` screen
  * pixels to spare and the scale capped at `FIT_MAX_SCALE`.
@@ -813,28 +867,42 @@ export function fitTransform(
   width: number,
   height: number,
 ): ZoomTransform {
-  let minX = Number.POSITIVE_INFINITY
-  let minY = Number.POSITIVE_INFINITY
-  let maxX = Number.NEGATIVE_INFINITY
-  let maxY = Number.NEGATIVE_INFINITY
-  for (const { x, y } of nodes) {
-    if (x === undefined || y === undefined) continue
-    minX = Math.min(minX, x)
-    minY = Math.min(minY, y)
-    maxX = Math.max(maxX, x)
-    maxY = Math.max(maxY, y)
-  }
-  if (minX > maxX) return zoomIdentity
+  const box = boundsOf(nodes)
+  if (box === null) return zoomIdentity
   const padding = fitPadding(width, height)
   const scale = Math.min(
-    (width - 2 * padding) / (maxX - minX),
-    (height - 2 * padding) / (maxY - minY),
+    (width - 2 * padding) / (box.right - box.left),
+    (height - 2 * padding) / (box.bottom - box.top),
     FIT_MAX_SCALE,
   )
   return zoomIdentity
     .translate(width / 2, height / 2)
     .scale(scale)
-    .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
+    .translate(-(box.left + box.right) / 2, -(box.top + box.bottom) / 2)
+}
+
+/**
+ * `transform`, moved back just as far as it takes for half the nodes' box, or half the canvas
+ * where that is less, to show each way: no pan or zoom loses the graph. The box and not a node,
+ * so a pan goes smoothly over a gap wider than the canvas.
+ */
+export function keepInSight(
+  transform: ZoomTransform,
+  nodes: readonly SimulationNodeDatum[],
+  width: number,
+  height: number,
+): ZoomTransform {
+  const box = boundsOf(nodes)
+  if (box === null) return transform
+  const back = (lo: number, hi: number, size: number): number => {
+    const shown = Math.max(fitPadding(width, height), Math.min(hi - lo, size) / 2)
+    return Math.max(0, shown - hi) + Math.min(0, size - shown - lo)
+  }
+  const dx = back(transform.applyX(box.left), transform.applyX(box.right), width)
+  const dy = back(transform.applyY(box.top), transform.applyY(box.bottom), height)
+  return dx === 0 && dy === 0
+    ? transform
+    : zoomIdentity.translate(transform.x + dx, transform.y + dy).scale(transform.k)
 }
 
 /**
@@ -967,7 +1035,7 @@ export function createApplyPositions(link: LinkSel, node: NodeSel): () => void {
       .attr('x2', (d) => (d.target as GraphNode).x ?? 0)
       .attr('y2', (d) => (d.target as GraphNode).y ?? 0)
 
-    node.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`)
+    node.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`).attr('visibility', null)
   }
 }
 

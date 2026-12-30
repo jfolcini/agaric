@@ -284,6 +284,21 @@ describe('GraphView local-graph mode (#1429)', () => {
     )
   })
 
+  it('counts the pages the filters keep only while the whole graph is drawn', async () => {
+    localStorage.setItem(
+      `agaric:graph-filters:${useSpaceStore.getState().currentSpaceId}`,
+      JSON.stringify([{ type: 'hasBacklinks', value: true }]),
+    )
+    await renderGraph()
+    expect(await screen.findByTestId('graph-filter-count')).toHaveTextContent(
+      'Showing 3 of 5 pages',
+    )
+
+    fireEvent.click(screen.getByTestId('local-graph-toggle'))
+
+    await waitFor(() => expect(screen.queryByTestId('graph-filter-count')).not.toBeInTheDocument())
+  })
+
   it('remembers mode and depth across remounts, per space (#5433)', async () => {
     const first = render(<GraphView />)
     await waitFor(() => expect(screen.getByTestId('graph-view')).toBeInTheDocument())

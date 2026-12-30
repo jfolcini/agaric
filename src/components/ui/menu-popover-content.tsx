@@ -1,7 +1,4 @@
-import type { Popover as PopoverPrimitive } from 'radix-ui'
-import type * as React from 'react'
-
-import { PopoverContent } from '@/components/ui/popover'
+import { PopoverContent, type PopoverContentProps } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 /**
@@ -24,11 +21,7 @@ import { cn } from '@/lib/utils'
  *    they pick `w-72` / `w-56` based on field layout, not menu density)
  *  - the breadcrumb overflow popover (auto-shrinks to fit longest crumb)
  */
-const MenuPopoverContent = ({
-  ref,
-  className,
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) => (
+const MenuPopoverContent = ({ ref, className, ...props }: PopoverContentProps) => (
   <PopoverContent
     ref={ref}
     className={cn('w-64 max-w-[calc(100vw-1.5rem)] p-1', className)}

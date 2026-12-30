@@ -23,20 +23,26 @@ import { pickerOpen, treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import { makeRoom } from '@/editor/page-mode/page-paste'
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
-import { rememberCut } from '@/editor/pasted-input'
+import { copiedAgain, rememberCut } from '@/editor/pasted-input'
 import { blockIdOf, holdsId } from '@/editor/token-ids'
+import { type CopiedForms, lastCopied } from '@/lib/clipboard'
 import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 
-/** The last cut made in a page's editor: its Document text, its whole blocks, and it as ProseMirror's HTML. */
-let lastPageCut: { view: EditorView; documentText: string; ids: string[]; html: string } | null =
-  null
+/** The last cut made in a page's editor, `copy` on the clipboard: its whole blocks, and it as ProseMirror's HTML. */
+let lastPageCut: {
+  view: EditorView
+  copy: CopiedForms | null
+  documentText: string
+  ids: string[]
+  html: string
+} | null = null
 
 /** `ids`, none where it was parts of blocks, were cut as `slice`, `documentText` on the clipboard. */
 function rememberPageCut(view: EditorView, documentText: string, ids: string[], slice: Slice) {
   const html = view.serializeForClipboard(slice).dom.innerHTML
-  lastPageCut = { view, documentText, ids, html }
+  lastPageCut = { view, copy: lastCopied(), documentText, ids, html }
   rememberCut(ids, documentText)
 }
 
@@ -137,7 +143,8 @@ const rootsIn = ({ doc }: EditorState, { first, end }: { first: number; end: num
  */
 function ownHtml(view: EditorView, documentText: string): string | null {
   if (lastPageCut?.view !== view || lastPageCut.documentText !== documentText) return null
-  const { ids, html } = lastPageCut
+  const { copy, ids, html } = lastPageCut
+  if (copiedAgain(copy, documentText)) return null
   return ids.some((id) => holdsId(view.state.doc, id)) ? null : html
 }
 

@@ -232,6 +232,20 @@ async function flushMicrotasks() {
   }
 }
 
+/**
+ * Unmount, and see the `cancel_pairing` of the close through in the test that armed the window: it
+ * reaches `invoke` some microtasks later, where it would count in the next test.
+ *
+ * `answer` answers it where the test holds it. Unanswered, it is given up after
+ * `PAIRING_MUTATION_TIMEOUT_MS`, and warns in whichever test a slow run has reached by then.
+ */
+async function unmountAndDrain(unmount: () => void, answer?: () => void) {
+  unmount()
+  await flushMicrotasks()
+  answer?.()
+  await flushMicrotasks()
+}
+
 // Reaches the joiner's waiting state via `fireEvent` under FAKE timers, for
 // tests that go on to advance the countdown interval. This is NOT
 // interchangeable with `enterWaitingState` below: `setInterval` handles
@@ -770,15 +784,8 @@ describe('PairingDialog', () => {
       // blanket `undefined`, also keeps `executeLoadPeers`'s `onSuccess`
       // (`peerList.map(...)`) from throwing into a swallowed `logger.warn`.
       //
-      // This hand-rolls a drain that `unmountAndDrain` (defined below, in
-      // the `#3714/#3715 the queue is device-scoped and bounded` describe
-      // block) also provides. Not consolidated: that helper is a single
-      // `flushMicrotasks()` pass, scoped inside that describe on the
-      // assumption that whatever `unmount()` enqueues settles on its own
-      // (those tests supply resolvers up front). This test needs the extra
-      // hop this loop exists for — see above — so a single-pass drain would
-      // silently under-drain it. If you touch either drain helper, check
-      // whether the other one's assumption still holds.
+      // Not `unmountAndDrain`: nothing is answered here until after `unmount()`,
+      // so the queue can need more than its one round.
       unmount()
       const MAX_DRAIN_PASSES = 20
       let drainPasses = 0
@@ -1869,7 +1876,7 @@ describe('PairingDialog', () => {
         return undefined
       })
 
-      const { rerender } = render(<PairingDialog open onOpenChange={vi.fn()} />)
+      const { rerender, unmount } = render(<PairingDialog open onOpenChange={vi.fn()} />)
       await screen.findByText('alpha bravo charlie delta')
       expect(countInvokes('start_pairing')).toBe(1)
 
@@ -1890,6 +1897,8 @@ describe('PairingDialog', () => {
         expect(countInvokes('start_pairing')).toBe(2)
       })
       expect(await screen.findByText('alpha bravo charlie delta')).toBeInTheDocument()
+
+      await unmountAndDrain(unmount, () => resolveCancel())
     })
 
     // -------------------------------------------------------------------
@@ -2211,34 +2220,6 @@ describe('PairingDialog', () => {
   // -----------------------------------------------------------------------
   describe('#3714/#3715 the queue is device-scoped and bounded', () => {
     /**
-     * Unmount and let the close/unmount cleanup's `cancel_pairing` be
-     * DISPATCHED inside the test that armed it.
-     *
-     * Every test here ends with a live pairing window, so RTL's `afterEach`
-     * `cleanup()` fires that clear — and `pairingMutations.cancel()` reaches
-     * `invoke` a microtask later, which can be after the NEXT test's
-     * `vi.clearAllMocks()`. The stray call is then counted against a test that
-     * never made it (it is the current `mockImplementation` that records it),
-     * which is a real flake: it passed in isolation and failed in the full
-     * suite. Draining it here keeps each test's counts its own.
-     *
-     * This is a single `flushMicrotasks()` pass, not a loop — it relies on
-     * every test in this describe supplying its resolvers up front, so
-     * whatever `unmount()` enqueues settles inside that one flush. The
-     * "shows loading state while the host is initializing" test above
-     * hand-rolls a *looping* drain instead, because there nothing
-     * is resolved until after `unmount()`, so the mutation queue can need
-     * more than one hop to surface `cancel_pairing` on `pendingInvokes`. Not
-     * consolidated into one helper — if you change either drain, check
-     * whether the other site's assumption (single-flush vs. needs-a-loop)
-     * still holds.
-     */
-    async function unmountAndDrain(unmount: () => void) {
-      unmount()
-      await flushMicrotasks()
-    }
-
-    /**
      * Holds `open` in state the way `DeviceManagement` does, so
      * `onOpenChange(false)` genuinely closes the dialog instead of being
      * swallowed by a spy. Without this the cleanup effect never fires and
@@ -2322,7 +2303,7 @@ describe('PairingDialog', () => {
       ])
       expect(await screen.findByText('alpha bravo charlie delta')).toBeInTheDocument()
 
-      await unmountAndDrain(unmount)
+      await unmountAndDrain(unmount, () => pendingCancels[2]?.())
     })
 
     it('a remount cannot arm a window ahead of the previous instance’s in-flight clear (#3715)', async () => {
@@ -2364,7 +2345,7 @@ describe('PairingDialog', () => {
       expect(mutations).toEqual(['start_pairing', 'cancel_pairing', 'start_pairing'])
       expect(await screen.findByText('alpha bravo charlie delta')).toBeInTheDocument()
 
-      await unmountAndDrain(second.unmount)
+      await unmountAndDrain(second.unmount, () => resolveCancel())
     })
 
     it('a start_pairing that never answers surfaces the bound through the error banner (#3715)', async () => {
