@@ -561,6 +561,17 @@ describe('useBlockProperties handleTogglePriority toast and announcer', () => {
     expect(mockedToastError).toHaveBeenCalledWith('Failed to set priority')
   })
 
+  it.each([
+    [null, 'Priority set to P1'],
+    ['1', 'Priority set to P2'],
+    ['3', 'Priority removed'],
+  ])('from %s it says "%s"', async (priority, said) => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', priority })] })
+    const { result } = renderHook(() => useBlockProperties(), { wrapper })
+    await act(() => result.current.handleTogglePriority('BLOCK_1'))
+    expect(mockedAnnounce.mock.calls).toEqual([[said]])
+  })
+
   it('does not call toast error on successful toggle', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', priority: '1' })] })
 

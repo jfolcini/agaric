@@ -14,7 +14,8 @@
  * parent re-renders.
  */
 
-import { CalendarDays, Signal, SquareX } from 'lucide-react'
+import { parseISO } from 'date-fns'
+import { CalendarDays, CalendarX, Signal, SquareX } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type React from 'react'
 import { memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
@@ -40,10 +41,12 @@ import {
 } from '@/hooks/block-value-write'
 import { usePressedRow } from '@/hooks/pressed-rows'
 import {
+  clearsDates,
   movedFields,
   type PlacedTask,
   RESCHEDULE_FIELDS,
   type RescheduleField,
+  type TaskDates,
 } from '@/hooks/task-dates'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import {
@@ -56,10 +59,11 @@ import {
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
+import { useToday } from '@/hooks/useToday'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { DATE_ICONS } from '@/lib/date-icons'
-import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
+import { dayFromToday, displayPageTitle, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
@@ -270,6 +274,7 @@ export function RowMenu({
   priority,
   movesDue,
   moveTo,
+  clearDates,
   onPickDate,
   children,
 }: {
@@ -282,29 +287,31 @@ export function RowMenu({
   /** The days below move the due date, not the scheduled one alone. */
   movesDue: boolean
   moveTo: (date: string) => Promise<void>
+  /** Takes every date away; none on a task without one. */
+  clearDates: (() => Promise<void>) | undefined
   onPickDate: () => void
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
+  // A list can stay on screen past midnight.
+  const day = useToday()
+  const today = parseISO(day)
   const DateIcon = movesDue ? DATE_ICONS.due : DATE_ICONS.scheduled
+  const dayItem = (label: string, date: string): TargetMenuItem => ({
+    icon: <DateIcon />,
+    label,
+    note: formatShortDay(date),
+    onSelect: () => void moveTo(date),
+  })
   const items: TargetMenuItem[] = task
     ? [
-        {
-          icon: <DateIcon />,
-          label: movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'),
-          onSelect: () => void moveTo(dayFromToday(0)),
-        },
-        {
-          icon: <DateIcon />,
-          label: t('dateChip.tomorrow'),
-          onSelect: () => void moveTo(dayFromToday(1)),
-        },
-        {
-          icon: <DateIcon />,
-          label: t('dateChip.nextWeek'),
-          onSelect: () => void moveTo(dayFromToday(7)),
-        },
+        dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), day),
+        dayItem(t('dateChip.tomorrow'), dayFromToday(1, today)),
+        dayItem(t('dateChip.nextWeek'), nextWeekDay(today)),
         { icon: <CalendarDays />, label: t('taskRow.menuPickDate'), onSelect: onPickDate },
+        ...(clearDates
+          ? [{ icon: <CalendarX />, label: t('agenda.noDate'), onSelect: () => void clearDates() }]
+          : []),
         {
           icon: <Signal />,
           label: getPriorityLabel(priority, t),
@@ -448,10 +455,11 @@ function BlockListItemInner({
   const dates = { due_date: dueDate, scheduled_date: scheduledDate }
   const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placed)
 
-  const moveTo = async (date: string | null): Promise<void> => {
-    const moved = Object.fromEntries(movedFields(dates, fields).map((field) => [field, date]))
-    if (task && (await setRowTaskDates(task, moved))) onDateChanged?.()
+  const writeDates = async (written: TaskDates): Promise<void> => {
+    if (task && (await setRowTaskDates(task, written))) onDateChanged?.()
   }
+  const moveTo = (date: string | null): Promise<void> =>
+    writeDates(Object.fromEntries(movedFields(dates, fields).map((field) => [field, date])))
 
   const reschedule = (date: string | null): void => {
     focusRowOnClose.current = true
@@ -633,6 +641,7 @@ function BlockListItemInner({
       blockId={rowBlockId}
       task={task}
       priority={priority}
+      clearDates={clearsDates(dates, writeDates)}
       movesDue={movedFields(dates, fields).includes('due_date')}
       moveTo={moveTo}
       onPickDate={() => {

@@ -45,8 +45,6 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.doneToCancelled': 'DONE → CANCELLED',
   'contextMenu.cancelledToClear': 'CANCELLED → Clear',
   'contextMenu.setTodo': 'Set as TODO',
-  // Translators: block context menu item that opens the date picker for the block's due date.
-  'contextMenu.dueDate': 'Due date…',
   // Translators: block context menu item on a phone (verb): starts a selection of blocks with this one.
   'contextMenu.select': 'Select',
 

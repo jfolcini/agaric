@@ -28,14 +28,15 @@ afterEach(() => {
 
 describe('DateEditor', () => {
   it.each([
-    ['dateChip.today', 0],
-    ['dateChip.tomorrow', 1],
-    ['dateChip.nextWeek', 7],
-  ])('%s picks the day %i days from today', async (label, days) => {
+    ['dateChip.today', '2099-03-11'],
+    ['dateChip.tomorrow', '2099-03-12'],
+    ['dateChip.nextWeek', '2099-03-16'],
+  ])('%s, seen from a Wednesday, picks %s', async (label, day) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
     const user = userEvent.setup()
     render(<DateEditor value={null} onPick={onPick} />)
     await user.click(screen.getByRole('button', { name: t(label) }))
-    expect(onPick.mock.calls).toEqual([[dayFromToday(days)]])
+    expect(onPick.mock.calls).toEqual([[day]])
   })
 
   it('shows its date in the calendar, and a day picked there is handed over', async () => {
@@ -46,6 +47,16 @@ describe('DateEditor', () => {
     if (day === null) throw new Error('May 20 is not in view')
     await user.click(day)
     expect(onPick.mock.calls).toEqual([['2026-05-20']])
+  })
+
+  it.each([
+    ['its date', '2099-03-20', '2099-03-20'],
+    ['today', null, '2099-03-11'],
+  ])('the down arrow goes from the field to %s in the calendar', async (_, value, day) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
+    const { container } = render(<DateEditor value={value} onPick={onPick} />)
+    await userEvent.setup().type(field(), '{ArrowDown}')
+    expect(container.querySelector(`[data-day="${day}"] button`)).toHaveFocus()
   })
 
   it('takes no press while it may be the second of the double click that opened it', () => {
@@ -85,6 +96,21 @@ describe('DateEditor', () => {
     expect(screen.queryByRole('button', { name: t('dateChip.clear') })).toBeNull()
     rerender(<DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />)
     await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it.each(['no date', 'None'])('takes %j for Clear, where Clear is offered', async (text) => {
+    const user = userEvent.setup()
+    const { rerender } = render(<DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />)
+    await user.type(field(), text)
+    expect(screen.getByText('No date · Enter')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onClear).toHaveBeenCalledTimes(1)
+
+    rerender(<DateEditor value="2026-05-12" onPick={onPick} />)
+    await user.keyboard('{Enter}')
+    expect(parseError()).toBeInTheDocument()
     expect(onClear).toHaveBeenCalledTimes(1)
     expect(onPick).not.toHaveBeenCalled()
   })

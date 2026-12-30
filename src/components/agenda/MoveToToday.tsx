@@ -4,11 +4,12 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { MenuRowNote } from '@/components/ui/menu-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { moveLateTasks } from '@/hooks/block-value-write'
 import type { BlockRow } from '@/lib/bindings'
-import { dayFromToday } from '@/lib/date-utils'
+import { dayFromToday, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { cn } from '@/lib/utils'
 
@@ -19,8 +20,8 @@ const DateEditor = lazyPart(() =>
 
 /** The other days of the menu beside the button. */
 const DAYS = [
-  { labelKey: 'dateChip.tomorrow', days: 1 },
-  { labelKey: 'dateChip.nextWeek', days: 7 },
+  { labelKey: 'dateChip.tomorrow', day: () => dayFromToday(1) },
+  { labelKey: 'dateChip.nextWeek', day: nextWeekDay },
 ]
 
 /**
@@ -83,7 +84,7 @@ export function MoveToToday({
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          className={picking ? 'w-auto' : 'w-48 p-1'}
+          className={picking ? 'w-auto' : 'w-56 p-1'}
           aria-label={t('taskRow.moveToOtherDay')}
         >
           {picking ? (
@@ -92,9 +93,10 @@ export function MoveToToday({
             </Suspense>
           ) : (
             <>
-              {DAYS.map(({ labelKey, days }) => (
-                <PopoverMenuItem key={labelKey} onClick={() => move(dayFromToday(days))}>
+              {DAYS.map(({ labelKey, day }) => (
+                <PopoverMenuItem key={labelKey} onClick={() => move(day())}>
                   {t(labelKey)}
+                  <MenuRowNote>{formatShortDay(day())}</MenuRowNote>
                 </PopoverMenuItem>
               ))}
               <PopoverMenuItem onClick={() => setPicking(true)}>

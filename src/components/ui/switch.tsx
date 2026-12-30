@@ -21,6 +21,7 @@ const Switch = ({
       'data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/40 dark:data-[state=unchecked]:bg-muted-foreground/10',
       // Off is outlined: its fill alone is under 3:1 on every surface.
       'data-[state=unchecked]:border-muted-foreground/80',
+      'enabled:hover:data-[state=checked]:bg-brand/90 enabled:hover:data-[state=unchecked]:bg-muted-foreground/50 dark:enabled:hover:data-[state=unchecked]:bg-muted-foreground/20',
       // Compact beside 36 px controls; the 44 px target is invisible.
       'coarse:h-6 coarse:w-11 touch-hit-area',
       className,

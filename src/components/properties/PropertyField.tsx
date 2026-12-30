@@ -24,6 +24,7 @@ import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { readNumber } from '@/lib/property-save-utils'
+import { readRepeatRule } from '@/lib/repeat-utils'
 import { unsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 
@@ -88,6 +89,8 @@ export function PropertyField({
   const save = (next: string): void => {
     if (forceSaveOnBlur || next !== value) onSave(next)
   }
+  // A rule handed over and not taken was refused, and leaving the field again is no new try.
+  const [offered, setOffered] = useState<string | null>(null)
   const isDate = inputType === 'date'
   const isRepeat = propKey === 'repeat'
 
@@ -108,10 +111,16 @@ export function PropertyField({
         const isSame = typed != null && typed === readNumber(value)
         // The stored text comes back over "12,0", which changes nothing, and over no number.
         if (isSame || typed === null) setDraft(value)
-        if (!isSame) save(draft)
+        if (isSame) return
+        const next = isRepeat ? readRepeatRule(draft, t) : draft
+        setDraft(typed === null ? value : next)
+        if (isRepeat && next === offered) return
+        setOffered(next)
+        save(next)
       }}
       onChange={(e) => {
         setEditing(true)
+        setOffered(null)
         setDraft(e.target.value)
       }}
       {...unsavedField(draft !== value, () => {

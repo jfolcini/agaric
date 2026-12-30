@@ -37,6 +37,7 @@ import {
   type PropOp,
 } from '@/lib/search-query/types'
 import { isTodoState } from '@/lib/task-states'
+import { typedDay } from '@/lib/typed-day'
 
 let registered = false
 
@@ -294,6 +295,7 @@ export function ensureRegistered(): void {
  *
  * - bucket keyword: `today`, `yesterday`, `overdue`, `this-week`,
  *   `this-month`, `next-week`, `older`, `none`
+ * - a day in words, `-` for a space: `tomorrow`, `fri`, `next-friday`
  * - absolute date (treated as `=YYYY-MM-DD`): `2026-05-17`
  * - comparison form: `<2026-06-01`, `<=2026-06-01`, `=2026-06-01`,
  *   `>=2026-01-01`, `>2026-01-01`
@@ -348,10 +350,20 @@ function parseDateToken(
       span,
     }
   }
-  const read = readDays(value)
+  const day = readDayWord(value)
+  const read: ReturnType<typeof readDays> =
+    day === null ? readDays(value) : { kind: 'op', op: '=', date: day }
   return typeof read === 'string'
     ? invalid(`${kind}:${value}`, read, span)
     : { kind, raw: value, value: read, span }
+}
+
+/** The day a word such as `tomorrow`, `fri` or `next-friday` names, a `-` standing for a space. */
+function readDayWord(value: string): string | null {
+  const words = value.replaceAll('-', ' ')
+  // `due:this-week` is a span, so `next-month` is not a day of it.
+  if (!/^[a-z]/i.test(words) || /^(?:this|next) (?:week|month|year)$/i.test(words)) return null
+  return typedDay(words)
 }
 
 /** A date, a comparison with one, or a range of them; else why it is none. */

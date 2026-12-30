@@ -254,17 +254,19 @@ export function ProjectedEntriesList({
   )
 }
 
-/** The list under its own heading, after the tasks of a panel. */
-export function ProjectedEntriesSection(
-  props: Omit<ProjectedEntriesListProps, 'compact'>,
-): React.ReactElement | null {
+/** The list under its own heading, after the tasks it belongs to; `nested` when those have a heading. */
+export function ProjectedEntriesSection({
+  nested = false,
+  ...props
+}: Omit<ProjectedEntriesListProps, 'compact'> & { nested?: boolean }): React.ReactElement | null {
   const { t } = useTranslation()
+  const Heading = nested ? 'h3' : 'h2'
   if (props.entries.length === 0) return null
   return (
     <div className="mt-3 border-t border-dashed border-muted-foreground/30 pt-3">
-      <h2 className="text-xs coarse:text-sm font-medium text-muted-foreground mb-2">
+      <Heading className="text-xs coarse:text-sm font-medium text-muted-foreground mb-2">
         {t('due.projected')}
-      </h2>
+      </Heading>
       <ProjectedEntriesList {...props} />
     </div>
   )
