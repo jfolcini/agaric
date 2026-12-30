@@ -278,7 +278,8 @@ export function PageBlockMenu({
     <BlockContextMenu
       blockId={open.blockId}
       position={open.position}
-      onClose={() => setOpen(null)}
+      // An action closes its own menu once it is done, not one opened since.
+      onClose={() => setOpen((now) => (now === open ? null : now))}
       triggerRef={{ current: open.trigger ?? editor.view.dom }}
       actions={bag}
       actionIds={rows}
