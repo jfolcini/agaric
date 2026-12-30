@@ -95,11 +95,11 @@ pub enum Pause {
     MarkerUnreadable {
         error: String,
     },
-    /// The folder holds nothing but its marker ([`Mirror::emptied`]).
+    /// The folder holds nothing but its marker (`Mirror::emptied`).
     Emptied,
     /// A daily snapshot was restored ([`store::RESTORED_KEY`]).
     Restored,
-    /// The vault is older than the folder ([`Mirror::behind`]).
+    /// The vault is older than the folder (`Mirror::behind`).
     Behind,
     /// The task could not start.
     NotStarted {

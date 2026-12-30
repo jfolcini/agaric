@@ -3880,11 +3880,11 @@ export type Pause =
 { kind: "folder_missing" } | 
 /**  The folder's marker names another device. */
 { kind: "other_device" } | { kind: "marker_missing" } | { kind: "marker_unreadable"; error: string } | 
-/**  The folder holds nothing but its marker ([`Mirror::emptied`]). */
+/**  The folder holds nothing but its marker (`Mirror::emptied`). */
 { kind: "emptied" } | 
 /**  A daily snapshot was restored ([`store::RESTORED_KEY`]). */
 { kind: "restored" } | 
-/**  The vault is older than the folder ([`Mirror::behind`]). */
+/**  The vault is older than the folder (`Mirror::behind`). */
 { kind: "behind" } | 
 /**  The task could not start. */
 { kind: "not_started"; error: string };
