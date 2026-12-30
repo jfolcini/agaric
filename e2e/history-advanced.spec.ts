@@ -74,9 +74,9 @@ test.describe('HistoryView — restore to here @pages', () => {
   test('confirming fires restore_page_to_op with the entry target and shows a toast', async ({
     page,
   }) => {
-    await openPage(page, 'Getting Started')
-    await page.getByRole('button', { name: 'Add block' }).click()
-    await expect(page.locator('[data-testid="sortable-block"]').last()).toBeVisible()
+    // An empty block added on the page would be deleted on leaving it, perhaps after History
+    // was read, and the entry chosen below would not be the newest one.
+    await ipc(page, 'edit_block', { blockId: SEED_IDS.BLOCK_GS_1, toText: 'the newest change' })
 
     await navigateToView(page, 'History')
     const firstItem = page.locator('[data-history-item]').first()
