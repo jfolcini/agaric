@@ -118,7 +118,7 @@ function renderAttachmentLink(
   return (
     <span
       key={key}
-      className="external-link cursor-pointer"
+      className="external-link cursor-pointer focus-ring-visible"
       data-testid="attachment-link"
       data-attachment-id={attachmentId}
       {...linkProps(() => openAttachmentLink(attachmentId), ctx.interactive)}
