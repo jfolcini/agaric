@@ -3424,6 +3424,34 @@ describe('CommandPalette — the row Enter takes', () => {
     )
   })
 
+  it.each([
+    ['the row menu opened', '{Tab}'],
+    ['Page Down', '{PageDown}'],
+    ['an arrow', '{ArrowUp}'],
+  ])('is not opened by an Enter that waited once %s followed it', async (_, key) => {
+    const answer = holdSearches()
+    type('r')
+    await answer('r', [makePageRow('RA', 'Ra')])
+    type('rec')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await userEvent.keyboard(key)
+    await answer('rec', [makePageRow('REC', 'Recipes')])
+    expect(openPageTitle()).toBe('Current')
+    expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, pendingViewQuery: null })
+  })
+
+  it('has its menu closed when an answer takes the row away', async () => {
+    const answer = holdSearches()
+    type('r')
+    await answer('r', [makePageRow('RA', 'Ra')])
+    type('rec')
+    await userEvent.keyboard('{Tab}')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await answer('rec', [makePageRow('REC', 'Recipes')])
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(input()).toHaveFocus()
+  })
+
   it('is the first row of an answer in which none of the last rows is left', async () => {
     const answer = holdSearches()
     type('r')

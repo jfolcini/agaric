@@ -56,6 +56,7 @@ import {
 import { isMac } from '@/lib/platform'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
+import { closePalette } from '@/stores/close-palette'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -64,7 +65,6 @@ import { useSpaceStore } from '@/stores/space'
 import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '@/stores/tabs'
 import { type PaletteMode, useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
-import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 // ---------------------------------------------------------------------------
 // Helpers and dispatch tables (moved verbatim from App.tsx so the hook owns
@@ -233,16 +233,6 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   // An empty tab has nothing to show; switching to it would open a blank editor.
   if ((tabs[index]?.pageStack.length ?? 0) > 0) state.switchTab(index)
   return true
-}
-
-/**
- * Close the open palette, and the search sheet when that shows it, before a shortcut that acts on
- * the page: under the palette nobody would see what it did.
- */
-function closePalette(): void {
-  const { inSheet, close } = useCommandPaletteStore.getState()
-  if (inSheet) useSearchSheetStore.getState().close()
-  else close()
 }
 
 /** The text selected in the page, for a search to start with; `undefined` when there is none. */

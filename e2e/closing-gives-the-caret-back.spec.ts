@@ -80,6 +80,20 @@ const LAYERS: {
     shown: activeRoleDialog,
   },
   {
+    name: 'New page over a row menu of the palette',
+    open: async (page) => {
+      await page.keyboard.press('Control+o')
+      await page.getByTestId('command-palette-input').fill('Quick')
+      const row = page.getByRole('option', { name: /Quick Notes/ }).first()
+      await expect(row).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId('palette-action-open')).toBeFocused()
+      await page.keyboard.press('Control+n')
+      await expect(page.getByTestId('command-palette')).toHaveCount(0)
+    },
+    shown: activeRoleDialog,
+  },
+  {
     name: 'the block menu',
     open: (page) => page.keyboard.press('Shift+F10'),
     shown: blockMenu,
