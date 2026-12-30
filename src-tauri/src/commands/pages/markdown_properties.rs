@@ -314,6 +314,19 @@ impl PropertyLines {
         self.read_value(key, value)
     }
 
+    /// Whether `one` and `other` are one value under `key`, as `A` and `1` are
+    /// one priority.
+    pub(super) fn read_alike(
+        &self,
+        held_by: HeldBy<'_>,
+        key: &str,
+        one: &str,
+        other: &str,
+    ) -> bool {
+        let read = self.read(held_by, key, one);
+        read.is_ok() && read == self.read(held_by, key, other)
+    }
+
     /// `value` names seconds that a `datetime` key does not keep:
     /// [`Self::read`] drops them, and an import says so.
     pub(super) fn drops_seconds(&self, key: &str, value: &str) -> bool {

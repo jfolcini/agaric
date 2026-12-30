@@ -4,7 +4,7 @@
 use crate::prelude::*;
 use agaric_engine::import::{ImportDialect, ImportResult, VaultFile};
 
-use super::page_cmd_tests::{dup_child, dup_page};
+use super::page_cmd_tests::{dup_child, dup_page, import_folder};
 
 /// `md` imported as `name` into the test space, as a single file is.
 async fn import(
@@ -1311,4 +1311,138 @@ async fn a_file_that_opens_with_a_rule_merges() {
         .unwrap();
 
     assert_eq!(contents(&pool, page.as_str()).await, ["---", "new"]);
+}
+
+/// The block and the value of each `key` property that names a block.
+async fn refs(pool: &SqlitePool, key: &str) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT block_id, value_ref FROM block_properties WHERE key = ? ORDER BY block_id",
+    )
+    .bind(key)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// Red: a folder's note that merges names the pick's notes in its property
+/// values as in its text, the later ones too. The second import of a folder
+/// deleted the page's own reference, and a first one onto a page already there
+/// kept each as text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_merged_into_its_pages_keeps_the_notes_its_properties_name() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let home = dup_page(&pool, &mat, "v/home").await;
+    let body = dup_child(&pool, &mat, &home, "body").await;
+    create_property_def_inner(
+        &pool,
+        DEV,
+        &mat,
+        TEST_SPACE_ID,
+        "reviewer".into(),
+        "ref".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    let pick = [
+        (
+            "v/home.md",
+            "---\nreviewer: \"[[topic]]\"\n---\nbody\nreviewer:: [[topic]]\n",
+        ),
+        ("v/topic.md", "eggs\n"),
+    ];
+
+    let first = import_folder(&pool, &mat, dir.path(), &pick, &[]).await;
+
+    assert_eq!(first, Vec::<String>::new());
+    assert_eq!(contents(&pool, home.as_str()).await, ["body"]);
+    let topics = pages_titled(&pool, "v/topic").await;
+    let [topic] = &topics[..] else {
+        panic!("one page for the note: {topics:?}");
+    };
+    assert_eq!(contents(&pool, topic).await, ["eggs"]);
+    assert_eq!(pages_titled(&pool, "topic").await, Vec::<String>::new());
+    let named = [&home, &body].map(|id| (id.as_str().to_owned(), topic.clone()));
+    let held = refs(&pool, "reviewer").await;
+    assert_eq!(held, named);
+    let ops = op_count(&pool).await;
+
+    let again = import_folder(&pool, &mat, dir.path(), &pick, &[]).await;
+
+    assert_eq!(again, Vec::<String>::new());
+    assert_eq!(contents(&pool, home.as_str()).await, ["body"]);
+    assert_eq!(refs(&pool, "reviewer").await, held);
+    assert_eq!(op_count(&pool).await, ops);
+}
+
+/// Red: a value its property refuses took away the one the page or block held,
+/// one spelled otherwise than it is stored was written again by each import,
+/// and a `key::` line with no value was kept as text. The first two leave the
+/// value held as it is, and the last clears it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_writes_over_a_held_value_only_what_its_property_takes() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    let options = Some(r#"["Small","Big"]"#.to_owned());
+    let (key, value_type) = ("size".to_owned(), "select".to_owned());
+    create_property_def_inner(&pool, DEV, &mat, TEST_SPACE_ID, key, value_type, options)
+        .await
+        .unwrap();
+    // The page's `size`, and the priority of the block after it.
+    let held = || async {
+        sqlx::query_as::<_, (Option<String>, Option<String>)>(
+            "SELECT p.value_text, b.priority FROM blocks b \
+             LEFT JOIN block_properties p ON p.block_id = b.page_id AND p.key = 'size' \
+             WHERE b.deleted_at IS NULL AND b.content LIKE 'body%'",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let values = [(Some("Small".to_owned()), Some("2".to_owned()))];
+    let respelled = "---\nsize: small\n---\nbody\npriority:: B\n";
+    let page = import(&pool, &mat, dir.path(), "Notes.md", respelled)
+        .await
+        .unwrap()
+        .page_id;
+    assert_eq!(held().await, values);
+
+    let again = import(&pool, &mat, dir.path(), "Notes.md", respelled)
+        .await
+        .unwrap();
+
+    assert_eq!(again.merged, Some(vec![]));
+
+    let cleared = import(&pool, &mat, dir.path(), "Notes.md", "body\npriority::\n")
+        .await
+        .unwrap();
+
+    assert_eq!(cleared.warnings, Vec::<String>::new());
+    assert_eq!(contents(&pool, &page).await, ["body"]);
+    assert_eq!(held().await, [(None, None)]);
+
+    import(&pool, &mat, dir.path(), "Notes.md", respelled)
+        .await
+        .unwrap();
+    let refused = "---\nsize: huge\n---\nbody\npriority:: urgent\n";
+    let merged = import(&pool, &mat, dir.path(), "Notes.md", refused)
+        .await
+        .unwrap();
+
+    assert_eq!(merged.warnings.len(), 2, "{:?}", merged.warnings);
+    assert_eq!(
+        contents(&pool, &page).await,
+        ["size: huge", "body\npriority:: urgent"]
+    );
+    assert_eq!(held().await, values);
+
+    let again = import(&pool, &mat, dir.path(), "Notes.md", refused)
+        .await
+        .unwrap();
+
+    assert_eq!(again.merged, Some(vec![]));
 }

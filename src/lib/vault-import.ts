@@ -98,8 +98,9 @@ function utf16Label(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
 
 /**
  * The text of a picked note, with a warning when its bytes are neither UTF-8
- * nor, by their byte order mark, UTF-16: an older Windows text file is read as Windows-1252, and a UTF-8 one with broken
- * bytes, which any other letter outside ASCII tells, keeps its `\uFFFD`.
+ * nor, by their byte order mark, UTF-16: an older Windows text file is read as
+ * Windows-1252, and a UTF-8 one with broken bytes, which any other letter
+ * outside ASCII tells, keeps its `\uFFFD`.
  */
 async function readNote(entry: VaultEntry): Promise<{ text: string; warnings: string[] }> {
   const text = await entry.text()

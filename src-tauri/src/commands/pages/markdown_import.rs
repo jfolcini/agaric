@@ -497,14 +497,14 @@ async fn read_property_lines(
     Ok(lines)
 }
 
-/// Make the page of each ref value that names a note of the same folder pick
-/// with no page yet, as a link to that note makes it: the note
-/// adopts it when it imports ([`import_target`]), so the order a
-/// pick's notes import in loses no ref. A bare name names the note a bare
-/// link does ([`vault_note_titles`]). Any other title names no page, and its
-/// value is kept as text. A page under `Tag/` brings its tag
-/// ([`import_tag_page_title`]).
-async fn create_note_targets(
+/// Name the page of each ref value that names a note of the same folder pick
+/// by its file name, and make the page of a note that has none yet, as a link
+/// to that note makes it: the note adopts it when it imports
+/// ([`import_target`]), so the order a pick's notes import in loses no ref. A
+/// bare name names the note a bare link does ([`vault_note_titles`]). Any
+/// other title names no page, and its value is kept as text. A page under
+/// `Tag/` brings its tag ([`import_tag_page_title`]).
+pub(super) async fn create_note_targets(
     tx: &mut CommandTx,
     materializer: &Materializer,
     device_id: &str,
@@ -518,18 +518,23 @@ async fn create_note_targets(
         .map(|title| (agaric_core::tag_norm::name_key(title), title))
         .collect();
     let bare = file.vault_notes.map_or_default(vault_note_titles);
+    let note = |name: String| {
+        let title = notes.get(&agaric_core::tag_norm::name_key(&name)).copied();
+        let title = title.or_else(|| bare.get(&name.to_lowercase()))?;
+        Some((name, title.clone()))
+    };
+    let (names, titles): (Vec<_>, Vec<_>) =
+        lines.missing_titles().into_iter().filter_map(note).unzip();
+    let space_id = file.space_id;
+    let held = snapshot_page_link_matches(&mut *tx, space_id, &titles).await?;
     let mut made: HashMap<String, String> = HashMap::new();
-    for name in lines.missing_titles() {
-        let found = notes.get(&agaric_core::tag_norm::name_key(&name)).copied();
-        let Some(title) = found.or_else(|| bare.get(&name.to_lowercase())) else {
-            continue;
-        };
+    for (name, title) in names.into_iter().zip(&titles) {
         let key = agaric_core::tag_norm::name_key(title);
-        if let Some(page_id) = made.get(&key) {
-            lines.name_ref(name, page_id.clone());
+        let page_id = made.get(&key).map(String::as_str);
+        if let Some(page_id) = page_id.or_else(|| held.find(title)) {
+            lines.name_ref(name, page_id.to_owned());
             continue;
         }
-        let space_id = file.space_id;
         let title = import_tag_page_title(tx, device_id, materializer, space_id, title, warnings);
         let title = Box::pin(title).await?;
         let page = create_space_page(tx, materializer, device_id, &title, space_id);

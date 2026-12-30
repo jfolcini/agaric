@@ -116,24 +116,34 @@ impl FrontMatterEdit {
     }
 
     /// Take out of a merged file's front matter each value its property
-    /// refuses, but for one the page holds as it is, and return those lines
-    /// and the ones that are no property as the text of a block, or `None`
-    /// when there are none ([`front_matter_block`]).
+    /// refuses, and return those lines and the ones that are no property as the
+    /// text of a block, or `None` when there are none ([`front_matter_block`]).
+    /// The property keeps the value the page holds ([`keep_refused`]).
     pub(super) fn take_refused(
         &mut self,
         lines: &PropertyLines,
         warnings: &mut Vec<String>,
     ) -> Option<import::ParsedBlock> {
         let (from, typed, text) = (&self.from, &self.typed, &mut self.text);
-        self.to.properties.retain(|(key, value)| {
-            if value.trim().is_empty() || from.properties.contains(&(key.clone(), value.clone())) {
+        self.to.properties.retain_mut(|(key, value)| {
+            let held = from.properties.iter().find(|(held, _)| held == key);
+            let held = held.map(|(_, held)| held);
+            if value.trim().is_empty() || held == Some(value) {
                 return true;
             }
-            let Err(reason) = lines.read(HeldBy::FrontMatter, key, value) else {
-                return true;
-            };
-            keep_line(&typed[key].0, value, &reason, text, warnings);
-            false
+            let by = HeldBy::FrontMatter;
+            let refused = lines.read(by, key, value).err();
+            if let Some(reason) = &refused {
+                keep_line(&typed[key].0, value, reason, text, warnings);
+            }
+            match held {
+                Some(held) if refused.is_some() || lines.read_alike(by, key, held, value) => {
+                    value.clone_from(held);
+                }
+                None if refused.is_some() => return false,
+                _ => {}
+            }
+            true
         });
         front_matter_block(text)
     }

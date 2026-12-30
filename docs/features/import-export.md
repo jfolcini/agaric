@@ -17,7 +17,7 @@ A warning does not say which file it came from, except one about a file's letter
 
 - **Files and folders.**
   Each `.md`, `.markdown`, `.mdx` or `.txt` file becomes a page titled by its file name; each `.org` file goes through the Org import below.
-  A Markdown or text file that opens with a UTF-16 byte order mark is read as UTF-16; any other that is not UTF-8 is read as an older Windows text file, and one that is UTF-8 with broken letters shows them as `�`; a warning names the file either way.
+  A Markdown or text file that opens with a UTF-16 byte order mark is read as UTF-16. Any other that is not UTF-8 is read as an older Windows text file, and one that is UTF-8 with broken letters shows them as `�`: a warning names the file in both of those cases.
   A folder imports every such file, and the folder path becomes a namespaced title (`Projects/Plan`).
   Hidden files and folders (`.obsidian/`, `.DS_Store`) are skipped, and so are other files no note embeds or links.
 
@@ -39,7 +39,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   `key:: value` lines and YAML front matter become properties, lists included.
   `aliases`/`alias` and `tags`/`tag` become the page's aliases and tags, as Logseq's leading `alias::` and `tags::` lines do.
   Keys match existing ones ignoring case and `-`/`_` (`Priority::`, `due-date::`).
-  A value the property's type refuses stays in the block as text, with a warning; in front matter, the line becomes text in the page's first block.
+  A value the property's type refuses stays in the block as text, with a warning; in front matter, the line becomes text in the page's first block. A page or block that already holds a value for that property keeps it.
   A page property under a key the app keeps for itself (`created_at`, `space`) becomes such text too.
   Only `template: true` makes a page a template; another value, such as Obsidian's `template: Daily`, is kept on the page, unseen, and written back on export.
   A ref property takes a page title, `[[Title]]` or a block id.

@@ -135,7 +135,7 @@ pub async fn apply_page_source_inner(
         source,
         base_source,
         flags,
-        PropertyWrite::Edit,
+        None,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
@@ -154,7 +154,7 @@ pub(super) async fn open_page_source(
     source: String,
     base_source: String,
     flags: SourceSaveFlags,
-    mode: PropertyWrite,
+    merged: Option<&ImportFile<'_>>,
 ) -> Result<(CommandTx, PageSourceReport, Vec<DeleteInTx>), AppError> {
     let page_id = BlockId::from_string(page_id)?;
     let mut tx = CommandTx::begin_immediate(pool, "apply_page_source").await?;
@@ -168,7 +168,7 @@ pub(super) async fn open_page_source(
         source,
         base_source,
         flags,
-        mode,
+        merged,
     ))
     .await
 }
@@ -227,7 +227,7 @@ pub async fn create_page_from_source_inner(
         source,
         empty,
         flags,
-        PropertyWrite::Edit,
+        None,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
@@ -239,8 +239,8 @@ pub async fn create_page_from_source_inner(
 /// engine's rollback and handed back for the caller to commit, with the
 /// report and the deletes whose FTS rows the caller removes after the commit
 /// ([`remove_deleted_fts`]). A property line its definition refuses, or that
-/// is no property, refuses the save of a user's own text (`Edit`); of a
-/// merged file's (`Import`) it is kept as text ([`keep_refused`]).
+/// is no property, refuses the save of a user's own text; of a `merged` file's
+/// it is kept as text ([`keep_refused`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn apply_page_source_in_tx(
     mut tx: CommandTx,
@@ -250,10 +250,11 @@ pub(super) async fn apply_page_source_in_tx(
     source: String,
     base_source: String,
     flags: SourceSaveFlags,
-    mode: PropertyWrite,
+    merged: Option<&ImportFile<'_>>,
 ) -> Result<(CommandTx, PageSourceReport, Vec<DeleteInTx>), AppError> {
     let data = load_page_export_data(&mut tx, page_id.as_str(), PageRead::Buffer).await?;
     let (base, stale) = read_base(&data, &base_source, flags.merge)?;
+    let mode = merged.map_or(PropertyWrite::Edit, |_| PropertyWrite::Import);
     let mut lines = PropertyLines::load_for_block(&mut tx, page_id, mode).await?;
     let mut warnings = Vec::new();
     let (mut blocks, mut front) = read_buffer(
@@ -266,7 +267,12 @@ pub(super) async fn apply_page_source_in_tx(
         &mut warnings,
     )?;
     resolve_value_refs(&mut tx, page_id, &mut lines, &blocks, &front).await?;
-    keep_refused(&base, &lines, &mut blocks, &mut front, &mut warnings);
+    if let Some(file) = merged {
+        let (lines, warnings) = (&mut lines, &mut warnings);
+        let targets = create_note_targets(&mut tx, materializer, device_id, file, lines, warnings);
+        Box::pin(targets).await?;
+        keep_refused(&base, lines, &mut blocks, &mut front, warnings);
+    }
     let mut buffer = pair_blocks(&base, blocks)?;
     // Boxed for the reason `duplicate_block_inner` gives.
     let (mut tx, mut names_created) = Box::pin(resolve_buffer_names(
@@ -292,14 +298,8 @@ pub(super) async fn apply_page_source_in_tx(
         completed: Vec::new(),
         report: PageSourceReport::default(),
     };
-    Box::pin(place_blocks(
-        &mut tx,
-        &mut save,
-        page_id.as_str(),
-        &base,
-        &buffer,
-    ))
-    .await?;
+    let place = place_blocks(&mut tx, &mut save, page_id.as_str(), &base, &buffer);
+    Box::pin(place).await?;
     Box::pin(write_changes(&mut tx, &mut save, &data, &base, &buffer)).await?;
     let (mut tx, tags) = Box::pin(front_matter::write_front_matter(
         tx,
@@ -339,10 +339,10 @@ async fn resolve_value_refs(
         .await
 }
 
-/// Keep as text each value of a merged file its property refuses, but for one
-/// the page holds as it is: a block's at its end, the front matter's in a
-/// block before the others. Either is the block the page holds with that text,
-/// when the file merged into it before.
+/// Keep as text each value of a merged file its property refuses, a block's at
+/// its end, the front matter's in a block before the others: the block the page
+/// holds with that text, when the file merged into it before. The property
+/// keeps the value the page holds, as it does when the file's reads as the same.
 fn keep_refused(
     base: &Base,
     lines: &PropertyLines,
@@ -350,9 +350,6 @@ fn keep_refused(
     front: &mut front_matter::FrontMatterEdit,
     warnings: &mut Vec<String>,
 ) {
-    if !lines.keeps_refused() {
-        return;
-    }
     let at = |id: &str| base.ids.iter().position(|held| held == id);
     let anchors = blocks.iter().filter_map(|block| block.block_anchor.clone());
     let mut taken: HashSet<String> = anchors.collect();
@@ -362,19 +359,41 @@ fn keep_refused(
         block.block_anchor = same.map(|(id, _)| id.clone());
         taken.extend(block.block_anchor.clone());
     };
+    let held = |block: &import::ParsedBlock| {
+        let slot = block.block_anchor.as_deref().and_then(at);
+        slot.map_or(&[][..], |slot| &base.blocks[slot].properties)
+    };
     for block in blocks.iter_mut() {
-        let held = block.block_anchor.as_deref().and_then(at);
-        let held = held.map_or(&[][..], |slot| &base.blocks[slot].properties);
-        let (held, new) = std::mem::take(&mut block.properties)
-            .into_iter()
-            .partition(|property| held.contains(property));
-        block.properties = new;
         let length = block.content.len();
-        lines.keep_refused_as_text(std::slice::from_mut(block), warnings);
+        let (mut kept, mut refused) = (Vec::new(), Vec::new());
+        for property in std::mem::take(&mut block.properties) {
+            // One with no value clears the property.
+            if property.1.is_empty() || held(block).contains(&property) {
+                kept.push(property);
+                continue;
+            }
+            let key = property.0.clone();
+            block.properties.push(property);
+            lines.keep_refused_as_text(std::slice::from_mut(block), warnings);
+            match block.properties.pop() {
+                Some(read) => kept.push(read),
+                None => refused.push(key),
+            }
+        }
         if block.block_anchor.is_none() && block.content.len() > length {
             pair(block);
         }
-        block.properties.extend::<Vec<_>>(held);
+        let by = HeldBy::Block(block.block_anchor.as_deref());
+        for (key, value) in held(block) {
+            match kept.iter_mut().find(|(read, _)| read == key) {
+                Some((_, read)) if lines.read_alike(by, key, value, read) => {
+                    read.clone_from(value);
+                }
+                None if refused.contains(key) => kept.push((key.clone(), value.clone())),
+                _ => {}
+            }
+        }
+        block.properties = kept;
     }
     let Some(mut kept) = front.take_refused(lines, warnings) else {
         return;

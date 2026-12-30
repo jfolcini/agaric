@@ -241,7 +241,7 @@ pub(super) async fn merge_into_page(
             text,
             buffer.source,
             flags,
-            PropertyWrite::Import,
+            Some(file),
         )
         .await?;
         // Not `commit_with_tag_defaults`: a block the file tags gets no default.
