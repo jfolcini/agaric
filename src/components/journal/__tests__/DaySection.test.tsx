@@ -573,6 +573,8 @@ describe('DaySection', () => {
     await user.click(addBtn)
 
     expect(onAddBlock).toHaveBeenCalledWith('2025-06-15')
+    // What is typed next is the day's, so the button leaves the focus where it was.
+    expect(addBtn).not.toHaveFocus()
   })
 
   // 11. Calls onAddBlock when compact add button clicked

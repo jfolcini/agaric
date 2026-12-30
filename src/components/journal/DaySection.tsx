@@ -575,7 +575,13 @@ function DaySectionInner({
                 compact
                 action={
                   <>
-                    <Button variant="ghost" size="sm" onClick={handleAddFirstBlock}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleAddFirstBlock}
+                      // The letters typed on go to the day's line, not to a button that took the focus.
+                      onMouseDown={(e) => e.preventDefault()}
+                    >
                       <Plus />
                       {t('journal.addFirstBlock')}
                     </Button>

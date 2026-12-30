@@ -231,7 +231,10 @@ export function useJournalAutoCreate({
   // shortcut dead on that empty day for the rest of the session.
   const forgetAutoCreatedPage = useCallback(
     (dateStr: string) => {
-      if (makingRef.current?.claim === claimKey(spaceId, dateStr)) makingRef.current = null
+      if (makingRef.current?.claim !== claimKey(spaceId, dateStr)) return
+      makingRef.current = null
+      // It would take the key that starts the day again.
+      typeAheadRef.current?.drop()
     },
     [spaceId],
   )
@@ -240,7 +243,7 @@ export function useJournalAutoCreate({
     if (spaceId === null || pageMap.has(dateStr) || createdPages.has(dateStr))
       return handleAddBlock(dateStr)
     // Deleted elsewhere since it was made: this press makes it again.
-    forgetAutoCreatedPage(dateStr)
+    makingRef.current = null
     return begin(start, { dateStr, space: spaceId, findPage: () => Promise.resolve(null) }).then(
       () => true,
     )

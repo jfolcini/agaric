@@ -106,9 +106,12 @@ export function startTypeAhead(typed = '', onLeft?: (text: string) => void): Typ
   }
 }
 
-/** For a press that adds a line: what is typed before the line has the caret goes into it. */
+/**
+ * For a press that adds a line: what is typed before the line has the caret goes into it. A second
+ * press, as in a double click, adds none and leaves the first one's typing alone.
+ */
 export async function typeAheadOf(add: () => Promise<boolean>): Promise<boolean> {
-  const typeAhead = startTypeAhead()
+  const typeAhead = startTypeAhead('', () => {})
   typeAhead.handOver()
   const added = await add()
   if (!added) typeAhead.drop()

@@ -154,4 +154,14 @@ describe('typeAheadOf', () => {
     expect(await typeAheadOf(async () => false)).toBe(false)
     expect(press('x')).toEqual(['x'])
   })
+
+  it('keeps it through the second press of a double click, which adds nothing', async () => {
+    typeAhead.drop()
+    void typeAheadOf(async () => true)
+    fireEvent.pointerDown(document.body)
+    await typeAheadOf(async () => false)
+    press('P', 'a')
+    await focusEditor()
+    expect(editor.getText()).toBe('Pa')
+  })
 })
