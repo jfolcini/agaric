@@ -17,7 +17,6 @@ import type { PickerItem } from '@/editor/SuggestionList'
 import type { DocNode } from '@/editor/types'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import type { OpRef } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
@@ -45,16 +44,9 @@ export async function saveTyping(ctx: SlashCommandContext): Promise<void> {
 }
 
 /** A family's parent row (`/turn`, `/effort`, `/repeat`) does nothing itself: it opens the menu on its family. */
-export async function openFamily(ctx: SlashCommandContext, item: PickerItem): Promise<void> {
+export function openFamily(ctx: SlashCommandContext, item: PickerItem): void {
   const { editor } = ctx.rovingEditor
-  if (!editor) return
-  try {
-    // Imported on use: a static import would put the editor stack on BlockTree's startup graph.
-    const { openSlashPicker } = await import('@/editor/extensions/slash-command')
-    openSlashPicker(editor, item.id)
-  } catch (err) {
-    logger.warn('useBlockSlashCommands', 'the family menu failed to open', { id: item.id }, err)
-  }
+  editor?.storage.slashCommand?.openPicker(editor, item.id)
 }
 
 export function readCurrentContent(ctx: SlashCommandContext): string {
@@ -136,8 +128,12 @@ function setStoredContent(ctx: SlashCommandContext, content: string | null): voi
   }))
 }
 
-export function openDatePicker(ctx: SlashCommandContext, mode: DatePickerMode): void {
+export function openDatePicker(
+  ctx: SlashCommandContext,
+  mode: DatePickerMode,
+  word?: string,
+): void {
   ctx.datePickerCursorPos.current = ctx.rovingEditor.editor?.state.selection.$anchor.pos
   ctx.setDatePickerMode(mode)
-  ctx.setDatePickerOpen(true)
+  ctx.setDatePickerOpen(true, word)
 }

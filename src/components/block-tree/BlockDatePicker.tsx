@@ -24,6 +24,7 @@ const TITLE_KEYS: Partial<Record<DatePickerMode, string>> = {
 export function BlockDatePicker({
   mode,
   value = null,
+  word,
   onSelect,
   onClose,
   onClear,
@@ -33,6 +34,8 @@ export function BlockDatePicker({
   mode?: DatePickerMode
   /** The edited date the block already has (YYYY-MM-DD): selected, in view, and clearable. */
   value?: string | null
+  /** The day its field opens on, `today`: Enter takes it. */
+  word?: string | undefined
   onSelect: (day: Date | undefined) => void
   onClose: () => void
   /** Removes `value`; offered only while there is one, or `clearable`. */
@@ -48,6 +51,7 @@ export function BlockDatePicker({
   const body = (
     <DateEditor
       value={value}
+      word={word}
       onPick={(date) => onSelect(parseISODate(date) ?? undefined)}
       onClear={value === null && !clearable ? undefined : onClear}
     />
