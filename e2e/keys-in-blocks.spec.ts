@@ -4,9 +4,11 @@ import type { Page } from '@playwright/test'
 
 import {
   activeSuggestionPopup,
+  answerHeld,
   caretSettled,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   openPage,
   openPageInNewTab,
@@ -201,6 +203,46 @@ for (const mode of MODES) {
 
       await expectStored(page, pageId, ['RePay rent', link])
       expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
+    })
+
+    test('Backspace under an empty line takes that line away: the one below keeps its date, its links and its sub-lines', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, 'above'],
+        [0, ''],
+        [0, 'Pay rent'],
+        [1, 'by card'],
+        [0, ''],
+        [1, 'Call the yard'],
+        [2, 'at noon'],
+        [1, 'and the harbour'],
+      ])
+      const [, , rent = '', , , yard = ''] = ids
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: `see ((${rent}))`,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+      })
+      for (const blockId of [rent, yard]) {
+        await ipc(page, 'set_due_date', { blockId, date: '2027-01-15' })
+      }
+      await show(page, mode)
+      await edit(page, mode, ids, 5, 0)
+      await page.keyboard.press('Backspace')
+      const joined = ['Call the yard', '>at noon', '>and the harbour', `see ((${rent}))`]
+      const before = ['above', '', 'Pay rent', '>by card']
+      await expectStored(page, pageId, [...before, ...joined])
+      await edit(page, mode, ids, 2, 0)
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('Re')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['above', 'RePay rent', '>by card', ...joined])
+      for (const id of [rent, yard]) {
+        expect(await rowOf(page, pageId, id)).toMatchObject({ due_date: '2027-01-15' })
+      }
     })
 
     test('Enter after a list with no result starts the next line and keeps the words', async ({
@@ -581,7 +623,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await page.keyboard.press('Alt+.')
       await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
       await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
-      // Any sooner, an undo of the empty line's delete would take its create along.
+      // Or one undo takes the line's making and its going together.
       await outlastUndoGroup()
       await leave(page)
       await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
@@ -591,6 +633,124 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await expectStored(page, pageId, ['one', 'two'])
     })
   }
+
+  for (const [way, leave] of [
+    ['Home', (page: Page) => page.getByRole('button', { name: 'Exit zoom' }).first().click()],
+    ['another page', (page: Page) => openPage(page, 'Getting Started')],
+  ] as const) {
+    test(`a look inside a new empty line, left by ${way}, leaves no line behind`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'one'],
+        [0, 'two'],
+      ])
+      await edit(page, 'Blocks', ids, 0, 'end')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Alt+.')
+      await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+      await expectStored(page, pageId, ['one', '', '>', 'two'])
+      await leave(page)
+      await expectStored(page, pageId, ['one', 'two'])
+    })
+  }
+
+  test('the line a look inside made is off the page before the backend has answered', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await expect(page.locator('.ProseMirror-focused')).toBeVisible()
+    const lines = page.getByTestId('sortable-block')
+    await expect(lines).toHaveCount(1)
+    await holdAnswer(page, 'undo_ops')
+    await page.getByRole('button', { name: 'Exit zoom' }).first().click()
+    await expect(lines).toHaveText(['one', 'two'])
+    await answerHeld(page)
+    await expectStored(page, pageId, ['one', 'two'])
+  })
+
+  test('words erased from the first line of a look inside a line come back with one Ctrl+Z', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+    await page.keyboard.type('words')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('more')
+    await expectStored(page, pageId, ['one', '>words', '>more', 'two'])
+    await outlastUndoGroup()
+    await page.keyboard.press('ArrowUp')
+    await expect(page.locator('.ProseMirror-focused')).toHaveText('words')
+    await caretSettled(page)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Backspace')
+    await page.getByRole('button', { name: 'Exit zoom' }).first().click()
+    await expectStored(page, pageId, ['one', '>more', 'two'])
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['one', '>words', '>more', 'two'])
+  })
+
+  test('keys pressed right after a Backspace all act', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, ''],
+      [0, ''],
+      [0, 'two'],
+      [0, 'three'],
+    ])
+    const press = (...keys: string[]) => Promise.all(keys.map((key) => page.keyboard.press(key)))
+    // Two empty lines go, then the line joins, then parts again.
+    await edit(page, 'Blocks', ids, 3, 0)
+    await press('Backspace', 'Backspace')
+    await expectStored(page, pageId, ['one', 'two', 'three'])
+    await press('Backspace', 'Enter')
+    await expectStored(page, pageId, ['one', 'two', 'three'])
+    await page.keyboard.type('+')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['one', '+two', 'three'])
+  })
+
+  for (const key of ['Backspace', 'Delete']) {
+    test(`${key} right after an Enter that parts several paragraphs takes no line away`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, 'Blocks', [
+        [0, 'intro\n- a'],
+        [0, 'below'],
+      ])
+      await edit(page, 'Blocks', ids, 0, 'end')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('after')
+      await Promise.all([page.keyboard.press('Enter'), page.keyboard.press(key)])
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['intro', '- a', 'after', 'below'])
+    })
+  }
+
+  test('Backspace joins a line at the end of several paragraphs', async ({ page }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'first\n\nlast'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 1, 0)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('|')
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['first\n\nlast|two'])
+  })
 
   test('zooming in and out keeps the caret in the text', async ({ page }) => {
     const { pageId, ids } = await open(page, 'Blocks', [

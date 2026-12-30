@@ -6,9 +6,9 @@
  * surface (INPUT / SELECT / TEXTAREA):
  *
  *  - List navigation: delegates to `useListKeyboardNavigation`'s handler
- *    (arrows / Home / End / PageUp / PageDown, and Enter / Space to open the
+ *    (arrows / Home / End / PageUp / PageDown, and Enter to open the
  *    cursor's page), calling `preventDefault` when the handler reports it
- *    consumed the key.
+ *    consumed the key. Space selects the cursor's page.
  * Batch selection (#81 / mirroring `useTrashListShortcuts`):
  *    Cmd/Ctrl+A selects every visible page, Escape clears the selection.
  *    Escape is gated on a non-empty selection so it doesn't swallow the
@@ -19,6 +19,7 @@
 import { type RefObject, useEffect } from 'react'
 
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { chordKey } from '@/lib/keyboard-config/match'
 
 interface UsePageBrowserKeyboardParams {
@@ -26,6 +27,8 @@ interface UsePageBrowserKeyboardParams {
   navHandleKeyDown: (e: KeyboardEvent) => boolean
   /** The list container, which gates Enter, Space and overlay keys (`pressesFocusedControl`). */
   listRef: RefObject<HTMLElement | null>
+  /** Selects the cursor's page or takes it out; `false` where the cursor is on no page. */
+  toggleCursorPage: () => boolean
   selectAllPages: () => void
   clearMultiSelection: () => void
   multiSelectedSize: number
@@ -34,6 +37,7 @@ interface UsePageBrowserKeyboardParams {
 export function usePageBrowserKeyboard({
   navHandleKeyDown,
   listRef,
+  toggleCursorPage,
   selectAllPages,
   clearMultiSelection,
   multiSelectedSize,
@@ -49,13 +53,14 @@ export function usePageBrowserKeyboard({
       )
         return
       if (pressesFocusedControl(e, listRef.current)) return
-      if (navHandleKeyDown(e)) {
+      const toggled = matchesShortcutBinding(e, 'listToggleSelection') && toggleCursorPage()
+      if (toggled || navHandleKeyDown(e)) {
         e.preventDefault()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [navHandleKeyDown, listRef])
+  }, [navHandleKeyDown, toggleCursorPage, listRef])
 
   // #81 / document-level batch-selection shortcuts, mirroring
   // the `useTrashListShortcuts` precedent: Cmd/Ctrl+A selects every

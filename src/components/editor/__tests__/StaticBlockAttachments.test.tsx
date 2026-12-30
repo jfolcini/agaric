@@ -23,6 +23,11 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     },
   }
 })
+const mockDownload = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  triggerDownload: mockDownload,
+}))
 vi.mock('@/hooks/useEnteredViewport', () => ({ useEnteredViewport: () => [true, () => {}] }))
 
 import { StaticBlockAttachments } from '@/components/editor/StaticBlockAttachments'
@@ -96,6 +101,8 @@ describe('StaticBlockAttachments', () => {
     expect(screen.getByTestId('lightbox-counter')).toHaveTextContent('2 of 3')
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('dialog', { name: 'c.png' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Download' }))
+    expect(mockDownload).toHaveBeenCalledExactlyOnceWith(BYTES, 'image/png', 'c.png')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

@@ -9,6 +9,7 @@ export const common: Record<string, string> = {
   'action.save': 'Salvar',
   'action.cancel': 'Cancelar',
   'action.delete': 'Excluir',
+  'action.download': 'Baixar',
   'action.moveToTrash': 'Mover para a Lixeira',
   'action.undo': 'Desfazer',
   'action.redo': 'Refazer',

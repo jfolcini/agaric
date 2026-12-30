@@ -219,6 +219,14 @@ void test('a truncated module report counts as missing', () => {
   assert.deepEqual(file(argv, { issues: [issue(101, DATES, 'OPEN')] }).writes, [])
 })
 
+void test('a report without files fails, naming it', () => {
+  const argv = frontendRun({})
+  writeFileSync(join(argv[3] ?? '', 'date-utils', 'mutation.json'), '{}')
+  const { status, stderr } = file(argv, { issues: [] })
+  assert.equal(status, 1)
+  assert.match(stderr, /date-utils\/mutation\.json has no "files"/)
+})
+
 void test("a lane leaves the other lane's issues alone", () => {
   const issues = [issue(101, OP, 'OPEN'), issue(102, DATES, 'OPEN')]
   assert.deepEqual(file(rustRun([]), { issues }).writes, ['edit #101', 'close #101'])

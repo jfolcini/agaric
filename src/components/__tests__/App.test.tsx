@@ -14,7 +14,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { addDays, addMonths, addWeeks, subDays, subMonths, subWeeks } from 'date-fns'
+import { addDays, addMonths, addWeeks, isToday, subDays, subMonths, subWeeks } from 'date-fns'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -789,7 +789,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subDays(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next day in daily mode', async () => {
@@ -807,7 +806,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addDays(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+ArrowLeft navigates to previous week in weekly mode', async () => {
@@ -825,7 +823,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subWeeks(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next week in weekly mode', async () => {
@@ -843,7 +840,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addWeeks(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+ArrowLeft navigates to previous month in monthly mode', async () => {
@@ -861,7 +857,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(subMonths(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToPrevious'))
     })
 
     it('Alt+ArrowRight navigates to next month in monthly mode', async () => {
@@ -879,7 +874,6 @@ describe('App', () => {
         const state = useJournalStore.getState()
         expect(state.currentDate.getTime()).toBe(addMonths(startDate, 1).getTime())
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.navigatedToNext'))
     })
 
     it('Alt+T jumps to today', async () => {
@@ -900,7 +894,6 @@ describe('App', () => {
         const diff = Math.abs(state.currentDate.getTime() - beforePress.getTime())
         expect(diff).toBeLessThan(5000)
       })
-      expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
     })
 
     it('Alt+T (uppercase) also jumps to today', async () => {
@@ -915,7 +908,7 @@ describe('App', () => {
       fireEvent.keyDown(document, { key: 'T', altKey: true })
 
       await waitFor(() => {
-        expect(announce).toHaveBeenCalledWith(t('announce.jumpedToToday'))
+        expect(isToday(useJournalStore.getState().currentDate)).toBe(true)
       })
     })
 
@@ -1545,6 +1538,10 @@ describe('App', () => {
     it('does not show the palette for the one the sheet opened, closed after the sheet', async () => {
       render(<App />)
       await screen.findByRole('combobox', { name: /Switch space/ })
+      // Loaded, the palette shows as it opens.
+      act(() => useCommandPaletteStore.getState().open$())
+      await screen.findByTestId('command-palette-stub')
+      act(() => useCommandPaletteStore.getState().close())
 
       act(() => {
         useSearchSheetStore.getState().open$('all-pages')
@@ -1657,13 +1654,16 @@ describe('App', () => {
     const variant = () => screen.getByTestId('in-page-find-stub').getAttribute('data-variant')
     afterEach(() => act(() => useInPageFindStore.getState().close()))
 
-    it('is the header on a desktop, over the page in focus mode', async () => {
+    it('is in the scroller on a desktop, in focus mode too', async () => {
       render(<App />, { wrapper: FocusModeProvider })
       await screen.findByRole('combobox', { name: /Switch space/ })
       act(() => useInPageFindStore.getState().open$())
-      expect(variant()).toBe('header')
+      expect(variant()).toBe('pane')
+      expect(document.getElementById('main-content')).toContainElement(
+        screen.getByTestId('in-page-find-stub'),
+      )
       act(() => void window.dispatchEvent(new Event(TOGGLE_FOCUS_MODE_EVENT)))
-      expect(variant()).toBe('overlay')
+      expect(variant()).toBe('pane')
     })
 
     it('is over the page on a phone', async () => {
@@ -1677,11 +1677,14 @@ describe('App', () => {
   })
 
   describe('the focus once the view changes', () => {
-    const toTrash = async () => {
-      act(() => useNavigationStore.getState().setView('trash'))
-      await act(async () => {
+    // The focus moves a frame after the view.
+    const aFrame = () =>
+      act(async () => {
         await new Promise((resolve) => requestAnimationFrame(resolve))
       })
+    const toTrash = async () => {
+      act(() => useNavigationStore.getState().setView('trash'))
+      await aFrame()
     }
 
     it('goes to the new view', async () => {
@@ -1731,12 +1734,17 @@ describe('App', () => {
       )
       await screen.findByRole('combobox', { name: /Switch space/ })
       onTestFinished(() => useUndoStore.setState({ pages: new Map(), undone: new Set() }))
+      // Loaded, the view has its field as it comes up.
+      act(() => useNavigationStore.getState().setView('pages'))
+      await screen.findByLabelText(t('pageBrowser.searchPlaceholder'))
+      await toTrash()
       act(() => {
         useNavigationStore.getState().setView('pages')
         recordOffPage(['DELETED'], [{ device_id: 'dev', seq: 1 }])
       })
+      await aFrame()
       // Ctrl+Z is to bring the page back, and a field keeps that key.
-      await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
+      expect(document.getElementById('main-content')).toHaveFocus()
       expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
     })
 

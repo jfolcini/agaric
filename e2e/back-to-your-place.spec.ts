@@ -83,6 +83,15 @@ async function scrollTo(page: Page, top: number): Promise<void> {
   }).toPass()
 }
 
+/** The app is hidden, as when another one takes its place, and later started anew. */
+async function restart(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.reload()
+}
+
 const goBack = (page: Page): Promise<void> =>
   page
     .locator('[data-slot="app-header"]')
@@ -136,6 +145,25 @@ test.describe('Back to your place @pages @editor', () => {
     expect(left).not.toEqual(before)
     expect(await placeAtRest(page)).toEqual(left)
   })
+})
+
+test('a page is where it was left once the app was closed in the background @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await makePage(
+    page,
+    'Long read',
+    numbered(40, (n) => `Line ${n}: the train left the last village behind.`),
+  )
+  await openPage(page, 'Long read')
+  await expect(page.locator(ROWS)).toHaveCount(40)
+  await scrollTo(page, 700)
+  const left = await placeAtRest(page)
+  expect(left?.text).toMatch(/^Line \d+/)
+  await restart(page)
+  await expect(page.locator(ROWS)).toHaveCount(40)
+  expect(await placeAtRest(page)).toEqual(left)
 })
 
 /** Twelve chapters, each a heading, a part under it and six rows. */
