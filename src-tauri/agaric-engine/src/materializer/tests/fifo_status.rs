@@ -273,10 +273,8 @@ async fn handle_fg_barrier() {
         "barrier task should succeed"
     );
     assert!(
-        tokio::time::timeout(Duration::from_millis(100), n.notified())
-            .await
-            .is_ok(),
-        "barrier notify should fire within timeout"
+        std::pin::pin!(n.notified()).enable(),
+        "the task fires the barrier before it returns"
     );
 }
 #[tokio::test]
