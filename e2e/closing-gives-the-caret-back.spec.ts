@@ -49,6 +49,16 @@ async function expectWritingGoesOn(page: Page): Promise<void> {
   await expect(editor(page)).toHaveText(TEXT.replace('Welcome', 'Welcome back'))
 }
 
+/** Opens the palette's menu on its row of *Quick Notes*. */
+async function openRowMenu(page: Page): Promise<void> {
+  await page.keyboard.press('Control+o')
+  await page.getByTestId('command-palette-input').fill('Quick')
+  const row = page.getByRole('option', { name: /Quick Notes/ }).first()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('palette-action-open')).toBeFocused()
+}
+
 const LAYERS: {
   name: string
   open: (page: Page) => Promise<void>
@@ -82,12 +92,7 @@ const LAYERS: {
   {
     name: 'New page over a row menu of the palette',
     open: async (page) => {
-      await page.keyboard.press('Control+o')
-      await page.getByTestId('command-palette-input').fill('Quick')
-      const row = page.getByRole('option', { name: /Quick Notes/ }).first()
-      await expect(row).toHaveAttribute('aria-selected', 'true')
-      await page.keyboard.press('Tab')
-      await expect(page.getByTestId('palette-action-open')).toBeFocused()
+      await openRowMenu(page)
       await page.keyboard.press('Control+n')
       await expect(page.getByTestId('command-palette')).toHaveCount(0)
     },
@@ -127,6 +132,15 @@ for (const { name, open, shown } of LAYERS) {
     await expectWritingGoesOn(page)
   })
 }
+
+test('Ctrl+Shift+F from a row menu of the palette goes to the Search box @editor @pages @search', async ({
+  page,
+}) => {
+  await writeInTheLine(page)
+  await openRowMenu(page)
+  await page.keyboard.press('Control+Shift+F')
+  await expect(page.getByPlaceholder('Search blocks...')).toBeFocused()
+})
 
 for (const [name, key] of [
   ['New page', 'Control+n'],

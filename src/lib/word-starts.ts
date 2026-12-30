@@ -29,8 +29,13 @@ export function withoutMarks(text: string): string {
 /** The marks of a shorter text can be all it says: "c" is not "c++". */
 const MIN_LETTERS = 3
 
-/** Whether `text` holds `typed` once neither has any marks. */
+/**
+ * Whether `text` holds `typed` once neither has any marks. Not for digits alone, whose marks are
+ * what they say: "5.12" is in no "2025-12-01".
+ */
 export function holdsWithoutMarks(text: string, typed: string): boolean {
   const bare = withoutMarks(typed)
-  return letterCount(bare) >= MIN_LETTERS && withoutMarks(text).includes(bare)
+  return (
+    /\p{L}/u.test(bare) && letterCount(bare) >= MIN_LETTERS && withoutMarks(text).includes(bare)
+  )
 }

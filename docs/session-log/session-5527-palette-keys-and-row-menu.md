@@ -14,6 +14,8 @@ The first twelve command palette entries of #8053: N2-10 with R2-03, N2-08, N2-0
 
 Emulated touch in Chromium sends no `contextmenu` for a hold; Android's WebView does. The phone's menu was looked at through a dispatched one.
 
+The row menu keeps `Tab` to itself, so walking the palette with it no longer comes round to a recent page's bookmark; `Shift+Tab` does. `e2e/touch-reachable-info.spec.ts` walked with `Tab`, which CI found.
+
 Shown red with `just falsify`, one per test. The menu's Enter:
 
 ```

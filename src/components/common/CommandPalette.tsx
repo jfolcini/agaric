@@ -840,10 +840,12 @@ export function PaletteBody({
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') {
       newTabRef.current = e.metaKey || e.ctrlKey
-      // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
+      // The rows on screen are another text's; `takeAnswer` runs the row this one gets. Not so
+      // the tags, which are only those that hold the text: the lit one is what is asked for.
       // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
       const composing = e.nativeEvent.isComposing || e.keyCode === 229
-      if (answerPending && !arrowedRef.current && !composing) {
+      const litTag = mode === 'tags' && rowOf(choice) !== undefined
+      if (answerPending && !arrowedRef.current && !litTag && !composing) {
         e.preventDefault()
         enterWaitsRef.current = true
       }
@@ -977,10 +979,12 @@ export function PaletteBody({
     inputRef.current?.focus()
   }
 
-  // An answer or another mode can take the menu's row away.
+  // An answer or another mode can take the menu's row away. A palette that closes takes the menu
+  // along at once: through its exit, the menu would keep the focus from the view that comes.
+  const isOpen = useCommandPaletteStore((st) => st.open)
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- whether the row is still in the document shows only after the commit, and before the paint, which would put the menu in the window's corner
-    if (actionMenu?.row.isConnected === false) closeActionMenu()
+    if (actionMenu !== null && !(isOpen && actionMenu.row.isConnected)) closeActionMenu()
   })
 
   function runRowAction(
