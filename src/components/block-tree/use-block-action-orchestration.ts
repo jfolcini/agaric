@@ -1463,8 +1463,8 @@ export function useBlockActionOrchestration({
         focusNeighbour(nextBlock, caretX, 'first')
         return
       }
-      // Down, not Right: under a table, code, an equation or a divider that ends the page is a
-      // new line, as in page mode. Enter there would stay inside it.
+      // Down, not Right: under a table or code that ends the page is a new line, as in page
+      // mode. Enter there would stay inside it.
       if (caretX === undefined || !endsInVerbatimBlock(parse(captureEditor().content))) return
       rovingEditorRef.current.editor?.commands.focus('end')
       void handleEnterSave()

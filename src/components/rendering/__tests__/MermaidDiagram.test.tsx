@@ -325,6 +325,18 @@ describe('MermaidDiagram', () => {
     expect(error).toHaveTextContent('Expecting LINK')
   })
 
+  // Mermaid counts the lines left once it has taken these out.
+  it.each(['%% a comment\ngraph TD; A--', '---\ntitle: x\n---\ngraph TD; A--'])(
+    'names no line of a source it does not count whole: %j',
+    async (code) => {
+      mockedRender.mockRejectedValue(new Error('Parse error on line 2:\nExpecting LINK'))
+      render(<MermaidDiagram code={code} />)
+
+      const error = await screen.findByTestId('mermaid-error')
+      expect(within(error).getByText('This diagram has a mistake')).toBeInTheDocument()
+    },
+  )
+
   it('shows error state with non-Error rejection', async () => {
     mockedRender.mockRejectedValue('string error')
 

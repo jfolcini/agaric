@@ -301,9 +301,11 @@
 .page-mode-phone .page-grip {
   display: none;
 }
-/* What a collapsed block hides (`page-collapse.ts`). */
-.page-mode-editor [data-page-block].page-block-hidden {
-  display: none;
+/* What a collapsed block hides (`page-collapse.ts`); a print has it all. */
+@media not print {
+  .page-mode-editor [data-page-block].page-block-hidden {
+    display: none;
+  }
 }
 /* The blocks a drag carries (`page-drag.ts`), faded as block mode's lifted row. */
 .page-mode-editor .page-block-dragging {
@@ -774,6 +776,10 @@
   content: attr(data-reveal-open);
   content: attr(data-reveal-open) / '';
 }
+/* A diagram's source has *Show diagram* in that corner. */
+.ProseMirror .md-reveal-block-syntax:has(.mermaid-code-block)::before {
+  content: none;
+}
 
 /* Inline code inside the editor — visible background so the user
    knows they're typing inside a code span, not plain text. */
@@ -817,6 +823,10 @@
     );
     animation: table-fade linear;
     animation-timeline: scroll(self x);
+  }
+  /* The timeline starts at the start edge, on the right there. */
+  :is(.markdown-table, .ProseMirror .tableWrapper):dir(rtl) {
+    animation-direction: reverse;
   }
 }
 @keyframes table-fade {

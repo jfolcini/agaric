@@ -22,7 +22,14 @@ import {
 import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import { TAG_FIELDS_KEY } from '@/components/pages/use-tag-fields'
-import type { BlockRow, PropertyRow, ResolvedBlock, TagCacheRow } from '@/lib/bindings'
+import type {
+  AdvancedQueryRequest,
+  AdvancedQueryResponse,
+  BlockRow,
+  PropertyRow,
+  ResolvedBlock,
+  TagCacheRow,
+} from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
@@ -102,6 +109,21 @@ async function storedTable(): Promise<unknown> {
 }
 
 const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
+
+/** Let three rows fill a page of the table, which holds fifty in the app: as many are slow to draw. */
+function readThreeRowsAtATime(): void {
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands(
+      {
+        run_advanced_query: async ({ request }) =>
+          (await dispatch('run_advanced_query', {
+            request: { ...(request as AdvancedQueryRequest), limit: 3 },
+          })) as AdvancedQueryResponse,
+      },
+      { fallback: async (cmd, args) => await dispatch(cmd, args) },
+    ),
+  )
+}
 
 const findField = () =>
   screen.findByRole('textbox', { name: t('taggedItems.newPage', { name: 'book' }) })
@@ -613,14 +635,15 @@ describe('a tag with fields', () => {
 
   it('shows a page that was there already though it is not among the rows loaded', async () => {
     const user = userEvent.setup()
-    // The mock lists by id, so a first page of 50 leaves out the page made last.
-    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    // The mock lists by id, so the first page of rows leaves out the page made last.
+    readThreeRowsAtATime()
+    for (let n = 1; n <= 3; n++) await createBook(`Book ${n}`)
     await createPage('Old one')
     show()
 
     await user.type(await findField(), 'Old one{Enter}')
     await waitFor(() => expect(titles().at(-1)).toBe('Old one'))
-    expect(titles()).toHaveLength(51)
+    expect(titles()).toHaveLength(4)
   })
 
   it('takes the only page tagged here out again on Undo', async () => {
@@ -639,7 +662,8 @@ describe('a tag with fields', () => {
 
   it('says so when a page tagged here cannot be read, and reads it again', async () => {
     const user = userEvent.setup()
-    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    readThreeRowsAtATime()
+    for (let n = 1; n <= 3; n++) await createBook(`Book ${n}`)
     await createPage('Old one')
     show()
     const field = await findField()
@@ -647,7 +671,7 @@ describe('a tag with fields', () => {
 
     await user.type(field, 'Old one{Enter}')
     const alert = await screen.findByRole('alert')
-    expect(titles()).toHaveLength(50)
+    expect(titles()).toHaveLength(3)
     expect(logger.error).toHaveBeenCalledWith(
       'TaggedTable',
       'failed to load the pages tagged here',
@@ -745,7 +769,8 @@ describe('a tag with fields', () => {
 
   it('leaves out a page tagged here once it is in the Trash, and keeps the others', async () => {
     const user = userEvent.setup()
-    for (let n = 1; n <= 50; n++) await createBook(`Book ${n}`)
+    readThreeRowsAtATime()
+    for (let n = 1; n <= 3; n++) await createBook(`Book ${n}`)
     const old = await createPage('Old one')
     await createPage('Older one')
     show()
@@ -755,7 +780,7 @@ describe('a tag with fields', () => {
 
     await user.type(await findField(), 'Older one{Enter}')
     await waitFor(() => expect(titles().at(-1)).toBe('Older one'))
-    expect(titles()).toHaveLength(51)
+    expect(titles()).toHaveLength(4)
   })
 
   it('keeps its rows under the error when a later read fails', async () => {

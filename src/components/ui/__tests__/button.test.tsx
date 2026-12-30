@@ -271,6 +271,35 @@ describe('Button', () => {
     expect(btn.querySelector('[data-slot="spinner"]')).toBeNull()
   })
 
+  it('takes the focus back that it lost by going off, unless something else has it', () => {
+    const { rerender } = render(<Button>Export</Button>)
+    const btn = screen.getByRole('button', { name: 'Export' })
+    const other = document.createElement('input')
+    document.body.append(other)
+    // The browser does this to a button that goes off; here a field takes the focus and lets it go.
+    const loseFocus = () => {
+      other.focus()
+      other.blur()
+    }
+    btn.focus()
+    rerender(<Button disabled>Export</Button>)
+    loseFocus()
+    rerender(<Button>Export</Button>)
+    expect(btn).toHaveFocus()
+
+    rerender(<Button loading>Export</Button>)
+    other.focus()
+    rerender(<Button>Export</Button>)
+    expect(other).toHaveFocus()
+
+    // Off without the focus, it does not ask for it.
+    other.blur()
+    rerender(<Button disabled>Export</Button>)
+    rerender(<Button>Export</Button>)
+    expect(document.body).toHaveFocus()
+    other.remove()
+  })
+
   // The spinner has no size of its own, so it takes the icon's from the button
   // and the button keeps its width at every size.
   it.each([

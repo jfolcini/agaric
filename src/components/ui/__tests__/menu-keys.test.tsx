@@ -1,5 +1,5 @@
 /**
- * The arrow keys of a menu (`moveMenuFocus`), in each box a menu is shown in.
+ * The keys of a menu (`moveMenuFocus`), in each box a menu is shown in.
  */
 
 import { render, screen } from '@testing-library/react'
@@ -105,12 +105,45 @@ describe('the arrow keys in a menu', () => {
     expect(row('Second')).toHaveFocus()
   })
 
+  it('leave a letter to go to the next row that starts with it, and round again', async () => {
+    const user = userEvent.setup()
+    render(
+      <Popover defaultOpen>
+        <PopoverTrigger>Open</PopoverTrigger>
+        <MenuPopoverContent aria-label="Menu">
+          <PopoverMenuItem>Bold</PopoverMenuItem>
+          <PopoverMenuItem>Ändern</PopoverMenuItem>
+          <PopoverMenuItem disabled>Alias</PopoverMenuItem>
+          <PopoverMenuItem>Archive</PopoverMenuItem>
+          <input aria-label="Name" />
+        </MenuPopoverContent>
+      </Popover>,
+    )
+    row('Bold').focus()
+    await user.keyboard('a')
+    expect(row('Ändern')).toHaveFocus()
+    await user.keyboard('A')
+    expect(row('Archive')).toHaveFocus()
+    await user.keyboard('a')
+    expect(row('Ändern')).toHaveFocus()
+    await user.keyboard('x{Control>}b{/Control}')
+    expect(row('Ändern')).toHaveFocus()
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    name.focus()
+    await user.keyboard('b')
+    expect(name).toHaveFocus()
+    expect(name).toHaveValue('b')
+  })
+
   it('stay with a text field, and with a menu that moves the focus itself', async () => {
     const user = userEvent.setup()
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent onKeyDown={(e) => e.key === 'ArrowDown' && e.preventDefault()}>
+        <PopoverContent
+          aria-label="Menu"
+          onKeyDown={(e) => e.key === 'ArrowDown' && e.preventDefault()}
+        >
           {rows}
         </PopoverContent>
       </Popover>,
