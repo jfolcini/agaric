@@ -42,4 +42,4 @@ One reviewer read the whole branch and ran it on the real commands. Fixed:
 
 The browser tests for the first and the third fail on the build before the fix, and passed 20 repeats each after it.
 
-Not changed: after `/due` and `/schedule` the date is undone, but the typed command comes back first, as before. Those writes name no op, so an undo entry of their own would take the typing with it. `docs/features/editor.md` names the commands the rule holds for.
+Not changed: after `/due` and `/schedule`, Ctrl+Z still goes through the typed command before it reaches the date, as before. Those writes name no op, so an undo entry of their own would take the typing with it. `docs/features/editor.md` names the commands the rule holds for.

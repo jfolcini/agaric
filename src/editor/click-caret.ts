@@ -60,8 +60,8 @@ export function endOfChange(before: string, after: string): TextPoint | null {
   const [was, is] = [before, after].map((content) => textRuns(parse(content) as DocJson).join(''))
   if (was === undefined || is === undefined || was === is) return null
   // Taken off or put back at the end, where the common ending would match letters of the text itself.
-  if (was.startsWith(is) || is.startsWith(was))
-    return { textOffset: is.length, bias: is === '' ? 'after' : 'before' }
+  // `after`: past a chip the text left ends in.
+  if (was.startsWith(is) || is.startsWith(was)) return { textOffset: is.length, bias: 'after' }
   const shorter = Math.min(was.length, is.length)
   let kept = 0
   while (kept < shorter && was.at(-1 - kept) === is.at(-1 - kept)) kept += 1
