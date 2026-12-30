@@ -86,7 +86,8 @@ const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const
  * Inline player for an `audio/*` attachment: play, a seek bar, the
  * time, a playback speed and a download, drawn with the app's own controls so
  * it looks the same in every webview and theme; the `<audio>` element plays
- * and has no controls of its own. The byte read waits for the player to near
+ * and has no controls of its own. One plays at a time: a second pauses the
+ * first. The byte read waits for the player to near
  * the viewport, and the blob URL is revoked on unmount. When the bytes cannot
  * be read, or the webview cannot play them (a Mac M4A on Linux), it
  * shows `fallback` so the recording stays downloadable.
@@ -141,7 +142,10 @@ export function AttachmentAudio({
       const listening = new AbortController()
       const on = (type: string, handle: () => void) =>
         audio.addEventListener(type, handle, { signal: listening.signal })
-      on('play', () => setPlaying(true))
+      on('play', () => {
+        setPlaying(true)
+        for (const other of document.querySelectorAll('audio')) if (other !== audio) other.pause()
+      })
       on('pause', () => setPlaying(false))
       on('timeupdate', () => setTime(audio.currentTime))
       on('durationchange', () => setDuration(audio.duration))

@@ -152,7 +152,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
-| Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
+| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
@@ -176,7 +176,9 @@ In an empty block with nothing under it they do nothing, and the clipboard keeps
 
 A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
-Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight. Other keys leave the blocks alone; in page mode every key acts on it.
+Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight.
+What you type replaces them: a letter, a word composed with an input method or a paste goes where the highlight began, in that same undo step, and the letters after it are typed as anywhere.
+Where the highlight has only an embed, a query or a picture at the end the text would go to, there is no text to type in, and nothing changes; nor does a key in an open menu, a dialog or on a button. Shortcuts and other keys leave the blocks alone; in page mode every key acts on it.
 What is left of the first and the last block becomes one line, with the caret where they join, and the blocks between go to the Trash.
 The first block keeps its task state, dates and properties; the last one's go with it, as when you press `Backspace` at the start of a line.
 What a fold hides, and what follows the highlight under a block that goes, stays and moves up.
@@ -277,7 +279,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
-  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and `Ctrl+Shift+1`–`3` and `Ctrl+Shift+J` (duplicate) act on them all, as do the toolbar's task, priority and due and scheduled date buttons. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
+  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, on macOS `⌘⌥⇧1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and the priority keys and `Ctrl+Shift+J` (duplicate) act on them all, as do the toolbar's task, priority and due and scheduled date buttons. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
@@ -372,8 +374,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The file stays where another block still names the image, also one in the Trash, where the block has a size, an alignment or a caption for it, and while it is what you last copied or cut.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
   The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
+  `Escape` gives up a drag of its edge, or a caption being typed.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
+  Once seen on this device, an attached image keeps its place while its file is read, and one that cannot be shown leaves its file to download.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   It opens at the page where you left it on this device, and `Space` and the up and down arrows scroll it at once.
@@ -389,8 +393,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
   Each later *Save* moves every such block to the newer copy.
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
-- **Audio attachments** play inline, and play on when their line scrolls out of sight.
+- **Audio attachments** play inline, one at a time, and play on when their line scrolls out of sight.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  The bar under the clock shows how loud the microphone hears you.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
@@ -433,7 +438,7 @@ On macOS, Windows and Android the OS voice reads a block with its descendants, f
 *Read page aloud* in the command palette reads the open page from its title.
 *Read selection aloud* in the block menu reads the text selected in the block being edited.
 It speaks what the block shows: links and tags by their titles, code, formulas, diagrams, embeds and queries named, and properties skipped.
-The block being spoken is highlighted.
+The block being spoken is highlighted, and stays in view unless you scroll away from it.
 A toast offers Stop, and closing the toast stops too; *Stop reading aloud* in the palette, navigating away or closing the page also ends it.
 Voice and rate are the OS's; on macOS and Windows, with no voice installed, a toast points to the OS speech settings.
 On Android *Read aloud* shows once the system's text-to-speech engine has a voice installed.
