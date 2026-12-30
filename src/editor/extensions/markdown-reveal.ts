@@ -404,7 +404,7 @@ function drawnAt(state: EditorState): string {
 }
 
 /** The word holding the character at `pos`, as the platform breaks words; none on a space, punctuation or a chip. */
-function wordAt(doc: PMNode, pos: number): TextSelection | null {
+export function wordAt(doc: PMNode, pos: number): TextSelection | null {
   const $pos = doc.resolve(pos)
   const block = $pos.parent
   if (!block.inlineContent) return null

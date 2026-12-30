@@ -83,6 +83,7 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { WordMarks } from '@/editor/extensions/word-marks'
 import { WrapSelection } from '@/editor/extensions/wrap-selection'
 import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
@@ -625,6 +626,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,
     WrapSelection,
+    WordMarks,
   ]
   const lists: Extensions = [
     CalloutBlockquote,

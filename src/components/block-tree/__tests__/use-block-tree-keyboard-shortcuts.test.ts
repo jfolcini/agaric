@@ -1019,13 +1019,14 @@ describe('useBlockTreeKeyboardShortcuts', () => {
     })
 
     it.each([
-      ['7', 'numbered-list'],
-      ['8', 'bullet-list'],
-    ])('Ctrl+Shift+%s turns the block into a %s', (key, type) => {
+      ['7', 'numbered-list', { shiftKey: true }],
+      ['8', 'bullet-list', { shiftKey: true }],
+      ['0', 'paragraph', { altKey: true }],
+    ])('Ctrl and %s turns the block into a %s', (key, type, modifier) => {
       const opts = makeOptions()
       renderHook(() => useBlockTreeKeyboardShortcuts(opts))
 
-      fireEvent.keyDown(document, { key, ctrlKey: true, shiftKey: true })
+      fireEvent.keyDown(document, { key, ctrlKey: true, ...modifier })
 
       expect(opts.handleSlashCommand).toHaveBeenCalledExactlyOnceWith({
         id: `turn-${type}`,
