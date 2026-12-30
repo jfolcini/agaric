@@ -125,7 +125,8 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
     const garden = await seedPage(page, TITLE, [[0, 'roses']])
     await openPageByTitle(page, TITLE)
     await deleteBlockViaContextMenu(page, page.getByTestId('sortable-block'))
-    await expect(page.getByTestId('sortable-block')).toHaveCount(0)
+    // The blank line an empty page gets can be there already, or still be on its way.
+    await expect(main(page).getByText('roses')).toHaveCount(0)
     await pageTitle(page).click()
     await page.keyboard.press('Enter')
     await write(page, 'herbs')
