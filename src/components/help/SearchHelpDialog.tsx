@@ -62,7 +62,7 @@ function FilterSyntaxBody() {
       <p>
         <Trans i18nKey="search.help.filter.intro" components={{ mono }} />
       </p>
-      <table className="w-full align-top text-sm">
+      <table className="w-full text-sm [&_td]:py-1 [&_td]:align-top">
         <thead>
           <tr className="text-left">
             <th className="pr-3">{t('search.help.filter.col.token')}</th>
@@ -201,7 +201,7 @@ function TogglesBody() {
   return (
     <div className="text-muted-foreground text-sm space-y-2">
       <p>{t('search.help.toggles.intro')}</p>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&_td]:py-1 [&_td]:align-top">
         <thead>
           <tr className="text-left">
             <th className="pr-3">{t('search.help.toggles.col.icon')}</th>
