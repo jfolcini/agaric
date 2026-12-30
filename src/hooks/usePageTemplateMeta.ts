@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { unwrap } from '@/lib/app-error'
-import type { PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -26,6 +26,8 @@ import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { unsetOtherJournalTemplates } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface UsePageTemplateMetaReturn {
   isTemplate: boolean
@@ -75,13 +77,15 @@ export function usePageTemplateMeta(
         failedKey: string,
       ) =>
       async () => {
+        const refs: OpRef[] = []
+        const recorded = holdUndo(null)
         try {
           if (currentState) {
-            unwrap(await commands.deleteProperty(pageId, key))
+            refs.push(...unwrap(await commands.deleteProperty(pageId, key)).op_refs)
             setStoredFlag(pageId, key, false)
             notify.success(t(removedKey))
           } else {
-            unwrap(
+            const { op_refs } = unwrap(
               await commands.setProperty(pageId, key, {
                 value_text: 'true',
                 value_num: null,
@@ -90,9 +94,11 @@ export function usePageTemplateMeta(
                 value_bool: null,
               }),
             )
+            refs.push(...op_refs)
             setStoredFlag(pageId, key, true)
             if (key === 'journal-template') {
-              await unsetOtherJournalTemplates(useSpaceStore.getState().currentSpaceId, pageId)
+              const { currentSpaceId } = useSpaceStore.getState()
+              refs.push(...(await unsetOtherJournalTemplates(currentSpaceId, pageId)))
             }
             notify.success(t(savedKey))
           }
@@ -107,6 +113,10 @@ export function usePageTemplateMeta(
             err,
           )
           notify.error(t(failedKey))
+        } finally {
+          // Failed too: the first of its writes can be in.
+          useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+          recorded()
         }
         onAfterToggle()
       },

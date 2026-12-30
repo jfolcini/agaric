@@ -31,7 +31,7 @@ A dedicated builder for queries too complex for the search box.
   A task card's checkbox, one `Shift+Tab` before the card, ticks it or sets any state.
   A card's *Move to…* button, one more Tab from the card, lists the other columns: picking one sets the task state or the property (*No value* clears it) and leaves the card where the sort puts it in that column.
   Dragging a card onto another column does the same, with a mouse or, after a long press, a finger, so a swipe still scrolls: the card lands in the column it is let go over, also below its last card, and the board stays where it is; a drop on the card's own column or on *Other values* changes nothing, and the keyboard moves cards with the menu.
-  The *Moved to …* toast offers Undo, and undo on the block's page takes the move back too when that page was already open.
+  The *Moved to …* toast offers Undo, and `Ctrl+Z` takes the move back too.
   A card cannot be moved into *Other values*.
   *Board* with nothing chosen to group by groups by state.
   A saved view remembers the layout, and a table's columns and filters.

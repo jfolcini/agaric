@@ -1105,7 +1105,7 @@ function PageModeDocument({
       let attached = false
       void afterSave(id, async () => {
         attached = true
-        await processFileAttachments(files, id, t, {
+        await processFileAttachments(files, save.pageId, id, t, {
           editor: inline ? editor : null,
           // Read once uploaded, as block mode's roving handle is: the caret may have moved on.
           get activeBlockId() {

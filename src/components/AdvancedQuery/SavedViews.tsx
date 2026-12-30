@@ -23,6 +23,7 @@ import {
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
 import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
@@ -32,6 +33,8 @@ import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { renameSavedView, saveView, updateSavedView } from '@/lib/saved-views'
 import { parseQuerySpec, type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
+import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** A saved query: its view page's id, its name, and its unchecked spec. */
 interface SavedQueryView {
@@ -169,6 +172,8 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     try {
       const saved = await saveView(spaceId, name, { kind: 'query', spec })
       if (!saved) return refusal(name)
+      // Its making answers no ops to undo: Ctrl+Z must not take what was done before it instead.
+      useUndoStore.getState().passOver()
       // The menu's button takes the view's name; only a refusal needs saying.
       setLoadedView(spaceKey, saved.id)
     } catch (err) {
@@ -177,38 +182,33 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     return null
   }
 
-  const handleSaveChanges = ({ id, name, spec: before }: SavedQueryView): void => {
-    const write = (
-      next: unknown,
-      message: string,
-      options?: Parameters<typeof notify.success>[1],
-    ): void => {
-      updateSavedView(id, { kind: 'query', spec: next })
-        .then(() => notify.success(message, options))
-        .catch((err: unknown) => {
-          reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
-        })
-    }
-    // It asks nothing and the query it replaces is nowhere else, so the toast offers it back.
-    write(spec, t('pageBrowser.savedViews.changesSaved', { name }), {
-      action: {
-        label: t('action.undo'),
-        onClick: () => write(before, t('pageBrowser.savedViews.restored', { name })),
-      },
-    })
+  const handleSaveChanges = ({ id, name }: SavedQueryView): void => {
+    updateSavedView(id, { kind: 'query', spec })
+      .then((refs) => {
+        recordOffPage([id], refs)
+        // It asks nothing and the query it replaces is nowhere else, so the toast offers it back.
+        const message = t('pageBrowser.savedViews.changesSaved', { name })
+        offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
+      })
+      .catch((err: unknown) => {
+        reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
+      })
+      .finally(holdUndo(null))
   }
 
   const handleRename = (name: string): void => {
     if (renameTarget == null || spaceId == null) return
     const { id } = renameTarget
     renameSavedView(spaceId, id, name)
-      .then((renamed) => {
+      .then((refs) => {
         // The row shows the new name; only a refusal needs saying.
-        if (!renamed) notify.error(refusal(name))
+        if (refs) recordOffPage([id], refs)
+        else notify.error(refusal(name))
       })
       .catch((err: unknown) => {
         reportIpcError('SavedViews', 'advancedQuery.savedViews.renameError', err, t, { id })
       })
+      .finally(holdUndo(null))
   }
 
   return (

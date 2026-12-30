@@ -2,14 +2,15 @@
  * Saved views for component suites: `held` (view page id → its name,
  * payload and Trash stamp) stands in for the view pages the backend holds.
  *
- * `savedViewInvokeHandlers` answers the saved-view query and the delete and
- * restore from `held`, so a test asserts on `held` after a click, the state a
+ * `savedViewInvokeHandlers` answers the saved-view query, and the delete and
+ * its undo, from `held`, so a test asserts on `held` after a click, the state a
  * restart would read. The read path itself is covered in
  * `src/lib/__tests__/saved-views.test.ts`, against the tauri mock.
  */
 
-import { makeBlockRow, withOps } from '@/__tests__/fixtures'
+import { makeBlockRow } from '@/__tests__/fixtures'
 import type { CommandReturns, TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import type { OpRef } from '@/lib/bindings'
 import { encodeSavedView, type SavedViewPayload } from '@/lib/saved-views'
 
 export interface HeldView {
@@ -22,6 +23,7 @@ const DELETED_AT = 1_767_225_600_000
 
 export function savedViewInvokeHandlers(held: Map<string, HeldView>): TypedInvokeHandlers {
   const live = () => [...held].filter(([, view]) => view.deletedAt === null)
+  const deletes: string[] = []
   return {
     query_by_property: (args) => {
       const request = args['request'] as { key?: string } | undefined
@@ -60,21 +62,29 @@ export function savedViewInvokeHandlers(held: Map<string, HeldView>): TypedInvok
       const id = args['blockId'] as string
       const view = held.get(id)
       if (view !== undefined) view.deletedAt = DELETED_AT
-      return withOps({
+      deletes.push(id)
+      return {
         block_id: id,
         deleted_at: DELETED_AT,
         descendants_affected: 1,
         affected_page_ids: [id],
-      })
-    },
-    restore_block: (args) => {
-      const id = args['blockId'] as string
-      const view = held.get(id)
-      if (view === undefined || view.deletedAt !== args['deletedAtRef']) {
-        throw new Error(`no such tombstone ${id}`)
+        op_refs: [{ device_id: 'DEV', seq: deletes.length }],
       }
+    },
+    undo_op: (args) => {
+      const { seq } = args['opRef'] as OpRef
+      const id = deletes[seq - 1]
+      const view = held.get(id ?? '')
+      if (!view?.deletedAt) throw new Error(`no delete ${seq} to undo`)
       view.deletedAt = null
-      return withOps({ block_id: id, restored_count: 1 })
+      return {
+        reversed_op: { device_id: 'DEV', seq },
+        reversed_op_type: 'delete_block',
+        block_id: id ?? null,
+        new_op_ref: { device_id: 'DEV', seq: 1_000 + seq },
+        new_op_type: 'restore_block',
+        is_redo: false,
+      }
     },
   }
 }

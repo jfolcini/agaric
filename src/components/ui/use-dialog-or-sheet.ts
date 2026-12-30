@@ -62,9 +62,11 @@ export type DialogKind = 'alert' | 'dialog'
  * Stable mobile content adapter. Keeping the bottom-side contract here means
  * every hook consumer gets the same sheet direction without repeating props.
  * `side` follows the spread deliberately so callers cannot override it.
+ * `data-dialog` tells it from a side panel, which on a phone is a bottom sheet too.
  */
 function BottomSheetContent(props: ComponentProps<typeof SheetContent>): ReactElement {
-  return createElement(SheetContent, { ...props, side: 'bottom' })
+  const mark = { 'data-dialog': '' }
+  return createElement(SheetContent, { ...mark, ...props, side: 'bottom' })
 }
 
 interface DesktopAlertParts {

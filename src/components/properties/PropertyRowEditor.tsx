@@ -38,7 +38,7 @@ import {
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { Button } from '@/components/ui/button'
-import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { isCanonicalDatetime } from '@/lib/datetime-value'
 import { isUnfit, valueForm } from '@/lib/property-fit'
 import { formatPropertyName } from '@/lib/property-utils'
@@ -55,7 +55,7 @@ export interface PropertyRowEditorProps {
    * Called after the editor wrote the value itself, with the ops: a ref's page
    * picked, or a list's items added or removed.
    */
-  onRefSaved?: () => void
+  onRefSaved?: (refs: OpRef[]) => void
   /**
    * See `UsePropertyRowEditorArgs.forceSaveOnBlur`. Set by callers
    * rendering a not-yet-persisted draft row (e.g. `PagePropertyTable`'s

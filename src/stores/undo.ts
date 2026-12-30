@@ -3,7 +3,9 @@
  *
  * A visit begins when the page's first store mounts (`beginVisit`) and ends
  * when the page leaves the main area (`clearPage`) or its last store unmounts
- * (`endVisit`). Undo takes back nothing older than the visit's start.
+ * (`endVisit`). Undo takes back nothing older than the visit's start. What was changed since the
+ * view on screen came up (`beginView`) stays past the end of its page's visit, until another view
+ * does.
  *
  * Undo is ref-addressed: mutating commands return the `OpRef`s they
  * appended, the call site passes them to `onNewAction`, and Ctrl+Z reverts
@@ -21,19 +23,15 @@
 
 import { create } from 'zustand'
 
-import { isNonReversible, isNotFound, isValidation, unwrap } from '@/lib/app-error'
+import { isNonReversible, isNotFound, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { OpRef, UndoResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { takenNameReason } from '@/lib/error-display'
-import { parsePayloadObject } from '@/lib/history-utils'
-import { t, type UiCopy } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { paginationLimit } from '@/lib/safe-limit'
-import { requireActiveScope } from '@/lib/space-scope'
-import { useSpaceStore } from '@/stores/space'
-import { openAction, undoHolds } from '@/stores/undo-holds'
+import { holdUndo, openAction, undoHolds } from '@/stores/undo-holds'
 
 export type { OpRef, UndoResult }
 
@@ -70,6 +68,18 @@ async function revertNewestFirst(refs: readonly OpRef[]): Promise<UndoResult[]> 
     : unwrap(await commands.undoOps(newestFirst))
 }
 
+const refKey = (ref: OpRef) => `${ref.device_id}:${ref.seq}`
+
+function markUndone(refs: readonly OpRef[]): void {
+  useUndoStore.setState(({ undone }) => ({ undone: new Set([...undone, ...refs.map(refKey)]) }))
+}
+
+/** Whether all of `refs` are undone, so a message that offers to undo them has nothing left to do. */
+export function isUndone(refs: readonly OpRef[]): boolean {
+  const { undone } = useUndoStore.getState()
+  return refs.length > 0 && refs.every((ref) => undone.has(refKey(ref)))
+}
+
 /** Whether two ISO-8601 timestamps are within `UNDO_GROUP_WINDOW_MS` of each other. */
 export function isWithinUndoGroup(ts1: string, ts2: string): boolean {
   const d1 = new Date(ts1).getTime()
@@ -89,12 +99,15 @@ export interface UndoStackEntry {
   at: number
   /**
    * Consecutive actions with the same defined key coalesce regardless of
-   * elapsed time, so a block's debounced typing commits and its blur commit
-   * undo as one (`edit:<blockId>`). `undefined` never matches.
+   * elapsed time, until something changes on another page, so a block's debounced
+   * typing commits and its blur commit undo as one (`edit:<blockId>`). `undefined`
+   * never matches.
    */
   coalesceKey?: string | undefined
   /** Pushed by a redo, whose op for a created block is a `restore_block`. */
   redone?: true
+  /** Written from outside its page: a list, a table, a dialog. */
+  offPage?: boolean | undefined
 }
 
 interface PageUndoState {
@@ -112,6 +125,11 @@ interface PageUndoState {
    * `undefined` for a page that is not open: nothing is undone by age then.
    */
   visitStart?: number
+  /**
+   * Its last store is gone while the view it was shown in is still up: a journal day scrolled
+   * away. The visit goes on, and ends with the view (`beginView`).
+   */
+  scrolledAway?: true
 }
 
 /** What one undo or redo did: its newest (a redo: oldest) result, and the whole step. */
@@ -142,6 +160,23 @@ interface UndoStore {
   /** Per-page undo state, keyed by page ID. */
   pages: Map<string, PageUndoState>
 
+  /** The ops undone since the app started, by `refKey`. A redo of one is an op of its own. */
+  undone: ReadonlySet<string>
+
+  /** Epoch ms the view on screen came up; `Infinity` until `beginView` is first called. */
+  viewStart: number
+  /** The change made last in the view is no step of undo (`passOver`). */
+  passedOver: boolean
+
+  /** Another view comes up: what was done before is not its to undo, but on a page still open. */
+  beginView: () => void
+
+  /**
+   * A change was made that no undo takes back: from now on none takes what was done before it
+   * either, also on the page still open. See `withoutStep`.
+   */
+  passOver: () => void
+
   /**
    * Undo the top entry: by ref (`undoOp`, or one atomic `undoOps` for a
    * coalesced entry), else positionally. Returns the step undone,
@@ -165,13 +200,13 @@ interface UndoStore {
    * no-op and is ignored. `coalesceKey` groups same-key actions, and
    * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
    * never joins the top entry, so a paste's toast Undo does not take the typing
-   * flushed just before it.
+   * flushed just before it. `offPage` marks a write from outside the page.
    */
   onNewAction: (
     pageId: string,
     opRefs?: OpRef[],
     coalesceKey?: string,
-    opts?: { merge?: boolean },
+    opts?: { merge?: boolean; offPage?: boolean },
   ) => void
 
   /**
@@ -183,16 +218,20 @@ interface UndoStore {
    */
   discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
 
-  /** The page appears: its visit, and with it an empty history, starts now, unless one is running. */
+  /**
+   * The page appears: its visit, and with it an empty history, starts now, unless one is running.
+   * What was written on it in the view still up stays its history.
+   */
   beginVisit: (pageId: string) => void
 
   /**
    * The page leaves the main area. Its history ends; while it is still open
-   * elsewhere (a side pane, an embed) a new visit starts now.
+   * elsewhere (a side pane, an embed) a new visit starts now. One changed in the
+   * view still up only scrolled away, and keeps its history.
    */
   clearPage: (pageId: string) => void
 
-  /** The page's last store is gone: drop its history. */
+  /** The page's last store is gone: drop its history, unless it was changed in the view still up. */
   endVisit: (pageId: string) => void
 
   /**
@@ -207,26 +246,11 @@ interface UndoStore {
   reanchorAfterRemoteOps: (pageId: string) => void
 
   /**
-   * Toast Undo for a swipe or batch delete, by ref rather than the top
-   * of the stack: tapping the toast blurs a dirty editor, whose flush lands an
-   * `edit_block` above the delete. A swipe passes the block's id, and its
-   * newest local `delete_block` op is found in recent page history. A batch
-   * passes the op refs its delete returned, undone newest first in `undoOps`
-   * calls of at most `MAX_REVERT_OPS`; when a later call is refused, what the
-   * earlier ones restored stays restored and the page reloads to show it.
-   *
-   * The scan cannot see `is_undo` (`HistoryEntry` lacks it), so an undo op
-   * newer than the swipe's delete would be picked and refused; the swipe path
-   * cannot produce that order, as the block was alive when swiped.
-   *
-   * `reloadPage` is a callback because importing `page-blocks` here would
-   * close an import cycle (`page-blocks` imports this store).
+   * Reverse `refs` by name, wherever they are on their pages' stacks: a message's Undo pressed
+   * once something newer is above them. Newest first, in calls of at most `MAX_REVERT_OPS`; what
+   * is undone already is done. When a call is refused, what the earlier ones took back stays so.
    */
-  undoDeleteOf: (
-    pageId: string,
-    target: string | readonly OpRef[],
-    reloadPage: () => void | Promise<void>,
-  ) => Promise<void>
+  takeBack: (refs: readonly OpRef[]) => Promise<void>
 }
 
 /** A history with nothing in it, of the visit that began at `visitStart`. */
@@ -269,6 +293,7 @@ function applyUndoResults(current: PageUndoState, results: UndoResult[]): PageUn
     ...results.map((result) => result.new_op_ref).toReversed(),
     ...current.redoStack,
   ]
+  for (const { new_op_ref } of results) undoneAt.set(new_op_ref, Date.now())
   const sizes = [...current.redoGroupSizes, results.length]
   const redoGroupSizes = sizes.slice(-MAX_REDO_STACK)
   const kept = redoGroupSizes.reduce((sum, n) => sum + n, 0)
@@ -287,13 +312,12 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
 
 /** The stack without the entries' `undone` refs; itself where it holds none. */
 function withoutRefs(undoStack: UndoStackEntry[], undone: readonly OpRef[]): UndoStackEntry[] {
-  const key = (ref: OpRef) => `${ref.device_id}:${ref.seq}`
-  const keys = new Set(undone.map(key))
-  const isUndone = (ref: OpRef) => keys.has(key(ref))
-  if (!undoStack.some((entry) => entry.refs?.some(isUndone))) return undoStack
+  const keys = new Set(undone.map(refKey))
+  const isGone = (ref: OpRef) => keys.has(refKey(ref))
+  if (!undoStack.some((entry) => entry.refs?.some(isGone))) return undoStack
   return undoStack.flatMap((entry) => {
-    if (!entry.refs?.some(isUndone)) return [entry]
-    const refs = entry.refs.filter((ref) => !isUndone(ref))
+    if (!entry.refs?.some(isGone)) return [entry]
+    const refs = entry.refs.filter((ref) => !isGone(ref))
     return refs.length > 0 ? [{ ...entry, refs }] : []
   })
 }
@@ -321,24 +345,6 @@ function isPermanentRevertFailure(err: unknown): boolean {
 }
 
 /**
- * How far back `undoDeleteOf` scans for its delete op. Only ops landing in
- * the toast's lifetime can sit above it, so a small window suffices; it bounds
- * the search, not the target, which is found by ref.
- */
-const SWIPE_UNDO_HISTORY_SCAN = 50
-
-/** Best-effort `block_id` from an op-log payload JSON string. */
-function historyEntryBlockId(payload: string): string | null {
-  const blockId = parsePayloadObject(payload)?.['block_id']
-  return typeof blockId === 'string' ? blockId : null
-}
-
-/** `reason`: a taken-name refusal's own words, shown in place of the generic copy. */
-function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
-  notify.error(reason ?? t('undo.undoFailedMessage'))
-}
-
-/**
  * The entry each page's in-flight `undo()` is reverting. `undo()` removes it
  * by identity, so `onNewAction` must not coalesce into it: the merged
  * replacement would keep the already-reversed refs, and every later Ctrl+Z
@@ -349,6 +355,51 @@ const undoInProgressEntry = new Map<string, UndoStackEntry>()
 
 /** By the ref a redo reverses: the other pages its step wrote to (`holdUndoWhile`). */
 const redoOtherPages = new WeakMap<OpRef, readonly string[]>()
+
+/** By the ref a redo reverses: when its change was undone, in epoch ms. */
+const undoneAt = new WeakMap<OpRef, number>()
+
+/**
+ * When the page's newest change was made (undone), in epoch ms; `-Infinity` with none. A page
+ * that is not open counts only what was written from outside it: leaving a block with the page
+ * saves its text a moment later, and that is no change of the view that came up meanwhile.
+ */
+function stepTime(page: PageUndoState, direction: 'undo' | 'redo'): number {
+  const [top] = page.undoStack
+  const [undone] = page.redoStack
+  if (direction === 'redo') return (undone && undoneAt.get(undone)) ?? -Infinity
+  const counts = page.visitStart !== undefined || top?.offPage || top?.redone
+  return top && counts ? top.at : -Infinity
+}
+
+/** Whether a change on another page, or one that is no step of undo, is newer than `top`. */
+function changedAfter(
+  { pages, passedOver, viewStart }: UndoStore,
+  pageId: string,
+  top: UndoStackEntry,
+): boolean {
+  if (passedOver && top.at < viewStart) return true
+  return [...pages].some(([id, page]) => id !== pageId && stepTime(page, 'undo') > top.at)
+}
+
+/**
+ * The page of the newest change made, or undone, since the view on screen came up, whichever
+ * page that is; `null` with none. A change made after an undo leaves nothing to redo.
+ */
+export function newestInView(direction: 'undo' | 'redo'): string | null {
+  const { pages, viewStart } = useUndoStore.getState()
+  let newest: string | null = null
+  let time = viewStart
+  for (const [pageId, page] of pages) {
+    const at = stepTime(page, direction)
+    if (at < time) continue
+    newest = pageId
+    time = at
+  }
+  const changedSince = (page: PageUndoState) =>
+    !page.undoStack[0]?.redone && stepTime(page, 'undo') > time
+  return direction === 'redo' && [...pages.values()].some(changedSince) ? null : newest
+}
 
 export const useUndoStore = create<UndoStore>((set, get) => {
   /**
@@ -519,6 +570,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         ...p,
         undoStack: withoutRefs(p.undoStack, refs),
       }))
+    markUndone(refs)
 
     const changeType = (results[0] as UndoResult).reversed_op_type
     return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
@@ -550,94 +602,36 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       const popped = { ...current, undoStack }
       return results.length > 0 ? applyUndoResults(popped, results) : popped
     })
+    markUndone(results.map((result) => result.reversed_op))
 
     const newest = results[0]
     return newest ? historyStep(results, newest.reversed_op_type) : NOTHING_LEFT
   }
 
-  /**
-   * The swiped block's own local `delete_block` ref in recent page history;
-   * none once the miss is told.
-   */
-  async function swipeDeleteRefs(pageId: string, blockId: string): Promise<OpRef[]> {
-    // With no active space known, the caller's catch refuses the undo.
-    const spaceId = useSpaceStore.getState().currentSpaceId
-    if (spaceId == null) throw new Error('No active space; cannot undo')
-    const history = unwrap(
-      await commands.listPageHistory(
-        pageId,
-        null,
-        requireActiveScope(spaceId),
-        null,
-        paginationLimit(SWIPE_UNDO_HISTORY_SCAN),
+  /** Drop `refs`, reversed out of turn, from the stacks; what waited there to be redone is stale. */
+  function dropRefs(refs: readonly OpRef[]): void {
+    set((state) => ({
+      pages: new Map(
+        [...state.pages].map(([id, page]) => {
+          const undoStack = withoutRefs(page.undoStack, refs)
+          if (undoStack === page.undoStack) return [id, page]
+          return [id, { ...page, undoStack, redoStack: [], redoGroupSizes: [] }]
+        }),
       ),
-    )
-    // Newest first. A peer's delete arrives as a replicated audit row that
-    // `undo_op` rejects; the local row beneath it is the swipe's.
-    const entry = history.items.find(
-      (item) =>
-        item.op_type === 'delete_block' &&
-        !item.is_replicated &&
-        historyEntryBlockId(item.payload) === blockId,
-    )
-    if (entry === undefined) {
-      logger.warn('UndoStore', 'swipe-delete undo: delete op not found in page history', {
-        pageId,
-        blockId,
-      })
-      notifySwipeUndoFailed()
-      return []
-    }
-    return [{ device_id: entry.device_id, seq: entry.seq }]
+    }))
   }
 
-  async function undoDeleteOfImpl(
-    pageId: string,
-    target: string | readonly OpRef[],
-    reloadPage: () => void | Promise<void>,
-  ): Promise<void> {
-    let undone = 0
-    let newestFirst: OpRef[] = []
-    try {
-      const refs = typeof target === 'string' ? await swipeDeleteRefs(pageId, target) : target
-      // Newest first, the backend's revert order.
-      newestFirst = refs.toReversed()
-      if (newestFirst.length === 0) return
-      for (let i = 0; i < newestFirst.length; i += MAX_REVERT_OPS) {
-        const chunk = newestFirst.slice(i, i + MAX_REVERT_OPS)
-        if (chunk.length === 1) unwrap(await commands.undoOp(chunk[0] as OpRef))
-        else unwrap(await commands.undoOps(chunk))
-        undone += chunk.length
-      }
-      notify(t('undo.op.deleteBlock', { defaultValue: t('undo.undoneMessage') }), {
-        duration: 1500,
-      })
-    } catch (err) {
-      const context =
-        typeof target === 'string'
-          ? { pageId, blockId: target }
-          : { pageId, refCount: target.length }
-      logger.error('UndoStore', 'swipe-delete undo failed', context, err)
-      notifySwipeUndoFailed(takenNameReason(err))
-    }
-    if (undone === 0) return
-    // This undo bypasses the stack: what it took back must not be undone again,
-    // and the redo refs under it are stale.
-    const taken = newestFirst.slice(0, undone)
-    set((state) => {
-      const current = state.pages.get(pageId)
-      const pages = new Map(state.pages)
-      if (current) pages.set(pageId, { ...current, redoStack: [], redoGroupSizes: [] })
-      // The delete of blocks on several pages is one step in the history of each.
-      for (const [id, page] of pages)
-        pages.set(id, { ...page, undoStack: withoutRefs(page.undoStack, taken) })
-      return { pages }
-    })
-    await reloadPage()
+  /** Whether the page holds a change made, or undone, in the view on screen. */
+  function changedInView(pageId: string): boolean {
+    const { pages, viewStart } = get()
+    const page = pages.get(pageId)
+    if (page === undefined) return false
+    return Math.max(stepTime(page, 'undo'), stepTime(page, 'redo')) >= viewStart
   }
 
   return {
     pages: new Map(),
+    undone: new Set(),
 
     undo: (pageId: string) =>
       enqueuePageHistory(pageId, async () => {
@@ -749,11 +743,14 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true } = {}) => {
+    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true, offPage } = {}) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
+      // What follows a change at once joins it, unless one of them was made outside the page.
+      const inTime = (top: UndoStackEntry) =>
+        !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
@@ -763,17 +760,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           const top = base.undoStack[0]
           // Never coalesce into the entry an in-flight `undo()` is reverting
           // (see `undoInProgressEntry`); push a fresh entry above it instead.
-          const topIsInFlightUndo = top !== undefined && undoInProgressEntry.get(pageId) === top
+          const topIsInFlightUndo = undoInProgressEntry.get(pageId) === top
+          const growable =
+            top !== undefined && !topIsInFlightUndo && !changedAfter(state, pageId, top)
           const sameKeyGroup =
-            !topIsInFlightUndo &&
-            top !== undefined &&
-            coalesceKey !== undefined &&
-            top.coalesceKey === coalesceKey
-          const withinWindow =
-            !topIsInFlightUndo &&
-            top !== undefined &&
-            now - top.at <= UNDO_GROUP_WINDOW_MS &&
-            now >= top.at
+            growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
+          const withinWindow = growable && inTime(top)
           const sameAction = !topIsInFlightUndo && action?.entry === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
@@ -796,12 +788,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
               top.refs !== null && opRefs !== undefined
                 ? { refs: [...top.refs, ...opRefs], at: now, coalesceKey }
                 : { refs: null, at: now, coalesceKey }
+            merged.offPage = offPage || top.offPage
             undoStack = [merged, ...base.undoStack.slice(1)]
           } else {
-            undoStack = [{ refs: opRefs ?? null, at: now, coalesceKey }, ...base.undoStack].slice(
-              0,
-              MAX_UNDO_STACK,
-            )
+            const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage }
+            undoStack = [pushed, ...base.undoStack].slice(0, MAX_UNDO_STACK)
           }
           if (action) action.entry = undoStack[0]
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
@@ -824,15 +815,31 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       })
     },
 
-    beginVisit: (pageId: string) => {
-      if (get().pages.get(pageId)?.visitStart !== undefined) return
-      const visitStart = Date.now()
-      set((state) => ({
-        pages: setPageState(state.pages, pageId, () => emptyPageState(visitStart)),
+    viewStart: Infinity,
+    passedOver: false,
+
+    passOver: () => {
+      set({ viewStart: Date.now(), passedOver: true })
+    },
+
+    beginView: () => {
+      set(({ pages }) => ({
+        viewStart: Date.now(),
+        passedOver: false,
+        pages: new Map([...pages].filter(([, page]) => !page.scrolledAway)),
       }))
     },
 
+    beginVisit: (pageId: string) => {
+      const current = get().pages.get(pageId)
+      if (current?.visitStart !== undefined && !current.scrolledAway) return
+      const kept = changedInView(pageId) && current ? current : emptyPageState()
+      const { scrolledAway: _, ...visit } = { visitStart: Date.now(), ...kept }
+      set((state) => ({ pages: setPageState(state.pages, pageId, () => visit) }))
+    },
+
     clearPage: (pageId: string) => {
+      if (changedInView(pageId)) return
       dropQueued(pageId)
       const visitStart = Date.now()
       set((state) => ({
@@ -843,9 +850,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     },
 
     endVisit: (pageId: string) => {
-      dropQueued(pageId)
+      const kept = changedInView(pageId)
+      if (!kept) dropQueued(pageId)
       set((state) => ({
-        pages: setPageState(state.pages, pageId, () => undefined),
+        pages: setPageState(state.pages, pageId, (current) =>
+          current && kept ? { ...current, scrolledAway: true } : undefined,
+        ),
       }))
     },
 
@@ -860,13 +870,38 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       }))
     },
 
-    undoDeleteOf: (
-      pageId: string,
-      target: string | readonly OpRef[],
-      reloadPage: () => void | Promise<void>,
-    ) => undoDeleteOfImpl(pageId, target, reloadPage),
+    takeBack: async (refs) => {
+      const newestFirst = refs.filter((ref) => !get().undone.has(refKey(ref))).toReversed()
+      for (let i = 0; i < newestFirst.length; i += MAX_REVERT_OPS) {
+        const chunk = newestFirst.slice(i, i + MAX_REVERT_OPS)
+        try {
+          await revertNewestFirst(chunk.toReversed())
+        } catch (err) {
+          // Undone where this store does not see it, in History: done, for one op. The backend
+          // refuses a longer list whole, and does not say how much of it is undone.
+          if (validationCode(err) !== 'AlreadyReversed' || chunk.length > 1) throw err
+        }
+        markUndone(chunk)
+        dropRefs(chunk)
+      }
+    },
   }
 })
+
+/**
+ * Make `write`, a change that is no step of undo: Ctrl+Z must not take what was done before it
+ * instead, and waits for it when pressed earlier.
+ */
+export async function withoutStep<T>(write: Promise<T>): Promise<T> {
+  const over = holdUndo(null)
+  try {
+    const written = await write
+    useUndoStore.getState().passOver()
+    return written
+  } finally {
+    over()
+  }
+}
 
 /**
  * The page's latest undo entry, compared by identity; `undefined` while an

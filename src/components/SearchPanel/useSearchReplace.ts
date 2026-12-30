@@ -17,10 +17,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
-import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import type { OpRef, SearchBlockRow } from '@/lib/bindings'
+import type { SearchBlockRow } from '@/lib/bindings'
 import { blockFindText } from '@/lib/in-page-find/block-text'
 import { type CompiledQuery, compileQuery } from '@/lib/in-page-find/matcher'
 import {
@@ -278,16 +278,6 @@ export function useSearchReplace({
     pages: t('search.replace.pages', { count: pageIdsOf(rows).length }),
   })
 
-  const undo = async (opRefs: OpRef[], pageIds: string[]): Promise<void> => {
-    try {
-      unwrap(await commands.undoOps(opRefs))
-      reloadChangedPageStores(pageIds)
-      reload()
-    } catch (err) {
-      reportIpcError('SearchReplace', 'search.replace.undoFailed', err, t)
-    }
-  }
-
   const run = async (): Promise<void> => {
     const { scan } = mode
     if (state.kind !== 'ready' || ticked.length === 0 || busy || scan === null) return
@@ -316,10 +306,9 @@ export function useSearchReplace({
       if (written.length === 0) {
         notify.info(message)
       } else {
-        notify.success(message, {
-          action: { label: t('action.undo'), onClick: () => void undo(op_refs, pageIds) },
-        })
-        reloadChangedPageStores(pageIds)
+        recordOffPage(pageIds, op_refs)
+        const undo = () => void takeBack(pageIds, op_refs).then(reload)
+        offerUndo(message, op_refs, undo, { kind: 'success' })
       }
       reload()
     } catch (err) {

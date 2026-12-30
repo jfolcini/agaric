@@ -337,7 +337,16 @@ describe('PageHeader title editing', () => {
     const gate = deferred<void>()
     mockedInvoke.mockImplementation(async (cmd, args) => {
       if (cmd === 'edit_block') await gate.promise
-      return cmd.startsWith('undo_') ? [] : answer(cmd, args)
+      if (cmd !== 'undo_op') return answer(cmd, args)
+      const { opRef } = args as { opRef: { device_id: string; seq: number } }
+      return {
+        reversed_op: opRef,
+        reversed_op_type: 'edit_block',
+        block_id: 'PAGE_1',
+        new_op_ref: { device_id: 'dev1', seq: 99 },
+        new_op_type: 'edit_block',
+        is_redo: false,
+      }
     })
     const undos = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('undo_'))
 
@@ -3687,7 +3696,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     // Success toast carries an Undo action.
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalledWith(
-        'Page deleted',
+        'Deleted “My Page”',
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Undo' }),
         }),
@@ -3726,34 +3735,6 @@ describe('PageHeader delete from the page-actions menu', () => {
       })
     },
   )
-
-  it('Undo toast action restores the just-deleted page via restore_blocks_by_ids', async () => {
-    const user = userEvent.setup()
-
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
-
-    await choosePageAction(user, /^delete page$/i)
-    const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
-    await user.click(confirmBtn)
-
-    await waitFor(() => {
-      expect(mockedToastSuccess).toHaveBeenCalled()
-    })
-
-    // Reach into the toast.success call to invoke the Undo handler.
-    const successCalls = mockedToastSuccess.mock.calls
-    const lastCall = successCalls.at(-1)
-    const opts = lastCall?.[1] as { action: { onClick: () => void } } | undefined
-    expect(opts?.action?.onClick).toBeTypeOf('function')
-
-    opts?.action?.onClick()
-
-    await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('restore_blocks_by_ids', {
-        blockIds: ['PAGE_1'],
-      })
-    })
-  })
 })
 
 // The header stays mounted across page navigation, so a change made

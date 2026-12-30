@@ -206,8 +206,11 @@ export interface PageBlockState {
   whenEditsSettle: (blockId: string) => Promise<void>
   /** Whether a save of `blockId`'s text is still unanswered. */
   editInFlight: (blockId: string) => boolean
-  /** Delete a block and its subtree; `options` default to a user-initiated delete. */
-  remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
+  /**
+   * Delete a block and its subtree; `options` default to a user-initiated delete.
+   * The ops it took, none when it failed, which it says.
+   */
+  remove: (blockId: string, options?: DeleteBlockOptions) => Promise<OpRef[]>
   /**
    * Delete the selection roots `ids` and their subtrees, in chunks of the
    * backend's id cap sent one after another, stopping at the first refused

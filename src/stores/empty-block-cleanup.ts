@@ -195,7 +195,7 @@ export interface DeleteIfLeakedEmptyParams {
    * delete appends its `delete_block` op; a direct store write would be
    * reverted on the next sync.
    */
-  remove: (blockId: string, options?: { undoable?: boolean }) => Promise<void>
+  remove: (blockId: string, options?: { undoable?: boolean }) => Promise<unknown>
   /** The live flat tree, read before the probe and again after it. */
   readBlocks: () => readonly FlatBlock[]
   /**

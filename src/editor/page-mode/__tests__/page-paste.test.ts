@@ -1075,11 +1075,11 @@ describe('HTML pasted in page mode', () => {
     const warn = vi.spyOn(logger, 'warn')
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
-    const dispatch = vi.spyOn(ed.view, 'dispatch')
+    const { doc } = ed.state
 
     await pasteThenClose(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
 
-    expect(dispatch).not.toHaveBeenCalled()
+    expect(ed.state.doc).toBe(doc)
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })
@@ -1245,6 +1245,29 @@ describe('where a paste in page mode lands in a line (#7964)', () => {
       [A, 0, 'atyped**x**'],
       [N1, 0, 'yb'],
     ])
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])
+  })
+
+  it('so does one undo of a word pasted in the line', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    ed.commands.insertContent('typed')
+
+    paste(ed, 'word')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedwordb']])
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])
+  })
+
+  it('so does one undo of a list from elsewhere, typed ahead of while it was read', async () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    pasteHtml(ed, '<p>x</p><p>y</p>', 'x\n\ny')
+    ed.commands.insertContent('typed')
+    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).not.toHaveLength(1))
     ed.commands.undo()
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])

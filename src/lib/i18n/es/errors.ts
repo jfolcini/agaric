@@ -83,4 +83,5 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': 'Un bloque no puede moverse a una página que está debajo de él.',
   'errorCode.moveTooDeep':
     'Los bloques quedarían anidados a demasiada profundidad, así que no se ha movido nada.',
+  'errorCode.alreadyReversed': 'Eso ya está deshecho.',
 }

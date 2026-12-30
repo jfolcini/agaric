@@ -138,9 +138,9 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 - Under a heading that names the page, a row does not name it again.
 - A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
-- A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; while the task's page is open, that page's own undo takes the change back too.
+- A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; `Ctrl+Z` takes the change back too.
 - *Move to today*, at the right of the *Overdue* heading in *Tasks*, the Agenda (grouped by date) and the Week view, gives the tasks listed there today's date in place of the one that has passed, due or scheduled.
-  Repeating tasks stay where they are. The toast says how many moved and how many did not, and its *Undo* takes all of them back.
+  Repeating tasks stay where they are. The toast says how many moved and how many did not, and its *Undo*, or `Ctrl+Z`, takes all of them back.
 
 ## Completed panel (Day view)
 
@@ -246,6 +246,7 @@ Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter` (
 The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
 A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
 Nothing is saved until you capture.
+The message that it was captured offers *Undo*; `Ctrl+Z` on the same screen takes it back too.
 Escape, the × and a click outside keep what you typed for the next time you open it, also after the app was closed; *Cancel* throws it away, and *Undo* on its message brings it back.
 
 ## Reminders

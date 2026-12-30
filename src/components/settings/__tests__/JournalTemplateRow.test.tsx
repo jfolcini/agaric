@@ -22,6 +22,7 @@ import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { loadJournalTemplate, loadTemplatePages } from '@/lib/template-utils'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
 const MEETING_TEMPLATE = 'Meeting Notes Template'
@@ -85,6 +86,7 @@ describe('JournalTemplateRow', () => {
 
   it('marks a picked template page as the journal template', async () => {
     const user = userEvent.setup()
+    useUndoStore.setState({ viewStart: 0 })
     render(<JournalTemplateRow />)
 
     await choose(user, MEETING_TEMPLATE)
@@ -93,6 +95,8 @@ describe('JournalTemplateRow', () => {
       expect((await loadJournalTemplate(SPACE))?.id).toBe(SEED_IDS.PAGE_TMPL_MEETING)
     })
     await waitFor(() => expect(select()).toHaveDisplayValue(MEETING_TEMPLATE))
+    // It is no step of undo, so what was done before it is none of this view's now.
+    expect(useUndoStore.getState().viewStart).toBeGreaterThan(0)
   })
 
   it('None unmarks the journal template', async () => {

@@ -55,6 +55,7 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   TagPageTitleTaken: 'tags.pageTitleTaken',
   MoveUnderItself: 'errorCode.moveUnderItself',
   MoveTooDeep: 'errorCode.moveTooDeep',
+  AlreadyReversed: 'errorCode.alreadyReversed',
 }
 
 /** Whether the backend hid the cause and wrote it to its log under a code (`sanitize_internal_error`). */

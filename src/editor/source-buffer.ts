@@ -19,12 +19,12 @@
 
 import { Extension, type JSONContent, Node } from '@tiptap/core'
 import Text from '@tiptap/extension-text'
-import { UndoRedo } from '@tiptap/extensions'
 import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
+import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
 import { copiedDocumentText, isBufferCopy, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
 import {
   fenceAfter,
@@ -331,7 +331,7 @@ export function sourceBufferExtensions(pageIds: ReadonlyArray<string | null>) {
     SourceDocument,
     SourceLine,
     Text,
-    UndoRedo,
+    UndoRedoKeys,
     SourceBufferBehaviour.configure({ pageIds: new Set(pageIds) }),
     SourceBufferKeys,
     SourceBufferUlids,

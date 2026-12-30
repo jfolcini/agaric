@@ -26,7 +26,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock, makeHistoryEntry } from '@/__tests__/fixtures'
+import { makeBlock, makeHistoryEntry, withOps } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
 import { t } from '@/lib/i18n'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -176,7 +176,7 @@ describe('HistoryPanel', () => {
     setupInvokeRouter({
       get_block_history: () => page,
       get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Current text' }),
-      edit_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Old content' }),
+      edit_block: () => withOps({ id: 'BLOCK001', block_type: 'content', content: 'Old content' }),
       compute_block_vs_current_diff: () => [],
       compute_edit_diff: () => [],
     })
@@ -218,7 +218,7 @@ describe('HistoryPanel', () => {
     setupInvokeRouter({
       get_block_history: () => page,
       get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Current text' }),
-      edit_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Old content' }),
+      edit_block: () => withOps({ id: 'BLOCK001', block_type: 'content', content: 'Old content' }),
       compute_block_vs_current_diff: () => [],
       compute_edit_diff: () => [],
     })
@@ -1053,7 +1053,7 @@ describe('HistoryPanel', () => {
       setupInvokeRouter({
         get_block_history: () => page,
         get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'live' }),
-        edit_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'newest' }),
+        edit_block: () => withOps({ id: 'BLOCK001', block_type: 'content', content: 'newest' }),
         compute_block_vs_current_diff: () => [],
         compute_edit_diff: () => [],
       })

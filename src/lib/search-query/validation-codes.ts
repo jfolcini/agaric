@@ -60,6 +60,8 @@ export const ValidationCode = {
   MoveUnderItself: 'MoveUnderItself',
   /** A move that would nest a block past the depth cap. */
   MoveTooDeep: 'MoveTooDeep',
+  /** An undo of an op that is undone already. */
+  AlreadyReversed: 'AlreadyReversed',
 } as const satisfies { [K in GeneratedValidationCode]: K }
 
 /**

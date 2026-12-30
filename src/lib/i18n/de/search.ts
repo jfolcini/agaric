@@ -214,7 +214,6 @@ export const search: Record<string, string> = {
   'search.replace.changedSince_other':
     '{{count}} Blöcke wurden seit der Suche geändert und blieben unverändert',
   'search.replace.failed': 'Ersetzen fehlgeschlagen. Es wurde nichts geändert.',
-  'search.replace.undoFailed': 'Das Ersetzen konnte nicht rückgängig gemacht werden',
   'search.history.title': 'Letzte Suchen',
   'search.history.empty': 'Keine letzten Suchen',
   'search.history.clear': 'Verlauf löschen',

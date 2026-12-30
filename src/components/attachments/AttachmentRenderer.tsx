@@ -14,9 +14,9 @@ import { MimeIcon } from '@/components/rendering/MimeIcon'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { IconButton } from '@/components/ui/icon-button'
 import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
-import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useRecordImageProperty } from '@/hooks/useRecordImageProperty'
 import { unwrap } from '@/lib/app-error'
 import { bytesToBlob, MARKDOWN_PREVIEW_CHAR_CAP, triggerDownload } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
@@ -135,9 +135,7 @@ function AttachmentImage({
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const isTouch = useIsTouch()
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
-  // The batch this image's properties came from reads them again once one is written: page
-  // mode hears of the write no other way.
-  const batchProperties = useBatchPropertyRows()
+  const recordSaved = useRecordImageProperty(blockId)
 
   // Caption state. The input is *controlled* rather than uncontrolled
   // (`defaultValue`): the field mounts only once the image bytes resolve, so if
@@ -258,7 +256,7 @@ function AttachmentImage({
           value_bool: null,
         })
         .then(unwrap)
-        .then(() => batchProperties?.invalidate(blockId))
+        .then(recordSaved)
         .catch((err) => {
           logger.warn('AttachmentRenderer', 'resize save failed', { blockId, snapped }, err)
           // Revert on failure — restore the previous width.
@@ -266,7 +264,7 @@ function AttachmentImage({
           notify.error(t('imageResize.saveFailed'))
         })
     },
-    [batchProperties, blockId, imageWidth, onImageWidthChange, t],
+    [recordSaved, blockId, imageWidth, onImageWidthChange, t],
   )
 
   // When a caption exists it doubles as the image's alt text;
@@ -303,17 +301,15 @@ function AttachmentImage({
                 value_bool: null,
               })
               .then(unwrap)
-      saved
-        .then(() => batchProperties?.invalidate(blockId))
-        .catch((err) => {
-          logger.warn('AttachmentRenderer', 'caption save failed', { blockId }, err)
-          // Revert on failure — restore the previous caption.
-          onImageCaptionChange(imageCaption)
-          setCaptionDraft(imageCaption)
-          notify.error(t('imageCaption.saveFailed'))
-        })
+      saved.then(recordSaved).catch((err) => {
+        logger.warn('AttachmentRenderer', 'caption save failed', { blockId }, err)
+        // Revert on failure — restore the previous caption.
+        onImageCaptionChange(imageCaption)
+        setCaptionDraft(imageCaption)
+        notify.error(t('imageCaption.saveFailed'))
+      })
     },
-    [batchProperties, blockId, imageCaption, onImageCaptionChange, t],
+    [recordSaved, blockId, imageCaption, onImageCaptionChange, t],
   )
 
   // The lightbox registry holds this URL only while this image holds its lease.

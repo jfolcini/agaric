@@ -622,6 +622,8 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             },
           },
           handlePaste(view, event, slice) {
+            // Whoever inserts it, one undo takes back the paste and not the words typed just before.
+            if (!roomKey.getState(view.state)) view.dispatch(closeHistory(view.state.tr))
             const route = routed
             routed = null
             if (route !== null) {

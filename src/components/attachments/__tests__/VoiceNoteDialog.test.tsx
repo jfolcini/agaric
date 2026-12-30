@@ -32,6 +32,8 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 const BLOCK_ID = SEED_IDS.BLOCK_GS_1
 
@@ -101,13 +103,15 @@ function Harness({ onClose }: { onClose?: () => void }) {
   const [blockId, setBlockId] = useState<string | null>(BLOCK_ID)
   if (blockId === null) return null
   return (
-    <VoiceNoteDialog
-      blockId={blockId}
-      onClose={() => {
-        onClose?.()
-        setBlockId(null)
-      }}
-    />
+    <PageBlockStoreProvider pageId={SEED_IDS.PAGE_GETTING_STARTED}>
+      <VoiceNoteDialog
+        blockId={blockId}
+        onClose={() => {
+          onClose?.()
+          setBlockId(null)
+        }}
+      />
+    </PageBlockStoreProvider>
   )
 }
 
@@ -125,6 +129,8 @@ beforeEach(() => {
     value: { getUserMedia },
   })
   seedBlocks()
+  // In a view on screen: the page's history outlasts the dialog, whose close unmounts its store here.
+  useUndoStore.setState({ pages: new Map(), viewStart: 0 })
   mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
 })
 
@@ -167,6 +173,9 @@ describe('VoiceNoteDialog', () => {
     await user.click(screen.getByRole('button', { name: t('voiceNote.stop') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(
+      useUndoStore.getState().pages.get(SEED_IDS.PAGE_GETTING_STARTED)?.undoStack,
+    ).toHaveLength(1)
     const [row] = listedAttachments()
     expect(listedAttachments()).toHaveLength(1)
     expect(row).toMatchObject({

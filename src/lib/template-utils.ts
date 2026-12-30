@@ -84,16 +84,19 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<Block
 
 /**
  * Take the journal template's mark from every page of the space but `keptId`,
- * as only one page can be it.
+ * as only one page can be it. Resolves the ops it took.
  */
 export async function unsetOtherJournalTemplates(
   spaceId: string | null,
   keptId: string,
-): Promise<void> {
-  if (spaceId == null) return
+): Promise<OpRef[]> {
+  if (spaceId == null) return []
+  const refs: OpRef[] = []
   for (const { id } of await loadJournalTemplatePages(spaceId)) {
-    if (id !== keptId) unwrap(await commands.deleteProperty(id, 'journal-template'))
+    if (id === keptId) continue
+    refs.push(...unwrap(await commands.deleteProperty(id, 'journal-template')).op_refs)
   }
+  return refs
 }
 
 /** The ids of the space's page templates and of every page set as its journal template. */

@@ -43,6 +43,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/components/RichContentRenderer', () => ({
   renderRichContent: vi.fn((markdown: string) => markdown),
@@ -439,6 +440,7 @@ describe('TrashView', () => {
   })
 
   it('purge executes once confirmed', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     const block = makeBlock({ id: 'B1', content: 'to purge', deleted_at: 1736899200000 })
     stubInvoke({
@@ -461,6 +463,7 @@ describe('TrashView', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('purge_block', { blockId: 'B1' })
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   it("purging a page drops its earlier-trashed blocks' rows too (#5297)", async () => {
@@ -689,6 +692,7 @@ describe('TrashView', () => {
   })
 
   it('removes block from list after successful restore', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     const block = makeBlock({ id: 'B1', content: 'to restore', deleted_at: 1736899200000 })
     let restored = false
@@ -718,6 +722,7 @@ describe('TrashView', () => {
     await waitFor(() => {
       expect(screen.queryByText('to restore')).not.toBeInTheDocument()
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // A block trashed before its page lists as its own row, and its
@@ -1229,6 +1234,7 @@ describe('TrashView', () => {
   // this test pinned a per-row `restore_block` loop; that path is now
   // collapsed into a single `restore_blocks_by_ids` call.
   it('batch restore fires ONE restore_blocks_by_ids IPC for all selected', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     // Nothing else in this view bumps the counter, so a reset here
     // makes the assertion at the end of this test the batch restore's alone.
@@ -1273,6 +1279,7 @@ describe('TrashView', () => {
 
     // The restored blocks are graph nodes/edges again.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // `trash.batchRestored` had the same missing-plural defect; pins
@@ -1301,6 +1308,7 @@ describe('TrashView', () => {
   // Batch purge is one IPC. Previous test pinned a
   // per-row `purge_block` loop; collapsed to `purge_blocks_by_ids`.
   it('batch purge shows confirmation then fires ONE purge_blocks_by_ids IPC', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     const blocks = [
       makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 }),
@@ -1346,6 +1354,7 @@ describe('TrashView', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('2 blocks permanently deleted')
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // `trash.batchPurgeTitle` / `trash.batchPurged` had the same
@@ -1940,6 +1949,7 @@ describe('TrashView', () => {
   // exactly the ids the space-scoped `list_trash` reported (mirroring the
   // per-row / multi-select `purge_blocks_by_ids` path), not some other set.
   it('calls purge_blocks_by_ids with the space-scoped ids on Empty Trash confirmation', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     stubInvoke({
       list_trash: () => ({
@@ -1971,6 +1981,7 @@ describe('TrashView', () => {
         blockIds: ['B1', 'B2'],
       })
     })
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // #2544 (core regression) — models a real two-space backend: `list_trash`
@@ -2246,6 +2257,7 @@ describe('TrashView', () => {
   // Restore All must scope to the active space: it must restore
   // exactly the ids the space-scoped `list_trash` reported.
   it('calls restore_blocks_by_ids with the space-scoped ids on Restore All confirmation', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     // See the batch-restore test: the reset makes the counter
     // assertion at the end this restore's alone.
@@ -2283,6 +2295,7 @@ describe('TrashView', () => {
     })
     // Everything it brought back is in the graph again.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // #2544 (core regression) — mirrors the Empty Trash cross-space test:

@@ -152,10 +152,7 @@ export const history: Record<string, string> = {
   'trash.clearFilter': 'Quitar filtro',
   'trash.itemsInBatch_one': '+{{count}} bloque',
   'trash.itemsInBatch_other': '+{{count}} bloques',
-  'undo.journalNoDayMessage':
-    'Haz clic primero en un bloque de un día — deshacer actúa sobre el último día que editaste',
-  'undo.agendaMessage':
-    'Aquí no hay nada que deshacer. Abre la página de la tarea para deshacer un cambio allí.',
+  'undo.nothingInView': 'No hay nada que deshacer ni rehacer en esta vista.',
   'undo.nothingLeft': 'No queda nada que deshacer de esta visita.',
   'undo.openHistory': 'Abrir historial',
   'undo.undoneMessage': 'Deshecho',
@@ -165,6 +162,7 @@ export const history: Record<string, string> = {
   'undo.batchUnavailable': 'No se ha podido deshacer; no se ha deshecho nada.',
   'undo.otherPageFirst': 'Deshaz primero el cambio más reciente en la otra página',
   'undo.named': '{{what}}: «{{text}}»',
+  'undo.deleted': 'Eliminado: «{{text}}»',
   'undo.stale': 'La página ha cambiado desde entonces, así que ya no es posible',
   'undo.changes_one': '{{count}} cambio deshecho',
   'undo.changes_other': '{{count}} cambios deshechos',
@@ -207,8 +205,10 @@ export const history: Record<string, string> = {
   'history.restoreToHereTooltip': 'Deshace todos los cambios posteriores a este.',
   'history.restoreToHereTouchLabel': 'Volver',
   'history.restoreToTitle': '¿Volver al {{timestamp}}?',
-  'history.restoreToDescription':
-    'Se deshacen todos los cambios posteriores, salvo lo eliminado definitivamente. También puedes deshacer esto.',
+  'history.restoreAllToDescription':
+    'Se deshacen todos los cambios posteriores, en todas las páginas de todos tus espacios, salvo lo eliminado definitivamente. Para deshacer un solo cambio, selecciónalo y reviértelo. También puedes deshacer esto.',
+  'history.restorePageToDescription':
+    'Se deshacen todos los cambios posteriores de la página «{{page}}», salvo lo eliminado definitivamente. Para deshacer un solo cambio, selecciónalo y reviértelo. También puedes deshacer esto.',
   'history.restoreSuccess_one': '{{count}} operación revertida correctamente',
   'history.restoreSuccess_other': '{{count}} operaciones revertidas correctamente',
   'history.restoreSkipped_one': 'Se ha omitido {{count}} operación irreversible',

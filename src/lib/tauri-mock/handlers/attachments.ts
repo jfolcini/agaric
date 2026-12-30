@@ -245,12 +245,12 @@ export const attachmentsHandlers = {
     const oldFilename = row['filename'] as string
     const newFilename = validateAttachmentFilename(a['newFilename'] as string)
     row['filename'] = newFilename
-    pushOp('rename_attachment', {
+    const { device_id, seq } = pushOp('rename_attachment', {
       attachment_id: id,
       old_filename: oldFilename,
       new_filename: newFilename,
     })
-    return null
+    return [{ device_id, seq }]
   },
 
   // ---------------------------------------------------------------------------
