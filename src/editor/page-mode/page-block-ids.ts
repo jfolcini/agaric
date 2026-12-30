@@ -22,6 +22,7 @@ import { Extension } from '@tiptap/core'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Fragment, type Node as PMNode, type NodeType, Slice } from '@tiptap/pm/model'
 import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import { Mapping } from '@tiptap/pm/transform'
 
 import {
   depthOf,
@@ -33,6 +34,8 @@ import {
 } from '@/editor/page-mode/page-document'
 import {
   blockIdOf,
+  goneAt,
+  holdsId,
   idsAfter,
   pasteKeepingIds,
   takesIds,
@@ -123,11 +126,29 @@ function incoming(
  * unless another block holds it too. History knows which text held which id;
  * the rules (`ids`) follow first tokens, and a peer's text patched in since,
  * outside history, can start a block with a token history never moved. Any
- * other block takes its id by the rules, unless a block kept that id.
+ * other block takes its id by the rules, unless a block kept that id. Text never
+ * goes under one of `blank`, the ids minted for a block left empty: it is a peer's,
+ * patched in since, and stays under the id its block `had` before the undo, unless
+ * the undo gave that to another block. A later undo may bring that id's own text back
+ * in a block beside it: `lent` holds which id the peer's text then goes under.
  */
-function restoredIds(doc: PMNode, ids: ReadonlyArray<string | null>): Array<string | null> {
-  const held: Array<string | null> = []
-  doc.forEach((node) => held.push(blockIdOf(node)))
+function restoredIds(
+  doc: PMNode,
+  ids: ReadonlyArray<string | null>,
+  had: ReadonlyMap<number, string | null>,
+  blank: ReadonlySet<string | null>,
+  lent: Map<string, string | null>,
+): Array<string | null> {
+  const put = doc.children.map(blockIdOf)
+  const held = put.map((id, i) => {
+    const before = had.get(i) ?? null
+    if (before !== null && blank.has(id) && hasContent(doc.child(i)) && !put.includes(before)) {
+      lent.set(before, id)
+      return before
+    }
+    const back = before !== null && before === id ? lent.get(before) : undefined
+    return back !== undefined && put.indexOf(id) !== put.lastIndexOf(id) ? back : id
+  })
   const sole = (id: string | null): id is string =>
     id !== null && held.indexOf(id) === held.lastIndexOf(id)
   const kept = new Set<string | null>(held.filter(sole))
@@ -136,6 +157,27 @@ function restoredIds(doc: PMNode, ids: ReadonlyArray<string | null>): Array<stri
     const rule = ids[i] ?? null
     return kept.has(rule) ? null : rule
   })
+}
+
+/** The id each block of `after` had in `before`, by index, whatever became of its text. */
+function idsBefore(
+  transactions: readonly Transaction[],
+  before: PMNode,
+  after: PMNode,
+): Map<number, string | null> {
+  const mapping = new Mapping()
+  for (const tr of transactions) mapping.appendMapping(tr.mapping)
+  const ids = new Map<number, string | null>()
+  before.forEach((node, offset) => {
+    if (!goneAt(mapping, offset))
+      ids.set(after.resolve(mapping.map(offset, 1)).index(0), blockIdOf(node))
+  })
+  return ids
+}
+
+/** Whether `node` holds more than one empty textblock. */
+function hasContent(node: PMNode): boolean {
+  return node.content.size > 2
 }
 
 interface PageBlockIdsOptions {
@@ -154,6 +196,10 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
     // Every id the document has held: the page's own, which a paste may bring back.
     // A block with no id adds `null`, which a pasted block with none keeps as it is anyway.
     const known = new Set<string | null>()
+    // The ids minted here for a block that has had nothing in it since.
+    const blank = new Set<string | null>()
+    // By the id a peer's text kept in an undo, the one the undo had put back (`restoredIds`).
+    const lent = new Map<string, string | null>()
     return [
       new Plugin({
         key: pageBlockIdsKey,
@@ -162,20 +208,35 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
           return {}
         },
         appendTransaction(transactions, oldState, newState) {
+          // Before each change, typing too: a block typed in and cleared has held text.
+          if (blank.size > 0) {
+            oldState.doc.forEach((node) => {
+              if (hasContent(node)) blank.delete(blockIdOf(node))
+            })
+          }
           const remote = transactions.some((tr) => tr.getMeta(REMOTE_PATCH) === true)
           const structural = transactions.some((tr) => tr.docChanged && changesBlocks(tr, type))
           if (!remote && !structural && !takesIds(transactions)) return null
+          for (const id of lent.keys()) if (!holdsId(oldState.doc, id)) lent.delete(id)
           const rules = remote
             ? null
             : idsAfter(transactions, oldState.doc, newState.doc, PAGE_BLOCK_TOKENS)
           const ids =
             rules !== null && transactions.some(isHistoryTransaction)
-              ? restoredIds(newState.doc, rules)
+              ? restoredIds(
+                  newState.doc,
+                  rules,
+                  idsBefore(transactions, oldState.doc, newState.doc),
+                  blank,
+                  lent,
+                )
               : rules
           const tr = newState.tr
           let previousDepth = -1
           newState.doc.forEach((node, offset, i) => {
-            const id = (ids === null ? blockIdOf(node) : ids[i]) ?? mintId()
+            const kept = ids === null ? blockIdOf(node) : ids[i]
+            const id = kept ?? mintId()
+            if (id !== kept) blank.add(id)
             known.add(id)
             if (blockIdOf(node) !== id) tr.setNodeAttribute(offset, 'blockId', id)
             const depth = Math.max(0, Math.min(depthOf(node), previousDepth + 1))
