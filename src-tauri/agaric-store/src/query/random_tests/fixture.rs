@@ -346,7 +346,7 @@ fn asks_for_text(filter: &FilterExpr) -> Option<(&str, &str)> {
 }
 
 fn holds_in_another_case(row: &Row, key: &str, asked: &str) -> bool {
-    let differs = |held: &str| held != asked && held.eq_ignore_ascii_case(asked);
+    let differs = |held: &str| held != asked && held.to_lowercase() == asked.to_lowercase();
     match row.props.get(key) {
         Some(Value::Text(held)) => differs(held),
         Some(Value::List(items)) => items

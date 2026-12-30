@@ -65,7 +65,7 @@ test.describe('A property that holds several values @editor', () => {
     const panel = page.locator('[data-testid="settings-panel-properties"]')
     await panel.getByRole('textbox', { name: 'Property key', exact: true }).fill('stages')
     await panel.getByRole('combobox', { name: 'Type', exact: true }).click()
-    await page.getByRole('option', { name: 'select', exact: true }).click()
+    await page.getByRole('option', { name: 'choice', exact: true }).click()
     await panel
       .getByRole('textbox', { name: 'Options, comma-separated', exact: true })
       .fill('draft, review, final')

@@ -21,7 +21,7 @@ async function openEmptySpace(page: Page, look: 'plain' | 'spore') {
 const SCREENS = [
   { view: 'Trash', words: /^Nothing in trash/ },
   { view: 'Pages', words: 'No pages outside the journal yet.' },
-  { view: 'Agenda', words: /^No tasks yet/ },
+  { view: 'Agenda', words: /^No open tasks/ },
 ]
 
 test.describe('empty screens @settings @pages @journal', () => {

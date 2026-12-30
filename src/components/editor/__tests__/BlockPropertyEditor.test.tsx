@@ -719,7 +719,7 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'maybe' } })
       fireEvent.blur(input)
 
-      await expectRefused('Invalid boolean value — use true or false', 'maybe', setEditingProp)
+      await expectRefused('Not a yes or no: use true or false', 'maybe', setEditingProp)
       // The stored `value_bool: true` must survive: no write at all, rather
       // than a silent overwrite with `false`.
       expect(mockSetProperty).not.toHaveBeenCalled()
@@ -1066,7 +1066,7 @@ describe('BlockPropertyEditor', () => {
       })
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Invalid boolean value — use true or false',
+        'Not a yes or no: use true or false',
       )
       expect(mockSetProperty).not.toHaveBeenCalled()
     })

@@ -53,6 +53,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 // Mock `@/lib/clipboard` directly (rather than relying on the
@@ -1470,7 +1471,7 @@ describe('PageHeader editing-mode switch (#5691)', () => {
     expect(onEditModeChange.mock.calls).toEqual([['page'], ['blocks']])
   })
 
-  it('Ctrl+E switches the mode too, from inside the editor, and the palette’s command does', () => {
+  it('Ctrl+E switches the mode too, from inside the editor, closing the palette over it, and the palette’s command does', () => {
     const onEditModeChange = vi.fn()
     renderPageHeader(
       <PageHeader
@@ -1484,11 +1485,13 @@ describe('PageHeader editing-mode switch (#5691)', () => {
     pm.className = 'ProseMirror'
     pm.setAttribute('contenteditable', 'true')
     document.body.append(pm)
+    useCommandPaletteStore.getState().open$()
     try {
       fireEvent.keyDown(pm, { key: 'e', ctrlKey: true })
     } finally {
       pm.remove()
     }
+    expect(useCommandPaletteStore.getState().open).toBe(false)
     window.dispatchEvent(new CustomEvent(TOGGLE_PAGE_MODE_EVENT))
 
     expect(onEditModeChange.mock.calls).toEqual([['page'], ['page']])
@@ -2974,6 +2977,7 @@ describe('PageHeader export keyboard shortcut', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
+    useCommandPaletteStore.getState().open$()
     // Simulate Ctrl+Shift+E
     document.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -2989,6 +2993,7 @@ describe('PageHeader export keyboard shortcut', () => {
         pageId: 'PAGE_1',
       })
     })
+    expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 })
 
@@ -3015,8 +3020,9 @@ describe('PageHeader show in graph', () => {
     expect(readPreference(PREFERENCES.graphLocal, SEED_IDS.SPACE_PERSONAL).active).toBe(true)
   })
 
-  it('Ctrl+Shift+G does the same from anywhere on the page', () => {
+  it('Ctrl+Shift+G does the same from anywhere on the page, and closes the palette over it', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    useCommandPaletteStore.getState().open$()
 
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'G', ctrlKey: true, shiftKey: true, bubbles: true }),
@@ -3024,6 +3030,7 @@ describe('PageHeader show in graph', () => {
 
     expect(useNavigationStore.getState().currentView).toBe('graph')
     expect(readPreference(PREFERENCES.graphLocal, SEED_IDS.SPACE_PERSONAL).active).toBe(true)
+    expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 })
 

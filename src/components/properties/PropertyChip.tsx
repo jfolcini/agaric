@@ -1,10 +1,11 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Square, SquareCheck } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { badgeVariants } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { openUrl } from '@/lib/open-url'
 import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils'
@@ -17,11 +18,27 @@ import { cn } from '@/lib/utils'
  */
 const CUT_CLASS = 'block overflow-x-clip overflow-y-visible'
 
+const ICON_CLASS =
+  'size-[calc(var(--agaric-font-size,1rem)*0.625)] shrink-0 coarse:size-[calc(var(--agaric-font-size,1rem)*0.75)]'
+
+/**
+ * A chip's trailing icon button: its glyph as large as the text and as far from
+ * the end as the text would be, on touch too, where its target stays invisible.
+ */
+export const CHIP_ICON_BUTTON_CLASS =
+  '-me-1 size-5 shrink-0 coarse:size-5 [&_svg]:size-3.5 coarse:[&_svg]:size-3.5'
+
 interface PropertyChipProps {
   propKey: string
   value: string
+  /** The whole of a value shown in short: "Friday, January 1, 2027" for "Tomorrow". */
+  fullValue?: string | undefined
+  /** The value is a yes or no: a box before it, which the value button ticks. */
+  checked?: boolean | undefined
   /** The value button's name when it does more than edit the value (a ref chip opens its target). */
   valueAriaLabel?: string | undefined
+  /** The page or block the value button opens, for the presses a link answers (`pageLinkIdAt`). */
+  linkId?: string | undefined
   className?: string
   onClick?: (() => void) | undefined
   onKeyClick?: (() => void) | undefined
@@ -42,9 +59,8 @@ interface PropertyChipProps {
  * button fires `onKeyClick` only; clicking the value button fires
  * `onClick` only. Nothing bubbles between the two.
  *
- * Focus ring: the wrapper carries a `focus-within` ring so tabbing into
- * either inner button lights up the whole pill instead of two overlapping
- * rings.
+ * Focus ring: each half has its own, so it shows which of the two a key
+ * presses; the key's tooltip says what it does.
  *
  * URL values: a value that parses as http/https/mailto gets a trailing
  * open-link control. The decision is made on the VALUE, not on the key's
@@ -67,7 +83,10 @@ interface PropertyChipProps {
 export function PropertyChip({
   propKey,
   value,
+  fullValue,
+  checked,
   valueAriaLabel,
+  linkId,
   className,
   onClick,
   onKeyClick,
@@ -76,34 +95,48 @@ export function PropertyChip({
   const { t } = useTranslation()
   const Icon = BUILTIN_PROPERTY_ICONS[propKey]
   const displayName = formatPropertyName(propKey, t)
-  const chipLabel = t('property.selectValue', { key: displayName, value })
-  const groupLabel = unfit ? t('property.unfitChipLabel', { key: displayName, value }) : chipLabel
+  const spoken = fullValue === undefined ? value : `${value}, ${fullValue}`
+  const chipLabel = t('property.selectValue', { key: displayName, value: spoken })
+  const groupLabel = unfit
+    ? t('property.unfitChipLabel', { key: displayName, value: spoken })
+    : chipLabel
 
-  const icon = Icon && (
-    <Icon className="size-[calc(var(--agaric-font-size,1rem)*0.625)] shrink-0 coarse:size-[calc(var(--agaric-font-size,1rem)*0.75)]" />
-  )
+  const icon = Icon && <Icon className={ICON_CLASS} />
   const keyText = <TruncatedText className={CUT_CLASS}>{`${displayName}:`}</TruncatedText>
-  const valueText = <TruncatedText className={CUT_CLASS}>{value}</TruncatedText>
+  const Box = checked ? SquareCheck : Square
+  const valueText = (
+    <>
+      {checked !== undefined && <Box aria-hidden="true" className={ICON_CLASS} />}
+      <TruncatedText className={CUT_CLASS} text={fullValue ?? value}>
+        {value}
+      </TruncatedText>
+    </>
+  )
   // The key is set apart from the value by weight: a fade (`opacity-60`) fails AA contrast.
   const keyLabel = onKeyClick ? (
-    <button
-      type="button"
-      className={cn(
-        'property-key-label max-w-48 shrink-0 font-normal hover:underline cursor-pointer rounded-sm',
-        'focus-ring-visible',
-        Icon && 'inline-flex items-center gap-0.5',
-      )}
-      // The chip lives outside the contenteditable, so a plain press
-      // would blur the block's editor and end the edit. preventDefault on
-      // mousedown keeps the editor focused, so the edit-key flow opens with the
-      // caret where it was.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onKeyClick}
-      aria-label={t('property.editKeyLabel', { key: displayName })}
-    >
-      {icon}
-      {keyText}
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'property-key-label max-w-48 shrink-0 font-normal hover:underline cursor-pointer rounded-sm',
+            'focus-ring-visible',
+            Icon && 'inline-flex items-center gap-0.5',
+          )}
+          // The chip lives outside the contenteditable, so a plain press
+          // would blur the block's editor and end the edit. preventDefault on
+          // mousedown keeps the editor focused, so the edit-key flow opens with the
+          // caret where it was.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onKeyClick}
+          aria-label={t('property.editKeyLabel', { key: displayName })}
+        >
+          {icon}
+          {keyText}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{t('property.rename')}</TooltipContent>
+    </Tooltip>
   ) : (
     <span
       className={cn(
@@ -122,23 +155,33 @@ export function PropertyChip({
       className={cn(
         'property-chip-value min-w-0 cursor-pointer hover:underline rounded-sm touch-hit-area',
         'focus-ring-visible',
+        checked !== undefined && 'inline-flex items-center gap-1',
       )}
       // Keep the editor focused through the click, so the value-edit
       // flow opens with the caret where it was (see the key-label note above).
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
+      {...(linkId !== undefined && { 'data-type': 'property-ref', 'data-id': linkId })}
+      {...(checked !== undefined && { role: 'checkbox', 'aria-checked': checked })}
       aria-label={valueAriaLabel ?? chipLabel}
     >
       {valueText}
     </button>
   ) : (
-    <span className="property-chip-value min-w-0">{valueText}</span>
+    <span
+      className={cn(
+        'property-chip-value min-w-0',
+        checked !== undefined && 'inline-flex items-center gap-1',
+      )}
+    >
+      {valueText}
+    </span>
   )
 
   const openLinkLabel = t('pageProperty.openLinkLabel', { url: value })
   const openLink = isLinkablePropertyUrl(value) ? (
     <IconButton
-      className="shrink-0"
+      className={CHIP_ICON_BUTTON_CLASS}
       size="icon-xs"
       variant="ghost"
       tooltip={openLinkLabel}
@@ -167,7 +210,6 @@ export function PropertyChip({
         badgeVariants({ tone: 'property' }),
         'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 gap-0.5 text-block-chip leading-none select-none',
         unfit && 'border-alert-warning-border bg-alert-warning text-alert-warning-foreground',
-        'focus-within:ring-[3px] focus-within:ring-ring',
         onClick &&
           (unfit
             ? 'hover:bg-alert-warning/80 transition-colors'
@@ -179,7 +221,9 @@ export function PropertyChip({
     >
       {keyLabel}
       {valueNode}
-      {unfit && <UnfitValueMark propKey={propKey} value={value} />}
+      {unfit && (
+        <UnfitValueMark propKey={propKey} value={value} className={CHIP_ICON_BUTTON_CLASS} />
+      )}
       {openLink}
     </div>
   )

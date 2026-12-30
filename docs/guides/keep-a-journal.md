@@ -10,7 +10,7 @@ On a Mac, press `⌘` where this page says `Ctrl`, and `⌥` where it says `Alt`
 2. Click the grey words *Start writing* and write a line. `Enter` starts the next one. Later, click below the last line to go on. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
 3. Type `[ ]` and a space at the start of a line to make it a task. `Enter` gives you the next task, and `Enter` on an empty one ends the list.
 
-That is a journal. Each morning it is on the new day, also when you left it open overnight. If you left it on another day, it opens there: press *Today* (`Alt+T`), or *Journal* once more. To start on today whatever you left open, choose *Settings*, *General*, *Open on startup*, *Today's journal*.
+That is a journal. Each morning it is on the new day, also when you left it open overnight. If you left it on another day, it opens there: press *Today* (`Alt+T`), or *Journal* once more. To start on today whatever you left open, choose *Settings*, *General*, *View at startup*, *Today's journal*.
 
 Write for a few days before you add a template: by then you know which headings you want.
 

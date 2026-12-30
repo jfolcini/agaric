@@ -14,7 +14,10 @@ import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { logger } from '@/lib/logger'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
-import { QUICK_CAPTURE_SHORTCUT_STORAGE_KEY } from '@/lib/quick-capture-shortcut'
+import {
+  QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
+  saveQuickCaptureShortcut,
+} from '@/lib/quick-capture-shortcut'
 
 vi.mock('@/lib/platform/global-shortcut', () => ({
   registerGlobalShortcut: vi.fn(),
@@ -49,6 +52,17 @@ beforeEach(() => {
   localStorage.clear()
   mockedRegister.mockResolvedValue(undefined)
   mockedUnregister.mockResolvedValue(undefined)
+})
+
+it('registers and hears nothing once the user took its key away', async () => {
+  saveQuickCaptureShortcut('')
+  const setOpen = vi.fn()
+  renderHook(() => useQuickCaptureShortcut(setOpen))
+  await flush()
+  fireEvent.keyDown(window, { key: 'n', code: 'KeyN', ctrlKey: true, altKey: true })
+
+  expect(mockedRegister).not.toHaveBeenCalled()
+  expect(setOpen).not.toHaveBeenCalled()
 })
 
 describe('the chord in the window, where the system does not send it (Wayland)', () => {

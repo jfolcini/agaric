@@ -466,6 +466,20 @@ describe('SettingsView', () => {
       expect(await axe(container)).toHaveNoViolations()
     })
 
+    it('a window made narrow keeps the section that was open', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<SettingsView />)
+      vi.mocked(usePhoneLayout).mockReturnValue(false)
+      rerender(<SettingsView />)
+      await user.click(screen.getByRole('tab', { name: t('settings.tabData') }))
+
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
+      rerender(<SettingsView />)
+
+      expect(screen.getByTestId('settings-panel-data')).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: t('sidebar.settings') })).toBeNull()
+    })
+
     it('a section opens under its title and Back, and Back returns to its row', async () => {
       const user = userEvent.setup()
       const { container } = render(<SettingsView />)
@@ -556,8 +570,13 @@ describe('SettingsView', () => {
       await user.type(field, t('settings.tabAgentAccess'))
       expect(list()).toBeNull()
       await user.clear(field)
-      await user.type(field, t('settings.zoomLabel'))
+      await user.type(field, t('settings.tooltipDelayLabel'))
       expect(list()).toBeNull()
+      // A phone has no Zoom; the word finds the size of its text.
+      await user.clear(field)
+      await user.type(field, t('settings.zoomLabel'))
+      expect(within(list() as HTMLElement).getAllByRole('option')).toHaveLength(1)
+      expect(list()).toHaveTextContent(t('settings.fontSizeLabel'))
       await user.clear(field)
       await user.type(field, t('settings.themeLabel'))
       expect(list()).toBeVisible()
