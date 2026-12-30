@@ -143,6 +143,12 @@ describe('bucketTasks', () => {
         .map(([bucket, rows]) => [bucket, ids(rows)]),
     )
 
+  it('a late task planned for the day is overdue before the open tasks are read', () => {
+    const late = task('LATE', TODAY, '2026-11-24')
+    expect(filled(TODAY, [], [late])).toEqual({ overdue: ['LATE'] })
+    expect(filled(TODAY, [late], [late])).toEqual({ overdue: ['LATE'] })
+  })
+
   it('on today’s page, overdue is what is late and the rest go by their first date', () => {
     expect(
       filled(TODAY, [
