@@ -167,7 +167,11 @@ import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
-import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import {
+  delegatedLinkClickProps,
+  type LinkClickProps,
+  useOpenLinkInNewTab,
+} from '@/hooks/useOpenInBackgroundTab'
 import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
@@ -677,7 +681,7 @@ function PageModeDocument({
     t: translate,
   })
   const openLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
-  const linkClick = useMemo(
+  const linkClick = useMemo<Partial<LinkClickProps>>(
     () => (openLinkInNewTab ? delegatedLinkClickProps(openLinkInNewTab) : {}),
     [openLinkInNewTab],
   )
@@ -1558,8 +1562,11 @@ function PageModeDocument({
           (`page-mode-frame`); a phone's runs to the screen's sides. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a tap under the text writes on at its end, as one further down does (`WriteBelow`); the keyboard has the text itself */}
       <div
+        // On the frame, not on the text: an embed's clicks come up beside its element (`ReactRenderer`).
+        {...linkClick}
         // A tap's own: a mouse may start a sweep over the text here.
         onMouseDown={(e) => {
+          linkClick.onMouseDown?.(e)
           const target = e.target as Element
           if (!isTouch || target.closest(`[${SURFACE}], button`) !== null) return
           // A tap in an overlay a block opened arrives here through the React tree.
@@ -1577,23 +1584,20 @@ function PageModeDocument({
         data-editing={editing || undefined}
       >
         <BlockResolversProvider value={resolvers}>
-          {/* Around it, not on it: an embed's clicks come up beside its element (`ReactRenderer`). */}
-          <div className="contents" {...linkClick}>
-            {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
+          {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
               Positioned: the grip is placed in it (`page-gutter.ts`). */}
-            <EditorContent
-              editor={editor}
-              tabIndex={-1}
-              // A phone's lane is narrower (`index.css`).
-              className={cn(
-                'relative rounded-md focus-ring-visible',
-                isTouch && phoneLayout && 'page-mode-phone',
-              )}
-              onFocus={() => setEditing(true)}
-              onBlur={(e) => leave(e.relatedTarget as Element | null)}
-              {...{ [SURFACE]: '' }}
-            />
-          </div>
+          <EditorContent
+            editor={editor}
+            tabIndex={-1}
+            // A phone's lane is narrower (`index.css`).
+            className={cn(
+              'relative rounded-md focus-ring-visible',
+              isTouch && phoneLayout && 'page-mode-phone',
+            )}
+            onFocus={() => setEditing(true)}
+            onBlur={(e) => leave(e.relatedTarget as Element | null)}
+            {...{ [SURFACE]: '' }}
+          />
         </BlockResolversProvider>
         <div
           data-slot="under-lines"

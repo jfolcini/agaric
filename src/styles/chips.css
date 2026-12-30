@@ -206,9 +206,8 @@
 }
 
 /* The focus ring on every chip type. `.chip:focus-visible` (0,2,0) outranks
-   `.ref-chip-anchor`'s permanent outline (0,1,0) on specificity, not source
-   order, so a focused anchor chip never reads weaker than an unfocused one
-   (#5076, #5082). */
+   the contrast mode's bare `:focus-visible` (0,1,0) on specificity, not source
+   order (#5076, #5082). */
 .block-link-chip,
 .tag-ref-chip,
 .block-ref-chip {
