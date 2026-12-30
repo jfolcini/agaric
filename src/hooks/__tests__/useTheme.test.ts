@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useLook } from '@/hooks/useLook'
@@ -197,6 +197,25 @@ describe('useTheme', () => {
     act(() => cycleThemePreference())
     expect(result.current.theme).toBe('dark')
     expect(result.current.isDark).toBe(true)
+  })
+
+  it('comes back to a dark theme that was chosen before choices were kept', () => {
+    localStorage.setItem('theme-preference', 'dracula')
+    const { result } = renderHook(() => useTheme())
+    act(() => result.current.setTheme('light'))
+    act(() => cycleThemePreference())
+    expect(result.current.theme).toBe('dracula')
+  })
+
+  it('holds the transitions off for a new theme, not for a view that opens with the old one', async () => {
+    const root = document.documentElement
+    const { result } = renderHook(() => useTheme())
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
+    renderHook(() => useTheme())
+    expect(root).not.toHaveAttribute('data-theme-changing')
+    act(() => result.current.setTheme('dracula'))
+    expect(root).toHaveAttribute('data-theme-changing')
+    await waitFor(() => expect(root).not.toHaveAttribute('data-theme-changing'))
   })
 
   // ── VSCode-inspired themes ─────────────────────────────────

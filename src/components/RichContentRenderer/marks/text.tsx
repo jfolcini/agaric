@@ -213,7 +213,7 @@ function applyTextMarks(
     // (`.search-result-mark`); the split is intentional.
     content = (
       <mark
-        className="bg-highlight text-highlight-foreground -mx-0.5 rounded-sm px-0.5"
+        className="bg-highlight text-highlight-foreground -me-0.5 rounded-sm px-0.5"
         data-highlight-color={highlightColor ?? undefined}
       >
         {content}

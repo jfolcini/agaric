@@ -134,7 +134,7 @@ function subscribePreference(callback: () => void): () => void {
   }
 }
 
-/** Keep a theme for `cycleThemePreference` to come back to; System is neither side's. */
+/** Keep the theme that is left for `cycleThemePreference` to come back to; System is neither side's. */
 function rememberTheme(theme: ThemePreference): void {
   if (theme === 'light' || theme === 'solarized-light') {
     writePreference(PREFERENCES.lastLightTheme, theme)
@@ -146,7 +146,7 @@ function rememberTheme(theme: ThemePreference): void {
 /** Write the preference to the shared store and notify every instance. */
 function setPreference(next: ThemePreference): void {
   if (getPreferenceSnapshot() === next) return
-  rememberTheme(next)
+  rememberTheme(getPreferenceSnapshot())
   memoryPreference = next
   try {
     localStorage.setItem(STORAGE_KEY, next)
@@ -193,13 +193,20 @@ function shownLook(resolved: ResolvedTheme, look: Look): Look {
  */
 function applyTheme(resolved: ResolvedTheme, look: Look) {
   const root = document.documentElement
+  const classes = THEME_CLASSES[resolved]
+  const others = Object.values(THEME_CLASSES)
+    .flat()
+    .filter((name) => !classes.includes(name))
+  const has = (name: string): boolean => root.classList.contains(name)
+  // Every view that asks for the theme comes by here when it opens.
+  if (root.dataset['look'] === look && classes.every(has) && !others.some(has)) return
   root.setAttribute('data-theme-changing', '')
   // The second frame is the first after one that has painted the new colours.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => root.removeAttribute('data-theme-changing')),
   )
-  root.classList.remove(...Object.values(THEME_CLASSES).flat())
-  root.classList.add(...THEME_CLASSES[resolved])
+  root.classList.remove(...others)
+  root.classList.add(...classes)
   root.setAttribute('data-look', look)
 }
 
@@ -234,8 +241,6 @@ export function cycleThemePreference(): void {
   const prev = getPreferenceSnapshot()
   const sd = getSystemDark()
   const prevDark = isResolvedDark(resolveTheme(prev, sd))
-  // The theme on this side may have been picked before picks were remembered.
-  rememberTheme(prev)
   const other = prevDark
     ? readPreference(PREFERENCES.lastLightTheme)
     : readPreference(PREFERENCES.lastDarkTheme)
