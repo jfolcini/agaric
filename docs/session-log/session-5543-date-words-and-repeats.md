@@ -24,3 +24,4 @@ Asked: issue #8049, the first half of its second heading (dates, repeats, priori
 ## Checks
 
 - Each new test was red with its part of the change taken out. The two browser tests ran ten times each on the real commands.
+- The review found that *Edit query* opened `due:tomorrow` in the form and saved it as that day's date. The form now leaves such a word to the text, as it does `due:today`.

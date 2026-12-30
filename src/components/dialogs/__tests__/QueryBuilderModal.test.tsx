@@ -795,6 +795,7 @@ describe('QueryBuilderModal', () => {
 
     it.each([
       'state:TODO due:today',
+      'state:TODO due:tomorrow',
       'prop:finished=today',
       'links-to:this-page',
       'prop:client=this-page',
