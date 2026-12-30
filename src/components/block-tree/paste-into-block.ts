@@ -105,7 +105,7 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
  * `literal` put its text into the block as literal lines: a change of
  * `baseText`, what the editor held before the paste.
  */
-async function takeBack(
+async function undoPaste(
   target: PasteIntoBlockTarget,
   pageId: string,
   entry: UndoStackEntry,
@@ -160,12 +160,12 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     notify(message)
     return
   }
-  offerUndo(message, entry.refs ?? [], () => void takeBack(target, pageId, entry, ids), {
+  offerUndo(message, entry.refs ?? [], () => void undoPaste(target, pageId, entry, ids), {
     ...(asText !== undefined && {
       cancel: {
         label: t('block.pasteAsText'),
         onClick: () =>
-          void takeBack(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
+          void undoPaste(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
       },
     }),
   })
