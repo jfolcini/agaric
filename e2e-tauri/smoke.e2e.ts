@@ -164,6 +164,42 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     expect(room.left).toBeGreaterThan(100)
   })
 
+  // WebKit lays the rows out as nothing while a stylesheet arrives, which KaTeX's does with the
+  // first formula after a start; Chromium does not. No test before this one may draw a formula.
+  it('keeps the rows on screen drawn as the first formula’s stylesheet arrives (#8058)', async () => {
+    const title = runScopedMarker('formula')
+    const lines = Array.from({ length: 24 }, (_, i) => `- line ${i} has $x^2$ in it\n`)
+    await importMarkdownPage(title, lines.join(''))
+    await browser.execute(() => {
+      const page = window as unknown as { emptied: string[] }
+      page.emptied = []
+      new MutationObserver((records) => {
+        for (const { target } of records) {
+          const row = target as HTMLElement
+          if (row.dataset['placeholder'] === undefined) continue
+          if (row.getBoundingClientRect().top < innerHeight) {
+            page.emptied.push(row.dataset['blockId'] ?? '')
+          }
+        }
+      }).observe(document.body, { subtree: true, attributeFilter: ['data-placeholder'] })
+    })
+    await openPageTitled(title)
+    await browser.waitUntil(
+      () =>
+        browser.execute(() => {
+          const formula = document.querySelector('[data-testid="block-static"] .katex')
+          return formula !== null && getComputedStyle(formula).fontFamily.includes('KaTeX')
+        }),
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the formula never took its stylesheet' },
+    )
+    // The observer reports in the frame after the layout.
+    const emptied = await browser.execute(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      return (window as unknown as { emptied: string[] }).emptied
+    })
+    expect(emptied).toEqual([])
+  })
+
   it('draws no frame round the pane when a key scrolls it', async () => {
     await browser.execute(() => document.getElementById('main-content')?.focus())
     await browser.keys(['PageDown'])

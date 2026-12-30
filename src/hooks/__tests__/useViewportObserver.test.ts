@@ -820,6 +820,32 @@ describe('useViewportObserver', () => {
     unmount()
   })
 
+  // A stylesheet that arrives late lays every row out as nothing for a moment in WebKit.
+  it('keeps a row drawn that is reported with no box at all', () => {
+    const { result, unmount } = renderHook(() => useViewportObserver())
+    const el = makeEl('BLANKED')
+    result.current.createObserveRef('BLANKED')(el)
+    const obs = MockIntersectionObserver.instances[0] as MockIntersectionObserver
+    const report = (width: number, height: number) =>
+      act(() =>
+        obs.trigger([
+          {
+            target: el,
+            isIntersecting: false,
+            boundingClientRect: { width, height } as DOMRectReadOnly,
+          },
+        ]),
+      )
+
+    report(0, 0)
+    expect(result.current.isOffscreen('BLANKED')).toBe(false)
+    expect(result.current.getHeight('BLANKED')).toBeUndefined()
+    // An empty row that is laid out has its width, and goes off screen as any other.
+    report(600, 0)
+    expect(result.current.isOffscreen('BLANKED')).toBe(true)
+    unmount()
+  })
+
   it('handles multiple blocks going offscreen independently', () => {
     const { result, unmount } = renderHook(() => useViewportObserver())
 
