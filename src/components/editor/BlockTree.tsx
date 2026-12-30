@@ -114,7 +114,9 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { announce } from '@/lib/announcer'
+import { unwrap } from '@/lib/app-error'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
+import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -131,6 +133,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
+import { requireActiveScope } from '@/lib/space-scope'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
 import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils'
 import { dropDraft } from '@/lib/unsaved-edits'
@@ -992,6 +995,36 @@ export function BlockTree({
     [pageStore, unfoldLanded],
   )
 
+  const { onCreatePage } = resolve
+  const moveOwnBlocks = useCallback(
+    (ids: string[], pick: PagePick, leaveLink: boolean, createPage = onCreatePage) => {
+      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
+      return moveToPickedPage({
+        pageStore,
+        ids,
+        carried,
+        pick,
+        leaveLink,
+        onCreatePage: createPage,
+      })
+    },
+    [onCreatePage, pageStore, foldedSiblings],
+  )
+  const moveToDay = useCallback(
+    (ids: string[], day: string) => {
+      const move = async () => {
+        const scope = requireActiveScope(useSpaceStore.getState().currentSpaceId ?? '')
+        const page = unwrap(await commands.getJournalPageByDate(day, scope))
+        await moveOwnBlocks(ids, page ? { id: page.id, title: day } : { create: day }, false)
+      }
+      move().catch((err: unknown) => {
+        logger.error('BlockTree', 'moving lines to another day failed', { ids, day }, err)
+        notify.error(t('error.moveBlockFailed'))
+      })
+    },
+    [moveOwnBlocks, t],
+  )
+
   // ── DnD hook (needs handleFlush + collapsedVisible) ────────────────
   // When zoomed, the DnD projection's root is the zoomed block, not the page
   // root: `zoomedVisible` rebases `depth` to 0 at its children but keeps real
@@ -1012,6 +1045,7 @@ export function BlockTree({
     moveBlocks: useMemo(() => landing(moveBlocks), [landing, moveBlocks]),
     foldedSiblings,
     scrollContainerRef,
+    moveToDay,
   })
 
   // A drag is work in this tree, so Ctrl+Z on a journal day takes it back.
@@ -1191,21 +1225,6 @@ export function BlockTree({
         announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
       }),
     [asOneStep, handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
-  )
-  const { onCreatePage } = resolve
-  const moveOwnBlocks = useCallback(
-    (ids: string[], pick: PagePick, leaveLink: boolean, createPage = onCreatePage) => {
-      const carried = ids.flatMap((id) => [id, ...foldedSiblings(id)])
-      return moveToPickedPage({
-        pageStore,
-        ids,
-        carried,
-        pick,
-        leaveLink,
-        onCreatePage: createPage,
-      })
-    },
-    [onCreatePage, pageStore, foldedSiblings],
   )
   // Selected blocks go with those of the journal's other days, all to the one page made. Those on
   // the page picked stay where they are, and those that could not be moved stay selected.

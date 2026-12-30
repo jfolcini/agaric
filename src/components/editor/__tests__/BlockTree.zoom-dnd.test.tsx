@@ -14,17 +14,24 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
+import { t } from '@/lib/i18n'
+import { notify } from '@/lib/notify'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 // ── Capture useBlockDnD params (stable return identities — BlockTree's
 // effects list them as deps, fresh fns each render would loop) ────────────
-let capturedDnDParams: { rootParentId: string | null; collapsedVisible: FlatBlock[] } | undefined
+interface DnDParams {
+  rootParentId: string | null
+  collapsedVisible: FlatBlock[]
+  moveToDay: (ids: string[], day: string) => void
+}
+let capturedDnDParams: DnDParams | undefined
 
 const stableDnDReturn = {
   activeId: null,
@@ -41,7 +48,7 @@ const stableDnDReturn = {
 }
 
 vi.mock('@/components/block-tree/use-block-dnd', () => ({
-  useBlockDnD: (params: { rootParentId: string | null; collapsedVisible: FlatBlock[] }) => {
+  useBlockDnD: (params: DnDParams) => {
     capturedDnDParams = params
     return { ...stableDnDReturn, visibleItems: params.collapsedVisible }
   },
@@ -148,6 +155,15 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
     // Pre-#712 this was the page root ('PAGE_1'), which made getProjection
     // resolve every depth-0 drop inside the zoom to the page root → ejection.
     expect(capturedDnDParams?.rootParentId).toBe('ZOOMED_BLOCK')
+  })
+
+  it('says so when a line dropped on another day could not be moved', async () => {
+    const said = vi.spyOn(notify, 'error')
+    renderBlockTree()
+    mockedInvoke.mockRejectedValue(new Error('the day could not be read'))
+    capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
+    await waitFor(() => expect(said).toHaveBeenCalledWith(t('error.moveBlockFailed')))
+    said.mockRestore()
   })
 
   // No axe assertion here — this suite stubs SortableBlock to empty

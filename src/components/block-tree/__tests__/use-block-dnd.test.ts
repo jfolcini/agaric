@@ -118,6 +118,7 @@ import { putUnderPointer } from '@/__tests__/helpers/pointer-drag'
 import { slotAmongAll, useBlockDnD } from '@/components/block-tree/use-block-dnd'
 import { moveTasks } from '@/hooks/block-value-write'
 import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
+import { NO_DATE } from '@/hooks/useDropDay'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { logger } from '@/lib/logger'
 import { capturePreDragFocus, consumePreDragFocus } from '@/lib/pre-drag-focus'
@@ -2143,15 +2144,22 @@ describe('a drag to another day (#7616)', () => {
   })
 
   const day = (date: string) => days.get(date) as HTMLElement
+  const moveToDay = vi.fn()
   function lift(
     id: string,
-    { type = 'pointerdown', selected }: { type?: string; selected?: string[] } = {},
+    {
+      type = 'pointerdown',
+      selected,
+      ...own
+    }: { type?: string; selected?: string[]; blocks?: FlatBlock[] } = {},
   ) {
     const params = makeDefaultParams({
       blocks,
       collapsedVisible: blocks,
       scrollContainerRef: { current: document.body },
       ...(selected && { selectedBlockIds: selected }),
+      ...own,
+      moveToDay,
     })
     const { result } = renderHook(() => useBlockDnD(params))
     act(() =>
@@ -2235,6 +2243,65 @@ describe('a drag to another day (#7616)', () => {
     expect(drag.result.current.liftedTasks).toEqual([])
     dropOver(day(THU), drag, id)
     expect(moveTasks).not.toHaveBeenCalled()
+  })
+
+  /** The walks over the tree as they are, for a test whose lines have others under them. */
+  async function walkTree() {
+    const actual = await vi.importActual<typeof import('@/lib/tree-utils')>('@/lib/tree-utils')
+    mockedGetDragDescendants.mockImplementation(actual.getDragDescendants)
+    mockedComputeSelectionRoots.mockImplementation(actual.computeSelectionRoots)
+    onTestFinished(() => {
+      mockedGetDragDescendants.mockImplementation(() => new Set())
+      mockedComputeSelectionRoots.mockImplementation(() => [])
+    })
+  }
+
+  it('moves a line that is no task to the day, the lines selected with it too', async () => {
+    await walkTree()
+    const drag = lift('LINE')
+    dropOver(day(THU), drag, 'LINE', 'A')
+    expect(moveToDay).toHaveBeenCalledExactlyOnceWith(['LINE'], THU)
+    expect(drag.params.reorder).not.toHaveBeenCalled()
+    expect(drag.result.current.dropSettles).toBe(false)
+
+    const own = [
+      ...blocks,
+      makeBlock({ id: 'UNDER', parent_id: 'LINE', depth: 1 }),
+      makeBlock({ id: 'NEXT' }),
+    ]
+    moveToDay.mockClear()
+    dropOver(day(THU), lift('LINE', { blocks: own, selected: ['LINE', 'UNDER', 'NEXT'] }), 'LINE')
+    expect(moveToDay).toHaveBeenCalledExactlyOnceWith(['LINE', 'NEXT'], THU)
+    expect(moveTasks).not.toHaveBeenCalled()
+  })
+
+  it('leaves a line where it is on its own day and on No date', () => {
+    day(THU).dataset['dropDate'] = NO_DATE
+    for (const date of [WED, THU]) {
+      dropOver(day(date), lift('LINE'), 'LINE')
+      expect(day(date)).not.toHaveAttribute('data-drop-over')
+    }
+    expect(moveToDay).not.toHaveBeenCalled()
+  })
+
+  it('moves no line dragged with the keyboard, nor with a task selected, to another day', () => {
+    dropOver(day(THU), lift('LINE', { type: 'keydown' }), 'LINE')
+    dropOver(day(THU), lift('A', { selected: ['A', 'LINE'] }))
+    expect(moveToDay).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['LINE', false],
+    ['UNDER', false],
+    ['A', true],
+  ])('with %s being edited, puts the caret back: %s', async (edited, back) => {
+    await walkTree()
+    capturePreDragFocus(edited)
+    const own = [...blocks, makeBlock({ id: 'UNDER', parent_id: 'LINE', depth: 1 })]
+    const drag = lift('LINE', { blocks: own })
+    vi.mocked(drag.params.setFocused).mockClear()
+    dropOver(day(THU), drag, 'LINE')
+    expect(vi.mocked(drag.params.setFocused).mock.calls).toEqual(back ? [[edited]] : [])
   })
 
   it('takes no tasks where no day does', () => {
