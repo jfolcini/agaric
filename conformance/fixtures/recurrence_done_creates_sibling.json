@@ -470,7 +470,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
       "name": "daily_done_makes_the_next_day",
-      "returns": ["B2#todo_state=DONE"]
+      "returns": ["B2#todo_state=DONE#next_date=2025-06-16"]
     },
     {
       "code": null,
@@ -484,21 +484,21 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B3#changed_keys=[\"todo_state\"]"],
       "name": "weekly_done_shifts_both_dates",
-      "returns": ["B3#todo_state=DONE"]
+      "returns": ["B3#todo_state=DONE#next_date=2026-01-04"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
       "name": "monthly_done_clamps_the_month_end",
-      "returns": ["B4#todo_state=DONE"]
+      "returns": ["B4#todo_state=DONE#next_date=2025-02-28"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B11#changed_keys=[\"todo_state\"]"],
       "name": "next_occurrence_done_is_back_on_the_month_end",
-      "returns": ["B11#todo_state=DONE"]
+      "returns": ["B11#todo_state=DONE#next_date=2025-03-31"]
     },
     {
       "code": null,
@@ -519,7 +519,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
       "name": "nested_done_appends_under_its_parent",
-      "returns": ["B7#todo_state=DONE"]
+      "returns": ["B7#todo_state=DONE#next_date=2025-06-16"]
     }
   ],
   "expected_queries": [

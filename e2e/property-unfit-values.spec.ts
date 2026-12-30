@@ -220,7 +220,7 @@ test.describe("Days that don't fit a datetime property @settings @editor", () =>
     await sheet.getByRole('button', { name: 'Change type…' }).click()
     const dialog = activeDialog(page)
     await dialog.getByRole('combobox', { name: 'New type' }).click()
-    await page.getByRole('option', { name: 'datetime', exact: true }).click()
+    await page.getByRole('option', { name: 'date and time', exact: true }).click()
     await expect(dialog.getByRole('tab', { name: "Don't fit (2)", selected: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Change type', exact: true }).click()
     await expect(activeDialog(page)).toHaveCount(0)

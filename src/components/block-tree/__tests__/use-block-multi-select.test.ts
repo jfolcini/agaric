@@ -686,6 +686,7 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
           reversed_op: ref,
           reversed_op_type: 'delete_block',
           block_id: 'P1',
+          property_key: null,
           new_op_ref: { device_id: 'dev1', seq: ref.seq + 10 },
           new_op_type: 'restore_block',
           is_redo: false,

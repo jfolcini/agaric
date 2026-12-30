@@ -222,6 +222,17 @@ test.describe('Structured DSL filters narrow the results @search', () => {
     )
   })
 
+  for (const token of ['prop:school="ÉCOLE DU NORD"', 'prop:school~=éCOLE']) {
+    test(`${token} takes the text in any case of its letters`, async ({ page }) => {
+      await expectFilterKeeps(
+        page,
+        token,
+        [{ props: { school: 'École du Nord' } }, { props: { school: 'école du Nord' } }],
+        [{ props: { school: 'Ecole du Nord' } }],
+      )
+    })
+  }
+
   // A key with no definition holds a day as text, and the value's shape cannot say which.
   test('prop: with a day keeps the block holding it as text', async ({ page }) => {
     await expectFilterKeeps(

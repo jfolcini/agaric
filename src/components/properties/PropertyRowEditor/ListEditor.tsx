@@ -5,8 +5,9 @@
  * that and a time input, its items shown in local time, select
  * the options not yet in the list, ref the page picker). Every change writes
  * the whole list (`savePropertyList`), after the one before it; removing the
- * last item deletes the property. An item the list holds is not added again. A
- * ref item shows its target's title.
+ * last item deletes the property. An item the list holds is not added again.
+ * Text is split at its commas, as a `key:: value` line is, and Backspace in the
+ * empty field takes the last item away. A ref item shows its target's title.
  */
 
 import type React from 'react'
@@ -29,9 +30,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { OpRef, PropertyDefinition, PropertyList, PropertyRow } from '@/lib/bindings'
+import { isComposingKey } from '@/lib/composing-key'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { splitListItems } from '@/lib/property-list'
 import { readNumber, savePropertyList } from '@/lib/property-save-utils'
 import { unsavedField } from '@/lib/unsaved-field'
 
@@ -115,7 +118,14 @@ export function ListEditor({
         refPicker={refPicker}
         ariaLabel={addLabel}
         disabled={busy}
-        onAdd={(item) => write((list) => (list.includes(item) ? list : [...list, item]))}
+        onAdd={(...added) =>
+          write((list) => {
+            const more = [...new Set(added)].filter((item) => !list.includes(item))
+            return more.length === 0 ? list : [...list, ...more]
+          })
+        }
+        // The only item stays: without it the property goes, and this field with it.
+        onRemoveLast={() => void write((list) => (list.length > 1 ? list.slice(0, -1) : list))}
       />
     </fieldset>
   )
@@ -146,12 +156,13 @@ interface AddItemControlProps {
   refPicker: RefPickerEditorState
   ariaLabel: string
   disabled: boolean
-  /** Resolves whether the item was written. */
-  onAdd: (item: string | number) => Promise<boolean>
+  /** Resolves whether the items were written. */
+  onAdd: (...items: (string | number)[]) => Promise<boolean>
+  onRemoveLast: () => void
 }
 
 function AddItemControl(props: AddItemControlProps): React.ReactElement {
-  const { def, items, refPicker, ariaLabel, disabled, onAdd } = props
+  const { def, items, refPicker, ariaLabel, disabled, onAdd, onRemoveLast } = props
   switch (def.value_type) {
     case 'ref': {
       return (
@@ -164,8 +175,8 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
               value_date: null,
               value_ref: null,
               value_bool: null,
-              value_list: items,
             }}
+            held={items}
             state={refPicker}
             ariaLabel={ariaLabel}
           />
@@ -191,10 +202,11 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
     default: {
       return (
         <AddTypedItem
-          number={def.value_type === 'number'}
+          type={def.value_type}
           ariaLabel={ariaLabel}
           busy={disabled}
           onAdd={onAdd}
+          onRemoveLast={onRemoveLast}
         />
       )
     }
@@ -202,27 +214,28 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
 }
 
 function AddTypedItem({
-  number,
+  type,
   ariaLabel,
   busy,
   onAdd,
-}: {
-  number: boolean
-  ariaLabel: string
+  onRemoveLast,
+}: Pick<AddItemControlProps, 'ariaLabel' | 'onAdd' | 'onRemoveLast'> & {
+  type: string
   busy: boolean
-  onAdd: (item: string | number) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useTranslation()
+  const number = type === 'number'
   const [draft, setDraft] = useState('')
   const add = async (): Promise<void> => {
     const text = draft.trim()
     if (text === '') return
-    const item = number ? readNumber(text) : text
-    if (item === null) {
+    // An address keeps its commas, and in a number one is the decimal point.
+    const items = number ? [readNumber(text)] : type === 'url' ? [text] : splitListItems(text)
+    if (!items.every((item) => item !== null)) {
       notify.error(t('property.invalidNumber'))
       return
     }
-    if (await onAdd(item)) setDraft('')
+    if (await onAdd(...items)) setDraft('')
   }
   const unsaved = unsavedField(draft !== '', () => setDraft(''))
   return (
@@ -240,6 +253,9 @@ function AddTypedItem({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void add()}
       onKeyDown={(e) => {
+        if (isComposingKey(e)) return
+        // A held key that emptied the field stops there.
+        if (e.key === 'Backspace' && draft === '' && !e.repeat && !busy) onRemoveLast()
         // The field keeps the focus for the next item.
         if (e.key !== 'Enter') return unsaved.onKeyDown(e)
         e.preventDefault()

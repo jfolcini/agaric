@@ -25,7 +25,7 @@ import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef, TagCacheRow } from '@/lib/bindings'
 import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t, type UiCopy } from '@/lib/i18n'
-import { inChunks, MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
+import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
@@ -152,6 +152,10 @@ function taskStateMessage(task: RowTask, state: TodoState | null): UiCopy {
   return t('taskRow.set', { text, state })
 }
 
+/** `message`, and the day a repeating task is back. */
+const withNext = (message: UiCopy, nextDate: string | null | undefined): UiCopy =>
+  nextDate ? t('taskRow.withNext', { message, day: dayInSentence(nextDate) }) : message
+
 function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): UiCopy {
   const text = nameOf(task)
   const { due_date: due, scheduled_date: scheduled } = dates
@@ -216,11 +220,16 @@ export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<
       const now = await commands.getBlock(task.id)
       // Changed elsewhere meanwhile: a second DONE would complete a repeating task twice.
       if (now.status === 'ok' && now.data.todo_state === state) return true
+      let nextDate: string | null | undefined
       return undoableWrite(
         task,
-        async () => ({ refs: (await setTodoState(task.id, state)).op_refs }),
+        async () => {
+          const set = await setTodoState(task.id, state)
+          nextDate = set.next_date
+          return { refs: set.op_refs }
+        },
         {
-          done: () => taskStateMessage(drawn, state),
+          done: () => withNext(taskStateMessage(drawn, state), nextDate),
           failed: t('blockTree.setTaskStateFailed'),
         },
       )
@@ -261,48 +270,40 @@ export function setRowTaskDates(task: DatedTask, dates: TaskDates): Promise<bool
 }
 
 /**
- * Give each of `tasks` today's date in place of one that has passed, due or
- * scheduled. A repeating task stays: a batch does not run its rule. The toast
- * says how many moved and how many stayed, and its Undo takes all of them back.
- * Whether any moved.
+ * Give each of `tasks` the date `to` in place of one that has passed, due or
+ * scheduled; a repeating task goes on from its new date, as from its row's menu.
+ * The toast says how many moved, and its Undo takes all of them back. Whether
+ * any moved.
  */
-export function moveToToday(tasks: readonly BlockRow[]): Promise<boolean> {
-  return moveLateDates(tasks).finally(holdUndo(null))
+export function moveLateTasks(tasks: readonly BlockRow[], to: string): Promise<boolean> {
+  return moveLateDates(tasks, to).finally(holdUndo(null))
 }
 
-async function moveLateDates(tasks: readonly BlockRow[]): Promise<boolean> {
+async function moveLateDates(tasks: readonly BlockRow[], to: string): Promise<boolean> {
   releaseRows()
   const today = dayFromToday(0)
   const refs: OpRef[] = []
-  let moving: BlockRow[] = []
-  let failed = false
+  const pageIds = [...new Set(tasks.flatMap((task) => task.page_id ?? []))]
   try {
-    const props = await readProperties(tasks.map((task) => task.id))
-    moving = tasks.filter((task) => !props[task.id]?.some((prop) => prop.key === 'repeat'))
     for (const field of RESCHEDULE_FIELDS) {
-      const late = moving.filter((task) => task[field] != null && task[field] < today)
+      const late = tasks.filter((task) => task[field] != null && task[field] < today)
       for (const chunk of inChunks(late, MAX_BATCH_BLOCK_IDS)) {
         const ids = chunk.map((task) => task.id)
-        refs.push(...unwrap(await commands.setPropertyBatch(ids, field, today)).op_refs)
+        refs.push(...unwrap(await commands.setPropertyBatch(ids, field, to)).op_refs)
       }
     }
   } catch (err) {
-    logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
-    failed = true
-  }
-  const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
-  if (failed) {
+    logger.warn('block-value-write', 'moving late tasks failed', { count: tasks.length }, err)
     // One of the writes may be in: its Undo takes it back.
-    if (refs.length > 0) recordWrite(pageIds, refs, t('taskRow.moveToTodayFailed'), 'error')
-    else notify.error(t('taskRow.moveToTodayFailed'))
+    if (refs.length > 0) recordWrite(pageIds, refs, t('taskRow.tasksMoveFailed'), 'error')
+    else notify.error(t('taskRow.tasksMoveFailed'))
     return refs.length > 0
   }
-  const kept = tasks.length - moving.length
-  const message = [
-    moving.length > 0 && t('taskRow.movedToToday', { count: moving.length }),
-    kept > 0 && t('taskRow.repeatingNotMoved', { count: kept }),
-  ]
-  recordWrite(pageIds, refs, message.filter(Boolean).join(', '))
+  recordWrite(
+    pageIds,
+    refs,
+    t('taskRow.tasksMoved', { count: tasks.length, day: dayInSentence(to) }),
+  )
   return refs.length > 0
 }
 
