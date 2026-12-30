@@ -2337,6 +2337,23 @@ async fn a_space_turned_off_loses_its_unchanged_files_and_keeps_its_changed_ones
     );
 }
 
+/// A tick under way has read the settings and takes the restart after, so the
+/// next one learns of the change from the settings alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_space_turned_off_during_a_tick_loses_its_files_on_the_next() {
+    let mut fx = Fx::new().await;
+    fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    assert!(fx.root.join(ALPHA).exists());
+
+    crate::mirror::store::set_unmirrored(&fx.pool, &[TEST_SPACE_ID.to_owned()])
+        .await
+        .unwrap();
+    fx.tick().await;
+
+    assert!(!fx.root.join(ALPHA).exists());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_file_in_an_unmirrored_space_folder_is_left_alone() {
     use crate::commands::tests::common::TEST_SPACE_B_ID;

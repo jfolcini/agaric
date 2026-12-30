@@ -1165,6 +1165,8 @@ impl Mirror {
             self.seen.refused_new.clear();
             self.seen.refused_renames.clear();
             self.unmirrored = unmirrored;
+            // A tick that read the settings before the change has taken its restart.
+            self.full_due = true;
         }
     }
 
