@@ -12,6 +12,7 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
+import { ownCopy } from '@/editor/pasted-input'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -111,6 +112,17 @@ describe('useBlockCopy', () => {
     expect(writeCopy).not.toHaveBeenCalled()
     expect(clearSelected).not.toHaveBeenCalled()
     expect(day.getState().blocks).toHaveLength(1)
+  })
+
+  it('a copy that reads as the cut before it is a copy, and moves nothing', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
+    const { copy } = setup(day)
+    const pasted = () => ownCopy('<p>A</p>', writeCopy.mock.lastCall?.[0].documentText ?? '')
+    await copy(['A'], true)
+    expect(pasted()).toMatchObject({ kind: 'blocks', cut: ['A'] })
+    await copy(['A'], false)
+    expect(pasted()).toBeNull()
   })
 
   it('a cut of selected blocks selects the one above, or else the one below', async () => {
