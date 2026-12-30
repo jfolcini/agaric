@@ -15,6 +15,18 @@
     --icon: currentColor;
   }
 
+  /* The open and the hovered row stand further off their ground, with the page's ink on
+   * them: a theme's own tinted ink has no room left there. */
+  :root {
+    --accent: color-mix(in oklab, var(--foreground) 12%, var(--popover));
+    --accent-foreground: var(--foreground);
+    --sidebar-accent: color-mix(in oklab, var(--foreground) 12%, var(--sidebar));
+  }
+  [data-slot='sidebar-menu-button'][data-active='true']:not(:focus-visible) {
+    outline: 1px solid var(--foreground);
+    outline-offset: -1px;
+  }
+
   /* Text goes to the default theme's ink, or its near-white, in every theme. */
   .theme-light,
   :root {
@@ -29,6 +41,8 @@
     --syntax-type: var(--alert-warning-foreground);
   }
   .dark {
+    /* Lighter than the themes', for the menu row under the cursor. */
+    --destructive: oklch(0.84 0.1 22);
     --foreground: oklch(0.98 0.004 70);
     --secondary-foreground: var(--foreground);
     --muted-foreground: oklch(0.85 0.008 70);
@@ -132,7 +146,6 @@
      * lightness so the glyph is unambiguous against the page). */
     --task-done: oklch(0.45 0.28 149);
     --task-doing: oklch(0.5 0.3 260);
-    --task-cancelled: oklch(0.4 0.06 260);
     --task-custom: oklch(0.55 0.25 53);
 
     /* Search highlight — push to the most saturated yellow we use so
@@ -187,7 +200,6 @@
      * stays vivid against the dark surface. */
     --task-done: oklch(0.85 0.25 149);
     --task-doing: oklch(0.82 0.24 260);
-    --task-cancelled: oklch(0.75 0.04 260);
     --task-custom: oklch(0.82 0.22 53);
 
     /* Search highlight — a deeper wash under the light text. */

@@ -4,7 +4,7 @@ How notes look: the theme, the look, an accent colour, the note typeface, the te
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 Solarized, Dracula and One Dark Pro bring their own colours for code too.
-When the system asks for more contrast, every theme raises its text and border contrast; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
+When the system asks for more contrast, every theme raises its text and border contrast, the hovered row shows more strongly and the open page has a line around its row in the sidebar; under a Windows contrast theme the system's colours replace the app's, and what is selected, pressed or on is outlined in the highlight colour.
 Both are drawn on the Plain look.
 *Animations* offers System (follows the OS reduced-motion setting), Full, Fast and Off; *Tooltip delay* (desktop) offers Instant, Fast and Default.
 
@@ -51,7 +51,7 @@ Literata covers Latin, Greek and Cyrillic, Hyperlegible and Bricolage Grotesque 
 ## Note text size and headings
 
 *Note text size* (Small, Medium, Large: 14, 16 or 18 px) sets the size of your notes' text.
-Headings scale with it and stay larger than body text at every size; on a narrow window they step down a little.
+Headings scale with it, and the first three levels stay larger than body text at every size; on a narrow window they step down a little.
 Tables, code blocks and a block's chips (dates, priority, properties) are a step smaller than body text and scale with it too.
 Block text shown in lists (the agenda, search results, references, history, trash, query results), embedded blocks and reference peeks scales the same way.
 The rest of the interface, page names in the sidebar, tabs and breadcrumbs included, keeps its size: use *Zoom* for that.
