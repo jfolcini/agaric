@@ -111,6 +111,7 @@ vi.mock('@/components/editor/SortableBlock', () => ({
 }))
 
 import { emptyPage } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { BlockTree } from '@/components/editor/BlockTree'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -123,6 +124,11 @@ function renderBlockTree() {
       <BlockTree autoCreateFirstBlock={false} />
     </PageBlockContext.Provider>,
   )
+}
+
+/** `read` answers for the day a line is dropped on. */
+function onDayRead(read: () => Promise<never>): void {
+  mockedInvoke.mockImplementation(mockInvokeCommands({ get_journal_page_by_date: read }))
 }
 
 beforeEach(() => {
@@ -161,7 +167,7 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
   it('says so when a line dropped on another day could not be moved', async () => {
     const said = vi.spyOn(notify, 'error')
     renderBlockTree()
-    mockedInvoke.mockRejectedValue(new Error('the day could not be read'))
+    onDayRead(() => Promise.reject(new Error('the day could not be read')))
     capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
     await waitFor(() => expect(said).toHaveBeenCalledWith(t('error.moveBlockFailed')))
     said.mockRestore()
@@ -169,17 +175,16 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
 
   it('holds Ctrl+Z from the drop on another day until the line is there', async () => {
     renderBlockTree()
-    let answer = (_page: null): void => {}
-    mockedInvoke.mockImplementation(
+    let fail = (_why: Error): void => {}
+    onDayRead(
       () =>
-        new Promise((resolve) => {
-          answer = resolve
+        new Promise((_resolve, reject) => {
+          fail = reject
         }),
     )
     capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
     expect(undoHolds('PAGE_1')).toHaveLength(1)
-    mockedInvoke.mockRejectedValue(new Error('over'))
-    answer(null)
+    fail(new Error('over'))
     await waitFor(() => expect(undoHolds('PAGE_1')).toHaveLength(0))
   })
 

@@ -161,6 +161,7 @@ const emptyPage = { items: [], next_cursor: null, has_more: false, total_count: 
 // empty page. An object where a list belongs crashed `PageHeader` behind its error boundary.
 const FLAT_LIST_COMMANDS = new Set([
   'list_all_tags_in_space',
+  'list_journal_pages_in_range',
   'get_properties',
   'list_referencing_keys',
 ])
