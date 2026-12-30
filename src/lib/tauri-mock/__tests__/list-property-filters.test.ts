@@ -88,7 +88,7 @@ describe('run_advanced_query — HasProperty over a list', () => {
     )
   })
 
-  it('Contains and StartsWith look at each string item, ASCII case-insensitively', () => {
+  it('Contains and StartsWith look at each string item, case-insensitively', () => {
     expect(matching('authors', text('Contains', 'OB'))).toEqual([L1])
     expect(matching('authors', text('StartsWith', 'c'))).toEqual([L2])
   })

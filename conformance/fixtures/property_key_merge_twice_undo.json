@@ -156,7 +156,7 @@
       "error": null,
       "name": "undo_the_second_delete",
       "returns": [
-        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
+        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2#property_key=area"
       ]
     },
     {
@@ -172,7 +172,7 @@
       "error": null,
       "name": "undo_the_first_delete",
       "returns": [
-        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2"
+        "undo_ops#reversed_op_type=delete_property#new_op_type=set_property#is_redo=false#block_id=B2#property_key=area"
       ]
     }
   ],

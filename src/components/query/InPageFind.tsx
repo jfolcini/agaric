@@ -663,7 +663,11 @@ export function InPageFind({
           aria-pressed={replaceOpen}
           aria-expanded={replaceOpen}
           // The binding stays in the name: the replace row's own button is also named Replace.
-          ariaLabel={`${t('findInPage.toggleReplace')} (${replaceKeys})`}
+          ariaLabel={
+            replaceKeys
+              ? `${t('findInPage.toggleReplace')} (${replaceKeys})`
+              : t('findInPage.toggleReplace')
+          }
           tooltip={t('findInPage.toggleReplace')}
           shortcut={replaceKeys}
           data-testid="in-page-find-toggle-replace"
