@@ -1,8 +1,9 @@
 /**
  * A Markdown sign typed over selected words formats them, as in Obsidian and Logseq, where it would
  * replace them. The words stay selected, so the same sign again goes on to what two or three of it
- * mean: `*` is italic, `**` bold, `***` both, and `[[` opens the page picker on the words. Each
- * press stands in for the one before it, so one undo gives the words back.
+ * mean: `*` is italic, `**` bold, `***` both. One `[` replaces the words, as any letter does; a second
+ * brings them back behind `[[`, which opens the page picker on them. Each press stands in for the
+ * one before it, so one undo gives the words back.
  */
 
 import { Extension } from '@tiptap/core'
@@ -65,8 +66,9 @@ function wrapped(
   if (sign !== '`' && isCode(state, from, to)) return null
   if (sign === '[') {
     if (times === 1) {
-      tr.insertText(']', to).insertText('[', from)
-      return tr.setSelection(TextSelection.create(tr.doc, from + 1, to + 1))
+      const all = selectedText(state)
+      tr.insertText('[', all.from, all.to)
+      return tr.setSelection(TextSelection.create(tr.doc, all.from + 1))
     }
     tr.insertText('[[', from)
     return tr.setSelection(TextSelection.create(tr.doc, to + 2))
