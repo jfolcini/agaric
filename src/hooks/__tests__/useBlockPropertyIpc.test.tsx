@@ -150,10 +150,9 @@ describe('useBlockPropertyIpc.setProperty', () => {
   })
 
   it('forwards valueBool, the only field the retired wrapper typed and this hook did not', async () => {
-    // `buildInitParams` returns `{ valueBool: false }` for a
-    // `value_type: 'boolean'` definition. `SetPropertyParams` never declared
-    // the field, so it reached the backend only through the wrapper's own
-    // param type; deleting the wrapper dropped it, and `false` arriving as
+    // A property of type `boolean` is added as a No. `SetPropertyParams` never
+    // declared the field, so it reached the backend only through the wrapper's
+    // own param type; deleting the wrapper dropped it, and `false` arriving as
     // `null` makes `validate_set_property` reject the add outright.
     stubInvoke({ set_property: () => setPropertyResult })
 

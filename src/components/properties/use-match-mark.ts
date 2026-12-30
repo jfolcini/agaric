@@ -3,6 +3,7 @@
 import { type KeyboardEvent, useEffect, useId, useState } from 'react'
 
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { isComposingKey } from '@/lib/composing-key'
 
 interface MatchMarkOptions {
   search: string
@@ -38,7 +39,7 @@ export function useMatchMark({ search, itemCount, start, onTake }: MatchMarkOpti
   const fieldProps = {
     onKeyDown: (e: KeyboardEvent): void => {
       // A space is typed.
-      if (e.key === ' ' || e.nativeEvent.isComposing) return
+      if (e.key === ' ' || isComposingKey(e)) return
       // Or Enter goes on to press the button a closing picker hands the focus to.
       if (!handleKeyDown(e)) return
       e.preventDefault()
