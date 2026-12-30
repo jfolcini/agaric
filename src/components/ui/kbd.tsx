@@ -60,7 +60,7 @@ export function Kbd({ keys, size, tone, className, ...props }: KbdProps): React.
         // oxlint-disable-next-line react/no-array-index-key -- alternatives are positional and never reordered, and one can repeat
         <Fragment key={i}>
           {i > 0 && <span className="font-normal opacity-75">/</span>}
-          <kbd className={kbdVariants({ size, tone })}>{alternative}</kbd>
+          <kbd className={cn(kbdVariants({ size, tone }))}>{alternative}</kbd>
         </Fragment>
       ))}
     </span>

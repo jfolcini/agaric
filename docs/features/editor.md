@@ -137,10 +137,10 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style, on a task its checkbox alone, and the second merges. Right after an `Enter` at the start it takes the new line away again, and the block keeps its dates, properties and links. One `Ctrl+Z` takes back a split or a merge; a checkbox taken off in page mode comes back with the page's undo, after `Escape` |
 | Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is. In blocks, a divider, code, a table and a folded block are never merged in |
-| Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream a range goes on from one day into the next, and one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks; the menu of a block outside it, but by a hold, ends it too |
-| Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
+| Indent / outdent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
+| Select several blocks | Drag the mouse from beside their text, or from just above the first or below the last (`Escape` ends the drag), `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
+| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*, which asks first and counts the blocks inside the selected ones too. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream a range goes on from one day into the next, and one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks; the menu of a block outside it, but by a hold, ends it too |
+| Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; a letter then goes to the next row that starts with it; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
 | Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
@@ -152,7 +152,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty. A heading with nothing indented under it has no zoom: its section stands beside it |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
-`Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
+`Tab` / `Shift+Tab` indent and outdent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
 Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
 
 ### Folding
@@ -432,7 +432,7 @@ The code block, and a quote or callout of several lines rewrite the block from i
 
 ### Instant block edits
 
-Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
+Structural block edits (create, remove, reorder, indent and outdent, move) apply instantly and roll back if the save fails.
 
 ### A page that cannot be read
 

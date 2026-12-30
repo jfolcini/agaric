@@ -5,7 +5,7 @@
  * touch-only surfaces and gesture hooks are live:
  *
  *   (a) hold a block and let go → BlockContextMenu. Zoom in is available for
- *       any block, and the structural ops (Indent / Dedent / Move) live behind
+ *       any block, and the structural ops (Indent / Outdent / Move) live behind
  *       the "Move & arrange" disclosure — `useBlockTouchLongPress`.
  *   (b) zoom into a block via the context-menu "Zoom in" item (the inline zoom
  *       bullet was removed 2026-06-20; zoom is menu-only now).
@@ -68,7 +68,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
   // the structural ops live behind the "Move & arrange" disclosure. We expand
   // that disclosure to reach Indent and drive it (nesting GS_2 under GS_1) via
   // a pure touch path.
-  test('hold-and-release opens BlockContextMenu with Zoom + Move & arrange (Indent/Dedent/Move)', async ({
+  test('hold-and-release opens BlockContextMenu with Zoom + Move & arrange (Indent/Outdent/Move)', async ({
     page,
   }) => {
     const ids = await blockIds(page)
@@ -84,7 +84,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     const activeMenu = () => page.getByRole('menu', { name: 'Block actions' }).last()
 
     // Leaf block: Zoom in is available (ungated, 2026-06-20). The structural ops
-    // (Indent / Dedent / Move) are collapsed behind the "Move & arrange"
+    // (Indent / Outdent / Move) are collapsed behind the "Move & arrange"
     // disclosure; expand it to reveal them.
     await touchLongPress(page, `[data-testid="block-static"][data-block-id="${gs1}"]`)
     let menu = activeMenu()
@@ -92,7 +92,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await expect(menu.getByRole('menuitem', { name: 'Zoom in' })).toBeVisible()
     await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
     await expect(menu.getByRole('menuitem', { name: 'Indent' })).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Dedent' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Outdent' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Move up' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Move down' })).toBeVisible()
 

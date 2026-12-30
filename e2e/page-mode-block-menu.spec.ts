@@ -168,7 +168,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     await waitForBoot(page)
   })
 
-  test('a right click opens the block menu on that block; Indent and Dedent reach the backend and stay, with no axe violations', async ({
+  test('a right click opens the block menu on that block; Indent and Outdent reach the backend and stay, with no axe violations', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -188,9 +188,9 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
       .toEqual([0, 1, 2, 0])
 
     await rightClick(page, ids[3])
-    await arrange(page, 'Dedent')
+    await arrange(page, 'Outdent')
     await rightClick(page, ids[2])
-    await arrange(page, 'Dedent')
+    await arrange(page, 'Outdent')
     await expect
       .poll(async () => (await backend(page, pageId)).map((r) => r[1]))
       .toEqual([0, 1, 1, 0])
@@ -677,7 +677,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     await openInPageMode(page, 'Menu dialogs', 2)
 
     await rightClick(page, ids[1])
-    await pick(page, 'Properties...')
+    await pick(page, 'Properties…')
     await expect(page.getByRole('dialog')).toBeVisible()
     // Closed by its button: an Escape while the sheet still loads closes the tooltip of the control
     // that took the focus, not the sheet.

@@ -136,7 +136,7 @@ Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as 
 
 ## The Property Drawer
 
-The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties...*, the `+N` pill on a block, or a click on a boolean or list chip.
+The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Properties* button, the block menu's *Properties…*, the `+N` pill on a block, or a click on a boolean or list chip.
 `/assignee`, `/location` and their *Custom…* open it with that field ready and the caret in it, any value it holds selected.
 It is a side sheet on the focused block, a bottom sheet on a phone.
 

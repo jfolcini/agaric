@@ -158,11 +158,11 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
     await expect(menu).toBeVisible()
     // A still release is a zero-movement drop: nothing moved.
     expect(await moveCalls(page)).toHaveLength(0)
-    // The structural-reorder actions (Indent / Dedent / Move up/down) all live
+    // The structural-reorder actions (Indent / Outdent / Move up/down) all live
     // behind the "Move & arrange" disclosure (2026-06-20); expand it.
     await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
     await expect(menu.getByRole('menuitem', { name: 'Indent' })).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Dedent' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Outdent' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Move up' })).toBeVisible()
     const moveDown = menu.getByRole('menuitem', { name: 'Move down' })
     await expect(moveDown).toBeVisible()

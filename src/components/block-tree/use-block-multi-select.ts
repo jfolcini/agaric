@@ -63,6 +63,8 @@ export interface UseBlockMultiSelectReturn {
   handleBatchSetDate: (day: string | null) => Promise<void>
   handleBatchAddTag: (tag: TagCacheRow) => Promise<void>
   handleBatchDelete: () => Promise<void>
+  /** How many blocks that are not selected *Delete* takes too: those inside the selected ones. */
+  countInsideSelection: () => number
   /** Run a batch after the ones before it have answered. */
   inTurn: (batch: () => Promise<unknown>) => Promise<void>
 }
@@ -264,12 +266,26 @@ export function useBlockMultiSelect({
     [inTurn, selectedRows],
   )
 
+  // A folded heading takes the siblings its fold hides.
+  const idsToDelete = useCallback(
+    () => [...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])]))],
+    [selectedBlockIds, foldedSiblings],
+  )
+
+  const countInsideSelection = useCallback(() => {
+    const { blocks } = pageStore.getState()
+    const ids = idsToDelete()
+    const taken = new Set(ids)
+    const indexById = buildIndexById(blocks)
+    for (const root of computeSelectionRoots(blocks, ids)) {
+      for (const id of getDragDescendants(blocks, root, indexById)) taken.add(id)
+    }
+    return taken.size - selectedBlockIds.length
+  }, [idsToDelete, pageStore, selectedBlockIds])
+
   const handleBatchDelete = useCallback(async () => {
     if (deleting.current) return
-    // A folded heading takes the siblings its fold hides.
-    const ids = [
-      ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
-    ]
+    const ids = idsToDelete()
     // The rows as they are at the click: a reload while this waits its turn can replace them.
     const { blocks, blocksById } = pageStore.getState()
     deleting.current = true
@@ -356,16 +372,7 @@ export function useBlockMultiSelect({
     }).finally(() => {
       deleting.current = false
     })
-  }, [
-    inTurn,
-    selectedBlockIds,
-    clearSelected,
-    rootParentId,
-    t,
-    pageStore,
-    currentSpaceId,
-    foldedSiblings,
-  ])
+  }, [inTurn, idsToDelete, clearSelected, rootParentId, t, pageStore, currentSpaceId])
 
   return {
     batchDeleteConfirm,
@@ -376,6 +383,7 @@ export function useBlockMultiSelect({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    countInsideSelection,
     inTurn,
   }
 }

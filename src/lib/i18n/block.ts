@@ -410,7 +410,7 @@ export const block: Record<string, string> = {
   'blockTree.noBlocks': 'No blocks yet. Click + Add block below to start writing.',
   'blockTree.emptyPageHint': 'Type / for commands',
   'blockTree.emptyPage': 'Creating first block\u2026',
-  'blockTree.emptyZoom': 'No blocks are visible inside this block.',
+  'blockTree.emptyZoom': 'Nothing inside this block yet.',
   'blockTree.emptyZoomHint': 'Exit zoom to return to the page.',
 
   // Translators: Screen-reader name of a page's list of blocks.
@@ -486,6 +486,9 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Delete',
   'blockContext.deleteConfirmTitle_one': 'Move {{count}} block to the Trash?',
   'blockContext.deleteConfirmTitle_other': 'Move {{count}} blocks to the Trash?',
+  // Translators: below the question; "them" is the selected blocks.
+  'blockContext.deleteConfirmInside_one': 'The {{count}} block inside them goes too.',
+  'blockContext.deleteConfirmInside_other': 'The {{count}} blocks inside them go too.',
 
   // Translators: "No task state" value, lower case: inserted as {{state}} in
   // blockTree.setStateMessage when the selected blocks' task state is cleared.

@@ -757,6 +757,7 @@ export function BlockTree({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    countInsideSelection,
     inTurn,
   } = useBlockMultiSelect({
     selectedBlockIds,
@@ -1867,6 +1868,7 @@ export function BlockTree({
       onMoveTo={(pick, leaveLink) => moveOwnBlocks(selectedBlockIds, pick, leaveLink)}
       onCopy={(cut) => handleCopy(selectedBlockIds, cut)}
       onBatchDelete={handleBatchDelete}
+      countInside={countInsideSelection}
       onSetBatchDeleteConfirm={setBatchDeleteConfirm}
       onClearSelection={clearSelected}
     />

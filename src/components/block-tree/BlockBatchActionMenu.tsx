@@ -92,6 +92,7 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
   const [tagOpen, setTagOpen] = useState(false)
   const [first] = shares
   const count = shares.reduce((n, share) => n + share.selectedBlockIds.length, 0)
+  const inside = shares.reduce((n, share) => n + share.countInside(), 0)
   const batchInProgress = shares.some((share) => share.batchInProgress)
   const setDate = (day: string | null) =>
     void actOnShares(shares, (share) => share.onBatchSetDate(day))
@@ -243,7 +244,9 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
         confirmKey="action.moveToTrash"
         values={{ count }}
         onConfirm={() => actOnShares(shares, (share) => share.onBatchDelete())}
-      />
+      >
+        {inside > 0 && <p>{t('blockContext.deleteConfirmInside', { count: inside })}</p>}
+      </ConfirmDialog>
     </>
   )
 }

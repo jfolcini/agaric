@@ -95,6 +95,14 @@ describe('Kbd', () => {
     expect(kbd?.className).toContain('border-border')
   })
 
+  it('ends at the row’s edge as a menu’s hint, with alternatives too', () => {
+    const { container } = render(<Kbd keys="A / B" tone="muted" />)
+    for (const kbd of container.querySelectorAll('kbd')) {
+      expect(kbd).toHaveClass('px-0')
+      expect(kbd).not.toHaveClass('px-1.5')
+    }
+  })
+
   it('defaults to the compact sm size, and md is the prominent variant', () => {
     const { container: sm } = render(<Kbd keys="A" />)
     expect(sm.querySelector('kbd')?.className).not.toContain('font-semibold')

@@ -267,7 +267,7 @@ describe('BlockContextMenu', () => {
 
     const menu = screen.getByRole('menu')
     // Top-level rows.
-    expect(within(menu).getByText(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(within(menu).getByText(t('contextMenu.delete'), { ignore: 'kbd' })).toBeInTheDocument()
     expect(within(menu).getByText(t('contextMenu.collapse'))).toBeInTheDocument()
     expect(within(menu).getByText(t('contextMenu.setTodo'))).toBeInTheDocument()
     expect(within(menu).getByText(t('contextMenu.setPriority1'))).toBeInTheDocument()
@@ -290,7 +290,7 @@ describe('BlockContextMenu', () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
-    await user.click(screen.getByText(t('contextMenu.delete')))
+    await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
 
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
     expect(props.onClose).toHaveBeenCalled()
@@ -563,8 +563,8 @@ describe('BlockContextMenu', () => {
     // Alternation notation, no longer the ambiguous "1-3".
     expect(rowHint(menu, 'Ctrl+Shift+1/2/3')).toBeInTheDocument()
     expect(rowHint(menu, 'Ctrl+Shift+1-3')).not.toBeInTheDocument()
-    // Delete hint (positional: Backspace when empty).
-    expect(rowHint(menu, 'Backspace (when empty)')).toBeInTheDocument()
+    // The key of a selected block.
+    expect(rowHint(menu, 'Delete/Backspace')).toBeInTheDocument()
     // Zoom-in hint (Alt+.).
     expect(within(menu).getByText('Alt+.')).toBeInTheDocument()
     // Block-history keyboard binding hint.
@@ -577,6 +577,11 @@ describe('BlockContextMenu', () => {
     await expandMoveArrange(user)
     expect(within(menu).getByText('Tab')).toBeInTheDocument()
     expect(within(menu).getByText('Shift+Tab')).toBeInTheDocument()
+  })
+
+  it('hints Backspace for Delete where the menu names its rows: a selection has no key there', () => {
+    renderMenu({ actionIds: new Set(['delete']) })
+    expect(rowHint(screen.getByRole('menu'), 'Backspace (when empty)')).toBeInTheDocument()
   })
 
   it('hints a key set for Indent, and no key for Dedent while Tab does not indent', async () => {
@@ -855,7 +860,9 @@ describe('BlockContextMenu', () => {
     const menu = screen.getByRole('menu')
     expect(within(menu).getByText(t('pageBrowser.rowMenu.copyLink'))).toBeInTheDocument()
     expect(within(menu).getByText(t('contextMenu.copyAs'))).toBeInTheDocument()
-    expect(within(menu).queryByText(t('contextMenu.delete'))).not.toBeInTheDocument()
+    expect(
+      within(menu).queryByText(t('contextMenu.delete'), { ignore: 'kbd' }),
+    ).not.toBeInTheDocument()
     expect(within(menu).queryByText(t('contextMenu.indent'))).not.toBeInTheDocument()
     expect(screen.getAllByRole('menuitem')).toHaveLength(2)
   })
@@ -1013,7 +1020,7 @@ describe('BlockContextMenu', () => {
     const { props } = renderMenu({ position: { x: 100, y: 200 } })
 
     // Menu should still be interactive even though positioning failed
-    await user.click(screen.getByText(t('contextMenu.delete')))
+    await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
 
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
     expect(props.onClose).toHaveBeenCalled()
@@ -1450,7 +1457,7 @@ describe('BlockContextMenu', () => {
 
       renderMenu({ onClose, onDelete })
 
-      await user.click(screen.getByText(t('contextMenu.delete')))
+      await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
 
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalledWith(t('contextMenu.actionFailed'))
@@ -1503,7 +1510,7 @@ describe('BlockContextMenu', () => {
 
       renderMenu({ onClose, onDelete })
 
-      await user.click(screen.getByText(t('contextMenu.delete')))
+      await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
 
       await waitFor(() => {
         expect(onClose).toHaveBeenCalledTimes(1)
@@ -1972,7 +1979,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
 
     const menu = screen.getByRole('menu')
     // Present:
-    expect(within(menu).getByText(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(within(menu).getByText(t('contextMenu.delete'), { ignore: 'kbd' })).toBeInTheDocument()
     // Copy link needs only the blockId, so it is always present.
     expect(within(menu).getByText(t('pageBrowser.rowMenu.copyLink'))).toBeInTheDocument()
     // Indent is wired but nested under the (collapsed) "Move & arrange"
@@ -2359,7 +2366,7 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(
       screen.queryByText(t('contextMenu.deleteSelected', { count: 2 })),
     ).not.toBeInTheDocument()
-    await user.click(screen.getByText(t('contextMenu.delete')))
+    await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
 
     expect(props.onDelete).toHaveBeenCalledTimes(1)
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
@@ -2369,7 +2376,7 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     const user = userEvent.setup()
     const { props } = renderMenu({ selectedBlockIds: ['BLOCK_01'] }, onPage())
 
-    await user.click(screen.getByText(t('contextMenu.delete')))
+    await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
     expect(props.onDelete).toHaveBeenCalledTimes(1)
   })
@@ -2397,7 +2404,7 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
       onPageHolding(['BLOCK_01']),
     )
 
-    await user.click(screen.getByText(t('contextMenu.delete')))
+    await user.click(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' }))
     expect(props.onDelete).toHaveBeenCalledTimes(1)
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
   })
@@ -2436,13 +2443,13 @@ describe('BlockContextMenu store-driven bulk mode (#1018)', () => {
     expect(
       screen.queryByText(t('contextMenu.deleteSelected', { count: 2 })),
     ).not.toBeInTheDocument()
-    expect(screen.getByText(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' })).toBeInTheDocument()
   })
 
   it('stays single-block for an empty store selection', () => {
     // Default beforeEach already cleared the store.
     renderMenu({}, onPageHolding(['BLOCK_01']))
-    expect(screen.getByText(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(screen.getByText(t('contextMenu.delete'), { ignore: 'kbd' })).toBeInTheDocument()
   })
 
   it('an explicit selectedBlockIds prop overrides the store read', async () => {
@@ -2677,6 +2684,27 @@ describe('BlockContextMenu on a phone', () => {
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
+  it('stays until its sheet has slid away, and can open again before that', async () => {
+    const css = document.createElement('style')
+    css.textContent = '[data-state=open]{animation-name:in} [data-state=closed]{animation-name:out}'
+    document.head.append(css)
+    onTestFinished(() => css.remove())
+    const { props, rerender } = renderMenu({ position: { x: 1, y: 1 } })
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(t('contextMenu.delete')) }))
+    await waitFor(() => expect(sheet).toHaveAttribute('data-state', 'closed'))
+    expect(props.onDelete).toHaveBeenCalledOnce()
+    expect(props.onClose).not.toHaveBeenCalled()
+
+    rerender(<BlockContextMenu {...props} position={{ x: 2, y: 2 }} />)
+    expect(sheet).toHaveAttribute('data-state', 'open')
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    expect(sheet).toHaveAttribute('data-state', 'closed')
+    fireEvent(sheet, Object.assign(new Event('animationend'), { animationName: 'out' }))
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce())
+  })
+
   it('Escape closes it and gives the focus back to what had it', async () => {
     const user = userEvent.setup()
     render(<button type="button">Written here</button>)
@@ -2685,7 +2713,7 @@ describe('BlockContextMenu on a phone', () => {
     const { props, unmount } = renderMenu()
 
     await user.keyboard('{Escape}')
-    expect(props.onClose).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
     unmount()
 
     await waitFor(() => expect(opener).toHaveFocus())
@@ -2696,7 +2724,7 @@ describe('BlockContextMenu on a phone', () => {
     const { props } = renderMenu()
     await user.click(screen.getByRole('menuitem', { name: new RegExp(t('contextMenu.delete')) }))
     expect(props.onDelete).toHaveBeenCalledWith('BLOCK_01')
-    expect(props.onClose).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -2723,6 +2751,23 @@ describe('BlockContextMenu opening focus', () => {
     renderMenu()
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
     expect(screen.getAllByRole('menuitem').at(-1)).toHaveFocus()
+  })
+
+  it('a letter goes to the next row that starts with it, and round again', () => {
+    fireEvent.pointerDown(document.body)
+    renderMenu()
+    const menu = screen.getByRole('menu')
+    const rows = screen.getAllByRole('menuitem')
+    const starting = rows.filter((row) => /^c/i.test(row.textContent))
+    expect(starting.length).toBeGreaterThan(1)
+    for (const row of [...starting, starting[0]]) {
+      fireEvent.keyDown(document.activeElement as Element, { key: 'c' })
+      expect(row).toHaveFocus()
+    }
+    fireEvent.keyDown(starting[0] as Element, { key: '#' })
+    fireEvent.keyDown(starting[0] as Element, { key: 'd', ctrlKey: true })
+    expect(starting[0]).toHaveFocus()
+    expect(menu).toBeInTheDocument()
   })
 
   it('a modifier pressed first still lets ArrowDown enter at the first row', () => {

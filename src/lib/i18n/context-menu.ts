@@ -17,11 +17,11 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.clearTodoSelected': 'Clear task state',
   'contextMenu.cyclePrioritySelected': 'Cycle priority',
 
-  // Translators: block context menu items. "Move & arrange" expands a sub-list: Indent / Dedent
+  // Translators: block context menu items. "Move & arrange" expands a sub-list: Indent / Outdent
   // (one level deeper / shallower in the outline), Move Up / Down, Merge (into the block above).
   // Collapse / Expand hide / show the nested children; "History" lists this block's past edits.
   'contextMenu.indent': 'Indent',
-  'contextMenu.dedent': 'Dedent',
+  'contextMenu.dedent': 'Outdent',
   'contextMenu.moveUp': 'Move up',
   'contextMenu.moveDown': 'Move down',
   'contextMenu.moveToPage': 'Move to page…',
@@ -57,9 +57,9 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.priority3ToClear': 'Priority 3 → Clear',
   'contextMenu.setPriority1': 'Set priority 1',
 
-  // Translators: block context menu items. "Properties..." opens the BlockPropertyDrawer (side
+  // Translators: block context menu items. "Properties…" opens the BlockPropertyDrawer (side
   // panel of the block's typed fields); "Zoom in" shows only this block and its children.
-  'contextMenu.properties': 'Properties...',
+  'contextMenu.properties': 'Properties…',
   'contextMenu.zoomIn': 'Zoom in',
   'contextMenu.duplicate': 'Duplicate',
 

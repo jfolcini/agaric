@@ -35,7 +35,7 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.priority2To3': 'Prioridad 2 → 3',
   'contextMenu.priority3ToClear': 'Prioridad 3 → Sin prioridad',
   'contextMenu.setPriority1': 'Establecer prioridad 1',
-  'contextMenu.properties': 'Propiedades...',
+  'contextMenu.properties': 'Propiedades…',
   'contextMenu.zoomIn': 'Entrar en el bloque',
   'contextMenu.duplicate': 'Duplicar',
   'contextMenu.openLink': 'Abrir enlace',

@@ -134,6 +134,7 @@ export const BlockGutterControls = React.memo(
     const hasSelection = useBlockStore((s) =>
       isTouch ? selectIsPicking(s) : s.selectedBlockIds.length > 0,
     )
+    const picking = useBlockStore(selectIsPicking)
 
     // Snapshot the focus for restore-on-cancel before this press
     // blurs the editor (`pre-drag-focus.ts` says when it is used). We compose
@@ -174,7 +175,9 @@ export const BlockGutterControls = React.memo(
                   'transition-opacity',
                   isSelected || isTouch
                     ? // Selected → always visible (selection feedback).
-                      'opacity-100'
+                      // The one block that Escape left selected has the cursor's ring for it
+                      // while that is drawn: a task would show two boxes side by side.
+                      cn('opacity-100', !picking && 'key-led:group-focus/row:opacity-0')
                     : // A selection is active → hover-reveal so you can extend it.
                       'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
                 )}
