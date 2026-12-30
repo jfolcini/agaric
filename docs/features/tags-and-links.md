@@ -131,7 +131,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `Ctrl+O` and `[[` while you edit a block do the same from the quick switcher: `Enter` puts the link where the caret was, or at the end of the block when leaving it took that text out (a second paragraph, a `key:: value` line).
 - **Drag a page in**: on desktop, drag a bookmark or a recent page from the sidebar into the editor to link it: in page mode and *Edit as Markdown* where it is dropped, in block mode at the end of the block.
 - **Page chip**: a link renders as a chip with the target's title; click it to open the page in the active tab.
-  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.
+  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label; a selected tag or block reference has none, and the key does nothing there.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or beside a page link or block reference follows it (rebind it in Settings → Keyboard).
   On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](moving-around.md#side-pane).
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.

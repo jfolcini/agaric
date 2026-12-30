@@ -24,7 +24,13 @@ import { getMarkRange } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Mark } from '@tiptap/pm/model'
-import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  type NodeSelection,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from '@tiptap/pm/state'
 
 import { inUnclosedCode, outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
@@ -231,7 +237,14 @@ export const ExternalLink = Link.extend({
     return tipTapShortcutMap('linkPopover', () => {
       // Dispatch a custom event on the editor DOM element.
       // FormattingToolbar listens for this and opens the link popover.
-      const { from, to } = this.editor.state.selection
+      const { selection } = this.editor.state
+      const { from, to } = selection
+      // A tag or a block reference has no address or label to edit, and a label would take its place.
+      if (
+        'node' in selection &&
+        ['tag_ref', 'block_ref'].includes((selection as NodeSelection).node.type.name)
+      )
+        return true
       this.editor.view.dom.dispatchEvent(
         new CustomEvent('open-link-popover', {
           bubbles: true,
