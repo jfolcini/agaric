@@ -621,6 +621,7 @@ describe('RichContentRenderer', () => {
     const { container } = render(renderRichContent('[click here](https://example.com)', {}))
     const link = container.querySelector('span.external-link')
     expect(link).not.toBeNull()
+    expect(link).toHaveClass('focus-ring-visible')
     expect(link?.getAttribute('data-href')).toBe('https://example.com')
     expect(link?.textContent).toContain('click here')
   })
@@ -987,7 +988,7 @@ describe('RichContentRenderer', () => {
     )
 
     const link = screen.getByRole('link', { name: 'Action items' })
-    expect(link).toHaveClass('anchor-link')
+    expect(link).toHaveClass('anchor-link', 'focus-ring-visible')
     expect(link).not.toHaveTextContent(t('link.opensInNewTab'))
     await user.click(link)
 

@@ -9,7 +9,7 @@ import type {
   DatePickerMode,
   SlashCommandContext,
 } from '@/components/block-tree/use-block-slash-commands/types'
-import { holdSelection } from '@/editor/held-selection'
+import { holdEditorSelection } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import type { PickerItem } from '@/editor/SuggestionList'
@@ -66,7 +66,7 @@ export async function applyContentEdit(
     return true
   }
   const shown = readCurrentContent(ctx)
-  const selection = heldSelection(ctx)
+  const selection = holdEditorSelection(ctx.rovingEditor.editor) ?? undefined
   const stored = ctx.pageStore.getState().blocksById.get(ctx.blockId)?.content
   const recorded = holdUndo(ctx.rootParentId)
   // Out of the turn that picked the command: the editor's own transaction is still running in it.
@@ -100,18 +100,15 @@ export async function applyContentEdit(
     const kept = live === newContent ? shown : live
     if (stored !== undefined) setStoredContent(ctx, stored)
     if (editing && kept === shown) {
-      ctx.rovingEditor.mount(ctx.blockId, shown, { cursorPlacement: heldSelection(ctx) })
+      ctx.rovingEditor.mount(ctx.blockId, shown, {
+        cursorPlacement: holdEditorSelection(ctx.rovingEditor.editor) ?? undefined,
+      })
     }
     if (kept !== (stored ?? '')) void edit(ctx.blockId, kept, { baseText: shown })
     return false
   } finally {
     recorded()
   }
-}
-
-/** What is selected in the block's editor, for the document the command puts in its place. */
-function heldSelection({ rovingEditor: { editor } }: SlashCommandContext) {
-  return editor ? (holdSelection(editor.state.doc, editor.state.selection) ?? undefined) : undefined
 }
 
 function setStoredContent(ctx: SlashCommandContext, content: string | null): void {

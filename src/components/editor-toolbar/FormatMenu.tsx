@@ -32,6 +32,7 @@ import { createMarkToggles, markToggleState } from '@/components/FormattingToolb
 import { IconButton } from '@/components/ui/icon-button'
 import { openLinkPopover } from '@/editor/extensions/external-link'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useRovingTabindex } from '@/hooks/useRovingTabindex'
 
 interface FormatMenuProps {
   editor: Editor
@@ -42,6 +43,7 @@ interface FormatMenuProps {
 export function FormatMenu({ editor, onClose }: FormatMenuProps): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
+  const roving = useRovingTabindex()
   const markToggles = useMemo(() => createMarkToggles(editor), [editor])
   const state = useEditorState({
     editor,
@@ -51,7 +53,15 @@ export function FormatMenu({ editor, onClose }: FormatMenuProps): React.ReactEle
 
   return (
     <div className="flex flex-col gap-1">
-      <div role="toolbar" aria-label={t('toolbar.format')} className="flex items-center gap-0.5">
+      <div
+        ref={roving.containerRef}
+        role="toolbar"
+        tabIndex={-1}
+        aria-label={t('toolbar.format')}
+        className="flex items-center gap-0.5"
+        onKeyDown={roving.onKeyDown}
+        onFocus={roving.onFocus}
+      >
         {markToggles.map((btn) => {
           const active = state[btn.activeKey ?? ''] ?? false
           const disabled = state[btn.disabledWhenFalse ?? ''] === false

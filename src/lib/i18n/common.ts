@@ -13,6 +13,8 @@ export const common: Record<string, string> = {
   'action.save': 'Save',
   'action.cancel': 'Cancel',
   'action.delete': 'Delete',
+  // Translators: button that saves the file being looked at to the device (verb).
+  'action.download': 'Download',
   'action.moveToTrash': 'Move to Trash',
   'action.undo': 'Undo',
   'action.redo': 'Redo',

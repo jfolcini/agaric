@@ -7,6 +7,7 @@
 export const graph: Record<string, string> = {
   'graph.noPages': 'Nenhuma página para visualizar',
   'graph.noMatches': 'Nenhuma página corresponde aos filtros atuais',
+  'graph.onlyJournal': 'Ainda não há páginas fora do diário',
   'graph.loadFailed': 'Não foi possível carregar os dados do grafo',
   'graph.tagsLoadFailed': 'Não foi possível carregar as etiquetas para o filtro',
   'graph.title': 'Relações entre páginas',

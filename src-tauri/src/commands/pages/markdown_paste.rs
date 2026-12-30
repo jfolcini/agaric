@@ -909,8 +909,8 @@ async fn read_pasted_properties(
 /// Bring the blocks a cut took away, `cut`, to `at`, with what is under them:
 /// restored, then moved. `None` unless every one is in the Trash. Something above
 /// them that had to come back with them goes to the Trash again, and so does the
-/// anchor whose place they take, unless it has children. Returns the moved content blocks in document order, and what the
-/// caller repairs once it has committed.
+/// anchor whose place they take, unless it has children. Returns the moved content
+/// blocks in document order, and what the caller repairs once it has committed.
 pub(super) async fn move_cut_blocks_in_tx(
     tx: &mut CommandTx,
     materializer: &Materializer,
@@ -985,24 +985,22 @@ async fn live_content_under_in_tx(
     tx: &mut CommandTx,
     ids_json: &str,
 ) -> Result<Vec<BlockRow>, AppError> {
-    // The recursion's ORDER BY makes it depth-first, so the rows come out in
-    // document order; CROSS JOIN keeps it.
     let rows = sqlx::query_as!(
         BlockRow,
-        r#"WITH RECURSIVE moved(id, root, depth, position) AS (
-               SELECT value, key, 0, 0 FROM json_each(?1)
+        r#"WITH RECURSIVE moved(id, path, depth) AS (
+               SELECT value, printf('%020d', key), 0 FROM json_each(?1)
                UNION ALL
-               SELECT b.id, m.root, m.depth + 1, b.position
+               SELECT b.id, m.path || '/' || printf('%020d', b.position) || b.id, m.depth + 1
                  FROM blocks b JOIN moved m ON b.parent_id = m.id
                 WHERE b.deleted_at IS NULL AND m.depth < 100
-                ORDER BY 3 DESC, 2, 4, 1
            )
            SELECT b.id AS "id!: BlockId", b.block_type AS "block_type!", b.content,
                   b.parent_id AS "parent_id: BlockId", b.position, b.deleted_at,
                   b.todo_state, b.priority, b.due_date, b.scheduled_date,
                   b.page_id AS "page_id: BlockId"
-             FROM moved CROSS JOIN blocks b ON b.id = moved.id
-            WHERE b.block_type = 'content'"#,
+             FROM moved JOIN blocks b ON b.id = moved.id
+            WHERE b.block_type = 'content'
+            ORDER BY moved.path"#,
         ids_json,
     )
     .fetch_all(&mut ***tx)

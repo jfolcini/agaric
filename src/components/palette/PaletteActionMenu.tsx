@@ -27,6 +27,7 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 
 import { Kbd } from '@/components/ui/kbd'
 import { menuRowVariants } from '@/components/ui/menu-row'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { cn } from '@/lib/utils'
 
 /** Gap between the anchor row and the menu edge, in px. */
@@ -63,7 +64,7 @@ export function PaletteActionMenu({
   onClose,
 }: PaletteActionMenuProps): React.ReactElement | null {
   const menuRef = useRef<HTMLDivElement>(null)
-  const buttonRefs = useRef<HTMLButtonElement[]>([])
+  const firstRef = useRef<HTMLButtonElement>(null)
 
   // Vertical placement. Default is "below the anchor" (`anchor.bottom + 4`);
   // after mount we measure the rendered menu and flip above the anchor when
@@ -77,7 +78,7 @@ export function PaletteActionMenu({
   // Focus the first action on mount so keyboard users can press
   // Enter immediately.
   useEffect(() => {
-    buttonRefs.current[0]?.focus()
+    firstRef.current?.focus()
   }, [])
 
   // Collision handling (mirrors Radix Popper): measure the menu's rendered
@@ -135,16 +136,7 @@ export function PaletteActionMenu({
       onClose()
       return
     }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
-    const buttons = buttonRefs.current.filter((b) => b != null)
-    if (buttons.length === 0) return
-    const active = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    const next =
-      e.key === 'ArrowDown'
-        ? (active + 1) % buttons.length
-        : (active - 1 + buttons.length) % buttons.length
-    buttons[next]?.focus()
+    moveMenuFocus(e)
   }
 
   if (actions.length === 0) return null
@@ -173,9 +165,7 @@ export function PaletteActionMenu({
       {actions.map((a, i) => (
         <button
           key={a.id}
-          ref={(el) => {
-            if (el != null) buttonRefs.current[i] = el
-          }}
+          ref={i === 0 ? firstRef : undefined}
           type="button"
           role="menuitem"
           onClick={() => onAction(a.id)}

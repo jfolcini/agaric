@@ -10,6 +10,7 @@
 
 import { PenLine } from 'lucide-react'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePinnedToolbarShown } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -27,6 +28,22 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const CELL = 'group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 outline-none'
 
+/**
+ * The look of a cell under a finger. `:active` alone is too late: a touch gets it after a moment,
+ * and by then a tap may have begun to draw the next view, which nothing is painted before.
+ */
+function usePressed() {
+  const [pressed, setPressed] = useState(false)
+  const release = () => setPressed(false)
+  return {
+    'data-pressed': pressed || undefined,
+    onPointerDown: () => setPressed(true),
+    onPointerUp: release,
+    onPointerCancel: release,
+    onPointerLeave: release,
+  }
+}
+
 function NavCell({
   row: { id, icon: Icon, label, active, select },
   opensDialog = false,
@@ -35,9 +52,11 @@ function NavCell({
   opensDialog?: boolean
 }): React.ReactElement {
   const short = useIsShortScreen()
+  const pressed = usePressed()
   return (
     <button
       type="button"
+      {...pressed}
       data-testid={`phone-nav-${id}`}
       aria-current={active ? 'page' : undefined}
       aria-haspopup={opensDialog ? 'dialog' : undefined}
@@ -46,7 +65,7 @@ function NavCell({
     >
       <span
         className={cn(
-          'flex h-7 w-14 items-center justify-center rounded-md group-focus-visible:ring-3 group-focus-visible:ring-ring group-active:bg-accent',
+          'flex h-7 w-14 items-center justify-center rounded-md group-focus-visible:ring-3 group-focus-visible:ring-ring group-data-pressed:bg-accent',
           active && 'bg-accent',
         )}
       >
@@ -70,6 +89,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
   const toolbarPinned = usePinnedToolbarShown()
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)
+  const capturePressed = usePressed()
   const [journal, agenda] = useJournalNavRows(currentView, setView)
   const shown = !typing && !toolbarPinned && (scrolledUp || !short)
 
@@ -117,6 +137,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
       <NavCell row={rows.agenda} />
       <button
         type="button"
+        {...capturePressed}
         data-testid="phone-nav-capture"
         aria-label={t('quickCapture.openButton')}
         aria-haspopup="dialog"
@@ -126,7 +147,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
         {/* The brand colour: one of the two marks that wear it. */}
         <span
           className={cn(
-            'flex items-center justify-center rounded-full bg-brand text-brand-foreground group-active:bg-brand/80 group-focus-visible:ring-3 group-focus-visible:ring-ring',
+            'flex items-center justify-center rounded-full bg-brand text-brand-foreground group-data-pressed:bg-brand/80 group-focus-visible:ring-3 group-focus-visible:ring-ring',
             short ? 'size-10' : 'size-12',
           )}
         >

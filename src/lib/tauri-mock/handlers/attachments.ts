@@ -223,8 +223,7 @@ export const attachmentsHandlers = {
 
   delete_attachment: (args) => {
     const a = args as Record<string, unknown>
-    deleteAttachment(a['attachmentId'] as string)
-    return null
+    return [deleteAttachment(a['attachmentId'] as string)]
   },
 
   delete_removed_pictures: (args) => {

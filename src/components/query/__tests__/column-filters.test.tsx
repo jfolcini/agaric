@@ -191,6 +191,20 @@ describe('a query block', () => {
     expect(screen.getByRole('table')).toContainElement(document.activeElement as HTMLElement)
   })
 
+  it('names a priority as the cells do', async () => {
+    const user = userEvent.setup()
+    render(<Block initial="prop:kind=book table:true columns:priority" />)
+    await user.click(await screen.findByRole('button', { name: 'Options for Priority' }))
+    await user.click(screen.getByRole('button', { name: 'Filter…' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'P1' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(saved).toBe('prop:kind=book table:true columns:priority filters:priority:any:1')
+    expect(
+      await screen.findByRole('group', { name: 'Filter: Priority is any of P1' }),
+    ).toBeInTheDocument()
+  })
+
   it('opens on its rows again after its filter was asked', async () => {
     const user = userEvent.setup()
     await createBook('Dune', 5)

@@ -46,13 +46,13 @@ export const boot: Record<string, string> = {
   'welcome.exampleIdeasTitle': 'Ideen',
   'welcome.exampleIdeasLine': 'Zeilen, die hierher verlinken, stehen weiter unten.',
   'welcome.exampleTagName': 'Beispiel',
-  'welcome.exampleBlock': 'Diese Zeile ist ein Block. Drücke Enter für einen weiteren.',
+  'welcome.exampleBlock': 'Diese Zeile ist ein Block. Drücke die Eingabetaste für einen weiteren.',
   'welcome.exampleTask': 'Hake dieses Kästchen ab.',
   'welcome.exampleDue': 'Diese Aufgabe ist heute fällig. Klicke auf das Datum, um es zu ändern.',
   'welcome.exampleDueTouch':
     'Diese Aufgabe ist heute fällig. Tippe auf das Datum, um es zu ändern.',
   'welcome.exampleUnder': 'Zeilen können unter anderen Zeilen stehen.',
-  'welcome.exampleIndent': 'Tab rückt eine Zeile ein, Shift+Tab rückt sie wieder aus.',
+  'welcome.exampleIndent': 'Tab rückt eine Zeile ein, Umschalt+Tab rückt sie wieder aus.',
   'welcome.exampleIndentTouch':
     'Wische nach rechts, um eine Zeile einzurücken, und nach links, um sie wieder auszurücken.',
   'welcome.exampleSlash':

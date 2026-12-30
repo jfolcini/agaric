@@ -148,6 +148,18 @@ function textPoint(
   }, offset)
 }
 
+/** Whether the caret's line lies inside the viewport. */
+const caretInView = (page: Page): Promise<boolean> =>
+  viewport(page).evaluate((el) => {
+    const { focusNode: node, focusOffset } = getSelection() as Selection
+    // On an empty line the caret has no box, and its line break has.
+    const br = node instanceof Element ? node.childNodes[focusOffset] : null
+    const line = br instanceof Element ? br : (getSelection() as Selection).getRangeAt(0)
+    const { top, bottom } = line.getBoundingClientRect()
+    const view = el.getBoundingClientRect()
+    return bottom > top && top >= view.top && bottom <= view.bottom
+  })
+
 test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -563,7 +575,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     })
   }
 
-  test('a card grows as it is typed in, past the viewport’s edge, and nothing but the camera moves the world', async ({
+  test('a card grows past the viewport’s edge as it is typed in, and the camera follows its caret', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -577,21 +589,31 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await page.keyboard.press('Enter')
     await editing(page)
     const before = await alpha.boundingBox()
-    const camera = await world.evaluate((el) => el.style.transform)
     const edge = await viewport(page).boundingBox()
     if (before === null || edge === null) throw new Error('no layout box')
 
     for (let line = 0; line < 40; line++) await page.keyboard.press('Enter')
     await page.keyboard.type('last line')
 
-    // The caret is below the viewport now: the editor asked for it to be scrolled into view.
     await expect
       .poll(async () => (await alpha.boundingBox())?.height ?? 0)
       .toBeGreaterThan(edge.height)
-    const after = await alpha.boundingBox()
-    expect(after?.y).toBe(before.y)
-    expect(after?.x).toBe(before.x)
+    await expect.poll(() => caretInView(page)).toBe(true)
+    expect((await alpha.boundingBox())?.x).toBe(before.x)
+    // Only the camera moved: the editor asked for its caret to be scrolled into view.
     expect(await viewport(page).evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([0, 0])
+
+    // On an empty line too, where the caret has no box of its own.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => caretInView(page)).toBe(true)
+
+    // Text that ends in view leaves the camera where it is.
+    const camera = await world.evaluate((el) => el.style.transform)
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => caretInView(page)).toBe(true)
     expect(await world.evaluate((el) => el.style.transform)).toBe(camera)
   })
 

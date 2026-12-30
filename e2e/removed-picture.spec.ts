@@ -158,6 +158,11 @@ test.describe('A picture taken out of the text @attachments @editor @pages', () 
       page.locator(`[data-testid="block-static"][data-block-id="${below}"] img[alt="a cat"]`),
     ).toHaveAttribute('src', /^blob:/)
     expect(await files(page, line)).toEqual([picture])
+    // The line it is attached to draws it no more, in page mode too.
+    await expect(pictures(page)).toHaveCount(1)
+    await modeSwitch(page, 'Page').click()
+    await expect(page.locator(PAGE_EDITOR)).toBeVisible()
+    await expect(pictures(page)).toHaveCount(1)
   })
 
   test('stays when its line joins one that is still being saved', async ({ page }) => {

@@ -51,7 +51,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab e Shift+Tab mudam o recuo dos blocos, em vez de mover o foco.',
   'settings.editor.tabIndentInfo':
-    'Quando isto está desativado, mude o recuo pelo menu do bloco ou dê uma tecla a “Aumentar recuo do bloco” em Configurações › Teclado. Nos dois casos, Escape sai do editor.',
+    'Quando isto está desativado, mude o recuo pelo menu do bloco ou dê uma tecla a “Aumentar recuo do bloco” em Configurações › Teclado. Nos dois casos, Esc sai do editor.',
   'settings.editor.revealMarkdownLabel': 'Mostrar a sintaxe Markdown ao redor do cursor',
   'settings.editor.revealMarkdownHelp':
     'Mostra os sinais Markdown de um texto formatado, de um título ou de um link enquanto o cursor está nele.',
