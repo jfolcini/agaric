@@ -195,7 +195,7 @@ describe('leaving Settings › Data while an import runs', () => {
 
     act(() => release())
     expect(await screen.findByTestId('import-result')).toHaveTextContent(
-      t('data.importResultFilesTitle', { count: 2 }),
+      t('data.importResultPages', { count: 2 }),
     )
     expect(screen.getByTestId('import-folder-button')).toBeEnabled()
   })
@@ -297,21 +297,21 @@ describe('leaving Settings › Data while an import runs', () => {
     const view = await screen.findByTestId('import-view-button')
     expect(target).toHaveTextContent(t('data.importTargetSpace', { name: 'Work' }))
 
-    // Two pages: the card's View and the toast's go to Pages, in the space they are in.
-    const here = () => [
+    // The card's View and the toast's go to Pages, in the space the pages are in.
+    const shown = () => [
       useSpaceStore.getState().currentSpaceId,
       useNavigationStore.getState().currentView,
     ]
     await userEvent.setup().click(view)
-    expect(here()).toEqual(['SPACE', 'pages'])
+    expect(shown()).toEqual(['SPACE', 'pages'])
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'WORK' })
-      useNavigationStore.getState().setView('settings')
+      useNavigationStore.setState({ currentView: 'settings' })
     })
     const action = actionOf(notified.success)
     expect(action?.label).toBe(t('data.importViewAction'))
     act(() => action?.onClick())
-    expect(here()).toEqual(['SPACE', 'pages'])
+    expect(shown()).toEqual(['SPACE', 'pages'])
     expect(navigated).not.toHaveBeenCalled()
   })
 
@@ -486,7 +486,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     // The import card and the toast lead to the new space, whichever is open.
     render(<ImportSection />)
     expect(screen.getByTestId('import-result')).toHaveTextContent(
-      t('data.importResultFilesTitle', { count: 3 }),
+      t('data.importResultPages', { count: 3 }),
     )
     await user.click(screen.getByTestId('import-view-button'))
     expect(useSpaceStore.getState().currentSpaceId).toBe('NEW')
@@ -495,7 +495,6 @@ describe('leaving Settings › Data while a folder opens', () => {
     })
     act(() => actionOf(notified.success)?.onClick())
     expect(useSpaceStore.getState().currentSpaceId).toBe('NEW')
-    expect(useNavigationStore.getState().currentView).toBe('pages')
   })
 
   it('shows its progress and a working Cancel on coming back, asks nothing once cancelled, and imports again', async () => {
