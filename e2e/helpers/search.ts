@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { focusBlock, saveBlock } from './editor'
+import { expect } from './fixtures'
 import { waitForBoot } from './navigation'
 import { activePopover, activeSheet } from './overlays'
 

@@ -56,7 +56,7 @@
 
 import { writeFileSync } from 'node:fs'
 
-import type { Browser, CDPSession, Page } from '@playwright/test'
+import type { Browser, CDPSession, Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -1525,10 +1525,54 @@ test('opening a page and following a link chip pin their IPC (#5445) @editor @pa
  * page once, to fill its similar-pages matcher (a picker cache, out of scope).
  * The date is one the seed has no page for, so the pick also creates the page.
  */
-test('creating a page and picking a date list no pages (#6527) @editor @pages @journal', async ({
-  page,
-}) => {
-  const blocks = '[data-testid="block-static"]'
+/** The title field of the New page dialog, filled in. */
+async function newPageTitled(page: Page): Promise<Locator> {
+  await page.addInitScript(installProbes)
+  await page.goto('/')
+  await page.locator('[data-testid="block-static"]').first().waitFor()
+  await navigateToView(page, 'Pages')
+  await page.locator('[id^="page-row-"]').first().waitFor()
+  await page
+    .locator('.page-browser-header')
+    .getByRole('button', { name: 'New page', exact: true })
+    .click()
+  const title = page.getByTestId('new-page-dialog').getByRole('textbox', { name: 'New page title' })
+  await title.fill('Perf new page')
+  return title
+}
+
+/** The app's boot calls are behind it, its boot sync 2 s after the start among them. */
+async function booted(page: Page, rows: string): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => window.__perf__?.ipc.includes('list_peer_refs')))
+    .toBe(true)
+  await settle(page, rows)
+}
+
+async function createPage(page: Page, title: Locator): Promise<void> {
+  await title.press('Enter')
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Perf new page')
+  await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+}
+
+/** `act` creates a page, and no call of it or after it lists the pages. */
+async function expectNoListing(page: Page, act: () => Promise<void>): Promise<void> {
+  const mark = await page.evaluate(() => window.__perf__?.ipc.length ?? 0)
+  await act()
+  await settle(page, '[data-testid="block-link-chip"]')
+  const calls = await page.evaluate((from) => window.__perf__?.ipc.slice(from) ?? [], mark)
+  // Proves the gesture reached the backend at all.
+  expect(calls).toContain('create_page_in_space')
+  expect(calls, calls.join(', ')).not.toContain('list_all_pages_in_space')
+}
+
+test('creating a page lists no pages (#6527) @editor @pages @journal', async ({ page }) => {
+  const title = await newPageTitled(page)
+  await booted(page, '[data-testid="new-page-dialog"] *')
+  await expectNoListing(page, () => createPage(page, title))
+})
+
+test('picking a date lists no pages (#6527) @editor @pages @journal', async ({ page }) => {
   // The seed's only journal page is today's, by the real clock (the backend
   // seeds by its own). Two days away, inside the month the picker opens on.
   const day = new Date()
@@ -1536,51 +1580,25 @@ test('creating a page and picking a date list no pages (#6527) @editor @pages @j
   if (day.getMonth() !== new Date().getMonth()) day.setDate(day.getDate() - 4)
   const pad = (n: number) => String(n).padStart(2, '0')
   const pickDay = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
-  await page.addInitScript(installProbes)
-  await page.goto('/')
-  await page.locator(blocks).first().waitFor()
-  await navigateToView(page, 'Pages')
-  await page.locator('[id^="page-row-"]').first().waitFor()
-  await settle(page, '[id^="page-row-"]')
-  await page
-    .locator('.page-browser-header')
-    .getByRole('button', { name: 'New page', exact: true })
-    .click()
-  const title = page.getByTestId('new-page-dialog').getByRole('textbox', { name: 'New page title' })
-  await title.fill('Perf new page')
-  // Its boot sync comes 2 s after the start.
-  await expect
-    .poll(() => page.evaluate(() => window.__perf__?.ipc.includes('list_peer_refs')))
-    .toBe(true)
-  await settle(page, '[data-testid="new-page-dialog"] *')
+  await createPage(page, await newPageTitled(page))
+  await booted(page, '[data-testid="block-link-chip"]')
 
-  const measure = async (act: () => Promise<void>): Promise<string[]> => {
-    const mark = await page.evaluate(() => window.__perf__?.ipc.length ?? 0)
-    await act()
-    await settle(page, '[data-testid="block-link-chip"]')
-    return page.evaluate((from) => window.__perf__?.ipc.slice(from) ?? [], mark)
-  }
-
-  const create = await measure(async () => {
-    await title.press('Enter')
-    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Perf new page')
-    await expect(
-      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
-    ).toBeFocused()
-  })
-  const pick = await measure(async () => {
+  await expectNoListing(page, async () => {
     await typeSlashCommand(page, 'date')
     await page.keyboard.press('Enter')
     const popup = page.getByTestId('date-picker-popup')
     await popup.locator(`[role="gridcell"][data-day="${pickDay}"] button`).click()
     await expect(page.locator('[data-testid="block-link-chip"]')).toHaveCount(1)
+    // The link is saved once the editor has been idle for longer than `QUIET_MS`.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const calls = window.__perf__?.ipc ?? []
+          return calls.lastIndexOf('edit_block') > calls.lastIndexOf('create_page_in_space')
+        }),
+      )
+      .toBe(true)
   })
-  // The lower bounds prove each gesture reached the backend at all.
-  expect(create).toContain('create_page_in_space')
-  expect(pick).toContain('create_page_in_space')
-  const listings = (calls: string[]) => calls.filter((c) => c === 'list_all_pages_in_space')
-  expect(listings(create), create.join(', ')).toEqual([])
-  expect(listings(pick), pick.join(', ')).toEqual([])
 })
 
 /**

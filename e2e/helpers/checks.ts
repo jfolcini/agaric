@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module'
 
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import { expect } from './fixtures'
 
 // ---------------------------------------------------------------------------
 // Horizontal-overflow assertion (mobile responsiveness sweep — #1966).

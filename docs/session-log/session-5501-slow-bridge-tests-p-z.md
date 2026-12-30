@@ -9,8 +9,8 @@
 
 **What else changed.**
 
-- Tests that did two or three things in a row are now two or three tests: the code and address formats, the page mode toolbar, literal markers, cut and copy in page mode, rows that hand the focus on, and what a quick capture keeps.
-- `perf.spec.ts` looked once a second whether the calls had stopped. The page now looks every 50 ms, and goes on when for half a second no call was made or waited for its answer. Pages, Tags and Search open on 200 rows and not 500, which is still over three times the rows they may draw.
+- Tests that did two or three things in a row are now two or three tests: the code and address formats, the page mode toolbar, literal markers, cut and copy in page mode, rows that hand the focus on, a page created and a date picked, and what a quick capture keeps.
+- `perf.spec.ts` looked once a second whether the calls had stopped. The page now looks every 50 ms, and goes on when for half a second no call was made or waited for its answer. A picked date is saved later than that, so its test waits for the save first. Pages, Tags and Search open on 200 rows and not 500, which is still over three times the rows they may draw.
 - The long page of page mode gets its states and dates in batches and not one call a block.
 - Where a press waited for a message or a menu to finish moving, the test asks for reduced motion or closes the message.
 
@@ -19,7 +19,8 @@ Seconds, each test alone on a quiet machine:
 | Test | Before | After |
 |---|---|---|
 | `perf`: opening Tags, Pages, Search | 26.1, 8.1, 7.8 | 3.6, 3.7, 4.4 |
-| `perf`: a page and a date; a second picker | 11.4, 7.6 | 5.2, 4.9 |
+| `perf`: a page created, a date picked | 11.4 | 4.0 and 5.1 |
+| `perf`: a second picker | 7.6 | 4.9 |
 | `page-mode`: a long page, three widths | 26.0, 25.8, 25.4 | 3.2, 3.3, 3.0 |
 | `page-mode`: literal markers | 7.6 | 3.7 and 3.7 |
 | `page-mode`: Cancel, or Save with nothing changed | 6.4 | 5.6 |
@@ -48,10 +49,13 @@ Seconds, each test alone on a quiet machine:
 
 The run of all 143 specs also found `space-move-property-loss` at 6.0 s; it takes 2.4 s without the animations.
 
-**The app was at fault once.** The quicker `rename-nested.spec.ts` failed about once in 60 runs: a question stood on the screen and none of its buttons could be pressed. A dialog's backdrop closed in 150 ms and the dialog in 200 ms. Asked for again between the two, the dialog kept its place and got a new backdrop above it, for good. Dialogs, questions and sheets now leave together with their backdrop.
+**The app was at fault twice.**
+
+- *A question none of whose buttons could be pressed.* The quicker `rename-nested.spec.ts` failed about once in 60 runs. A dialog's backdrop closed in 150 ms and the dialog in 200 ms. Asked for again between the two, the dialog kept its place and got a new backdrop above it, for good. Dialogs, questions and sheets now leave together with their backdrop.
+- *Ctrl+Z right after* Move to space *took back the change before the move.* `undo-from-message.spec.ts` failed once in 15 runs with the processor busy. The app first asks what the move would remove, and undo waited only for the move itself. It now waits from the press on.
 
 **One test was at fault.** `query-table-columns.spec.ts` clicked elsewhere within the 50 ms after a drop in which dnd-kit takes every click; it now waits that out as the other drag tests do.
 
 `removed-picture.spec.ts` failed four times in the same run; #8101 and #8105 fixed that.
 
-Every changed test was red once on a planted fault, and passed 15 times with the processor busy. All 143 specs passed alone but for the failures named above.
+Every changed test was red once on a planted fault. With the processor busy each passed 15 times, and the two at fault and the two of `perf` last divided 60 times. All 143 specs passed alone but for the failures named above.
