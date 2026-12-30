@@ -22,6 +22,7 @@ import {
   openPageInNewTab,
   openPageMobile,
   pairOnePeer,
+  pauseBetweenSyncs,
   seedBulkPages,
   settleBackend,
   syncChannelCount,
@@ -354,13 +355,14 @@ test.describe('The Sync row @sync @mobile', () => {
       )
     }
     await pairOnePeer(page)
-    // A press reads the paired devices.
+    // A press reads the paired devices, and starts no session while a scheduled one runs.
+    await pauseBetweenSyncs(page)
     await keepSyncChannels(page)
     await row.click()
     await expect.poll(() => syncChannelCount(page)).toBeGreaterThan(0)
     await finishSyncSession(page)
     await expectWhole(now)
-    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 59 * 60_000)
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 58 * 60_000)
     await page.clock.runFor(60_000)
     await expectWhole(/59/)
     await emitMockEvent(page, 'sync:error', event({ code: 'peer_away', message: 'away' }))
