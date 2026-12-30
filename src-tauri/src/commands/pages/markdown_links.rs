@@ -126,6 +126,29 @@ pub(super) static HUMAN_MULTIWORD_TAG_RE: std::sync::LazyLock<regex::Regex> =
         regex::Regex::new(r"#\[\[([^\]\n]+?)\]\]").expect("invalid human multi-word-tag regex")
     });
 
+/// The parts of a page title's path, a folder each but the last. The slashes
+/// of an address (`https://…`) separate none, as in the frontend's `pathParts`.
+pub fn title_parts(title: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for (at, _) in title.match_indices('/') {
+        let (before, after) = (&title[..at], &title[at + 1..]);
+        if before.ends_with(":/") || (before.ends_with(':') && after.starts_with('/')) {
+            continue;
+        }
+        parts.push(&title[from..at]);
+        from = at + 1;
+    }
+    parts.push(&title[from..]);
+    parts
+}
+
+/// The folder a page titled `title` is in, `""` at the top.
+pub fn title_folder(title: &str) -> &str {
+    let own_name = title_parts(title).pop().unwrap_or_default();
+    &title[..(title.len() - own_name.len()).saturating_sub(1)]
+}
+
 /// Map an import path (basename or folder-relative path) to the namespaced
 /// page TITLE (#1446 Part B — folder → namespace, the inverse of the
 /// namespaced export). Strips a trailing `.md`, normalises `\` to `/`, drops
@@ -134,9 +157,8 @@ pub(super) static HUMAN_MULTIWORD_TAG_RE: std::sync::LazyLock<regex::Regex> =
 /// (the caller falls back to a default title).
 pub fn folder_path_to_namespace_title(path: &str) -> String {
     let without_ext = path.strip_suffix(".md").unwrap_or(path);
-    without_ext
-        .replace('\\', "/")
-        .split('/')
+    title_parts(&without_ext.replace('\\', "/"))
+        .into_iter()
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()

@@ -50,7 +50,7 @@ import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
-import { typedPageName } from '@/lib/page-tree'
+import { pathParts, typedPageName } from '@/lib/page-tree'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
@@ -236,8 +236,7 @@ export function NewPageDialog({
 
   const name = typedPageName(title)
   const existing = result.name === name ? result.existing : undefined
-  const slash = name.lastIndexOf('/')
-  const parentPath = slash > 0 ? name.slice(0, slash) : ''
+  const parentPath = pathParts(name).slice(0, -1).join('/')
 
   const openPage: typeof onOpenPage = (...page) => {
     search.cancel()

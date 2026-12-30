@@ -11,7 +11,7 @@ While the search text names no page, the results start with a **Create page "…
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
 
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
-  The `//` of an address is no folder: a page titled `https://example.com` is one row.
+  The `//` of an address is no folder: a page titled `https://example.com` is one row, and one file in an export and in the Markdown mirror.
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.

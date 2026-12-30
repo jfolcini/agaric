@@ -376,11 +376,7 @@ pub(super) async fn ingest_attachments(
     }
     // The note's folder within the vault: its title's path below the picked
     // folder, less the note's own name.
-    let note_dir = ctx
-        .page_title
-        .rsplit_once('/')
-        .map_or("", |(dir, _name)| dir)
-        .to_string();
+    let note_dir = title_folder(&ctx.page_title).to_owned();
     // Count how many INGEST ATTEMPTS will read each vault file so a
     // SINGLE-ATTEMPT file (the overwhelming common case) can have its bytes
     // MOVED out at ingest instead of cloned.

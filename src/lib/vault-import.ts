@@ -43,6 +43,7 @@ import {
 import { logseqTagNames, translateLogseqQueries } from '@/lib/logseq-query'
 import { isNotionExport, notionToMarkdown, stripNotionIds } from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
+import { cleanPath } from '@/lib/page-tree'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 
@@ -117,12 +118,7 @@ async function readNote(entry: VaultEntry): Promise<{ text: string; warnings: st
  * segment trimmed, empty ones dropped. Mirrors `folder_path_to_namespace_title`.
  */
 export function pathTitle(path: string): string {
-  return (path.endsWith('.md') ? path.slice(0, -'.md'.length) : path)
-    .replace(/\\/g, '/')
-    .split('/')
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0)
-    .join('/')
+  return cleanPath((path.endsWith('.md') ? path.slice(0, -'.md'.length) : path).replace(/\\/g, '/'))
 }
 
 /**

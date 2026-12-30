@@ -8,6 +8,7 @@ import { TAG_TABLE_KEY } from '@/lib/block-utils'
 import { namesPage, readColumnFilters } from '@/lib/column-filter'
 import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
+import { pathParts } from '@/lib/page-tree'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import { SPACE_FILE_PATH, type SpaceFile, type SpaceTag, pathTitle } from '@/lib/vault-import'
@@ -19,7 +20,7 @@ import { SPACE_FILE_PATH, type SpaceFile, type SpaceTag, pathTitle } from '@/lib
  * separator, which we map to nested folders. Only the genuinely
  * illegal-per-segment characters are sanitized.
  */
-const ILLEGAL_SEGMENT_CHARS_RE = /[\\:*?"<>|]/g
+const ILLEGAL_SEGMENT_CHARS_RE = /[\\/:*?"<>|]/g
 
 /**
  * The folder inside the export ZIP that holds emitted attachment bytes. Both
@@ -127,13 +128,12 @@ export function sanitizeSegment(segment: string): string {
  * layout quirk rather than a traversal hole; it is pinned by a characterization
  * test in `export-graph.test.ts`.
  *
- * No emptiness handling is needed here: `split` always yields ≥ 1 segment and
+ * No emptiness handling is needed here: `pathParts` always yields ≥ 1 segment and
  * `sanitizeSegment` never returns an empty string, so the join can never
  * produce one either.
  */
 function titleToZipPath(title: string): string {
-  return title
-    .split('/')
+  return pathParts(title)
     .map((s) => sanitizeSegment(s))
     .join('/')
 }

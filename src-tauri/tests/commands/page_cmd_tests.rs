@@ -11689,6 +11689,11 @@ fn folder_path_to_namespace_title_maps_folders_to_namespace_1446() {
         "Project/Backend/API"
     );
     assert_eq!(folder_path_to_namespace_title("///.md"), "");
+    // The title an export's space file records for a file.
+    assert_eq!(
+        folder_path_to_namespace_title("Links/https://example.com//a.md"),
+        "Links/https://example.com/a"
+    );
 }
 
 /// #1446 Part B — importing a `.md` whose body cites `[[Existing Page]]` must
@@ -12597,6 +12602,29 @@ async fn a_folder_import_reads_a_root_notes_relative_link() {
     let other = pages_titled(&pool, "sub/Other note").await;
     assert_eq!(other.len(), 1);
     assert_eq!(pages_titled(&pool, "A").await.len(), 1);
+    assert_eq!(
+        block_starting(&pool, "root").await,
+        format!("root [[{}|x]]", other[0])
+    );
+    mat.shutdown();
+}
+
+/// A page titled with an address was exported to the root, and its links resolve from there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_import_reads_the_relative_link_of_a_note_titled_with_an_address() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    import_folder(
+        &pool,
+        &mat,
+        dir.path(),
+        &[("https://example.com.md", "- root [x](Other.md)")],
+        &[],
+    )
+    .await;
+    let other = pages_titled(&pool, "Other").await;
+    assert_eq!(other.len(), 1);
+    assert_eq!(pages_titled(&pool, "https://example.com").await.len(), 1);
     assert_eq!(
         block_starting(&pool, "root").await,
         format!("root [[{}|x]]", other[0])

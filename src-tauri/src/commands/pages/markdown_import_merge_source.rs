@@ -250,11 +250,7 @@ pub(super) async fn finish_merge(
     }
     let mut pending = PendingAttachments::default();
     let held = held_files(&mut *ctx.pool.acquire().await?, &ctx.page_id).await?;
-    let dir = ctx
-        .page_title
-        .rsplit_once('/')
-        .map_or("", |(dir, _)| dir)
-        .to_owned();
+    let dir = title_folder(&ctx.page_title).to_owned();
     let vault = MergeVault {
         files: &vault_files,
         dir: &dir,

@@ -10,6 +10,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::commands::pages::{title_folder, title_parts};
+
 /// The longest segment written, in bytes: ext4 and NTFS refuse a name past
 /// 255, and a segment this long still takes a disambiguation suffix and `.md`.
 const MAX_SEGMENT_BYTES: usize = 200;
@@ -21,10 +23,10 @@ const RESERVED_DEVICE_NAMES: [&str; 22] = [
 ];
 
 /// A character no segment may hold: the ones Windows refuses in a name, the
-/// path separators other than the namespace's `/`, and control characters,
+/// path separators (a `/` is one of an address), and control characters,
 /// which no file system takes all of.
 fn is_illegal(c: char) -> bool {
-    matches!(c, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control()
+    matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control()
 }
 
 /// `segment` as one file or folder name: trimmed, its illegal characters
@@ -72,8 +74,8 @@ fn escape_reserved_device_name(name: &str) -> String {
 /// namespace segment, each segment [`sanitize_segment`]ed, an empty one
 /// included (`/etc/x` → `Untitled/etc/x`).
 pub fn title_path(title: &str) -> String {
-    title
-        .split('/')
+    title_parts(title)
+        .into_iter()
         .map(sanitize_segment)
         .collect::<Vec<_>>()
         .join("/")
@@ -198,13 +200,6 @@ pub fn layout(spaces: &[(String, String)], pages: &[PageEntry]) -> HashMap<Strin
         .collect()
 }
 
-/// The part of `title` before its last `/`, its namespace.
-fn namespace(title: &str) -> &str {
-    title
-        .rsplit_once('/')
-        .map_or("", |(namespace, _)| namespace)
-}
-
 /// Each page's file below a folder adopted as one space's. A page
 /// pinned, by id, to the path its file had when adopted and its title then
 /// keeps that path while it keeps that title; renamed within the same
@@ -223,8 +218,8 @@ pub fn adopted_layout(
             Some(pin) if pin.title == page.title => {
                 kept.insert(page.id.clone(), pin.path.clone());
             }
-            Some(pin) if namespace(&pin.title) == namespace(&page.title) => {
-                let leaf = page.title.rsplit('/').next().unwrap_or_default();
+            Some(pin) if title_folder(&pin.title) == title_folder(&page.title) => {
+                let leaf = title_parts(&page.title).pop().unwrap_or_default();
                 let folder = pin.path.rsplit_once('/').map(|(folder, _)| folder);
                 let path = match folder {
                     Some(folder) => format!("{folder}/{}", sanitize_segment(leaf)),
