@@ -36,11 +36,12 @@ export function QueryCheckboxCell({
       recordBlockWrite(block, refs, t('queryResult.cell.updated', { column: label })),
   })
   return (
-    // The cell is the touch target, so the box keeps its own size and place.
+    // The cell is the touch target, so the box keeps its own size and place,
+    // and its hit area is the cell's.
     <div className="flex items-center gap-2 text-muted-foreground [&>[data-slot=checkbox-hitbox]]:min-h-0 [&>[data-slot=checkbox-hitbox]]:min-w-0">
       <Checkbox
         checked={prop.value_bool === null ? 'indeterminate' : prop.value_bool === 1}
-        className={`${QUERY_CELL_PRESS_CLASS} data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
+        className={`${QUERY_CELL_PRESS_CLASS} coarse:static coarse:before:inset-0 coarse:before:size-auto coarse:before:transform-none data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
         onClick={(e) => e.stopPropagation()}
         onCheckedChange={(checked) =>
           void handleSave(prop.key, checked === true ? 'true' : 'false', 'boolean')

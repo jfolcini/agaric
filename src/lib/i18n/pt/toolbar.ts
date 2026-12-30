@@ -65,7 +65,7 @@ export const toolbar: Record<string, string> = {
   'toolbar.insertDateTip': 'Inserir data',
   'toolbar.dueDateTip': 'Data de vencimento (/due)',
   'toolbar.scheduledDateTip': 'Data agendada (/schedule)',
-  'toolbar.todoToggleTip': 'Alternar TODO',
+  'toolbar.todoToggleTip': 'Transformar em tarefa',
   'toolbar.properties': 'Propriedades',
   'toolbar.propertiesTip': 'Propriedades do bloco',
   'toolbar.undoTip': 'Desfazer',

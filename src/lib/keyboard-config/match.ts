@@ -21,14 +21,14 @@ export type ChordEvent = Pick<
 
 /**
  * True for a symbol the app binds that Shift types on some layout: `+` and `?` on US ANSI, `=` on
- * a German one, `.` on a French one. The matcher treats Shift as don't-care for these, so
- * `graphZoomIn = '+'` fires however the layout types a `+`.
+ * a German one, `.` on a French one, `,` on a Russian one. The matcher treats Shift as don't-care
+ * for these, so `graphZoomIn = '+'` fires however the layout types a `+`.
  *
  * Deliberately narrow: other symbols (`[`, `;`, `'`, …) keep the strict Shift comparison, as a
  * user rebinding to one expects.
  */
-function isSymbolKey(canonical: string): boolean {
-  return /^[+?@=.]$/.test(canonical)
+export function isSymbolKey(canonical: string): boolean {
+  return /^[+?@=.,]$/.test(canonical)
 }
 
 /**
@@ -52,12 +52,16 @@ export function matchesKeys(e: ChordEvent, keys: string): boolean {
   return keys.split(' / ').some((alt) => matchesSingleBinding(e, alt))
 }
 
-/** The level of the heading chord (`heading1`–`heading6`) `e` matches, or null. */
-export function headingChordLevel(e: ChordEvent): number | null {
-  for (let level = 1; level <= 6; level += 1) {
-    if (matchesShortcutBinding(e, `heading${level}`)) return level
+/** A block type with a key of its own, as `TURN_INTO_BLOCK` names it. */
+export type TurnIntoChord = `h${1 | 2 | 3 | 4 | 5 | 6}` | 'bullet-list' | 'numbered-list'
+
+/** The block type whose key `e` is, or null. */
+export function turnIntoChord(e: ChordEvent): TurnIntoChord | null {
+  for (const level of [1, 2, 3, 4, 5, 6] as const) {
+    if (matchesShortcutBinding(e, `heading${level}`)) return `h${level}`
   }
-  return null
+  if (matchesShortcutBinding(e, 'bulletList')) return 'bullet-list'
+  return matchesShortcutBinding(e, 'numberedList') ? 'numbered-list' : null
 }
 
 function matchesSingleBinding(e: ChordEvent, binding: string): boolean {

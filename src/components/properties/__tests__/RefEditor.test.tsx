@@ -1,13 +1,17 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { RefEditor } from '@/components/properties/PropertyRowEditor/RefEditor'
 import type { RefPickerEditorState } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import type { PropertyRow } from '@/lib/bindings'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
+const mockedInvoke = vi.mocked(invoke)
 const TARGET = '00000000000000000000PAGE02'
 
 const prop: PropertyRow = {
@@ -52,5 +56,17 @@ describe('RefEditor', () => {
 
     expect(trigger).toHaveTextContent('New title')
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  // #8050 J6-08: a key of one page whose values are lists, before Convert.
+  it('offers every page while it adds to no list', async () => {
+    mockedInvoke.mockImplementation(mockInvokeCommands({ list_reference_classes: () => [] }))
+    const pages = [makePageHeading({ id: TARGET, content: 'Quick Notes' })]
+    const list = { ...prop, value_ref: null, value_list: [TARGET] }
+    render(
+      <RefEditor prop={list} state={{ ...state, open: true, pages }} ariaLabel="owner value" />,
+    )
+
+    expect(await screen.findByRole('button', { name: 'Quick Notes' })).toBeInTheDocument()
   })
 })

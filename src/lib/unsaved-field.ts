@@ -7,11 +7,14 @@
 
 import type { KeyboardEvent } from 'react'
 
+import { isComposingKey } from '@/lib/composing-key'
+
 /** What a field that saves on leaving takes: Enter leaves it, Escape drops the change. */
 export function unsavedField(unsaved: boolean, revert: () => void) {
   return {
     'data-unsaved': unsaved || undefined,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>): void => {
+      if (isComposingKey(e)) return
       if (e.key === 'Enter') e.currentTarget.blur()
       if (e.key === 'Escape' && unsaved) revert()
     },

@@ -84,6 +84,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.heading4': 'Encabezado 4',
   'keyboard.heading5': 'Encabezado 5',
   'keyboard.heading6': 'Encabezado 6',
+  'keyboard.numberedList': 'Lista numerada',
+  'keyboard.bulletList': 'Lista con viñetas',
   'keyboard.tagPicker': 'Selector de etiquetas',
   'keyboard.blockLinkPicker': 'Selector de enlaces a páginas',
   'keyboard.blockRefPicker': 'Selector de referencias a bloques',
@@ -144,6 +146,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Activar o desactivar el modo de concentración',
   'keyboard.createNewPage': 'Crear una página nueva',
   'keyboard.showKeyboardShortcuts': 'Mostrar los atajos de teclado',
+  'keyboard.openSettings': 'Abrir la configuración',
   'keyboard.exportPageMarkdown': 'Copiar la página como Markdown',
   'keyboard.showPageInGraph': 'Mostrar esta página en el grafo',
   'keyboard.togglePageMode':
@@ -230,9 +233,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'Entra en conflicto con: {{shortcuts}}',
   'keyboard.settings.customized': 'Personalizado',
   'keyboard.settings.noKey': 'Sin tecla',
-  'keyboard.settings.typeNewBinding': 'Escribe la nueva combinación de teclas...',
-  'keyboard.settings.formatHint': 'Formato: Ctrl + Mayús + E',
-  'keyboard.settings.emptyBinding': 'La combinación de teclas no puede estar vacía',
+  'keyboard.settings.typeNewBinding': 'Pulsa las nuevas teclas',
+  'keyboard.settings.formatHint':
+    'Pulsa las teclas o escríbelas como en {{keys}}. Déjalo vacío para no tener tecla.',
   'keyboard.settings.validationModifierOnly':
     'La combinación debe incluir al menos una tecla que no sea modificadora',
   'keyboard.settings.validationUnknownKey':
