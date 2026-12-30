@@ -425,6 +425,16 @@ describe('the heading chords', () => {
 
     expect(lines(ed)).toEqual([['# a', A]])
   })
+
+  it('and the list chords turn the block at the caret into a list item, keeping its id', () => {
+    const ed = build([['# a', A]])
+    caret(ed, 0, 3)
+
+    press(ed, '8', { ctrlKey: true, shiftKey: true })
+    expect(lines(ed)).toEqual([['- a', A]])
+    press(ed, '7', { ctrlKey: true, shiftKey: true })
+    expect(lines(ed)).toEqual([['1. a', A]])
+  })
 })
 
 describe('moving lines', () => {

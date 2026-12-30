@@ -9,8 +9,8 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
-  /** No page opens. */
-  drop: () => void
+  /** No page opens, or its editor gets the text otherwise: what was typed. */
+  drop: () => string
 }
 
 /** As ProseMirror types a key it hears itself, so that `- ` still starts a list. `\v` is Shift+Enter. */
@@ -79,18 +79,18 @@ export function startTypeAhead(): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      const typed = text
-      drop()
-      typeInto(editor.view, typed)
+      typeInto(editor.view, drop())
     })
   }
-  function drop(): void {
+  function drop(): string {
+    const typed = text
     text = ''
     clearTimeout(giveUp)
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('input', onInput, true)
     window.removeEventListener('pointerdown', drop, true)
     window.removeEventListener('focusin', onFocusIn)
+    return typed
   }
 
   window.addEventListener('keydown', onKeyDown, true)

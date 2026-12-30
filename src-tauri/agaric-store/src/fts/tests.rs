@@ -9625,19 +9625,23 @@ mod incremental_equals_rebuild_6534 {
         Ok(())
     }
 
-    proptest! {
-        #![proptest_config(ProptestConfig::with_cases(48))]
-
-        #[test]
-        fn incremental_fts_writers_leave_what_a_rebuild_produces(
-            steps in proptest::collection::vec(step(), 1..24)
-        ) {
+    fn incremental_fts_writers_leave_what_a_rebuild_produces(part: crate::test_support::Part) {
+        let config = ProptestConfig {
+            cases: part.share(48),
+            source_file: Some(file!()),
+            ..ProptestConfig::default()
+        };
+        proptest!(config, |(steps in proptest::collection::vec(step(), 1..24))| {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .unwrap()
                 .block_on(run(steps))?;
-        }
+        });
+    }
+    crate::in_parts! {
+        incremental_fts_writers_leave_what_a_rebuild_produces:
+            part_0 part_1
     }
 }
 

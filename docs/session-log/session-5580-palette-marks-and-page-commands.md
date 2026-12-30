@@ -1,4 +1,4 @@
-# Session 5542 — the palette's marks, recent pages first, and the page's actions as commands
+# Session 5580 — the palette's marks, recent pages first, and the page's actions as commands
 
 The other twelve command palette entries of #8053: N2-32, N2-26, N2-29, N2-25, N2-28, N2-27, N2-33, N2-34, N2-06, and W2-10 with N4-16. N2-30 was gone already with #8075. N2-31 is left out: a stronger lit row changes the fill of every menu and list of the app, and high contrast has an outline there already.
 

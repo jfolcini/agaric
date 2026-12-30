@@ -86,7 +86,7 @@ What the app shows around your text (the pages that link here, statistics, hints
 | `F3` / `Shift+F3` | Next / previous match while the bar is open, even with focus outside it. |
 | `Enter` / `Shift+Enter` | Next / previous match from the bar's input. |
 | `Esc` or the bar's `✕` | Close the bar with the current match selected in its block, to go on typing there; without a match, the cursor goes back where it was. |
-| `Ctrl+H` | Open the bar with its replace row (see [Replace](#replace)). On macOS it is the Control key: `Cmd+H` hides the app. |
+| `Ctrl+H` (`⌘⌥F` on macOS) | Open the bar with its replace row (see [Replace](#replace)). |
 
 ### Toggles
 
@@ -108,7 +108,7 @@ On a Linux system whose WebKitGTK predates it (for example Ubuntu 22.04 or Debia
 
 ### Replace
 
-The bar's replace toggle, or `Ctrl+H`, shows a second row: the replacement text, **Replace** (`Enter` in the field) and **Replace all** (`Ctrl+Alt+Enter`).
+The bar's replace toggle, or `Ctrl+H` (`⌘⌥F` on macOS), shows a second row: the replacement text, **Replace** (`Enter` in the field) and **Replace all** (`Ctrl+Alt+Enter`).
 Replace changes the current match and moves past the new text to the next match, so a replacement that itself matches is not replaced again.
 Replace all changes every match in the page, scrolled-away rows included.
 Case, whole word and regex apply as they do to find; in regex mode the replacement can use `$1`, `$<name>`, `$&` and `$$`.
@@ -338,7 +338,7 @@ Three toggles sit to the right of the search box, and your choices are remembere
 
 ## Replace across pages
 
-The replace toggle beside the search toggles, or `Ctrl+H` in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
+The replace toggle beside the search toggles, or `Ctrl+H` (`⌘⌥F` on macOS) in the Search view, opens a replace row under the search box, with the cursor in *Replace with* once there is a text to find.
 While it is open, the search text is the literal text to find, with the case and whole-word toggles: operators and quotes in it are plain characters, except that one quoted phrase is found without its quotes.
 Filter chips still narrow where to look, and the search stays in the active space.
 It tells accents apart, so replacing *cafe* leaves *café* alone.
