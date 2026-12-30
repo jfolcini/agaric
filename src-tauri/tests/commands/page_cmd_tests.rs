@@ -8740,6 +8740,48 @@ async fn import_markdown_emits_started_progress_complete() {
     mat.shutdown();
 }
 
+/// A page property kept as text is one block more than the parser counted, and
+/// the progress counts to it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_progress_counts_a_page_property_kept_as_text() {
+    use agaric_engine::import::ImportProgressUpdate as U;
+
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+    let sink = RecordingImportSink::default();
+
+    import_markdown_with_progress(
+        &pool,
+        DEV,
+        &mat,
+        dir.path(),
+        "priority:: urgent\n\n- body\n".into(),
+        Some("Kept.md".into()),
+        TEST_SPACE_ID.into(),
+        ImportDialect::LogseqOrg,
+        None,
+        None,
+        Some(&sink),
+    )
+    .await
+    .unwrap();
+
+    let events = sink.0.lock().unwrap().clone();
+    let progress: Vec<(u64, u64)> = events
+        .iter()
+        .filter_map(|event| match event {
+            U::Progress {
+                blocks_done,
+                blocks_total,
+            } => Some((*blocks_done, *blocks_total)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(progress, [(1, 2), (2, 2)]);
+}
+
 /// Empty content: exactly one `Started` (blocks_total=0), zero `Progress`,
 /// and one `Complete`. The UI must still get a terminal event so it can
 /// dismiss the progress bar even when nothing was imported.
