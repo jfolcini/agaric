@@ -112,8 +112,8 @@ webpki-root-certs = "1"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws-lc-rs"] }
 # The moved `cancellation` unit tests use `#[tokio::test]`, `tokio::spawn`,
-# the multi-thread flavor, and `tokio::time::timeout`.
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "sync"] }
+# the multi-thread flavor, `tokio::time::timeout` and a paused clock.
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 # `op`'s tests: `insta` snapshot assertions + `proptest` property tests.
 # Versions/features mirror the app crate's `[dev-dependencies]`.
 insta = { version = "1.47.0", features = ["yaml", "redactions"] }

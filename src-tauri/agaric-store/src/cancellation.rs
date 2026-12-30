@@ -308,7 +308,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn cancelled_await_resolves_immediately_when_already_cancelled() {
         let guard = CancellationGuard::new();
         let mut token = guard.token();
@@ -319,7 +319,7 @@ mod tests {
             .expect("cancelled() must resolve immediately when already cancelled");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn cancelled_await_wakes_on_guard_drop() {
         let guard = CancellationGuard::new();
         let mut token = guard.token();
@@ -457,7 +457,7 @@ mod tests {
     /// loop in a separate spawned task. This is exactly what makes
     /// `search_blocks_partitioned`'s wrapper-future drop actually
     /// cancel the in-flight search work.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test(start_paused = true)]
     async fn cancel_on_drop_signals_spawned_task() {
         let registry = CancellationRegistry::new();
         let guard = Arc::new(CancellationGuard::new());

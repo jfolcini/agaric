@@ -1876,13 +1876,10 @@ mod tests {
         seed_tag_drift(&pool).await;
         rebuild_tags_cache(&pool).await.unwrap();
 
-        let _writer = crate::db::begin_immediate_logged(&pool, "test_holds_the_lock")
+        let _writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        rebuild_tags_cache(&pool)
             .await
-            .unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(2), rebuild_tags_cache(&pool))
-            .await
-            .expect("the rebuild must not wait for the writer lock")
-            .unwrap();
+            .expect("the rebuild must not ask for the writer lock");
     }
 
     /// What runs under the writer lock seeks the stale tags and their
