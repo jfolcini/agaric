@@ -1,4 +1,4 @@
-# Session 5542 — default keys of their own for a Mac
+# Session 5544 — default keys of their own for a Mac
 
 Asked: five default shortcuts cannot work on a Mac, because macOS takes the keys or they type a character (a comment on #8041). Give these a default of their own there only, as part of #8055.
 
