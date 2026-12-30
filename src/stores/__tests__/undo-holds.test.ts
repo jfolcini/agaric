@@ -26,13 +26,14 @@ import { seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
 import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/commit'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { useBlockAttachments } from '@/hooks/useBlockAttachments'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { setPageIcon } from '@/hooks/usePageIcons'
 import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import type { OpRef, PropertyRow } from '@/lib/bindings'
+import type { AttachmentRow, OpRef, PropertyRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -143,6 +144,41 @@ it.each([
 
   await useUndoStore.getState().redo(PAGE)
   expect(stored()).toBe(true)
+})
+
+it.each([
+  ['a deleted file', 'delete_attachment', []],
+  ['a file’s new name', 'rename_attachment', ['renamed.txt']],
+] as const)('an undo pressed before %s was saved takes it back', async (_, command, written) => {
+  const { id } = dispatch('add_attachment_with_bytes', {
+    blockId: FIRST,
+    filename: 'notes.txt',
+    mimeType: 'text/plain',
+    bytes: btoa('a note'),
+  }) as { id: string }
+  const names = () =>
+    (dispatch('list_attachments', { blockId: FIRST }) as AttachmentRow[]).map((f) => f.filename)
+  const page = await loadedPage()
+  await page.getState().edit(SECOND, 'before it')
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(PageBlockContext.Provider, { value: page }, children)
+  const { result } = renderHook(() => useBlockAttachments(FIRST), { wrapper })
+  const answer = holdBack(command)
+
+  await act(async () => {
+    const saved =
+      command === 'delete_attachment'
+        ? result.current.handleDeleteAttachment(id)
+        : result.current.handleRenameAttachment(id, 'renamed.txt')
+    const undone = useUndoStore.getState().undo(PAGE)
+    answer()
+    await Promise.all([saved, undone])
+  })
+  expect(names()).toEqual(['notes.txt'])
+  expect((await storedRows()).find(([rowId]) => rowId === SECOND)?.[2]).toBe('before it')
+
+  await useUndoStore.getState().redo(PAGE)
+  expect(names()).toEqual(written)
 })
 
 it.each([
