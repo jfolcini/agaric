@@ -71,6 +71,13 @@ test.describe('Query block creation @editor @search', () => {
     // The block now renders as a QueryResult.
     const firstBlock = page.locator('[data-testid="sortable-block"]').first()
     await expect(firstBlock.locator('[data-testid="query-result"]')).toBeVisible({ timeout: 5000 })
+    // It stays so once the dialog is gone: what is typed next is not added to the query.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.keyboard.type('notes')
+    await expect(page.getByTestId('block-editor')).toHaveCount(0)
+    await expect(firstBlock.locator('[data-testid="query-result"]')).toBeVisible()
+    await reopenPage(page, 'Getting Started')
+    await expect(firstBlock.getByTestId('query-result')).toContainText('result')
   })
 
   test('typing {{ opens the visual builder and inserts a query on save (#215)', async ({

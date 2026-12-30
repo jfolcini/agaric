@@ -428,8 +428,9 @@ export function syncButton(page: Page): Locator {
 /** The Sync row's tooltip lines (state, then last synced), opened from the keyboard. */
 export async function syncTooltipLines(page: Page): Promise<Locator> {
   const button = syncButton(page)
-  await button.blur()
   await button.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
   return page.getByRole('tooltip').locator(':scope > div > span')
 }
 

@@ -204,9 +204,6 @@ export function MonthlyDayCell({
     firstBlock && !tasks.slice(0, MAX_TASKS).some(({ placed }) => placed.task.id === firstBlock.id)
       ? firstBlock.text.trim()
       : ''
-  const handleClick = () => {
-    if (isCurrentMonth) onNavigateToDate(entry.dateStr)
-  }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.key === 'Enter' || e.key === ' ') && isCurrentMonth) {
@@ -243,18 +240,18 @@ export function MonthlyDayCell({
       data-date={entry.dateStr}
       data-drop-date={entry.dateStr}
       className={cn(
-        'relative bg-background p-1.5 min-h-[80px] coarse:min-h-16 transition-colors focus-ring-visible',
+        'relative cursor-pointer bg-background p-1.5 min-h-[80px] coarse:min-h-16 transition-colors hover:bg-accent/30 focus-ring-visible',
         // A task lifted out of the cell keeps the press, and its shade read as a second target.
-        isCurrentMonth
-          ? 'cursor-pointer hover:bg-accent/30 active:not-has-data-lifted:bg-accent/50'
-          : '[&>*]:opacity-40',
+        'active:not-has-data-lifted:bg-accent/50',
+        !isCurrentMonth &&
+          '[&>*]:opacity-80 contrast-more:[&>*]:opacity-100 forced-colors:[&>*]:opacity-100',
         // The next cell would cover an outline outside this one.
         'ring-inset',
         DROP_DAY_CLASS,
         // The tint alone would let the gridlines' colour through.
         'data-drop-over:bg-background',
       )}
-      onClick={handleClick}
+      onClick={() => onNavigateToDate(entry.dateStr)}
       onKeyDown={handleKeyDown}
       onFocus={onFocus}
     >

@@ -26,6 +26,7 @@ import {
   loadJournalTemplatePreview,
   loadTemplatePageIds,
   loadTemplatePages,
+  loadListedTemplates,
   loadTemplatePagesWithPreview,
   unsetOtherJournalTemplates,
 } from '@/lib/template-utils'
@@ -567,6 +568,33 @@ describe('loadTemplatePageIds', () => {
       query_by_property: () => propertyPage([]),
     })
     await expect(loadTemplatePageIds('SPACE_1')).rejects.toThrow('locked')
+  })
+})
+
+describe('loadListedTemplates', () => {
+  it('lists every page with either flag once, and says which it has', async () => {
+    const page = (id: string) => makeBlockRow({ id, block_type: 'page', content: `Page ${id}` })
+    stubTemplates({
+      query_by_property: (args) =>
+        (args['request'] as { key: string }).key === 'template'
+          ? propertyPage([page('T'), page('BOTH')])
+          : propertyPage([page('BOTH'), page('J')]),
+      first_child_for_blocks: () => ({
+        J: makeBlockRow({ id: 'C1', content: 'Plan', parent_id: 'J', position: 0 }),
+      }),
+    })
+
+    expect(await loadListedTemplates('SPACE_1')).toEqual([
+      { id: 'T', content: 'Page T', preview: null, isTemplate: true, isJournalTemplate: false },
+      {
+        id: 'BOTH',
+        content: 'Page BOTH',
+        preview: null,
+        isTemplate: true,
+        isJournalTemplate: true,
+      },
+      { id: 'J', content: 'Page J', preview: 'Plan', isTemplate: false, isJournalTemplate: true },
+    ])
   })
 })
 

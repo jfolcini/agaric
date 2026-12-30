@@ -201,6 +201,7 @@ describe('the link bubble', () => {
 
   it('names the link button with its shortcut apart, for a keyboard (#6895)', async () => {
     setup(LINK, 7)
+    fireEvent.keyDown(window, { key: 'Tab' })
     fireEvent.focus(screen.getByRole('button', { name: t('toolbar.link') }))
     const tip = (await screen.findAllByRole('tooltip'))[0]
     expect(tip).toHaveTextContent(t('toolbar.link'))

@@ -402,6 +402,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       // Only act when the TipTap editor is NOT the active element
       const proseMirror = document.querySelector('.ProseMirror')
       if (proseMirror?.contains(document.activeElement)) return
+      // A property chip's popup keeps the block open, and closes itself.
+      if (document.activeElement?.closest('[role="dialog"]')) return
       e.preventDefault()
       // Save any pending edits before closing (unfocused Escape should persist content)
       handleFlush()

@@ -4,7 +4,7 @@ import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makePage } from '@/__tests__/fixtures'
+import { emptyPage, makeBlockRow, makePage } from '@/__tests__/fixtures'
 import { type TypedInvokeHandlers, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   computeSourceModifiers,
@@ -56,6 +56,8 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
     mockInvokeCommands({
       count_agenda_batch_by_source: () => ({}),
       list_journal_pages_in_range: () => [],
+      query_by_property: () => emptyPage,
+      list_template_page_ids_in_space: () => [],
       ...handlers,
     }),
   )
@@ -254,6 +256,36 @@ describe('JournalCalendarDropdown', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-content', '2')
+    })
+  })
+
+  it('marks an open task with two dates under one day, as the lists do', async () => {
+    seedSpace()
+    stubInvoke({
+      // Late, so it is under the day it was due; a line that is no task keeps its date.
+      query_by_property: () => ({
+        ...emptyPage,
+        items: [
+          makeBlockRow({
+            id: 'T1',
+            todo_state: 'TODO',
+            scheduled_date: '2025-06-10',
+            due_date: '2025-06-12',
+          }),
+        ],
+      }),
+      count_agenda_batch_by_source: () => ({
+        '2025-06-10': { 'column:scheduled_date': 1 },
+        '2025-06-12': { 'column:due_date': 1 },
+        '2025-06-20': { 'column:due_date': 1 },
+      }),
+    })
+
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-scheduled', '0')
+      expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-due', '2')
     })
   })
 

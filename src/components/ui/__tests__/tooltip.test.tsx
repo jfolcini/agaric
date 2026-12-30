@@ -46,6 +46,12 @@ function q(container: HTMLElement, selector: string): Element {
   return el
 }
 
+/** The focus as Tab brings it: no other focus opens a tooltip. */
+function tabTo(trigger: HTMLElement): void {
+  fireEvent.keyDown(window, { key: 'Tab' })
+  fireEvent.focusIn(trigger)
+}
+
 describe('Tooltip displayNames', () => {
   it('TooltipProvider has displayName', () => {
     expect(TooltipProvider.displayName).toBe('TooltipProvider')
@@ -263,7 +269,7 @@ describe('Tooltip on a Select trigger (#5908)', () => {
       // Focus coming back to the trigger is what opens it while the menu is up.
       // Not even for a frame: a closing tooltip stays the topmost layer while
       // it animates out.
-      fireEvent.focusIn(trigger)
+      tabTo(trigger)
       expect(onOpenChange).not.toHaveBeenCalledWith(true)
       expect(tooltipContent()).toBeNull()
 
@@ -271,7 +277,7 @@ describe('Tooltip on a Select trigger (#5908)', () => {
       await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
 
       // With the listbox closed the same focus does open it.
-      fireEvent.focusIn(trigger)
+      tabTo(trigger)
       expect(tooltipContent()).not.toBeNull()
 
       const results = await axe(baseElement, { rules: { region: { enabled: false } } })
@@ -288,7 +294,7 @@ describe('Tooltip on a Select trigger (#5908)', () => {
 
     // Opened and pressed in one task: Radix's own pointerdown-outside
     // dismissal is not attached yet, and the Select prevents the trigger's.
-    fireEvent.focusIn(trigger)
+    tabTo(trigger)
     expect(tooltipContent()).not.toBeNull()
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
 
@@ -345,7 +351,7 @@ describe('Tooltip on a trigger that acts on pointerdown', () => {
         fireEvent.pointerMove(button)
       },
     ],
-    ['focus', (button: HTMLElement) => fireEvent.focusIn(button)],
+    ['focus', (button: HTMLElement) => tabTo(button)],
   ])('%s after the press opens it again', async (_name, arrive) => {
     vi.useFakeTimers()
     try {
@@ -364,6 +370,27 @@ describe('Tooltip on a trigger that acts on pointerdown', () => {
 
 // A collapse chevron sets aria-expanded but opens no popup: its tooltip still
 // shows while the block is expanded.
+describe('Tooltip on a focus no key moved', () => {
+  it.each([
+    ['Tab', true],
+    ['ArrowRight', true],
+    ['Escape', false],
+    ['Enter', false],
+  ])('after %s, opens: %s', async (key, opens) => {
+    render(
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger>Page actions</TooltipTrigger>
+          <TooltipContent>More to do</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>,
+    )
+    fireEvent.keyDown(document.body, { key })
+    act(() => screen.getByRole('button', { name: 'Page actions' }).focus())
+    expect(screen.queryByRole('tooltip') !== null).toBe(opens)
+  })
+})
+
 describe('Tooltip on a disclosure button', () => {
   it('opens while the button is expanded', () => {
     render(
@@ -378,7 +405,7 @@ describe('Tooltip on a disclosure button', () => {
         </Tooltip>
       </TooltipProvider>,
     )
-    fireEvent.focusIn(screen.getByRole('button', { name: 'Collapse' }))
+    tabTo(screen.getByRole('button', { name: 'Collapse' }))
     expect(tooltipContent()).not.toBeNull()
   })
 })
@@ -402,7 +429,7 @@ describe('Escape on a tooltip', () => {
           </Tooltip>
         </TooltipProvider>,
       )
-      fireEvent.focusIn(screen.getByText('Undo'))
+      tabTo(screen.getByText('Undo'))
       expect(tooltipContent()).not.toBeNull()
 
       fireEvent.keyDown(document.body, { key: 'Escape' })
