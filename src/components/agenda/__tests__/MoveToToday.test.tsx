@@ -5,12 +5,11 @@
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
-import { dayFromToday } from '@/lib/date-utils'
 
 const mockedMoveLateTasks = vi.hoisted(() =>
   vi.fn<typeof import('@/hooks/block-value-write').moveLateTasks>(),
@@ -26,6 +25,9 @@ const button = () => screen.getByRole('button', { name: 'Move to today' })
 describe('MoveToToday', () => {
   beforeEach(() => {
     mockedMoveLateTasks.mockReset().mockResolvedValue(true)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('takes one press, by key or mouse, until the list is read again', async () => {
@@ -57,9 +59,10 @@ describe('MoveToToday', () => {
   })
 
   it.each([
-    ['Tomorrow', 1],
-    ['Next week', 7],
-  ])('moves them to %s from the menu beside it', async (day, days) => {
+    ['Tomorrow Thu, Mar 12', '2099-03-12'],
+    ['Next week Mon, Mar 16', '2099-03-16'],
+  ])('moves them to %s from the menu beside it', async (name, day) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
     const user = userEvent.setup()
     const tasks = late('2020-01-01')
     render(<MoveToToday tasks={tasks} />)
@@ -67,8 +70,8 @@ describe('MoveToToday', () => {
     const menu = screen.getByRole('dialog', { name: 'Move to another day' })
     expect(await axe(menu)).toHaveNoViolations()
 
-    await user.click(within(menu).getByRole('button', { name: day }))
-    expect(mockedMoveLateTasks).toHaveBeenCalledExactlyOnceWith(tasks, dayFromToday(days))
+    await user.click(within(menu).getByRole('button', { name }))
+    expect(mockedMoveLateTasks).toHaveBeenCalledExactlyOnceWith(tasks, day)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -83,7 +86,7 @@ describe('MoveToToday', () => {
     expect(mockedMoveLateTasks).toHaveBeenCalledExactlyOnceWith(tasks, '2099-02-03')
 
     await user.click(arrow)
-    expect(screen.getByRole('button', { name: 'Tomorrow' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tomorrow/ })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 })

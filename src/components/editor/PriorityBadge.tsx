@@ -51,16 +51,11 @@ export function PriorityBadge({
           type="button"
           tabIndex={tabIndex}
           className={cn(
-            'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center',
+            'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center hover:[&>span]:ring-2 hover:[&>span]:ring-ring/40',
             className,
           )}
           data-testid="priority-badge"
           aria-label={t('block.priorityCycle', { level: priorityLabel(priority) })}
-          // The badge is a toggle button cycling the block's
-          // priority; expose its set/unset state per WAI-ARIA toggle-button
-          // semantics. The badge only renders when a priority is set, so the
-          // pressed state is always `true` here.
-          aria-pressed
           // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
           onClick={onCycle}

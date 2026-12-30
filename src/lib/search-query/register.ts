@@ -36,8 +36,8 @@ import {
   PROP_OPERATOR,
   type PropOp,
 } from '@/lib/search-query/types'
-import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 import { isTodoState } from '@/lib/task-states'
+import { typedDay } from '@/lib/typed-day'
 
 let registered = false
 
@@ -278,7 +278,7 @@ export function ensureRegistered(): void {
       error:
         value === ''
           ? t('searchQuery.valueRequired', { prefix: 'edited:' })
-          : prefixed(ValidationCode.InvalidDateFilter, t('searchQuery.unknownEdited', { value })),
+          : t('searchQuery.unknownEdited', { value }),
       span,
     }
   })
@@ -295,15 +295,14 @@ export function ensureRegistered(): void {
  *
  * - bucket keyword: `today`, `yesterday`, `overdue`, `this-week`,
  *   `this-month`, `next-week`, `older`, `none`
+ * - a day in words, `-` for a space: `tomorrow`, `fri`, `next-friday`
  * - absolute date (treated as `=YYYY-MM-DD`): `2026-05-17`
  * - comparison form: `<2026-06-01`, `<=2026-06-01`, `=2026-06-01`,
  *   `>=2026-01-01`, `>2026-01-01`
  * - range, both days included: `2026-01-01..2026-01-31`
  *
  * Validation is strict: an unknown bucket keyword or an unparseable
- * date yields an `invalid` chip whose error text carries the shared
- * `InvalidDateFilter: ` display label (mirrors `InvalidGlob` / `InvalidRegex`;
- * display copy only — IPC errors carry a structured code).
+ * date yields an `invalid` chip.
  */
 function parseDateToken(
   value: string,
@@ -351,10 +350,20 @@ function parseDateToken(
       span,
     }
   }
-  const read = readDays(value)
+  const day = readDayWord(value)
+  const read: ReturnType<typeof readDays> =
+    day === null ? readDays(value) : { kind: 'op', op: '=', date: day }
   return typeof read === 'string'
-    ? invalid(`${kind}:${value}`, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    ? invalid(`${kind}:${value}`, read, span)
     : { kind, raw: value, value: read, span }
+}
+
+/** The day a word such as `tomorrow`, `fri` or `next-friday` names, a `-` standing for a space. */
+function readDayWord(value: string): string | null {
+  const words = value.replaceAll('-', ' ')
+  // `due:this-week` is a span, so `next-month` is not a day of it.
+  if (!/^[a-z]/i.test(words) || /^(?:this|next) (?:week|month|year)$/i.test(words)) return null
+  return typedDay(words)
 }
 
 /** A date, a comparison with one, or a range of them; else why it is none. */
@@ -405,7 +414,7 @@ function parseCreatedToken(value: string, span: [number, number]): FilterToken {
   if (value === '') return invalid(source, t('searchQuery.valueRequired', { prefix: source }), span)
   const read = readDays(value)
   return typeof read === 'string'
-    ? invalid(source, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    ? invalid(source, read, span)
     : { kind: 'created', raw: value, value: createdDays(read), span }
 }
 
