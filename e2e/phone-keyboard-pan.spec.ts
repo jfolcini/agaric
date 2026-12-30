@@ -99,15 +99,14 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => 
     const cdp = await page.context().newCDPSession(page)
     // Up to the top, which takes a swipe or two more on a busy machine, then once on past it.
     let at = await settled(page)
-    let past = false
-    for (let i = 0; i < 6 && !past; i++) {
-      past = at.scrollTop === 0
+    for (let i = 0; i < 6 && at.scrollTop > 0; i++) {
       await swipeDown(page, cdp)
       at = await settled(page)
       expect(at.offsetTop, 'the screen never pans').toBe(0)
     }
-    expect(past, 'the swipes reach the top').toBe(true)
-    expect(at).toEqual({ offsetTop: 0, scrollTop: 0 })
+    expect(at.scrollTop, 'the swipes reach the top').toBe(0)
+    await swipeDown(page, cdp)
+    expect(await settled(page)).toEqual({ offsetTop: 0, scrollTop: 0 })
 
     const header = await page.locator('header').first().boundingBox()
     const firstLine = page.locator('[data-testid="block-static"]', { hasText: /^line 1$/ })
