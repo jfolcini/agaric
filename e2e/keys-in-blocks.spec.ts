@@ -632,7 +632,9 @@ for (const mode of MODES) {
       await expect(page.getByText('the boat')).toBeHidden()
       await edit(page, mode, ids, 0, 'end')
       await page.keyboard.press('Delete')
-      await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      await expect
+        .poll(async () => stored(page, pageId))
+        .toEqual(['# HarbourDues', 'the boat', 'paid in May'])
       await expect(page.getByText('paid in May')).toBeVisible()
     })
 

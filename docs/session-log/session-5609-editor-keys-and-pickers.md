@@ -45,6 +45,11 @@ knows children only, `foldableSet` sections too), and an empty folded line in pa
 by a path of its own. Both got a test, red first. It also found the footnote rule untested, and two
 browser tests that expected the `::` list without its *Create* row.
 
+A second look found that `Delete` at the end of a folded heading in page mode joined the first line
+the heading hides, not the next heading: `joinedByDelete` counted sub-blocks only. The browser test
+had passed over it by counting blocks; it compares the stored text now. A section joined into an
+empty folded line stayed hidden there too. Both are fixed, red first.
+
 Ran: the 38,291 related vitest tests; typecheck, lint and the hooks; on the mock 161 browser tests
 and on the real commands 406, of the specs around the change. The whole lanes are CI's. Each new test
 was red before its fix, or by `just falsify` where the code came first.

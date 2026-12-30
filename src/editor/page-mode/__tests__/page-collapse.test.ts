@@ -1114,6 +1114,46 @@ describe('Backspace and Delete next to a collapsed block', () => {
     expect(hidden(ed)).toEqual([])
   })
 
+  it('Delete at the end of a collapsed heading joins the next heading, whose section stays in view', () => {
+    const ed = build([
+      [A, 0, '# a'],
+      [B, 0, 'b'],
+      [C, 0, '# c'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 0, 1)
+    toggle(ed, A)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '# ac'],
+      [B, 0, 'b'],
+      [D, 0, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
+  })
+
+  it('an empty collapsed block that becomes a heading unfolds, so its section stays in view', () => {
+    const ed = build([
+      [A, 0, ''],
+      [B, 1, 'b'],
+      [C, 0, '# c'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 0, 0)
+    toggle(ed, A)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '# c'],
+      [B, 1, 'b'],
+      [D, 0, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
+  })
+
   it('on an empty block it takes the block away and leaves the cursor at the end of the collapsed block, which stays collapsed', () => {
     const ed = build([
       [A, 0, 'ab'],
