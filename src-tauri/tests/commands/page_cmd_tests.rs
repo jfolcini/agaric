@@ -12609,7 +12609,7 @@ async fn a_folder_import_reads_a_root_notes_relative_link() {
     mat.shutdown();
 }
 
-/// A page titled with an address was exported to the root, and its links resolve from there.
+/// A page titled with an address was exported to one file, and its links resolve from there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_import_reads_the_relative_link_of_a_note_titled_with_an_address() {
     let (pool, dir) = test_pool().await;
@@ -12618,13 +12618,25 @@ async fn a_folder_import_reads_the_relative_link_of_a_note_titled_with_an_addres
         &pool,
         &mat,
         dir.path(),
-        &[("https://example.com.md", "- root [x](Other.md)")],
+        &[
+            ("https://example.com.md", "- root [x](Other.md)"),
+            (
+                "https://example.com/a.md",
+                "- below [x](../Other.md) [y](b.md)",
+            ),
+        ],
         &[],
     )
     .await;
     let other = pages_titled(&pool, "Other").await;
     assert_eq!(other.len(), 1);
     assert_eq!(pages_titled(&pool, "https://example.com").await.len(), 1);
+    let b = pages_titled(&pool, "https://example.com/b").await;
+    assert_eq!(b.len(), 1);
+    assert_eq!(
+        block_starting(&pool, "below").await,
+        format!("below [[{}|x]] [[{}|y]]", other[0], b[0])
+    );
     assert_eq!(
         block_starting(&pool, "root").await,
         format!("root [[{}|x]]", other[0])
@@ -17350,6 +17362,11 @@ fn attachment_ref_resolves_note_relative_then_root_then_basename_6032() {
         match_vault_file("./../other/pic.png", "notes", &vault),
         Some((3, false)),
         "`./` is dropped and `..` climbs"
+    );
+    assert_eq!(
+        match_vault_file("../img.png", "https://example.com", &vault),
+        Some((0, false)),
+        "an address in a title is the one folder its page was exported to"
     );
     assert_eq!(
         match_vault_file("../../img.png", "notes", &vault),

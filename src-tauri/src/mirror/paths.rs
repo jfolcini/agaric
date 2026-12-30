@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::commands::pages::{title_folder, title_parts};
+use agaric_engine::import::{title_folder, title_parts};
 
 /// The longest segment written, in bytes: ext4 and NTFS refuse a name past
 /// 255, and a segment this long still takes a disambiguation suffix and `.md`.
@@ -84,7 +84,7 @@ pub fn title_path(title: &str) -> String {
 /// A space's folder: its name as one segment, any `/` in it flattened to `_`,
 /// since a space has no namespaces.
 pub fn space_folder(name: &str) -> String {
-    sanitize_segment(&name.replace('/', "_"))
+    sanitize_segment(name)
 }
 
 /// The key two paths collide under on a case-insensitive, normalization-

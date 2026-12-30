@@ -185,7 +185,7 @@ pub(super) async fn merge_into_page(
     let held = held_files(&mut *pool.acquire().await?, page_id).await?;
     let vault = MergeVault {
         files: file.vault_files,
-        dir: title_folder(file.title),
+        dir: import::title_folder(file.title),
         notes: file.vault_notes.map(vault_note_titles),
     };
     // An anchor naming no block of the page carries no identity here: the

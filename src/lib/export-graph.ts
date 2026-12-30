@@ -15,10 +15,8 @@ import { SPACE_FILE_PATH, type SpaceFile, type SpaceTag, pathTitle } from '@/lib
 
 /**
  * Characters that are illegal in a path SEGMENT on common filesystems
- * (Windows being the strictest). Note `/` is deliberately NOT in this class:
- * a namespaced page title (`Project/Backend/API`) uses `/` as the namespace
- * separator, which we map to nested folders. Only the genuinely
- * illegal-per-segment characters are sanitized.
+ * (Windows being the strictest). A page title's folders are split off first
+ * (`pathParts`), so a `/` still in a segment is one of an address.
  */
 const ILLEGAL_SEGMENT_CHARS_RE = /[\\/:*?"<>|]/g
 
@@ -79,8 +77,8 @@ function escapeReservedDeviceName(name: string): string {
  * Sanitize ONE path segment: trim it, strip illegal-per-segment characters,
  * neutralize path-traversal segments (`.` / `..` / any all-dots segment),
  * trim trailing dots/spaces, escape Windows-reserved device names, and fall
- * back to `Untitled` when nothing usable remains. The namespace separator `/`
- * is handled by the caller (split into segments) and never reaches here.
+ * back to `Untitled` when nothing usable remains. A title's folders are
+ * split off by the caller; a `/` left in a segment becomes `_`.
  *
  * Neutralizing a dots-only segment is a SECURITY requirement, not cosmetics: a
  * page titled `../../etc/passwd` would otherwise emit a ZIP entry
@@ -183,12 +181,10 @@ function disambiguate(base: string, id: string, seen: Set<string>): string {
  * Map a name read as one path segment to a filesystem-safe one: a space's
  * display name as a top-level ZIP folder for {@link exportAllSpacesAsZip},
  * a page title as the name of the one file it is saved to. Any `/`
- * it holds is flattened to `_` (not treated as a nesting separator, unlike
- * {@link titleToZipPath}) before the usual per-segment sanitization
- * (`sanitizeSegment`) runs.
+ * it holds becomes `_`, no folder, unlike in {@link titleToZipPath}.
  */
 export function nameToFlatSegment(name: string): string {
-  return sanitizeSegment(name.replaceAll('/', '_'))
+  return sanitizeSegment(name)
 }
 
 /**
@@ -600,19 +596,17 @@ function collectAttachmentIds(md: string): Set<string> {
 }
 
 /**
- * The name an attachment's file takes in `assets/<id>/`: one FLAT segment,
- * each path separator in the stored filename made `_` BEFORE sanitizing.
- * Without that, a filename like `../../evil` (settable via
- * `rename_attachment`, which has no traversal check, and syncable from a peer
- * device) would produce a ZIP entry `assets/<id>/../../evil` that escapes the
- * assets root on naive extraction (Zip-Slip); `sanitizeSegment` strips `\` and
- * neutralizes dots-only segments but does NOT strip `/`. The Markdown mirror
- * names its copies the same way (`asset_name` in
+ * The name an attachment's file takes in `assets/<id>/`: one FLAT segment, each
+ * path separator in the stored filename made `_`. Without that, a filename like
+ * `../../evil` (settable via `rename_attachment`, which has no traversal check,
+ * and syncable from a peer device) would produce a ZIP entry
+ * `assets/<id>/../../evil` that escapes the assets root on naive extraction
+ * (Zip-Slip). The Markdown mirror names its copies the same way (`asset_name` in
  * `src-tauri/src/mirror/assets.rs`); `conformance/asset-names.vectors.json`
  * pins both.
  */
 export function assetName(filename: string): string {
-  return sanitizeSegment(filename.replaceAll('/', '_'))
+  return sanitizeSegment(filename)
 }
 
 /** Return shape of {@link rewriteAttachmentRefs} — see #2965. */
