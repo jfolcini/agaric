@@ -114,6 +114,21 @@ describe('PagesTreeSection', () => {
     expect(screen.getByText('2025')).toBeInTheDocument()
   })
 
+  it('finds the pages under one titled with an address', async () => {
+    mockedListPagesWithMetadata.mockResolvedValue(
+      onePage([makeRow('CHILD', 'https://example.com/docs')]),
+    )
+    render(
+      <PagesTreeSection
+        pageId="PARENT"
+        pageTitle="https://example.com"
+        onNavigateToPage={vi.fn()}
+      />,
+    )
+    await userEvent.setup().click(await screen.findByRole('button', { name: /pages tree/i }))
+    expect(await screen.findByText('docs')).toBeInTheDocument()
+  })
+
   // The panel used to fetch EVERY live page in the space (the
   // explicitly-unpaginated `listAllPagesInSpace`, reserved by the backend for
   // markdown export / graph rendering) on every page open and every title

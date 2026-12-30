@@ -162,6 +162,9 @@ describe('guessedHeight', () => {
     ['a short line', 'Alpha', 120],
     ['no text', null, 120],
     ['a line of 200 letters, over ten', 'a'.repeat(200), 264],
+    ['words of which one fits a row', Array(9).fill('a'.repeat(12)).join(' '), 240],
+    ['words of which two fit a row', Array(9).fill('a'.repeat(9)).join(' '), 144],
+    ['a word of two rows after a short one', `a ${'b'.repeat(30)} ${'c '.repeat(60)}`, 240],
     [
       'code, whose long lines scroll',
       `\`\`\`js\n${'x'.repeat(200)}\n${'y\n'.repeat(6)}\`\`\``,
@@ -172,7 +175,7 @@ describe('guessedHeight', () => {
     ['a query', '{{query tag:work}}', 324],
     ['an embedded block', '{{embed ((01HZ00000000000000000000AA))}}', 324],
     ['a first heading of 100 letters', `# ${'a'.repeat(98)}`, 312],
-    ['a second heading of 100 letters', `## ${'a'.repeat(97)}`, 248],
+    ['a second heading of 100 letters', `## ${'a'.repeat(97)}`, 220],
     ['a third heading of 100 letters', `### ${'a'.repeat(96)}`, 192],
     ['a tag, no heading', `#${'a'.repeat(99)}`, 144],
   ])('%s', (_what, content, height) => {

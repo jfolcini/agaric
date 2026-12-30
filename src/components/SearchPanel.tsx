@@ -327,7 +327,7 @@ export function SearchPanel(): React.ReactElement {
     visibleRows,
     focusedIndex,
     handleListKeyDown,
-    focusFirstResult,
+    focusResult,
     expandedGroups,
     handleToggleGroup,
     handleResultClick,
@@ -600,9 +600,9 @@ export function SearchPanel(): React.ReactElement {
       if (cycling.handleKeyDown(e)) return
       // An arrow among an IME's candidates is the IME's.
       if (e.nativeEvent.isComposing) return
-      if (e.key === 'ArrowDown' && !hasModifier(e) && focusFirstResult()) e.preventDefault()
+      if (e.key === 'ArrowDown' && !hasModifier(e) && focusResult(0)) e.preventDefault()
     },
-    [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory, focusFirstResult],
+    [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory, focusResult],
   )
 
   function handleResultsKeyDown(e: React.KeyboardEvent): boolean {

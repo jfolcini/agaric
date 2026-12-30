@@ -43,11 +43,13 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
     async (attachmentId: string) => {
       if (!blockId) return
       try {
-        unwrap(await commands.deleteAttachment(attachmentId))
+        const refs = unwrap(await commands.deleteAttachment(attachmentId))
         // An inline `attachment:<id>` image mounted later must find the file gone.
         dropAttachmentObjectUrls(attachmentId)
         const { rootParentId } = pageStore.getState()
-        if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
+        if (rootParentId) {
+          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
+        }
         const deleted = attachments.find((a) => a.id === attachmentId)
         setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
         // Invalidate the page-level batch cache.

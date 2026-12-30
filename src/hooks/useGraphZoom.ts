@@ -9,7 +9,7 @@
 
 import type { SimulationNodeDatum } from 'd3-force'
 import { select } from 'd3-selection'
-import { type ZoomBehavior, type ZoomTransform, zoomTransform } from 'd3-zoom'
+import { type ZoomBehavior, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useCallback, useRef } from 'react'
 
@@ -103,8 +103,14 @@ export function useGraphZoom(svgRef: React.RefObject<SVGSVGElement | null>): Use
         svg.clientWidth || DEFAULT_WIDTH,
         svg.clientHeight || DEFAULT_HEIGHT,
       )
-      const fit = { svg, target, easing: true }
+      // A view never moved before opens fitted, with nothing to sit through.
+      const opening = zoomTransform(svg) === zoomIdentity
+      const fit = { svg, target, easing: !opening }
       fitRef.current = fit
+      if (opening) {
+        zoomBehaviorRef.current?.transform(select(svg), target)
+        return
+      }
       zoomBehaviorRef.current?.transform(
         select(svg)
           .transition()
