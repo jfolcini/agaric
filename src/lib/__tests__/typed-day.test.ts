@@ -64,6 +64,12 @@ it('leaves a bare weekday a word for parseDate, which queries ask', () => {
 it.each([
   ['fri', '2026-12-25'],
   [' Tom ', '2026-12-24'],
+  ['tmr', '2026-12-24'],
+  ['tmrw', '2026-12-24'],
+  ['a week', '2026-12-30'],
+  ['in a week', '2026-12-30'],
+  ['next fri', '2027-01-01'],
+  ['dec 31st', '2026-12-31'],
   ['3d', '2026-12-26'],
   ['2W', '2027-01-06'],
   ['1m', '2027-01-23'],
@@ -99,7 +105,7 @@ it('a day of the month skips the months that do not have it', () => {
   expect(readDateField('28th')).toBe('2027-02-28')
 })
 
-it.each(['tom', 'eow', 'eom', '3d', '3 days', '15th'])(
+it.each(['tom', 'tmr', 'a week', 'eow', 'eom', '3d', '3 days', '15th'])(
   'only a date field takes %j: the palette and the queries keep it a word',
   (word) => {
     expect(typedDay(word)).toBeNull()

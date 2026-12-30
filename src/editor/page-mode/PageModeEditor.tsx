@@ -609,6 +609,7 @@ function PageModeDocument({
   const actions = useRef<
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
+      setDueDate: (id: string, date: string | null) => void
       setListStyle: (id: string, style: ListStyle) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
@@ -636,6 +637,7 @@ function PageModeDocument({
     setPriorities: () => {},
     duplicate: () => {},
     openDatePicker: () => {},
+    setDueDate: () => {},
     openDatesPicker: () => {},
     openDateLinkPicker: () => {},
     openPropertyDrawer: () => {},
@@ -738,10 +740,11 @@ function PageModeDocument({
         setPriorities: (ids: string[], level: '1' | '2' | '3') =>
           actions.current.setPriorities(ids, level),
         duplicate: (ids: string[]) => actions.current.duplicate(ids),
-        openDatePicker: (id: string, mode: 'due' | 'schedule') =>
-          actions.current.openDatePicker(id, mode),
+        openDatePicker: (id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) =>
+          actions.current.openDatePicker(id, mode, anchor),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
-        openPropertyDrawer: (id: string) => actions.current.openPropertyDrawer(id),
+        openPropertyDrawer: (id: string, key?: string) =>
+          actions.current.openPropertyDrawer(id, key),
         openHistory: (id: string) => actions.current.openHistory(id),
         propertiesEdited: () => actions.current.propertiesEdited(),
         attachmentsChanged: () => actions.current.attachmentsChanged(),
@@ -812,10 +815,12 @@ function PageModeDocument({
     setDatePickerOpen,
     setDatePickerMode,
     openDatePickerFor,
+    datePickerAnchor,
+    setDueDate,
     handleDatePick,
     datePickerWord,
     datePickerValue,
-    datePickerForSeveral,
+    datePickerCount,
     clearPickerDate,
   } = datePicker
   const slash = usePageSlashCommands({
@@ -851,8 +856,10 @@ function PageModeDocument({
   const cyclePriority = useEffectEvent((id: string, next?: PriorityStep) =>
     handleTogglePriority(id, next),
   )
-  const openDatePicker = useEffectEvent((ids: string | string[], mode: 'due' | 'schedule') =>
-    openDatePickerFor(ids, mode),
+  const setBlockDueDate = useEffectEvent(setDueDate)
+  const openDatePicker = useEffectEvent(
+    (ids: string | string[], mode: 'due' | 'schedule', anchor?: HTMLElement) =>
+      openDatePickerFor(ids, mode, anchor),
   )
   const openDateLinkPicker = useEffectEvent(() => {
     setDatePickerMode('date')
@@ -1193,6 +1200,7 @@ function PageModeDocument({
         })
       },
       openDatePicker,
+      setDueDate: (id, date) => void afterSave(id, () => setBlockDueDate(id, date)),
       openDatesPicker: (ids, mode) =>
         void afterSaveAll(ids, (saved) => {
           openDatePicker(saved, mode)
@@ -1200,9 +1208,10 @@ function PageModeDocument({
         }),
       openDateLinkPicker,
       // After the save, so the block exists: the drawer writes to it.
-      openPropertyDrawer: (id) =>
+      openPropertyDrawer: (id, key) =>
         void afterSave(id, () => {
           setDrawerBlockId(id)
+          setDrawerKey(key)
           return Promise.resolve()
         }),
       openHistory: (id) =>
@@ -1639,8 +1648,9 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            anchor={datePickerAnchor}
+            count={datePickerCount}
             word={datePickerWord}
-            clearable={datePickerForSeveral}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and

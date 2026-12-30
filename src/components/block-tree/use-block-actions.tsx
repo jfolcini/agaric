@@ -56,11 +56,15 @@ export interface BlockActions {
   onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onShowHistory?: ((blockId: string) => void) | undefined
-  onShowProperties?: ((blockId: string) => void) | undefined
+  onShowProperties?: ((blockId: string, key?: string) => void) | undefined
   /** Open the emoji picker, the block open for typing at `at`, else at its end; where the cursor is in one already open. */
   onInsertEmoji?: ((blockId: string, at?: TextPoint) => void) | undefined
-  /** Open the due or scheduled date picker for this block, from its date chip. */
-  onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
+  /** Open the due or scheduled date picker for this block, beside `anchor`, its date chip. */
+  onOpenDatePicker?:
+    | ((blockId: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void)
+    | undefined
+  /** Set the block's due date, or clear it with `null`. */
+  onSetDueDate?: ((blockId: string, date: string | null) => void | Promise<void>) | undefined
   onZoomIn?: ((blockId: string) => void) | undefined
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   /** #264 — convert a block to another block type ("Turn into ▸"); `calloutType` picks a callout's variant. */

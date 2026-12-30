@@ -567,7 +567,7 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
       {
         token: 'due:<2026-0',
         column: 1,
-        message: `InvalidDateFilter: ${t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' })}`,
+        message: t('searchQuery.dateExpectedAfterOperator', { op: '<', rest: '2026-0' }),
       },
     ])
   })

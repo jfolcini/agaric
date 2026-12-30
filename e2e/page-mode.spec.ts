@@ -1138,11 +1138,17 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
 
     await expect(inBlock(ids[0], '.repeat-indicator')).toHaveAttribute(
       'aria-label',
-      'Repeats every 1 week',
+      'Repeats weekly',
     )
     await expect(inBlock(ids[0], '.due-date-chip time')).toHaveAttribute('datetime', '2026-10-20')
     await expect(chips(ids[1])).toHaveAttribute('aria-label', 'Assignee: Ana')
     await expect(inBlock(ids[2], '.block-metadata-row')).toHaveCount(0)
+
+    // The repeat chip opens the block's properties on the rule.
+    await inBlock(ids[0], '.repeat-indicator').click()
+    await expect(page.getByRole('textbox', { name: 'repeat value' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // A chip opens block mode's property editor; the value typed there is the block's.
     await caret(page, 2, 'end')
@@ -1182,7 +1188,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect(chips(ids[1]).nth(1)).toHaveAttribute('aria-label', 'Status: done')
     await expect(inBlock(ids[0], '.repeat-indicator')).toHaveAttribute(
       'aria-label',
-      'Repeats every 1 week',
+      'Repeats weekly',
     )
     expect(await backend(page, pageId)).toEqual(await shown(page))
     expect(await axeViolations(page, '.page-editor')).toEqual([])

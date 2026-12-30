@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { i18n } from '@/lib/i18n'
+import { loadLocale } from '@/lib/i18n/set-locale'
 import { logger } from '@/lib/logger'
 import { useRepeatCancelQuestion } from '@/lib/repeat-cancel'
 import {
   formatRepeatLabel,
+  readRepeatRule,
   reloadIfRepeating,
   setTodoState,
   setTodoStateBatch,
@@ -19,6 +21,32 @@ import {
 // Use the real i18n instance (initialized in test-setup.ts) so the test
 // exercises actual translated strings from the `en` resource bundle.
 const t = i18n.t.bind(i18n)
+
+describe('readRepeatRule', () => {
+  it.each([
+    ['every 2 weeks', '+2w'],
+    ['Every  3 Days', '+3d'],
+    ['every 1 month', 'monthly'],
+    ['every year', 'yearly'],
+    [' Weekly ', 'weekly'],
+    ['.+2W', '.+2w'],
+    ['every 2 weeks (from completion)', '.+2w'],
+    ['daily (catch-up)', '++daily'],
+    ['every other week', 'every other week'],
+    ['every 2 dogs', 'every 2 dogs'],
+    ['', ''],
+  ])('reads %j as %j', (typed, rule) => {
+    expect(readRepeatRule(typed, t)).toBe(rule)
+  })
+
+  it('reads what the chip says in the app’s language', async () => {
+    await loadLocale('de')
+    const de = i18n.getFixedT('de')
+    for (const rule of ['weekly', '.+3d', '++2m', '4y']) {
+      expect(readRepeatRule(formatRepeatLabel(rule, de), de)).toBe(rule)
+    }
+  })
+})
 
 describe('formatRepeatLabel', () => {
   it('returns "daily" for standard daily', () => {
@@ -61,24 +89,17 @@ describe('formatRepeatLabel', () => {
     expect(formatRepeatLabel('++daily', t)).toBe('daily (catch-up)')
   })
 
-  it('returns "every 1 month" for 1m (singular)', () => {
-    expect(formatRepeatLabel('1m', t)).toBe('every 1 month')
-  })
-
-  it('returns "every 1 day" for 1d (singular)', () => {
-    expect(formatRepeatLabel('1d', t)).toBe('every 1 day')
-  })
-
-  it('returns "every 1 week" for 1w (singular)', () => {
-    expect(formatRepeatLabel('1w', t)).toBe('every 1 week')
+  it.each([
+    ['1d', 'daily'],
+    ['+1w', 'weekly'],
+    ['.+1m', 'monthly (from completion)'],
+    ['++1y', 'yearly (catch-up)'],
+  ])('names a count of one as the rule in words is named (%s)', (rule, label) => {
+    expect(formatRepeatLabel(rule, t)).toBe(label)
   })
 
   it('returns "every 2 years" for +2y', () => {
     expect(formatRepeatLabel('+2y', t)).toBe('every 2 years')
-  })
-
-  it('returns "every 1 year" for 1y (singular)', () => {
-    expect(formatRepeatLabel('1y', t)).toBe('every 1 year')
   })
 
   // Verify the function reads from the i18n bundle rather than

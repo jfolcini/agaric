@@ -1693,11 +1693,10 @@ describe('TrashView', () => {
     await screen.findByText('apple pie')
     await user.type(screen.getByTestId('trash-filter-input'), 'xyz')
 
-    const emptyState = await screen.findByRole('region', {
-      name: 'No matching deleted items (1 loaded, more available)',
-    })
-    expect(within(emptyState).getByTestId('trash-clear-filter-btn')).toBeInTheDocument()
-    expect(within(emptyState).getByRole('button', { name: /Load more/i })).toBeInTheDocument()
+    const message = await screen.findByText('No matching deleted items (1 loaded, more available)')
+    const emptyState = within(message.parentElement as HTMLElement)
+    expect(emptyState.getByTestId('trash-clear-filter-btn')).toBeInTheDocument()
+    expect(emptyState.getByRole('button', { name: /Load more/i })).toBeInTheDocument()
   })
 
   it('clear button resets filter', async () => {

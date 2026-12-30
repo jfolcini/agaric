@@ -5,6 +5,7 @@
 import {
   addDays,
   addMonths,
+  addWeeks,
   type Day,
   differenceInCalendarDays,
   eachDayOfInterval,
@@ -46,8 +47,18 @@ export function formatDate(d: Date): string {
 }
 
 /** The day `days` after today, as YYYY-MM-DD. */
-export function dayFromToday(days: number): string {
-  return formatDate(addDays(new Date(), days))
+export function dayFromToday(days: number, today = new Date()): string {
+  return formatDate(addDays(today, days))
+}
+
+/** The first day of the next week, by the week-start setting. */
+export function nextWeekStart(today = new Date()): Date {
+  return addWeeks(startOfWeek(today, getWeekOptions()), 1)
+}
+
+/** That day as YYYY-MM-DD: *Next week* wherever a day is picked. */
+export function nextWeekDay(today = new Date()): string {
+  return formatDate(nextWeekStart(today))
 }
 
 /**
@@ -112,10 +123,14 @@ export function dayInSentence(dateStr: string): string {
   const today = new Date()
   const offset = differenceInCalendarDays(date, today)
   if (Math.abs(offset) <= 1) return relativeDay(offset)
-  const year = date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' as const }
-  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric', ...year })
-    .format(date)
-    .replaceAll(' ', '\u00A0')
+  return formatShortDay(dateStr).replaceAll(' ', '\u00A0')
+}
+
+/** A YYYY-MM-DD day with its weekday: "Thu, Dec 24", its year when not this one. */
+export function formatShortDay(dateStr: string): string {
+  const date = parseISO(dateStr)
+  const year = date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
+  return dateFormatter({ weekday: 'short', month: 'short', day: 'numeric', ...year }).format(date)
 }
 
 /**
