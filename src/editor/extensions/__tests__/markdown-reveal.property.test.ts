@@ -268,13 +268,26 @@ function apply(revealing: Editor, plain: Editor, op: Op): void {
     deleteMarker(revealing, plain, op.key)
     return
   }
-  const before = revealing.state.doc
+  const before = revealing.state
   pressKey(revealing, op.key)
-  // An edit is the editor's own (a bare URL's exit at the block end), which the plain editor makes too.
-  if (!revealing.state.doc.eq(before) && pressKey(plain, op.key)) return
-  // Otherwise the arrow moved only the caret, or its side of a marker: copy that. The move can take
-  // the link off words that are no longer an address, in both editors.
+  // The arrow crossed nothing: a caret set again would make the plain editor forget the address typed.
+  if (revealing.state === before) return
+  // A bare URL's exit at the block end is an edit the plain editor's own key makes too.
+  if (!revealing.state.doc.eq(before.doc) && pressKey(plain, op.key)) return
+  // Otherwise the arrow moved only the caret, or its side of a marker: copy that. Leaving an address
+  // links one just typed, and takes the link off words that are none any more, in both editors.
   copyCaret(revealing, plain)
+}
+
+function expectSameSaves(level: number, segments: Segment[], ops: Op[]): void {
+  const revealing = createEditor(level, segments, true)
+  const plain = createEditor(level, segments, false)
+  for (const op of ops) {
+    apply(revealing, plain, op)
+    expect(serialize(revealing.getJSON() as DocNode)).toBe(serialize(plain.getJSON() as DocNode))
+    expect(undoDepth(revealing.state)).toBe(undoDepth(plain.state))
+  }
+  destroyEditors()
 }
 
 describe('MarkdownReveal never changes what is saved', () => {
@@ -284,20 +297,63 @@ describe('MarkdownReveal never changes what is saved', () => {
         fc.integer({ min: 0, max: 6 }),
         fc.array(arbSegment, { minLength: 1, maxLength: 8 }),
         fc.array(arbOp, { minLength: 1, maxLength: 12 }),
-        (level, segments, ops) => {
-          const revealing = createEditor(level, segments, true)
-          const plain = createEditor(level, segments, false)
-          for (const op of ops) {
-            apply(revealing, plain, op)
-            expect(serialize(revealing.getJSON() as DocNode)).toBe(
-              serialize(plain.getJSON() as DocNode),
-            )
-            expect(undoDepth(revealing.state)).toBe(undoDepth(plain.state))
-          }
-          destroyEditors()
-        },
+        expectSameSaves,
       ),
       { numRuns: NUM_RUNS },
     )
   })
+
+  const address = (href: string): Segment => ({ text: href, marks: [], href })
+  const words = (text: string, href: string | null = null): Segment => ({ text, marks: [], href })
+
+  // Each was red once: seeds -1054363961, -1071734096 and -1071446576.
+  it.each<[string, Segment[], Op[]]>([
+    [
+      'an arrow crosses nothing after an address is typed over two that touch',
+      [
+        address('https://a.io'),
+        address('https://a.io'),
+        address('https://a.io'),
+        words('aaaa', 'https://b.io'),
+        words('aaa '),
+      ],
+      [
+        { kind: 'key', key: 'Backspace' },
+        { kind: 'select', a: 11, b: 1807454602 },
+        { kind: 'type', text: 'x' },
+        { kind: 'key', key: 'ArrowLeft' },
+        { kind: 'key', key: 'Delete' },
+        { kind: 'move', at: 2147483619 },
+        { kind: 'key', key: 'Backspace' },
+      ],
+    ],
+    [
+      'an arrow leaves an address just changed, for a word',
+      [words('a'), words(' a', 'https://a.io'), words('aa'), address('https://a.io')],
+      [
+        { kind: 'move', at: 91808268 },
+        { kind: 'type', text: 'x' },
+        { kind: 'move', at: 498665908 },
+        { kind: 'key', key: 'ArrowLeft' },
+        { kind: 'key', key: 'Backspace' },
+      ],
+    ],
+    [
+      'an arrow leaves an address just changed that touches another',
+      [
+        words('aaaaaaaa'),
+        { text: ' aaa', marks: ['strike'], href: null },
+        address('https://a.io'),
+        address('https://b.io'),
+      ],
+      [
+        { kind: 'type', text: 'x' },
+        { kind: 'move', at: 432877052 },
+        { kind: 'type', text: 'x' },
+        { kind: 'move', at: 1792388296 },
+        { kind: 'key', key: 'ArrowLeft' },
+        { kind: 'move', at: 0 },
+      ],
+    ],
+  ])('saves the same where %s', (_where, segments, ops) => expectSameSaves(0, segments, ops))
 })
