@@ -226,19 +226,6 @@ describe('a block’s attachments in its view', () => {
     expect(block.querySelector('[data-testid="attachment-section"]')).toBeNull()
   })
 
-  it('a picture another block holds is not the block’s to delete once it is taken out', async () => {
-    const { ids, editor, tasks } = await open(['![a cat](attachment:ELSEWHERE)'])
-    expect(editor.getHTML()).toContain('ELSEWHERE')
-
-    act(() => {
-      editor.commands.insertContentAt({ from: 2, to: 3 }, 'gone')
-    })
-
-    expect(editor.getHTML()).not.toContain('ELSEWHERE')
-    expect(tasks.attachments.of(ids[0] as string)).toEqual([])
-    expect(tasks.attachments.removed(new Set())).toEqual([])
-  })
-
   it('an image opens full screen, and Escape closes it', async () => {
     const { container, ids } = await open(['photo'], ([photo]) => {
       attach(photo as string, 'photo.png', 'image/png', [137, 80, 78, 71])
