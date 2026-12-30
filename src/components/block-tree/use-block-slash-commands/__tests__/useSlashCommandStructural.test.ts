@@ -19,7 +19,7 @@ import { openSlashPicker } from '@/editor/extensions/slash-command'
 import { serialize } from '@/editor/markdown-serializer'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow, SplitBlockRequest } from '@/lib/bindings'
-import { listStyleFromRows, setListStyle } from '@/lib/list-style'
+import { listStyleFromRows, onListStyleShown, setListStyle } from '@/lib/list-style'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -444,6 +444,38 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
   // A content-writing command (`/h2`) puts its text in the editor and the store before its
   // `edit_block` goes out. With the editor still on the old text, a leave or a pending commit while
   // the write was in flight wrote that text after the command's and erased it.
+  it('shows the list style while the save before it is on its way, and takes it back when that fails', async () => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx } = makeSyntheticCtx()
+    const seen: unknown[] = []
+    const stopViewing = onListStyleShown((blockId, style) => {
+      seen.push([blockId, style])
+      return (written) => seen.push(written)
+    })
+    let fail: ((err: Error) => void) | undefined
+    const unregister = registerActiveDraftFlush(
+      'BLOCK_1',
+      () =>
+        new Promise((_, reject) => {
+          fail = reject
+        }),
+    )
+    try {
+      const done = result.current.exact['bullet-list']?.(ctx, {
+        id: 'bullet-list',
+        label: 'Bullet',
+      })
+      expect(seen).toEqual([['BLOCK_1', 'bullet']])
+      fail?.(new Error('refused'))
+      await done
+      expect(seen).toEqual([['BLOCK_1', 'bullet'], false])
+      expect(vi.mocked(setListStyle)).not.toHaveBeenCalled()
+    } finally {
+      unregister()
+      stopViewing()
+    }
+  })
+
   it("puts the command's text in the editor and the store before its write goes out (#6935)", async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore, mount } = makeSyntheticCtx()

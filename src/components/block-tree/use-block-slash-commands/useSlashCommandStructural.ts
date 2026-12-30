@@ -34,7 +34,7 @@ import {
   turnIdToBlockType,
 } from '@/lib/block-type-convert'
 import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
-import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
+import { listStyleForBlockType, setListStyle, showListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { SHOW_SHORTCUTS_EVENT } from '@/lib/overlay-events'
@@ -137,10 +137,14 @@ async function handleListStyle(
     return
   }
   await holdUndoWhile(ctx.rootParentId, async () => {
+    // Before the flush answers: an Enter pressed meanwhile continues the list.
+    const settle = showListStyle(ctx.blockId, style)
     try {
       await flushActiveDraft()
       notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
+      settle(true)
     } catch (err) {
+      settle(false)
       logger.error('useSlashCommandStructural', `setListStyle(${style}) failed`, undefined, err)
       notify.error(ctx.t(failKey))
       return
