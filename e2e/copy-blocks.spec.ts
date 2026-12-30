@@ -1409,7 +1409,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     // it has reloaded the page and says so. No caret comes back: the undo took its block.
     await page.keyboard.press('Control+z')
     await expect.poll(async () => (await texts()).length, { timeout: 30_000 }).toBe(3)
-    await expect(page.getByLabel('Notifications alt+T').getByText(/^Undid/)).toBeVisible({
+    await expect(page.getByLabel('Notifications F8').getByText(/^Undid/)).toBeVisible({
       timeout: 30_000,
     })
     await page.keyboard.press('Control+z')
