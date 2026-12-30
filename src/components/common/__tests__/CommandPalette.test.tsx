@@ -817,6 +817,20 @@ describe('CommandPalette — partitioned query', () => {
     expect(screen.queryByTestId('palette-page-header-PAGE_STALE')).toBeNull()
   })
 
+  it('stops loading when the space goes while a search is on its way', async () => {
+    mockedSearchBlocksPartitioned.mockImplementation(() => new Promise(() => {}))
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'plan' } })
+    await waitFor(() => expect(mockedSearchBlocksPartitioned).toHaveBeenCalled())
+    expect(screen.getByTestId('palette-loading-shimmer')).toBeInTheDocument()
+
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: null })
+    })
+    expect(screen.queryByTestId('palette-loading-shimmer')).toBeNull()
+  })
+
   it('does not repopulate stale results after the input is cleared mid-flight (#736)', async () => {
     // The empty-query early-return must bump the generation guard and
     // drop `loading`: clearing the input does NOT fire a new IPC, so
