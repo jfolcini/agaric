@@ -11,6 +11,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
 import { Underline } from '@/editor/extensions/underline'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
@@ -1266,6 +1267,27 @@ describe('useRovingEditor integration (renderHook)', () => {
     expect(histPlugin?.spec.state?.init).toBeTypeOf('function')
 
     result.current.editor?.destroy()
+    unmountHook()
+  })
+
+  it('mount() keeps the list marker of its own block, and drops another one’s', async () => {
+    const { result, unmount: unmountHook } = await setup()
+    const { editor } = result.current
+    if (editor === null) throw new Error('no editor')
+
+    act(() => {
+      result.current.mount('block-1', 'milk')
+      result.current.updateListMarker('ordered', 1)
+      result.current.mount('block-1', 'oat milk')
+    })
+    expect(listMarkerOf(editor.state)).toEqual({ style: 'ordered', ordinal: 1 })
+
+    act(() => {
+      result.current.mount('block-2', 'eggs')
+    })
+    expect(listMarkerOf(editor.state).style).toBe('none')
+
+    editor.destroy()
     unmountHook()
   })
 
