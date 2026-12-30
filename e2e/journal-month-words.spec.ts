@@ -175,7 +175,7 @@ test('Month fills a wide window, scrolls in a low one, and keeps every day in it
     ...[1, 2, 3, 4].map((n) => ({ content: `${long}${n}`, todo: 'TODO', due: DAY })),
   ])
   const grid = await openNextMonth(page)
-  await expect(grid.locator(`[data-date="${DAY}"]`)).toContainText('2 more')
+  await expect(grid.locator(`[data-date="${DAY}"]`)).toContainText(`${long}4`)
 
   const layout = () =>
     grid.evaluate((el) => {
@@ -204,6 +204,7 @@ test('Month fills a wide window, scrolls in a low one, and keeps every day in it
 
   await page.setViewportSize({ width: 1440, height: 420 })
   await expect.poll(async () => (await layout()).scrolls).toBe(true)
+  await expect(grid.locator(`[data-date="${DAY}"]`)).toContainText('2 more')
   expect.soft((await layout()).tooTall).toBe(0)
 
   // Weeks with nothing in them keep their height too.

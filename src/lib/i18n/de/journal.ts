@@ -52,7 +52,6 @@ export const journal: Record<string, string> = {
   'journal.loadCountsFailed': 'Die Anzahlen für den Kalender konnten nicht geladen werden',
   'journal.loadCalendarFailed': 'Kalender konnte nicht geladen werden',
   'journal.rescheduleFailed': 'Aufgabe konnte nicht verschoben werden',
-  'journal.goToDailyView': 'Zur Tagesansicht für {{date}}',
   'journal.agendaCountBadge_one': '{{count}} Eintrag ({{label}}), zum Anzeigen klicken',
   'journal.agendaCountBadge_other': '{{count}} Einträge ({{label}}), zum Anzeigen klicken',
   'journal.countMeetingDate': 'Besprechungsdatum',

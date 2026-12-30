@@ -17,6 +17,7 @@ export interface FileFieldProps {
   choose: string
   accept: string
   file: File | null
+  autoFocus?: boolean
   onChange: (file: File | null) => void
 }
 
@@ -26,6 +27,7 @@ export function FileField({
   choose,
   accept,
   file,
+  autoFocus,
   onChange,
 }: FileFieldProps): React.ReactElement {
   const { t } = useTranslation()
@@ -53,6 +55,8 @@ export function FileField({
         type="button"
         variant="outline"
         className="min-w-0 shrink justify-start"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the caller's, for a field shown on demand
+        autoFocus={autoFocus}
         aria-description={label}
         onClick={() => inputRef.current?.click()}
       >

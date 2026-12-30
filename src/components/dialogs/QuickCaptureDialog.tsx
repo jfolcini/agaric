@@ -165,6 +165,7 @@ export function QuickCaptureDialog({
       const first = blocks.find(({ block_type }) => block_type === 'content')
       offerUndo(t('quickCapture.successToast'), op_refs, undo, {
         kind: 'success',
+        id: 'quick-capture',
         ...(first && {
           cancel: {
             label: t('refPeek.open'),

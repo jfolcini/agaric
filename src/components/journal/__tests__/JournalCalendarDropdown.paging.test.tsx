@@ -141,8 +141,6 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
 
     await pageToNextMonth(user)
 
-    // `highlightedDays` used to be computed by the CALLER off `currentDate`,
-    // which cannot see the paged-to month at all.
     await waitFor(() => {
       expect(pageRangeFetches()).toHaveLength(2)
     })

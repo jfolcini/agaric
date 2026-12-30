@@ -34,6 +34,9 @@ import { cn } from '@/lib/utils'
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
+const SHEET_GROUND =
+  '[data-slot="sheet-content"], [data-slot="sheet-header"], [data-slot="sheet-footer"], [data-slot="scroll-area-viewport"]'
+
 // What closes the sheet.
 const SheetCloseContext = createContext<() => void>(() => {})
 
@@ -174,6 +177,11 @@ const SheetContent = ({
           className,
         )}
         onBlur={keepFocusFromBehind}
+        // Between its parts a press is for nothing, and would take the keyboard from a field:
+        // the second tap of a double one lands there, where the button was that opened the sheet.
+        onMouseDown={(event) => {
+          if ((event.target as Element).matches(SHEET_GROUND)) event.preventDefault()
+        }}
         onInteractOutside={(event) => {
           keepOpenOnToast(event)
           keepOpen(event)

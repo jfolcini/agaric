@@ -27,7 +27,7 @@ The list is empty for now. It fills as soon as a task somewhere else links to th
 
 ## A week with it
 
-**Monday.** You meet Maya to plan the beds. In today's journal, on a new line, type `/meeting` and choose it. Type "Garden planning with Maya" as the title, leave the files empty, and press *Create meeting*. The journal now has a link to a page with that name and the date. Click it to take notes. If you recorded the meeting elsewhere, you can add the recording and its transcript in the same window.
+**Monday.** You meet Maya to plan the beds. In today's journal, on a new line, type `/meeting` and choose it. Type "Garden planning with Maya" as the title and press *Create meeting*. The journal now has a link to a page with that name and the date. Click it to take notes. If you recorded the meeting elsewhere, you can add the recording and its transcript in the same window.
 
 **While you talk**, you write notes, and a task for each promise:
 

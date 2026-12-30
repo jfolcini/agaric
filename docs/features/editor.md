@@ -414,12 +414,14 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The bar under the clock shows how loud the microphone hears you.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
-- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
+- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), and a template of the space; *Add a recording* adds its audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in; the toast's Undo takes the whole meeting back.
+  When the space has a page of that name already, the title says so and offers to open it.
   It is not offered in page mode.
-  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line; the toast's Undo leaves the page too.
+  *New meeting* in the command palette opens the same dialog, dated today, links the meeting from that day's journal, and opens the meeting's page with the caret in its first empty line, or in its first line; the toast's Undo leaves the page too.
   The dialog opens on the template the last meeting in the space was made from on this device.
   A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
+  Without one, the recording block comes first on the page; a meeting made from a template gets it only when there is a recording or a summary.
 - **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments.
   It shows as one card: a player (seek, speed, download), the summary open and the transcript folded, each folding and downloading from its header.
   A block with several audio files pairs them by name (`rec.ogg` with `rec.transcript.md`); an audio the webview cannot play shows as its file chip, so it can still be downloaded.
