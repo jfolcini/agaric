@@ -4,7 +4,7 @@
 
 import { Hash } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { useTranslation } from 'react-i18next'
 
 import { PALETTE_DEBOUNCE_MS, TAGS_QUERY_LIMIT } from '@/components/palette/constants'
@@ -13,7 +13,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { isCancellation } from '@/lib/app-error'
-import type { SearchBlockRow } from '@/lib/bindings'
+import type { SearchBlockRow, TagCacheRow } from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -57,10 +57,13 @@ export function TagRow({
  * find-in-files surface for tag filtering.
  */
 export function TagsModeBody({
+  allTags,
   onEscalate,
   onAnswer,
   t,
 }: {
+  /** The space's tags; the most used of them are listed until something is typed. */
+  allTags: readonly TagCacheRow[]
   onEscalate: (q: string) => void
   /** Told the text its rows are for, with each answer, and `null` as they leave. */
   onAnswer: (query: string | null) => void
@@ -96,6 +99,10 @@ export function TagsModeBody({
     // null (zero-space / list_spaces-failure state), so guard on the id too.
     if (!spaceIsReady || currentSpaceId == null) return
     const gen = tagsGen.next()
+    if (debouncedQuery === '') {
+      onAnswer('')
+      return
+    }
     // oxlint-disable-next-line react/set-state-in-effect -- starts the debounced `search_blocks` tag query; `loading` tracks that in-flight IPC and is cleared by its own resolve/reject handlers; see #4407
     setLoading(true)
     // Trace the palette tag-lookup interaction. The invoke is
@@ -130,13 +137,25 @@ export function TagsModeBody({
 
   useEffect(() => () => onAnswer(null), [onAnswer])
 
+  const mostUsed = useMemo(
+    () =>
+      allTags
+        .toSorted((a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name))
+        .slice(0, TAGS_QUERY_LIMIT)
+        .map((tag) => ({ id: tag.tag_id, content: tag.name })),
+    [allTags],
+  )
   // Until the typed text is answered, the older rows it is in stay up.
-  const answered = answer.query === filter
-  const tags = answered
-    ? answer.rows
-    : answer.rows.filter((tag) => matchesSearchFolded(tag.content ?? '', filter))
+  const answered = filter === '' || answer.query === filter
+  const older = answer.query === '' ? mostUsed : answer.rows
+  const tags =
+    filter === ''
+      ? mostUsed
+      : answered
+        ? answer.rows
+        : older.filter((tag) => matchesSearchFolded(tag.content ?? '', filter))
 
-  if (answered && !loading && tags.length === 0) {
+  if ((filter === '' || (answered && !loading)) && tags.length === 0) {
     return (
       <CommandEmpty data-testid="palette-tags-empty">
         {filter.length === 0 ? t('palette.tagsWelcomeEmpty') : t('palette.tagsNoResults')}

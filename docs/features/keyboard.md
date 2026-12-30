@@ -161,7 +161,7 @@ The global shortcuts follow Obsidian's.
 | `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
 | `Page Up` / `Page Down` (in the command palette) | Move ten rows up or down |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
-| `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
+| `Backspace` (in the palette's commands, tags or shortcuts, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
 | `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |

@@ -20,3 +20,17 @@ export function wordsBegin(typed: string, text: string): boolean {
   const words = wordsOf(text)
   return parts.length > 0 && parts.every((part) => words.some((word) => word.startsWith(part)))
 }
+
+/** `text` as `nodejs` names `Node.js` and `whats next` names `What's next`: no marks, no accents. */
+export function withoutMarks(text: string): string {
+  return foldForSearch(text).replaceAll(/[^\p{L}\p{N}\s]/gu, '')
+}
+
+/** The marks of a shorter text can be all it says: "c" is not "c++". */
+const MIN_LETTERS = 3
+
+/** Whether `text` holds `typed` once neither has any marks. */
+export function holdsWithoutMarks(text: string, typed: string): boolean {
+  const bare = withoutMarks(typed)
+  return letterCount(bare) >= MIN_LETTERS && withoutMarks(text).includes(bare)
+}

@@ -149,6 +149,34 @@ describe('mergeAndRankGroups', () => {
     expect(out.map((g) => g.pageId)).toEqual(['LEAF', 'HOLDS'])
   })
 
+  it('puts a recent page before the others it matches as well as, and no higher', () => {
+    const rows = ['Road', 'Roads', 'Roadmap for the year', 'The road'].map((title) =>
+      pageRow(title, title),
+    )
+    const order = (recent: string[]) =>
+      mergeAndRankGroups(rows, [], 'road', {}, [], new Set(recent)).map((g) => g.pageId)
+    expect(order([])).toEqual(['Road', 'Roads', 'Roadmap for the year', 'The road'])
+    expect(order(['Roadmap for the year', 'The road'])).toEqual([
+      'Road',
+      'Roadmap for the year',
+      'Roads',
+      'The road',
+    ])
+  })
+
+  it('ranks a title as if neither it nor the text had marks, unless the marks are all there is', () => {
+    const first = (titles: string[], query: string) =>
+      mergeAndRankGroups(
+        titles.map((title) => pageRow(title, title)),
+        [],
+        query,
+        {},
+      )[0]?.pageId
+    expect(first(['whats nexus', "What's next?"], 'whats next')).toBe("What's next?")
+    expect(first(['Nodejs notes', 'Node.js'], 'nodejs')).toBe('Node.js')
+    expect(first(['C', 'C++'], 'c++')).toBe('C++')
+  })
+
   it('promotes a page row to title-match when a block row preceded it', () => {
     // Block hits for P1 arrive first (content-only group), then the
     // page-title row promotes the same group to hasPageNameMatch.

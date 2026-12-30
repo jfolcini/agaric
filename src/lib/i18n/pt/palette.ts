@@ -12,7 +12,6 @@ export const palette: Record<string, string> = {
   'palette.inputLabel': 'Pesquisar páginas e blocos',
   'palette.resultsLabel': 'Resultados da paleta',
   'palette.recentTitle': 'Recentes',
-  'palette.titleMatchTag': 'no título',
   'palette.linkModeBadge': 'Vinculando a uma página — Enter insere',
   'palette.noPageMatch': 'Nenhuma página chamada “{{query}}”. Digite mais para refinar.',
   'palette.linkNotInserted':
@@ -53,6 +52,8 @@ export const palette: Record<string, string> = {
   'palette.cmdGoSettings': 'Abrir as configurações',
   'palette.cmdSearchEverywhere': 'Pesquisar em todas as páginas…',
   'palette.cmdSettingsSection': 'Configurações › {{name}}',
+  'palette.cmdRenamePage': 'Renomear página',
+  'palette.cmdMovePage': 'Mover para o espaço “{{name}}”',
   'palette.cmdSwitchSpace': 'Mudar para o espaço “{{name}}”',
   'palette.cmdImport': 'Importar…',
   'palette.keywords.theme': 'escuro claro modo cor cores',

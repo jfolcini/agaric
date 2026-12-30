@@ -142,6 +142,7 @@ const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
               score: 1,
             },
           ]}
+          query=""
           linkMode={false}
           onNavigatePage={noop}
           onNavigateBlock={noop}
