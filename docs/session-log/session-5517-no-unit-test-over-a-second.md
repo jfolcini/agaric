@@ -9,7 +9,7 @@ Seconds per test, before and after, from two runs of the whole suite on one quie
 | `useViewportObserver`: a list that mounts while a print waits | 10.0 | 0.001 | a wait for frames that the test itself runs |
 | `undo-message`: stays while a later write is undone | 5.2 | 0.05 | a message the clean-up had dismissed before Sonner drew it |
 | `BlockTree.scale-envelope`: the four measurements | 3.1 | 0.44 | 10,000 rows for a count that reads the same per row at any size |
-| `page-mode.property` | 2.3 | 0.78, 0.65, 0.43 | divided: the examples, and the random runs in two |
+| `page-mode.property` | 2.3 | 0.47, and 0.35 to 0.16 | divided: the examples, and the random runs in five; in two, one draw of cases took 1.06 |
 | `query-text.property` | 1.8 | 0.73, 0.57, 0.54 | divided in three |
 | `markdown-reveal.property` | 1.8 | 0.60, 0.40, 0.39, 0.31 | divided in four |
 | `CanvasView.create`: an erase answered late | 1.5 | 0.48 | the save's pause and the answer, on the real clock |
@@ -20,7 +20,7 @@ Seconds per test, before and after, from two runs of the whole suite on one quie
 | `PageBlockMenu`: Properties, then History | 1.05 | 0.64, 0.64 | divided; both load on demand, so only a run of it alone showed it |
 | `spore-print`: a colour for each weekday | 0.8 | 0.19 | grains; one busier run had it at 1.04 |
 
-A divided random test runs as many cases as before, over its parts. No test takes over 0.85 seconds in the whole run. Alone, where a test also loads what an earlier one would have, the slowest takes 0.92; the 223 that took over 0.3 in the whole run were each run by themselves.
+A divided random test runs as many cases as before, over its parts. No test takes over 0.96 seconds in the whole run. Alone, where a test also loads what an earlier one would have, the slowest takes 0.92; the 223 that took over 0.3 in the whole run were each run by themselves.
 
 **Seven that failed by chance**, found by each test alone, by shuffled runs and by one fast-check seed. Three more, red in CI on other pull requests, are in session 5516. The app was not at fault:
 
@@ -32,7 +32,7 @@ A divided random test runs as many cases as before, over its parts. No test take
 
 **One fault of the app**, next to that seed: a letter changed in a bare URL that touches another link, or code, took a link off once the caret left it. `linkTyped` took the whole run without spaces for the address, so it met the other link and gave up, with the edited one already off. The run now ends at its neighbours. At the end of the address, the position is that of the link after it, which lost its own link instead; the edited one is now looked for from the letter before the caret. An address that reads as before is left alone: a space after it, or the end of the link behind it, is no edit of it. The property cannot show either, as both its editors do the same; `external-link.test.ts` does. A link whose edited text is no address any more still goes, as it is meant to.
 
-**Red once each**, with a fault planted in the app (`scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test file> -t <test>`): a row the Settings list does not have, a field without a name, two weekdays of one colour, a print whose start goes unheard, an erase not waited for, a card reopened, the cards read in one call, a flatten that is quadratic, a merge that moves the caret, a later write that dismisses the message (`isUndone` taken out of `undo-message.ts`), the focus guard `undoIsNext` of `App.tsx`, the palette's `!s.inSheet`, a history loaded with its menu, the marker crossing and the two copies of the caret in the reveal property, a named date in `query-text`, the layout and a block leaving its list in `page-lists`, a sibling's slot in all three parts of `page-mode`, each part of `clearOfOthers`, the letter before the caret and an address that reads as before. The review found two tests of these that could not go red as they stood, the message's (on `main` too) and, alone, the one of `undoIsNext`: both looked before the frame in which the fault shows.
+**Red once each**, with a fault planted in the app (`scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test file> -t <test>`): a row the Settings list does not have, a field without a name, two weekdays of one colour, a print whose start goes unheard, an erase not waited for, a card reopened, the cards read in one call, a flatten that is quadratic, a merge that moves the caret, a later write that dismisses the message (`isUndone` taken out of `undo-message.ts`), the focus guard `undoIsNext` of `App.tsx`, the palette's `!s.inSheet`, a history loaded with its menu, the marker crossing and the two copies of the caret in the reveal property, a named date in `query-text`, the layout and a block leaving its list in `page-lists`, a save that moves no block in all six parts of `page-mode`, each part of `clearOfOthers`, the letter before the caret and an address that reads as before. The review found two tests of these that could not go red as they stood, the message's (on `main` too) and, alone, the one of `undoIsNext`: both looked before the frame in which the fault shows.
 
 Traps:
 
