@@ -67,6 +67,8 @@ export function WriteBelow({
     const onClick = (e: MouseEvent): void => {
       const from = press
       press = null
+      // The second click of a double one was meant for what the first one opened this page from.
+      if (e.detail > 1) return
       if (from === null || rowRef.current === null || !onEmptyBelow(e, rowRef.current)) return
       if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > SWEEP) return
       if (!onEmptyLastLine()) write()

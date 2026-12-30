@@ -136,12 +136,13 @@ import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils
 import { dropDraft } from '@/lib/unsaved-edits'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
-import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
+import { deleteBlockIfLeakedEmpty, isLeakedEmptyCandidate } from '@/stores/empty-block-cleanup'
 import {
   isFirstLoad,
   clearTaskStates,
   saveUnsavedEdits,
   storeOwnsBlock,
+  trackPageFlush,
   usePageBlockStore,
   usePageBlockStoreApi,
 } from '@/stores/page-blocks'
@@ -1088,20 +1089,48 @@ export function BlockTree({
     rovingEditorRef.current = rovingEditor
   })
 
+  // What was opened from the block gives it the caret back, or a link picked in the palette. A
+  // page opened from there unmounts this tree first: the store it left is still the block's.
+  const dropIfBlank = useCallback(
+    async (blockId: string, spaceId: string | null) => {
+      await heldBlockLetGo(blockId)
+      await deleteBlockIfLeakedEmpty({
+        blockId,
+        zoomedBlockId,
+        spaceId,
+        remove,
+        readBlocks: () => pageStore.getState().blocks,
+        isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
+        // A click away and straight back during the metadata probe must not
+        // delete the block out from under a caret that is already back in it.
+        isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
+      })
+    },
+    [remove, pageStore, zoomedBlockId],
+  )
+
   // A view change taken while a block is edited (Back, Focus search) unmounts
   // the tree with no blur, so the leave runs here, while the editor is alive:
   // a layout cleanup runs before the editor's own teardown. An
   // embedded row is another page's and keeps its own unmount save. A block
   // already left (a modal took focus, then wrote the block through the store)
   // is not edited, and its stale editor must not write over that.
+  // The space of these blocks: a switch to another one unmounts the tree after it.
+  const [ownSpaceId] = useState(() => useSpaceStore.getState().currentSpaceId)
   const leaveOnUnmount = useEffectEvent(() => {
     const re = rovingEditorRef.current
     const id = re?.activeBlockId ?? null
     if (re && storeOwnsBlock(pageStore, id) && useBlockStore.getState().focusedBlockId === id) {
       persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
     }
+    if (rootParentId === null) return
     // After the leave: the block it saves is not sent a second time.
-    if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
+    saveUnsavedEdits(rootParentId, pageStore)
+    // The focus leaves the block after the tree is gone, so the cleanup on a focus change never
+    // hears of it. Another view of the page that mounts meanwhile reads it again once this is done.
+    if (id === null || preserveEmptyBlockIds.current.has(id)) return
+    if (isLeakedEmptyCandidate({ blocks: pageStore.getState().blocks, blockId: id, zoomedBlockId }))
+      trackPageFlush(rootParentId, dropIfBlank(id, ownSpaceId))
   })
   useLayoutEffect(() => () => leaveOnUnmount(), [])
 
@@ -1547,23 +1576,8 @@ export function BlockTree({
     // `useBlockPageHistory` register the ids; this is the single consumption point.
     if (preserveEmptyBlockIds.current.delete(prevId)) return
 
-    const spaceId = useSpaceStore.getState().currentSpaceId
-    // What was opened from the block gives it the caret back, or a link picked in the palette. A
-    // page opened from there unmounts this tree first: the store it left is still the block's.
-    void heldBlockLetGo(prevId).then(() =>
-      deleteBlockIfLeakedEmpty({
-        blockId: prevId,
-        zoomedBlockId,
-        spaceId,
-        remove,
-        readBlocks: () => pageStore.getState().blocks,
-        isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
-        // A click away and straight back during the metadata probe must not
-        // delete the block out from under a caret that is already back in it.
-        isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
-      }),
-    )
-  }, [focusedBlockId, remove, pageStore, zoomedBlockId, load])
+    void dropIfBlank(prevId, useSpaceStore.getState().currentSpaceId)
+  }, [focusedBlockId, dropIfBlank, pageStore, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─
   useBlockTreeKeyboardShortcuts({
