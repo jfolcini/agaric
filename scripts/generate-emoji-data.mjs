@@ -22,13 +22,15 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
-/** @typedef {{ group?: unknown, hexcode: string, emoji: string, tags?: string[], skins?: { tone?: number, emoji: string }[] }} EmojiRecord */
-/** @typedef {{ c: string, n: string, k?: string[], s?: true }} TrimmedEmoji */
+/** @typedef {{ group?: unknown, hexcode: string, emoji: string, version: number, tags?: string[], skins?: { tone?: number, emoji: string }[] }} EmojiRecord */
+/** @typedef {{ c: string, n: string, a?: string[], k?: string[], s?: true }} TrimmedEmoji */
 
 /** @type {EmojiRecord[]} */
 const data = require('emojibase-data/en/data.json')
 /** @type {Record<string, string | string[]>} */
 const shortcodes = require('emojibase-data/en/shortcodes/emojibase.json')
+/** @type {Record<string, string | string[]>} */
+const githubNames = require('emojibase-data/en/shortcodes/github.json')
 
 const here = import.meta.dirname
 const OUT = resolve(here, '../src/editor/emoji-data.generated.ts')
@@ -48,8 +50,8 @@ const GROUP_NAMES = {
 }
 const GROUP_ORDER = [0, 1, 3, 4, 5, 6, 7, 8, 9]
 
-/** Max search keywords kept per emoji — caps the generated blob size. */
-const MAX_KEYWORDS = 6
+/** The newest Emoji version system fonts draw: a later one shows as an empty box. */
+const NEWEST_DRAWN = 17
 
 const stripVS = (s) => s.replace(/️/g, '')
 
@@ -78,6 +80,21 @@ function shortcodesFor(hexcode) {
   return (Array.isArray(raw) ? raw : [raw]).map(clean).filter(Boolean)
 }
 
+/** Every name GitHub gives an emoji belongs to that emoji alone. */
+const githubOwner = new Map(
+  Object.entries(githubNames).flatMap(([hexcode, names]) =>
+    [names].flat().map((name) => [name, hexcode]),
+  ),
+)
+
+/** The names of an emoji beside its canonical one, GitHub's first, as they are typed (`+1`). */
+function otherNames(hexcode, canonical) {
+  const names = [githubNames[hexcode] ?? [], shortcodes[hexcode] ?? []].flat()
+  return [...new Set(names)].filter(
+    (name) => name !== canonical && (githubOwner.get(name) ?? hexcode) === hexcode,
+  )
+}
+
 /** @type {Set<string>} */
 const usedNames = new Set()
 
@@ -103,7 +120,7 @@ const buckets = new Map(GROUP_ORDER.map((g) => [g, []]))
 
 for (const e of data) {
   const group = e.group
-  if (typeof group !== 'number' || !GROUP_NAMES[group]) continue
+  if (typeof group !== 'number' || !GROUP_NAMES[group] || e.version > NEWEST_DRAWN) continue
   const codes = shortcodesFor(e.hexcode)
   // Prefer a wordy shortcode for the canonical name: "+1" cleans to "1", but
   // 👍 should be `thumbsup`, not `1`. Letter-bearing codes win (stable order);
@@ -115,15 +132,16 @@ for (const e of data) {
   const name = uniqueName(ordered, e.hexcode)
   /** @type {string[]} */
   const keywords = []
-  const seen = new Set([name])
-  for (const kw of [...codes.filter((c) => c !== name), ...(e.tags ?? []).map(clean)]) {
+  const names = otherNames(e.hexcode, name)
+  const seen = new Set([name, ...names])
+  for (const kw of (e.tags ?? []).map(clean)) {
     if (!kw || seen.has(kw)) continue
     seen.add(kw)
     keywords.push(kw)
-    if (keywords.length >= MAX_KEYWORDS) break
   }
   /** @type {TrimmedEmoji} */
   const entry = { c: e.emoji, n: name }
+  if (names.length > 0) entry.a = names
   if (keywords.length > 0) entry.k = keywords
   if (isTonable(e)) entry.s = true
   buckets.get(group)?.push(entry)
@@ -143,12 +161,13 @@ const banner = `/**
  * \`npm run gen:emoji\`. ${total} emoji across ${groups.length} CLDR groups.
  *
  * Compact keys keep the blob small: c = native char, n = canonical shortcode,
- * k = extra search keywords, s = accepts a Fitzpatrick skin-tone modifier.
+ * a = its other names, k = extra search keywords, s = accepts a Fitzpatrick skin-tone modifier.
  */
 
 export interface GeneratedEmoji {
   readonly c: string
   readonly n: string
+  readonly a?: readonly string[]
   readonly k?: readonly string[]
   readonly s?: boolean
 }

@@ -10,7 +10,7 @@
  * the original effect ordering: load() must fire before preload.
  */
 
-import { Hash, Tag } from 'lucide-react'
+import { Parentheses, Tag } from 'lucide-react'
 import { matchSorter } from 'match-sorter'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
@@ -55,6 +55,9 @@ function logSlowQuery(fn: string, query: string, t0: number, count: number): voi
     logger.warn('useBlockResolve', `${fn} slow`, { query, durationMs, count })
   }
 }
+
+/** The most tags the `#` and `@` lists draw. */
+const TAG_ROWS_SHOWN = 50
 
 export interface UseBlockResolveReturn {
   resolveBlockTitle: (id: string) => string
@@ -779,11 +782,14 @@ export function useBlockResolve(): UseBlockResolveReturn {
           tags = tagsListRef.current
         }
       }
-      const sorted = q ? matchSorter(tags, q, { keys: ['name'] }) : tags
+      // Nothing typed yet: the tags used most, then by name as the list comes.
+      const sorted = q
+        ? matchSorter(tags, q, { keys: ['name'] })
+        : tags.toSorted((a, b) => b.usage_count - a.usage_count)
       const named: typeof sorted = []
       const held: typeof sorted = []
       for (const tag of sorted) (startsAWord(tag.name, q) ? named : held).push(tag)
-      const result: PickerItem[] = [...named, ...held].map((tag) => ({
+      const result: PickerItem[] = [...named, ...held].slice(0, TAG_ROWS_SHOWN).map((tag) => ({
         id: tag.tag_id,
         label: tag.name,
         icon: Tag,
@@ -914,7 +920,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
         return {
           id: b.id,
           label,
-          icon: Hash,
+          icon: Parentheses,
           breadcrumb: parentTitle && displayPageTitle(parentTitle),
         }
       })
