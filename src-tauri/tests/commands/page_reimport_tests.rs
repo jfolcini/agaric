@@ -400,10 +400,10 @@ async fn a_title_an_earlier_file_of_the_run_wrote_is_imported_as_title_2() {
 }
 
 /// The import dialog's read lists the pages an import of the files merges
-/// into: each file's title's page that holds blocks, matched as the import
+/// into: each file's title's page that holds content, matched as the import
 /// matches it (case-folded, never by alias), once each, in file order.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_import_merges_lists_the_pages_with_blocks_the_files_name() {
+async fn list_import_merges_lists_the_pages_with_content_the_files_name() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let plan = dup_page(&pool, &mat, "Plan").await;
@@ -411,17 +411,26 @@ async fn list_import_merges_lists_the_pages_with_blocks_the_files_name() {
     let sub = dup_page(&pool, &mat, "dir/Sub").await;
     dup_child(&pool, &mat, &sub, "body").await;
     dup_page(&pool, &mat, "Empty").await;
+    let opened = dup_page(&pool, &mat, "Opened").await;
+    dup_child(&pool, &mat, &opened, " ").await;
+    // An empty line, and an alias the merge would drop.
+    let named = dup_page(&pool, &mat, "Named").await;
+    dup_child(&pool, &mat, &named, "").await;
     let roadmap = dup_page(&pool, &mat, "Roadmap").await;
     dup_child(&pool, &mat, &roadmap, "body").await;
-    set_page_aliases_inner(&pool, DEV, &mat, roadmap.as_str(), vec!["Later".into()])
-        .await
-        .unwrap();
+    for (page, alias) in [(&named, "Nickname"), (&roadmap, "Later")] {
+        set_page_aliases_inner(&pool, DEV, &mat, page.as_str(), vec![alias.into()])
+            .await
+            .unwrap();
+    }
     settle(&mat).await;
     let files = [
         "dir/Sub.md",
         "Plan.md",
         "plan.md",
         "Empty.md",
+        "Opened.md",
+        "Named.md",
         "Later.md",
         "New.md",
     ];
@@ -434,7 +443,32 @@ async fn list_import_merges_lists_the_pages_with_blocks_the_files_name() {
         .iter()
         .map(|m| (m.page_id.as_str(), m.title.as_str()))
         .collect();
-    assert_eq!(listed, [(sub.as_str(), "dir/Sub"), (plan.as_str(), "Plan")]);
+    assert_eq!(
+        listed,
+        [
+            (sub.as_str(), "dir/Sub"),
+            (plan.as_str(), "Plan"),
+            (named.as_str(), "Named")
+        ]
+    );
+    mat.shutdown();
+}
+
+/// The empty line a day starts with goes with the import that fills the day.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn importing_into_a_page_with_an_empty_line_leaves_the_files_lines_alone() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let day = dup_page(&pool, &mat, "2026-06-17").await;
+    dup_child(&pool, &mat, &day, "").await;
+    settle(&mat).await;
+
+    let result = import(&pool, &mat, dir.path(), "2026-06-17.md", "one\n\ntwo\n")
+        .await
+        .unwrap();
+
+    assert_eq!(result.page_id, day.as_str());
+    assert_eq!(contents(&pool, day.as_str()).await, ["one", "two"]);
     mat.shutdown();
 }
 

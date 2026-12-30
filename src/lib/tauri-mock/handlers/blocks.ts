@@ -345,10 +345,12 @@ function compareSortKeys(x: SortKey, y: SortKey): number {
 }
 
 /**
- * The Trash lists a block with nothing in it only when asked to. Mirrors the
- * condition `pagination::list_trash` and `count_trash_inner` share.
+ * Whether a block holds anything: the Trash lists one that does not only when
+ * asked to, and an import asks about no page of only such blocks. Mirrors the
+ * condition `pagination::list_trash`, `count_trash_inner` and
+ * `list_import_merges_inner` share.
  */
-function hasSomethingToRestore(b: Record<string, unknown>): boolean {
+export function holdsSomething(b: Record<string, unknown>): boolean {
   const id = b['id'] as string
   return (
     ((b['content'] as string | null) ?? '').trim() !== '' ||
@@ -1577,9 +1579,7 @@ export const blocksHandlers = {
     const limit = listBlocksLimit(a['limit'])
     const roots = [...blocks.values()].filter(
       (b) =>
-        isTrashRoot(b) &&
-        ownerSpaceOf(b) === spaceId &&
-        (a['includeEmpty'] || hasSomethingToRestore(b)),
+        isTrashRoot(b) && ownerSpaceOf(b) === spaceId && (a['includeEmpty'] || holdsSomething(b)),
     )
     return paginateKeyset(
       roots,
@@ -2445,7 +2445,7 @@ export const blocksHandlers = {
     const spaceId = readActiveSpaceScope('count_trash', a)
     let count = 0
     for (const b of blocks.values()) {
-      if (isTrashRoot(b) && ownerSpaceOf(b) === spaceId && hasSomethingToRestore(b)) count++
+      if (isTrashRoot(b) && ownerSpaceOf(b) === spaceId && holdsSomething(b)) count++
     }
     return count
   },

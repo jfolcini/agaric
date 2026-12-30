@@ -21,7 +21,14 @@ import { useSyncExternalStore } from 'react'
 import type { VaultQuestion } from '@/components/settings/ImportVaultDialog'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
-import { type AdoptionPreview, type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
+import {
+  type AdoptionPreview,
+  type ImportAnchor,
+  type ImportMerge,
+  type ImportProgressUpdate,
+  type ImportResult,
+  commands,
+} from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
 import { foldPropertyKey } from '@/lib/inline-property-parse'
@@ -31,7 +38,7 @@ import { notify } from '@/lib/notify'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
-import { type ImportUnit } from '@/lib/vault-import'
+import type { ImportUnit, TypedKey } from '@/lib/vault-import'
 import { useNavigationStore } from '@/stores/navigation'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useResolveStore } from '@/stores/resolve'
@@ -58,14 +65,8 @@ export interface FailedFile {
  * distinct, actionable messaging for files that did not import at all.
  */
 export interface ImportRunResult {
-  /** Page title (single file) or null for the multi-file placeholder. */
+  /** Page title of a run of one file, else null. */
   pageTitle: string | null
-  /**
-   * Whether the import unit is a NOTE (Evernote `.enex`, one page per
-   * note) rather than a FILE (`.md`/folder). Drives the "N notes" vs "N files"
-   * wording in the multi-unit result-panel title.
-   */
-  notes: boolean
   /** Units that completed successfully before the run ended. */
   importedCount: number
   /** Whether the user stopped the run between units. */
@@ -74,6 +75,8 @@ export interface ImportRunResult {
   stopped: UiCopy | null
   blocksCreated: number
   propertiesSet: number
+  /** Whether the run read its files and brought nothing in. */
+  nothing: boolean
   /** Existing pages files merged into (#6277 decision 7). */
   pagesUpdated: number
   /** Existing pages a file was merged into without a change. */
@@ -82,13 +85,12 @@ export interface ImportRunResult {
   warnings: string[]
   /** Files that threw and produced no page, with their failure reason. */
   failures: FailedFile[]
-  /**
-   * The last successfully-imported page's title, so the result
-   * panel / success toast can offer a "View" action that navigates to it.
-   * `null` when nothing imported.
-   */
-  navTitle: string | null
+  /** Where *View* leads, or null when there is nothing to view. */
+  view: ImportView | null
 }
+
+/** Where *View* leads: the page of a run's one file, or Pages after several. */
+export type ImportView = { title: string } | 'pages'
 
 /** The units one run imports into one space. */
 export interface RunGroup {
@@ -110,8 +112,6 @@ export interface RunGroup {
 
 /** Options for a single {@link runImport}. */
 export type RunOptions = {
-  /** #2513 — NOTE-based (`.enex`/`.jex`) vs FILE-based (`.md`) wording. */
-  notes: boolean
   /**
    * Per-unit ERROR log label, kept per-format to preserve the exact
    * (slightly divergent) messages the three handlers used: `'file import
@@ -143,6 +143,8 @@ export interface RunOutcome {
   pagesUpdated: number
   /** Whether the run's only effect was pages re-imported without a change. */
   upToDate: boolean
+  /** Whether the run read its files and brought nothing in. */
+  nothing: boolean
   succeededFiles: number
   /** The combined seeded + per-unit failures (what the result panel showed). */
   failedFiles: FailedFile[]
@@ -150,7 +152,7 @@ export interface RunOutcome {
   cancelled: boolean
   /** Why the run did not start, where that was not the user's doing. */
   stopped: UiCopy | null
-  navTitle: string | null
+  view: ImportView | null
 }
 
 /**
@@ -188,14 +190,19 @@ export interface BibliographyImportOutcome {
   warnings: string[]
 }
 
-/** Which importer runs; each shows its own progress. */
-export type ImportSource = 'import' | 'adopt' | 'bibliography'
+/** The buttons that import files as they are: picked ones, a folder, a vault. */
+export type FileImportSource = 'files' | 'folder' | 'obsidian'
+
+/** Which importer runs: the button that says so. */
+export type ImportSource = FileImportSource | 'evernote' | 'joplin' | 'adopt' | 'bibliography'
 
 export interface ImportRun {
   /** The importer running, or null while none does. */
   source: ImportSource | null
   /** The space the current or last run imports into. */
   spaceId: string | null
+  /** The user pressed Cancel, and the unit being read has still to end. */
+  cancelling: boolean
   importResult: ImportRunResult | null
   bibResult: BibliographyImportOutcome | null
   /** Null outside the loop over units. */
@@ -216,6 +223,7 @@ export interface ImportRun {
 }
 
 const NO_PROGRESS = {
+  cancelling: false,
   currentFileIndex: null,
   currentFileName: '',
   totalFiles: 0,
@@ -238,7 +246,6 @@ const IDLE: ImportRun = {
 }
 
 let current = IDLE
-let cancelRequested = false
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -276,7 +283,6 @@ export async function importAlone<T>(
     notify.error(t('data.importAlreadyRunning'))
     return null
   }
-  cancelRequested = false
   // An import is no step of undo, and too long for one to wait for.
   useUndoStore.getState().passOver()
   updateImportRun({ source, spaceId, importResult: null, bibResult: null })
@@ -289,7 +295,7 @@ export async function importAlone<T>(
 
 /** Stop the run before its next unit. */
 export function cancelImport(): void {
-  cancelRequested = true
+  updateImportRun({ cancelling: true })
 }
 
 /** Tell the mirror card that a folder was adopted. */
@@ -327,24 +333,25 @@ async function linkImported(
 }
 
 /**
- * What declares the keys a note gives dates to as dates in `spaceId`, but for
+ * What declares the keys a note gives typed values in `spaceId`, but for
  * those the space has a definition for, as {@link foldPropertyKey} folds them.
  * Refused, as for a key blocks of the space hold text under, a key's values
- * import as text.
+ * import as text. A key of page references takes several.
  */
-function dateKeyDeclarer(spaceId: string): (keys?: readonly string[]) => Promise<void> {
+function keyDeclarer(spaceId: string): (keys?: readonly TypedKey[]) => Promise<void> {
   let known: Set<string> | undefined
   return async (keys = []) => {
     if (keys.length === 0) return
     known ??= new Set((await listAllPropertyDefs(spaceId)).map((def) => foldPropertyKey(def.key)))
-    for (const key of keys) {
+    for (const { key, type } of keys) {
       const folded = foldPropertyKey(key)
       if (known.has(folded)) continue
       known.add(folded)
       try {
-        unwrap(await commands.createPropertyDef(spaceId, key, 'date', null, null, null))
+        const multiple = type === 'ref' ? true : null
+        unwrap(await commands.createPropertyDef(spaceId, key, type, null, multiple, null))
       } catch (err) {
-        logger.warn('DataSettingsTab', 'an imported date property was not declared', { key }, err)
+        logger.warn('DataSettingsTab', 'an imported property was not declared', { key }, err)
       }
     }
   }
@@ -377,7 +384,7 @@ async function confirmMerges({ spaceId, spaceName, units }: RunGroup): Promise<b
   if (filenames.length === 0) return true
   const pages = unwrap(await commands.listImportMerges(spaceId, filenames))
   // A run cancelled while the pages were read has nothing left to ask.
-  if (pages.length === 0 || cancelRequested) return true
+  if (pages.length === 0 || current.cancelling) return true
   return ask('mergeQuestion', { pages, spaceName })
 }
 
@@ -393,7 +400,7 @@ async function confirmAllMerges(groups: readonly RunGroup[]): Promise<boolean> {
  * Open the page a run imported into `spaceId`, in that space. The run keeps only
  * its title; no-op when no page holds it any more.
  */
-export async function goToImportedPage(title: string, spaceId: string): Promise<void> {
+async function goToImportedPage(title: string, spaceId: string): Promise<void> {
   try {
     const hit = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
     if (hit.page_id === null) return
@@ -405,6 +412,13 @@ export async function goToImportedPage(title: string, spaceId: string): Promise<
   }
 }
 
+/** Follow *View*, in the space the run imported into. */
+export async function viewImported(view: ImportView, spaceId: string): Promise<void> {
+  if (view !== 'pages') return goToImportedPage(view.title, spaceId)
+  useSpaceStore.getState().setCurrentSpace(spaceId)
+  useNavigationStore.getState().setView('pages')
+}
+
 function openDataSettings(): void {
   const navigation = useNavigationStore.getState()
   navigation.setPendingSettingsTab('data')
@@ -412,23 +426,33 @@ function openDataSettings(): void {
 }
 
 /**
+ * Press the file input `id` for a retry. Looked up now, not when the run began:
+ * the card may be gone since, or mounted anew.
+ */
+export function pressFileInput(id: string): void {
+  const input = document.getElementById(id)
+  if (input === null) openDataSettings()
+  else input.click()
+}
+
+/**
  * Tell the user how a run into `spaceId` ended, wherever they are now; nothing
  * for null, a run refused or declined before it began.
  * `parseFailures` counts the picked files that had their own toast already;
- * `inputId` is the file input a retry opens, where the run has one.
+ * `retry` asks for the files again, where the run can.
  */
 export function announceRun(
   outcome: RunOutcome | null,
-  opts: { spaceId: string; notes: boolean; parseFailures?: number; inputId?: string },
+  opts: { spaceId: string; notes: boolean; parseFailures?: number; retry?: () => void },
 ): void {
   if (outcome === null) return
-  const { totalBlocks, pagesUpdated, upToDate, succeededFiles, failedFiles, navTitle } = outcome
-  const { spaceId, notes, parseFailures = 0, inputId } = opts
+  const { totalBlocks, upToDate, succeededFiles, failedFiles, view } = outcome
+  const { spaceId, notes, parseFailures = 0, retry } = opts
   if (outcome.stopped !== null) {
     notify.error(outcome.stopped)
   } else if (outcome.cancelled) {
     notify(t('data.importCancelled', { count: succeededFiles }))
-  } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
+  } else if (outcome.nothing) {
     if (failedFiles.length > parseFailures) {
       notify.error(t('data.importAllFailed', { count: failedFiles.length }))
     } else if (failedFiles.length === 0) {
@@ -436,16 +460,9 @@ export function announceRun(
     }
   } else if (failedFiles.length > 0) {
     const message = t('data.importFailuresHeading', { count: failedFiles.length })
-    if (inputId === undefined) {
+    if (retry === undefined) {
       notify.error(message, { action: { label: t('action.review'), onClick: openDataSettings } })
-    } else {
-      // Looked up on the click: the card may be gone by then, or mounted anew.
-      notify.retry(message, () => {
-        const input = document.getElementById(inputId)
-        if (input === null) openDataSettings()
-        else input.click()
-      })
-    }
+    } else notify.retry(message, retry)
   } else {
     const message = upToDate
       ? t('data.importUpToDate')
@@ -454,21 +471,67 @@ export function announceRun(
           count: succeededFiles,
         })
     const action =
-      navTitle === null
+      view === null
         ? undefined
         : {
             label: t('data.importViewAction'),
             onClick: () => {
-              void goToImportedPage(navTitle, spaceId)
+              void viewImported(view, spaceId)
             },
           }
     notify.success(message, { action })
   }
 }
 
+/**
+ * The undo step and the folds `result` brings its page, and what the import
+ * made of the page.
+ */
+function settleImported(result: ImportResult): 'created' | 'updated' | 'unchanged' {
+  // Collapse is this device's layout, so the blocks a Logseq page
+  // folded are folded here.
+  if (result.collapsed.length > 0) {
+    writePreference(PREFERENCES.blockCollapse, result.collapsed, result.page_id)
+  }
+  if (!result.merged) return 'created'
+  // A merge that appended nothing left its page as it was.
+  if (result.merged.length === 0) return 'unchanged'
+  // Any other is the page's undo step, as an Edit as Markdown save is.
+  notifyUndoNewAction(result.page_id, result.merged)
+  return 'updated'
+}
+
+/** What View opens after `count` files, the last of them the page `title`. */
+function importView(count: number, title: string | null): ImportView | null {
+  if (count > 1) return 'pages'
+  return title === null ? null : { title }
+}
+
+/** The bar of the file being imported, from the events its import streams. */
+function showBlocks(update: ImportProgressUpdate): void {
+  switch (update.kind) {
+    case 'started': {
+      updateImportRun({ currentFileBlocksDone: 0, currentFileBlocksTotal: update.blocks_total })
+      break
+    }
+    case 'progress': {
+      updateImportRun({
+        currentFileBlocksDone: update.blocks_done,
+        currentFileBlocksTotal: update.blocks_total,
+      })
+      break
+    }
+    // It arrives once the backend has committed: the bar stays full.
+    case 'complete': {
+      updateImportRun({ currentFileBlocksDone: update.blocks_created })
+      break
+    }
+  }
+}
+
 /** Import every unit in turn, asking first about the pages it would update. */
 export async function runImport(opts: RunOptions): Promise<RunOutcome> {
-  const { notes, loggerFailLabel, initialFailures } = opts
+  const { loggerFailLabel, initialFailures } = opts
   const groups = runGroups(opts)
   const unitCount = groups.reduce((sum, group) => sum + group.units.length, 0)
   updateImportRun({ totalFiles: unitCount })
@@ -476,8 +539,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   let totalBlocks = 0
   let totalProps = 0
   let totalBytes = 0
-  let pagesUpdated = 0
-  let pagesUnchanged = 0
+  const pages = { created: 0, updated: 0, unchanged: 0 }
   const allWarnings: string[] = groups.flatMap((group) => group.initialWarnings ?? [])
   // Hard failures: units that threw and produced no page. Seeded with any
   // parse failures the caller recorded, then extended per import failure.
@@ -504,12 +566,12 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
     // A folder's notes link into one another once all of them are imported.
     const anchors: ImportAnchor[] = []
     const deferred: string[] = []
-    const declareDateKeys = dateKeyDeclarer(spaceId)
+    const declareKeys = keyDeclarer(spaceId)
     for (const unit of units) {
       // Check the abort flag BETWEEN units. The currently in-flight
       // `importMarkdown` (if any) still completes, but no further units are
       // started; we report how many imported.
-      if (cancelled || cancelRequested) {
+      if (cancelled || current.cancelling) {
         cancelled = true
         break
       }
@@ -523,63 +585,31 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
       try {
         const note = await unit.load()
         const { content, path, dialect, vaultFiles, vaultNotes } = note
-        await declareDateKeys(note.dateKeys)
+        await declareKeys(note.typedKeys)
         const result = await importMarkdown(
           content,
           path,
           spaceId,
           dialect,
-          (update) => {
-            // Drive the intra-file block bar from the streamed
-            // events. `complete` arrives after the backend commits; we
-            // leave the bar full and let the file-loop advance.
-            switch (update.kind) {
-              case 'started': {
-                updateImportRun({
-                  currentFileBlocksDone: 0,
-                  currentFileBlocksTotal: update.blocks_total,
-                })
-                break
-              }
-              case 'progress': {
-                updateImportRun({
-                  currentFileBlocksDone: update.blocks_done,
-                  currentFileBlocksTotal: update.blocks_total,
-                })
-                break
-              }
-              case 'complete': {
-                updateImportRun({ currentFileBlocksDone: update.blocks_created })
-                break
-              }
-            }
-          },
+          showBlocks,
           vaultFiles,
           vaultNotes,
           // Only a file that can merge needs the run's pages; the rest import as new pages anyway.
           unit.merges === undefined ? [] : [...importedPageIds],
         )
-        // A merge is the page's undo step, as an Edit as Markdown save is; one
-        // that appended nothing left its page as it was.
-        if (result.merged?.length === 0) pagesUnchanged += 1
-        else if (result.merged) {
-          pagesUpdated += 1
-          notifyUndoNewAction(result.page_id, result.merged)
-        }
-        // Collapse is this device's layout, so the blocks a Logseq page
-        // folded are folded here.
-        if (result.collapsed.length > 0) {
-          writePreference(PREFERENCES.blockCollapse, result.collapsed, result.page_id)
-        }
+        pages[settleImported(result)] += 1
         totalBlocks += result.blocks_created
         totalProps += result.properties_set
-        allWarnings.push(...[note.warnings, result.warnings].flatMap((each) => each ?? []))
+        // The warnings of reading a note name it themselves.
+        allWarnings.push(...(note.warnings ?? []))
+        const from = unitCount > 1 ? `${unit.source ?? unit.name}: ` : ''
+        allWarnings.push(...result.warnings.map((warning) => `${from}${warning}`))
         anchors.push(...result.anchors)
         deferred.push(...result.deferred)
         succeededFiles += 1
         importedPageIds.add(result.page_id)
         imported.push({ unit, pageId: result.page_id })
-        for (const file of vaultFiles ?? []) attached.add(file.path)
+        for (const file of note.attached ?? []) attached.add(file)
         lastTitle = result.page_title
       } catch (err) {
         // A whole-unit import failure is a real ERROR (not a
@@ -613,49 +643,47 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
       invalidateDerivedCaches()
       // And an imported `#tag` chip reads its name only from the
       // resolve store, which a sync refills the same way.
-      void useResolveStore.getState().preload(spaceId, true, importedPageIds)
+      // In full: a link makes pages no result names.
+      void useResolveStore.getState().preload(spaceId, true)
     }
   }
 
   allWarnings.unshift(...finalWarnings)
 
-  // The title to navigate to after a successful import. We resolve
-  // it to a page id lazily in the View action, so the toast/panel only need
-  // the title.
-  const navTitle =
-    !('groups' in opts) && (totalBlocks > 0 || pagesUpdated > 0 || pagesUnchanged > 0)
-      ? lastTitle
-      : null
-  const upToDate = totalBlocks === 0 && pagesUpdated === 0 && pagesUnchanged > 0
+  const wrote = totalBlocks > 0 || pages.updated > 0
+  const nothing = !wrote && totalProps === 0 && pages.unchanged === 0
+  const upToDate = !wrote && pages.unchanged > 0
+  const view = 'groups' in opts || nothing ? null : importView(succeededFiles, lastTitle)
 
   updateImportRun({
     ...NO_PROGRESS,
     importResult: {
       pageTitle: unitCount === 1 ? lastTitle : null,
-      notes,
       importedCount: succeededFiles,
       cancelled,
       stopped,
       blocksCreated: totalBlocks,
       propertiesSet: totalProps,
-      pagesUpdated,
-      pagesUnchanged,
+      nothing,
+      pagesUpdated: pages.updated,
+      pagesUnchanged: pages.unchanged,
       warnings: allWarnings,
       failures: failedFiles,
-      navTitle,
+      view,
     },
   })
 
   return {
     totalBlocks,
     imported: folderNotes(imported),
-    pagesUpdated,
+    pagesUpdated: pages.updated,
     upToDate,
+    nothing,
     succeededFiles,
     failedFiles,
     cancelled,
     stopped,
-    navTitle,
+    view,
   }
 }
 

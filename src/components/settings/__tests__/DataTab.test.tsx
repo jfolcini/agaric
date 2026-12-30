@@ -149,7 +149,7 @@ async function importsInPart(opts: {
   await act(async () => release())
   await screen.findByTestId('import-result')
   expect(screen.getByTestId('import-result')).toHaveTextContent(
-    t('data.importResultNotesTitle', { count: 1 }),
+    t('data.importResultPages', { count: 1 }),
   )
   expect(screen.getAllByTestId('import-failure-item').map((item) => item.textContent)).toEqual(
     opts.failed,
@@ -195,6 +195,7 @@ beforeEach(() => {
   // tests, which `MirrorSection.test.tsx` covers.
   stubInvoke(vi.mocked(invoke), {
     batch_resolve: () => [],
+    list_all_pages_in_space: () => [],
     list_all_tags_in_space: () => [],
     // A Markdown file's run first asks which existing pages it updates.
     list_import_merges: () => [],
@@ -1069,7 +1070,8 @@ describe('DataTab', () => {
     // Progress bar tracks the current file index against the total.
     const progressBar = (await screen.findByTestId('import-progress-bar')) as HTMLProgressElement
     expect(progressBar.tagName).toBe('PROGRESS')
-    expect(progressBar.value).toBe(1)
+    // The first of two files is under way, and none is done.
+    expect(progressBar.value).toBe(0)
     expect(progressBar.max).toBe(2)
 
     await act(async () => {
@@ -1087,7 +1089,7 @@ describe('DataTab', () => {
 
     await waitFor(() => {
       const updated = screen.getByTestId('import-progress-bar') as HTMLProgressElement
-      expect(updated.value).toBe(2)
+      expect(updated.value).toBe(1)
     })
 
     await act(async () => {
@@ -1146,11 +1148,10 @@ describe('DataTab', () => {
     await waitFor(() => {
       expect(screen.getByTestId('import-warnings-heading')).toHaveTextContent('2 warnings')
     })
-    // …and the actual warning strings are rendered (a <details> renders its
-    // contents in the DOM even when collapsed).
+    // …and so few are listed without a press.
+    expect(screen.getByTestId('import-result-details')).toHaveAttribute('open')
     expect(screen.getByText('Dropped malformed YAML on line 2')).toBeInTheDocument()
     expect(screen.getByText('Unrecognized property "foo"')).toBeInTheDocument()
-    expect(screen.getByTestId('import-result-details')).toBeInTheDocument()
   })
 
   // When many files fail, only the first N are shown until the user
@@ -1176,6 +1177,7 @@ describe('DataTab', () => {
     await waitFor(() => {
       expect(screen.getByTestId('import-result-details')).toBeInTheDocument()
     })
+    expect(screen.getByTestId('import-result-details')).not.toHaveAttribute('open')
     // At rest: only the first 5 failure rows are rendered.
     expect(screen.getAllByTestId('import-failure-item')).toHaveLength(5)
 
@@ -1245,7 +1247,7 @@ describe('DataTab', () => {
         '1 file failed to import',
       )
       // The durable summary counts successful imports, not selected files.
-      expect(screen.getByText('Imported “1 file”: 3 blocks')).toBeInTheDocument()
+      expect(screen.getByText('Imported 1 page, 3 blocks')).toBeInTheDocument()
     })
     expect(toast.success).not.toHaveBeenCalled()
     // notify.retry routes through toast.error with a retry action.
@@ -1561,6 +1563,10 @@ describe('DataTab', () => {
     })
 
     const viewBtn = await screen.findByTestId('import-view-button')
+    // The user went to another space meanwhile.
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'ELSEWHERE' })
+    })
     await user.click(viewBtn)
 
     await waitFor(() => {
@@ -1572,6 +1578,7 @@ describe('DataTab', () => {
       // … then reuses the app's navigation action.
       expect(mockNavigateToPage).toHaveBeenCalledWith('PAGE_ULID', 'My Imported Page')
     })
+    expect(useSpaceStore.getState().currentSpaceId).toBe(DEFAULT_TEST_SPACE.id)
   })
 
   // Cancel stops the loop between files and reports how many were
@@ -1606,6 +1613,9 @@ describe('DataTab', () => {
     // so the abort flag is set before the loop advances to file two.
     const cancelBtn = await screen.findByTestId('import-cancel-button')
     await user.click(cancelBtn)
+    // The file under way is finished first, which the button says.
+    expect(cancelBtn).toHaveTextContent(t('data.importStopping'))
+    expect(cancelBtn).toBeDisabled()
 
     // Now let the first file complete; the loop then sees the abort flag
     // and breaks before starting the second file.
@@ -1869,6 +1879,7 @@ describe('DataTab', () => {
       const stubDefs = (create: NonNullable<TypedInvokeHandlers['create_property_def']>) => {
         stubInvoke(vi.mocked(invoke), {
           batch_resolve: () => [],
+          list_all_pages_in_space: () => [],
           list_all_tags_in_space: () => [],
           list_import_merges: () => [],
           list_property_defs: () => ({

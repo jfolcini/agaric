@@ -2,7 +2,8 @@
  * PairingQrDisplay -- QR code and passphrase display for the pairing dialog.
  *
  * Shows the QR code SVG from the backend, the passphrase text, a countdown
- * timer, and a session-expired retry button.
+ * timer, and a session-expired retry button. An expired code is faded, with its
+ * copy buttons off: a dead one must not be scanned or typed.
  *
  * Extracted from PairingDialog.
  */
@@ -16,6 +17,7 @@ import { writeText } from '@/lib/clipboard'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 
 export interface PairingQrDisplayProps {
   qrSvg: string
@@ -60,7 +62,10 @@ export function PairingQrDisplay({
           own white quiet zone, so the tile adds no padding; it stays light in
           every theme because scanners need dark modules on a light ground. */}
       <div
-        className="pairing-qr shrink-0 w-[200px] max-w-full overflow-hidden rounded-lg border bg-white dark:border-0 dark:brightness-90 [&_svg]:block [&_svg]:w-full [&_svg]:h-auto"
+        className={cn(
+          'pairing-qr shrink-0 w-[200px] max-w-full overflow-hidden rounded-lg border bg-white dark:border-0 dark:brightness-90 [&_svg]:block [&_svg]:w-full [&_svg]:h-auto',
+          isExpired && 'opacity-20',
+        )}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- container for a backend-generated QR SVG injected via dangerouslySetInnerHTML, not a real <img> source; role="img"+aria-label exposes it as a single graphic
         role="img"
         aria-label={t('pairing.qrCodeLabel')}
@@ -74,7 +79,12 @@ export function PairingQrDisplay({
         {/* passphrase + inline copy button. Wrapping in a flex row
             keeps the copy affordance discoverable next to the value. */}
         <div className="flex items-center gap-2">
-          <p className="pairing-passphrase text-lg font-mono font-semibold break-words">
+          <p
+            className={cn(
+              'pairing-passphrase text-lg font-mono font-semibold break-words',
+              isExpired && 'opacity-50',
+            )}
+          >
             {passphrase}
           </p>
           <Button
@@ -82,6 +92,7 @@ export function PairingQrDisplay({
             size="icon-xs"
             className="pairing-passphrase-copy shrink-0"
             aria-label={t('pairing.copyPassphraseAriaLabel')}
+            disabled={isExpired}
             onClick={() =>
               copy(
                 passphrase,
@@ -99,6 +110,7 @@ export function PairingQrDisplay({
           variant="outline"
           size="sm"
           className="pairing-code-copy self-start mt-1"
+          disabled={isExpired}
           onClick={() =>
             copy(
               pairingCode,
