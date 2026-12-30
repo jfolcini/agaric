@@ -9,11 +9,11 @@
 
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 
-import { parseSelectOptions } from '@/components/properties/PropertyRowEditor/shared'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
+import { selectOptions } from '@/lib/property-fit'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
@@ -64,5 +64,6 @@ export function propertyChoices(key: string, spaceId: string | null): string[] {
   const def = queryClient
     .getQueryData<PropertyDefinition[]>(queryKey)
     ?.find((known) => foldPropertyKey(known.key) === folded)
-  return parseSelectOptions(def)
+  if (def?.value_type !== 'select' || !def.options) return []
+  return selectOptions(def.options).map(String)
 }
