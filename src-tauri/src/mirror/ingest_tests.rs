@@ -2987,6 +2987,32 @@ async fn a_pause_is_told_once_as_it_starts_and_once_as_it_ends() {
     );
 }
 
+/// A mirror that cannot start is a pause as well: told once, and its end when
+/// a later try works.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_start_is_told_as_a_pause_and_ends_when_a_later_one_works() {
+    let fx = Fx::new().await;
+    let ingest = fx.mirror.ingest.clone().unwrap();
+    let start = || Mirror::start(&fx.pool, DEV, &fx.state, &ingest);
+    let rename = |from: &str, to: &str| {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE {from} RENAME TO {to}"
+        )))
+        .execute(&fx.pool)
+    };
+
+    rename("op_log", "op_log_away").await.unwrap();
+    assert!(start().await.is_none());
+    assert!(start().await.is_none());
+    assert_eq!(*fx.told_paused.lock().unwrap(), [Some(Pause::Other)]);
+    assert!(fx.status().await.paused.is_some());
+
+    rename("op_log_away", "op_log").await.unwrap();
+    assert!(start().await.is_some());
+    assert_eq!(*fx.told_paused.lock().unwrap(), [Some(Pause::Other), None]);
+    assert_eq!(fx.status().await.paused, None);
+}
+
 /// The hold is kept in memory only: files deleted while Agaric was closed, or
 /// before a restart, are asked about by the mirror that starts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
