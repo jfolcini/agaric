@@ -16,6 +16,14 @@ Asked: the small and medium entries of #8054. This is the second half of "Trash,
 - The mock sent `created_at` of a history entry as an ISO string where the backend sends milliseconds. Nothing had read it as a number before, and the edits were not grouped on the mock only.
 - A second Ctrl+Y pressed while the first is under way is dropped, as before; the test waits for the first.
 
+- A folded row makes the list shorter than what was loaded. A cursor on the last row then moved up by one, which scrolled the list to its end after the Undo of a revert, and opening a row was announced as "Loaded 3 more entries". The test on the real commands showed the first; the second was found by reading.
+
 ## Left out
 
 - The arrow box on phones is gone rather than moved: a tap does all it did.
+
+## Tests
+
+- The tests for the two faults under Traps fail without their fixes.
+- Before the merge of `main`: 589 browser tests on the mock passed; on the real commands 927 passed and four in History failed. Three of the four held the old rows or words, one was the fault above. After the merge and the fixes the four files they are in pass on the real commands (22 tests); the rest was not run again.
+- The unit tests of everything the branch can change ran before the merge; the ones that failed held the old behaviour and are corrected, but for two that failed only under load.

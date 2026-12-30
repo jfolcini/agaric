@@ -14,10 +14,12 @@ import { axe } from 'vitest-axe'
 import { makeHistoryEntry } from '@/__tests__/fixtures'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { HistoryListView } from '@/components/history/HistoryListView'
+import type { EditGroup } from '@/components/HistoryListItem/HistoryItemCore'
 import type { HistoryEntry } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 
-vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
+const { scrollToIndex } = vi.hoisted(() => ({ scrollToIndex: vi.fn() }))
+vi.mock('@tanstack/react-virtual', () => mockReactVirtual({ scrollToIndex }))
 
 // Stub the row: the live-region contract depends only on `entries.length`
 // changing across renders, not on row internals.
@@ -29,15 +31,21 @@ function makeEntries(n: number): HistoryEntry[] {
   return Array.from({ length: n }, (_, i) => makeHistoryEntry(i + 1, 'insert_block', { i }))
 }
 
+const NO_GROUPS: ReadonlyMap<string, EditGroup> = new Map()
+
 /** Wrapper owning the list ref so `entries` can be driven via `rerender`. */
 function Harness({
   entries,
   newestBefore = null,
   onRowsAdded = vi.fn(),
+  groups = NO_GROUPS,
+  focusedIndex = -1,
 }: {
   entries: HistoryEntry[]
   newestBefore?: string | null
   onRowsAdded?: (added: number) => void
+  groups?: ReadonlyMap<string, EditGroup>
+  focusedIndex?: number
 }) {
   const listRef = useRef<HTMLDivElement | null>(null)
   const newestBeforeRef = useRef(newestBefore)
@@ -46,10 +54,10 @@ function Harness({
       entries={entries}
       blocks={new Map()}
       showPages={false}
-      groups={new Map()}
+      groups={groups}
       onToggleGroup={vi.fn()}
       selectedIds={new Set()}
-      focusedIndex={-1}
+      focusedIndex={focusedIndex}
       expandedKeys={new Set()}
       diffCache={new Map()}
       loadingDiffs={new Set()}
@@ -153,6 +161,27 @@ describe('HistoryListView live region (#2245)', () => {
     rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
     rerender(<Harness entries={all} {...shown} />)
     expect(screen.getByRole('status')).toHaveTextContent('Loaded 3 more entries')
+  })
+
+  it('says nothing of a load when a row of several edits opens', () => {
+    const all = makeEntries(4)
+    const parts = all.slice(0, 3)
+    const closed = [...all.slice(0, 1), ...all.slice(3)]
+    const group = (open: boolean) => new Map([['DEVICE01:1', { parts, open }]])
+    const { rerender } = render(<Harness entries={closed} groups={group(false)} />)
+    rerender(<Harness entries={all} groups={group(true)} />)
+    expect(screen.getByRole('status')).toHaveTextContent('')
+  })
+
+  it('scrolls to where the cursor moves, not to a last row it stands on as the list got shorter', () => {
+    const all = makeEntries(4)
+    const { rerender } = render(<Harness entries={all} focusedIndex={3} />)
+    rerender(<Harness entries={all.slice(0, 3)} focusedIndex={3} />)
+    rerender(<Harness entries={all.slice(0, 3)} focusedIndex={2} />)
+    expect(scrollToIndex).not.toHaveBeenCalled()
+
+    rerender(<Harness entries={all.slice(0, 3)} focusedIndex={1} />)
+    expect(scrollToIndex).toHaveBeenCalledExactlyOnceWith(1, { align: 'auto' })
   })
 
   it('has no a11y violations', async () => {

@@ -135,6 +135,8 @@ test('restoring to an edit takes back every later op of the space, durably @page
   })
 
   await navigateToView(page, 'History')
+  // The two edits are one row until it is opened.
+  await page.getByRole('button', { name: '2 edits', exact: true }).click()
   await page
     .locator('[data-history-item]')
     .filter({

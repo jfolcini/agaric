@@ -92,18 +92,23 @@ export function HistoryListView({
 }: HistoryListViewProps): React.ReactElement {
   const { t } = useTranslation()
   const [loadMoreAnnouncement, setLoadMoreAnnouncement] = useState('')
-  const prevLengthRef = useRef(0)
+  const prevLoadedRef = useRef(0)
+  // With those behind a closed row: opening it loads nothing.
+  const loadedCount = entries.reduce((count, entry) => {
+    const group = groups.get(entryKey(entry))
+    return count + (group && !group.open ? group.parts.length : 1)
+  }, 0)
 
   useEffect(() => {
-    if (entries.length > prevLengthRef.current && prevLengthRef.current > 0) {
+    if (loadedCount > prevLoadedRef.current && prevLoadedRef.current > 0) {
       setLoadMoreAnnouncement(
-        t('history.loadedMoreEntries', { count: entries.length - prevLengthRef.current }),
+        t('history.loadedMoreEntries', { count: loadedCount - prevLoadedRef.current }),
       )
-    } else if (entries.length < prevLengthRef.current) {
+    } else if (loadedCount < prevLoadedRef.current) {
       setLoadMoreAnnouncement('')
     }
-    prevLengthRef.current = entries.length
-  }, [entries.length, t])
+    prevLoadedRef.current = loadedCount
+  }, [loadedCount, t])
 
   // ── Virtualization ─────────────
   // The outer `listRef` (provided by the parent) doubles as the
@@ -135,7 +140,7 @@ export function HistoryListView({
     if (newest === null) return
     newestBefore.current = null
     // The rows read again after a revert are not ones *Load more* brought.
-    prevLengthRef.current = entries.length
+    prevLoadedRef.current = loadedCount
     const added = entries.findIndex((entry) => {
       const parts = groups.get(entryKey(entry))?.parts ?? [entry]
       return parts.some((part) => entryKey(part) === newest)
@@ -148,7 +153,7 @@ export function HistoryListView({
     // The cursor stays on its row, which is no move to scroll to.
     if (scrolledIndexRef.current >= 0) scrolledIndexRef.current += added
     onRowsAdded(added)
-  }, [entries, groups, newestBefore, listRef, virtualizer, onRowsAdded])
+  }, [entries, groups, loadedCount, newestBefore, listRef, virtualizer, onRowsAdded])
 
   // Keep the keyboard-focused row in view (mirrors TrashListView). A jump
   // (End / PageDown) can land outside the mounted window, where a DOM lookup
@@ -157,8 +162,11 @@ export function HistoryListView({
   // the list stays where the wheel left it.
   const revealPendingRef = useRef(false)
   useEffect(() => {
-    if (focusedIndex === scrolledIndexRef.current) return
+    const from = scrolledIndexRef.current
+    if (focusedIndex === from) return
     scrolledIndexRef.current = focusedIndex
+    // Nor does a list that got shorter than the cursor's row was far down.
+    if (from >= entries.length && focusedIndex === entries.length - 1) return
     if (focusedIndex < 0 || focusedIndex >= entries.length) return
     virtualizer.scrollToIndex(focusedIndex, { align: 'auto' })
     revealPendingRef.current = true
