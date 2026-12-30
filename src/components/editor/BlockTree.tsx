@@ -824,7 +824,7 @@ export function BlockTree({
   // Zoom-in does not require children, so a zoomed leaf would show a blank pane.
   // Insert a child under the zoom root via a non-wholesale splice (the page
   // outside the zoom root is preserved).
-  useBlockZoomEmptySeed({
+  const removeLeftEmpty = useBlockZoomEmptySeed({
     enabled: autoCreateFirstBlock,
     loading,
     zoomedBlockId,
@@ -1564,7 +1564,7 @@ export function BlockTree({
         blockId: prevId,
         zoomedBlockId,
         spaceId,
-        remove,
+        remove: removeLeftEmpty,
         readBlocks: () => pageStore.getState().blocks,
         isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
         // A click away and straight back during the metadata probe must not
@@ -1572,7 +1572,7 @@ export function BlockTree({
         isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
       }),
     )
-  }, [focusedBlockId, remove, pageStore, zoomedBlockId, load])
+  }, [focusedBlockId, removeLeftEmpty, pageStore, zoomedBlockId, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─
   useBlockTreeKeyboardShortcuts({

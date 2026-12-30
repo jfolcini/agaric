@@ -20,7 +20,7 @@
  * `zoomRoot.depth + 1`, leaving the rest of the page untouched.
  *
  * The seed is there to type in: once the zoom ends, by any way out, one left
- * empty is deleted, with no undo step, as its create had none
+ * empty is taken back, with no undo step, as its create had none
  * (`deleteBlockIfLeakedEmpty`), and then the zoom root if that is empty too: the
  * caret left it for the seed while it was the root, which the cleanup spares. A
  * caret still in either leaves it to the cleanup that runs when the caret leaves an
@@ -31,7 +31,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { watchPressElsewhere } from '@/components/block-tree/watch-press-elsewhere'
 import { unwrap } from '@/lib/app-error'
@@ -44,7 +44,9 @@ import { getDragDescendants } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
+import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 export interface UseBlockZoomEmptySeedParams {
   /** When false the effect is a no-op (e.g. weekly/monthly journal views). */
@@ -68,8 +70,7 @@ function hasChildrenInState(blocks: FlatBlock[], zoomRootId: string): boolean {
 }
 
 /**
- * Runs the empty-zoom seed effect. No return value; this hook exists
- * purely to encapsulate the effect + its in-flight guard.
+ * Runs the empty-zoom seed effect. Returns what removes a line left empty, a seed or not.
  */
 export function useBlockZoomEmptySeed({
   enabled,
@@ -78,10 +79,19 @@ export function useBlockZoomEmptySeed({
   zoomRootHasChildren,
   pageStore,
   t,
-}: UseBlockZoomEmptySeedParams): void {
+}: UseBlockZoomEmptySeedParams): PageBlockState['remove'] {
   const inFlightRootsRef = useRef(new Set<string>())
   /** Each zoom root's seed, as what deletes it if it was left empty. */
   const seedsRef = useRef(new Map<string, () => void>())
+  /** What takes each seed back, by its id. */
+  const takeBacksRef = useRef(
+    new Map<string, (options?: DeleteBlockOptions) => ReturnType<PageBlockState['remove']>>(),
+  )
+  const removeLeftEmpty: PageBlockState['remove'] = useCallback(
+    (id, options) =>
+      takeBacksRef.current.get(id)?.(options) ?? pageStore.getState().remove(id, options),
+    [pageStore],
+  )
   const currentContextRef = useRef<{
     zoomedBlockId: string | null
     pageStore: ReturnType<typeof usePageBlockStoreApi>
@@ -170,13 +180,32 @@ export function useBlockZoomEmptySeed({
           blocks.splice(rootIdx + 1, 0, newBlock)
           return { blocks }
         })
+        // Taken back rather than deleted: with nothing else to undo, Ctrl+Z would bring back the
+        // line a delete took. Not once something was written since, which can be in it.
+        const page = current.rootParentId ?? ''
+        const lastChange = () => useUndoStore.getState().pages.get(page)?.undoStack[0]
+        const before = lastChange()
+        const takeBack = async (options: DeleteBlockOptions | undefined) => {
+          const typing = `edit:${result.id}`
+          const { discard } = useUndoStore.getState()
+          if (lastChange() !== before || !(await discard(page, typing, result.op_refs)))
+            return pageStore.getState().remove(result.id, options)
+          pageStore.setState((s) => ({ blocks: s.blocks.filter((b) => b.id !== result.id) }))
+          return []
+        }
+        // One at a time: the caret leaving the seed and the zoom ending can both ask for it.
+        let taking: ReturnType<typeof takeBack> | undefined
+        takeBacksRef.current.set(result.id, (options) => {
+          taking ??= takeBack(options).finally(() => (taking = undefined))
+          return taking
+        })
         const dropIfEmpty = async () => {
           for (const blockId of [result.id, zoomedBlockId]) {
             await deleteBlockIfLeakedEmpty({
               blockId,
               zoomedBlockId: currentContextRef.current?.zoomedBlockId ?? null,
               spaceId,
-              remove: pageStore.getState().remove,
+              remove: removeLeftEmpty,
               readBlocks: () => pageStore.getState().blocks,
               isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
               isStillBlurred: () => useBlockStore.getState().focusedBlockId !== blockId,
@@ -211,5 +240,7 @@ export function useBlockZoomEmptySeed({
           inFlightRootsRef.current.delete(zoomedBlockId)
         }
       })
-  }, [enabled, loading, zoomedBlockId, zoomRootHasChildren, spaceId, pageStore, t])
+  }, [enabled, loading, zoomedBlockId, zoomRootHasChildren, spaceId, pageStore, removeLeftEmpty, t])
+
+  return removeLeftEmpty
 }

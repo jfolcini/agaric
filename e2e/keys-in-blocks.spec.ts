@@ -621,6 +621,8 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await page.keyboard.press('Alt+.')
       await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
       await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+      // Or one undo takes the line's making and its going together.
+      await outlastUndoGroup()
       await leave(page)
       await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
       await expectStored(page, pageId, ['one', 'two'])
@@ -650,6 +652,33 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await expectStored(page, pageId, ['one', 'two'])
     })
   }
+
+  test('words erased from the first line of a look inside a line come back with one Ctrl+Z', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await open(page, 'Blocks', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    await edit(page, 'Blocks', ids, 0, 'end')
+    await page.keyboard.press('Alt+.')
+    await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
+    await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
+    await page.keyboard.type('words')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('more')
+    await expectStored(page, pageId, ['one', '>words', '>more', 'two'])
+    await outlastUndoGroup()
+    await page.keyboard.press('ArrowUp')
+    await expect(page.locator('.ProseMirror-focused')).toHaveText('words')
+    await caretSettled(page)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Backspace')
+    await page.getByRole('button', { name: 'Exit zoom' }).first().click()
+    await expectStored(page, pageId, ['one', '>more', 'two'])
+    await page.keyboard.press('Control+z')
+    await expectStored(page, pageId, ['one', '>words', '>more', 'two'])
+  })
 
   test('keys pressed right after a Backspace all act', async ({ page }) => {
     const { pageId, ids } = await open(page, 'Blocks', [

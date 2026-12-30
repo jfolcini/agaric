@@ -6,6 +6,8 @@ Seventeen findings that reviews of the pull requests merged on 29 and 30 Decembe
 
 **Keys that came too early.** An `Enter` or `Backspace` during a join or a split was ignored. It waits for the one before it now, instead of being thrown away.
 
+**A line only looked into.** Zooming into a line with nothing under it makes an empty one to type in, and leaving deletes it without an undo step. With nothing else to undo, `Ctrl+Z` takes the newest change of the visit by time, and that was the delete: the empty line came back. It showed only on a busy machine, where the making and the delete are more than half a second apart. The line is taken back now instead of deleted, as a canvas card left blank is, unless something was written since. `keys-in-blocks` waits the half second out.
+
 **Chips and marks.** `/code` and `Enter` inside an address dropped what Markdown can say. Code keeps the marks around it, which the serializer had refused so far.
 
 **Several days of the journal.** Ticked blocks are one selection, but each day has its own tree. The keys reached every tree through a listener; the block menu's rows now go the same way (`onTickedBlocks`), so both share one undo step. *Move to page…* and *Read aloud* work on one page and are left out of a menu over several.

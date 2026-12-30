@@ -1,4 +1,3 @@
-import { setBlockType } from '@tiptap/pm/commands'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
@@ -78,8 +77,11 @@ function spellOut(tr: Transaction, state: EditorState): () => boolean {
   const { codeBlock } = state.schema.nodes
   if (!codeBlock) return () => true
   // The toggle takes a line out of its list only where no selected line can be made code in place.
-  const lifts = !setBlockType(codeBlock)(state)
+  let lifts = true
   const { from, to } = tr.selection
+  tr.doc.nodesBetween(from, to, (block, _pos, parent, index) => {
+    if (block.isTextblock && parent?.canReplaceWith(index, index + 1, codeBlock)) lifts = false
+  })
   const runs: { from: number; to: number; source: string }[] = []
   tr.doc.nodesBetween(from, to, (block, pos, parent, index) => {
     if (!block.isTextblock) return true
