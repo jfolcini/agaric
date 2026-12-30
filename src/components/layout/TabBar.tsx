@@ -198,6 +198,13 @@ function SortableTab({
   )
 }
 
+/** Widths kept while the mouse closes tabs, until it leaves the strip. */
+interface HeldWidths {
+  tabs: Record<string, number>
+  strip?: number | undefined
+}
+const NOTHING_HELD: HeldWidths = { tabs: {} }
+
 export function TabBar(): React.ReactElement | null {
   const { t } = useTranslation()
   // DISPLAY-ONLY journal-tab title formatting. `fullPath`/`tab.label`
@@ -221,7 +228,7 @@ export function TabBar(): React.ReactElement | null {
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const keyNavRef = useRef(false)
-  const [heldWidths, setHeldWidths] = useState<Record<string, number>>({})
+  const [held, setHeld] = useState<HeldWidths>(NOTHING_HELD)
   const [strip, setStrip] = useState<HTMLElement | null>(null)
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
@@ -261,11 +268,20 @@ export function TabBar(): React.ReactElement | null {
   // in session 461.
   if (tabs.length <= 1) return null
 
-  /** Close a tab with the mouse: the next one takes its width, so its × is where this one's was. */
+  /**
+   * Close a tab with the mouse: the next one takes its width, and the strip keeps its own, which
+   * would scroll it back, so the next × is where this one was. The bar goes with the last tab but one.
+   */
   function closeUnderPointer(i: number) {
     const width = tabRefs.current[i]?.getBoundingClientRect().width
     const next = tabs[i + 1]
-    if (next && width && !isTouch) setHeldWidths((held) => ({ ...held, [next.id]: width }))
+    if (tabs.length <= 2) setHeld(NOTHING_HELD)
+    else if (next && width && !isTouch) {
+      setHeld(({ tabs: widths }) => ({
+        tabs: { ...widths, [next.id]: width },
+        strip: strip?.scrollWidth,
+      }))
+    }
     closeTab(i)
   }
 
@@ -339,7 +355,7 @@ export function TabBar(): React.ReactElement | null {
         className="min-w-0 flex-1"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
         viewportRef={setStrip}
-        onPointerLeave={() => setHeldWidths({})}
+        onPointerLeave={() => setHeld(NOTHING_HELD)}
       >
         <DndContext
           sensors={sensors}
@@ -355,6 +371,7 @@ export function TabBar(): React.ReactElement | null {
               role="tablist"
               aria-label={t('tabs.tabList')}
               className="flex items-end gap-1 border-b border-border pr-(--pane-gutter) pt-1 min-w-0"
+              style={{ minWidth: held.strip }}
             >
               {tabs.map((tab, i) => {
                 // Bug 1: tabs are space-constrained (`max-w-[120px]
@@ -376,7 +393,7 @@ export function TabBar(): React.ReactElement | null {
                     }}
                     onClick={(e) => handleTabClick(i, e)}
                     onKeyDown={(e) => handleTabKeyDown(i, e)}
-                    heldWidth={heldWidths[tab.id]}
+                    heldWidth={held.tabs[tab.id]}
                     onClose={() => closeUnderPointer(i)}
                   />
                 )

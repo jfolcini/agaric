@@ -201,16 +201,29 @@ function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
   return entries[target] === undefined ? -1 : target
 }
 
+/** `entries`, those of a closed tab moved to the empty one that opens the page at `target`. */
+function inOpenTab(entries: readonly NavLocation[], target: number): NavLocation[] {
+  const loc = entries[target]
+  const { tabs, activeTabIndex } = useTabsStore.getState()
+  const tabId = tabs[activeTabIndex]?.id
+  if (loc?.kind !== 'page' || tabId === undefined || tabs.some((tab) => tab.id === loc.tabId))
+    return [...entries]
+  return entries.map((entry) =>
+    entry.kind === 'page' && entry.tabId === loc.tabId ? { ...entry, tabId } : entry,
+  )
+}
+
 function step(delta: -1 | 1): void {
   const space = activeSpaceKey()
   const nav = useNavigationStore.getState()
   const history = selectNavHistory(nav, space)
   const target = stepTarget(history, delta)
-  const loc = history.entries[target]
+  const entries = inOpenTab(history.entries, target)
+  const loc = entries[target]
   if (loc === undefined) return
   replaying = true
   steppedTo = loc
-  nav.setNavHistory(space, { entries: history.entries, index: target })
+  nav.setNavHistory(space, { entries, index: target })
   replay(loc)
 }
 

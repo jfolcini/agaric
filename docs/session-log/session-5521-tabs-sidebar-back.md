@@ -4,7 +4,7 @@ Asked: #8052, the points of the latest UX review about tabs, the sidebar, Back, 
 
 ## What changed
 
-- **Find in page floats.** It made the top bar twice as tall and pushed the page down. It stands in the room kept for the formatting toolbar now, or under it while a block is edited, and covers no button.
+- **Find in page floats.** It made the top bar twice as tall and pushed the page down. It stands in the room kept for the formatting toolbar now, or under it while a block is edited, and covers none of the header's buttons. In a week, on Pages and in Search it can lie over a button of the view's first line, until it is closed or the view is scrolled.
 - **Tabs.** The next tab takes a closed one's width until the pointer leaves the strip, so its × is under the pointer. A window made narrower keeps the open tab in the strip. Back steps over the pages of a closed tab, unless the tab one is in is empty; Ctrl+Shift+T brings the tab back.
 - **Sidebar.** A bookmark taken away has *Undo* in its message and comes back in its old place; its menu also opens the page in the side pane and takes the bookmark away. A small window keeps half its width for the page, and the width that was chosen waits for a larger one.
 - **Side pane.** Its title opens the page in the view and closes the pane, or with Ctrl opens a tab behind. A heading and a quote carry no dot.

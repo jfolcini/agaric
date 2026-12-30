@@ -77,7 +77,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
               className="-ml-2 min-w-0 px-2 text-base font-medium"
               onClick={(e) => {
                 openPage(e, pageId, title)
-                if (!e.ctrlKey && !e.metaKey) close()
+                if (!e.ctrlKey && !e.metaKey && !e.shiftKey) close()
               }}
             >
               <TruncatedText>{title}</TruncatedText>

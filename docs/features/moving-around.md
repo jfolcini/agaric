@@ -67,7 +67,7 @@ The pages of a tab you closed are stepped over, until you reopen it.
 Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then walks the same history.
 Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 You come back to the place you left: the line that was at the top of the view stands there again, on a page with references and in a journal week, month or stream too, until you scroll, click or press a key.
-So does the page that was open when the app was closed, or when Android closed it behind another.
+So does the page that was open when the app was last hidden, as when Android closes it behind another.
 A row of Agenda, Pages or Search that you opened with the keyboard is the current one again, so the arrow keys go on from it.
 A page left through the command palette for another page or a day, while you were writing, gets the caret back where it was.
 A zoom that ends, by Back, `Escape` or the path, leaves its block where it was on screen, selected.

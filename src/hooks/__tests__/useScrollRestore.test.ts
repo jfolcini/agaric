@@ -569,6 +569,16 @@ describe('the place the app was hidden at', () => {
     other.remove()
   })
 
+  it.each([
+    ['a place that is none', { viewKey: 'page', place: { blockId: 7, top: 1 }, top: 420 }],
+    ['a day that is none', { viewKey: 'page', place: { blockId: 'B', top: 1, day: 3 }, top: 420 }],
+  ])('is not taken from a stored value with %s', (_, stored) => {
+    localStorage.setItem('agaric:lastPlace', JSON.stringify(stored))
+    const container = createScrollContainer()
+    renderHook(() => useScrollRestore(container, 'page'))
+    expect(container.scrollTop).toBe(0)
+  })
+
   it('is still the old one when the app is hidden before the view has drawn that far', () => {
     localStorage.setItem(
       'agaric:lastPlace',
