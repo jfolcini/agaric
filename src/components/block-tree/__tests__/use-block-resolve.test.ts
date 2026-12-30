@@ -1280,6 +1280,12 @@ describe('searchPages — nothing typed', () => {
 })
 
 describe('searchPages — long query (>2 chars)', () => {
+  it('looks for the word not as a word', async () => {
+    const { result } = renderHook(() => useBlockResolve())
+    await act(() => result.current.searchPages('Not today'))
+    expect(mockedSearchBlocks.mock.calls[0]?.[0]).toBe('"not" today')
+  })
+
   it('uses searchBlocks FTS and filters to pages', async () => {
     mockedSearchBlocks.mockResolvedValueOnce({
       items: [
