@@ -121,6 +121,8 @@ async function tickAway(page: Page, rows: Locator, left: number): Promise<void> 
 /** From the first row on: two tasks leave, and the focus stays in the list. */
 async function tickTwo(page: Page, rows: Locator): Promise<void> {
   await expect(rows).toHaveCount(3)
+  // A day keeps its lists hidden until its notes are drawn.
+  await expect(rows.first()).toBeVisible()
   await rows.first().focus()
   for (const left of [2, 1]) {
     await page.keyboard.press('Tab')

@@ -1251,8 +1251,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                          EXISTS (SELECT 1 FROM attachments a
                              WHERE a.id = json_extract(ol.payload, '$.attachment_id')
                              AND a.block_id IN (SELECT id FROM page_blocks))
-                         OR (
-                             ol.op_type = 'delete_attachment'
+                         OR (ol.op_type = 'delete_attachment'
                              AND EXISTS (SELECT 1 FROM op_log src_add
                                  WHERE src_add.op_type = 'add_attachment'
                                  AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
@@ -1263,6 +1262,8 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
              )
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
+               AND NOT (ol.op_type = 'create_block' AND EXISTS (SELECT 1 FROM op_log tidied
+                   WHERE tidied.block_id = ol.block_id AND tidied.op_type = 'delete_block' AND tidied.origin = 'housekeeping'))
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1
@@ -1283,8 +1284,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
              SELECT rn, device_id, seq, created_at, 1 FROM ordered_ops WHERE rn = 1
              UNION ALL
              SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
-             FROM walk w
-             JOIN ordered_ops o ON o.rn = w.rn + 1
+             FROM walk w JOIN ordered_ops o ON o.rn = w.rn + 1
              WHERE o.device_id = w.device_id
                AND (w.created_at - o.created_at) <= ?3
                AND w.count_so_far < ?4
