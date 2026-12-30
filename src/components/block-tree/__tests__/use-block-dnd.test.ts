@@ -1525,6 +1525,8 @@ describe('useBlockDnD', () => {
     ])(
       'a finger’s drop, with $written being edited before, opens the block: not $scrolls',
       async ({ activeBlockId, scrolls }) => {
+        // The scroll of an earlier test's drop, a frame after it, would find this row.
+        await new Promise((resolve) => requestAnimationFrame(resolve))
         const row = document.createElement('div')
         row.setAttribute('data-block-id', 'A')
         const scrollIntoView = vi.fn()

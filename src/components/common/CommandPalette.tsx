@@ -89,7 +89,6 @@ import { Kbd } from '@/components/ui/kbd'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
@@ -111,6 +110,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { wordsBegin } from '@/lib/word-starts'
+import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { pageOnScreen } from '@/stores/page-on-screen'
@@ -145,8 +145,6 @@ const NO_ANSWER: Answer = { query: '', linkMode: false, pages: [], blocks: [], a
 export function CommandPalette({ open }: { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
   const closeStore = useCommandPaletteStore((s) => s.close)
-  const opener = useCommandPaletteStore((s) => s.previousFocusedElement)
-  const reopenHeldCaret = useCommandPaletteStore((s) => s.reopenHeldCaret)
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Title, Description } = parts
@@ -158,13 +156,6 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
   // itself. The ref is the bridge — PaletteBody sets it whenever its
   // `actionMenu` state changes.
   const actionMenuOpenRef = useRef(false)
-
-  // Opening the palette closed the block being edited, so that opens again.
-  useFocusOnClose(open, () => {
-    const editor = reopenHeldCaret?.()
-    if (editor) editor.commands.focus()
-    else opener?.focus()
-  })
 
   return (
     <Root open={open} onOpenChange={(o: boolean) => (o ? null : closeStore())}>
@@ -617,8 +608,15 @@ export function PaletteBody({
     setRecentSearches([])
   }
 
+  /** The palette's focus took the caret from the page being left, which Back gives it back. */
+  function keepCaret(): void {
+    const { heldSpan } = useCommandPaletteStore.getState()
+    if (heldSpan) useBlockStore.getState().setFocused(heldSpan.blockId, heldSpan.span)
+  }
+
   function openPage(pageId: string, pageTitle: string, where: OpenIn, blockId?: string): void {
     addRecentPage(pageId, pageTitle)
+    if (where !== 'behind') keepCaret()
     // Mobile shows no tabs, so there a page opens in place.
     if (where === 'behind' && openInBackgroundTab !== undefined) {
       openInBackgroundTab(pageId, pageTitle, blockId)
@@ -628,6 +626,7 @@ export function PaletteBody({
   }
 
   function openDay(day: string): void {
+    keepCaret()
     useJournalStore.getState().navigateToDate(new Date(`${day}T00:00:00`), 'daily')
     useNavigationStore.getState().setView('journal')
     onClose()

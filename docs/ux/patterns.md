@@ -15,6 +15,8 @@
   One icon per action across the app (e.g., `Trash2` is delete everywhere — never `X` or `MinusCircle`).
   In ghost and outline buttons and sidebar nav rows, icons take `--icon`: their parent's ink in Light, Dark and high contrast, an ink of the look's own in Spore print, Fly agaric and Foxfire, the palette accent in the alternate themes, and the picked *Accent* in any (3:1 on the page, hover, sidebar and active-row fills).
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
+- **The bar for picked rows** (`SelectionBar`).
+  It floats at the foot of the pane, so no row moves as it comes and goes; the scroller's foot grows by its height (`--phone-nav-h`), so the last row still scrolls clear, and toasts stand above it.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.
   A change the user can already see where they are looking needs none; one that is off-screen, invisible (clipboard, a saved file), destructive or undoable does.
@@ -52,6 +54,8 @@
   Each has a `deleted` variant.
 - **Scroll areas.**
   Use the `ScrollArea` primitive for any scroller that needs styled scrollbars on touch (coarse pointers get a thicker thumb).
+  A view that is one long list uses `ViewListScrollArea` in a `flex flex-1 flex-col` view: the list takes the room the rest of the view leaves and is the only thing that scrolls.
+  Never cap such a list with a number of pixels.
   With a mouse the page's own scrollbar is 10 px wide and stands in the pane's margin (`controls.css`), so the text keeps its place under the header, which is outside the scroller.
 - **Overlays go through the Radix primitives** in `src/components/ui/` (`Popover`, `Dialog`, `Tooltip`, …), never a hand-rolled one.
   `@floating-ui/dom` (`computePosition` + `offset() + flip() + shift()`) is for DOM created outside React, such as the editor's suggestion popups (`src/editor/suggestion-renderer.ts`); never hand-roll coordinate math.

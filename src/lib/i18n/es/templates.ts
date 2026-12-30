@@ -47,5 +47,6 @@ export const templates: Record<string, string> = {
     'Esta plantilla se aplica automáticamente al crear nuevas entradas del diario',
   'templates.removeConfirmTitle': '¿Dejar de usar «{{name}}» como plantilla?',
   'templates.removeConfirmDesc': 'La página se queda.',
+  'templates.removeConfirmDescJournal': 'La página se queda. Los días nuevos empiezan vacíos.',
   'templates.removeConfirmAction': 'Dejar de usar',
 }

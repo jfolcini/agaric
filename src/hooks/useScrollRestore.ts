@@ -1,14 +1,31 @@
 import { useEffect, useRef } from 'react'
 
-/** About three seconds at 60 Hz: the longest a scroll waits for content that is still loading. */
-export const LOADING_FRAMES = 180
+import { holdScroll, type ScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
+import type { JournalMode } from '@/stores/journal'
+import { arrivedByStep, periodStart } from '@/stores/navigation-history'
+
+/** How long the scroller rests before its place is read: that takes every row, too much for each frame of a scroll. */
+const REST_MS = 100
+
+/** A journal mode, and its period where it has one. The Agenda is a list apart. */
+export function journalPlaceKey(mode: JournalMode, date: Date): string {
+  return mode === 'agenda' ? mode : `journal:${mode}:${periodStart(mode, date)}`
+}
+
+const isJournal = (viewKey: string): boolean => viewKey.startsWith('journal:')
+
+/** Where a view was left: the block at its top, and the offset for a view that shows none. */
+interface Left {
+  place: ScrollPlace | null
+  top: number
+}
 
 /**
- * Saves and restores scroll position per view key on a scrollable container.
+ * Saves and restores scroll position per view key on the app's scroller (`#main-content`).
  *
- * Continuously tracks scroll position via a passive scroll listener and
- * restores the saved position when the view key changes, and again each frame
- * while the view's content is still too short to hold it.
+ * Continuously tracks the place via a passive scroll listener, brings a view
+ * back to the one it was left at when the view key changes, and holds it there
+ * while the view's content loads (`holdScroll`).
  *
  * Accepts the container *element* (state, not a ref) so the effects re-run
  * when the scroll viewport mounts late — the App shell's viewport only
@@ -20,6 +37,9 @@ export const LOADING_FRAMES = 180
  * scrolls there itself. A place already on screen scrolls nothing, so it could not be told apart
  * from a view still loading.
  *
+ * From one week, day or stream of the journal to another, only Back and Forward go to the place
+ * left there: the arrows and the mode tabs open it at its top, or Week on today (`openMode`).
+ *
  * Respects `prefers-reduced-motion` automatically — the global CSS rule
  * in `index.css` sets `scroll-behavior: auto` when reduced motion is
  * preferred.
@@ -29,56 +49,56 @@ export function useScrollRestore(
   viewKey: string,
   landing = false,
 ): void {
-  const scrollPositions = useRef<Map<string, number>>(new Map())
+  const places = useRef<Map<string, Left>>(new Map())
   const prevViewRef = useRef(viewKey)
+  // What a view scrolls through on its way back to its place is not where it was left.
+  const holding = useRef(false)
 
-  // Continuously save scroll position for the current view
+  // Continuously save the current view's place
   useEffect(() => {
     if (!container) return undefined
 
-    const key = viewKey
+    let rest: ReturnType<typeof setTimeout> | undefined
     function handleScroll() {
-      scrollPositions.current.set(key, container?.scrollTop ?? 0)
+      if (!container || holding.current) return
+      const top = container.scrollTop
+      places.current.set(viewKey, { place: null, top })
+      clearTimeout(rest)
+      rest = setTimeout(() => places.current.set(viewKey, { place: scrollPlace(), top }), REST_MS)
     }
 
     container.addEventListener('scroll', handleScroll, { passive: true })
-    return () => container.removeEventListener('scroll', handleScroll)
+    return () => {
+      clearTimeout(rest)
+      container.removeEventListener('scroll', handleScroll)
+    }
   }, [viewKey, container])
 
-  // On view change: restore the incoming view's position. Its content may still be
-  // loading (a page's blocks arrive over IPC), and a position past what is drawn
-  // clamps, so it is set again each frame as the content grows: until it holds, the
-  // user scrolls by hand, the view itself scrolls (to a block opened from a link), or
-  // LOADING_FRAMES pass. Not first set a frame later: the view may have scrolled by then.
+  // On view change: restore the incoming view's place, at once: a frame later the view may have
+  // scrolled itself (to a block opened from a link), which then is no longer told apart.
   useEffect(() => {
     if (!container) return undefined
     if (prevViewRef.current === viewKey) return undefined
+    const anew = isJournal(prevViewRef.current) && isJournal(viewKey) && !arrivedByStep()
     prevViewRef.current = viewKey
     // Kept too: a view that then scrolls nothing is left at the top.
-    if (landing) scrollPositions.current.set(viewKey, 0)
-    const target = scrollPositions.current.get(viewKey) ?? 0
-    let reached = 0
-    let frames = 0
-    let rafId = 0
-    const place = () => {
+    if (landing || anew) places.current.delete(viewKey)
+    const left = places.current.get(viewKey)
+    if (left === undefined || left.top === 0) {
       // oxlint-disable-next-line react/immutability -- a DOM element, which only this scrolls back
-      container.scrollTop = target
-      reached = container.scrollTop
-      if (++frames < LOADING_FRAMES) rafId = requestAnimationFrame(again)
+      container.scrollTop = 0
+      return undefined
     }
-    const again = () => {
-      if (container.scrollTop <= reached && container.scrollTop < target) place()
-    }
-    place()
-    const stop = () => cancelAnimationFrame(rafId)
-    container.addEventListener('wheel', stop, { passive: true })
-    container.addEventListener('touchstart', stop, { passive: true })
-    container.addEventListener('keydown', stop)
+    holding.current = true
+    let shown = true
+    const stop = holdScroll(left.place, left.top, () => {
+      holding.current = false
+      // The scroll that ended it was not saved.
+      if (shown) places.current.set(viewKey, { place: scrollPlace(), top: container.scrollTop })
+    })
     return () => {
+      shown = false
       stop()
-      container.removeEventListener('wheel', stop)
-      container.removeEventListener('touchstart', stop)
-      container.removeEventListener('keydown', stop)
     }
   }, [viewKey, container, landing])
 }

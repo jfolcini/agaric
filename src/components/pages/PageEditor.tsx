@@ -6,7 +6,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DonePanel } from '@/components/agenda/DonePanel'
@@ -36,8 +36,15 @@ import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
+import {
+  holdScroll,
+  placeOf,
+  type ScrollPlace,
+  scrollPlace,
+} from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -46,6 +53,7 @@ import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { useNavigationStore } from '@/stores/navigation'
@@ -75,6 +83,57 @@ export function PageEditor({
       <PageEditorInner pageId={pageId} title={title} onNavigateToPage={onNavigateToPage} />
     </PageBlockStoreProvider>
   )
+}
+
+/**
+ * What puts the caret into the page's text, at the start of the first block on the screen, and says
+ * whether it did; undefined where the page shows no text to write in.
+ */
+function useWriteInText(
+  canvasShown: boolean,
+  pageModeOffered: boolean,
+  { wanted, editorRef: pageModeRef }: Pick<ReturnType<typeof usePageMode>, 'wanted' | 'editorRef'>,
+  handleAddBlock: () => Promise<void>,
+): (() => boolean) | undefined {
+  const pageStore = usePageBlockStoreApi()
+  const setFocused = useBlockStore((s) => s.setFocused)
+  const hasText = pageModeOffered && !canvasShown
+  const writeInText = useCallback((): boolean => {
+    const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
+    const first = scrollPlace()?.blockId ?? undefined
+    // No block on the screen is not an empty page: it can be scrolled past its text, or not loaded.
+    if (first === undefined && (loading || loadFailed || loaded.length > 0)) return false
+    if (wanted) pageModeRef.current?.writeAt?.(first)
+    else if (first === undefined) {
+      // The blank line an empty page gets may be on its way.
+      void Promise.resolve(seeding).then((seeded) =>
+        seeded ? setFocused(seeded, 'start') : handleAddBlock(),
+      )
+    } else setFocused(first, 'start')
+    return true
+  }, [pageStore, wanted, pageModeRef, handleAddBlock, setFocused])
+
+  // Enter while nothing has the focus, as on a page just opened from the keyboard.
+  useEffect(() => {
+    if (!hasText) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented) return
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+      const nothing = [document.body, document.getElementById('main-content')]
+      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
+      // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
+      if (useBlockStore.getState().selectionFocusId !== null) return
+      // The block opens a frame later, and the first letters can come sooner.
+      const typeAhead = startTypeAhead()
+      typeAhead.handOver()
+      if (writeInText()) e.preventDefault()
+      else typeAhead.drop()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [hasText, writeInText])
+
+  return hasText ? writeInText : undefined
 }
 
 function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): React.ReactElement {
@@ -286,14 +345,25 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     setSourcePageId(null)
   }
   const sourceMode = sourcePageId === pageId && isTagPage === false
-  const { afterFlush } = pageMode
+  const { afterFlush, editorRef: pageModeRef } = pageMode
+  // Where the page was when source mode opened: the buffer opens there, and closing it goes back.
+  const [sourceFrom, setSourceFrom] = useState<{ place: ScrollPlace | null; top: number }>({
+    place: null,
+    top: 0,
+  })
   const handleEditSource = useCallback(() => {
+    const caretIn =
+      pageModeRef.current?.cursor()?.blockId ?? useBlockStore.getState().focusedBlockId
+    const top = document.getElementById('main-content')?.scrollTop ?? 0
+    // At its top a page shows its title, and the buffer what comes before the blocks.
+    const place = (caretIn && placeOf(caretIn)) || (top === 0 ? null : scrollPlace())
     // Page mode's unsaved text first, or the buffer would load without it.
     afterFlush(() => {
       setFocused(null)
+      setSourceFrom({ place, top })
       setSourcePageId(pageId)
     })
-  }, [pageId, setFocused, afterFlush])
+  }, [pageId, setFocused, afterFlush, pageModeRef])
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
@@ -322,10 +392,17 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   useEffect(() => {
     if (!focusKebab.current) return
     focusKebab.current = false
-    kebabRef.current?.focus()
+    kebabRef.current?.focus({ preventScroll: true })
   }, [sourceClosed])
+  const backToPlace = useEffectEvent(() => holdScroll(sourceFrom.place, sourceFrom.top))
+  const heldAfter = useRef(0)
+  useEffect(() => {
+    if (sourceClosed === heldAfter.current) return undefined
+    heldAfter.current = sourceClosed
+    return backToPlace()
+  }, [sourceClosed, pageId])
   // The buffer's link to page mode, which opens on the store, so that is read again first. The
-  // header is read again too, and the caret goes to the page's start: nothing else takes the focus.
+  // header is read again too, and the caret goes to the block it opened at: nothing else takes the focus.
   const { changeMode } = pageMode
   const handleSwitchToPage = useCallback(() => {
     void pageStore
@@ -334,10 +411,12 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       .finally(() => {
         setSourcePageId(null)
         setSourceClosed((closed) => closed + 1)
-        setFocused(pageStore.getState().blocks[0]?.id ?? null)
+        const read = pageStore.getState()
+        const blockId = sourceFrom.place?.blockId
+        setFocused(blockId && read.blocksById.has(blockId) ? blockId : (read.blocks[0]?.id ?? null))
         changeMode('page')
       })
-  }, [pageStore, changeMode, setFocused])
+  }, [pageStore, changeMode, setFocused, sourceFrom])
 
   // Clear undo state for the previous page when navigating away or unmounting
   useEffect(
@@ -376,6 +455,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       release()
     }
   }, [setFocused, pageId, t, pageStore])
+
+  const onWriteInText = useWriteInText(canvasShown, pageModeOffered, pageMode, handleAddBlock)
 
   // ── Click on page background whitespace closes active editor ──
   const handleBackgroundMouseDown = useCallback((e: React.PointerEvent) => {
@@ -430,6 +511,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
         onToggleCanvas={toggleCanvas}
+        onWriteInText={onWriteInText}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}
@@ -458,6 +540,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       {sourceMode ? (
         <PageSourceEditor
           pageId={pageId}
+          openAt={sourceFrom.place}
           onClose={handleCloseSource}
           onSwitchToPage={handleSwitchToPage}
           pageModeBlocked={pageMode.blocked}

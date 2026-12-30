@@ -8,6 +8,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { getWeekRange } from '@/lib/date-utils'
 import { safePersistStorage } from '@/lib/safe-persist-storage'
 import { createPerSpaceSlice } from '@/stores/createPerSpaceSlice'
 
@@ -21,6 +22,10 @@ interface JournalStore {
   currentDateBySpace: Record<string, string>
   /** Last-active mode per space. */
   modeBySpace: Record<string, JournalMode>
+  /** The mode each space went to its Agenda from, where *Journal* in the sidebar returns. */
+  modeBeforeAgendaBySpace: Record<string, JournalMode>
+  /** How many days back from today Stream has loaded this session: Back to one of them needs them all. */
+  streamDays: number
   /** The day the store last knew as today: a date that stands on it moves to the next one. */
   knownToday: string
   /** Date string (YYYY-MM-DD) to scroll into view after render, or null. */
@@ -28,6 +33,8 @@ interface JournalStore {
   /** Panel to scroll to after navigating to daily view, or null. */
   scrollToPanel: JournalPanel | null
   setMode: (mode: JournalMode) => void
+  /** Set the mode, and the date where one is given: Week opens on today where it holds it. */
+  openMode: (mode: JournalMode, date?: Date) => void
   setCurrentDate: (date: Date) => void
   navigateToDate: (date: Date, mode: JournalMode) => void
   /** Set currentDate and request a scroll to a specific date section. */
@@ -76,6 +83,13 @@ const JOURNAL_MODES: ReadonlySet<string> = new Set<JournalMode>([
   'stream',
 ])
 
+/** The day the week of `date` opens on: today, or `null` for its top, where its first day is too. */
+function weekOpensOn(date: Date): string | null {
+  const { start, end } = getWeekRange(date)
+  const today = dateToISO(new Date())
+  return dateToISO(start) < today && today <= dateToISO(end) ? today : null
+}
+
 /** Coerce a persisted value into a `Record<string, string>`, dropping values that are not calendar dates. */
 function coerceDateBySpace(raw: unknown): Record<string, string> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
@@ -115,7 +129,10 @@ function onToday(
  */
 function coercePersistedJournal(
   persisted: unknown,
-): Pick<JournalStore, 'currentDateBySpace' | 'modeBySpace' | 'knownToday'> {
+): Pick<
+  JournalStore,
+  'currentDateBySpace' | 'modeBySpace' | 'modeBeforeAgendaBySpace' | 'knownToday'
+> {
   const blob = (persisted != null && typeof persisted === 'object' ? persisted : {}) as Record<
     string,
     unknown
@@ -123,9 +140,17 @@ function coercePersistedJournal(
   return {
     currentDateBySpace: coerceDateBySpace(blob['currentDateBySpace']),
     modeBySpace: coerceModeBySpace(blob['modeBySpace']),
+    modeBeforeAgendaBySpace: coerceModeBySpace(blob['modeBeforeAgendaBySpace']),
     // '' stands on no date: a blob from before the field keeps its dates.
     knownToday: typeof blob['knownToday'] === 'string' ? blob['knownToday'] : '',
   }
+}
+
+function beforeAgenda(state: JournalStore, key: string): Record<string, JournalMode> {
+  const mode = state.modeBySpace[key]
+  return mode === undefined || mode === 'agenda'
+    ? state.modeBeforeAgendaBySpace
+    : { ...state.modeBeforeAgendaBySpace, [key]: mode }
 }
 
 /**
@@ -151,6 +176,9 @@ const journalSlice = createPerSpaceSlice<JournalStore, { date: Date; mode: Journ
   setSlice: (state, key, value) => ({
     currentDateBySpace: { ...state.currentDateBySpace, [key]: dateToISO(value.date) },
     modeBySpace: { ...state.modeBySpace, [key]: value.mode },
+    ...(value.mode === 'agenda' && {
+      modeBeforeAgendaBySpace: beforeAgenda(state, key),
+    }),
   }),
   fallback: () => ({ date: new Date(), mode: 'daily' }),
   seedOnSwitch: true,
@@ -167,11 +195,22 @@ export const useJournalStore = create<JournalStore>()(
       currentDate: new Date(),
       currentDateBySpace: {},
       modeBySpace: {},
+      modeBeforeAgendaBySpace: {},
+      streamDays: 0,
       knownToday: dateToISO(new Date()),
       scrollToDate: null,
       scrollToPanel: null,
       setMode: (mode) =>
         set((state) => journalSlice.applyActive(state, { date: state.currentDate, mode })),
+      openMode: (mode, date) => {
+        const { mode: from, currentDate, navigateToDate } = get()
+        const opened = date ?? currentDate
+        // Week again, from another view, is left where it was.
+        if (mode === 'weekly' && (date !== undefined || from !== mode)) {
+          set({ scrollToDate: weekOpensOn(opened) })
+        }
+        navigateToDate(opened, mode)
+      },
       setCurrentDate: (date) =>
         set((state) => journalSlice.applyActive(state, { date, mode: state.mode })),
       navigateToDate: (date, mode) =>
@@ -212,6 +251,7 @@ export const useJournalStore = create<JournalStore>()(
       partialize: (state) => ({
         currentDateBySpace: state.currentDateBySpace,
         modeBySpace: state.modeBySpace,
+        modeBeforeAgendaBySpace: state.modeBeforeAgendaBySpace,
         knownToday: state.knownToday,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
@@ -231,3 +271,8 @@ export const useJournalStore = create<JournalStore>()(
  * at import and is otherwise unreachable from tests.
  */
 export const reconcileJournalOnSpaceChange = journalSlice.attach(useJournalStore)
+
+// The app started in Week, which opens as from its tab.
+if (useJournalStore.getState().mode === 'weekly') {
+  useJournalStore.setState((state) => ({ scrollToDate: weekOpensOn(state.currentDate) }))
+}

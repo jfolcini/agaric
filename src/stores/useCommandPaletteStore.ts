@@ -1,14 +1,13 @@
 /**
  * Command palette (Cmd/Ctrl+K) state. The `>` prefix enters `'commands'`
  * mode and backspacing it returns to `'search'`. `previousFocusedElement` and
- * `previousSelectionRange` are where a `[[page]]` link is inserted and where
- * focus returns on close. cmdk keeps its own highlighted item; matching lives
- * in `CommandPalette.tsx`.
+ * `previousSelectionRange` are where a `[[page]]` link is inserted. cmdk keeps
+ * its own highlighted item; matching lives in `CommandPalette.tsx`.
  */
 
 import { create } from 'zustand'
 
-import { holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
+import { editedSpan, holdCaret, type ReopenHeldCaret } from '@/editor/held-caret'
 
 /** Palette modes. `'nav'`, `'spaces'`, `'agents'` and `'settings'` are reserved for later. */
 export type PaletteMode =
@@ -55,8 +54,8 @@ interface CommandPaletteState {
   /** Handoff slot for escalating to the search view, consumed by `SearchPanel` on mount. */
   pendingViewQuery: string | null
   /**
-   * The element focused when the palette opened: where a `[[page]]` link goes
-   * and where focus returns. `null` when opened cold; autocomplete then only
+   * The element focused when the palette opened: where a `[[page]]` link goes.
+   * `null` when opened cold; autocomplete then only
    * navigates.
    */
   previousFocusedElement: HTMLElement | null
@@ -72,6 +71,8 @@ interface CommandPaletteState {
   pagesFirst: boolean
   /** Reopens the block that was being edited at open; `null` when none was. */
   reopenHeldCaret: ReopenHeldCaret | null
+  /** That block and its caret, which going to another page leaves it with, as Ctrl+Tab does. */
+  heldSpan: ReturnType<typeof editedSpan>
 
   /** Open the palette in search mode. Captures the current focused element. */
   open$: () => void
@@ -105,6 +106,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
   newTab: false,
   pagesFirst: false,
   reopenHeldCaret: null,
+  heldSpan: null,
 
   open$: () => {
     // `HTMLElement` so `.focus()` is callable; `<body>` means nothing was focused.
@@ -132,6 +134,7 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
       newTab: false,
       pagesFirst: false,
       reopenHeldCaret: holdCaret(),
+      heldSpan: editedSpan(),
     })
   },
 
@@ -163,15 +166,3 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set, get) => 
     set({ pendingViewQuery: q })
   },
 }))
-
-/** Resolves once the palette is closed; at once when it is. */
-export function paletteClosed(): Promise<void> {
-  if (!useCommandPaletteStore.getState().open) return Promise.resolve()
-  return new Promise((resolve) => {
-    const stop = useCommandPaletteStore.subscribe((state) => {
-      if (state.open) return
-      stop()
-      resolve()
-    })
-  })
-}

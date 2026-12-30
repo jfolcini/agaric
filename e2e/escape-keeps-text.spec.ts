@@ -71,7 +71,7 @@ test.describe('Escape keeps the text (#5160 D17) @editor', () => {
     await expect(row).toHaveText(EDITED)
 
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await expect(row).toHaveText(original)
 
     await reopenPage(page, PAGE)

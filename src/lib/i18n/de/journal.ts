@@ -29,7 +29,7 @@ export const journal: Record<string, string> = {
   'journal.noBlocks': 'Nichts geschrieben am {{date}}.',
   'journal.addFirstBlock': 'Ersten Block hinzufügen',
   'journal.templatePreviewHint': 'Klicke, um zu schreiben. Der Tag wird erst dann gespeichert.',
-  'journal.emptyHint': 'Tippe / für Befehle · Journalvorlagen sind pro Bereich konfigurierbar',
+  'journal.emptyHint': 'Tippe / für Befehle',
   'journal.dayAriaLabel': 'Journal für {{date}}',
   'journal.dueBadge': 'fällig',
   'journal.refsBadge': 'Verw.',

@@ -451,6 +451,8 @@ export async function ungroupAgenda(page: Page): Promise<void> {
   await page.getByRole('list', { name: 'Group by' }).getByText('None', { exact: true }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('agenda-group-header')).toHaveCount(0)
+  // While it closes it takes the focus back, and that closes a popover opened meanwhile.
+  await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0)
 }
 
 /**

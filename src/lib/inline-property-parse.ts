@@ -117,7 +117,6 @@ export function isInlinePropertyKey(key: string): boolean {
  * folds to ({@link foldPropertyKey}), as `Due-Date` names `due_date`; else `typed`.
  */
 export function knownSpelling(typed: string, keys: readonly string[]): string {
-  if (keys.includes(typed)) return typed
   const folded = foldPropertyKey(typed)
   const alike = new Set(keys.filter((key) => foldPropertyKey(key) === folded))
   return alike.size === 1 ? ([...alike][0] as string) : typed

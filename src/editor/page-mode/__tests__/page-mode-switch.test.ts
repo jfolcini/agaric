@@ -6,7 +6,12 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { restoreScrollPlace, scrollPlace } from '@/editor/page-mode/page-mode-switch'
+import {
+  holdScroll,
+  placeOf,
+  restoreScrollPlace,
+  scrollPlace,
+} from '@/editor/page-mode/page-mode-switch'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -42,6 +47,39 @@ describe('scrollPlace', () => {
     expect(scrollPlace()).toBeNull()
     document.body.innerHTML = '<div class="page-editor"><li data-block-id="A"></li></div>'
     expect(scrollPlace()).toBeNull()
+  })
+})
+
+describe('a journal day in the place', () => {
+  const days = `
+    <section id="journal-2026-03-02" data-box="-300 30"></section>
+    <section id="journal-2026-03-01" data-box="30 330"></section>`
+
+  it('is the day at the top, with no block where none shows', () => {
+    scroller(days)
+    const day = { id: 'journal-2026-03-01', top: -20 }
+    expect(scrollPlace()).toEqual({ blockId: null, top: -20, day })
+  })
+
+  it('is scrolled to while its block is not drawn', () => {
+    const box = scroller(days)
+    box.scrollTop = 100
+    holdScroll({ blockId: 'GONE', top: 5, day: { id: 'journal-2026-03-01', top: 15 } }, 700)()
+    // 30 on screen, 20 above the scroller's top at 50, and 15 below it before.
+    expect(box.scrollTop).toBe(65)
+  })
+})
+
+describe('placeOf', () => {
+  it('is where a block starts, and none for one that starts out of view', () => {
+    scroller(`
+      <li data-block-id="CUT" data-box="20 200"></li>
+      <li data-block-id="IN" data-box="200 240"></li>`)
+    const box = document.getElementById('main-content') as HTMLElement
+    Object.defineProperty(box, 'clientHeight', { value: 550 })
+    expect(placeOf('IN')).toEqual({ blockId: 'IN', top: 150 })
+    expect(placeOf('CUT')).toBeNull()
+    expect(placeOf('ELSEWHERE')).toBeNull()
   })
 })
 

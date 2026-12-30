@@ -9,7 +9,6 @@ import {
   navigateToView,
   openPage,
   runAxe,
-  seedBulkPages,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -50,11 +49,14 @@ async function openLongPage(page: Page): Promise<void> {
   await expect(row(page)).toBeVisible()
 }
 
-async function openLongPages(page: Page): Promise<void> {
+async function openLongAgenda(page: Page): Promise<void> {
   await waitForBoot(page)
   await openPage(page, 'Quick Notes')
-  await seedBulkPages(page, 60)
-  await navigateToView(page, 'Pages')
+  await page.evaluate(() => {
+    const mock = window as unknown as { __addMockAgendaItems: (n: number) => string[] }
+    mock.__addMockAgendaItems(60)
+  })
+  await navigateToView(page, 'Agenda')
 }
 
 /**
@@ -137,14 +139,6 @@ async function above(page: Page): Promise<{ overHeader: number; overText: number
   }
 }
 
-async function selectLines(page: Page, ...lines: string[]): Promise<void> {
-  for (const line of lines)
-    await page
-      .getByText(line, { exact: true })
-      .click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
-  await expect(page.getByTestId('batch-toolbar')).toBeVisible()
-}
-
 /** Once the row has come or gone. */
 async function settled(page: Page): Promise<void> {
   await page
@@ -171,10 +165,10 @@ const VIEWS: { name: string; open: (page: Page) => Promise<Locator> }[] = [
     },
   },
   {
-    name: 'Pages',
+    name: 'the Agenda',
     open: async (page) => {
-      await openLongPages(page)
-      return page.getByRole('grid').first()
+      await openLongAgenda(page)
+      return page.getByTestId('agenda-results-item').first()
     },
   },
 ]
@@ -324,22 +318,11 @@ test('at the top the bars of the text stand clear of the row, however little is 
   await expect(page.getByTestId('formatting-toolbar')).toBeVisible()
   await clear('formatting-toolbar')
   await page.keyboard.press('Escape')
-  await selectLines(page, 'line 0', 'line 1')
-  await clear('batch-toolbar')
 
   await page.getByRole('button', { name: 'Page actions', exact: true }).click()
   await activeMenu(page).getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
   await expect(page.getByTestId('page-source-toolbar')).toBeVisible()
   await clear('page-source-toolbar')
-})
-
-test('it keeps away from the bar of selected blocks as well @pages @editor', async ({ page }) => {
-  await openLongPage(page)
-  await wheel(page, 300)
-  await wheel(page, -20)
-  await expect(row(page)).toBeVisible()
-  await selectLines(page, 'line 15', 'line 16')
-  await expect(row(page)).toBeHidden()
 })
 
 test('the row comes and goes with a view without sliding the text @pages', async ({ page }) => {

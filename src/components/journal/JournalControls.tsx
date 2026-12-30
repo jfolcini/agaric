@@ -21,7 +21,7 @@ import {
 } from 'date-fns'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, House } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -45,11 +45,12 @@ import {
   MIN_JOURNAL_DATE,
 } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 // Lazy: the calendar (react-day-picker) loads when it is first opened.
-const JournalCalendarDropdown = lazy(() =>
+const JournalCalendarDropdown = lazyPart(() =>
   import('@/components/journal/JournalCalendarDropdown').then((m) => ({
     default: m.JournalCalendarDropdown,
   })),
@@ -80,16 +81,17 @@ export function journalPanelId(mode: string): string {
 
 export function JournalControls(): React.ReactElement {
   const { t } = useTranslation()
-  const { mode, currentDate, setMode, setCurrentDate, navigateToDate, goToToday } = useJournalStore(
-    useShallow((s) => ({
-      mode: s.mode,
-      currentDate: s.currentDate,
-      setMode: s.setMode,
-      setCurrentDate: s.setCurrentDate,
-      navigateToDate: s.navigateToDate,
-      goToToday: s.goToToday,
-    })),
-  )
+  const { mode, currentDate, openMode, setCurrentDate, navigateToDate, goToToday } =
+    useJournalStore(
+      useShallow((s) => ({
+        mode: s.mode,
+        currentDate: s.currentDate,
+        openMode: s.openMode,
+        setCurrentDate: s.setCurrentDate,
+        navigateToDate: s.navigateToDate,
+        goToToday: s.goToToday,
+      })),
+    )
   const today = useToday()
   const [calendarOpen, setCalendarOpen] = useState(false)
   // A dragged task opens the calendar for one drop.
@@ -257,7 +259,7 @@ export function JournalControls(): React.ReactElement {
           (Agenda fires IPC on mount); Enter, Space or a click selects. */}
       <Tabs
         value={mode}
-        onValueChange={(next) => setMode(next as JournalMode)}
+        onValueChange={(next) => openMode(next as JournalMode)}
         activationMode="manual"
         className="contents"
       >
@@ -287,7 +289,7 @@ export function JournalControls(): React.ReactElement {
         modes={JOURNAL_MODES}
         mode={mode}
         labels={modeLabels}
-        onSelect={setMode}
+        onSelect={openMode}
       />
 
       <div className="hidden sm:block flex-1" />
@@ -377,7 +379,7 @@ export function JournalControls(): React.ReactElement {
                 variant="outline"
                 size="xs"
                 className={cn(
-                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
                   onToday && 'text-muted-foreground',
                 )}
                 aria-current={onToday ? 'date' : undefined}
@@ -420,7 +422,7 @@ export function JournalControls(): React.ReactElement {
                 }}
                 onSelectWeek={(dates) => {
                   if (dates.length > 0) {
-                    navigateToDate(dates[0] as Date, 'weekly')
+                    openMode('weekly', dates[0] as Date)
                     setCalendarOpen(false)
                   }
                 }}

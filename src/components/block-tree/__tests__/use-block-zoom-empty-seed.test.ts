@@ -15,7 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { createElement, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -25,6 +25,7 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
+import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
@@ -135,6 +136,92 @@ beforeEach(() => {
 })
 
 describe('useBlockZoomEmptySeed', () => {
+  it.each([
+    ['the menu of a button pressed since the zoom stays open', ['button'], null],
+    ['a button pressed before another place does not keep the caret', ['button', 'page'], 'CHILD'],
+  ])('%s', async (_name, pressed, focused) => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    renderHook(() => useBlockZoomEmptySeed(makeParams()))
+    for (const place of pressed) fireEvent.pointerDown(place === 'button' ? button : document.body)
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(pageStore.getState().blocks.map((b) => b.id)).toContain('CHILD'))
+    expect(useBlockStore.getState().focusedBlockId).toBe(focused)
+    button.remove()
+  })
+
+  // The zoom shows once the page's blocks are there.
+  it('leaves the menu of a button pressed while the page loaded open', async () => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams({ loading: true, zoomedBlockId: null }),
+    })
+    fireEvent.pointerDown(button)
+    rerender(makeParams())
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(pageStore.getState().blocks.map((b) => b.id)).toContain('CHILD'))
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    button.remove()
+  })
+
+  it('takes the caret after the last line is deleted from its menu', async () => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams({ zoomRootHasChildren: true }),
+    })
+    fireEvent.pointerDown(button)
+    rerender(makeParams())
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('CHILD'))
+    button.remove()
+  })
+
+  it('stops listening for presses once the pane is gone', () => {
+    const left = listenersLeftBy(document, () =>
+      renderHook(() => useBlockZoomEmptySeed(makeParams({ enabled: false }))).unmount(),
+    )
+    expect(left).not.toContain('pointerdown')
+  })
+
+  it('takes the caret in a block zoomed into by a button', async () => {
+    const pending = parkCreates()
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })],
+    })
+    const button = document.createElement('button')
+    document.body.append(button)
+    const { rerender } = renderHook((props) => useBlockZoomEmptySeed(props), {
+      initialProps: makeParams({ zoomedBlockId: null }),
+    })
+    fireEvent.pointerDown(button)
+    rerender(makeParams())
+
+    pending.get('LEAF')?.resolve(created('CHILD', 'LEAF'))
+
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('CHILD'))
+    button.remove()
+  })
+
   // No active space: no seed is created; hydration is the trigger.
   it('creates nothing while there is no active space, then seeds once one hydrates', async () => {
     useSpaceStore.setState({ currentSpaceId: null })

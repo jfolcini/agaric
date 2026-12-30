@@ -23,6 +23,7 @@ import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const notified = vi.hoisted(() =>
   Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn() }),
@@ -34,11 +35,6 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
   return { ...actual, importMarkdown: (...args: unknown[]) => mockImportMarkdown(...args) }
 })
-
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: (selector: (s: { navigateToPage: () => void }) => unknown) =>
-    selector({ navigateToPage: vi.fn() }),
-}))
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -68,6 +64,7 @@ const card = (
 )
 
 beforeEach(() => {
+  useTabsStore.setState({ navigateToPage: vi.fn() })
   __resetImportRunnerForTests()
   vi.clearAllMocks()
   mockImportMarkdown.mockReset()

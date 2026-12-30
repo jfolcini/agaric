@@ -27,8 +27,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-import { LOADING_FRAMES } from '@/hooks/useScrollRestore'
 import { shouldReduceMotion } from '@/lib/preferences'
+import { whileLoading } from '@/lib/while-loading'
 
 export interface UseScrollToFocusOptions {
   /**
@@ -94,28 +94,21 @@ export function useScrollToFocus(
 
 /**
  * Scroll to what `find` returns, and again whenever content that loads later moves it or makes the
- * room to reach it, for LOADING_FRAMES or until the user acts. Returns what stops it.
+ * room to reach it (`whileLoading`). Returns what stops it.
  */
-function follow(find: () => Element | null, options: ScrollIntoViewOptions): () => void {
-  let frames = 0
+export function follow(
+  find: () => Element | null,
+  options: ScrollIntoViewOptions,
+  onEnd?: () => void,
+): () => void {
   let place = ''
-  let rafId = 0
-  const step = () => {
+  return whileLoading(() => {
     const el = find()
     const scroller = el?.closest('[data-slot="scroll-area-viewport"]')
     const top = Math.round((el?.getBoundingClientRect().top ?? 0) + (scroller?.scrollTop ?? 0))
     const now = `${top}/${scroller?.scrollHeight}`
     if (el && now !== place) el.scrollIntoView(options)
     if (el) place = now
-    if (++frames < LOADING_FRAMES) rafId = requestAnimationFrame(step)
-    else stop()
-  }
-  const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-  const stop = () => {
-    cancelAnimationFrame(rafId)
-    for (const act of acts) window.removeEventListener(act, stop, true)
-  }
-  for (const act of acts) window.addEventListener(act, stop, { capture: true, passive: true })
-  step()
-  return stop
+    return true
+  }, onEnd)
 }

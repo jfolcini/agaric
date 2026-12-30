@@ -7,7 +7,8 @@
  * `[[` picker's own matcher (`matchPages`). Whether a page already carries the
  * name follows the picker's own rule for a typed name: a title or an alias,
  * ignoring case. Then Open it is the primary action and Create is disabled.
- * A blank title creates the first free `Untitled N`.
+ * A blank title creates the first free `Untitled N`, and one that ends in a
+ * slash the first free one in that folder.
  *
  * In a space with templates the page can start from one: its lines are put in
  * before the page opens, since an open page without lines gets an empty first
@@ -42,7 +43,6 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { startTypeAhead } from '@/editor/type-ahead'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
 import { usePageCreation } from '@/hooks/usePageCreation'
 import { unwrap } from '@/lib/app-error'
@@ -50,6 +50,7 @@ import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { typedPageName } from '@/lib/page-tree'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
@@ -184,14 +185,8 @@ export function NewPageDialog({
     }
   }, [spaceId])
   const template = templates.find((page) => page.id === templateId)
-  // Radix returns focus only to a `DialogTrigger`, and this dialog is opened
-  // from anywhere, so it returns focus to what had it — unless a page was
-  // opened, whose view takes focus instead.
-  const [returnFocusTo] = useState(() => document.activeElement)
-  const openedPageRef = useRef(false)
-  useFocusOnClose(open, () => {
-    if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
-  })
+  // It takes the focus, which otherwise goes back to where it was.
+  const [openedPage, setOpenedPage] = useState(false)
 
   // This dialog's own matcher cache, filled once on open the way `[[` fills
   // the picker's (its empty query): without it a query past two characters
@@ -213,7 +208,7 @@ export function NewPageDialog({
 
   const runSearch = useCallback(async (value: string): Promise<SearchResult | null> => {
     const seq = ++searchSeqRef.current
-    const name = value.trim()
+    const name = typedPageName(value)
     let next: SearchResult = { ...NO_RESULT, name }
     if (name !== '') {
       try {
@@ -239,7 +234,7 @@ export function NewPageDialog({
     if (startTitle.trim() !== '') search.schedule(startTitle)
   }, [startTitle, search])
 
-  const name = title.trim()
+  const name = typedPageName(title)
   const existing = result.name === name ? result.existing : undefined
   const slash = name.lastIndexOf('/')
   const parentPath = slash > 0 ? name.slice(0, slash) : ''
@@ -247,7 +242,7 @@ export function NewPageDialog({
   const openPage: typeof onOpenPage = (...page) => {
     search.cancel()
     removePreference(PREFERENCES.newPageDraft)
-    openedPageRef.current = true
+    setOpenedPage(true)
     onOpenPage(...page)
     onOpenChange(false)
   }
@@ -303,7 +298,11 @@ export function NewPageDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content data-testid="new-page-dialog" aria-describedby={undefined}>
+      <Content
+        data-testid="new-page-dialog"
+        aria-describedby={undefined}
+        onCloseAutoFocus={openedPage ? (event) => event.preventDefault() : undefined}
+      >
         <Header>
           <Title>{t('newPageDialog.title')}</Title>
         </Header>

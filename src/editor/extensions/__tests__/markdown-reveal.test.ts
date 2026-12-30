@@ -24,7 +24,7 @@ import { undoDepth } from '@tiptap/pm/history'
 import { NodeSelection } from '@tiptap/pm/state'
 import { EditorContent } from '@tiptap/react'
 import { createElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockLink } from '@/editor/extensions/block-link'
 import { BlockRef } from '@/editor/extensions/block-ref'
@@ -2159,6 +2159,17 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     expect(getSelection()?.toString()).toBe('plain')
   })
 
+  it('takes a double click above the line’s letters from the browser, which would select another word', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    ed.commands.setTextSelection(9)
+    const rects = vi.spyOn(Range.prototype, 'getClientRects')
+    onTestFinished(() => rects.mockRestore())
+    rects.mockReturnValue([new DOMRect(0, 10, 50, 10)] as unknown as DOMRectList)
+    expect(doubleClick(ed, 9, 9)).toBe(true)
+    expect(range(ed)).toEqual([7, 11])
+  })
+
   it('takes a press in the padding left of the text for one on the line’s first word', () => {
     const ed = createEditor(BOLD)
     layOutLine(ed)
@@ -2174,7 +2185,7 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     expect(range(ed)).toEqual([1, 6])
   })
 
-  it('holds the word under the second press where the first was not on this document’s text', () => {
+  it('selects the word the caret is on where the first press was not on this document’s text', () => {
     // The first press was on the block's static render, which the editor then replaced.
     const ed = createEditor(BOLD)
     layOutLine(ed)
@@ -2189,7 +2200,7 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     ed.commands.setTextSelection(9)
     release()
     layOutLine(ed)
-    expect(press(ed, 8, 2)).toBe(false)
+    expect(press(ed, 3, 2)).toBe(true)
     expect(range(ed)).toEqual([7, 11])
     release()
 
@@ -2200,7 +2211,17 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     ed.commands.setContent(parse('other **words** here') as unknown as Record<string, unknown>)
     ed.commands.setTextSelection(10)
     release()
-    expect(press(ed, 3, 2)).toBe(false)
-    expect(range(ed)).toEqual([1, 6])
+    expect(press(ed, 3, 2)).toBe(true)
+    expect(range(ed)).toEqual([7, 12])
+    release()
+
+    // The first press was on the right half of the word's last letter.
+    ed.commands.setTextSelection(12)
+    ed.view.posAtCoords = () => null
+    press(ed, 3, 1)
+    release()
+    layOutLine(ed)
+    expect(press(ed, 3, 2)).toBe(true)
+    expect(range(ed)).toEqual([7, 12])
   })
 })

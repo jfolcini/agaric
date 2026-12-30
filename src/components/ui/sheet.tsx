@@ -9,10 +9,13 @@ import {
   DIALOG_BODY_VIEWPORT_CLASS,
   keepFocusFromBehind,
   keepOpenOnToast,
+  ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSheetPull } from '@/components/ui/use-sheet-pull'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { cn } from '@/lib/utils'
 
 // PERF: hoisted from an inline string in render — twMerge then only re-parses
@@ -31,8 +34,7 @@ import { cn } from '@/lib/utils'
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
-// Whether the sheet is open, and what closes it: Radix keeps its own state to itself.
-const SheetOpenContext = createContext(false)
+// What closes the sheet.
 const SheetCloseContext = createContext<() => void>(() => {})
 
 function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -48,11 +50,11 @@ function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrim
   )
   const close = useCallback(() => change(false), [change])
   return (
-    <SheetOpenContext value={open}>
+    <ModalOpenContext value={open}>
       <SheetCloseContext value={close}>
         <SheetPrimitive.Root data-slot="sheet" {...props} open={open} onOpenChange={change} />
       </SheetCloseContext>
-    </SheetOpenContext>
+    </ModalOpenContext>
   )
 }
 Sheet.displayName = 'Sheet'
@@ -108,7 +110,7 @@ function useBottomSheetOpen(): boolean {
 // Rendered inside the Content, which Radix keeps mounted through its exit, so it
 // marks the sheet while it is open, not for its whole time on screen.
 function BottomSheetMark(): null {
-  const open = use(SheetOpenContext)
+  const open = use(ModalOpenContext)
   useEffect(() => {
     if (!open) return
     changeOpenBottomSheets(1)
@@ -129,13 +131,17 @@ const SheetContent = ({
   side = 'right',
   showCloseButton = true,
   onInteractOutside,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
 }) => {
   const close = use(SheetCloseContext)
-  const pull = useSheetPull(side, use(SheetOpenContext), () => {
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
+  const open = use(ModalOpenContext)
+  const returnFocus = useReturnFocus(open, onCloseAutoFocus, ref)
+  const pull = useSheetPull(side, open, () => {
     // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
     const event = new CustomEvent('sheet.pull', {
       cancelable: true,
@@ -146,9 +152,8 @@ const SheetContent = ({
   })
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay onMouseDown={onMouseDown} />
       <SheetPrimitive.Content
-        ref={ref}
         data-slot="sheet-content"
         className={cn(
           SHEET_CONTENT_BASE,
@@ -162,16 +167,19 @@ const SheetContent = ({
           // (`--phone-header-h`) rather than slicing through the view title. With the
           // keyboard up both edges move with the layout viewport, which on
           // Android ends at the keyboard's top (`MainActivity.kt`).
+          // In a `short` window it takes the header's room too, for the field typed in.
           // Square: it spans the screen edge to edge (docs/UX.md).
           side === 'bottom' &&
-            'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+            'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] short:max-h-[calc(100dvh-var(--safe-area-top))] short:gap-2 short:py-2 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
           className,
         )}
         onBlur={keepFocusFromBehind}
         onInteractOutside={(event) => {
           keepOpenOnToast(event)
+          keepOpen(event)
           onInteractOutside?.(event)
         }}
+        {...returnFocus}
         {...pull}
         {...props}
       >
@@ -183,6 +191,7 @@ const SheetContent = ({
             className={cn(
               closeButtonClassName,
               'top-(--pane-gutter) right-(--pane-gutter) data-[state=open]:bg-secondary',
+              side === 'bottom' && 'short:top-0',
             )}
           >
             <CloseButtonIcon />
@@ -212,7 +221,7 @@ const SheetFooter = ({ ref, className, ...props }: React.ComponentProps<'div'>) 
   <div
     ref={ref}
     data-slot="sheet-footer"
-    className={cn('mt-auto flex flex-col gap-2', className)}
+    className={cn('mt-auto flex flex-col gap-2 short:flex-row short:*:flex-1', className)}
     {...props}
   />
 )
@@ -242,7 +251,12 @@ const SheetDescription = ({
   <SheetPrimitive.Description
     ref={ref}
     data-slot="sheet-description"
-    className={cn('text-sm text-muted-foreground', className)}
+    className={cn(
+      'text-sm text-muted-foreground',
+      // Gives a field its room; a sheet that only asks keeps the words it asks with.
+      'short:in-[[data-slot=sheet-content]:has(textarea,input)]:hidden',
+      className,
+    )}
     {...props}
   />
 )

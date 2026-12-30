@@ -161,6 +161,27 @@ describe('RenameDialog', () => {
     )
   })
 
+  it('drops the empty parts of a path, and refuses one with nothing else', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    render(
+      <RenameDialog
+        open
+        onOpenChange={vi.fn()}
+        onConfirm={onConfirm}
+        currentName="Garden/Beds"
+        isPath
+      />,
+    )
+    const field = screen.getByRole('textbox')
+    await user.clear(field)
+    await user.type(field, ' / {Enter}')
+    expect(onConfirm).not.toHaveBeenCalled()
+    await user.clear(field)
+    await user.type(field, 'Garden / Paths/{Enter}')
+    expect(onConfirm.mock.calls).toEqual([['Garden/Paths']])
+  })
+
   it.each([
     { of: 'a name', isPath: false, typed: 'Rest' },
     { of: 'a path', isPath: true, typed: 'Health/Rest' },

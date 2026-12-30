@@ -337,6 +337,31 @@ async fn suggested_properties_follow_direct_tags_and_name_nesting_6755() {
     );
 }
 
+/// A query block names the tag it looks for: a table of the tag's blocks on a
+/// page is not a row of itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn set_on_tagged_blocks_leaves_a_query_for_the_tag_be() {
+    let f = fixture().await;
+    f.set(&f.book, "tag_properties", keys(&["stage"]))
+        .await
+        .unwrap();
+    f.tagged("a book", &f.book).await;
+    let query = append_child(
+        &f.pool,
+        &f.mat,
+        &f.page,
+        &format!("{{{{query tag:#[{}]}}}}", f.book),
+    )
+    .await;
+    settle(&f.mat).await;
+
+    assert_eq!(
+        f.preview(f.write("final", false, false)).await.unwrap(),
+        counts(1, 0)
+    );
+    assert_eq!(f.suggested(&query).await, []);
+}
+
 /// A task on the journal template is not in the tag's table, so the write
 /// neither counts nor sets it; a plain block there is, and gets the value. The
 /// task is still offered the tag's keys: each new day copies what it holds.

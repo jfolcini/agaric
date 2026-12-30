@@ -603,6 +603,14 @@ test.describe('Projected occurrences in Agenda mode (#7343) @journal', () => {
       })
       await expect(entries).toHaveCount(100)
 
+      // The rows passed on the way down are measured only now; a button that moves loses the press.
+      const moved = await loadMore.evaluate(async (button) => {
+        button.scrollIntoView({ block: 'end' })
+        const { top } = button.getBoundingClientRect()
+        for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame)
+        return button.getBoundingClientRect().top - top
+      })
+      expect(moved).toBe(0)
       await loadMore.click()
       await expect(entries).toHaveCount(120)
       await expect(loadMore).toHaveCount(0)

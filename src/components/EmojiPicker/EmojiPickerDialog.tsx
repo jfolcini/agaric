@@ -36,9 +36,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
 
 export interface EmojiPickerDialogProps {
   open: boolean
@@ -60,7 +58,6 @@ export function EmojiPickerDialog({
 }: EmojiPickerDialogProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
-  useFocusOnClose(open, useReturnFocus(open))
 
   const handleSelect = useCallback(
     (char: string) => {

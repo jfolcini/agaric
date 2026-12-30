@@ -10,7 +10,7 @@
  *  - a11y compliance
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -178,7 +178,7 @@ describe('BatchActionToolbar', () => {
     })
   })
 
-  describe('on a phone', () => {
+  describe('its place', () => {
     const desktopWidth = window.innerWidth
     const setWidth = (value: number) =>
       Object.defineProperty(window, 'innerWidth', { configurable: true, value })
@@ -204,7 +204,7 @@ describe('BatchActionToolbar', () => {
       expect(room()).toBe('calc(112px - var(--safe-area-bottom))')
       expect(await axe(container)).toHaveNoViolations()
       unmount()
-      expect(room()).toBe('')
+      await waitFor(() => expect(room()).toBe(''))
     })
 
     it('keeps up with its height as its buttons wrap, until it goes', () => {
@@ -232,10 +232,12 @@ describe('BatchActionToolbar', () => {
       vi.unstubAllGlobals()
     })
 
-    it('elsewhere stays in the flow and claims no room', () => {
-      renderToolbar(112)
-      expect(screen.getByRole('toolbar')).not.toHaveClass('fixed')
-      expect(room()).toBe('')
+    it('elsewhere floats over the pane, and the views keep its height and margin free', async () => {
+      const { unmount } = renderToolbar(56)
+      expect(screen.getByRole('toolbar')).toHaveClass('absolute', 'bottom-4')
+      expect(room()).toBe('calc(56px + 1rem)')
+      unmount()
+      await waitFor(() => expect(room()).toBe(''))
     })
   })
 })

@@ -4,6 +4,17 @@ import * as React from 'react'
 import { useLongPress } from '@/hooks/useLongPress'
 import { cn } from '@/lib/utils'
 
+/**
+ * Whether the last input was a key that moves the focus. Only then does the focus
+ * open a tooltip: a menu or a dialog that closes gives its trigger the focus back,
+ * and the label would lie over the page with nobody asking for it. The focus is
+ * `:focus-visible` after an Escape too, so that does not tell them apart.
+ */
+let movesFocus = false
+const FOCUS_KEYS = /^(Tab|Home|End|Arrow(Up|Down|Left|Right))$/
+window.addEventListener('keydown', (e) => (movesFocus = FOCUS_KEYS.test(e.key)), true)
+window.addEventListener('pointerdown', () => (movesFocus = false), true)
+
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -202,6 +213,8 @@ const TooltipTrigger = ({
       onFocus={(e) => {
         onFocus?.(e)
         setPressed?.(false)
+        // Radix opens on every focus it is not kept from.
+        if (!movesFocus) e.preventDefault()
       }}
       onPointerMove={(e) => {
         onPointerMove?.(e)

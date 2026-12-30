@@ -30,7 +30,12 @@ import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
-import { type ToolbarItem, useToolbarOverflow } from '@/hooks/useToolbarOverflow'
+import {
+  OVERFLOW_TRIGGER_WIDTH_PX,
+  TOUCH_OVERFLOW_TRIGGER_WIDTH_PX,
+  type ToolbarItem,
+  useToolbarOverflow,
+} from '@/hooks/useToolbarOverflow'
 import { marksTextBar } from '@/lib/mark-above'
 import { cn } from '@/lib/utils'
 
@@ -88,7 +93,14 @@ export function ToolbarFrame({
     roving.containerRef(node)
   }
 
-  const { visible, overflowed } = useToolbarOverflow(containerRef, sentinelRef, items)
+  const { visible, overflowed } = useToolbarOverflow(
+    containerRef,
+    sentinelRef,
+    items,
+    isTouch ? TOUCH_OVERFLOW_TRIGGER_WIDTH_PX : OVERFLOW_TRIGGER_WIDTH_PX,
+    // The bar's `gap-1` on touch, `gap-0.5` beside its editor.
+    isTouch ? 4 : 2,
+  )
 
   const closeOverflow = () => setOverflowPopoverOpen(false)
 
@@ -163,7 +175,7 @@ export function ToolbarFrame({
         // Touch: pinned to the screen's foot, beside a pinned sidebar (`SidebarInset`); desktop:
         // inline, beside its editor.
         isTouch
-          ? 'fixed right-0 bottom-0 left-(--sidebar-cover,0px) z-30 gap-1 overflow-x-auto border-t py-1.5 bg-muted'
+          ? 'fixed right-0 bottom-0 left-(--sidebar-cover,0px) z-30 gap-1 overflow-x-auto border-t px-1.5 py-1.5 bg-muted'
           : // `rounded-t-md` matches the frame it heads (Edit as Markdown).
             cn('relative rounded-t-md border-b', className),
       )}

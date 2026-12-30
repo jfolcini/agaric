@@ -266,6 +266,8 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   isPhone: boolean
   depth: number
   swipeTranslateX: number
+  /** Its menu is open: the row keeps the hover's tint while the pointer is on the menu. */
+  menuOpen: boolean
   hasChildren: boolean
   isCollapsed: boolean
   todoState?: (string | null) | undefined
@@ -316,6 +318,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     isPhone,
     depth,
     swipeTranslateX,
+    menuOpen,
     hasChildren,
     isCollapsed,
     todoState,
@@ -405,7 +408,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         className={cn(
           'relative flex flex-1 min-w-0 items-start gap-(--block-gap) rounded-md transition-colors ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
           // The hover mark is the editing box's shape, the grip and the chevron inside it.
-          isFocused ? 'block-editing' : 'hover:bg-accent/50',
+          isFocused ? 'block-editing' : menuOpen ? 'bg-accent/50' : 'hover:bg-accent/50',
           // A phone's top-level frame would start at the screen's edge, its
           // chevron ending the row: it moves right, its content where it was,
           // and on the right it stops at the pane's padding, as far from the
@@ -748,7 +751,7 @@ function SortableBlockInner({
       const page = pageId ? getPageStore(pageId)?.getState() : undefined
       const text = shownText((id === blockId ? content : page?.blocksById.get(id)?.content) ?? '')
       const refs = await onDelete(id)
-      // None when it failed, which the store said.
+      // None when it failed, which the store said, or when the block was already gone.
       if (!refs || refs.length === 0) return
       const undo = () => void takeBack(pageId ? [pageId] : [], refs)
       offerUndo(text === '' ? t('block.swipe.deleted') : t('undo.deleted', { text }), refs, undo)
@@ -956,6 +959,7 @@ function SortableBlockInner({
         isPhone={isPhone}
         depth={depth}
         swipeTranslateX={swipeTranslateX}
+        menuOpen={contextMenu !== null}
         hasChildren={hasChildren}
         isCollapsed={isCollapsed}
         todoState={todoState}

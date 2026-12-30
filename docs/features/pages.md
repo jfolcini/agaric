@@ -14,6 +14,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
+  The folder then stands in place of your own filter chips; they are back when you close its chip or leave *Pages*.
   A `+` on a folder creates a page in it through the New page dialog.
 - **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where *Select* comes first.
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
@@ -24,8 +25,8 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   *Select all* takes every page the list has, those further down that are not loaded yet too, but not the pages in a closed folder. `Escape`, or Back on Android, ends the selection.
-  The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
-- **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
+  The bar that appears at the foot of the view moves no row; it trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
+- **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it and goes on in the text, and leaving the title or the page saves it too; `Esc` takes back what was typed.
   *Rename* in the menu opens with the page's own name selected, without its folder, so typing replaces it.
   A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it; `Esc` gives the old one back.
   When it failed for another reason than the title, the message offers *Retry*.
@@ -47,6 +48,7 @@ A title typed and not used is there the next time the dialog opens; *Cancel* cle
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 In a space with [templates](templates.md), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
-Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
+Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`, and one that ends in a `/` the first free one in that folder.
+Here and in a rename, spaces around a `/` and empty parts of the path are dropped.
 You can write on straight away: what you type while the page is being made becomes its first line.
 A folder's `+`, here or in the *Pages tree* under a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.

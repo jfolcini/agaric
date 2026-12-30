@@ -23,10 +23,11 @@ import Text from '@tiptap/extension-text'
 import { Placeholder } from '@tiptap/extensions'
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
-import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
+import { CARET_PROPS } from '@/editor/caret-props'
 import {
   equationAt,
   posAtTextPoint,
@@ -82,9 +83,12 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
+import { type HeldSelection, heldIn } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { pastedFiles } from '@/editor/pasted-input'
 import { openMathSource, selectedMath } from '@/editor/selected-math'
 import { cleanupOrphanedPopups } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
@@ -157,23 +161,11 @@ const EDITOR_PROPS = {
     spellcheck: 'true',
     inputmode: 'text',
   },
-  // The cursor scrolls into view above the toolbar pinned on touch, not under it.
-  scrollThreshold: {
-    top: 0,
-    right: 0,
-    left: 0,
-    get bottom() {
-      return pinnedToolbarCover()
-    },
-  },
-  scrollMargin: {
-    top: 5,
-    right: 5,
-    left: 5,
-    get bottom() {
-      return 5 + pinnedToolbarCover()
-    },
-  },
+  ...CARET_PROPS,
+  // `EditableBlock` attaches the files. A paste nobody takes sends the focus out of the text for
+  // 50 ms, to catch what ProseMirror cannot read, and the keys pressed meanwhile are lost.
+  handlePaste: (_view: EditorView, event: ClipboardEvent): boolean =>
+    event.clipboardData !== null && pastedFiles(event.clipboardData).length > 0,
 } as const
 
 const INITIAL_CONTENT: Content = { type: 'doc', content: [{ type: 'paragraph' }] }
@@ -795,10 +787,11 @@ export interface MountOptions {
    * Where to place the caret after the mount focuses the editor.
    * `'end'` → end of the document (e.g. Backspace-delete landing in the
    * previous block); `'start'` → start; a `TextPoint` → where a click on the
-   * static block landed; a `TextSpan` → that text selected. Omitted → TipTap's default focus behaviour
+   * static block landed; a `TextSpan` → that text selected; a `HeldSelection` → the
+   * selection held from the document this one replaces. Omitted → TipTap's default focus behaviour
    * (restore previous selection / document start).
    */
-  cursorPlacement?: 'start' | 'end' | TextPoint | TextSpan | undefined
+  cursorPlacement?: 'start' | 'end' | TextPoint | TextSpan | HeldSelection | undefined
 }
 
 export interface RovingEditorHandle {
@@ -1247,24 +1240,21 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         editor.view.dispatch(tr)
       }
       // Honour the caller's cursor-placement hint.
-      const hadFocus = editor.view.hasFocus()
       const placement = opts?.cursorPlacement ?? null
       let equation: number | null = null
-      if (typeof placement !== 'object' || placement === null) editor.commands.focus(placement)
-      else if ('from' in placement) {
-        const span = posOfSpan(editor.state.doc, placement)
-        editor.chain().focus(span.from).setTextSelection(span).run()
+      if (typeof placement !== 'object' || placement === null) focusSoon(editor, placement)
+      else if ('from' in placement || 'anchor' in placement) {
+        const { doc } = editor.state
+        const span = 'from' in placement ? posOfSpan(doc, placement) : heldIn(doc, placement)
+        focusSoon(editor, span === null ? 'end' : span.from)
+        if (span !== null) editor.commands.setTextSelection(span)
       } else {
         equation = equationAt(editor.state.doc, placement)
-        if (equation === null) editor.commands.focus(posAtTextPoint(editor.state.doc, placement))
-        else editor.chain().setNodeSelection(equation).focus().run()
-      }
-      // `focus()` skips a view that already has focus, but the commit that
-      // shows the new block moves the view's DOM into its row, which drops it.
-      if (hadFocus) {
-        requestAnimationFrame(() => {
-          if (!editor.isDestroyed) editor.view.focus()
-        })
+        if (equation === null) focusSoon(editor, posAtTextPoint(editor.state.doc, placement))
+        else {
+          editor.commands.setNodeSelection(equation)
+          focusSoon(editor)
+        }
       }
       // Once the view is in its row and focused, as its LaTeX field takes that focus.
       if (equation !== null) {
@@ -1272,6 +1262,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         requestAnimationFrame(() => {
           if (
             !editor.isDestroyed &&
+            editor.view.hasFocus() &&
             editor.state.selection.from === at &&
             selectedMath(editor.state)
           ) {

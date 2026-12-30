@@ -77,8 +77,9 @@ import { usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
 import { useReminderText } from '@/hooks/useReminderText'
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { journalPlaceKey, useScrollRestore } from '@/hooks/useScrollRestore'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
+import { useSpellCheckLanguage } from '@/hooks/useSpellCheckLanguage'
 import { useSyncEvents } from '@/hooks/useSyncEvents'
 import { useSyncLocalTextKept } from '@/hooks/useSyncLocalTextKept'
 import { useSyncTrigger } from '@/hooks/useSyncTrigger'
@@ -176,10 +177,16 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
       position={toTop ? 'top-left' : phoneLayout ? 'bottom-left' : 'bottom-right'}
       // `mobileOffset` applies up to sonner's own 600 px breakpoint, `offset`
       // above it: both, so the placement follows `usePhoneLayout` alone.
-      {...(phoneLayout ? { offset: mobile, mobileOffset: mobile } : {})}
-      {...(!phoneLayout && toolbarPinned
-        ? { offset: { bottom: 'calc(5rem + var(--safe-area-bottom))' } }
-        : {})}
+      // Wide, they stand above a pinned toolbar and the bar for picked rows (`SelectionBar`).
+      {...(phoneLayout
+        ? { offset: mobile, mobileOffset: mobile }
+        : {
+            offset: {
+              bottom: toolbarPinned
+                ? 'calc(5rem + var(--safe-area-bottom))'
+                : 'calc(1.5rem + var(--phone-nav-h))',
+            },
+          })}
       onShown={uncoverCursor}
       theme={isDark ? 'dark' : 'light'}
       richColors
@@ -461,6 +468,8 @@ function App() {
   useLanguage()
   // Hand the reminder job its notification words in the shown language.
   useReminderText()
+  // Mark misspelt words in the shown language too, where the web view has to be told.
+  useSpellCheckLanguage()
   // While the app is not on screen, Android announces the due tasks.
   useAndroidReminders()
   // The tray icon, while closing the window keeps the app running.
@@ -578,7 +587,13 @@ function App() {
   // No-op on desktop and in browser dev (guards on Android + Tauri).
   useAndroidBackButton()
 
-  // ── Focus main content when view changes ──────────────────────────
+  const activePage = pageStack.at(-1) ?? null
+
+  // ── View key for scroll restore, transition + focus ───────────────
+  const viewKey =
+    currentView === 'page-editor' && activePage ? `page-editor:${activePage.pageId}` : currentView
+
+  // ── Focus main content when the view or its page changes ──────────
   // Each view can register its preferred primary-focus element (search
   // input, first list item, first block, etc.) via `useRegisterPrimaryFocus`.
   // We defer one rAF so the new view has mounted and registered its ref
@@ -586,7 +601,10 @@ function App() {
   // generic main-content container. A sheet or dialog open over the new view
   // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
+  const lastView = useRef(currentView)
   useEffect(() => {
+    const viewChanged = lastView.current !== currentView
+    lastView.current = currentView
     const before = document.activeElement
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
@@ -597,6 +615,9 @@ function App() {
       const focused = document.activeElement
       const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
+      // The arrow keys go on from tab to tab; after a click that left another view, they are the page's.
+      const byPointer = document.documentElement.hasAttribute('data-pointer')
+      if (!(byPointer && viewChanged) && focused?.closest('[role="tablist"]')) return
       // The change that brought the view up, a page delete, is the next Ctrl+Z's: a search field
       // would keep that key.
       const undoIsNext = newestInView('undo') !== null
@@ -606,8 +627,8 @@ function App() {
       }
     })
     return () => cancelAnimationFrame(id)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- currentView IS the trigger; focusRegistry is a provider-lifetime-stable ref-registry whose focus() reads live state, so omitting it cannot stale
-  }, [currentView])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- viewKey IS the trigger; focusRegistry is a provider-lifetime-stable ref-registry whose focus() reads live state, so omitting it cannot stale
+  }, [viewKey])
 
   // ── Op-level undo/redo shortcuts (Ctrl+Z / Ctrl+Y) ─────────────────
   useUndoShortcuts()
@@ -697,22 +718,16 @@ function App() {
     return () => window.removeEventListener(SYNC_NOW_EVENT, onSyncNow)
   }, [handleSyncClick])
 
-  const activePage = pageStack.at(-1) ?? null
-
-  // ── View key for scroll restore + transition ──────────────────────
-  const viewKey =
-    currentView === 'page-editor' && activePage ? `page-editor:${activePage.pageId}` : currentView
-
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
-  // The Agenda is a journal mode with a list of its own, so a place of its own in it.
-  const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
+  // Each journal mode has a place of its own, and in Day, Week and Month each period.
+  const journalKey = useJournalStore((s) => journalPlaceKey(s.mode, s.currentDate))
   const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
   const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
   useScrollRestore(
     mainContentEl,
-    inAgenda ? 'agenda' : viewKey,
+    currentView === 'journal' ? journalKey : viewKey,
     landsOnBlock || (currentView === 'journal' && landsInJournal),
   )
 
@@ -976,6 +991,7 @@ function App() {
           open={newMeetingOpen}
           onClose={() => setNewMeetingOpen(false)}
           onCreated={(created) => void reloadMeetingLink(created)}
+          onOpenPage={handlePageSelect}
         />
       </LazyOverlay>
       {/* #754 — sonner defaults `theme` to 'light', so without the prop

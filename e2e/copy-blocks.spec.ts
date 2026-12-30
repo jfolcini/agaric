@@ -1471,4 +1471,30 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect.poll(async () => (await texts()).length).toBe(3)
     })
   })
+
+  test('a cut and the paste right after it are two undo steps', async ({ page }) => {
+    const lines = ['zero', 'one', 'two', 'three', 'four'].map((line) => [0, line] as const)
+    const seeded = await open(page, lines)
+    const before = lines.map(([depth, line], i) => [seeded.ids[i], depth, line])
+    await highlight(page, [seeded.ids[1] as string, 2], [seeded.ids[3] as string, 4])
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+v')
+    const rows = () => stored(page, seeded.pageId)
+    // It reads the same before the cut too: only the ids tell.
+    const last = seeded.ids[3] as string
+    await expect.poll(async () => (await rows()).filter(([id]) => id === last).length).toBe(0)
+    await expect
+      .poll(async () => (await rows()).map(([, , line]) => line))
+      .toEqual(lines.map(([, line]) => line))
+    await settleBackend(page)
+
+    // The caret is in the last block pasted, and a press there is dropped until the undo before
+    // it has reloaded the page and says so. No caret comes back: the undo took its block.
+    await page.keyboard.press('Control+z')
+    await expect.poll(async () => (await rows()).length).toBe(3)
+    await expect(page.getByLabel('Notifications F8').getByText(/^Undid/)).toBeVisible()
+    await page.keyboard.press('Control+z')
+    await expect.poll(rows).toEqual(before)
+  })
 })

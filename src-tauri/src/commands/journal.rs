@@ -6,7 +6,6 @@ use tauri::State;
 use tracing::instrument;
 
 use crate::commands::meeting_attachments::is_recording_placeholder;
-use crate::commands::properties::{PriorTaskState, set_todo_state_in_tx};
 use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
@@ -513,24 +512,19 @@ fn expand_tokens(
     out
 }
 
-/// Quick-capture a single content block onto today's journal page.
+/// Quick-capture `content` onto today's journal page.
 ///
 /// Resolves today's journal page in `space_id` (creating it, journal
 /// template included, if it doesn't exist via [`today_journal_inner`]) and
-/// then appends a new `content` block as a child of that page. Used by the
+/// appends `content` at its end, read as a paste reads text
+/// ([`append_markdown_inner`]): each list item and paragraph is a block, a
+/// checkbox a task state, and a `#tag` or `[[page]]` a link. Used by the
 /// global-shortcut quick-capture flow: the user fires the OS hotkey from
-/// anywhere, types into a small modal, and the captured line lands at the
+/// anywhere, types into a small modal, and the captured text lands at the
 /// bottom of today's journal in the active space — no navigation, no clicks.
 ///
-/// A checkbox that opens the text, with or without its list marker (`- [ ]`,
-/// `[ ]`), becomes the block's task state, as it does when typed into a block:
-/// left in the content it would show nowhere, and the block would be no task.
-/// Everything after it stays one block.
-///
-/// Calling this twice on the same day appends two distinct blocks (matches
-/// the existing `create_block` semantic). The function is idempotent at
-/// the journal-page level — only the first call on a given day creates
-/// the page; subsequent calls reuse it.
+/// The day is committed on its own, so an undo of the capture leaves it:
+/// something else can be on it by then.
 ///
 /// `space_id` is required to scope the capture to a single
 /// space. Two devices sharing the same OS hotkey but bound to different
@@ -538,11 +532,11 @@ fn expand_tokens(
 ///
 /// # Errors
 ///
-/// - [`AppError::Validation`] — `content` exceeds the per-block size cap
-///   enforced by [`create_block_inner`], or `space_id` does not refer to
+/// - [`AppError::Validation`] — a block of `content` exceeds the per-block
+///   size cap, `content` holds no block, or `space_id` does not refer to
 ///   a live space block.
 /// - Other [`AppError`] variants propagated from
-///   [`today_journal_inner`] / [`create_block_inner`] (e.g. DB I/O).
+///   [`today_journal_inner`] / [`append_markdown_inner`] (e.g. DB I/O).
 #[instrument(skip(pool, device_id, materializer, content), err(level = "info"))]
 pub async fn quick_capture_block_inner(
     pool: &SqlitePool,
@@ -550,63 +544,50 @@ pub async fn quick_capture_block_inner(
     materializer: &Materializer,
     content: String,
     space_id: &str,
-) -> Result<BlockRow, AppError> {
+) -> Result<JournalCapture, AppError> {
     let page = today_journal_inner(pool, device_id, materializer, space_id).await?;
-    // An undo of the capture leaves the day: something else can be on it by then.
     agaric_store::task_locals::take_appends();
-    let item = content
-        .strip_prefix("- ")
-        .or_else(|| content.strip_prefix("* "))
-        .unwrap_or(&content);
-    let Some((state, text)) = split_task_marker(item) else {
-        return create_block_inner(
-            pool,
-            device_id,
-            materializer,
-            "content".into(),
-            content,
-            Some(page.id),
-            None,
-        )
-        .await;
-    };
-    let mut tx = CommandTx::begin_immediate(pool, "quick_capture_task").await?;
-    // Rollback-safe engine apply (rewind on tx abort).
-    tx.arm_engine_rollback(materializer.loro_state());
-    let (block, op_record) = create_block_in_tx(
-        &mut tx,
-        materializer.loro_state(),
+    let appended = Box::pin(append_markdown_inner(
+        pool,
         device_id,
-        "content".into(),
-        text.to_owned(),
-        Some(page.id.into_string()),
-        None,
-        None,
-    )
-    .await?;
-    tx.enqueue_background(op_record);
-    let task = set_todo_state_in_tx(
-        &mut tx,
         materializer,
-        device_id,
-        block.id.into_string(),
-        &PriorTaskState::default(),
-        Some(state.to_owned()),
-        false,
-    )
+        page.id.clone(),
+        &bullet_opening_tasks(&content),
+        None,
+    ))
     .await?;
-    commit_with_tag_defaults(tx, materializer, device_id).await?;
-    Ok(task.block)
+    Ok(JournalCapture { page, appended })
 }
 
-/// Tauri command: quick-capture a single content block onto today's
+/// `text` with a `- ` before each bare checkbox (`[ ] milk`) of the tasks it opens with,
+/// which a paste reads as a task only in a list: nobody types the marker on a phone.
+fn bullet_opening_tasks(text: &str) -> String {
+    let mut opening = true;
+    let lines = text.lines().map(|line| {
+        let item = line.trim_start();
+        let bare = split_task_marker(item).is_some();
+        let listed = ["- ", "* "]
+            .iter()
+            .filter_map(|marker| item.strip_prefix(marker))
+            .any(|rest| split_task_marker(rest).is_some());
+        opening &= item.is_empty() || bare || listed;
+        if opening && bare {
+            format!("{}- {item}", line.strip_suffix(item).unwrap_or_default())
+        } else {
+            line.to_owned()
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// Tauri command: quick-capture `content` onto today's
 /// journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 #[tauri::command]
 pub async fn quick_capture_block(
     ctx: State<'_, WriteCtx>,
     content: String,
     space_id: SpaceId,
-) -> Result<WithOps<BlockRow>, AppError> {
+) -> Result<WithOps<JournalCapture>, AppError> {
     // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
@@ -623,10 +604,10 @@ pub async fn quick_capture_block(
     .map_err(sanitize_internal_error)
 }
 
-/// What [`capture_to_journal_inner`] wrote: the day page, then the pages and
+/// What a capture wrote: the day page, then the pages and
 /// tags the outline's names created and the appended blocks, as
 /// [`append_markdown_inner`] returns them.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct JournalCapture {
     pub page: BlockRow,
     #[serde(flatten)]
@@ -1923,7 +1904,7 @@ mod tests {
             count_journal_pages_for_date_in_space(pool, DAY, space).await,
             1
         );
-        let today_page = captured.parent_id.unwrap().into_string();
+        let today_page = captured.page.id.into_string();
         assert_eq!(
             page_blocks(pool, &today_page).await,
             vec![("captured".to_owned(), today_page.clone(), 1)],
@@ -2227,7 +2208,7 @@ mod tests {
             .unwrap();
         mat.flush_background().await.unwrap();
 
-        let page_id = captured.parent_id.unwrap().into_string();
+        let page_id = captured.page.id.into_string();
         let top: Vec<(String, i64)> = page_blocks(&pool, &page_id)
             .await
             .into_iter()
@@ -2256,43 +2237,94 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn quick_capture_reads_a_leading_checkbox_as_the_task_state() {
+    async fn quick_capture_reads_its_text_as_a_paste_does() {
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         let space = mk_space(&pool, "Personal").await;
 
-        for (typed, content, state) in [
-            ("- [ ] call the dentist", "call the dentist", Some("TODO")),
-            ("* [/] paint the fence", "paint the fence", Some("DOING")),
-            ("[x] pay rent", "pay rent", Some("DONE")),
-            ("[ ] pack\n- [ ] socks", "pack\n- [ ] socks", Some("TODO")),
-            ("[-] old plan", "old plan", Some("CANCELLED")),
-            ("[ ]", "", Some("TODO")),
-            ("- buy milk", "- buy milk", None),
-            ("[x]pay", "[x]pay", None),
-            ("[?] odd", "[?] odd", None),
-            ("call [ ] back", "call [ ] back", None),
-        ] {
+        // The mock's `quick-capture.test.ts` runs the same cases.
+        type Row = (&'static str, Option<&'static str>, bool);
+        let cases: [(&str, &[Row]); 13] = [
+            ("call the dentist", &[("call the dentist", None, false)]),
+            ("two\nlines", &[("two\nlines", None, false)]),
+            (
+                "- [ ] milk\n- [x] eggs\n  - [/] six",
+                &[
+                    ("milk", Some("TODO"), false),
+                    ("eggs", Some("DONE"), false),
+                    ("six", Some("DOING"), true),
+                ],
+            ),
+            (
+                "[ ] milk\n\n  [-] eggs",
+                &[
+                    ("milk", Some("TODO"), false),
+                    ("eggs", Some("CANCELLED"), true),
+                ],
+            ),
+            (
+                "\n[ ] pack\n- [ ] socks\n[x] shoes",
+                &[
+                    ("pack", Some("TODO"), false),
+                    ("socks", Some("TODO"), false),
+                    ("shoes", Some("DONE"), false),
+                ],
+            ),
+            ("[ ]", &[("", Some("TODO"), false)]),
+            ("- buy\n[ ] milk", &[("buy\n[ ] milk", None, false)]),
+            ("  - a\n  - b", &[("a", None, false), ("b", None, false)]),
+            ("one\n\ntwo", &[("one", None, false), ("two", None, false)]),
+            ("```\n[ ] x\n```", &[("```\n[ ] x\n```", None, false)]),
+            ("[?] odd", &[("[?] odd", None, false)]),
+            ("[x]pay", &[("[x]pay", None, false)]),
+            ("call [ ] back", &[("call [ ] back", None, false)]),
+        ];
+        for (typed, expected) in cases {
             let captured = quick_capture_block_inner(&pool, DEV, &mat, typed.into(), &space)
                 .await
                 .unwrap();
-            let stored = get_active_block_inner(&pool, captured.id.clone())
+            let mut stored = Vec::new();
+            for block in captured.appended.blocks {
+                let row = get_active_block_inner(&pool, block.id).await.unwrap();
+                let nested = row.parent_id.as_ref() != Some(&captured.page.id);
+                stored.push((row.content.unwrap(), row.todo_state, nested));
+            }
+            let expected: Vec<_> = expected
+                .iter()
+                .map(|(text, state, nested)| {
+                    ((*text).to_owned(), state.map(str::to_owned), *nested)
+                })
+                .collect();
+            assert_eq!(stored, expected, "{typed:?}");
+        }
+
+        mat.shutdown();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quick_capture_resolves_its_tag_and_its_page_link() {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let space = mk_space(&pool, "Personal").await;
+        let notes =
+            create_page_in_space_inner(&pool, DEV, &mat, None, "Quick Notes".into(), space.clone())
                 .await
                 .unwrap();
-            for row in [&captured, &stored] {
-                assert_eq!(row.content.as_deref(), Some(content), "{typed:?}");
-                assert_eq!(row.todo_state.as_deref(), state, "{typed:?}");
-            }
-        }
-        mat.flush_background().await.unwrap();
-        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-        let page = navigate_journal_inner(&pool, DEV, &mat, today, &space)
+
+        let text = "Call Ana about #work and [[Quick Notes]]";
+        let captured = quick_capture_block_inner(&pool, DEV, &mat, text.into(), &space)
             .await
             .unwrap();
+        let [tag, line] = captured.appended.blocks.as_slice() else {
+            panic!("the new tag, then the line: {:?}", captured.appended.blocks);
+        };
         assert_eq!(
-            page_blocks(&pool, page.id.as_str()).await.len(),
-            10,
-            "each capture is one block, whatever its lines hold"
+            (tag.block_type.as_str(), tag.content.as_deref()),
+            ("tag", Some("work"))
+        );
+        assert_eq!(
+            line.content,
+            Some(format!("Call Ana about #[{}] and [[{notes}]]", tag.id))
         );
 
         mat.shutdown();

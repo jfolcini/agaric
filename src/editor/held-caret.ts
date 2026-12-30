@@ -3,17 +3,20 @@
  * saves the block and empties its roving editor, so a link inserted from the
  * command palette has to reopen it where the caret was.
  */
-import type { Node as PMNode } from '@tiptap/pm/model'
+import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
+import type { TextPoint, TextSpan } from '@/editor/click-caret'
+import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
 
 /**
  * Reopens the held block with its caret, at the end of the text when what held the caret is gone
  * (leaving a block takes a property line or a second paragraph out of it). Null, changing nothing,
- * when the block is gone.
+ * when the block is gone, blocks have been selected since, or a query was written to it, whose list
+ * the open text would hide.
  */
 export type ReopenHeldCaret = () => Editor | null
 
@@ -42,6 +45,54 @@ function mapped(pos: number, held: PMNode, now: PMNode): number | null {
   return pos >= end.a + overlap ? pos + end.b - end.a : null
 }
 
+/** By block, what will give its caret back once it closes. */
+const holds = new Map<string, Set<Promise<void>>>()
+
+/** Keeps block `blockId`, left empty, from being cleaned up until the returned function is called. */
+export function keepHeldBlock(blockId: string): () => void {
+  let resolve = (): void => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  const all = holds.get(blockId) ?? new Set()
+  holds.set(blockId, all.add(promise))
+  return () => {
+    all.delete(promise)
+    if (all.size === 0) holds.delete(blockId)
+    resolve()
+  }
+}
+
+/** Resolves once nothing is left that may give block `blockId` its caret back. */
+export async function heldBlockLetGo(blockId: string): Promise<void> {
+  for (let all = holds.get(blockId); all; all = holds.get(blockId)) await Promise.all(all)
+}
+
+/**
+ * Opens block `blockId` at its start, if what kept it from its caret also closed it. False where it
+ * is gone, or blocks have been selected since.
+ */
+export function openAgain(blockId: string): boolean {
+  const { focusedBlockId, selectedBlockIds, setFocused } = useBlockStore.getState()
+  if (focusedBlockId !== null || selectedBlockIds.length > 0) return false
+  if (storedText(blockId) === undefined) return false
+  setFocused(blockId, 'start')
+  return true
+}
+
+/** The block being edited and what is selected in it; null when no block's roving editor has the focus. */
+export function editedSpan(): { blockId: string; span: TextSpan } | null {
+  const editor = getActiveEditor()
+  const blockId = getActiveRoving()?.activeBlockId
+  if (!editor?.isFocused || !blockId) return null
+  const { $from, $to } = editor.state.selection
+  const point = (at: ResolvedPos): TextPoint => ({
+    textOffset: at.doc.textBetween(0, at.pos, '', () => '').length,
+    bias: at.nodeBefore?.isText ? 'before' : 'after',
+  })
+  return { blockId, span: { from: point($from), to: point($to) } }
+}
+
 /** Null when no block's roving editor has the focus. */
 export function holdCaret(): ReopenHeldCaret | null {
   const editor = getActiveEditor()
@@ -50,10 +101,14 @@ export function holdCaret(): ReopenHeldCaret | null {
   const blockId = roving.activeBlockId
   const { from, to } = editor.state.selection
   const held = editor.state.doc
+  const heldText = roving.getMarkdown()?.trim()
   return () => {
     const text = storedText(blockId)
+    const { selectedBlockIds, setFocused } = useBlockStore.getState()
     if (editor.isDestroyed || roving.activeBlockId !== null || text === undefined) return null
-    useBlockStore.getState().setFocused(blockId)
+    if (selectedBlockIds.length > 0) return null
+    if (text !== '' && text.trim() !== heldText && takesBuiltQuery(text)) return null
+    setFocused(blockId)
     roving.mount(blockId, text)
     const now = editor.state.doc
     const start = mapped(from, held, now)

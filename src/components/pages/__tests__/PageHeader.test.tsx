@@ -171,14 +171,9 @@ beforeEach(() => {
     currentView: 'page-editor',
     selectedBlockId: null,
   })
-  useTabsStore.setState({
-    tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
-    activeTabIndex: 0,
-  })
-  useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  useUndoStore.setState({ pages: new Map() })
   // seed two spaces so the "Move to space" sub-menu
   // (which filters out the current space) has a non-empty target list.
+  // Before the tabs: a switch of space brings that space's own.
   useSpaceStore.setState({
     currentSpaceId: SEED_IDS.SPACE_PERSONAL,
     availableSpaces: [
@@ -187,6 +182,12 @@ beforeEach(() => {
     ],
     isReady: true,
   })
+  useTabsStore.setState({
+    tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
+    activeTabIndex: 0,
+  })
+  useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
+  useUndoStore.setState({ pages: new Map() })
   // Default: no tags exist, no tags applied
   mockedInvoke.mockImplementation(async (cmd: string) => {
     if (cmd === 'list_blocks') return emptyPage
@@ -508,6 +509,40 @@ function holdRenames() {
   })
   return gate
 }
+
+describe('PageHeader, from the title into the text', () => {
+  it.each(['Enter', 'ArrowDown'])('%s saves the title, then writes in the text', async (key) => {
+    setupTagMock([])
+    const onWriteInText = vi.fn(() => true)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" onWriteInText={onWriteInText} />)
+    const user = await retypeTitle('New')
+    const gate = holdRenames()
+    await user.keyboard(`{${key}}`)
+    expect(titleField()).not.toHaveFocus()
+    expect(onWriteInText).not.toHaveBeenCalled()
+    await act(async () => gate.resolve())
+    await waitFor(() => expect(onWriteInText).toHaveBeenCalledTimes(1))
+    expect(editBlockCalls()).toHaveLength(1)
+  })
+
+  it('stays in the title with a modifier on the arrow', async () => {
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('New')
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+    expect(titleField()).toHaveFocus()
+  })
+
+  it('Escape takes back what was typed and leaves, saving nothing', async () => {
+    setupTagMock([])
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('New')
+    await user.keyboard('{Escape}')
+    expect(titleField()).toHaveTextContent(/^Old$/)
+    expect(titleField()).not.toHaveFocus()
+    expect(editBlockCalls()).toEqual([])
+  })
+})
 
 describe('PageHeader title left while it is edited', () => {
   beforeEach(() => setupTagMock([]))

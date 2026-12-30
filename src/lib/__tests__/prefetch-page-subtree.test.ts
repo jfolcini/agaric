@@ -156,7 +156,7 @@ describe('prefetch-page-subtree', () => {
     it('TTL expiry — an entry older than PREFETCH_TTL_MS reads back as absent', () => {
       vi.useFakeTimers()
       try {
-        mockedLoadPageSubtree.mockReturnValueOnce(new Promise(() => {}))
+        mockedLoadPageSubtree.mockReturnValue(new Promise(() => {}))
         prefetchPageSubtree('SPACE_A', 'PAGE_1')
 
         // Still within TTL.

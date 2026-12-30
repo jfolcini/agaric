@@ -72,9 +72,7 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
     await blurEditors(page)
     await page.keyboard.press('Control+z')
     await expect(
-      page
-        .getByLabel('Notifications alt+T')
-        .getByText(`Undid ${ids.length} changes`, { exact: true }),
+      page.getByLabel('Notifications F8').getByText(`Undid ${ids.length} changes`, { exact: true }),
     ).toBeVisible()
 
     await reopenPage(page, PAGE)
@@ -194,7 +192,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()
     const deleted = `Deleted ${OVER} blocks`
-    await expect(page.getByLabel('Notifications alt+T').getByText(deleted)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(deleted)).toBeVisible()
     // The emptied page offers one blank block to type in.
     await expect(page.getByText('block 0', { exact: true })).toHaveCount(0)
     await expect.poll(() => childStates(page, pageId)).toEqual({ count: 0, todo: 0 })
@@ -204,7 +202,7 @@ test.describe('Batch actions on more blocks than one batch command takes @editor
       .getByRole('button', { name: 'Undo' })
       .click()
     await expect(
-      page.getByLabel('Notifications alt+T').getByText('Undone', { exact: true }),
+      page.getByLabel('Notifications F8').getByText('Undone', { exact: true }),
     ).toBeVisible()
     await reopenPage(page, TITLE)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()

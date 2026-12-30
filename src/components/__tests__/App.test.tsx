@@ -168,6 +168,8 @@ const unstubbed = (cmd: string) => (FLAT_LIST_COMMANDS.has(cmd) ? [] : emptyPage
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // A page a test just made keeps the keys for its editor, which these tests stub, until a press.
+  fireEvent.pointerDown(window)
 
   // Desktop-by-default so the TabBar + QuickAccessBar
   // render the same way they do in the app. Individual tests flip this via
@@ -1140,10 +1142,10 @@ describe('App', () => {
     // of whether the StatusPanel view is open.
     // The sidebar's Sync row names its state in words.
     describe('sidebar Sync row state', () => {
-      it('names a pairing problem when online but there are no peers', async () => {
+      it('says nothing when online but there are no peers', async () => {
         useSyncStore.setState({ state: 'idle', peers: [] })
         render(<App />)
-        expect(await screen.findByTestId('sync-state')).toHaveTextContent(t('sync.noPeersTitle'))
+        expect(await screen.findByTestId('sync-state')).toBeEmptyDOMElement()
       })
 
       it('says it is syncing while syncing with peers', async () => {

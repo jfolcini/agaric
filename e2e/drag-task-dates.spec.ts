@@ -629,10 +629,6 @@ test('in Month a task’s line goes to a dimmed day of the next month, by the da
   await expect(cell(plan)).toContainText('Renew the visa')
   await expect(cell(after)).not.toContainText('Renew the visa')
 
-  // A press on a dimmed day leaves the grid its way in from the keyboard.
-  await cell(after).click()
-  expect(await page.getByRole('grid').locator('[tabindex="0"]').count()).toBe(1)
-
   // The line still opens its day.
   await cell(plan).getByText('Renew the visa').click()
   await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(

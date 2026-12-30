@@ -219,7 +219,8 @@ export const block: Record<string, string> = {
   'status.importingMessage': 'Wird importiert...',
   'blockTree.updateFailedMessage':
     '{{failCount}} von {{totalCount}} konnten nicht aktualisiert werden',
-  'blockTree.setStateMessage': '{{successCount}} Block/Blöcke auf {{state}} gesetzt',
+  'blockTree.setStateMessage_one': '{{count}} Block auf {{state}} gesetzt',
+  'blockTree.setStateMessage_other': '{{count}} Blöcke auf {{state}} gesetzt',
   'blockTree.deleteFailedMessage': '{{failCount}} von {{totalCount}} konnten nicht gelöscht werden',
   'blockTree.deletedMessageUndo_one': '{{count}} Block gelöscht',
   'blockTree.deletedMessageUndo_other': '{{count}} Blöcke gelöscht',

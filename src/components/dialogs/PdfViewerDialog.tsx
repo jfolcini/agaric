@@ -44,7 +44,7 @@ import * as pdfjsLib from 'pdfjs-dist'
 import type { EventBus, PDFViewer as PDFViewerType } from 'pdfjs-dist/web/pdf_viewer.mjs'
 
 import 'pdfjs-dist/web/pdf_viewer.css'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StoreApi } from 'zustand'
 
@@ -376,6 +376,9 @@ export function PdfViewerDialog({
           } catch (err) {
             logger.warn('PdfViewerDialog', 'set scale on pagesinit failed', undefined, err)
           }
+          // Only now: the viewer turns down a page asked for before it has laid them out.
+          setNumPages(viewer.pagesCount)
+          setLoading(false)
         })
         // Keep the page indicator in sync with scroll position.
         eventBus.on('pagechanging', (evt: { pageNumber: number }) => {
@@ -405,8 +408,8 @@ export function PdfViewerDialog({
         pdfDocRef.current = pdfDoc
         viewer.setDocument(pdfDoc)
         linkService.setDocument(pdfDoc, null)
-        setNumPages(pdfDoc.numPages)
-        setLoading(false)
+        // Rejects when the first page cannot be read: `pagesinit` then never comes.
+        await viewer.pagesPromise
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -552,8 +555,11 @@ export function PdfViewerDialog({
     }
   }, [blockId, attachmentId, filename, onSaved, onOpenChange, pageStore, t])
 
-  /** The reader's keys: the app's own for zoom and find, which mean the PDF here, and paging. */
-  useEffect(() => {
+  /**
+   * The reader's keys: the app's own for zoom and find, which mean the PDF here, and paging.
+   * A layout effect, so a key pressed as soon as the page count shows is heard.
+   */
+  useLayoutEffect(() => {
     if (!open || numPages === 0 || askingToSave) return
 
     const takesAppKey = (e: KeyboardEvent): boolean => {

@@ -8,7 +8,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -157,7 +157,7 @@ describe('AppSidebar', () => {
       'menu-button',
     ])
     expect(footerRows.map((row) => row.textContent)).toEqual([
-      `${t('sidebar.sync')}${t('sync.noPeersTitle')}`,
+      t('sidebar.sync'),
       t(SETTINGS_NAV_ITEM.labelKey),
     ])
   })
@@ -453,7 +453,7 @@ describe('AppSidebar', () => {
 
   // "offline" (network problem) and "no peers" (pairing problem) must read
   // apart, so users can tell whether to fix the network or pair a device. The
-  // sync row says which in words.
+  // row says "Offline"; with no device paired it stays bare and its description says so.
   it('names offline and no-peers apart in the sync row', () => {
     const { rerender, props } = renderSidebar({ isOnline: false })
     expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sidebar.offline'))
@@ -463,7 +463,10 @@ describe('AppSidebar', () => {
         <AppSidebar {...props} isOnline />
       </SidebarProvider>,
     )
-    expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sync.noPeersTitle'))
+    expect(screen.getByTestId('sync-state')).toBeEmptyDOMElement()
+    expect(screen.getByRole('button', { name: t('sidebar.sync') })).toHaveAccessibleDescription(
+      `${t('sync.noPeersTitle')} ${t('sidebar.lastSyncedNever')}`,
+    )
   })
 
   // The sync state follows `syncPeers.length > 0`. Before the store was
@@ -472,10 +475,10 @@ describe('AppSidebar', () => {
   it('reflects hasPeers in the sync row when paired vs unpaired (#1076)', () => {
     const peer: PeerInfo = { peerId: 'PEER1', lastSyncedAt: null, resetCount: 0, name: null }
 
-    // Paired + idle → the last-synced line, not the no-peers word.
+    // Paired + idle → how long ago it synced, here never.
     seedSyncStore({ state: 'idle', peers: [peer] })
     const { rerender, props } = renderSidebar()
-    expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sidebar.lastSyncedNever'))
+    expect(screen.getByTestId('sync-state')).toHaveTextContent(/^Never$/)
 
     seedSyncStore({ state: 'idle', peers: [] })
     rerender(
@@ -483,7 +486,10 @@ describe('AppSidebar', () => {
         <AppSidebar {...props} />
       </SidebarProvider>,
     )
-    expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sync.noPeersTitle'))
+    expect(screen.getByTestId('sync-state')).toBeEmptyDOMElement()
+    expect(screen.getByRole('button', { name: t('sidebar.sync') })).toHaveAccessibleDescription(
+      `${t('sync.noPeersTitle')} ${t('sidebar.lastSyncedNever')}`,
+    )
   })
 
   // The "last synced" line lives in the sync
@@ -569,6 +575,8 @@ describe('AppSidebar', () => {
       name: `${t('sidebar.sync')} ${t('sidebar.offline')}`,
     })
     expect(offline).toHaveAttribute('aria-disabled', 'true')
+    // Tab opens a tooltip, a focus given by the app does not.
+    fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => offline.focus())
 
     expect(offline).toHaveFocus()
@@ -934,8 +942,9 @@ describe('an away device reads as waiting, not as a failure (#6523)', () => {
     expect(syncButton.querySelector('.lucide-refresh-cw')).toBeInTheDocument()
     expect(syncButton.querySelector('.lucide-circle-alert')).toBeNull()
     const state = screen.getByTestId('sync-state')
-    expect(state).toHaveTextContent(waiting)
+    expect(state).toHaveTextContent(/^Waiting$/)
     expect(state).not.toHaveClass('text-destructive')
+    expect(syncButton).toHaveAccessibleDescription(waiting)
   })
 
   it('has no a11y violations', async () => {

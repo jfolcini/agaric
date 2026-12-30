@@ -29,7 +29,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
-import { useReturnFocus } from '@/hooks/useReturnFocus'
+import { cleanPath } from '@/lib/page-tree'
 
 export const MAX_RENAME_LENGTH = 64
 
@@ -65,7 +65,7 @@ interface RenameDialogProps {
   className?: string
   /** The longest name allowed; `null` for one of any length, as a page's title is. */
   maxLength?: number | null
-  /** The name is a path, as `Work/Plans` is. */
+  /** The name is a path, as `Work/Plans` is: each part is trimmed, and an empty one goes. */
   isPath?: boolean
   /** A caller's own refusal of a cleaned name, shown like the built-in ones. */
   validate?: (name: string) => string | null
@@ -91,7 +91,6 @@ export function RenameDialog({
   const { t } = useTranslation()
   const [name, setName] = useState(currentName)
   const [touched, setTouched] = useState(false)
-  const returnFocus = useReturnFocus(open)
   const errorId = useId()
 
   // Reset when dialog opens with new name, in the same render: the field selects
@@ -106,8 +105,10 @@ export function RenameDialog({
     }
   }
 
-  const builtinError = validateRenameInput(name, maxLength)
-  const callerError = builtinError === null ? (validate?.(sanitizeRenameInput(name)) ?? null) : null
+  const sanitized = sanitizeRenameInput(name)
+  const cleaned = isPath ? cleanPath(sanitized) : sanitized
+  const builtinError = validateRenameInput(cleaned, maxLength)
+  const callerError = builtinError === null ? (validate?.(cleaned) ?? null) : null
   const validationError = builtinError ?? callerError
   // Show inline error after the user has interacted with the input or
   // attempted to submit (avoids flagging the empty initial state).
@@ -124,9 +125,7 @@ export function RenameDialog({
       setTouched(true)
       return
     }
-    // Sanitize once more on submit so trailing whitespace / control chars
-    // never leak into the persisted name.
-    onConfirm(sanitizeRenameInput(name))
+    onConfirm(cleaned)
     onOpenChange(false)
   }
 
@@ -170,7 +169,7 @@ export function RenameDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content className={className} onCloseAutoFocus={onCloseAutoFocus ?? returnFocus}>
+      <Content className={className} onCloseAutoFocus={onCloseAutoFocus}>
         <Header>
           <Title>{title ?? t('rename.title')}</Title>
           <Description>{description ?? t('rename.deviceName')}</Description>

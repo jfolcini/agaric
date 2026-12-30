@@ -69,7 +69,11 @@ async function reopen(page: Page, title: string): Promise<void> {
 
 // New line stays on a phone's bar: its keyboard has no key for a line break.
 const PHONES = [
-  { name: 'Pixel 7', width: 412, onBar: ['Make this a task', 'Indent', 'Outdent', 'New line'] },
+  {
+    name: 'Pixel 7',
+    width: 412,
+    onBar: ['Make this a task', 'Cycle priority', 'Indent', 'Outdent', 'New line'],
+  },
   { name: 'Galaxy S8', width: 360, onBar: ['Make this a task', 'Indent', 'New line'] },
 ] as const
 
@@ -207,6 +211,8 @@ test.describe('closing a toolbar menu on a phone @editor @mobile', () => {
         const bar = i === 0 ? toolbar(page) : menus.last()
         await bar.getByRole('button', { name, exact: true }).tap()
         await expect(menus).toHaveCount(i + 1)
+        // A menu still at the start of its fade does not hold the block open.
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
       }
       await page.touchscreen.tap(200, 20)
       await expect(menus).toHaveCount(0)

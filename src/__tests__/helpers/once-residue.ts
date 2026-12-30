@@ -1,5 +1,6 @@
 /**
- * Cross-test `*Once` leak guard (following #4040 and #3217).
+ * Cross-test `*Once` leak guard (following #4040 and #3217), and the reset of what a test has
+ * a mock do (`restoreMockImplementations`), which shares its hold on every mock.
  *
  * ## The hazard
  *
@@ -87,28 +88,30 @@
  *    `afterEach` in `src/test-setup.ts` does the throwing.
  *
  * The shim adds a comparison and a delegating call and changes no value, no
- * `this`, and no timing, so **enabling this guard cannot itself alter a test
- * outcome**. That is a deliberate property: a mock-hygiene guard that perturbs
- * mock behaviour would be self-defeating.
+ * `this`, and no timing, so the guard cannot itself alter a test outcome.
+ * `restoreMockImplementations` does change mocks, and only between two tests.
  */
 
-import { expect, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 
 /**
  * Identity of the currently running test.
  *
- * `expect.getState().currentTestName` is `undefined` at module scope and
- * inside `beforeAll`, and is already the upcoming test's full name inside
- * `beforeEach` (verified against vitest 4.1.10). Both facts are load-bearing:
- * the first lets suite-level setup queue once-values without being blamed, the
- * second lets a `beforeEach` queue a value the test body then consumes.
+ * `undefined` at module scope and inside `beforeAll`, and already the upcoming
+ * test's full name inside `beforeEach`. Both facts are load-bearing: the first
+ * lets suite-level setup stub a mock without being blamed, the second lets a
+ * `beforeEach` queue a value the test body then consumes. Vitest keeps the name
+ * of the last test until the next one, so also in the `beforeAll` between them:
+ * `running` tells the two apart.
  *
  * `tick` disambiguates two tests that share a name — the name alone would let
  * a leak between them slip through.
  */
 let tick = 0
+let running = false
 
 function currentTestName(): string | undefined {
+  if (!running) return undefined
   try {
     return expect.getState().currentTestName
   } catch {
@@ -119,6 +122,10 @@ function currentTestName(): string | undefined {
 /** Bump the test identity. Called from the first `beforeEach` in test-setup. */
 export function beginOnceResidueTest(): void {
   tick += 1
+  running = true
+  onTestFinished(() => {
+    running = false
+  })
 }
 
 /**
@@ -165,6 +172,8 @@ const leaks: OnceLeak[] = []
 type AnyFn = (...args: never[]) => unknown
 
 interface InstrumentedMock {
+  mockImplementation: (impl: AnyFn | undefined) => unknown
+  getMockImplementation: () => AnyFn | undefined
   mockImplementationOnce: (impl: AnyFn) => unknown
   mockReset: () => unknown
   getMockName?: () => string
@@ -183,12 +192,35 @@ function nameOf(mock: InstrumentedMock): string {
 
 /**
  * Replace `mockImplementationOnce` — the funnel every `*Once` helper calls —
- * with a stamping wrapper.
+ * with a stamping wrapper, and note in `mockImplementation` — the funnel of the
+ * lasting ones — and `mockReset` what a test changes.
  */
-function instrument(mock: InstrumentedMock): void {
+function instrument(mock: InstrumentedMock, spy: boolean): void {
   const tagged = mock as InstrumentedMock & { [INSTRUMENTED]?: true }
   if (tagged[INSTRUMENTED]) return
   tagged[INSTRUMENTED] = true
+
+  let atLoad = mock.getMockImplementation()
+  // A module a test imports makes its `vi.fn()` and gives it its answer in one go.
+  let making = !spy
+  queueMicrotask(() => {
+    making = false
+  })
+  const originalImplementation = mock.mockImplementation.bind(mock)
+  const changedTo = (impl: AnyFn | undefined) => {
+    if (making || currentTestName() === undefined) atLoad = impl
+    else restores.set(mock, () => originalImplementation(atLoad))
+  }
+  mock.mockImplementation = (impl) => {
+    changedTo(impl)
+    return originalImplementation(impl)
+  }
+  const originalReset = mock.mockReset.bind(mock)
+  mock.mockReset = () => {
+    const result = originalReset()
+    changedTo(mock.getMockImplementation())
+    return result
+  }
 
   const originalOnce = mock.mockImplementationOnce.bind(mock)
 
@@ -214,6 +246,18 @@ function instrument(mock: InstrumentedMock): void {
   }
 }
 
+/** What gives each mock changed by a test the implementation its file loaded with. */
+const restores = new Map<InstrumentedMock, () => void>()
+
+/**
+ * Give every mock the implementation its file loaded with. `vi.clearAllMocks()` keeps the
+ * one a test set (`mockReturnValue`, `mockResolvedValue`, …), so the next test ran on it.
+ */
+export function restoreMockImplementations(): void {
+  for (const restore of restores.values()) restore()
+  restores.clear()
+}
+
 function isInstrumentable(value: unknown): value is InstrumentedMock {
   return (
     typeof value === 'function' &&
@@ -236,7 +280,7 @@ export function installOnceResidueTracking(): void {
     if (typeof original !== 'function') continue
     target[name] = (...args: unknown[]) => {
       const result = original(...args)
-      if (isInstrumentable(result)) instrument(result)
+      if (isInstrumentable(result)) instrument(result, name === 'spyOn')
       return result
     }
   }

@@ -9,7 +9,7 @@
   The desktop Tauri app is never touch, since WebKitGTK reports a coarse pointer for a mouse (#1236); the Android app always is; a plain browser is when its pointer is coarse and it has touch points.
   `useIsTouch` returns it, and CSS reads the same answer through `<html data-touch>` and the `coarse` variant (`coarse:` in a class, `@variant coarse` in `index.css`).
   Use it, not `@media (pointer: coarse)`.
-  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops) and `--phone-nav-h` (what the bottom bar takes of the screen's foot; 0 where there is none).
+  The touch measurements are tokens in `index.css`, each named once: `--touch-target` (44 px, as `coarse:min-h-(--touch-target)`), `--phone-header-h` (the phone header, where a bottom sheet stops, except in a window the keyboard leaves under 300 px of: there it takes the whole height, the `short` variant), `--nav-bar-h` (the phone's bottom bar; 0 where there is none) and `--phone-nav-h` (the room the views keep at their foot for it, or for the bar of picked rows, on a computer too).
   A block's text has no fixed height: `--block-pad`, 10 px above and below it on touch, makes one line a 44 px target and leaves the same room under a line that wrapped as under a short one.
 - **The phone's top bar** (`AppHeader` in `App.tsx`, #7609) names the view, or holds the journal's controls.
   A view adds its own controls through `HeaderBar`, a portal into the bar's `HeaderBarSlot`: a journal day its bookmark and ⋮, an open page also its name while its title is off the screen.
@@ -24,8 +24,8 @@
   A change of place mounts them anew, so it waits while their menu is open or the keyboard is on them.
 - **The bottom bar** (`PhoneNavBar`, #7609) has Journal, Agenda, Capture, Pages and Search on a touch phone.
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
-  It hides while a text field has focus and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
-  A selection's actions (`BatchActionToolbar`) take its place on a phone and set the token to their own height; the bar of selected blocks (`BlockBatchActionMenu`) is pinned there under its list.
+  It hides while a text field has focus, which goes as the keyboard is put away with Back (`useLeaveFieldWithKeyboard`), and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
+  A selection's actions (`SelectionBar`: blocks, pages, and the rows of Trash and History) take its place on a phone and set the token to their own height.
   Tapping the lit cell scrolls the view to its top.
   On a phone on its side it is 48 px of icons that slides away on a scroll down.
 - **`100dvh`, not `100vh`.**

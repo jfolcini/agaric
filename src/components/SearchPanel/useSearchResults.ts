@@ -31,6 +31,7 @@ import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import {
   isAppError,
@@ -541,20 +542,30 @@ export function useSearchResults({
       const block = visibleRows[idx]
       if (!block) return
       // `handleResultClick` reports its own failure; never rejects.
-      if (onSelectRow) onSelectRow(block)
-      else void handleResultClick(block)
+      if (onSelectRow) {
+        onSelectRow(block)
+        return
+      }
+      rememberOpenedRow('search', block.id)
+      void handleResultClick(block)
     },
   })
 
-  const focusFirstResult = useCallback(() => {
-    // The one listbox in the tab order holds the current row, the first by then.
-    flushSync(() => setFocusedIndex(0))
-    const list = document.querySelector<HTMLElement>('.search-result-listbox[tabindex="0"]')
-    if (list === null) return false
-    showListCursor()
-    list.focus()
-    return true
-  }, [setFocusedIndex])
+  const focusResult = useCallback(
+    (index: number, options?: FocusOptions) => {
+      // The one listbox in the tab order holds the current row, this one by then.
+      flushSync(() => setFocusedIndex(index))
+      const list = document.querySelector<HTMLElement>('.search-result-listbox[tabindex="0"]')
+      if (list === null) return false
+      showListCursor()
+      list.focus(options)
+      return true
+    },
+    [setFocusedIndex],
+  )
+  const focusFirstResult = useCallback(() => focusResult(0), [focusResult])
+  const visibleRowIds = useMemo(() => visibleRows.map((row) => row.id), [visibleRows])
+  useReturnToRow('search', visibleRowIds, (index) => focusResult(index, { preventScroll: true }))
 
   const handleRecentClick = useCallback(
     (page: RecentPage) => {

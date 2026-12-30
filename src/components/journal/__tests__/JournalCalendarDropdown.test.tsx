@@ -12,6 +12,7 @@ import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { emptyPage } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
@@ -49,19 +50,22 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(useIsMobile).mockReturnValue(false)
   __resetCalendarPageDatesForTests()
+  // The agenda-count IPC carries the active space.
+  // Before the date: a switch of space brings that space's own.
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   useJournalStore.setState({
     mode: 'daily',
     currentDate: new Date(2025, 5, 15),
     scrollToDate: null,
     scrollToPanel: null,
   })
-  // The agenda-count IPC carries the active space.
-  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // The two reads the dropdown fires for the displayed month: per-date agenda
   // counts by source, and the journal pages to highlight.
   stubInvoke(mockedInvoke, {
     count_agenda_batch_by_source: () => ({}),
     list_journal_pages_in_range: () => [],
+    query_by_property: () => emptyPage,
+    list_template_page_ids_in_space: () => [],
   })
 })
 
@@ -123,6 +127,8 @@ describe('JournalCalendarDropdown IPC error path (#1270)', () => {
     stubInvoke(mockedInvoke, {
       count_agenda_batch_by_source: () => Promise.reject(new Error('agenda fetch failed')),
       list_journal_pages_in_range: () => [],
+      query_by_property: () => emptyPage,
+      list_template_page_ids_in_space: () => [],
     })
 
     render(<JournalControls />)

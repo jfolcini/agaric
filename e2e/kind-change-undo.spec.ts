@@ -159,7 +159,7 @@ function setMockLatency(page: Page, ms: number): Promise<void> {
 async function pageUndo(page: Page): Promise<void> {
   await blurEditors(page)
   await page.keyboard.press('Control+z')
-  await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+  await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
 }
 
 const ALPHA: Kind = { text: 'alpha', listStyle: 'bullet', todo: null }
