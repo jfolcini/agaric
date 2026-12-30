@@ -3292,7 +3292,11 @@ export type MeetingFileInput = {
 /**  What [`add_meeting_inner`] wrote. */
 export type MeetingResult = {
 	page_id: BlockId,
-	recording_block_id: BlockId,
+	/**
+	 *  The block the files are on. A new meeting with a template and nothing to
+	 *  put on one has none, unless the template marks it.
+	 */
+	recording_block_id: BlockId | null,
 	/**  The block linking the page, for a new meeting. */
 	link_block_id: BlockId | null,
 	/**  The audio, then the transcript, then the summary, those given. */

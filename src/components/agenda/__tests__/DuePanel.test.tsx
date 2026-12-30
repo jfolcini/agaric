@@ -364,6 +364,32 @@ describe('DuePanel', () => {
     expect(await screen.findByText('My Page Title')).toBeInTheDocument()
   })
 
+  it('names a page that has the date once', async () => {
+    mockedListBlocks.mockResolvedValue({
+      items: [
+        makeBlock({
+          id: 'PAGE1',
+          block_type: 'page',
+          parent_id: null,
+          page_id: 'PAGE1',
+          content: 'Kick-off 2025-06-15',
+        }),
+      ],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    mockedBatchResolve.mockResolvedValue([
+      { id: 'PAGE1', title: 'Kick-off 2025-06-15', block_type: 'page', deleted: false },
+    ])
+
+    render(<DuePanel date="2025-06-15" />)
+
+    const row = await screen.findByTestId('due-panel-item')
+    await waitFor(() => expect(mockedBatchResolve).toHaveBeenCalled())
+    expect(within(row).getAllByText('Kick-off 2025-06-15')).toHaveLength(1)
+  })
+
   // 7. Click navigates to source page
   it('click navigates to source page', async () => {
     const user = userEvent.setup()

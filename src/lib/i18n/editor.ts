@@ -127,15 +127,20 @@ export const editor: Record<string, string> = {
   // submit button; created, createFailed and undoFailed are toasts.
   // The /meeting dialog.
   'meeting.title': 'New meeting',
-  'meeting.description':
-    'Creates the meeting page, links it from this block and attaches the recording. Every file is optional.',
+  'meeting.description': 'Creates the meeting page and links it from this block.',
   'meeting.titleLabel': 'Title',
   // Translators: placeholder of the Title field and the page's name when none is typed; the page
   // is named "<title> <date>", like "Meeting 2026-11-18".
   'meeting.defaultTitle': 'Meeting',
+  // Translators: under the Title field, when the space has a page of that title and day; the button
+  // after it opens that page.
+  'meeting.titleTaken': 'There is already a page with this name for that day.',
+  'meeting.openTaken': 'Open it',
   'meeting.dateLabel': 'Date',
   'meeting.templateLabel': 'Template',
   'meeting.noTemplate': 'No template',
+  // Translators: a button that shows the fields for the audio, the transcript and the summary.
+  'meeting.addRecording': 'Add a recording',
   'meeting.audioLabel': 'Audio',
   'meeting.transcriptLabel': 'Transcript',
   'meeting.summaryLabel': 'Summary',

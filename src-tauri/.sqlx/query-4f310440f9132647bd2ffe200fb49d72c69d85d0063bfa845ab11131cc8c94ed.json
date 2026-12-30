@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT COUNT(*) FROM blocks s\n                    WHERE s.parent_id = ?1 AND s.deleted_at IS NULL) - 1 AS \"index!: i64\"\n           FROM (SELECT id, content, todo_state FROM blocks\n                  WHERE parent_id = ?1 AND deleted_at IS NULL\n                  ORDER BY position DESC, id DESC LIMIT 1) l\n           WHERE TRIM(COALESCE(l.content, '')) = '' AND l.todo_state IS NULL\n             AND NOT EXISTS (SELECT 1 FROM blocks c\n                              WHERE c.parent_id = l.id AND c.deleted_at IS NULL)\n             AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = l.id)",
+  "describe": {
+    "columns": [
+      {
+        "name": "index!: i64",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4f310440f9132647bd2ffe200fb49d72c69d85d0063bfa845ab11131cc8c94ed"
+}

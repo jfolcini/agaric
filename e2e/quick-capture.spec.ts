@@ -65,6 +65,24 @@ test.describe('Quick capture on a phone @journal @mobile', () => {
   const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
   test.use(phone)
 
+  for (const [name, sheet] of [
+    ['Quick capture', 'quick-capture-dialog'],
+    ['Search', 'search-sheet'],
+  ] as const) {
+    test(`a double tap on ${name} leaves the caret in the field`, async ({ page }) => {
+      await waitForBoot(page)
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+      if (!box) throw new Error(`no ${name} button`)
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.touchscreen.tap(x, y)
+      const field = page.getByTestId(sheet).locator('input, textarea').first()
+      await expect(field).toBeFocused()
+      await expect(page.getByTestId(sheet)).toHaveCSS('translate', 'none')
+      await page.touchscreen.tap(x, y)
+      await expect(field).toBeFocused()
+    })
+  }
+
   test('its text outlives a restart, and a slip on Cancel, which is smaller than Capture', async ({
     page,
   }) => {
