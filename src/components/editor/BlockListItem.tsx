@@ -15,6 +15,7 @@
  */
 
 import { CalendarDays } from 'lucide-react'
+import { Slot } from 'radix-ui'
 import type React from 'react'
 import { memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,10 +49,13 @@ import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import {
   delegatedLinkClickProps,
   type LinkClickProps,
+  modifiedClickProps,
+  useOpenInBackgroundTab,
   useOpenLinkInNewTab,
 } from '@/hooks/useOpenInBackgroundTab'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -259,6 +263,7 @@ function calendarOf(
 export function RowMenu({
   pageId,
   pageTitle,
+  blockId,
   task,
   priority,
   movesDue,
@@ -268,6 +273,8 @@ export function RowMenu({
 }: {
   pageId: string
   pageTitle: string
+  /** The row's block, which a tab opened from the row lands on. */
+  blockId?: string | undefined
   task: RowTask | null
   priority: string | null | undefined
   /** The days below move the due date, not the scheduled one alone. */
@@ -307,9 +314,23 @@ export function RowMenu({
     })
   }
   return (
-    <NewTabTarget pageId={pageId} title={pageTitle} items={items}>
+    <NewTabTarget pageId={pageId} title={pageTitle} blockId={blockId} items={items}>
       {children}
     </NewTabTarget>
+  )
+}
+
+/** `Ctrl+click` on the row opens its page in a background tab, on its block, and `Shift+click` in the side pane. */
+function useOpensAside(
+  pageId: string | null | undefined,
+  title: string,
+  blockId: string | undefined,
+): ReturnType<typeof modifiedClickProps> {
+  const inTab = useOpenInBackgroundTab()
+  const inPane = useOpenInSidePane()
+  return modifiedClickProps(
+    inTab && (() => pageId && inTab(pageId, title, blockId)),
+    inPane && (() => pageId && inPane(pageId, title)),
   )
 }
 
@@ -389,6 +410,7 @@ function BlockListItemInner({
   )
 
   const rowBlockId = dueDateBlockId ?? blockId
+  const opensAside = useOpensAside(pageId, pageTitle, rowBlockId)
   const pressed = usePressedRow(rowBlockId)
   const { todo_state: taskState, priority } = {
     todo_state: listedState,
@@ -447,8 +469,9 @@ function BlockListItemInner({
       className={cn(
         listRowVariants({
           // On two lines there is less padding around them: the row stays
-          // near one touch target tall.
-          className: 'gap-2 cursor-pointer two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
+          // near one touch target tall. On one, all stand beside the title's first line.
+          className:
+            'gap-2 cursor-pointer items-start coarse:py-3 two-line:items-center two-line:flex-wrap two-line:gap-y-1 two-line:py-1.5',
         }),
         taskState && CHECKBOX_HANG_CLASS,
         isLifted && 'opacity-50',
@@ -566,7 +589,8 @@ function BlockListItemInner({
             // shortens before it wraps onto a line of its own. The padding,
             // taken back by the margin, holds the link's focus ring (a 2 px
             // gap and 3 px of outline), which `truncate` would clip.
-            'text-xs text-muted-foreground truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:-ml-[5px] two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
+            // Its line is as tall as the title's, which it stands beside on one line.
+            'text-xs text-muted-foreground leading-[calc(var(--agaric-font-size,1rem)*0.875*var(--text-sm--line-height))] two-line:leading-4 truncate max-w-[40%] -m-[5px] p-[5px] sm:ml-auto sm:shrink-0 two-line:-ml-[5px] two-line:shrink two-line:max-w-none two-line:min-w-16 two-line:flex-1 two-line:basis-0',
             breadcrumbClassName,
           )}
         >
@@ -584,6 +608,7 @@ function BlockListItemInner({
     <RowMenu
       pageId={pageId}
       pageTitle={pageTitle}
+      blockId={rowBlockId}
       task={task}
       priority={priority}
       movesDue={movedFields(dates, fields).includes('due_date')}
@@ -593,7 +618,7 @@ function BlockListItemInner({
         setPopoverOpen(true)
       }}
     >
-      {row}
+      <Slot.Root {...opensAside}>{row}</Slot.Root>
     </RowMenu>
   ) : (
     row

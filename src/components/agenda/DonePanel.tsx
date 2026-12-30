@@ -27,6 +27,7 @@ import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
+import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { useListScroller } from '@/hooks/useListScroller'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { unwrap } from '@/lib/app-error'
@@ -300,6 +301,7 @@ export function DonePanel({
           className={cn('done-panel-content mt-1', COLUMN_FILL_CLASS)}
           ref={listRef}
           onKeyDown={(e) => {
+            if (pressesFocusedControl(e.nativeEvent, listRef.current)) return
             if (navHandleKeyDown(e)) e.preventDefault()
           }}
         >

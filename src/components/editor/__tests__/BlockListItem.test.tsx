@@ -19,7 +19,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -140,8 +140,10 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import type { PageLinkProps } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { useTabsStore } from '@/stores/tabs'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
 
 /** The calendar of the row's reschedule button, once it has loaded. */
@@ -169,6 +171,52 @@ beforeEach(() => {
 describe('BlockListItem', () => {
   afterEach(() => {
     localStorage.clear()
+  })
+
+  it.each(['a middle click', 'Ctrl+click'])(
+    '%s on the row opens its page in a background tab, on its block (#8049)',
+    async (how) => {
+      useTabsStore.setState({
+        tabs: [{ id: '0', pageStack: [], label: '' }],
+        activeTabIndex: 0,
+      })
+      const onClick = vi.fn()
+      render(
+        <ul>
+          <BlockListItem
+            {...defaultProps({ onClick, blockId: 'B1', pageId: 'PAGE1', pageTitle: 'My Page' })}
+          />
+        </ul>,
+      )
+      const row = screen.getByText('Test block content')
+      if (how === 'Ctrl+click') fireEvent.click(row, { ctrlKey: true })
+      else await userEvent.setup().pointer({ keys: '[MouseMiddle]', target: row })
+
+      const { tabs, activeTabIndex } = useTabsStore.getState()
+      expect(tabs[1]).toMatchObject({ blockId: 'B1', pageStack: [{ pageId: 'PAGE1' }] })
+      expect(activeTabIndex).toBe(0)
+      expect(onClick).not.toHaveBeenCalled()
+    },
+  )
+
+  it('Shift+click on the row opens its page in the side pane (#8049)', async () => {
+    const onClick = vi.fn()
+    function Shown() {
+      return <output aria-label="Side pane">{useSidePane()?.pageId}</output>
+    }
+    render(
+      <SidePaneProvider>
+        <ul>
+          <BlockListItem
+            {...defaultProps({ onClick, blockId: 'B1', pageId: 'PAGE1', pageTitle: 'My Page' })}
+          />
+        </ul>
+        <Shown />
+      </SidePaneProvider>,
+    )
+    fireEvent.click(screen.getByText('Test block content'), { shiftKey: true })
+    expect(screen.getByRole('status', { name: 'Side pane' })).toHaveTextContent('PAGE1')
+    expect(onClick).not.toHaveBeenCalled()
   })
 
   // 1. Renders truncated content text
