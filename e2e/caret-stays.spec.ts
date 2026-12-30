@@ -346,14 +346,16 @@ test.describe('The caret stays where it was put @editor @pages', () => {
   test('the caret keeps clear of the toolbar on the way up and of the foot on the way down', async ({
     page,
   }) => {
+    // Low, so that few lines are between the toolbar and the foot.
+    await page.setViewportSize({ width: 1280, height: 400 })
     const { ids } = await open(
       page,
-      Array.from({ length: 60 }, (_, i) => `Line ${i}`),
+      Array.from({ length: 30 }, (_, i) => `Line ${i}`),
     )
     await focusBlockById(page, ids[5] as string)
     const seen = { above: Infinity, below: Infinity }
     for (const key of ['ArrowDown', 'ArrowUp']) {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 20; i++) {
         await page.keyboard.press(key)
         await caretSettled(page)
         const room = await roomAroundCaret(page)

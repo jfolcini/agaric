@@ -19,6 +19,7 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { dayFromToday, formatDate, formatDateDisplay } from '@/lib/date-utils'
 import { readDateField } from '@/lib/typed-day'
+import { cn } from '@/lib/utils'
 import { parseISODate } from '@/stores/journal'
 
 const QUICK_PICKS = [
@@ -26,6 +27,14 @@ const QUICK_PICKS = [
   { labelKey: 'dateChip.tomorrow', days: 1 },
   { labelKey: 'dateChip.nextWeek', days: 7 },
 ]
+
+/** How long after it opened a press may still be the second of the double click that opened it. */
+const OPENING_MS = 350
+
+/** A double click's second click was aimed at what lay there before; only the month arrows take it. */
+function dropSecondClick(e: React.MouseEvent): void {
+  if (e.detail > 1 && !(e.target as Element).closest('nav')) e.stopPropagation()
+}
 
 export interface DateEditorProps {
   /** The date it edits (YYYY-MM-DD), selected and in view in the calendar. */
@@ -52,13 +61,23 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   // sheet it opened in takes the focus, and the keyboard comes with a tap.
   const isTouch = useIsTouch()
   const isPhone = usePhoneLayout() && isTouch
+  const [opening, setOpening] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setOpening(false), OPENING_MS)
+    return () => clearTimeout(timer)
+  }, [])
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (isPhone) ref.current?.closest<HTMLElement>('[data-slot="sheet-content"]')?.focus()
   }, [isPhone])
 
   return (
-    <div ref={ref} data-testid="date-editor">
+    <div
+      ref={ref}
+      data-testid="date-editor"
+      className={cn(opening && 'pointer-events-none')}
+      onClickCapture={dropSecondClick}
+    >
       <Input
         type="text"
         placeholder={t('dateChip.placeholder')}

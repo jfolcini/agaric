@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
@@ -391,8 +392,10 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   // `expression`/`currentSpaceId`, a slow older fetch settles into its OWN
   // (now inactive) cache entry and can't clobber the newer query's results. The client is passed EXPLICITLY (2nd arg) so no
   // `QueryClientProvider` ancestor is required (see `query-client.ts`).
+  // The day too: `due:today` and a filter such as *this week* ask for another then.
+  const queryKey = ['queryExecution', currentSpaceId, expression, pageId, today]
   const {
-    data,
+    data: read,
     dataUpdatedAt,
     error: queryError,
     isLoading,
@@ -402,8 +405,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     refetch,
   } = useInfiniteQuery(
     {
-      // The day too: `due:today` and a filter such as *this week* ask for another then.
-      queryKey: ['queryExecution', currentSpaceId, expression, pageId, today],
+      queryKey,
       // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
       //   2. Search-syntax text is compiled and runs there too.
@@ -456,6 +458,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     queryClient,
   )
 
+  const data = useRowsInPlace(read, queryKey.join('|'))
   const results = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
 
   // Merge every page's titles into ONE map, spreading later pages LAST so
@@ -487,7 +490,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     }
   }
 
-  const handleLoadMore = useLoadMore({ data, fetchNextPage })
+  const handleLoadMore = useLoadMore({ data: read, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()

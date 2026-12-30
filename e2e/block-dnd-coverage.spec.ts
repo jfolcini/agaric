@@ -46,8 +46,8 @@ test.describe('Drag-layer edge cases (#923) @editor', () => {
     // Drag block 1 onto its own row with a 10px offset (< DEAD_ZONE_PX = 20).
     await dragBlockWithOffset(page, handle, block, 10)
 
-    // Give any erroneous move a beat to fire, then assert none did.
-    await page.waitForTimeout(300)
-    expect((await moveCalls(page)).length).toBe(0)
+    // The drop sends its move as it takes the overlay away.
+    await expect(page.getByTestId('sortable-block-overlay')).toHaveCount(0)
+    expect(await moveCalls(page)).toEqual([])
   })
 })

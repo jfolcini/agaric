@@ -53,13 +53,17 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { setRowTaskState, writeBlockValue } from '@/hooks/block-value-write'
+import { usePressedRow } from '@/hooks/pressed-rows'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useAutoScrollOnDrag } from '@/hooks/useAutoScrollOnDrag'
-import { pressesFocusedControl, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import {
+  pressesFocusedControl,
+  useKeepListFocus,
+  useListKeyboardNavigation,
+} from '@/hooks/useListKeyboardNavigation'
 import type { AggregateSpec, BlockRow, FilterExpr, SortKey } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { resolveBlockDisplay } from '@/lib/query-result-utils'
-import type { TodoState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 
 /** What every column of one board shares: the query, minus the column's value. */
@@ -136,7 +140,7 @@ function MoveCardMenu({
 
 /** One card: it opens its page, has a task's checkbox and the move menu, and is the drag's handle. */
 function BoardCard({
-  block,
+  block: result,
   column,
   title,
   displayMarkdown,
@@ -146,7 +150,6 @@ function BoardCard({
   targets,
   onNavigate,
   onMove,
-  onSetTodo,
 }: {
   block: BlockRow
   column: BoardColumn
@@ -158,8 +161,8 @@ function BoardCard({
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
   onMove: (target: MoveTarget) => void
-  onSetTodo: (state: TodoState) => void
 }): React.ReactElement {
+  const block = { ...result, ...usePressedRow(result.id) }
   const textId = useId()
   const markNames = useTaskMarkNames()
   const drag: CardDrag = { block, from: column, title }
@@ -182,7 +185,7 @@ function BoardCard({
             textId={textId}
             todoState={block.todo_state}
             tabIndex={tabIndex}
-            onSetTodo={(_, state) => onSetTodo(state)}
+            onSetTodo={(_, state) => setRowTaskState(block, state)}
           />
         </div>
       )}
@@ -243,7 +246,6 @@ function QueryBoardCards({
   targets,
   onNavigate,
   onMove,
-  onSetTodo,
 }: {
   column: BoardColumn
   label: string
@@ -252,7 +254,6 @@ function QueryBoardCards({
   targets: MoveTarget[]
   onNavigate: BoardQuery['onNavigate']
   onMove: (block: BlockRow, target: MoveTarget) => void
-  onSetTodo: (block: BlockRow, state: TodoState) => void
 }): React.ReactElement {
   const resolveRefTitle = useRefTitleResolver()
   const listRef = useRef<HTMLUListElement>(null)
@@ -260,6 +261,7 @@ function QueryBoardCards({
     itemCount: results.length,
     // One list per column: a refetch after a move clamps the cursor, not resets it.
     resetKey: label,
+    rowKeys: results.map((block) => block.id),
     homeEnd: true,
     pageUpDown: true,
   })
@@ -268,9 +270,10 @@ function QueryBoardCards({
   // from the cursor card.
   useEffect(() => {
     const list = listRef.current
-    if (list?.contains(document.activeElement)) {
-      list.querySelectorAll<HTMLElement>('[data-board-card]')[focusedIndex]?.focus()
-    }
+    const active = document.activeElement
+    const cursor = list?.querySelectorAll<HTMLElement>('[data-board-card]')[focusedIndex]
+    // Rows above it that left move the cursor's place too, not the focus in its row.
+    if (list?.contains(active) && active?.closest('li') !== cursor?.closest('li')) cursor?.focus()
   }, [focusedIndex])
 
   return (
@@ -305,7 +308,6 @@ function QueryBoardCards({
             targets={targets}
             onNavigate={onNavigate}
             onMove={(target) => onMove(block, target)}
-            onSetTodo={(state) => onSetTodo(block, state)}
           />
         )
       })}
@@ -318,7 +320,6 @@ function QueryBoardColumn({
   label,
   targets,
   onMove,
-  onSetTodo,
   filter,
   fulltext,
   sort,
@@ -329,15 +330,15 @@ function QueryBoardColumn({
   label: string
   targets: MoveTarget[]
   onMove: (block: BlockRow, target: MoveTarget) => void
-  onSetTodo: (block: BlockRow, state: TodoState) => void
 }): React.ReactElement | null {
   const { t } = useTranslation()
-  const { setNodeRef, isOver, active } = useDroppable({
+  const { setNodeRef, node, isOver, active } = useDroppable({
     id: column.id,
     // A value outside the options is not one a card can be given.
     disabled: column.kind === 'other',
     data: { title: label },
   })
+  useKeepListFocus(node)
   const dragFrom = (active?.data.current as CardDrag | undefined)?.from
   const isDropTarget = isOver && dragFrom !== undefined && dragFrom.id !== column.id
   const filterExpr = useMemo<FilterExpr>(
@@ -426,7 +427,6 @@ function QueryBoardColumn({
             targets={targets}
             onNavigate={onNavigate}
             onMove={onMove}
-            onSetTodo={onSetTodo}
           />
           <LoadMoreButton
             hasMore={hasMore}
@@ -481,12 +481,6 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
     })
   }
 
-  const setTodo = (from: BoardColumn, block: BlockRow, state: TodoState) => {
-    // On a board by state the card leaves its column.
-    if (from.kind !== 'other' && from.propertyKey === undefined) focusColumn(from.id)
-    void setRowTaskState(block, state)
-  }
-
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setDragged(null)
     const card = active.data.current as CardDrag | undefined
@@ -525,7 +519,6 @@ export function QueryBoard({ columns, ...query }: QueryBoardProps): React.ReactE
               label={label}
               targets={targets.filter((target) => target.column !== column)}
               onMove={(block, target) => move(column, block, target)}
-              onSetTodo={(block, state) => setTodo(column, block, state)}
               {...query}
             />
           ))}

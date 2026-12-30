@@ -149,7 +149,10 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     const sync = page.getByRole('button', { name: /^Sync/ }).first()
     await recordAnimations(page)
     await sync.hover()
-    await expect.poll(() => started(sync.locator('svg').first())).toEqual(['icon-half-turn'])
+    // The sync at the start may turn it as well, by a move of its own.
+    const turns = async () =>
+      (await started(sync.locator('svg').first())).filter((move) => move !== 'spin')
+    await expect.poll(turns).toEqual(['icon-half-turn'])
 
     const settings = page.getByRole('button', { name: 'Settings', exact: true })
     await settings.hover()
@@ -172,12 +175,9 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
   test("each sidebar row's icon makes its own move while pointed at, and ends as drawn @graph @journal @pages @search", async ({
     page,
   }) => {
-    const icon = (name: string) =>
-      page
-        .locator('[data-sidebar="menu-button"]')
-        .filter({ hasText: new RegExp(`^${name}$`) })
-        .locator('svg')
-        .first()
+    const row = (name: string) =>
+      page.locator('[data-sidebar="menu-button"]').filter({ hasText: new RegExp(`^${name}$`) })
+    const icon = (name: string) => row(name).locator('svg').first()
     const moves: [string, Locator, string][] = [
       ['Journal', icon('Journal').locator('path[d^="M3 9l"]'), 'icon-rip-off'],
       ['Journal', icon('Journal').locator('path[d="M8 2v3"]'), 'icon-ring-tug'],
@@ -191,33 +191,35 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     ]
     await recordAnimations(page)
     for (const [name, el, move] of moves) {
-      await icon(name).hover()
-      await expect.poll(() => started(el), name).toEqual([move])
+      // The row, which stands still: a hover on the icon would wait for its move to end.
+      await row(name).hover()
+      // Some moves begin after others: asked often, or the next look comes a second late.
+      await expect.poll(() => started(el), { message: name, intervals: [50] }).toEqual([move])
     }
 
     // A node that filled empties again, and the walking dot and the torn sheet end hidden.
+    // Taken to its end rather than waited for; one that never ends throws.
     const atRest = (el: Locator, read: 'fillOpacity' | 'opacity') =>
-      el.evaluate(
-        (node, key) => (node.getAnimations().length > 0 ? 'running' : getComputedStyle(node)[key]),
-        read,
-      )
+      el.evaluate((node, key) => {
+        for (const move of node.getAnimations()) move.finish()
+        return getComputedStyle(node)[key]
+      }, read)
     const graph = icon('Graph')
-    await expect.poll(() => atRest(graph.locator('rect[x="16"]'), 'fillOpacity')).toBe('0')
-    await expect.poll(() => atRest(graph.locator('circle'), 'opacity')).toBe('0')
-    await expect
-      .poll(() => atRest(icon('Journal').locator('path[d^="M3 9l"]'), 'opacity'))
-      .toBe('0')
+    expect(await atRest(graph.locator('rect[x="16"]'), 'fillOpacity')).toBe('0')
+    expect(await atRest(graph.locator('circle'), 'opacity')).toBe('0')
+    expect(await atRest(icon('Journal').locator('path[d^="M3 9l"]'), 'opacity')).toBe('0')
 
     // A stroke drawn again keeps its end.
     const drawnAtRest = (el: Locator) =>
-      el.evaluate((node) =>
-        node.getAnimations().every((a) => a.playState === 'finished')
-          ? getComputedStyle(node).strokeDashoffset
-          : 'running',
-      )
-    const agenda = icon('Agenda')
-    await agenda.hover()
-    await expect.poll(() => drawnAtRest(agenda.locator('path[d="m9 11 3 3L22 4"]'))).toBe('0px')
+      el.evaluate((node) => {
+        const running = node.getAnimations()
+        for (const move of running) move.finish()
+        return running.length > 0 ? getComputedStyle(node).strokeDashoffset : 'not drawn'
+      })
+    await row('Agenda').hover()
+    await expect
+      .poll(() => drawnAtRest(icon('Agenda').locator('path[d="m9 11 3 3L22 4"]')))
+      .toBe('0px')
   })
 
   test("a fold's chevron turns into place when toggled, in both modes, and stands still on load @editor @pages", async ({

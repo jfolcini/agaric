@@ -404,11 +404,10 @@ async function openCaptioned(
     },
   })
   await goTo(page, 'Getting Started')
-  // A caption is the picture's name too.
-  await page
-    .getByRole('button', { name: /^Open image .* in full screen$/ })
-    .first()
-    .click()
+  // A caption is the picture's name too, so the first is told by its place, once all are there.
+  const open = page.getByRole('button', { name: /^Open image .* in full screen$/ })
+  await expect(open).toHaveCount(sizes.length)
+  await open.first().click()
   const picture = page.getByTestId('lightbox-image')
   await expect(picture).toBeVisible()
   await page

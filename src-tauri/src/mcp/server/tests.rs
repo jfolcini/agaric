@@ -409,6 +409,7 @@ fn lifecycle_shutdown_clears_enabled_and_fires_signal() {
     // currently parked in `select!` wakes immediately.
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
+        .start_paused(true)
         .build()
         .unwrap()
         .block_on(async {
@@ -450,7 +451,7 @@ fn lifecycle_shutdown_clears_enabled_and_fires_signal() {
 // observed immediately.
 // ──────────────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn shutdown_requested_returns_immediately_when_signalled_before_park_2824() {
     let lc = super::super::McpLifecycle::new();
 
@@ -460,8 +461,7 @@ async fn shutdown_requested_returns_immediately_when_signalled_before_park_2824(
     lc.shutdown();
 
     // Must resolve well within a short budget — proving it did NOT block
-    // for the (≤30s) accept back-off. 500ms keeps it non-flaky on a
-    // loaded CI runner while still an order of magnitude below the cap.
+    // for the (≤30s) accept back-off.
     tokio::time::timeout(
         std::time::Duration::from_millis(500),
         shutdown_requested(lc.shutdown_signal.subscribe()),
@@ -473,7 +473,7 @@ async fn shutdown_requested_returns_immediately_when_signalled_before_park_2824(
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn shutdown_requested_parks_until_shutdown_fires_2824() {
     let lc = super::super::McpLifecycle::new();
 

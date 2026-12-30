@@ -50,6 +50,8 @@ async function expectBothReferencesOpen(page: Page): Promise<void> {
 
 test.describe('page mode hint references @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
+    // Four sheets slide in and out.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
   })
 

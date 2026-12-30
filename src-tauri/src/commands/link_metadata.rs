@@ -629,7 +629,7 @@ mod tests {
 
     /// Concurrent callers for the same URL must share ONE fetch: the counting
     /// closure fires exactly once across 8 simultaneous requests.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[tokio::test(start_paused = true)]
     async fn single_flight_dedups_concurrent_identical_urls() {
         let calls = Arc::new(AtomicUsize::new(0));
         let url = "https://single-flight.test/dedup".to_string();
@@ -644,8 +644,8 @@ mod tests {
                     let url_inner = url_outer.clone();
                     async move {
                         calls.fetch_add(1, Ordering::SeqCst);
-                        // Hold the in-flight window open long enough for all
-                        // concurrent callers to register as followers.
+                        // The paused clock moves only once every other caller
+                        // waits on this fetch.
                         tokio::time::sleep(Duration::from_millis(150)).await;
                         Ok(dummy_meta(&url_inner))
                     }
@@ -705,7 +705,7 @@ mod tests {
 
     /// Concurrent followers of a FAILING leader all receive the (reconstructed)
     /// error — the failure is fanned out, then the window closes.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[tokio::test(start_paused = true)]
     async fn single_flight_failure_fans_out_to_followers() {
         let calls = Arc::new(AtomicUsize::new(0));
         let url = "https://single-flight.test/fail-fanout".to_string();

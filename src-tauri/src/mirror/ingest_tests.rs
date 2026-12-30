@@ -456,6 +456,34 @@ async fn a_line_only_the_newest_text_holds_given_words_outside_is_no_second_line
     }
 }
 
+/// A line Agaric wrote in two goes, then changed outside, is the line of the
+/// newest text: the file also reads as the first go with words of its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_typed_with_a_pause_and_corrected_outside_is_no_second_line() {
+    for (first, whole, edited) in [
+        ("call Ana", "call Ana at nine", "call Ana at ten"),
+        ("meeting", "meeting at 10", "meeting at 11"),
+        (
+            "buy milk",
+            "buy milk and bread, two loaves",
+            "buy milk and eggs",
+        ),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, blocks) = fx.page("Alpha", &["a", first]).await;
+        fx.tick().await;
+        fx.edit(&blocks[1], whole).await;
+        fx.tick().await;
+
+        let file = fx.read();
+        assert!(file.contains(whole), "{file}");
+        fx.write(file.replace(whole, edited));
+        fx.settle_file().await;
+
+        assert_eq!(fx.contents(&page).await, ["a", edited]);
+    }
+}
+
 /// An editor with the text from before Agaric's lines open adds one of its
 /// own. However alike they are, none is taken for the other.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

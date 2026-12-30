@@ -39,6 +39,7 @@ import { useListScroller } from '@/hooks/useListScroller'
 import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
+import { taskRowKeys } from '@/lib/agenda-projection'
 import {
   type AgendaGroup,
   type AgendaSortBy,
@@ -197,12 +198,18 @@ export function AgendaResults({
   // reference with identical contents does NOT trigger a refetch.
   const allBlockIds = useMemo(() => blocks.map((b) => b.id), [blocks])
 
+  const rowKeys = useMemo(
+    () =>
+      taskRowKeys(flatItems.slice(0, flatItems.length - projectedEntries.length), projectedEntries),
+    [flatItems, projectedEntries],
+  )
   const {
     focusedIndex,
     setFocusedIndex,
     handleKeyDown: navHandleKeyDown,
   } = useListKeyboardNavigation({
     itemCount: flatItems.length,
+    rowKeys,
     resetKey: JSON.stringify([currentSpaceId, filters, sortBy, groupBy]),
     homeEnd: true,
     pageUpDown: true,
@@ -212,14 +219,6 @@ export function AgendaResults({
     },
   })
 
-  // An occurrence repeats its task's id.
-  const rowKeys = useMemo(
-    () => [
-      ...flatItems.slice(0, flatItems.length - projectedEntries.length).map((b) => b.id),
-      ...projectedEntries.map((e) => `${e.block.id} ${e.projected_date}`),
-    ],
-    [flatItems, projectedEntries],
-  )
   useReturnToRow('agenda', rowKeys, (index) => {
     const row = listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
     if (!row) return false

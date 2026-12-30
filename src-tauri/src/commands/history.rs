@@ -5575,6 +5575,13 @@ mod tests {
         )
     }
 
+    /// The tests of each write that asks this lower the limit; this holds the
+    /// real one.
+    #[test]
+    fn a_write_may_take_as_many_ops_as_one_undo_reverts() {
+        assert_eq!(one_undo_cap(), MAX_REVERT_OPS);
+    }
+
     /// A multi-select drag undo (MoveBlock reverses on DISTINCT blocks)
     /// applies in ascending `(parent, slot)` order — insertion-sort order — not
     /// the newest-first order the batch arrives in, and maps every member to

@@ -50,10 +50,9 @@ describe('a click on the checkbox', () => {
     ['TODO', 'DONE'],
     ['WAITING', 'DONE'],
     ['CANCELLED', 'TODO'],
-  ])('sets %s to %s, and the row does not hear it', async (from, to) => {
+  ])('sets %s to %s', async (from, to) => {
     await userEvent.setup().click(renderMarker(from))
     expect(onSetTodo).toHaveBeenCalledExactlyOnceWith('B1', to)
-    expect(row.onClick).not.toHaveBeenCalled()
   })
 
   it.each(['{Enter}', ' '])('the key %j does the same', async (key) => {

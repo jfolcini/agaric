@@ -1046,7 +1046,8 @@ mod tests {
             .and_then(|file| file.set_modified(a_minute_short))
             .unwrap();
 
-        cleanup_orphaned_attachments(&pool, None, dir.path())
+        let task = crate::materializer::MaterializeTask::CleanupOrphanedAttachments;
+        crate::materializer::handlers::handle_background_task(&pool, &task, None, Some(dir.path()))
             .await
             .unwrap();
 

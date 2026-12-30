@@ -36,7 +36,7 @@ export interface PageFit {
 
 /**
  * The cap, which only an e2e build may change: the WebKitGTK harness above
- * raises it, `e2e/canvas-edit.spec.ts` lowers it.
+ * raises it, `e2e/canvas-edit.spec.ts` and `e2e/page-mode-setting.spec.ts` lower it.
  */
 function blockCap(): number {
   if (import.meta.env.VITE_E2E) {

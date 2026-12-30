@@ -35,8 +35,9 @@ import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
-import { ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
+import { isRowClick, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
+import { usePressedRow } from '@/hooks/pressed-rows'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
@@ -142,7 +143,7 @@ interface BacklinkRowProps {
  * which is a memo dependency and forces a recompute.
  */
 function BacklinkRowInner({
-  block,
+  block: reference,
   pageTitle,
   onBlockClick,
   onBlockKeyDown,
@@ -164,6 +165,7 @@ function BacklinkRowInner({
   renderChildren,
 }: BacklinkRowProps): React.ReactElement {
   const { t } = useTranslation()
+  const block = { ...reference, ...usePressedRow(reference.id) }
   const textId = useId()
   const childrenRef = useRef<HTMLDivElement>(null)
   const onBlockClickRef = useRef(onBlockClick)
@@ -223,8 +225,7 @@ function BacklinkRowInner({
   // parent block. A drag that ends outside the children container lands its click
   // on the row, so the selection is checked as well as the target.
   const handleRowClick = (e: React.MouseEvent) => {
-    // A tap that closes a date's sheet reaches the row through React's tree.
-    if (!e.currentTarget.contains(e.target as Node)) return
+    if (!isRowClick(e)) return
     const children = childrenRef.current
     if (children) {
       if (e.target instanceof Node && children.contains(e.target)) return
@@ -268,11 +269,8 @@ function BacklinkRowInner({
           aria-expanded={childrenExpanded}
           ariaLabel={t(childrenExpanded ? 'references.hideChildren' : 'references.showChildren')}
           tooltip={t(childrenExpanded ? 'references.hideChildren' : 'references.showChildren')}
-          // The row opens the block on click and Enter; the toggle must not.
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleChildren(block.id)
-          }}
+          onClick={() => onToggleChildren(block.id)}
+          // The row opens the block on Enter; the toggle must not.
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
           }}

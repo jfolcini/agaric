@@ -104,14 +104,14 @@ test('a slow start says the notes are being made ready, then opens on the saved 
     error: BACKEND_STARTING,
     bootFailure: null,
   })
+  await page.clock.install()
   await page.goto('/')
 
   const waiting = page.getByText('Getting your notes ready', { exact: false })
   await expect(waiting).toBeVisible()
-  // Sixty refusals, 100 ms apart: six seconds of a backend that is still starting.
-  await expect
-    .poll(() => page.evaluate(() => window.__listSpacesRefused), { timeout: 30_000 })
-    .toBeGreaterThanOrEqual(60)
+  // Asked again every 100 ms: ten seconds of a backend that is still starting.
+  await page.clock.runFor(10_000)
+  expect(await page.evaluate(() => window.__listSpacesRefused)).toBeGreaterThanOrEqual(100)
   await expect(waiting).toBeVisible()
 
   await page.evaluate(() => {

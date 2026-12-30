@@ -559,6 +559,13 @@ describe('property lines', () => {
 
     expect(seen).toEqual(['1', '2', '3', null])
     expect(lines(ed)).toEqual([['a', A]])
+
+    run(ed, cyclePriority(block(ed, 0)))
+    run(
+      ed,
+      cyclePriority(block(ed, 0), () => null),
+    )
+    expect(lines(ed)).toEqual([['a', A]])
   })
 })
 

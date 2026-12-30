@@ -129,6 +129,26 @@
     }
   }
 }
+/* A list's row opens its page all around its checkbox, so with a mouse the checkbox takes the
+ * row's start: its padding, the gap to the title, and as far up and down as stays inside the
+ * lowest row. In the notes the grip stands there. In a layer, so a row that places its
+ * checkbox (`absolute`) still does. */
+@layer components {
+  li > .task-marker {
+    @variant not-coarse {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -6px -7px;
+      }
+      &:first-child::after {
+        left: -13px;
+      }
+    }
+  }
+}
 /* The chevron's hit area ends with the chevron, short of the block's first glyph,
  * so a tap there edits the text or ticks the task rather than folding. */
 .collapse-toggle {

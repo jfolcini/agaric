@@ -27,7 +27,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
-import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { setActiveEditor } from '@/editor/active-editor'
 import { templateCaretBlock, useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { unwrap } from '@/lib/app-error'
@@ -62,6 +62,20 @@ const NO_TEMPLATE = { items: [], next_cursor: null, has_more: false, total_count
 /** `create_block` answers with the row inside the `op_refs` envelope. */
 function createdBlock(parentId: string, position: number): WithOps<BlockRow> {
   return withOps(makeBlockRow({ id: 'B1', content: '', parent_id: parentId, position }))
+}
+
+// PageBlockStoreProvider declares `children` as required; the cast keeps the
+// createElement call free of an explicit children prop.
+const Provider = PageBlockStoreProvider as unknown as (props: {
+  pageId: string
+}) => ReturnType<typeof PageBlockStoreProvider>
+
+/** Mount the day's page store holding `blocks`, as DaySection's provider does. */
+function mountDay(blocks: FlatBlock[], pageId = 'PEXIST'): void {
+  render(createElement(Provider, { pageId }))
+  const store = getPageStore(pageId)
+  if (!store) throw new Error('page store not registered')
+  act(() => store.setState({ blocks, blocksById: new Map(blocks.map((b) => [b.id, b])) }))
 }
 
 beforeEach(() => {
@@ -566,6 +580,53 @@ describe('useJournalBlockCreation', () => {
     expect(state.selectionFocusId).toBeNull()
   })
 
+  // The day is on screen as soon as its page is announced, with a first line to write in.
+  it('leaves the caret in the line written in while it asks for the first block', async () => {
+    mountDay([makeBlock({ id: 'SECOND_LINE' })], 'PNEW')
+    stubInvoke({
+      create_page_in_space: () => 'PNEW',
+      first_child_for_blocks: () => {
+        useBlockStore.getState().setFocused('SECOND_LINE')
+        return { PNEW: makeBlockRow({ id: 'FIRST_LINE', parent_id: 'PNEW' }) }
+      },
+      query_by_property: () => NO_TEMPLATE,
+    })
+    const { result } = setup()
+
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15')
+    })
+
+    expect(useBlockStore.getState().focusedBlockId).toBe('SECOND_LINE')
+  })
+
+  it('puts the caret in the later of two days added before the first answered', async () => {
+    const pages = [deferred<string>(), deferred<string>()]
+    const answers = pages.map((page) => page.promise)
+    stubInvoke({
+      create_page_in_space: () => answers.shift(),
+      first_child_for_blocks: () => ({
+        MON: makeBlockRow({ id: 'MON_LINE', parent_id: 'MON' }),
+        TUE: makeBlockRow({ id: 'TUE_LINE', parent_id: 'TUE' }),
+      }),
+      query_by_property: () => NO_TEMPLATE,
+    })
+    const { result } = setup()
+
+    await act(async () => {
+      const added = [
+        result.current.handleAddBlock('2025-06-16'),
+        result.current.handleAddBlock('2025-06-17'),
+      ]
+      pages[0]?.resolve('MON')
+      await added[0]
+      pages[1]?.resolve('TUE')
+      await added[1]
+    })
+
+    expect(useBlockStore.getState().focusedBlockId).toBe('TUE_LINE')
+  })
+
   it('routes template-seeded focus through setFocused too', async () => {
     useBlockStore.setState({
       focusedBlockId: null,
@@ -671,20 +732,6 @@ describe('useJournalBlockCreation — the caret in a templated day', () => {
 })
 
 describe('useJournalBlockCreation — blank last block', () => {
-  // PageBlockStoreProvider declares `children` as required; the cast keeps the
-  // createElement call free of an explicit children prop.
-  const Provider = PageBlockStoreProvider as unknown as (props: {
-    pageId: string
-  }) => ReturnType<typeof PageBlockStoreProvider>
-
-  /** Mount the day's page store holding `blocks`, as DaySection's provider does. */
-  function mountDay(blocks: FlatBlock[]): void {
-    render(createElement(Provider, { pageId: 'PEXIST' }))
-    const store = getPageStore('PEXIST')
-    if (!store) throw new Error('page store not registered')
-    act(() => store.setState({ blocks }))
-  }
-
   const blank = makeBlock({ id: 'BLANK', content: '', parent_id: 'PEXIST', page_id: 'PEXIST' })
 
   /** The id of the block added to the day beside `existing`, which the store holds. */

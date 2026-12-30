@@ -354,6 +354,37 @@ describe('WelcomeModal', () => {
       expect(keepsLetter()).toBe(true)
     })
 
+    /** The journal behind the welcome holds a line, which had no caret. */
+    function renderOverWrittenDay() {
+      useBlockStore.setState({ focusedBlockId: null })
+      render(
+        <PageBlockStoreProvider pageId="TODAY">
+          <WelcomeModal />
+        </PageBlockStoreProvider>,
+      )
+      getPageStore('TODAY')?.setState({
+        blocksById: new Map([['B1', makeBlock({ id: 'B1', parent_id: 'TODAY' })]]),
+      })
+    }
+
+    it('are the app’s again where the journal’s lines are there and none had the caret', async () => {
+      renderOverWrittenDay()
+
+      pressEscape()
+      expect(keepsLetter()).toBe(true)
+
+      await waitFor(() => expect(keepsLetter()).toBe(false), { timeout: 1000 })
+    })
+
+    it('are kept on while Start writing looks for the last of today’s lines', async () => {
+      renderOverWrittenDay()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start writing' }))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+      expect(keepsLetter()).toBe(true)
+    })
+
     it('stay the app’s when the close leads to Settings', () => {
       render(<WelcomeModal />)
 

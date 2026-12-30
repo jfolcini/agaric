@@ -68,6 +68,7 @@ const PAIRING_ANSWER_MS = 2000
 
 /** The other device answers: its row is bound and the backend says the pairing completed. */
 function completePairing(): void {
+  pendingPairing.timer = undefined
   const peerId = fakeId()
   peerRefs.set(peerId, {
     peer_id: peerId,
@@ -90,6 +91,13 @@ function completePairing(): void {
     unpaired_by_peer_at_ms: null,
   })
   emitEvent(EVENT_SYNC_PAIRED, { type: 'paired', remote_device_id: peerId })
+}
+
+/** The other device answers the pairing under way, if it has not yet, for a test the wait is no part of. */
+export function answerMockPairing(): void {
+  if (pendingPairing.timer === undefined) return
+  clearTimeout(pendingPairing.timer)
+  completePairing()
 }
 
 // `list_peer_refs` is `ORDER BY synced_at DESC` on the backend; SQLite sorts
@@ -208,6 +216,7 @@ export const syncHandlers = {
     // can pair against it afterwards. The mock's stand-in for that armed
     // marker is the answer still to come, so cancel must stop it too.
     clearTimeout(pendingPairing.timer)
+    pendingPairing.timer = undefined
   },
 
   start_sync: (args) => {

@@ -12,6 +12,7 @@ import {
   activeRoleDialog,
   blurEditors,
   expect,
+  focusBlock,
   ipc,
   openPage,
   runPaletteCommand,
@@ -127,7 +128,7 @@ for (const [name, key] of [
       [0, 'herbs'],
     ])
     await openPageByTitle(page, 'Garden')
-    await page.getByTestId('block-static').first().click()
+    await focusBlock(page)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', '', 'herbs'])
@@ -146,7 +147,7 @@ test('a new line left empty for another page is not kept @editor @pages @search'
 }) => {
   const { pageId } = await seedPage(page, 'Garden', [[0, 'roses']])
   await openPageByTitle(page, 'Garden')
-  await page.getByTestId('block-static').first().click()
+  await focusBlock(page)
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', ''])

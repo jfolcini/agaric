@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!: i64\" FROM blocks\n           WHERE parent_id IS ?1 AND deleted_at IS NULL AND (position, id) <= (?2, ?3)",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a925653b84c1e250c51164ed6576cff0ebf7cd49f401d503416b8718b2194989"
+}
