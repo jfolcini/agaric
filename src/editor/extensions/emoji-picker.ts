@@ -13,10 +13,9 @@
  *      AtTagPicker, so `http://`, `3:30`, `key:value` never trigger (their
  *      `:` isn't preceded by whitespace; NBSP covers ProseMirror's
  *      trailing-space normalisation).
- *   2. `allow` requires `:` + >=2 word-chars — so a bare `:`, a trailing
- *      `: `, `:x`, and the `::` property trigger (its second char is `:`, not
- *      a word char) all stay dormant and fall through to plain text / the
- *      property picker.
+ *   2. `allow` requires `:` + a letter + a word-char, or `+1` / `-1` — so a bare
+ *      `:`, a trailing `: `, `:x`, a time (`:30`) and the `::` property trigger
+ *      all stay dormant and fall through to plain text / the property picker.
  */
 
 import { Extension, InputRule } from '@tiptap/core'
@@ -33,8 +32,15 @@ import { logger } from '@/lib/logger'
 
 export const emojiPickerPluginKey = new PluginKey('emojiPicker')
 
-/** `:` + >=2 of [word | + | -] and nothing else (rejects `::`, `:`, `: `). */
-const EMOJI_QUERY_RE = /^:[A-Za-z0-9_+-]{2,}$/
+/** `:` + a letter and more of [word | + | -], or a thumb's `+1` / `-1` (rejects `::`, `:`, `:30`). */
+const EMOJI_QUERY_RE = /^:(?:[A-Za-z][A-Za-z0-9_+-]+|[+-]1)$/
+
+/** A failed load is not memoized, so each match would otherwise raise a fresh unhandled rejection. */
+function loadForInputRule(): void {
+  loadEmojiDataset().catch((err: unknown) => {
+    logger.warn('EmojiPicker', 'Failed to load emoji dataset', undefined, err)
+  })
+}
 
 export const EmojiPicker = Extension.create({
   name: 'emojiPicker',
@@ -53,6 +59,8 @@ export const EmojiPicker = Extension.create({
           if (!isEmojiPickerEnabled()) return false
           // 'U+FFFC' is the leaf placeholder textBetween uses for non-text nodes.
           const text = state.doc.textBetween(range.from, range.to, undefined, '\uFFFC')
+          // `:x:` and `:100:` are names with no list before their closing colon, which reads the loaded data.
+          if (/^:[A-Za-z0-9]$/.test(text)) loadForInputRule()
           return EMOJI_QUERY_RE.test(text)
         },
         editor: this.editor,
@@ -74,17 +82,16 @@ export const EmojiPicker = Extension.create({
   /**
    * `:shortcode:` closing-colon auto-replace. The suggestion popup above
    * fires as the user types `:joy`; this rule additionally converts a COMPLETED
-   * `:joy:` (Slack/GitHub style) the instant the closing colon is typed. Exact
-   * `name` match only (deterministic 1:1), gated by the same enable preference,
+   * `:joy:` (Slack/GitHub style) the instant the closing colon is typed. One
+   * of its whole names only (deterministic 1:1), gated by the same enable preference,
    * and it preserves any leading whitespace the boundary regex consumed.
    *
    * `InputRule.handler` must run synchronously (it mutates the SAME
    * transaction the input event produced; there's no later point to apply an
    * async result to), but the dataset is now lazy-loaded. `peekEmojiDataset()`
    * reads whatever is already cached — which is virtually always populated by
-   * this point, because the suggestion popup above (`allow` + `items`)
-   * already fired on every keystroke since the opening `:` and kicked off the
-   * load. On the (pathological) chance nothing has triggered the load yet —
+   * this point, because the popup's `allow` above kicked off the load on the first
+   * character after the opening `:`. On the (pathological) chance nothing has triggered the load yet —
    * e.g. a complete `:joy:` pasted in one shot before any `:` was ever typed
    * interactively — this rule kicks off the load for next time and leaves the
    * text untouched THIS time rather than block; the leading-`:` typeahead
@@ -94,20 +101,16 @@ export const EmojiPicker = Extension.create({
     return [
       outsideUnclosedCode(
         new InputRule({
-          // `:` + >=2 of [word | + | -] + `:`, anchored to start-or-whitespace so
+          // `:` + [word | + | -] + `:`, anchored to start-or-whitespace so
           // `http://a:b:` / `3:30:` and the `::` property trigger never fire.
-          find: /(?:^|\s):([A-Za-z0-9_+-]{2,}):$/,
+          find: /(?:^|\s):([A-Za-z0-9_+-]+):$/,
           handler: ({ state, range, match }) => {
             if (!isEmojiPickerEnabled()) return null
             const name = match[1]
             if (name == null) return null
             const dataset = peekEmojiDataset()
             if (dataset == null) {
-              // A failed load no longer memoizes, so each match here
-              // would otherwise raise a fresh unhandled rejection.
-              loadEmojiDataset().catch((err: unknown) => {
-                logger.warn('EmojiPicker', 'Failed to load emoji dataset', undefined, err)
-              })
+              loadForInputRule()
               return null
             }
             const emoji = dataset.byShortcode.get(name.toLowerCase()) ?? null

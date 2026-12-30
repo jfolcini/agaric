@@ -1085,6 +1085,10 @@ describe('keyboard-config', () => {
           `h${level}`,
         )
       }
+      expect(turnIntoChord(fakeEvent('0', { ctrlKey: true, altKey: true }))).toBe('paragraph')
+      // AltGr+0 types a brace on a German keyboard.
+      const brace = { ...fakeEvent('}', { ctrlKey: true, altKey: true }), code: 'Digit0' }
+      expect(turnIntoChord(brace)).toBeNull()
       expect(turnIntoChord(fakeEvent('8', { ctrlKey: true, shiftKey: true }))).toBe('bullet-list')
       expect(turnIntoChord(fakeEvent('7', { ctrlKey: true, shiftKey: true }))).toBe('numbered-list')
       expect(turnIntoChord(fakeEvent('1', { ctrlKey: true }))).toBeNull()

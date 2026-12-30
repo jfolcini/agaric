@@ -802,7 +802,7 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       Enter: ({ editor }) => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerHasChoice(view.dom) || id === null) return false
+        if (pickerHasChoice(editor) || id === null) return false
         const block = state.selection.$from.node(1)
         // A marker typed in the block counts: it becomes the task as the caret leaves.
         if (!isTask(id) && leadingTask(block) === null) return false
@@ -919,7 +919,7 @@ export function pageTasks(tasks: PageTaskSource, lists: PageLists) {
 /**
  * The task marker block `node` starts with as text, and how many characters of
  * its first paragraph it takes: `processCheckboxSyntax`'s marker, or the bare
- * `[ ] ` block mode's input rule takes too (`checkbox-input-rule.ts`).
+ * `[ ] ` and the `[] ` block mode's input rule takes too (`checkbox-input-rule.ts`).
  */
 export function leadingTask(node: PMNode): { todoState: TodoState; length: number } | null {
   // A page block holds one block or more (`PageBlock`).
@@ -927,8 +927,9 @@ export function leadingTask(node: PMNode): { todoState: TodoState; length: numbe
   if (first.type.name !== 'paragraph') return null
   // An inline node counts one character, as it takes one position.
   const text = first.textBetween(0, first.content.size, undefined, '￼')
-  const typed = processCheckboxSyntax(text)
-  const found = typed.todoState === null ? processCheckboxSyntax(`- ${text}`) : typed
+  const written = text.replace(/^(- )?\[\] /, '$1[ ] ')
+  const typed = processCheckboxSyntax(written)
+  const found = typed.todoState === null ? processCheckboxSyntax(`- ${written}`) : typed
   if (found.todoState === null) return null
   return { todoState: found.todoState, length: text.length - found.cleanContent.length }
 }

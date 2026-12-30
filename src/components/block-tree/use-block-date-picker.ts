@@ -49,7 +49,8 @@ export interface UseBlockDatePickerReturn {
   datePickerOpen: boolean
   datePickerMode: DatePickerMode
   datePickerCursorPos: RefObject<number | undefined>
-  setDatePickerOpen: (open: boolean) => void
+  /** `word`: the day its field opens on, `today`. */
+  setDatePickerOpen: (open: boolean, word?: string) => void
   setDatePickerMode: (mode: DatePickerMode) => void
   /**
    * Open the picker for these blocks instead of the focused one (a date chip, page mode's
@@ -59,12 +60,15 @@ export interface UseBlockDatePickerReturn {
     blockIds: string | string[],
     mode: DatePickerMode,
     anchor?: HTMLElement,
+    word?: string,
   ) => void
   /** What the open picker stands beside: the chip it was opened from. */
   datePickerAnchor: HTMLElement | null
   /** Set the due date of `blockId`, or clear it with `null`, without the picker. */
   setDueDate: (blockId: string, date: string | null) => Promise<void>
   handleDatePick: (d: Date) => Promise<void>
+  /** The day the picker opens on, as its command was typed. */
+  datePickerWord: string | undefined
   /** The due or scheduled date the open picker edits, if its one block has one. */
   datePickerValue: string | null
   /** How many blocks the picker is open for, when that is several: they have no one date. */
@@ -343,14 +347,17 @@ export function useBlockDatePicker({
   const [datePickerAnchor, setAnchor] = useState<HTMLElement | null>(null)
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
-  const setDatePickerOpen = useCallback((open: boolean) => {
+  const [datePickerWord, setWord] = useState<string>()
+
+  const setDatePickerOpen = useCallback((open: boolean, word?: string) => {
     setOpenedFor([])
     setAnchor(null)
+    setWord(word)
     setOpen(open)
   }, [])
 
   const openDatePickerFor = useCallback(
-    (blockIds: string | string[], mode: DatePickerMode, anchor?: HTMLElement) => {
+    (blockIds: string | string[], mode: DatePickerMode, anchor?: HTMLElement, word?: string) => {
       if (anchor !== undefined && anchor === datePickerAnchor) {
         setDatePickerOpen(false)
         return
@@ -358,6 +365,7 @@ export function useBlockDatePicker({
       setOpenedFor(typeof blockIds === 'string' ? [blockIds] : blockIds)
       setAnchor(anchor ?? null)
       setDatePickerMode(mode)
+      setWord(word)
       setOpen(true)
     },
     [datePickerAnchor, setDatePickerOpen],
@@ -442,6 +450,7 @@ export function useBlockDatePicker({
     datePickerAnchor,
     setDueDate,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     datePickerCount,
     clearPickerDate,

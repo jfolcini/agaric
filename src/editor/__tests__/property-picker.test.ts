@@ -6,9 +6,9 @@ import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { PropertyPicker } from '@/editor/extensions/property-picker'
+import { PropertyPicker, propertyChoicePluginKey } from '@/editor/extensions/property-picker'
 import type { PickerItem } from '@/editor/SuggestionList'
 
 describe('PropertyPicker', () => {
@@ -54,12 +54,12 @@ describe('PropertyPicker', () => {
 // a real editor.
 
 describe('PropertyPicker suggestion plugin configuration', () => {
-  it('uses :: as trigger character with allowedPrefixes null', async () => {
+  it('uses :: as trigger character at a start or after a space, never inside a word', async () => {
     let capturedOptions: Record<string, unknown> | undefined
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -72,9 +72,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
 
     expect(capturedOptions).toBeDefined()
     expect(capturedOptions?.['char']).toBe('::')
-    // allowedPrefixes: null means the trigger fires regardless of the
-    // preceding character (e.g. mid-word `foo::` opens the picker).
-    expect(capturedOptions?.['allowedPrefixes']).toBeNull()
+    expect(capturedOptions?.['allowedPrefixes']).toEqual([' ', '\u00A0', '\n'])
 
     vi.doUnmock('@tiptap/suggestion')
     vi.resetModules()
@@ -85,7 +83,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -111,7 +109,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -138,7 +136,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedOptions = opts
+        if (opts['char'] === '::') capturedOptions = opts
         return { key: opts['pluginKey'] }
       },
     }))
@@ -185,7 +183,7 @@ describe('PropertyPicker suggestion command', () => {
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
       Suggestion: (opts: Record<string, unknown>) => {
-        capturedCommand = opts['command'] as typeof capturedCommand
+        if (opts['char'] === '::') capturedCommand = opts['command'] as typeof capturedCommand
         return { key: opts['pluginKey'] }
       },
     }))
@@ -436,5 +434,63 @@ describe('PropertyPicker real-editor chain result', () => {
       content: { type: 'doc', content: [{ type: 'paragraph' }] },
     })
     expect(document.querySelectorAll('.suggestion-popup').length).toBe(0)
+  })
+})
+
+describe('the values offered after `key:: `', () => {
+  const typed = (text: string, choices = ['Idea', 'In work', 'Done']) => {
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        PropertyPicker.configure({
+          items: () => [],
+          choices: (key) => (key === 'stage' ? choices : []),
+        }),
+      ],
+    })
+    onTestFinished(() => editor.destroy())
+    editor.commands.insertContent({ type: 'text', text })
+    return editor
+  }
+  const isOpen = (editor: Editor): boolean =>
+    (propertyChoicePluginKey.getState(editor.state) as { active: boolean }).active
+
+  it.each([
+    ['stage:: ', true],
+    ['stage:: i', true],
+    ['stage:: in w', true],
+    // A whole value, one that is not a choice, another property, and words that name none.
+    ['stage:: Done', false],
+    ['stage:: later', false],
+    ['note:: ', false],
+    ['the stage:: ', false],
+    ['stage::', false],
+  ])('after %j the list is open: %s', (text, open) => {
+    expect(isOpen(typed(text))).toBe(open)
+  })
+
+  it('stay closed with the caret inside a value, where a pick would leave its end', () => {
+    const editor = typed('stage:: Idea')
+    editor.commands.setTextSelection(editor.state.selection.from - 1)
+    expect(isOpen(editor)).toBe(false)
+  })
+
+  it('are asked for while the key is picked, so they are loaded when its colons are in', async () => {
+    const choices = vi.fn(() => [])
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        PropertyPicker.configure({ items: () => [], choices }),
+      ],
+    })
+    onTestFinished(() => editor.destroy())
+    editor.commands.insertContent({ type: 'text', text: '::sta' })
+    await vi.waitFor(() => expect(choices).toHaveBeenCalledWith('sta'))
   })
 })

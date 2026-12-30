@@ -58,6 +58,7 @@ import {
   priorityHint,
   indentHint,
   shortcutHint,
+  turnIntoHint,
 } from '@/components/editor/block-context-menu/hints'
 import { renderItem as renderMenuItem } from '@/components/editor/block-context-menu/menu-row'
 import { useReadAloudRow } from '@/components/editor/block-context-menu/read-aloud-row'
@@ -904,15 +905,13 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
           // The other blocks it would convert can be of another type.
           const isActive = !(isBulk && actions.onBatchTurnInto) && activeBlockType === blockType
           if (blockType === 'callout') return buildCalloutRows(ctx, isActive, Icon)
-          const headingChord = /^h[1-6]$/.test(blockType)
-            ? shortcutHint(`heading${blockType.slice(1)}`)
-            : ''
+          const shortcut = turnIntoHint(blockType)
           const row: MenuItem = {
             id: 'turnInto',
             label: t(turnIntoTypeKey(opt.blockType)),
             icon: Icon ? <Icon /> : <svg aria-hidden="true" />,
             active: isActive,
-            ...(headingChord === '' ? {} : { shortcut: headingChord }),
+            ...(shortcut === '' ? {} : { shortcut }),
             indented: true,
             disclosureId: turnIntoGroupId,
             disclosureLabel: t('contextMenu.turnInto'),

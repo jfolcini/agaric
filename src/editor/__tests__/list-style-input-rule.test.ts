@@ -45,7 +45,7 @@ describe('ListStyleInputRule real-editor integration', () => {
 
   function buildEditor(
     onListStyle: ((style: ListStyle) => void) | null,
-    onCheckbox: ((state: string) => void) | null = null,
+    onCheckbox: ((state: string | null) => void) | null = null,
     content: Array<Record<string, unknown>> = [{ type: 'paragraph' }],
   ): Editor {
     return new Editor({
@@ -217,6 +217,7 @@ describe('ListStyleInputRule real-editor integration', () => {
   it.each([
     ['- ', 'bullet'],
     ['1. ', 'ordered'],
+    ['1) ', 'ordered'],
   ] as const)(
     'typing "%sa" at the start of "hello world" keeps the text after the caret',
     async (marker, style) => {

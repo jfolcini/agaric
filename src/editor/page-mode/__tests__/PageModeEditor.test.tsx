@@ -2414,6 +2414,20 @@ describe('PageModeEditor tasks (#5743)', () => {
     })
   })
 
+  it('a typed `[] ` gives TODO, as `[ ] ` does', async () => {
+    const { pageId, ids } = seedPage(['first', 'buy milk'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeAt(editor, 1, 0, '[] ')
+    caretTo(editor, 0)
+
+    await waitFor(() => {
+      expect(backendState(ids[1] as string)).toBe('TODO')
+      expect(backendText(ids[1] as string)).toBe('buy milk')
+    })
+  })
+
   it('a typed `- [x] ` gives DONE, and `TODO` stays a word, as in block mode', async () => {
     const { pageId, ids } = seedPage(['first', 'shipped', 'later'])
     const { container } = renderPageMode(pageId)

@@ -12,6 +12,8 @@ import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
+import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
+import { slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { Underline } from '@/editor/extensions/underline'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
@@ -3090,6 +3092,22 @@ describe('list input rules: typed list and task markers', () => {
       expect(text).toBe(input)
       expect(onListStyle).not.toHaveBeenCalled()
       expect(onCheckbox).not.toHaveBeenCalled()
+    },
+  )
+})
+
+describe('the / and :: lists', () => {
+  it.each([true, false])(
+    'are in an editor with items for them (%s), and in no other',
+    async (has) => {
+      const none = () => []
+      const { result } = renderHook(() =>
+        useRovingEditor(has ? { searchSlashCommands: none, searchPropertyKeys: none } : {}),
+      )
+      await waitFor(() => expect(result.current.editor).not.toBeNull())
+      const { state } = result.current.editor as Editor
+      expect(slashCommandPluginKey.get(state) !== undefined).toBe(has)
+      expect(propertyPickerPluginKey.get(state) !== undefined).toBe(has)
     },
   )
 })

@@ -171,6 +171,7 @@ import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInB
 import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { propertyChoices } from '@/hooks/useSpacePropertyDefs'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { isNotFound, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation'
@@ -754,6 +755,7 @@ function PageModeDocument({
         searchSlashCommands: searchPageSlashCommands,
         onSlashCommand: (item: PickerItem) => actions.current.command(item),
         searchPropertyKeys: (query: string) => searchPropertyKeys(query, spaceId()),
+        propertyChoices: (key: string) => propertyChoices(key, spaceId()),
       },
       blockPath: (paste: BlockPathPaste) => actions.current.pasteOnBlockPath(paste),
     }),
@@ -808,6 +810,7 @@ function PageModeDocument({
     datePickerAnchor,
     setDueDate,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     datePickerCount,
     clearPickerDate,
@@ -1634,6 +1637,7 @@ function PageModeDocument({
             value={datePickerValue}
             anchor={datePickerAnchor}
             count={datePickerCount}
+            word={datePickerWord}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and
