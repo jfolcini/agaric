@@ -584,6 +584,18 @@ describe('useJournalAutoCreate', () => {
       expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
     })
 
+    it('stays in a field that had the focus as today was made', () => {
+      const field = document.createElement('input')
+      document.body.append(field)
+      field.focus()
+      renderHook(() => useJournalAutoCreate(makeOptions({ pageMapFetchedThisMount: true })))
+      let taken = true
+      act(() => {
+        taken = !fireEvent.keyDown(field, { key: 'x' })
+      })
+      expect(taken).toBe(false)
+    })
+
     it('is not taken to another day opened meanwhile', async () => {
       const opts = makeOptions({ currentDate: pastDate })
       const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })

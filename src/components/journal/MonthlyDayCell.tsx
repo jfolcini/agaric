@@ -242,7 +242,6 @@ export function MonthlyDayCell({
 
   const openDay = useOpenDayOnClick(entry, () => onNavigateToDate(entry.dateStr))
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return
     if ((e.key === 'Enter' || e.key === ' ') && isCurrentMonth) {
       e.preventDefault()
       onNavigateToDate(entry.dateStr)

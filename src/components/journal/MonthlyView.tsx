@@ -148,6 +148,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [
     entries,
     openTasks,
+    titles,
     repeats,
     firstBlocks,
     agendaCountsBySource,

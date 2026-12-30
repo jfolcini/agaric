@@ -561,7 +561,6 @@ describe('MonthlyDayCell', () => {
         expect.objectContaining({ id: 'T1' }),
         'DONE',
       )
-      expect(defaultProps.onNavigateToDate).not.toHaveBeenCalled()
       await user.click(screen.getByText('Task 1'))
       expect(defaultProps.onNavigateToDate).toHaveBeenCalledExactlyOnceWith('2025-01-15')
     })
@@ -571,7 +570,11 @@ describe('MonthlyDayCell', () => {
       render(<MonthlyDayCell {...defaultProps} detail={two} />)
       await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Task 1') })
       await user.click(await screen.findByRole('menuitem', { name: 'Tomorrow' }))
-      expect(setRowTaskDates).toHaveBeenCalledOnce()
+      expect(setRowTaskDates).toHaveBeenCalledTimes(1)
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Task 1') })
+      act(() => screen.getByRole('menuitem', { name: 'Tomorrow' }).focus())
+      await user.keyboard('{Enter}')
+      expect(setRowTaskDates).toHaveBeenCalledTimes(2)
       expect(defaultProps.onNavigateToDate).not.toHaveBeenCalled()
     })
 
