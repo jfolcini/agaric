@@ -29,6 +29,7 @@ The eight boxes of #8036: picking rows, a message, a dialog or a web link leaves
 - **A double click in a menu of the bar lost its second press**: React sends a press in a portal through the bar.
 - **Blocks of several days** went to the end of their own day when that day was the page picked, and lost the selection when they could not be moved.
 - **A block taken with `Shift+↓`** at the foot came to lie under the bar.
+- **A state set across days** gave a message per day, or none for one block on each. One message counts them all now, as *Delete* already did.
 
 Each has a test, seen red with its line taken out.
 

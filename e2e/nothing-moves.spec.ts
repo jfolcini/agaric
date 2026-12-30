@@ -11,6 +11,7 @@ import {
   activeAlertDialog,
   activeDialog,
   afterFrame,
+  chooseForSelection,
   clearConsoleErrors,
   expect,
   expect44,
@@ -288,6 +289,19 @@ test.describe('The bar for picked rows @editor @pages', () => {
       `second of ${yesterday}`,
       `first of ${today}`,
     ])
+  })
+
+  test('a state set on blocks of two days is told in one message', async ({ page }) => {
+    const days = [dayBack(0), dayBack(1)]
+    await tickTwoDays(page, days)
+    await chooseForSelection(page, 'State', 'TODO')
+    await expect(page.getByText('Set 2 blocks to TODO', { exact: true })).toBeVisible()
+    for (const date of days) await tick(page, `second of ${date}`)
+    await expect(blockBar(page)).toContainText('4 selected')
+    await chooseForSelection(page, 'State', 'DONE')
+    await expect(page.getByText('Set 4 blocks to DONE', { exact: true })).toBeVisible()
+    // Read once: a second message would go by itself.
+    expect(await page.getByText('Set 2 blocks to DONE', { exact: true }).count()).toBe(0)
   })
 
   test('blocks of a day that could not be moved stay selected', async ({ page }) => {

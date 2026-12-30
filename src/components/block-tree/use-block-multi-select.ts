@@ -93,6 +93,9 @@ export async function setTodoStateOnBlocks(
   }
 }
 
+/** How many blocks each action has set so far, on every day of a journal view: one toast tells of it all. */
+const stateChanges = new WeakMap<object, { count: number; toast?: string | number }>()
+
 async function writeTodoStates(
   pageStore: StoreApi<PageBlockState>,
   rootParentId: string | null,
@@ -148,10 +151,15 @@ async function writeTodoStates(
     notify.error(t('blockTree.updateFailedMessage', { failCount, totalCount: ids.length }))
     return false
   }
+  const action = (rootParentId && openAction(rootParentId)) || {}
+  const all = stateChanges.get(action) ?? { count: 0 }
+  stateChanges.set(action, all)
+  all.count += successCount
   // One block changes under the eyes of who changed it.
-  if (ids.length > 1) {
-    notify.success(
-      t('blockTree.setStateMessage', { count: successCount, state: state ?? t('task.noneState') }),
+  if (all.count > 1) {
+    all.toast = notify.success(
+      t('blockTree.setStateMessage', { count: all.count, state: state ?? t('task.noneState') }),
+      all.toast === undefined ? undefined : { id: all.toast },
     )
   }
   for (const [i, chunk] of chunks.entries()) {
