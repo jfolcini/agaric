@@ -32,6 +32,8 @@ One case is left worse than on `main`. A cut from a block's start into a new emp
 
 **A fault of the test** (seed 850153885). Enter on a block of spaces under another moves it out a level, as on an empty one (`page-keys.test.ts`). The test allowed that for the empty one alone.
 
-**Another of the test** (seed -1066422107, 1 of 100,000 on both fixes, and on `main`). A peer moves a block cut here, which brings it back, and the undo of the cut brings a second one. That one gets a new id, as `page-block-ids.test.ts` has it, and the property now allows one such id for each block a peer brought back.
+**Another of the test** (seed -1066422107, 1 of 100,000 on both fixes, and on `main`). A peer moves a block cut here, which brings it back, and the undo of the cut brings a second one. That one gets a new id, as `page-block-ids.test.ts` has it, and the property now allows it: once for each block a peer brought back, and only on the text that block had when it went.
+
+**And one of its stand-in for the backend**, found by the review with runs of many cuts and undos, 5 of 5,000. A block a peer deleted and a save here then deleted again came back with the undo here. `restore_block` refuses that, as the delete it names is not the block's; the mock restores whatever is deleted, and the API the test puts before it now refuses as the backend does.
 
 Each is red without its change. To look for more, raise `random` in the `it.each` of the property: 2,000 a part take three minutes.

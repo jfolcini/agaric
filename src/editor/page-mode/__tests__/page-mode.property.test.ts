@@ -51,8 +51,9 @@
  *
  * The backend is `src/lib/tauri-mock`, the conformance-pinned stand-in for the
  * real one, driven through its own command handlers. It accepts a create of an
- * id it already holds, which the real `create_block` refuses; the API below
- * refuses it as the backend does.
+ * id it already holds, which the real `create_block` refuses, and a restore of
+ * another delete than the one named, which `restore_block` refuses; the API below
+ * refuses both as the backend does.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -207,11 +208,15 @@ function mockPage(rows: readonly Row[]): MockPage {
           }).op_refs
         }),
       restore: (id, deletedAt) =>
-        answer(
-          () =>
-            command<WithRefs<unknown>>('restore_block', { blockId: id, deletedAtRef: deletedAt })
-              .op_refs,
-        ),
+        answer(() => {
+          const actual = mockBlocks.get(id)?.['deleted_at'] ?? null
+          if (actual !== null && actual !== deletedAt)
+            throw new Error(`restore_block: block ${id} was deleted by another delete`)
+          return command<WithRefs<unknown>>('restore_block', {
+            blockId: id,
+            deletedAtRef: deletedAt,
+          }).op_refs
+        }),
       move: (id, parentId, index) =>
         answer(
           () =>
@@ -421,6 +426,18 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // A peer deletes a block a save here then deletes too: undoing that one leaves the peer's.
+  [
+    [
+      [B1, 0, 'alpha'],
+      [B2, 0, 'alpha'],
+    ],
+    [
+      { action: { kind: 'cutPaste', from: 0, count: 2, to: 0 }, peer: null, failures: null },
+      { action: { kind: 'undo' }, peer: { kind: 'delete', block: 0 }, failures: null, late: true },
+      { action: { kind: 'undo' }, peer: null, failures: null },
+    ],
+  ],
   // A peer moves a block cut here and so brings it back; the undo of the cut brings a second.
   [
     [[B1, 0, '']],
@@ -1070,17 +1087,31 @@ function pressKeys(
   else press(ed, 'Tab', { shiftKey: action.kind === 'shiftTab' })
 }
 
-/** The ids in `before` that a step here had taken away; `gone` follows this step to `after`. */
-function returnedByPeers(gone: Set<string>, before: string[], after: string[]): string[] {
-  const returned = before.filter((id) => gone.has(id))
-  for (const id of before) if (!after.includes(id)) gone.add(id)
+/** The text each block had when a step here took it away, till the undo of that step has brought it. */
+type Gone = Map<string, string>
+
+/** Keep `gone` over a step from `before`, which held `textBefore`, to `after`. */
+function followGone(gone: Gone, before: string[], after: string[], textBefore: string[]): void {
+  for (const [i, id] of before.entries()) {
+    if (!after.includes(id)) gone.set(id, textBefore[i] as string)
+  }
   for (const id of after) if (!before.includes(id)) gone.delete(id)
-  return returned
+}
+
+/** Whether a block new with `text` is the second of one in `gone` that a peer brought back: once each. */
+function isSecond(
+  gone: Gone,
+  before: string[],
+  after: string[],
+  text: string | undefined,
+): boolean {
+  const id = before.find((one) => gone.get(one) === text && after.includes(one))
+  return id !== undefined && gone.delete(id)
 }
 
 /**
  * Where `action` may have put ids: `before` the step, `after` it, `seen` in every earlier state,
- * `returned` by a peer after a step here took their blocks away.
+ * `gone` the blocks a step here took away, which a peer may have brought back.
  */
 function expectIdsKept(
   action: Action,
@@ -1088,9 +1119,9 @@ function expectIdsKept(
   before: string[],
   after: string[],
   seen: ReadonlySet<string>,
-  returned: readonly string[],
+  gone: Gone,
   textBefore: string[],
-  emptyAfter: ReadonlyMap<string, boolean>,
+  textAfter: ReadonlyMap<string, string>,
 ): void {
   expect(new Set(after).size).toBe(after.length)
   const fresh = after.filter((id) => !seen.has(id))
@@ -1098,8 +1129,8 @@ function expectIdsKept(
     // A peer's text patched in outside history can move a split point, and
     // with it an empty half's id; a block holding text never gets a new one, but for one
     // the undo brings back beside itself: a peer had brought it back already.
-    const twice = returned.filter((id) => after.includes(id)).length
-    expect(fresh.filter((id) => emptyAfter.get(id) !== true).slice(twice)).toEqual([])
+    const texts = fresh.filter((id) => textAfter.get(id) !== '')
+    expect(texts.filter((id) => !isSecond(gone, before, after, textAfter.get(id)))).toEqual([])
     return
   }
   const { index, offset, target } = acted as Acted
@@ -1624,7 +1655,7 @@ describe('page mode against the mock backend', () => {
           const save = createSaveState(page.pageId, page.rows(), ed.state.doc)
           const seen = new Set(idsOf(ed.state.doc))
           // The ids of the blocks a step here took away and none since brought back.
-          const gone = new Set<string>()
+          const gone: Gone = new Map()
           // Whether an earlier step's save left writes held back, for a clean save to write.
           let held = false
           const nextPeerId = idMinter('01PEER')
@@ -1645,12 +1676,12 @@ describe('page mode against the mock backend', () => {
             const textBefore = ed.state.doc.children.map(markdownOf)
             const acted = apply(ed, action, lists)
             const after = idsOf(ed.state.doc)
-            const emptyAfter = new Map<string, boolean>()
+            const textAfter = new Map<string, string>()
             ed.state.doc.forEach((node) =>
-              emptyAfter.set(blockIdOf(node) as string, markdownOf(node) === ''),
+              textAfter.set(blockIdOf(node) as string, markdownOf(node)),
             )
-            const returned = returnedByPeers(gone, before, after)
-            expectIdsKept(action, acted, before, after, seen, returned, textBefore, emptyAfter)
+            expectIdsKept(action, acted, before, after, seen, gone, textBefore, textAfter)
+            followGone(gone, before, after, textBefore)
             for (const id of after) seen.add(id)
             // A `#name` typing went on after became a tag as typed (`at-tag-picker.ts`): let it land.
             // Its promises settle before the next macrotask; a timer would sleep the worker as well.
