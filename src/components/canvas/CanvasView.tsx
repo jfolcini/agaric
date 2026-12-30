@@ -49,6 +49,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { insertEmoji } from '@/editor/insert-emoji'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -176,13 +177,15 @@ function CanvasSurface({
     return undefined
   }, [target, order, store, announcer, centre, viewportRef])
 
-  // Opening a page leaves the focus on the body or on what scrolls the page: the canvas takes its
-  // keys from there. A focus the user put elsewhere, as on the header's switch, stays. No frame
+  // Opening a page leaves the focus on the body, on what scrolls the page or in the palette that
+  // opened it, on its way out: the canvas takes its keys from there. A focus the user put
+  // elsewhere, as on the header's switch, stays. No frame
   // shows until a key is pressed: `focusVisible: false` would keep it off after that too.
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const at = document.activeElement
-    if (viewport === null || at === viewport || at?.contains(viewport) !== true) return
+    if (viewport === null || at === viewport) return
+    if (!focusIsFree() && at?.contains(viewport) !== true) return
     viewport.toggleAttribute('data-just-opened', true)
     viewport.focus({ preventScroll: true })
   }, [viewportRef])

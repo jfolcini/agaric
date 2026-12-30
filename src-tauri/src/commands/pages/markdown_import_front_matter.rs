@@ -150,18 +150,24 @@ pub(super) async fn apply_frontmatter_properties(
 }
 
 /// Put the front matter lines `text` in one block before the others, and
-/// return how many blocks that adds. A `[[` in them stays text: a line no
-/// property could hold links no page and makes none.
+/// return how many blocks that adds.
 fn keep_text_at_top(parse_output: &mut import::ParseOutput, text: &[String]) -> u64 {
-    if text.is_empty() {
+    let Some(block) = front_matter_block(text) else {
         return 0;
-    }
-    let block = import::verbatim_block(property_lines::escape_page_links(&text.join("\n")), 0);
+    };
     parse_output.blocks.insert(0, block);
     for index in &mut parse_output.collapsed {
         *index += 1;
     }
     1
+}
+
+/// The block that holds the front matter lines `text`, if there are any. A
+/// `[[` in them stays text: a line no property could hold links no page and
+/// makes none.
+pub(super) fn front_matter_block(text: &[String]) -> Option<import::ParsedBlock> {
+    let content = property_lines::escape_page_links(&text.join("\n"));
+    (!text.is_empty()).then(|| import::verbatim_block(content, 0))
 }
 
 /// The front matter's `(key, value)` pairs, a YAML list's value its items'

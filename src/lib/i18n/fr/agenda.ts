@@ -109,7 +109,7 @@ export const agenda: Record<string, string> = {
   'due.projected': 'Prévu',
   'donePanel.empty': 'Aucun élément terminé pour l’instant.',
   'donePanel.noneYet': 'Aucun élément terminé pour l’instant.',
-  'datePicker.typed': '{{date}} · Enter',
+  'datePicker.typed': '{{date}} · Entrée',
   'datePicker.dueTitle': 'Date d’échéance',
   'datePicker.scheduledTitle': 'Date planifiée',
   'agenda.day.empty': 'Rien d’écrit le {{date}}.',

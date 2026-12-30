@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "WITH RECURSIVE moved(id, root, depth, position) AS (\n               SELECT value, key, 0, 0 FROM json_each(?1)\n               UNION ALL\n               SELECT b.id, m.root, m.depth + 1, b.position\n                 FROM blocks b JOIN moved m ON b.parent_id = m.id\n                WHERE b.deleted_at IS NULL AND m.depth < 100\n                ORDER BY 3 DESC, 2, 4, 1\n           )\n           SELECT b.id AS \"id!: BlockId\", b.block_type AS \"block_type!\", b.content,\n                  b.parent_id AS \"parent_id: BlockId\", b.position, b.deleted_at,\n                  b.todo_state, b.priority, b.due_date, b.scheduled_date,\n                  b.page_id AS \"page_id: BlockId\"\n             FROM moved CROSS JOIN blocks b ON b.id = moved.id\n            WHERE b.block_type = 'content'",
+  "query": "WITH RECURSIVE moved(id, path, depth) AS (\n               SELECT value, printf('%020d', key), 0 FROM json_each(?1)\n               UNION ALL\n               SELECT b.id, m.path || '/' || printf('%020d', b.position) || b.id, m.depth + 1\n                 FROM blocks b JOIN moved m ON b.parent_id = m.id\n                WHERE b.deleted_at IS NULL AND m.depth < 100\n           )\n           SELECT b.id AS \"id!: BlockId\", b.block_type AS \"block_type!\", b.content,\n                  b.parent_id AS \"parent_id: BlockId\", b.position, b.deleted_at,\n                  b.todo_state, b.priority, b.due_date, b.scheduled_date,\n                  b.page_id AS \"page_id: BlockId\"\n             FROM moved JOIN blocks b ON b.id = moved.id\n            WHERE b.block_type = 'content'\n            ORDER BY moved.path",
   "describe": {
     "columns": [
       {
@@ -142,5 +142,5 @@
       true
     ]
   },
-  "hash": "c26bb48d3835e5263e71766383f9cdcbeea41fc7d31083c8569ac4b2ddaf686e"
+  "hash": "79105f43fc2d30a82582c7b1667ccb458f7aa01de9d93c5141aba977190aeaa6"
 }

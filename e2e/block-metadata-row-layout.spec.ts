@@ -197,17 +197,22 @@ test.describe('Block metadata row layout, phone (#5332) @editor @mobile', () => 
     await waitForBoot(page)
     const { ids } = await seedPage(page, 'Embedded', [
       [0, 'An embedded task with words enough to wrap onto a second row on a phone'],
+      [0, '# A heading'],
     ])
-    await ipc(page, 'set_todo_state', { blockId: ids[0], state: 'TODO' })
+    for (const blockId of ids) await ipc(page, 'set_todo_state', { blockId, state: 'TODO' })
     await ipc(page, 'set_priority', { blockId: ids[0], level: '1' })
-    await seedPage(page, 'Host', [[0, `{{embed ((${ids[0]}))}}`]])
+    const embeds = ids.map((id) => [0, `{{embed ((${id}))}}`] as const)
+    await seedPage(page, 'Host', embeds)
     await openPageMobile(page, 'Host')
-    const row = page.locator(`[data-embed-block-id="${ids[0]}"]`)
+    const embedded = (id: string | undefined) => page.locator(`[data-embed-block-id="${id}"]`)
+    for (const id of ids) {
+      const [first] = await lineCentres(embedded(id).locator('.embed-row-text'))
+      const checkbox = await box(embedded(id).getByTestId('task-marker'))
+      expect(Math.abs(checkbox.y + checkbox.height / 2 - (first as number))).toBeLessThan(1)
+    }
+    const row = embedded(ids[0])
     const lines = await lineCentres(row.locator('.embed-row-text'))
     expect(lines).toHaveLength(2)
-    const checkbox = await box(row.getByTestId('task-marker'))
-    // An embed's smaller type has a line 4 px shorter than the one the checkbox centres on.
-    expect(Math.abs(checkbox.y + checkbox.height / 2 - (lines[0] as number))).toBeLessThanOrEqual(2)
     const chips = await box(row.getByTestId('block-metadata-row'))
     expect(chips.y - (lines[1] as number)).toBeLessThanOrEqual(16)
   })

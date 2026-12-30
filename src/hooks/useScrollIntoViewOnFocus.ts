@@ -12,14 +12,14 @@
 import { useEffect } from 'react'
 
 import { getActiveEditor } from '@/editor/active-editor'
-import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
+import { caretRoom } from '@/lib/toolbar-cover'
 
 /** Scroll `row` into view with the room its caret keeps (`caret-props.ts`). */
 function reveal(row: HTMLElement): void {
   const { margin } = caretRoom()
   // The scroller adds the recent pages' row itself (`scroll-padding-top`, views.css).
-  row.style.scrollMarginTop = `calc(${viewToolbarCover() + margin}px - var(--recents-h, 0px))`
-  row.style.scrollMarginBottom = `${pinnedToolbarCover() + margin}px`
+  row.style.scrollMarginTop = `calc(${margin.top}px - var(--recents-h, 0px))`
+  row.style.scrollMarginBottom = `${margin.bottom}px`
   row.scrollIntoView({ block: 'nearest' })
 }
 
