@@ -557,7 +557,9 @@ describe('the block menu', () => {
       within(menu).getByRole('menuitem', { name: menuRow(t('contextMenu.turnInto')) }),
     )
     await user.click(
-      within(menu).getByRole('menuitem', { name: t('contextMenu.turnIntoType.numberedList') }),
+      within(menu).getByRole('menuitem', {
+        name: menuRow(t('contextMenu.turnIntoType.numberedList')),
+      }),
     )
 
     const at = lines(ed).findIndex(([, id]) => id === GS3)
