@@ -1588,6 +1588,7 @@ export function BlockTree({
         zoomedBlockId,
         spaceId,
         remove: removeLeftEmpty,
+        whenEditsSettle: pageStore.getState().whenEditsSettle,
         readBlocks: () => pageStore.getState().blocks,
         isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
         // A click away and straight back during the metadata probe must not
