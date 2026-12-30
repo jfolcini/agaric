@@ -12,6 +12,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
+import { watchPressElsewhere } from '@/components/block-tree/watch-press-elsewhere'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -58,20 +59,13 @@ export function useBlockAutoCreateFirstBlock({
   // The page on screen. Its store outlives it, so the store's own page cannot
   // tell a late reply that the user has left.
   const shownPageRef = useRef<typeof pageStore | null>(null)
-  // Whether the last press since it came on screen was in its title (`PageTitleEditor`) or on a
-  // button, whose menu closes if the focus leaves it. Not where the focus is: a dialog that closes
-  // may give it back to the title of the page before.
   const pressedElsewhereRef = useRef(false)
   useLayoutEffect(() => {
     shownPageRef.current = pageStore
-    pressedElsewhereRef.current = false
-    const onPointerDown = (e: PointerEvent): void => {
-      pressedElsewhereRef.current = (e.target as Element).closest('h1, button') !== null
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
+    const stopWatching = watchPressElsewhere(pressedElsewhereRef)
     return () => {
       shownPageRef.current = null
-      document.removeEventListener('pointerdown', onPointerDown, true)
+      stopWatching()
     }
   }, [pageStore])
 

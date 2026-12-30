@@ -25,6 +25,7 @@ import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { newestInView, useUndoStore } from '@/stores/undo'
 
 const mockUsePhoneLayout = vi.hoisted(() => vi.fn(() => false))
@@ -416,6 +417,96 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     expect(sent).toEqual([expect.objectContaining({ date: '2031-04-01', link_block_id: null })])
     expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
+  })
+
+  /** The meeting `add_meeting` answers with, its page holding `lines`; with the lines' ids. */
+  function meetingOf(lines: (string | null)[]) {
+    const page_id = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Planning 2031-04-01',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    }) as string
+    const ids = lines.map((content) => {
+      const { id } = dispatch('create_block', {
+        blockType: 'content',
+        content: content ?? '',
+        parentId: page_id,
+        scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      }) as { id: string }
+      Object.assign(blocks.get(id) ?? {}, { content })
+      return id
+    })
+    mockedInvoke.mockImplementation(async (cmd, args) =>
+      cmd === 'add_meeting' ? { ...MEETING, page_id } : answer(cmd, args),
+    )
+    return { page_id, ids }
+  }
+
+  it.each([
+    { lines: ['Agenda', '  ', ''], at: 1, where: 'the first line with nothing but spaces' },
+    { lines: ['Agenda', null], at: 1, where: 'a line that has no text at all' },
+    { lines: ['Agenda'], at: undefined, where: 'the recording with no line free' },
+  ])('opens the meeting at $where, and its Undo closes the page', async ({ lines, at }) => {
+    const user = userEvent.setup()
+    const { page_id, ids } = meetingOf(lines)
+    const onClose = vi.fn()
+    const onOpenPage = vi.fn((id: string, title: string) =>
+      useTabsStore.getState().navigateToPage(id, title),
+    )
+    render(<MeetingDialog open onClose={onClose} onCreated={vi.fn()} onOpenPage={onOpenPage} />)
+
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    const line = at === undefined ? MEETING.recording_block_id : ids[at]
+    expect(onOpenPage.mock.calls).toEqual([[page_id, 'Planning 2031-04-01', line]])
+    expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
+
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    const action = (options as { action?: { onClick: () => void } } | undefined)?.action
+    action?.onClick()
+    await waitFor(() => expect(selectPageStack(useTabsStore.getState())).toEqual([]))
+  })
+
+  it('keeps the page open when its Undo fails', async () => {
+    const user = userEvent.setup()
+    const { page_id } = meetingOf(['Agenda', ''])
+    const onCreated = vi.fn()
+    const onOpenPage = (id: string, title: string) =>
+      useTabsStore.getState().navigateToPage(id, title)
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={onCreated} onOpenPage={onOpenPage} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await waitFor(() => expect(selectPageStack(useTabsStore.getState())).toHaveLength(1))
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'undo_ops') throw new Error('backend down')
+      return answer(cmd, args)
+    })
+
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    const action = (options as { action?: { onClick: () => void } } | undefined)?.action
+    action?.onClick()
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
+    expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
+  })
+
+  it('stays where it is when the new page cannot be read to open', async () => {
+    const user = userEvent.setup()
+    const warn = vi.spyOn(logger, 'warn')
+    const onClose = vi.fn()
+    const onOpenPage = vi.fn()
+    render(<MeetingDialog open onClose={onClose} onCreated={vi.fn()} onOpenPage={onOpenPage} />)
+
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(onOpenPage).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      'MeetingDialog',
+      'could not read the new meeting',
+      { page_id: MEETING.page_id },
+      expect.anything(),
+    )
   })
 })
 

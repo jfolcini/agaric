@@ -64,7 +64,6 @@ import { FileCode } from 'lucide-react'
 import type React from 'react'
 import {
   use,
-  lazy,
   Suspense,
   useEffect,
   useEffectEvent,
@@ -105,7 +104,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
+import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
@@ -178,6 +177,7 @@ import { editBlock } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
 import { createBlock } from '@/lib/ipc-helpers'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -194,14 +194,15 @@ import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const BlockHistorySheet = lazy(() =>
+const BlockHistorySheet = lazyPart(() =>
   import('@/components/editor/BlockHistorySheet').then((m) => ({ default: m.BlockHistorySheet })),
 )
-const BlockPropertyDrawer = lazy(() =>
+const BlockPropertyDrawer = lazyPart(() =>
   import('@/components/editor/BlockPropertyDrawer').then((m) => ({
     default: m.BlockPropertyDrawer,
   })),
@@ -1463,6 +1464,11 @@ function PageModeDocument({
     if (!cursorInto(editor, selectedBlockId)) notify.error(t('error.blockNotFound'))
     useNavigationStore.getState().clearSelection()
   }, [editor, selectedBlockId])
+
+  const revealBlockId = useInPageFindStore((s) => s.revealBlockId)
+  useEffect(() => {
+    if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
+  }, [editor, revealBlockId])
 
   useImperativeHandle(
     ref,

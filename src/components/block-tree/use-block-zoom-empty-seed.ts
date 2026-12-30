@@ -31,6 +31,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
+import { watchPressElsewhere } from '@/components/block-tree/watch-press-elsewhere'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -83,6 +84,7 @@ export function useBlockZoomEmptySeed({
     zoomedBlockId: string | null
     pageStore: ReturnType<typeof usePageBlockStoreApi>
   } | null>(null)
+  const pressedElsewhereRef = useRef(false)
 
   // Promise continuations must not focus a child in a tree the user has
   // already left (or after this hook unmounts). Publish only committed hook
@@ -95,6 +97,14 @@ export function useBlockZoomEmptySeed({
       if (currentContextRef.current === context) currentContextRef.current = null
     }
   }, [zoomedBlockId, pageStore])
+
+  // A press in a view with lines does not count: it zoomed in, or deleted the last child. One while
+  // the page loads does, though the zoom is `null` until its block is there.
+  const hasLines = !loading && (zoomedBlockId === null || zoomRootHasChildren)
+  useLayoutEffect(
+    () => (hasLines ? undefined : watchPressElsewhere(pressedElsewhereRef)),
+    [hasLines, pageStore],
+  )
 
   useEffect(() => {
     if (zoomedBlockId === null) return undefined
@@ -174,7 +184,7 @@ export function useBlockZoomEmptySeed({
           currentContext.pageStore === pageStore
         ) {
           seedsRef.current.set(zoomedBlockId, dropIfEmpty)
-          useBlockStore.setState({ focusedBlockId: result.id })
+          if (!pressedElsewhereRef.current) useBlockStore.setState({ focusedBlockId: result.id })
         } else {
           dropIfEmpty()
         }

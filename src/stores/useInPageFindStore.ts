@@ -39,8 +39,8 @@ interface InPageFindState {
   /** Most-recent non-empty query — used to restore on re-open with no selection. */
   lastQuery: string
   /**
-   * The block holding the current match, for the `BlockTree` that owns it to
-   * mount (past the mount cap, under a collapsed block). Null when none.
+   * The block holding the current match, or the heading clicked in the outline, for the page that
+   * owns it to show (past the mount cap, under a collapsed block). Null when none.
    */
   revealBlockId: string | null
   /** Whether the replace row is shown. */

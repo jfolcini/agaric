@@ -25,6 +25,7 @@ describe('pageBrowserFilters store', () => {
   beforeEach(() => {
     // Empty slices, so the chip tests below start without the default chip.
     usePageBrowserFiltersStore.setState({
+      folder: null,
       filtersBySpace: { [SPACE_A]: [], [SPACE_B]: [] },
       nextAddId: 0,
     })
@@ -57,6 +58,26 @@ describe('pageBrowserFilters store', () => {
       journalChip,
       { type: 'PathGlob', pattern: 'Home/*', exclude: false },
     ])
+  })
+
+  it('keeps the space’s own chips under a folder, through a chip added to it, and unsaved', () => {
+    const { addFilter, removeFilter, showFolder } = usePageBrowserFiltersStore.getState()
+    addFilter(SPACE_FRESH, orphan)
+    showFolder(SPACE_FRESH, 'Work/*')
+    addFilter(SPACE_FRESH, tagX)
+    expect(filtersFor(SPACE_FRESH)).toHaveLength(3)
+    expect(localStorage.getItem('agaric:page-browser-filters')).not.toContain('Work/*')
+
+    removeFilter(SPACE_FRESH, 1)
+    expect(filtersFor(SPACE_FRESH)).toMatchObject([journalChip, orphan])
+  })
+
+  it('shows the space’s own chips again once a folder’s are cleared', () => {
+    const { addFilter, clearFilters, showFolder } = usePageBrowserFiltersStore.getState()
+    addFilter(SPACE_FRESH, orphan)
+    showFolder(SPACE_FRESH, 'Work/*')
+    clearFilters(SPACE_FRESH)
+    expect(filtersFor(SPACE_FRESH)).toMatchObject([journalChip, orphan])
   })
 
   it('gives a folder chip an id of its own, beside the journal chip and one added later', () => {

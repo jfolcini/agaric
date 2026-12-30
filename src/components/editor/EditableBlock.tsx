@@ -23,6 +23,7 @@ import { offerUndo } from '@/hooks/undo-message'
 import { useDebouncedContentCommit } from '@/hooks/useDebouncedContentCommit'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
@@ -192,11 +193,9 @@ export async function processFileAttachments(
         const { editor, activeBlockId } = rovingEditor
         if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
           return false
-        editor
-          .chain()
-          .focus()
-          .insertImage({ src: attachmentRef(row.id), alt: info.filename })
-          .run()
+        // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
+        const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
+        chain.insertImage({ src: attachmentRef(row.id), alt: info.filename }).run()
         pictureInserted(blockId, row)
         return true
       })

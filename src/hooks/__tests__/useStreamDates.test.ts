@@ -42,18 +42,23 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 // no-active-space short-circuit by flipping it to `null`.
 const spaceRef = vi.hoisted(() => ({ current: 'space-1' as string | null }))
 vi.mock('@/stores/space', () => ({
-  useSpaceStore: (selector: (s: { currentSpaceId: string | null }) => unknown) =>
-    selector({ currentSpaceId: spaceRef.current }),
+  useSpaceStore: Object.assign(
+    (selector: (s: { currentSpaceId: string | null }) => unknown) =>
+      selector({ currentSpaceId: spaceRef.current }),
+    { getState: () => ({ currentSpaceId: spaceRef.current }), subscribe: () => () => undefined },
+  ),
 }))
 
 import { invalidateCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { STREAM_BATCH_DAYS, STREAM_INITIAL_DAYS, useStreamDates } from '@/hooks/useStreamDates'
+import { useJournalStore } from '@/stores/journal'
 
 const TODAY = new Date(2026, 5, 20) // Sat, Jun 20, 2026
 
 beforeEach(() => {
   vi.clearAllMocks()
   spaceRef.current = 'space-1'
+  useJournalStore.setState({ streamDays: 0 })
   // `shouldAdvanceTime` lets RTL's `waitFor` real-time polling proceed while
   // `new Date()` inside the hook still resolves to the pinned `TODAY`.
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -126,6 +131,16 @@ describe('useStreamDates', () => {
     expect([await grow(), await grow()]).toEqual([14, 28])
     rerender({ hide: false })
     expect(await grow()).toBe(STREAM_BATCH_DAYS)
+  })
+
+  it('opens with the days loaded on the visit before', async () => {
+    const first = renderHook(() => useStreamDates(false))
+    await waitFor(() => expect(first.result.current.loading).toBe(false))
+    act(() => first.result.current.loadOlder())
+    first.unmount()
+
+    const { result } = renderHook(() => useStreamDates(false))
+    expect(result.current.dates).toHaveLength(STREAM_INITIAL_DAYS + STREAM_BATCH_DAYS)
   })
 
   // Each growth fetches only the revealed days, not the span from today.

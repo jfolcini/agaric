@@ -38,9 +38,10 @@ import { useIpcCommand } from '@/hooks/useIpcCommand'
 import { useMdnsStatus } from '@/hooks/useMdnsStatus'
 import { mapPeerRefToInfo, notifyPeerNotFound } from '@/hooks/useSyncTrigger'
 import { useSyncWithTimeout } from '@/hooks/useSyncWithTimeout'
+import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { unwrap } from '@/lib/app-error'
 import type { PeerRef } from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
+import { commands, EVENT_SYNC_COMPLETE } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
@@ -150,6 +151,11 @@ export function DeviceManagement(): React.ReactElement {
     // oxlint-disable-next-line react/set-state-in-effect -- kicks off the device-id + peer-list IPC load; `loadData` sets its loading/error state around an await, an async system not a render-time derivation; see #4407
     void loadData()
   }, [loadData])
+
+  // *Sync now* only starts a round: a row's "synced" time is new once the round has ended.
+  useTauriEventListener(EVENT_SYNC_COMPLETE, () => void executeLoadData(), {
+    enabled: '__TAURI_INTERNALS__' in window,
+  })
 
   // Unpair a peer device. The success path filters the row
   // out of the local list and closes the confirm dialog; on error we

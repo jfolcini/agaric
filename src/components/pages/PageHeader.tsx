@@ -47,6 +47,7 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { cleanPath } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
@@ -508,7 +509,9 @@ export function PageHeader({
 
   const typeTitle = useCallback(
     (text: string) => {
-      const beingSaved = typedTitle?.refused ? typedTitle.savedTitle : typedTitle?.text.trim()
+      const beingSaved = typedTitle?.refused
+        ? typedTitle.savedTitle
+        : typedTitle && cleanPath(typedTitle.text)
       const typed: TitleDraft = {
         pageId,
         spaceId: useSpaceStore.getState().currentSpaceId,
@@ -535,7 +538,7 @@ export function PageHeader({
   const saveTitle = useCallback(
     async (by: 'entered' | 'left'): Promise<void> => {
       const save = async (typed: TitleDraft): Promise<void> => {
-        const newTitle = typed.text.trim()
+        const newTitle = cleanPath(typed.text)
         let kept: TitleDraft | null = null
         try {
           if (!newTitle || newTitle === typed.savedTitle) return
@@ -699,26 +702,28 @@ export function PageHeader({
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.
               On a phone the title alone: `PageBar` has the star and the
-              kebab, and the kebab the switch. If the title is wider than the
-              row, the controls wrap right-aligned below it; the title keeps
-              its minimum width (`PageTitleEditor`). */}
-          <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
-            <PageTitleIcon
-              pageId={pageId}
-              pickerOpen={iconPickerOpen}
-              onPickerOpenChange={setIconPickerOpen}
-            />
-            <PageTitleEditor
-              title={typedTitle?.renderedTitle ?? title}
-              editableTitle={editableTitle}
-              invalid={typedTitle?.refused !== undefined}
-              titleRef={titleRef}
-              onInput={handleTitleInput}
-              onBlur={handleTitleBlur}
-              onKeyDown={handleTitleKeyDown}
-            />
+              kebab, and the kebab the switch. A title that does not fit on
+              one line beside the controls takes the whole row, and they
+              stand together under it, at the right. */}
+          <div ref={setTitleRow} className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-auto gap-2">
+              <PageTitleIcon
+                pageId={pageId}
+                pickerOpen={iconPickerOpen}
+                onPickerOpenChange={setIconPickerOpen}
+              />
+              <PageTitleEditor
+                title={typedTitle?.renderedTitle ?? title}
+                editableTitle={editableTitle}
+                invalid={typedTitle?.refused !== undefined}
+                titleRef={titleRef}
+                onInput={handleTitleInput}
+                onBlur={handleTitleBlur}
+                onKeyDown={handleTitleKeyDown}
+              />
+            </div>
             {!onPhone && (
-              <div data-slot="title-actions" className="contents">
+              <div data-slot="title-actions" className="ml-auto flex items-center gap-2">
                 {onEditModeChange && (
                   <EditModeSwitch
                     mode={editMode ?? 'blocks'}

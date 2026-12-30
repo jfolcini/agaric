@@ -111,6 +111,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { wordsBegin } from '@/lib/word-starts'
+import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { pageOnScreen } from '@/stores/page-on-screen'
@@ -617,8 +618,15 @@ export function PaletteBody({
     setRecentSearches([])
   }
 
+  /** The palette's focus took the caret from the page being left, which Back gives it back. */
+  function keepCaret(): void {
+    const { heldSpan } = useCommandPaletteStore.getState()
+    if (heldSpan) useBlockStore.getState().setFocused(heldSpan.blockId, heldSpan.span)
+  }
+
   function openPage(pageId: string, pageTitle: string, where: OpenIn, blockId?: string): void {
     addRecentPage(pageId, pageTitle)
+    if (where !== 'behind') keepCaret()
     // Mobile shows no tabs, so there a page opens in place.
     if (where === 'behind' && openInBackgroundTab !== undefined) {
       openInBackgroundTab(pageId, pageTitle, blockId)
@@ -628,6 +636,7 @@ export function PaletteBody({
   }
 
   function openDay(day: string): void {
+    keepCaret()
     useJournalStore.getState().navigateToDate(new Date(`${day}T00:00:00`), 'daily')
     useNavigationStore.getState().setView('journal')
     onClose()

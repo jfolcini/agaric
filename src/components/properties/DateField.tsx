@@ -4,17 +4,18 @@
  */
 
 import type React from 'react'
-import { lazy, Suspense, useId, useState } from 'react'
+import { Suspense, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatCompactDate } from '@/lib/date-utils'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { cn } from '@/lib/utils'
 
 // Lazy: react-day-picker loads when a date first opens, not with every property row.
-const DateEditor = lazy(() =>
+const DateEditor = lazyPart(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
 

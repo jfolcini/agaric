@@ -3,7 +3,7 @@
  */
 
 import type React from 'react'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 
 import type { AgendaFilter } from '@/components/agenda/AgendaFilterBuilder'
 import { AgendaResults } from '@/components/agenda/AgendaResults'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/agenda-filters'
 import type { BlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { resolveTitles } from '@/stores/resolve-titles'
@@ -34,7 +35,7 @@ import { useSpaceStore } from '@/stores/space'
 
 // Lazy: only agenda mode renders this view, so the filter builder and its
 // value pickers stay off the boot path of every other journal mode.
-const AgendaFilterBuilder = lazy(() =>
+const AgendaFilterBuilder = lazyPart(() =>
   import('@/components/agenda/AgendaFilterBuilder').then((m) => ({
     default: m.AgendaFilterBuilder,
   })),

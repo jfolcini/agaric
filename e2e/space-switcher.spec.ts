@@ -58,7 +58,9 @@ test.describe('Space switcher on a phone shows each space colour (#7040) @spaces
     }
   })
 
-  test('tapping a row of the menu sheet switches to that space', async ({ page }) => {
+  test('tapping a row of the menu sheet switches to that space and closes the drawer', async ({
+    page,
+  }) => {
     await waitForBoot(page)
     const drawer = await openMobileSidebar(page)
     const trigger = drawer.getByLabel('Switch space', { exact: true })
@@ -71,6 +73,8 @@ test.describe('Space switcher on a phone shows each space colour (#7040) @spaces
       'data-space-id',
       SEED_IDS.SPACE_WORK,
     )
+    await expect(drawer).toHaveCount(0)
+    await openMobileSidebar(page)
     await expect(trigger).toHaveText('Work')
     await trigger.tap()
     await expect(sheet.getByRole('button', { name: 'Work', exact: true })).toHaveAttribute(

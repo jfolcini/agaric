@@ -21,7 +21,7 @@ import {
 } from 'date-fns'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, House } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -45,11 +45,12 @@ import {
   MIN_JOURNAL_DATE,
 } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
 // Lazy: the calendar (react-day-picker) loads when it is first opened.
-const JournalCalendarDropdown = lazy(() =>
+const JournalCalendarDropdown = lazyPart(() =>
   import('@/components/journal/JournalCalendarDropdown').then((m) => ({
     default: m.JournalCalendarDropdown,
   })),
@@ -377,7 +378,7 @@ export function JournalControls(): React.ReactElement {
                 variant="outline"
                 size="xs"
                 className={cn(
-                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
                   onToday && 'text-muted-foreground',
                 )}
                 aria-current={onToday ? 'date' : undefined}

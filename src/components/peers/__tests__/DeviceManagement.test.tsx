@@ -1408,7 +1408,7 @@ describe('DeviceManagement', () => {
 
   // --- mDNS-disabled banner ---
 
-  describe('mDNS-disabled banner (#2506)', () => {
+  describe('events from the backend: mDNS disabled (#2506), a sync ended', () => {
     // `useMdnsStatus` (like `useRecoveryStatus`) gates both its live listener
     // and its mount-time backfill on `__TAURI_INTERNALS__` being present —
     // set it for this block so the hook actually registers/fetches.
@@ -1429,6 +1429,23 @@ describe('DeviceManagement', () => {
       if (!hadTauriInternals) {
         delete (window as any).__TAURI_INTERNALS__
       }
+    })
+
+    it('reads the devices again once a sync ends, which "Sync now" does not wait for', async () => {
+      let synced_at = Date.now() - 3 * 60 * 60 * 1000
+      mockInvokeByCommand({
+        get_device_id: () => mockDeviceId,
+        list_peer_refs: () => [makePeerRef({ synced_at })],
+        get_mdns_status: () => ({ disabled: false, reason: null }),
+      })
+      render(<DeviceManagement />)
+      expect(await screen.findByText(/3h ago/)).toBeInTheDocument()
+
+      synced_at = Date.now()
+      act(() => mdnsListeners.get('sync:complete')?.({ payload: {} }))
+
+      expect(await screen.findByText(/just now/)).toBeInTheDocument()
+      expect(screen.queryByText(/3h ago/)).toBeNull()
     })
 
     it('does not show the banner when mDNS is working', async () => {

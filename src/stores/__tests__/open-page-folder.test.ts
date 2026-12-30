@@ -21,7 +21,7 @@ describe('openPageFolder', () => {
   beforeEach(() => {
     queryClient.clear()
     useSpaceStore.setState({ currentSpaceId: SPACE })
-    usePageBrowserFiltersStore.setState({ filtersBySpace: {}, nextAddId: 0 })
+    usePageBrowserFiltersStore.setState({ filtersBySpace: {}, folder: null, nextAddId: 0 })
     useNavigationStore.setState({ currentView: 'page-editor', pendingPageBrowserFilter: null })
   })
 
@@ -41,7 +41,7 @@ describe('openPageFolder', () => {
     expect(folderShown()).toEqual([])
   })
 
-  it('shows Pages at the folder when no page has that title, without the last search', async () => {
+  it('shows Pages at the folder when no page has that title, without the last search, until it is left', async () => {
     stubInvoke(vi.mocked(invoke), {
       list_all_pages_in_space: () => [makePageHeading({ id: 'PLAN', content: 'Work/Site/Plan' })],
     })
@@ -51,6 +51,9 @@ describe('openPageFolder', () => {
     expect(useNavigationStore.getState().currentView).toBe('pages')
     expect(useNavigationStore.getState().pendingPageBrowserFilter).toBe('')
     expect(folderShown()).toEqual(['Work/Site/*'])
+
+    useNavigationStore.getState().setView('journal')
+    expect(folderShown()).toEqual([])
   })
 
   it('shows the folder when the page list cannot be read', async () => {
