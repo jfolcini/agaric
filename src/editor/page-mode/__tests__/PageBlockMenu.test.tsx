@@ -706,7 +706,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(backendBlock(view.ids[0] as string).priority).toBe('1'))
   })
 
-  it('Properties opens the drawer on the block, and History its history, loaded only then', async () => {
+  it('Properties opens the drawer on the block', async () => {
     const view = await open([[0, 'a']])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.properties')))
@@ -714,7 +714,10 @@ describe('PageBlockMenu: the commands’ rows', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 
+  it('History opens the block’s history, loaded only then', async () => {
+    const view = await open([[0, 'a']])
     expect(loaded).toEqual([])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.history')))
