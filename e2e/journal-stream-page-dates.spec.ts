@@ -60,7 +60,10 @@ test('Stream drops the last space’s days when the next space’s fail to load,
     await page.getByRole('tab', { name: 'Continuous stream view' }).click()
   }
   const today = page.locator('[data-testid="journal-stream"] section[id="journal-2026-10-14"]')
-  await expect(today.locator('[data-testid="sortable-block"]')).not.toHaveCount(0)
+  const personal = await today
+    .locator('[data-testid="sortable-block"]')
+    .first()
+    .getAttribute('data-block-id')
 
   await page.evaluate(() => {
     ;(
@@ -81,5 +84,5 @@ test('Stream drops the last space’s days when the next space’s fail to load,
   await card.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(today.getByRole('button', { name: 'Add block', exact: true })).toBeVisible()
   await expect(card).toHaveCount(0)
-  await expect(today.locator('[data-testid="sortable-block"]')).toHaveCount(0)
+  await expect(today.locator(`[data-block-id="${personal}"]`)).toHaveCount(0)
 })

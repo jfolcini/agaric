@@ -107,8 +107,9 @@ test('a crashed page reports its crash, and Retry shows the page once the fault 
   await page.locator('[data-testid="block-link-chip"]', { hasText: 'Quick Notes' }).click()
   await expect(panel).toHaveText(/Page editor encountered an error/)
   clearConsoleErrors(page)
-  const message = (await panel.locator('p').nth(1).textContent()) ?? ''
-  expect(message).not.toBe('')
+  // The exception's own words are for the report.
+  const message = /not valid as a React child/
+  await expect(panel).not.toHaveText(message)
 
   await panel.getByRole('button', { name: 'Report this crash', exact: true }).click()
   const report = page.getByRole('dialog', { name: 'Report a bug' })
@@ -154,8 +155,8 @@ test('a crash outside every view shows the app crash screen, which reports it an
   await expect(screen).toBeVisible()
   await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
   clearConsoleErrors(page)
-  const message = (await screen.locator('p').textContent()) ?? ''
-  expect(message).not.toBe('')
+  const message = /is not a function/
+  await expect(screen).not.toHaveText(message)
 
   await screen.getByRole('button', { name: 'Report this crash', exact: true }).click()
   const report = page.getByRole('dialog', { name: 'Report a bug' })
