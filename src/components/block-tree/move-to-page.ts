@@ -219,7 +219,7 @@ function canBeTitle(content: string, text: string): boolean {
   return (
     first !== undefined &&
     !['table', 'horizontalRule', 'codeBlock'].includes(first.type) &&
-    !/^(?:\{\{|!\[|\$\$)/.test(text) &&
+    !/^(?:\{\{|!\[|\$\$(?:.*\$\$)?$)/.test(text) &&
     text.replace(REFERENCES, '').trim() !== ''
   )
 }

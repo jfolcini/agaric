@@ -91,7 +91,7 @@ export interface PageRowProps {
   showAliasBadge: boolean
   /**
    * Another page in this view carries the identical title. Page
-   * titles are not unique (pages are ULID-keyed), and the Pages tree now
+   * titles are not unique (pages are ULID-keyed), and the Pages list now
    * renders every colliding page instead of dropping all but the last,
    * so two rows can read `Agaric`. Renders the page's creation date —
    * decoded from the ULID, the one property that reliably differs —

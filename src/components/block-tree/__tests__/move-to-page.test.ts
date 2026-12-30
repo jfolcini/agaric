@@ -355,6 +355,7 @@ describe('moveToPage', () => {
       '---',
       '{{query tag:x}}',
       '$$\nE = mc^2\n$$',
+      '$$E = mc^2$$',
       '> ![pic](https://example.com/p.png)',
       `- [[${OTHER}]]`,
     ])('makes no page of %j', async (content) => {
@@ -369,6 +370,12 @@ describe('moveToPage', () => {
       await turnIntoPage(source, idOf('two'), made, [idOf('three')])
       expect(shown(source)).toEqual(['one', link, 'four'])
       await waitFor(() => expect(shown(other)).toEqual(['already there', 'under two', 'three']))
+    })
+
+    it('takes a line that has words beside its equation', async () => {
+      await rewrite('three', '$$E$$ is energy')
+      await turn('$$E$$ is energy')
+      expect(made).toHaveBeenCalledTimes(1)
     })
 
     it('leaves a line with the name of the page it is on', async () => {
