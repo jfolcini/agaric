@@ -4882,6 +4882,32 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('a Ctrl+click on an embed’s Open source opens it in a tab behind this one', async () => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [], label: '' }],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+    })
+    const source = seedPage(['a note'], 'Source page')
+    const { pageId, ids } = seedPage(['first', embedOf(source.ids[0] as string)])
+    const onNavigateToPage = vi.fn()
+    const { container } = renderPageMode(pageId, { onNavigateToPage })
+    await editorIn(container)
+
+    const open = await inBlock(container, ids[1] as string).findByRole('button', {
+      name: t('embed.openSource'),
+    })
+    await act(async () => {
+      fireEvent.click(open, { ctrlKey: true })
+    })
+
+    await waitFor(() => {
+      expect(useTabsStore.getState().tabs[1]?.pageStack).toMatchObject([{ pageId: source.pageId }])
+    })
+    expect(onNavigateToPage).not.toHaveBeenCalled()
+  })
+
   it('an embedded block’s link names its page, as block mode’s tree resolves it', async () => {
     const other = seedPage(['elsewhere'], 'Other page')
     const source = seedPage([`see [[${other.pageId}]]`], 'Source page')

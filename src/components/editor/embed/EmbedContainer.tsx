@@ -200,6 +200,8 @@ function EmbedStub({
         {onNavigate && (
           <button
             type="button"
+            data-type="embed-source"
+            data-id={targetId}
             className="embed-open-source rounded-sm underline underline-offset-2 focus-ring-visible"
             onClick={() => onNavigate(targetId)}
           >

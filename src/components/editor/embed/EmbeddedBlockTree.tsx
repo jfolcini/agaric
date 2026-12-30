@@ -46,6 +46,7 @@ import { BlockMetadataRow } from '@/components/editor/BlockInlineControls'
 import { useEmbedRenderer } from '@/components/editor/embed/embed-renderer'
 import { useEmbedRowEditor } from '@/components/editor/embed/embed-row-editor-context'
 import { ListMarker } from '@/components/editor/ListMarker'
+import { ListMarkerProvider } from '@/components/editor/ListMarkerContext'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { isRowClick } from '@/components/ui/list-item'
@@ -231,6 +232,11 @@ function EmbeddedRow({
   const focusedBlockId = useBlockStore((s) => s.focusedBlockId)
   const setFocused = useBlockStore((s) => s.setFocused)
   const isFocused = focusedBlockId === row.id
+  // The editor reads its marker from here; the host page does not know this row's.
+  const listMarker = useMemo(
+    () => ({ styleOf: () => listStyle, ordinalOf: () => listOrdinal }),
+    [listStyle, listOrdinal],
+  )
   // No `!renderNested` term: the nested-embed branch returns below, so every
   // read of `editable` already runs with `renderNested === false`.
   const editable = unlocked && renderRow != null
@@ -264,26 +270,26 @@ function EmbeddedRow({
   if (editable && isFocused) {
     return (
       <div className={ROW_CLASS}>
-        <EmbeddedRowBody
-          row={row}
-          properties={properties}
-          listStyle={listStyle}
-          listOrdinal={listOrdinal}
-          onSetTodo={onSetTodo}
-          editing
-        >
-          {renderRow({
-            blockId: row.id,
-            content,
-            onNavigate,
-            resolveBlockTitle: resolvers?.resolveBlockTitle,
-            resolveTagName: resolvers?.resolveTagName,
-            resolveBlockStatus: resolvers?.resolveBlockStatus,
-            resolveTagStatus: resolvers?.resolveTagStatus,
-            listStyle,
-            listOrdinal,
-          })}
-        </EmbeddedRowBody>
+        <ListMarkerProvider value={listMarker}>
+          <EmbeddedRowBody
+            row={row}
+            properties={properties}
+            listStyle={listStyle}
+            listOrdinal={listOrdinal}
+            onSetTodo={onSetTodo}
+            editing
+          >
+            {renderRow({
+              blockId: row.id,
+              content,
+              onNavigate,
+              resolveBlockTitle: resolvers?.resolveBlockTitle,
+              resolveTagName: resolvers?.resolveTagName,
+              resolveBlockStatus: resolvers?.resolveBlockStatus,
+              resolveTagStatus: resolvers?.resolveTagStatus,
+            })}
+          </EmbeddedRowBody>
+        </ListMarkerProvider>
       </div>
     )
   }

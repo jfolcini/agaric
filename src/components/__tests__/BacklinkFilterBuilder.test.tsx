@@ -104,7 +104,7 @@ describe('BacklinkFilterBuilder', () => {
 
   it('renders group with proper aria-label', () => {
     renderBuilder()
-    expect(screen.getByRole('group', { name: /Backlink filters/i })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Link filters/i })).toBeInTheDocument()
   })
 
   it('does not show count when no filters are active', () => {
@@ -229,7 +229,7 @@ describe('BacklinkFilterBuilder', () => {
       const { container } = renderBuilder()
       const legend = container.querySelector('fieldset legend')
       expect(legend).toBeInTheDocument()
-      expect(legend).toHaveTextContent('Backlink filters')
+      expect(legend).toHaveTextContent('Link filters')
       expect(legend).toHaveClass('sr-only')
     })
 

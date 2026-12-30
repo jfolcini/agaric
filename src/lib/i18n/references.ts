@@ -232,12 +232,12 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: screen-reader names of the filter area and of the list of active
   // filter chips.
-  'backlink.filtersLabel': 'Backlink filters',
+  'backlink.filtersLabel': 'Link filters',
   'backlink.appliedFiltersLabel': 'Applied filters',
 
   // Translators: References panel filters: screen-reader legend, and a live announcement of the
   // number of filters ({{count}}).
-  'backlink.filtersLegend': 'Backlink filters',
+  'backlink.filtersLegend': 'Link filters',
   'backlink.filtersApplied_one': '{{count}} filter applied',
   'backlink.filtersApplied_other': '{{count}} filters applied',
 

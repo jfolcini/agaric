@@ -1868,7 +1868,7 @@ describe('LinkedReferences', () => {
   })
 
   // The panel used to hand BacklinkFilterBuilder
-  // `filteredCount={totalCount}`, so "Showing N of M backlinks" was
+  // `filteredCount={totalCount}`, so "Showing N of M links" was
   // structurally incapable of showing two different numbers: a user with a
   // filter that excluded 36 of 40 backlinks read "Showing 40 of 40" above four
   // rows. The backend has always returned both counts.

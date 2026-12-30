@@ -259,11 +259,6 @@ function BacklinkRowInner({
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- li needs tabIndex for keyboard navigation
       tabIndex={0}
       onClick={handleRowClick}
-      {...(targetPageId &&
-        modifiedClickProps(
-          openInTab && (() => openInTab(targetPageId, pageTitle)),
-          openInPane && (() => openInPane(targetPageId, pageTitle)),
-        ))}
       onKeyDown={(e) => onBlockKeyDownRef.current(e, block)}
       onMouseEnter={handleRowEnter}
       onMouseLeave={prefetchIntent.cancel}
@@ -300,7 +295,14 @@ function BacklinkRowInner({
           onSetTodo={(_, state) => setRowTaskState(block, state)}
         />
       )}
-      <div className={ROW_BODY_CLASS}>
+      <div
+        className={ROW_BODY_CLASS}
+        {...(targetPageId &&
+          modifiedClickProps(
+            openInTab && (() => openInTab(targetPageId, pageTitle)),
+            openInPane && (() => openInPane(targetPageId, pageTitle)),
+          ))}
+      >
         <span
           id={textId}
           className={cn(

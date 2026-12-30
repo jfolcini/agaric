@@ -73,7 +73,7 @@ test.describe('References filters @pages @search', () => {
     const references = page.getByTestId('linked-references')
     // Groups sort by page title: Meetings, Projects, Quick Notes.
     const rows = references.getByText(/Filter task [A-E]|complement the/)
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     await expect(rows).toHaveText([/task D/, /task A/, /task B/, /task C/, /task E/, /complement/])
 
     await addFilter(page, references, 'State', 'TODO')
@@ -175,7 +175,7 @@ test.describe('References tag and property filters @pages @search', () => {
     await openPage(page, 'Getting Started')
     const references = page.getByTestId('linked-references')
     const rows = references.getByText(/(Tagged|Untagged) [E-I] on|complement the/)
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     await expect(rows).toHaveText([/E on/, /F on/, /G on/, /H on/, /I on/, /complement/])
     // A block in edit mode would take the first click on Add filter.
     await expect(page.getByTestId('block-editor')).toHaveCount(0)
@@ -236,7 +236,7 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     await openPage(page, 'Ref target')
     const references = page.getByTestId('linked-references')
     const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
-    const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+    const showing = references.getByText(/^Showing \d+ of \d+ links$/)
     // Each filter is added only once Clear all has settled: an Add filter opened before that
     // closes again under it.
     const clearFilters = async () => {
@@ -304,7 +304,7 @@ test.describe(
       await openPage(page, 'Created target')
       const references = page.getByTestId('linked-references')
       const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
-      const showing = references.getByText(/^Showing \d+ of \d+ backlinks$/)
+      const showing = references.getByText(/^Showing \d+ of \d+ links$/)
       await expect(rows).toHaveCount(6)
 
       const addCreated = async (after: string | null, before: string | null) => {

@@ -406,6 +406,10 @@
 .embed-row-editing .ProseMirror {
   @apply text-block-sm;
 }
+/* A locked heading has no rule under it. */
+.block-tree .embed-row-editing .ProseMirror :is(h1, h2) {
+  @apply border-b-0 pb-0;
+}
 /* In the side pane these blocks look as they do on the page. */
 [data-slot='side-pane'] .embed-row-marker:has(+ :is(h1, h2, h3, h4, h5, h6, blockquote)) {
   @apply hidden;

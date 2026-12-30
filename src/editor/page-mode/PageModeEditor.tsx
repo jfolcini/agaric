@@ -1536,21 +1536,23 @@ function PageModeDocument({
         data-editing={editing || undefined}
       >
         <BlockResolversProvider value={resolvers}>
-          {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
+          {/* Around it, not on it: an embed's clicks come up beside its element (`ReactRenderer`). */}
+          <div className="contents" {...linkClick}>
+            {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
               Positioned: the grip is placed in it (`page-gutter.ts`). */}
-          <EditorContent
-            editor={editor}
-            tabIndex={-1}
-            // A phone's lane is narrower (`index.css`).
-            className={cn(
-              'relative rounded-md focus-ring-visible',
-              isTouch && phoneLayout && 'page-mode-phone',
-            )}
-            onFocus={() => setEditing(true)}
-            onBlur={(e) => leave(e.relatedTarget as Element | null)}
-            {...{ [SURFACE]: '' }}
-            {...linkClick}
-          />
+            <EditorContent
+              editor={editor}
+              tabIndex={-1}
+              // A phone's lane is narrower (`index.css`).
+              className={cn(
+                'relative rounded-md focus-ring-visible',
+                isTouch && phoneLayout && 'page-mode-phone',
+              )}
+              onFocus={() => setEditing(true)}
+              onBlur={(e) => leave(e.relatedTarget as Element | null)}
+              {...{ [SURFACE]: '' }}
+            />
+          </div>
         </BlockResolversProvider>
         <div className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible">
           <PageFooterHint />

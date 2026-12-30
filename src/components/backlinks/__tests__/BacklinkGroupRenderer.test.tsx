@@ -125,10 +125,18 @@ describe('BacklinkGroupRenderer', () => {
           onToggleGroup={vi.fn()}
           handleBlockClick={handleBlockClick}
           handleBlockKeyDown={vi.fn()}
+          blockChildren={{
+            expanded: new Set(['B1']),
+            onToggle: vi.fn(),
+            render: () => <p>a child</p>,
+          }}
           {...defaultResolvers}
         />
       </SidePaneProvider>,
     )
+    // A child's text is no part of the row: Shift+click there stretches the selection.
+    fireEvent.click(screen.getByText('a child'), { shiftKey: true })
+    expect(screen.queryByText('pane: P1')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('a note'), { ctrlKey: true })
     expect(useTabsStore.getState().tabs.at(-1)?.pageStack).toMatchObject([{ pageId: 'P1' }])
     fireEvent.click(screen.getByText('a note'), { shiftKey: true })

@@ -359,6 +359,15 @@ describe('a highlight on the static render maps into the editor document (#7964)
     expect(taken(`see ${LINK} then`, text('see '), chip)).toBe('ee *')
     expect(taken(`${LINK} then`, chip, text(' then'))).toBe('* ')
     expect(taken(`see ${LINK}`, text('see '), chip)).toBe('ee *')
+
+    // No more than was lit: the other chip, the line above and the cell before stay out.
+    const second = (root: Element) =>
+      root.querySelectorAll('.block-link-chip')[1]?.firstChild as Node
+    expect(taken(`see ${LINK} ${LINK} then`, second, text(' then'))).toBe('* ')
+    expect(taken(`see ${LINK} ${LINK} then`, text('see '), chip)).toBe('ee *')
+    expect(taken(`one\n${LINK} then`, chip, text(' then'))).toBe('* ')
+    expect(taken(`- one\n- ${LINK} then`, chip, text(' then'))).toBe('* ')
+    expect(taken(`| h | i |\n| --- | --- |\n| a | ${LINK} b |`, chip, text(' b'))).toBe('* ')
   })
 
   it('a caret, or a highlight elsewhere, is none', () => {
