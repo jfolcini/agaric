@@ -842,11 +842,12 @@ pub(crate) async fn edit_block_resolving_names_in_tx(
     Ok((tx, row, warnings))
 }
 
-/// Refuse the edit an agent made from `base` when `block` holds another text
-/// now: the user typed, or a sync or another agent wrote, after the agent read
-/// it. The error gives the text it holds, as the read tools write it
-/// ([`name_refs_on`]), which is also how `base` is read; the stored text
-/// passes too, since a read tool gives that where a name would not read back.
+/// Refuse the edit an agent made from `base` when `block` holds another text:
+/// the user typed, or a sync or another agent wrote, after the agent read it,
+/// or `base` is not the block's whole content. The error gives the text it
+/// holds, as the read tools write it ([`name_refs_on`]), which is also how
+/// `base` is read. The stored text passes too: a write tool's result and
+/// `search` with offsets give that.
 async fn refuse_a_block_changed_since(
     conn: &mut sqlx::SqliteConnection,
     block: BlockRow,
@@ -867,7 +868,7 @@ async fn refuse_a_block_changed_since(
     Err(AppError::validation_coded(
         agaric_core::error::ValidationCode::RequiresRefresh,
         format!(
-            "block '{}' changed after `base` was read, so nothing was written. It now holds:\n{held}",
+            "block '{}' does not hold the text given as `base`, so nothing was written. It holds:\n{held}",
             block.id
         ),
     ))

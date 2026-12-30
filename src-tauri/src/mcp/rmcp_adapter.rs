@@ -140,11 +140,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
                 ActivityResult::Ok,
             ),
             Err(err) => {
-                // The first line: a refusal gives a block's text after it
-                // (`update_block_content`), and the feed holds no content.
-                let message = err.to_string();
-                let first_line = message.lines().next().unwrap_or_default();
-                let short: String = first_line.chars().take(ERROR_CLIP_CAP).collect();
+                let short: String = err.to_string().chars().take(ERROR_CLIP_CAP).collect();
                 (name.to_owned(), ActivityResult::Err(short))
             }
         };

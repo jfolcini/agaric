@@ -658,10 +658,11 @@ fn tool_desc_update_block_content() -> ToolDescription {
     ToolDescription {
         name: TOOL_UPDATE_BLOCK_CONTENT.to_string(),
         description: "Replace the content of an existing block. Pass the content you read as \
-                      `base`: if the user, a sync or another agent changed the block since, the \
-                      call is refused, nothing is written, and the error gives the content the \
-                      block holds now, to redo the edit on. Without `base` the content is \
-                      replaced whatever the block holds. Reversible via page history."
+                      `base`: if the block holds another text, because the user, a sync or \
+                      another agent changed it since, the call is refused, nothing is written, \
+                      and the error gives the content the block holds, to redo the edit on. \
+                      Without `base` the content is replaced whatever the block holds. \
+                      Reversible via page history."
             .to_string(),
         input_schema: json!({
             "type": "object",
@@ -670,7 +671,7 @@ fn tool_desc_update_block_content() -> ToolDescription {
             "properties": {
                 "block_id": { "type": "string", "description": "ULID of the block to edit." },
                 "content": { "type": "string", "description": "New Markdown content. In a content block, a `[[Name]]` or `#name` links the page or tag of that name in the space, creating it when none matches." },
-                "base": { "type": "string", "description": "The block's `content` as a read tool returned it, unedited." },
+                "base": { "type": "string", "description": "The block's whole `content` as a tool returned it, unedited: not a `search` row's, which is cut at 512 characters, nor a line of `get_page_markdown`." },
                 "space_id": {
                     "type": "string",
                     "description": "ULID of the space the agent is operating in. The edit is rejected with a Validation error if `block_id`'s owning page lives in a different space.",

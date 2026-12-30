@@ -634,7 +634,7 @@ async fn update_block_content_rejects_unknown_field() {
     assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
 }
 
-/// The text after "It now holds:" in the refusal of an edit made from a text
+/// The text after "It holds:" in the refusal of an edit made from a text
 /// the block no longer holds.
 fn held_now(err: &AppError) -> &str {
     let AppError::Validation { message, code } = err else {
@@ -643,7 +643,7 @@ fn held_now(err: &AppError) -> &str {
     assert_eq!(*code, Some(ValidationCode::RequiresRefresh), "{message}");
     let (said, held) = message.split_once('\n').expect("the text on its own line");
     assert!(
-        said.contains("changed after `base` was read") && said.ends_with("It now holds:"),
+        said.contains("does not hold the text given as `base`") && said.ends_with("It holds:"),
         "{message}"
     );
     held
@@ -765,7 +765,7 @@ async fn batch_refuses_an_update_made_from_a_text_the_block_no_longer_holds() {
 
     assert!(
         matches!(&err, AppError::Validation { message, .. }
-            if message.starts_with("ops[1]: ") && message.ends_with("It now holds:\nB")),
+            if message.starts_with("ops[1]: ") && message.ends_with("It holds:\nB")),
         "got {err:?}"
     );
     assert_eq!(op_count(&pool).await, before, "no op was written");
