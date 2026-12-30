@@ -826,8 +826,7 @@ describe('useBlockDnD', () => {
       })
 
       expect(params.moveToParent).toHaveBeenCalledWith('B', 'A', 0)
-      // Success path focuses the DRAGGED block, not the pre-drag editor.
-      expect(params.setFocused).toHaveBeenLastCalledWith('B')
+      expect(params.setFocused).toHaveBeenLastCalledWith(null)
     })
 
     // A still touch hold-and-release opens the block menu on `touchend`
@@ -1461,69 +1460,22 @@ describe('useBlockDnD', () => {
   // ── 14. focus restore after drag ─────────────────────────────
 
   describe('handleDragEnd (focus restore)', () => {
-    it('restores focus on the dragged block after a successful moveToParent', async () => {
-      const blocks = [
-        makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
-        makeBlock({ id: 'B', depth: 0, parent_id: null, position: 1, content: 'Block B' }),
-        makeBlock({ id: 'C', depth: 0, parent_id: null, position: 2, content: 'Block C' }),
-      ]
-      const params = makeDefaultParams({ blocks, collapsedVisible: blocks })
-
-      const projection: Projection = { depth: 1, parentId: 'A', maxDepth: 1, minDepth: 0 }
-      mockedGetProjection.mockReturnValue(projection)
-      mockedComputeDropIndex.mockReturnValue(0)
-
-      const { result } = renderHook(() => useBlockDnD(params))
-
-      await act(async () => {
-        result.current.handleDragStart(makeDragStartEvent('B') as never)
-      })
-
-      await act(async () => {
-        result.current.handleDragEnd(makeDragEndEvent('B', 'C') as never)
-        // Flush the microtask queue so the .then(() => setFocused(blockId))
-        // chained on moveToParent has a chance to fire.
-        await Promise.resolve()
-      })
-
-      expect(params.moveToParent).toHaveBeenCalledWith('B', 'A', 0)
-      expect(params.setFocused).toHaveBeenCalledWith('B')
-    })
-
-    it('restores focus on the dragged block after a successful same-level reorder', async () => {
-      const blocks = [
-        makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
-        makeBlock({ id: 'B', depth: 0, parent_id: null, position: 1, content: 'Block B' }),
-        makeBlock({ id: 'C', depth: 0, parent_id: null, position: 2, content: 'Block C' }),
-      ]
-      const params = makeDefaultParams({ blocks, collapsedVisible: blocks })
-
-      // No projection → falls through to same-level reorder branch.
-      mockedGetProjection.mockReturnValue(null as unknown as Projection)
-      mockedComputeDropIndex.mockReturnValue(2)
-
-      const { result } = renderHook(() => useBlockDnD(params))
-
-      await act(async () => {
-        result.current.handleDragStart(makeDragStartEvent('A') as never)
-      })
-
-      await act(async () => {
-        result.current.handleDragEnd(makeDragEndEvent('A', 'C') as never)
-        await Promise.resolve()
-      })
-
-      expect(params.reorder).toHaveBeenCalledWith('A', 2)
-      expect(params.setFocused).toHaveBeenCalledWith('A')
-    })
-
     it.each([
-      { written: 'nothing', activeBlockId: null, scrolls: true },
-      { written: 'another block', activeBlockId: 'B', scrolls: true },
-      { written: 'the dropped block', activeBlockId: 'A', scrolls: false },
+      { by: 'a finger', at: { y: 80 }, written: 'nothing', activeBlockId: null, scrolls: true },
+      {
+        by: 'a finger',
+        at: { y: 80 },
+        written: 'another block',
+        activeBlockId: 'B',
+        scrolls: true,
+      },
+      { by: 'a finger', at: { y: 80 }, written: 'it', activeBlockId: 'A', scrolls: false },
+      { by: 'a mouse', at: undefined, written: 'nothing', activeBlockId: null, scrolls: true },
+      { by: 'a mouse', at: undefined, written: 'another block', activeBlockId: 'B', scrolls: true },
+      { by: 'a mouse', at: undefined, written: 'it', activeBlockId: 'A', scrolls: false },
     ])(
-      'a finger’s drop, with $written being edited before, opens the block: not $scrolls',
-      async ({ activeBlockId, scrolls }) => {
+      'a block dropped by $by, with $written being edited before, is only scrolled to: $scrolls',
+      async ({ at, activeBlockId, scrolls }) => {
         // The scroll of an earlier test's drop, a frame after it, would find this row.
         await new Promise((resolve) => requestAnimationFrame(resolve))
         const row = document.createElement('div')
@@ -1537,7 +1489,7 @@ describe('useBlockDnD', () => {
         act(() => result.current.handleDragStart(makeDragStartEvent('A') as never))
         vi.mocked(params.setFocused).mockClear()
         await act(async () => {
-          result.current.handleDragEnd(makeDragEndEvent('A', 'C', { y: 80 }) as never)
+          result.current.handleDragEnd(makeDragEndEvent('A', 'C', at) as never)
         })
         expect(params.reorder).toHaveBeenCalledOnce()
         expect(vi.mocked(params.setFocused).mock.calls).toEqual(scrolls ? [] : [['A']])
@@ -2084,7 +2036,7 @@ describe('useBlockDnD', () => {
       })
     })
 
-    it('restores focus on the dragged block after a successful multi-drag', async () => {
+    it('keeps the selection after a successful multi-drag', async () => {
       const params = makeDefaultParams({
         blocks: threeBlocks,
         collapsedVisible: threeBlocks,
@@ -2108,7 +2060,8 @@ describe('useBlockDnD', () => {
       })
 
       expect(params.moveBlocks).toHaveBeenCalledWith(['A', 'B'], null, 2)
-      expect(params.setFocused).toHaveBeenCalledWith('A')
+      // Any `setFocused` clears it.
+      expect(params.setFocused).not.toHaveBeenCalled()
     })
   })
 })
