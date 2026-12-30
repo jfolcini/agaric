@@ -64,8 +64,7 @@ export const history: Record<string, string> = {
 
   // Translators: The ⓘ help button of the history filter bar and the popover it opens:
   // screen-reader label of the button (it also names the popover) and the popover's heading.
-  // "Op" = operation, one kind of change.
-  'history.opTypeLegendLabel': 'Op type legend',
+  'history.opTypeLegendLabel': 'Kinds of change',
   'history.opTypeLegendTitle': 'What do these mean?',
 
   // Translators: Empty-state messages of the Block History sheet.
@@ -118,7 +117,7 @@ export const history: Record<string, string> = {
   // button that opens the text comparison ("Diff", short), and on an entry that cannot be reverted
   // the text of its ⓘ button and that button's screen-reader
   // label.
-  'history.selectOperationLabel': 'Select operation {{opType}} #{{seq}}',
+  'history.selectOperationLabel': 'Select change {{opType}} #{{seq}}',
   'history.diffButton': 'Diff',
   'history.nonReversibleTooltip': "Deleting for good can't be undone",
   'history.nonReversibleInfoLabel': "Why this can't be undone",
@@ -172,7 +171,7 @@ export const history: Record<string, string> = {
   // Translators: Trash selection toolbar: restore the ticked rows, or delete them for good. Tooltip of the restore button: {{threshold}} = a number of items (5); restoring more
   // than that asks for confirmation first.
   'trash.restoreSelectedButton': 'Restore selected',
-  'trash.restoreThresholdTooltip': 'Confirms restore for more than {{threshold}} items',
+  'trash.restoreThresholdTooltip': 'Asks first when you restore more than {{threshold}} items',
   'trash.purgeSelectedButton': 'Delete selected for good',
 
   // Translators: Buttons in the Trash view's header: delete everything in the trash for good, and
@@ -307,7 +306,7 @@ export const history: Record<string, string> = {
   'undo.stale': 'The page has changed since, so that is no longer possible',
   'undo.changes_one': 'Undid {{count}} change',
   'undo.changes_other': 'Undid {{count}} changes',
-  'undo.op.createBlock': 'Undid create block',
+  'undo.op.createBlock': 'Undid new block',
   'undo.op.editBlock': 'Undid edit',
   'undo.op.deleteBlock': 'Undid delete',
   'undo.op.restoreBlock': 'Undid restore',
@@ -348,7 +347,7 @@ export const history: Record<string, string> = {
   'history.loadFailed': "Couldn't load the history. Try again, or restart Agaric.",
 
   // Translators: Toast when reverting the ticked History entries fails.
-  'history.revertFailed': 'Failed to revert operations',
+  'history.revertFailed': 'Failed to revert the changes',
   // Translators: Toasts after pressing Undo on the "Reverted successfully" toast of the Block
   // History sheet: the restore could not be undone, or was undone.
   'history.restoreUndoFailed': 'Could not undo the restore',
@@ -370,12 +369,12 @@ export const history: Record<string, string> = {
   'history.restorePageToDescription':
     'Every change made after that on the page “{{page}}” is undone, except things deleted for good. To undo a single change, select it and revert it instead. You can undo this too.',
 
-  // Translators: Toasts after "Go back to here": {{count}} = changes reverted, or changes that
-  // cannot be reverted and were skipped; then the failure message.
-  'history.restoreSuccess_one': '{{count}} operation reverted successfully',
-  'history.restoreSuccess_other': '{{count}} operations reverted successfully',
-  'history.restoreSkipped_one': '{{count}} non-reversible operation was skipped',
-  'history.restoreSkipped_other': '{{count}} non-reversible operations were skipped',
+  // Translators: Toasts after "Go back to here": {{count}} = changes undone, or changes that
+  // cannot be undone and were skipped; then the failure message.
+  'history.restoreSuccess_one': '{{count}} change undone',
+  'history.restoreSuccess_other': '{{count}} changes undone',
+  'history.restoreSkipped_one': '{{count}} change that cannot be undone was skipped',
+  'history.restoreSkipped_other': '{{count}} changes that cannot be undone were skipped',
   'history.restoreFailed': 'Failed to restore — please try again',
 
   // Translators: Confirm button of the "Go back to …?" dialog (verb).
@@ -420,7 +419,7 @@ export const history: Record<string, string> = {
   'history.previewLabel': 'Preview of historical content',
 
   // Translators: Screen-reader label of the change-type dropdown of the history filter bar.
-  'history.filterByTypeLabel': 'Filter by operation type',
+  'history.filterByTypeLabel': 'Filter by kind of change',
   // Translators: Screen-reader name of the list of history entries.
   'history.entriesLabel': 'History entries',
   // Translators: Short visible label beside a lock icon on an entry that cannot be undone.

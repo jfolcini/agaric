@@ -101,7 +101,7 @@ export function DayTaskList({
                 pageId={task.page_id}
                 hideBreadcrumb={task.page_id === headingPageId}
                 pageTitle={task.page_id ? (titles.get(task.page_id) ?? t('duePanel.untitled')) : ''}
-                className={`hover:bg-muted/50 active:bg-muted/70 ${OUTLINE_ROW_CLASS}`}
+                className={OUTLINE_ROW_CLASS}
                 testId="day-task"
                 isFocused={focusedIndex === index}
                 rowIndex={index}

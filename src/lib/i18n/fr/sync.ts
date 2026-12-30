@@ -80,7 +80,7 @@ export const sync: Record<string, string> = {
   'pairing.pairingCodeCopyFailed': "Impossible de copier le code d'appairage",
   'pairing.pasteCodeHint':
     "Pas de caméra ? Collez dans la première case le code d'appairage de l'autre appareil.",
-  'device.localDeviceIdLabel': 'ID de l’appareil local',
+  'device.localDeviceIdLabel': 'ID de cet appareil',
   'device.localAddressLabel': 'Adresse de cet appareil',
   'device.localAddressDescription':
     'Saisissez-la comme adresse manuelle sur l’autre appareil lorsque les deux ne parviennent pas à se trouver.',
@@ -210,8 +210,8 @@ export const sync: Record<string, string> = {
   'sync.quarantineRetryFailed': 'Impossible de réessayer la modification synchronisée',
   'device.deviceNameLabel': 'Nom de l’appareil',
   'pairing.inProgress': 'Association en cours...',
-  'device.editAddressTitle': 'Adresse du pair',
-  'device.editAddressPopoverLabel': 'Modifier l’adresse du pair',
+  'device.editAddressTitle': 'Adresse de l’appareil',
+  'device.editAddressPopoverLabel': 'Modifier l’adresse de l’appareil',
   'device.addressInputLabel': 'Adresse (IP:port)',
   'device.addressHint': 'Format\u00A0: IP:port (par ex. 192.168.1.100:5000)',
   'device.addressFormatInvalid': 'Le format doit être IP:port (par ex. 192.168.1.100:5000)',

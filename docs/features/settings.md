@@ -9,7 +9,7 @@ Settings are rows, with the label and one sentence on what changes for you on th
 A setting that does nothing on this device is not shown.
 
 - **Workspace**
-  - **General** — language, *Open on startup* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), *Open on launch* (the space: last used or one space), launch at login and *Keep running when I close the window* (desktop); under *Journal*, week start, journal date format, the space's journal template, *Hide empty days in the stream* and day headers.
+  - **General** — language, *Start with* (where the app left off, which is the default, or the journal on today as a day, the stream or the agenda), *Start in space* (the space: last used or one space), launch at login and *Keep running when I close the window* (desktop); under *Journal*, week start, journal date format, the space's journal template, *Hide empty days in the stream* and day headers.
     The journal date format changes how journal pages are named everywhere a title is shown.
     The page is still stored and searched as `YYYY-MM-DD`, and a link already in a block's text keeps the title it was written with.
     *Keep running when I close the window* is off by default and set per device: closing the window then hides it, and reminders, Quick Capture and sync go on.

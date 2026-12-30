@@ -214,8 +214,8 @@ export const block: Record<string, string> = {
   'status.syncError': 'Fehler',
   'status.syncOffline': 'Offline',
   'status.syncStateLabel': 'Sync-Status: {{state}}',
-  'status.peerLabel_one': 'Gegenstelle',
-  'status.peerLabel_other': 'Gegenstellen',
+  'status.peerLabel_one': 'Gerät',
+  'status.peerLabel_other': 'Geräte',
   'status.lastSyncedLabel': 'Zuletzt synchronisiert',
   'status.importingMessage': 'Wird importiert...',
   'blockTree.updateFailedMessage':

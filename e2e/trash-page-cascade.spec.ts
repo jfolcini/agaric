@@ -111,7 +111,7 @@ test.describe('Trash: a deleted page’s tree, restored or purged (#5737) @pages
     await seedChainPage(page, 'Purged page', CHAIN)
     await openFromPages(page, 'Purged page')
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Delete page', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

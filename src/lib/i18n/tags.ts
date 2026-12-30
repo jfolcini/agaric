@@ -14,7 +14,6 @@ export const tags: Record<string, string> = {
   'tags.nameTooLong': 'Tag name must be under 100 characters',
   'tags.duplicateName': 'A tag with that name already exists.',
   'tags.nameHasWhitespace': "A tag name can't contain spaces. Use - instead, as in deep-work.",
-  'tags.renameSuccess': 'Tag renamed successfully.',
   'tags.renameFailed': 'Failed to rename tag',
 
   // Translators: Tags view: Rename tag dialog title, body text and input placeholder.

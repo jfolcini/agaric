@@ -37,13 +37,13 @@ export const graph: Record<string, string> = {
   'graph.filter.edgesTruncated':
     'Affichage de {{shown}} liens sur {{total}} — grand graphe tronqué',
   'graph.filter.backlinksUnavailableTruncated':
-    'Le nombre de rétroliens n’est pas disponible tant que le graphe est tronqué.',
+    'Les liens entrants ne sont pas comptés tant que le graphe est tronqué.',
   'graph.filter.tag': 'Étiquette',
   'graph.filter.status': 'État',
   'graph.filter.priority': 'Priorité',
   'graph.filter.hasDueDate': 'A une date d’échéance',
   'graph.filter.hasScheduledDate': 'A une date planifiée',
-  'graph.filter.hasBacklinks': 'A des rétroliens',
+  'graph.filter.hasBacklinks': 'A des liens entrants',
   'graph.filter.excludeTemplates': 'Exclure les modèles',
   'graph.filter.excludeJournal': 'Exclure les pages du journal',
   'graph.filter.yes': 'Oui',

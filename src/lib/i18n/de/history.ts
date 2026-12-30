@@ -48,7 +48,7 @@ export const history: Record<string, string> = {
   'history.opTypeDescription.renameAttachment': 'Ein Anhang wurde umbenannt',
   'history.opTypeDescription.restoreBlock': 'Ein Block kam aus dem Papierkorb zurück',
   'history.opTypeDescription.purgeBlock': 'Ein Block wurde endgültig gelöscht',
-  'history.opTypeLegendLabel': 'Operationstypen-Legende',
+  'history.opTypeLegendLabel': 'Arten von Änderungen',
   'history.opTypeLegendTitle': 'Was bedeutet das?',
   'history.selectBlockEmpty': 'Wähle einen Block aus, um seinen Verlauf zu sehen',
   'history.noHistoryEmpty': 'Kein Verlauf für diesen Block',
@@ -72,7 +72,7 @@ export const history: Record<string, string> = {
   'history.olderNotSelected':
     'Ältere Änderungen sind noch nicht geladen und daher nicht ausgewählt',
   'history.retryButton': 'Erneut versuchen',
-  'history.selectOperationLabel': 'Operation #{{seq}} ({{opType}}) auswählen',
+  'history.selectOperationLabel': 'Änderung #{{seq}} ({{opType}}) auswählen',
   'history.diffButton': 'Vergleichen',
   'history.nonReversibleTooltip': 'Endgültiges Löschen lässt sich nicht rückgängig machen',
   'history.nonReversibleInfoLabel': 'Warum sich das nicht rückgängig machen lässt',
@@ -199,7 +199,7 @@ export const history: Record<string, string> = {
   'redo.op.removePageAlias': 'Alias-Änderung wiederholt',
   'history.loadFailed':
     'Der Verlauf konnte nicht geladen werden. Versuche es erneut oder starte Agaric neu.',
-  'history.revertFailed': 'Die Operationen konnten nicht zurückgesetzt werden',
+  'history.revertFailed': 'Die Änderungen konnten nicht zurückgesetzt werden',
   'history.restoreUndoFailed': 'Die Wiederherstellung konnte nicht rückgängig gemacht werden',
   'history.restoreUndone': 'Wiederherstellung rückgängig gemacht',
   'history.restoreToHereLabel': 'Hierher zurückgehen',
@@ -210,10 +210,12 @@ export const history: Record<string, string> = {
     'Jede spätere Änderung auf allen Seiten in allen deinen Bereichen wird rückgängig gemacht, außer endgültig Gelöschtem. Um nur eine Änderung rückgängig zu machen, wähle sie aus und setze sie zurück. Auch das Zurückgehen kannst du rückgängig machen.',
   'history.restorePageToDescription':
     'Jede spätere Änderung auf der Seite „{{page}}“ wird rückgängig gemacht, außer endgültig Gelöschtem. Um nur eine Änderung rückgängig zu machen, wähle sie aus und setze sie zurück. Auch das Zurückgehen kannst du rückgängig machen.',
-  'history.restoreSuccess_one': '{{count}} Operation erfolgreich zurückgesetzt',
-  'history.restoreSuccess_other': '{{count}} Operationen erfolgreich zurückgesetzt',
-  'history.restoreSkipped_one': '{{count}} nicht umkehrbare Operation wurde übersprungen',
-  'history.restoreSkipped_other': '{{count}} nicht umkehrbare Operationen wurden übersprungen',
+  'history.restoreSuccess_one': '{{count}} Änderung rückgängig gemacht',
+  'history.restoreSuccess_other': '{{count}} Änderungen rückgängig gemacht',
+  'history.restoreSkipped_one':
+    '{{count}} Änderung, die nicht rückgängig zu machen ist, wurde übersprungen',
+  'history.restoreSkipped_other':
+    '{{count}} Änderungen, die nicht rückgängig zu machen sind, wurden übersprungen',
   'history.restoreFailed': 'Wiederherstellen fehlgeschlagen – bitte versuche es erneut',
   'history.restoreButton': 'Zurückgehen',
   'history.revertTitle_one': '{{count}} Änderung zurücksetzen?',
@@ -232,7 +234,7 @@ export const history: Record<string, string> = {
   'history.diffMode.label': 'Vergleichsmodus',
   'history.restoreThisVersion': 'Diese Version wiederherstellen ({{timestamp}})',
   'history.previewLabel': 'Vorschau des früheren Inhalts',
-  'history.filterByTypeLabel': 'Nach Operationstyp filtern',
+  'history.filterByTypeLabel': 'Nach Art der Änderung filtern',
   'history.entriesLabel': 'Verlaufseinträge',
   'history.nonReversibleLabel': 'Nicht umkehrbare Aktion',
   'history.clearFilter': 'Filter löschen',

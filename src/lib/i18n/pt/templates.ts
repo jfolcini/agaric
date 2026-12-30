@@ -42,7 +42,7 @@ export const templates: Record<string, string> = {
   'templates.variablesMore': '+{{n}} mais',
 
   'templates.removeTemplateFailed': 'Não foi possível remover o status de modelo',
-  'templates.templateRemoved': 'Status de modelo removido de {{name}}',
+  'templates.templateRemoved': '{{name}} não é mais um modelo',
   'templates.journalTooltip':
     'Este modelo é aplicado automaticamente ao criar novas entradas do diário',
   'templates.removeConfirmTitle': 'Parar de usar “{{name}}” como modelo?',

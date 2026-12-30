@@ -105,7 +105,7 @@ test.describe('HistoryView — restore to here @pages', () => {
     // This restores to the NEWEST entry, so the sweep finds no op newer than
     // its target and reverts nothing. The rollback path itself is pinned by
     // `restore_page_to_op.json`, which targets an older op.
-    await expect(page.getByText('0 operations reverted successfully')).toBeVisible()
+    await expect(page.getByText('0 changes undone')).toBeVisible()
   })
 })
 
@@ -144,7 +144,7 @@ test('restoring to an edit takes back every later op of the space, durably @page
     .locator('.restore-to-here-btn')
     .click()
   await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
-  await expect(page.getByText(/operations reverted successfully/)).toBeVisible()
+  await expect(page.getByText(/changes undone/)).toBeVisible()
 
   await openPage(page, 'Getting Started')
   const row = (id: string) => page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)

@@ -55,7 +55,7 @@ export const settings: Record<string, string> = {
   // space the app opens in) and its first option, "Last used" (the space you were in last).
   'settings.spaces.description':
     'Spaces keep notes such as work and personal apart; pages, tags and links never cross between them.',
-  'settings.spaces.openOnLaunchLabel': 'Open on launch',
+  'settings.spaces.openOnLaunchLabel': 'Start in space',
   'settings.spaces.openOnLaunchHelp':
     'The space this device opens in when Agaric starts. Last used keeps the space you were in.',
   'settings.spaces.lastUsed': 'Last used',
@@ -625,7 +625,7 @@ export const settings: Record<string, string> = {
   // Translators: Settings › General: "Open on startup" dropdown, its help line, and its options:
   // restore the view the app was closed on, or open the journal on today as a day, the continuous
   // stream of days, or the agenda (labelled by `journal.agendaTab`).
-  'settings.startupViewLabel': 'Open on startup',
+  'settings.startupViewLabel': 'Start with',
   'settings.startupViewHelp': 'What Agaric shows when it starts on this device.',
   'settings.journalHeading': 'Journal',
   'settings.moreAbout': 'More about “{{setting}}”',

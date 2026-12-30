@@ -157,9 +157,9 @@ function ProjectedEntryRowInner({
       // single roving tab stop instead of one per row.
       tabIndex={isFocused ? 0 : -1}
       className={cn(
-        // Override ListItem's `gap-3 rounded-lg px-3 py-2 hover:bg-accent/50` chrome
-        // with the muted dashed-border "projected" shape via tailwind-merge.
-        'gap-2 rounded-md border border-dashed border-muted-foreground/20 bg-muted/30 pr-2 pl-[calc(var(--block-task-shift)-1px)] py-1.5 text-muted-foreground cursor-pointer hover:bg-muted/50 active:bg-muted/70',
+        // Override ListItem's `gap-3 rounded-lg px-3 py-2` with the muted
+        // dashed-border "projected" shape via tailwind-merge.
+        'gap-2 rounded-md border border-dashed border-muted-foreground/20 bg-muted/30 pr-2 pl-[calc(var(--block-task-shift)-1px)] py-1.5 text-muted-foreground cursor-pointer',
         isFocused && 'list-cursor',
       )}
       onClick={navigate}

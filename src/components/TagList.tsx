@@ -357,7 +357,6 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         if (renamed.op_refs.length > 1) {
           void renameTagPagePartner('tag', renameTarget.name, trimmed, spaceId)
         }
-        notify.success(t('tags.renameSuccess'))
         void renameNested({ blockType: 'tag', from: renameTarget.name, to: trimmed, spaceId })
       } catch (error) {
         logger.warn(

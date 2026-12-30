@@ -38,6 +38,8 @@ describe('plain words', () => {
     ['soft-delete', /soft[ -]?delet/i],
     ['localStorage', /localstorage/i],
     ['purge', /purg/i],
+    ['peer', /(?<!\{\{)\bpeers?\b/i],
+    ['op type', /\bop(?:eration)? types?\b/i],
   ])('no English text says %s', (_word, pattern) => {
     expect(keysOf(pattern)).toEqual([])
   })

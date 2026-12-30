@@ -248,7 +248,7 @@ function BacklinkRowInner({
       // (pointing at this row's `id`) plus aria-current here.
       aria-current={isFocused ? true : undefined}
       className={cn(
-        'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)',
+        'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-accent/50 active:bg-accent focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)',
         hasTaskMarks(block) && 'two-line:items-start',
         isLast === undefined ? 'last:border-b-0' : isLast && 'border-b-0',
       )}

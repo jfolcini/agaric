@@ -342,7 +342,7 @@ export function DuePanel({
         pageId={block.page_id}
         pageTitle={block.page_id ? (pageTitles.get(block.page_id) ?? t('duePanel.untitled')) : ''}
         className={cn(
-          'due-panel-item hover:bg-muted/50 active:bg-muted/70',
+          'due-panel-item',
           OUTLINE_ROW_CLASS,
           oneLine && 'two-line:flex-nowrap two-line:[&>.task-marker]:self-auto',
         )}

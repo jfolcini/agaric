@@ -71,7 +71,7 @@ export const templates: Record<string, string> = {
   // Translators: Templates view: toasts after removing a page's template status (the page stays, it
   // is no longer a template). {{name}} = the page title.
   'templates.removeTemplateFailed': 'Failed to remove template status',
-  'templates.templateRemoved': 'Removed template status from {{name}}',
+  'templates.templateRemoved': '{{name}} is no longer a template',
 
   // Translators: Templates view: explanation behind the ⓘ beside the "Journal template" badge.
   'templates.journalTooltip':

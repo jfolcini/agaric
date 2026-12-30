@@ -42,7 +42,7 @@ export const templates: Record<string, string> = {
   'templates.variablesMore': '+{{n}} más',
 
   'templates.removeTemplateFailed': 'No se ha podido quitar el estado de plantilla',
-  'templates.templateRemoved': 'Se ha quitado el estado de plantilla de {{name}}',
+  'templates.templateRemoved': '{{name}} ya no es una plantilla',
   'templates.journalTooltip':
     'Esta plantilla se aplica automáticamente al crear nuevas entradas del diario',
   'templates.removeConfirmTitle': '¿Dejar de usar «{{name}}» como plantilla?',

@@ -231,7 +231,7 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await openPage(page, 'Quick Notes')
     await openPageInNewTab(page, 'Getting Started')
     await page.getByRole('button', { name: 'Page actions' }).click()
-    await page.getByRole('menuitem', { name: 'Delete page' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
     const question = activeAlertDialog(page)
     await expect(question).toContainText('Getting Started')
     await page.keyboard.press('Control+Tab')

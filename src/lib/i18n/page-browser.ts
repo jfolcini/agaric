@@ -22,7 +22,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.loadMore': 'Load more',
 
   // Translators: Pages view: toast after deleting a page from the list.
-  'pageBrowser.deleteSuccess': 'Page deleted',
+  'pageBrowser.deleteSuccess': 'Moved to Trash',
 
   // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
   // the create errors and "Loading spaces…" appear in the New page dialog. {{error}} = a raw
@@ -232,8 +232,8 @@ export const pageBrowser: Record<string, string> = {
   // Translators: Pages view row: screen-reader text for the icons after a page title. inbound =
   // links from other pages; children = blocks on the page; {{relative}} = a short time like "3 days
   // ago", "now" or the word "never" (lowercase, shown when there is no date).
-  'pageBrowser.metadata.inbound_one': '{{count}} inbound link',
-  'pageBrowser.metadata.inbound_other': '{{count}} inbound links',
+  'pageBrowser.metadata.inbound_one': '{{count}} incoming link',
+  'pageBrowser.metadata.inbound_other': '{{count}} incoming links',
   'pageBrowser.metadata.children_one': '{{count}} child block',
   'pageBrowser.metadata.children_other': '{{count}} child blocks',
   'pageBrowser.metadata.lastModified': 'Last modified {{relative}}',
@@ -257,7 +257,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.facetPriority': 'Priority',
   'pageBrowser.filter.facetOrphan': 'No links in or out',
   'pageBrowser.filter.facetStub': 'Empty page',
-  'pageBrowser.filter.facetHasNoInboundLinks': 'No inbound links',
+  'pageBrowser.filter.facetHasNoInboundLinks': 'No incoming links',
   'pageBrowser.filter.facetExcludeJournalPages': 'Exclude journal pages',
 
   // Translators: Add filter popover, "Last edited": choices for how recently a page was
@@ -347,7 +347,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.invalidFilter': 'That filter is invalid and was not applied.',
 
   // Translators: the explanation behind the ⓘ of three filter chips: "No links in or out", "Empty
-  // page" and "No inbound links", where the page may still link out itself.
+  // page" and "No incoming links", where the page may still link out itself.
   'pageBrowser.filter.facetOrphanDesc': 'Nothing links to this page, and it links to nothing.',
   'pageBrowser.filter.facetStubDesc': 'A titled page with no content blocks.',
   'pageBrowser.filter.facetHasNoInboundLinksDesc':
@@ -372,7 +372,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.facetLinksTo': 'Links to',
   'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outbound link to a page.',
   'pageBrowser.filter.facetLinkedFrom': 'Linked from',
-  'pageBrowser.filter.facetLinkedFromDesc': 'Blocks with an inbound link from a page.',
+  'pageBrowser.filter.facetLinkedFromDesc': 'Blocks with an incoming link from a page.',
   'pageBrowser.filter.facetOnPage': 'On a page that…',
   'pageBrowser.filter.facetOnPageDesc':
     'Blocks on a page that passes a filter: every task on pages tagged client.',

@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * Spaces happy paths: the "Open on launch" setting, per-space tabs /
+ * Spaces happy paths: the "Start in space" setting, per-space tabs /
  * recents / journal date restored on a switch, the journal adding a block to
  * the new space's day, and the collapsed sidebar's accent badge cycling the
  * active space. Each is frontend state over the mock's `list_spaces`, so the
@@ -62,11 +62,11 @@ async function closePalette(page: Page): Promise<void> {
   await expect(page.getByTestId('command-palette-input')).toBeHidden()
 }
 
-test('Open on launch keeps the chosen space, and falls back to Last used once a peer deletes it @spaces @sync', async ({
+test('Start in space keeps the chosen space, and falls back to Last used once a peer deletes it @spaces @sync', async ({
   page,
 }) => {
   await openSettings(page, 'General')
-  const openOnLaunch = page.getByRole('combobox', { name: 'Open on launch', exact: true })
+  const openOnLaunch = page.getByRole('combobox', { name: 'Start in space', exact: true })
   await openOnLaunch.click()
   await page.getByRole('option', { name: 'Work', exact: true }).click()
   await expect(openOnLaunch).toHaveText('Work')

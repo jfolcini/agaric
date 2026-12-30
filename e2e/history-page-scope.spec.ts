@@ -61,7 +61,7 @@ test.describe('History scoped to one page (#6535) @pages', () => {
 
     await rows.filter({ hasText: 'Alpha first' }).locator('.restore-to-here-btn').click()
     await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
-    const message = page.locator('[data-sonner-toast]').filter({ hasText: '1 operation reverted' })
+    const message = page.locator('[data-sonner-toast]').filter({ hasText: '1 change undone' })
     // Its Undo brings Alpha's second edit back; the restore is then made again.
     await message.getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByText('Restore undone')).toBeVisible()

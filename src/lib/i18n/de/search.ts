@@ -88,8 +88,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Geplantes Datum',
   'search.filterCategory.lastEdited': 'Zuletzt bearbeitet',
   'search.filterCategory.prop': 'Eigenschaft',
-  'search.filterCategoryTip':
-    'Tippe `tag:` oder `path:` direkt ein, um dieses Menü zu überspringen',
+  'search.filterCategoryTip': 'Tippe tag: oder path: direkt ein, um dieses Menü zu überspringen',
   'search.removeFilter': 'Filter {{token}} entfernen',
   'search.autocompleteListLabel': 'Filtervorschläge',
   'search.invalidGlob': '{{message}}',

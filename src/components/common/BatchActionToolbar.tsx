@@ -93,7 +93,7 @@ export function BatchActionToolbar({
       {!suppressRangeSelectHint && (
         <span
           id="batch-range-select-hint"
-          className="ml-auto hidden text-xs text-muted-foreground sm:inline"
+          className="ml-auto hidden text-xs text-muted-foreground sm:not-coarse:inline"
           data-testid="batch-range-select-hint"
         >
           {t('list.rangeSelectHint')}

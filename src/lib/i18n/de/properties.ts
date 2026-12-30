@@ -178,7 +178,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.typeLabel': 'Abfragetyp',
   'queryBuilder.type.tag': 'Tags',
   'queryBuilder.type.property': 'Eigenschaft',
-  'queryBuilder.type.backlinks': 'Backlinks',
+  'queryBuilder.type.backlinks': 'Eingehende Links',
   'queryBuilder.propertyKey': 'Eigenschaftsschlüssel',
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Wert',

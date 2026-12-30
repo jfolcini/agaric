@@ -229,7 +229,7 @@ describe('leaving Settings › Data while an import runs', () => {
     act(() => release())
     await waitFor(() =>
       expect(notified.success).toHaveBeenCalledExactlyOnceWith(
-        t('data.importedMessage', { totalBlocks: 1, count: 1 }),
+        t('data.importedMessage', { blocks: t('data.importedBlocks', { count: 1 }), count: 1 }),
         expect.anything(),
       ),
     )
@@ -454,7 +454,7 @@ describe('leaving Settings › Data while a folder opens', () => {
     const confirm = await screen.findByTestId('mirror-adopt-confirm')
     expect(screen.getAllByTestId('mirror-adopt-dialog')).toHaveLength(1)
     expect(notified.success).toHaveBeenCalledExactlyOnceWith(
-      t('data.importedMessage', { totalBlocks: 3, count: 3 }),
+      t('data.importedMessage', { blocks: t('data.importedBlocks', { count: 3 }), count: 3 }),
       expect.anything(),
     )
     const mirror = render(<MirrorSection />)

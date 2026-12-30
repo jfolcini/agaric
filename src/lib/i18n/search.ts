@@ -172,7 +172,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Scheduled date',
   'search.filterCategory.lastEdited': 'Last edited',
   'search.filterCategory.prop': 'Property',
-  'search.filterCategoryTip': 'Type `tag:` or `path:` directly to skip this menu',
+  'search.filterCategoryTip': 'Type tag: or path: directly to skip this menu',
 
   // Translators: Search view: aria-label of a filter chip's remove button; {{token}} = the chip
   // text, e.g. "tag:#work".

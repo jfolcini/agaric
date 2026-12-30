@@ -227,7 +227,6 @@ test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces @edit
     const dialog = activeDialog(page)
     await dialog.getByLabel('New tag name').fill('renamedtag')
     await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByText('Tag renamed successfully.')).toBeVisible()
 
     await expectListedCount(page, 'renamedtag', '1')
     await expect(page.getByTestId('tag-item-usagetag')).toHaveCount(0)

@@ -277,7 +277,7 @@ Each filter stands as a chip above the table, where its × takes it away, and a 
 The sort and the filters are saved in the block, as its columns are.
 An older text query that compares a priority or a state with anything but `=` has headings that do not sort or filter.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Incoming links** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
 A filter the search syntax cannot express (a value that holds a `"`, or two *State* conditions under *All*) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 

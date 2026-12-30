@@ -148,16 +148,16 @@ test.describe('Graph view happy paths @graph', () => {
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
   })
 
-  test('the Has backlinks filter narrows the graph to the linked pages', async ({ page }) => {
+  test('the Has incoming links filter narrows the graph to the linked pages', async ({ page }) => {
     await waitForBoot(page)
     await openGraph(page)
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
 
     // The seed links Getting Started <-> Quick Notes and nothing else.
-    await addFilter(page, 'Has backlinks', { value: 'Yes' })
+    await addFilter(page, 'Has incoming links', { value: 'Yes' })
 
     await expect.poll(() => nodeLabels(page)).toEqual(['Getting Started', 'Quick Notes'])
-    await page.getByRole('button', { name: 'Remove Has backlinks: Yes filter' }).click()
+    await page.getByRole('button', { name: 'Remove Has incoming links: Yes filter' }).click()
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
   })
 
@@ -291,7 +291,7 @@ test.describe('Graph view happy paths @graph', () => {
     await page.getByRole('button', { name: 'Focus on this page' }).click()
     await expect.poll(() => nodeLabels(page)).toEqual(['Getting Started', 'Quick Notes'])
 
-    await addFilter(page, 'Has backlinks', { value: 'No' })
+    await addFilter(page, 'Has incoming links', { value: 'No' })
 
     await expect(page.getByTestId('graph-no-matches')).toHaveText(
       '"Getting Started" is hidden by the active filters',

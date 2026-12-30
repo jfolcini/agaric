@@ -80,7 +80,7 @@ export const sync: Record<string, string> = {
   'pairing.pairingCodeCopyFailed': 'Der Kopplungscode konnte nicht kopiert werden',
   'pairing.pasteCodeHint':
     'Keine Kamera? Füge den Kopplungscode des anderen Geräts in das erste Feld ein.',
-  'device.localDeviceIdLabel': 'Lokale Geräte-ID',
+  'device.localDeviceIdLabel': 'ID dieses Geräts',
   'device.localAddressLabel': 'Adresse dieses Geräts',
   'device.localAddressDescription':
     'Gib sie auf dem anderen Gerät als manuelle Adresse ein, wenn sich die beiden nicht finden.',
@@ -213,8 +213,8 @@ export const sync: Record<string, string> = {
   'sync.quarantineRetryFailed': 'Die Synchronisierungsänderung konnte nicht erneut versucht werden',
   'device.deviceNameLabel': 'Gerätename',
   'pairing.inProgress': 'Kopplung läuft...',
-  'device.editAddressTitle': 'Adresse der Gegenstelle',
-  'device.editAddressPopoverLabel': 'Adresse der Gegenstelle bearbeiten',
+  'device.editAddressTitle': 'Adresse des Geräts',
+  'device.editAddressPopoverLabel': 'Adresse des Geräts bearbeiten',
   'device.addressInputLabel': 'Adresse (IP:port)',
   'device.addressHint': 'Format: IP:port (z. B. 192.168.1.100:5000)',
   'device.addressFormatInvalid': 'Das Format muss IP:port sein (z. B. 192.168.1.100:5000)',

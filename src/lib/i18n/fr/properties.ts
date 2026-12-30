@@ -182,7 +182,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.typeLabel': 'Type de requête',
   'queryBuilder.type.tag': 'Étiquette',
   'queryBuilder.type.property': 'Propriété',
-  'queryBuilder.type.backlinks': 'Rétroliens',
+  'queryBuilder.type.backlinks': 'Liens entrants',
   'queryBuilder.propertyKey': 'Clé de propriété',
   'queryBuilder.propertyOperator': 'Opérateur',
   'queryBuilder.propertyValue': 'Valeur',

@@ -90,7 +90,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Fecha programada',
   'search.filterCategory.lastEdited': 'Última edición',
   'search.filterCategory.prop': 'Propiedad',
-  'search.filterCategoryTip': 'Escribe `tag:` o `path:` directamente para saltarte este menú',
+  'search.filterCategoryTip': 'Escribe tag: o path: directamente para saltarte este menú',
   'search.removeFilter': 'Quitar el filtro {{token}}',
   'search.autocompleteListLabel': 'Sugerencias de filtros',
   'search.invalidGlob': '{{message}}',

@@ -138,7 +138,7 @@ function countChip(page: Page): Locator {
 /** Add a filter whose row applies at once. */
 async function addBooleanFacet(
   page: Page,
-  label: 'No links in or out' | 'Empty page' | 'No inbound links',
+  label: 'No links in or out' | 'Empty page' | 'No incoming links',
 ) {
   await pickFilterRow(page, label)
 }
@@ -255,7 +255,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     page,
   }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'No inbound links')
+    await addBooleanFacet(page, 'No incoming links')
     // Same four for this seed (no page has inbound-only without also being a
     // full orphan), but the chip is the looser inbound-only sibling.
     await expect(grid(page).getByText('Getting Started', { exact: true })).toHaveCount(0)
@@ -946,7 +946,7 @@ test.describe('chip-row + page rows @pages', () => {
 test.describe('metadata badges @pages', () => {
   test('inbound / children / last-modified render on page rows', async ({ page }) => {
     await bootPages(page)
-    // Getting Started: 1 inbound link, 5 child blocks, a relative-time stamp.
+    // Getting Started: 1 incoming link, 5 child blocks, a relative-time stamp.
     const row = grid(page).locator('[data-page-item]:has-text("Getting Started")')
     await expect(row.locator('[data-metadata-inbound]')).toBeVisible()
     await expect(row.locator('[data-metadata-inbound] > [aria-hidden="true"]')).toHaveText('1')
@@ -986,14 +986,14 @@ test.describe('metadata badges @pages', () => {
 
   test('zero-inbound pages suppress the inbound badge', async ({ page }) => {
     await bootPages(page)
-    // Projects has no inbound links → the inbound badge is omitted, but it
+    // Projects has no incoming links → the inbound badge is omitted, but it
     // has children so the children badge stays.
     const row = grid(page).locator('[data-page-item]:has-text("Projects")')
     await expect(row.locator('[data-metadata-inbound]')).toHaveCount(0)
     await expect(row.locator('[data-metadata-children]')).toBeVisible()
   })
 
-  test('cross-page inbound links render the inbound badge', async ({ page }) => {
+  test('cross-page incoming links render the inbound badge', async ({ page }) => {
     await bootPages(page)
     // Quick Notes has exactly one cross-page inbound edge (from BLOCK_GS_2 on
     // Getting Started), so its inbound badge reads 1. (The same-page

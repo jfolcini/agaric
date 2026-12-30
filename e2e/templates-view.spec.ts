@@ -44,7 +44,7 @@ test('lists a journal template with its first block and the journal badge @edito
   await waitForBoot(page)
   await openPage(page, 'Getting Started')
   await pickPageAction(page, 'Use as template')
-  await expect(page.getByText('Saved as template')).toBeVisible()
+  await expect(page.getByText('Now a template')).toBeVisible()
   await pickPageAction(page, 'Set as journal template')
 
   await navigateToView(page, 'Templates')
@@ -142,7 +142,7 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
   const dialog = activeAlertDialog(page)
   await expect(dialog).toContainText(`Stop using “${name}” as a template?`)
   await dialog.getByRole('button', { name: 'Stop using', exact: true }).click()
-  await expect(page.getByText(`Removed template status from ${name}`)).toBeVisible()
+  await expect(page.getByText(`${name} is no longer a template`)).toBeVisible()
   await expect(templateRow(page, name)).toHaveCount(0)
 
   await reopenTemplates(page)

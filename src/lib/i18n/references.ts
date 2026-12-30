@@ -218,7 +218,7 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: line under the filter bar while filters are active; {{filtered}}
   // = blocks shown, {{total}} = all linking blocks.
-  'backlink.showingCount': 'Showing {{filtered}} of {{total}} backlinks',
+  'backlink.showingCount': 'Showing {{filtered}} of {{total}} incoming links',
 
   // Translators: aria-label of the "Link it" button on an Incoming mentions row; {{text}} = the
   // start of the block's text.
@@ -234,12 +234,12 @@ export const references: Record<string, string> = {
 
   // Translators: References panel: screen-reader names of the filter area and of the list of active
   // filter chips.
-  'backlink.filtersLabel': 'Backlink filters',
+  'backlink.filtersLabel': 'Incoming link filters',
   'backlink.appliedFiltersLabel': 'Applied filters',
 
   // Translators: References panel filters: screen-reader legend, and a live announcement of the
   // number of filters ({{count}}).
-  'backlink.filtersLegend': 'Backlink filters',
+  'backlink.filtersLegend': 'Incoming link filters',
   'backlink.filtersApplied_one': '{{count}} filter applied',
   'backlink.filtersApplied_other': '{{count}} filters applied',
 

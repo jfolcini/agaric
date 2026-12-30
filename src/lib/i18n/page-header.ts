@@ -138,16 +138,17 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.exportBack': 'Back',
 
   // Translators: PageHeader kebab menu: "Copy as Markdown" copies the page as Markdown text to
-  // the clipboard; "Delete page" is a menu item and the tooltip of the trash button next to the page
+  // the clipboard; "Move to Trash" is a menu item and the tooltip of the trash button next to the page
   // title or on a journal day; the title is its confirmation's, {{name}} = the page title.
   'pageHeader.exportMarkdown': 'Copy as Markdown',
-  'pageHeader.deletePage': 'Delete page',
+  'pageHeader.deletePage': 'Move to Trash',
   'pageHeader.deletePageTitle': 'Move “{{name}}” to the Trash?',
 
   // Translators: Toasts after the template menu items of the PageHeader kebab menu, and after
-  // "Copy as Markdown". "template status" = being marked as a template.
-  'pageHeader.templateSaved': 'Saved as template',
-  'pageHeader.templateRemoved': 'Template status removed',
+  // "Copy as Markdown". The first two are about the page: it is a template now, or is none any more.
+  // "template status" = being marked as a template.
+  'pageHeader.templateSaved': 'Now a template',
+  'pageHeader.templateRemoved': 'No longer a template',
   'pageHeader.templateFailed': 'Failed to update template status',
   'pageHeader.journalTemplateSaved': 'Set as journal template',
   'pageHeader.journalTemplateRemoved': 'Journal template removed',
@@ -172,7 +173,7 @@ export const pageHeader: Record<string, string> = {
   // Translators: Page deletion: two toasts, the body of the delete confirmation dialog (PageHeader
   // and Pages view), and the tooltip and aria-label of the bookmark button next to the page title
   // or on a journal day. "trash" = the Trash view.
-  'pageHeader.pageDeleted': 'Page deleted',
+  'pageHeader.pageDeleted': 'Moved to Trash',
   'pageHeader.deleteFailed': 'Failed to delete page',
   'pageHeader.addBookmark': 'Bookmark this page',
   'pageHeader.removeBookmark': 'Remove this page from bookmarks',

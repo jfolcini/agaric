@@ -10,7 +10,6 @@ export const tags: Record<string, string> = {
   'tags.duplicateName': 'Ya existe una etiqueta con ese nombre.',
   'tags.nameHasWhitespace':
     'El nombre de una etiqueta no puede contener espacios. Usa - en su lugar, como en trabajo-profundo.',
-  'tags.renameSuccess': 'Se ha cambiado el nombre de la etiqueta.',
   'tags.renameFailed': 'No se ha podido cambiar el nombre de la etiqueta',
   'tags.renameTitle': 'Cambiar el nombre de la etiqueta',
   'tags.renameDescription': 'Escribe un nombre nuevo para esta etiqueta.',

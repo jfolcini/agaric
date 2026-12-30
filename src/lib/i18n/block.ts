@@ -332,7 +332,7 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.
-  // "Peer(s)" = your other paired devices.
+  // "Device(s)" = your other paired devices.
   'status.syncStatusTitle': 'Sync status',
   'status.syncIdle': 'Idle',
   'status.syncSyncing': 'Syncing...',
@@ -340,8 +340,8 @@ export const block: Record<string, string> = {
   'status.syncError': 'Error',
   'status.syncOffline': 'Offline',
   'status.syncStateLabel': 'Sync state: {{state}}',
-  'status.peerLabel_one': 'Peer',
-  'status.peerLabel_other': 'Peers',
+  'status.peerLabel_one': 'Device',
+  'status.peerLabel_other': 'Devices',
   'status.lastSyncedLabel': 'Last synced',
 
   // Translators: Progress message while files are being imported.

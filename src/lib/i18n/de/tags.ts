@@ -10,7 +10,6 @@ export const tags: Record<string, string> = {
   'tags.duplicateName': 'Ein Tag mit diesem Namen existiert bereits.',
   'tags.nameHasWhitespace':
     'Ein Tag-Name darf keine Leerzeichen enthalten. Verwende stattdessen -, wie in deep-work.',
-  'tags.renameSuccess': 'Tag erfolgreich umbenannt.',
   'tags.renameFailed': 'Tag konnte nicht umbenannt werden',
   'tags.renameTitle': 'Tag umbenennen',
   'tags.renameDescription': 'Gib einen neuen Namen für diesen Tag ein.',

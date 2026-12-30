@@ -307,14 +307,14 @@ export const properties: Record<string, string> = {
   'query.operator.gteDesc': 'greater than or equal',
 
   // Translators: Build Query dialog (creates or edits a query block in a page): title, subtitle,
-  // and the query-type toggle (typeLabel = its screen-reader name). "Backlinks" = blocks that
-  // link to a given page.
+  // and the query-type toggle (typeLabel = its screen-reader name). "Incoming links" = blocks
+  // that link to a given page.
   'queryBuilder.title': 'Build query',
   'queryBuilder.description': 'Create an inline query to embed in your page.',
   'queryBuilder.typeLabel': 'Query type',
   'queryBuilder.type.tag': 'Tag',
   'queryBuilder.type.property': 'Property',
-  'queryBuilder.type.backlinks': 'Backlinks',
+  'queryBuilder.type.backlinks': 'Incoming links',
 
   // Translators: Build Query dialog form fields (label, placeholder) for each query type.
   'queryBuilder.propertyKey': 'Property key',
