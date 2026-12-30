@@ -26,7 +26,11 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => ({
     mounted.forEach((store, i) => fn(`DAY_${i}`, store)),
 }))
 const writeCopy = vi.hoisted(() => vi.fn((_copy: { documentText: string }) => Promise.resolve()))
-vi.mock('@/lib/clipboard', () => ({ writeCopy, writeText: vi.fn() }))
+vi.mock('@/lib/clipboard', () => ({
+  writeCopy,
+  writeText: vi.fn(),
+  lastCopied: () => null,
+}))
 
 vi.mock('@/components/block-tree/highlight-copy', () => ({
   copyHighlight: vi.fn(() => Promise.resolve()),
