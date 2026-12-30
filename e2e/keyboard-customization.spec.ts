@@ -14,10 +14,9 @@ import { activeAlertDialog, expect, test, waitForBoot } from './helpers'
  * `agaric-keyboard-shortcuts`) + real DOM keydown events — no Tauri IPC is
  * involved, so every flow the docs promise is drivable end-to-end.
  *
- * The Settings → Keyboard editor is a typed `<Input>` behind a Pencil
- * button (`aria-label="Edit shortcut for {action}"`), NOT a keystroke-
- * capture control — `src/components/settings/KeyboardTab.tsx` confirms `onChange` on a
- * plain text field, saved via Enter or the Save button.
+ * The Settings → Keyboard editor is an `<Input>` behind a Pencil button
+ * (`aria-label="Edit shortcut for {action}"`) that takes a chord pressed or
+ * typed, saved via Enter or the Save button.
  */
 
 async function openKeyboardSettings(page: import('@playwright/test').Page) {
@@ -50,9 +49,14 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     const row = shortcutRow(page, 'Toggle sidebar')
 
     await row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar' }).click()
-    const input = row.getByPlaceholder('Type new key binding...')
+    const input = row.getByPlaceholder('Press the new keys')
     await expect(input).toBeVisible()
-    await input.fill('Ctrl + Alt + B')
+    // Pressed, not typed, and a chord the app acts on meanwhile does nothing.
+    await expect(input).toBeFocused()
+    await page.keyboard.press('Control+,')
+    await expect(input).toHaveValue('Ctrl + ,')
+    await page.keyboard.press('Control+Alt+b')
+    await expect(input).toHaveValue('Ctrl + Alt + B')
     await row.getByRole('button', { name: 'Save', exact: true }).click()
 
     // Display updated: the new modifier shows, and the "Customized" badge
@@ -78,6 +82,34 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await expect(sidebar).not.toHaveAttribute('data-state', initialState ?? '')
   })
 
+  test('a shortcut emptied has no key, until it is reset; Ctrl+, opens Settings', async ({
+    page,
+  }) => {
+    await openKeyboardSettings(page)
+    const row = shortcutRow(page, 'Open Settings')
+    await row.getByRole('button', { name: 'Edit shortcut for Open Settings' }).click()
+    await row.getByPlaceholder('Press the new keys').fill('')
+    await page.keyboard.press('Enter')
+    await expect(row.getByTestId('kbd-keys-column')).toContainText('No key')
+
+    await page.getByRole('button', { name: 'Journal', exact: true }).click()
+    await expect(page.getByTestId('settings-rail')).toHaveCount(0)
+    await page.keyboard.press('Control+,')
+    // A key that does open something comes after it, so nothing is still on its way.
+    await page.keyboard.press('?')
+    await expect(page.getByRole('dialog')).toContainText('No key')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('settings-rail')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await row.getByRole('button', { name: 'Reset Open Settings to default' }).click()
+    await page.getByRole('button', { name: 'Journal', exact: true }).click()
+    await expect(page.getByTestId('settings-rail')).toHaveCount(0)
+    await page.keyboard.press('Control+,')
+    await expect(page.getByTestId('settings-panel-keyboard')).toBeVisible()
+  })
+
   test('a binding already in use says so before it is saved, and after', async ({ page }) => {
     await openKeyboardSettings(page)
     // "Create new page" (default Ctrl+N) and "Find in current page" (Ctrl+F)
@@ -87,7 +119,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     const createRow = shortcutRow(page, 'Create new page')
 
     await createRow.getByRole('button', { name: 'Edit shortcut for Create new page' }).click()
-    await createRow.getByPlaceholder('Type new key binding...').fill('Ctrl + F')
+    await createRow.getByPlaceholder('Press the new keys').fill('Ctrl + F')
     await expect(createRow.getByText('Conflicts with: Find in current page')).toBeVisible()
     await createRow.getByRole('button', { name: 'Save', exact: true }).click()
 
@@ -124,7 +156,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     const row = shortcutRow(page, 'Toggle sidebar')
 
     await row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar' }).click()
-    await row.getByPlaceholder('Type new key binding...').fill('Ctrl + Alt + B')
+    await row.getByPlaceholder('Press the new keys').fill('Ctrl + Alt + B')
     await row.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(row.getByText('Customized')).toBeVisible()
 
@@ -147,7 +179,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     const row = shortcutRow(page, 'Toggle sidebar')
 
     await row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar' }).click()
-    await row.getByPlaceholder('Type new key binding...').fill('Ctrl + Alt + B')
+    await row.getByPlaceholder('Press the new keys').fill('Ctrl + Alt + B')
     await row.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(row.getByTestId('kbd-keys-column')).toContainText('Alt')
 
@@ -183,7 +215,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await openKeyboardSettings(page)
     const row = shortcutRow(page, 'Toggle sidebar')
     const edit = row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar' })
-    const input = row.getByPlaceholder('Type new key binding...')
+    const input = row.getByPlaceholder('Press the new keys')
     const keys = row.getByTestId('kbd-keys-column')
 
     await edit.click()
@@ -214,7 +246,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     const rebind = async (description: string, keys: string) => {
       const row = shortcutRow(page, description)
       await row.getByRole('button', { name: `Edit shortcut for ${description}` }).click()
-      await row.getByPlaceholder('Type new key binding...').fill(keys)
+      await row.getByPlaceholder('Press the new keys').fill(keys)
       await row.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(row.getByText('Customized')).toBeVisible()
     }

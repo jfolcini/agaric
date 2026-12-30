@@ -19,7 +19,7 @@
  *  - `axe(container)` a11y audit returns zero violations.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -170,11 +170,12 @@ describe('NotificationsTab', () => {
     },
   )
 
-  it('titles the permission section with an h2, since its label controls nothing', async () => {
+  it('checks notifications from a row like the others', async () => {
     await renderLoaded()
-    expect(
-      screen.getByRole('heading', { level: 2, name: t('notifications.permissionLabel') }),
-    ).toBeInTheDocument()
+    const row = screen
+      .getByText(t('notifications.permissionLabel'))
+      .closest<HTMLElement>('[data-slot="setting-row"]') as HTMLElement
+    expect(within(row).getByTestId('notifications-send-test-button')).toBeInTheDocument()
   })
 
   it('toggling persists the switch and enables the time input', async () => {
@@ -250,17 +251,24 @@ describe('NotificationsTab', () => {
     )
   })
 
-  it('a rejected load toasts and keeps the defaults', async () => {
-    mockGetSettings.mockRejectedValue(new Error('ipc failed'))
+  it('a failed load says so with Retry, and saves no guess over what is stored', async () => {
+    stored = { enabled: true, time: '18:30' }
+    mockGetSettings.mockRejectedValueOnce(new Error('ipc failed'))
+    const user = userEvent.setup()
     render(<NotificationsTab />)
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled()
-    })
-    expect(screen.getByTestId('notifications-enabled-switch')).toHaveAttribute(
-      'aria-checked',
-      'false',
+
+    expect(await screen.findByText(t('notifications.settingsLoadFailed'))).toBeInTheDocument()
+    expect(screen.getByTestId('notifications-enabled-switch')).toBeDisabled()
+    expect(screen.getByTestId('notifications-reminder-time')).toBeDisabled()
+    expect(toast.error).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: t('action.retry') }))
+    await waitFor(() =>
+      expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('18:30'),
     )
-    expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('09:00')
+    expect(screen.getByTestId('notifications-enabled-switch')).toBeEnabled()
+    expect(screen.queryByText(t('notifications.settingsLoadFailed'))).toBeNull()
+    expect(stored).toEqual({ enabled: true, time: '18:30' })
   })
 
   it.each([

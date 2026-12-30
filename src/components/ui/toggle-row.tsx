@@ -9,6 +9,7 @@ import type React from 'react'
 
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { Switch } from '@/components/ui/switch'
+import { useIsTouch } from '@/hooks/useIsTouch'
 
 export interface ToggleRowProps {
   /** Stable id linking the Label (`htmlFor`) to the Switch (`id`). */
@@ -41,11 +42,21 @@ export function ToggleRow({
   disabled,
   'data-testid': dataTestid,
 }: ToggleRowProps): React.ReactElement {
+  const isTouch = useIsTouch()
   return (
     // A switch is small enough to stay beside its label at any width.
     <SettingRow
       label={label}
-      description={description}
+      // A finger flips the switch from anywhere on the row's text; a mouse can select it.
+      description={
+        isTouch && description ? (
+          <label htmlFor={id} className="block">
+            {description}
+          </label>
+        ) : (
+          description
+        )
+      }
       info={info}
       controlId={id}
       className="flex-row items-center gap-4 sm:flex-nowrap"

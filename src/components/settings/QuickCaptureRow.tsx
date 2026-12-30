@@ -3,7 +3,7 @@
  *
  * Surfaces the user-configured global hotkey and an `t('settings.quickCapture.editButton')` button.
  * Clicking edit opens an inline editor (Input + Save / Cancel) where
- * the user types the new chord. Save flow:
+ * the user presses or types the new chord, or empties it for none. Save flow:
  *
  *   1. `unregisterGlobalShortcut(previous)` — release the OS binding
  *      so it doesn't double-fire while the new chord installs.
@@ -38,9 +38,10 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ShortcutKeys } from '@/components/common/ShortcutKeys'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
-import { Kbd } from '@/components/ui/kbd'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -54,6 +55,7 @@ import {
   acceleratorToKeys,
   defaultQuickCaptureShortcut,
   loadQuickCaptureShortcut,
+  pressedAccelerator,
   QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
   saveQuickCaptureShortcut,
 } from '@/lib/quick-capture-shortcut'
@@ -63,6 +65,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
   const [shortcut, setShortcut] = useState<string>(() => loadQuickCaptureShortcut())
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [refused, setRefused] = useState(false)
   const [pending, setPending] = useState(false)
   const { data: onWayland } = useQuery(
     {
@@ -75,6 +78,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
 
   const handleEdit = useCallback(() => {
     setDraft(localKeys(shortcut, t))
+    setRefused(false)
     setEditing(true)
   }, [shortcut, t])
 
@@ -83,10 +87,8 @@ export function QuickCaptureRow(): React.ReactElement | null {
     setEditing(false)
   }, [])
 
-  const handleSave = useCallback(async () => {
-    // An accelerator has no spaces: `Ctrl+PageUp`.
-    const next = storedKeys(draft, t).replaceAll(' ', '')
-    if (next.length === 0 || next === shortcut) {
+  const save = async (next: string) => {
+    if (next === shortcut) {
       setEditing(false)
       return
     }
@@ -99,10 +101,17 @@ export function QuickCaptureRow(): React.ReactElement | null {
       // App.tsx and re-applied via the `storage` event below; the
       // probe must NOT leak across the boundary, so we always
       // unregister it before saving.
-      await registerGlobalShortcut(next, () => {})
-      await unregisterGlobalShortcut(next).catch((err: unknown) => {
-        logger.warn('SettingsView', 'failed to release probe quick-capture shortcut', { next }, err)
-      })
+      if (next !== '') {
+        await registerGlobalShortcut(next, () => {})
+        await unregisterGlobalShortcut(next).catch((err: unknown) => {
+          logger.warn(
+            'SettingsView',
+            'failed to release probe quick-capture shortcut',
+            { next },
+            err,
+          )
+        })
+      }
       saveQuickCaptureShortcut(next)
       // Synthesize a `storage` event so App.tsx's chord-state listener
       // re-reads localStorage and the registration effect re-runs with
@@ -138,7 +147,9 @@ export function QuickCaptureRow(): React.ReactElement | null {
     } finally {
       setPending(false)
     }
-  }, [draft, shortcut, t])
+  }
+  // An accelerator has no spaces: `Ctrl+PageUp`.
+  const handleSave = () => save(storedKeys(draft, t).replaceAll(' ', ''))
 
   // Capability gate, NOT a width gate: hide the row wherever the
   // global-shortcut plugin can't register the chord. `isMobilePlatform()`
@@ -158,43 +169,90 @@ export function QuickCaptureRow(): React.ReactElement | null {
         controlId="quick-capture-shortcut"
       >
         {editing ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              id="quick-capture-shortcut"
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={defaultQuickCaptureShortcut()}
-              disabled={pending}
-              className="w-40"
-              aria-describedby={settingDescriptionId('quick-capture-shortcut')}
-              data-testid="quick-capture-shortcut-input"
-            />
-            <Button
-              onClick={() => {
-                void handleSave()
-              }}
-              disabled={pending}
-              data-testid="quick-capture-shortcut-save"
-            >
-              {t('keyboard.settings.saveButton')}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleCancel}
-              disabled={pending}
-              data-testid="quick-capture-shortcut-cancel"
-            >
-              {t('keyboard.settings.cancelButton')}
-            </Button>
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="quick-capture-shortcut"
+                type="text"
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value)
+                  setRefused(false)
+                }}
+                onKeyDown={(e) => {
+                  const pressed = pressedAccelerator(e.nativeEvent)
+                  if (pressed !== null) {
+                    e.preventDefault()
+                    // Nor does the app act on what is being set.
+                    e.stopPropagation()
+                    setRefused(pressed === '')
+                    if (pressed !== '') setDraft(localKeys(pressed, t))
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSave()
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault()
+                    handleCancel()
+                  }
+                }}
+                placeholder={t('keyboard.settings.typeNewBinding')}
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field shows only once its button is pressed, as in KeyboardTab
+                autoFocus
+                disabled={pending}
+                className="w-40"
+                aria-invalid={refused || undefined}
+                aria-describedby={
+                  refused ? 'quick-capture-refused' : settingDescriptionId('quick-capture-shortcut')
+                }
+                data-testid="quick-capture-shortcut-input"
+              />
+              <Button
+                onClick={() => {
+                  void handleSave()
+                }}
+                disabled={pending}
+                data-testid="quick-capture-shortcut-save"
+              >
+                {t('keyboard.settings.saveButton')}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleCancel}
+                disabled={pending}
+                data-testid="quick-capture-shortcut-cancel"
+              >
+                {t('keyboard.settings.cancelButton')}
+              </Button>
+            </div>
+            {refused && (
+              <FieldError id="quick-capture-refused">
+                {t('settings.quickCapture.keyRefused')}
+              </FieldError>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t('keyboard.settings.formatHint', {
+                keys: localKeys(defaultQuickCaptureShortcut(), t),
+              })}
+            </p>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Kbd
-              keys={acceleratorToKeys(shortcut)}
-              size="md"
-              data-testid="quick-capture-shortcut-binding"
-            />
+            <span data-testid="quick-capture-shortcut-binding">
+              <ShortcutKeys keys={acceleratorToKeys(shortcut)} size="md" />
+            </span>
+            {shortcut !== defaultQuickCaptureShortcut() && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void save(defaultQuickCaptureShortcut())}
+                disabled={pending}
+                aria-label={t('keyboard.settings.resetShortcutFor', {
+                  action: t('quickCapture.dialogTitle'),
+                })}
+              >
+                {t('keyboard.settings.resetButton')}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
