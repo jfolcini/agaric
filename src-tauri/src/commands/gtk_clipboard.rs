@@ -170,20 +170,21 @@ mod gtk_side {
 
         #[tokio::test]
         async fn a_file_dragged_over_the_window_is_read_once_dropped() {
+            use crate::commands::gtk_clipboard::{OutsideFile, read_outside_files};
+
             let dir = tempfile::TempDir::new().unwrap();
             let path = dir.path().join("oak.txt");
             std::fs::write(&path, b"hello").unwrap();
             *lock() = vec![path];
             let app = tauri::test::mock_app();
 
-            let files =
-                crate::commands::gtk_clipboard::read_outside_files(app.handle().clone(), true)
-                    .await
-                    .unwrap();
+            let files = read_outside_files(app.handle().clone(), true)
+                .await
+                .unwrap();
 
             assert_eq!(
                 files,
-                [crate::commands::gtk_clipboard::OutsideFile {
+                [OutsideFile {
                     name: "oak.txt".into(),
                     size_bytes: 5,
                     bytes: Some("aGVsbG8=".into()),

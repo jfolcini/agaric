@@ -1668,7 +1668,6 @@ fn parse_depth_clamping_emits_warning() {
 // regression that alters them fails CI.
 // ------------------------------------------------------------------
 
-/// The SCALAR
 /// A mapping has both braces: a value with one of them is plain text.
 #[test]
 fn a_front_matter_value_with_one_brace_is_a_property() {
@@ -1688,6 +1687,7 @@ fn a_front_matter_value_with_one_brace_is_a_property() {
     assert_eq!((text, warns), (Vec::new(), Vec::new()));
 }
 
+/// The SCALAR
 /// de-dup path: a repeated plain-scalar key keeps the FIRST value and
 /// emits an "appears more than once" warning (the scalar path in `front_matter.rs`).
 #[test]
