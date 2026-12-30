@@ -7,6 +7,7 @@ set -uo pipefail
 
 R=repos/jfolcini/agaric
 declare -A seen open
+room=""
 say() {
   [ -n "${seen[$1]:-}" ] && return
   seen[$1]=1
@@ -43,7 +44,12 @@ while true; do
     unset "open[$n]"
   done
   runs=$(gh api "$R/actions/workflows/ci.yml/runs?event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null)
-  [ -n "$held" ] && [ "${runs:-9}" -lt 3 ] && say "room in CI, held as drafts:$held"
+  if [ "${runs:-9}" -ge 3 ]; then
+    room="" # so that the same drafts are named again once CI has emptied
+  elif [ -n "$held" ] && [ "$held" != "$room" ]; then
+    room=$held
+    echo "room in CI, held as drafts:$held"
+  fi
   main=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
     [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0] // empty | select(.conclusion != "success") | "\(.id) at \(.head_sha[0:7])"' 2>/dev/null)
   [ -n "$main" ] && say "main is red: run $main"
