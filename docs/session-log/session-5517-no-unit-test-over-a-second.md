@@ -1,4 +1,4 @@
-# Session 5517 — no unit test over a second, and seven more that failed by chance
+# Session 5517 — no unit test over a second, and eight more that failed by chance
 
 The second half of session 5477 (#8104) for Vitest. A slow unit test is one that takes over a second alone on a quiet machine. Each was made faster or divided; none checks less.
 
@@ -22,13 +22,16 @@ Seconds per test, before and after, from two runs of the whole suite on one quie
 
 A divided random test runs as many cases as before, over its parts. No test takes over 0.96 seconds in the whole run. Alone, where a test also loads what an earlier one would have, the slowest takes 0.92; the 223 that took over 0.3 in the whole run were each run by themselves.
 
-**Seven that failed by chance**, found by each test alone, by shuffled runs and by one fast-check seed. Three more, red in CI on other pull requests, are in session 5516. The app was not at fault:
+**Eight that failed by chance**, found by each test alone, by shuffled runs, by repeats under load and by one fast-check seed. Three more, red in CI on other pull requests, are in session 5516. The app was not at fault:
 
 - Two in `App` took a lazy chunk for loaded that an earlier test had loaded. One in `CommandPalette` relied on an earlier test for Android's one question about the speech engine.
 - `PairingDialog`, "waits for no backend event": three other tests of the file held the last `cancel_pairing` and never answered it. `pairing-mutations` gives such a call up after 15 seconds and warns, so in a slow run the warning came in this test. They now answer it. To find such a stray, shorten `PAIRING_MUTATION_TIMEOUT_MS` and log each warning with the test it comes in; a red run alone names only the victim.
 - `markdown-reveal.property` failed on `main` with seed -1054363961. The editor links an address just typed once the caret has left it, and forgets the address on a transaction that edits nothing. The property gave the plain editor a selection where the arrow had done nothing in the revealing one, and none where the arrow had left the address. Both cases stand as examples beside it. The seed session 5488 noted (2090005207) and one more from a sweep on `main` (-1071734096) are the second of them, and pass.
 - `WelcomeModal`, "stay the app's when the close leads to Settings": closing the welcome keeps what is typed for some seconds, and only the tests of that ended it. Every test of the file does now.
 - `TaskRowMarks`, "says its full date on a focus from the keyboard": a tooltip opens on a focus only after a key that moves it, and the test pressed none. It failed alone, and passed after a test that had.
+- `PageBlockMenu`, "Copy takes the block with what is under it" (1 of 1,800 under load): the menu closes when its action has ended, and the test right-clicked again before that. The first menu then stayed, with *Copy as* unfolded, and the next click folded it. The test waits for the menu to close now.
+
+**A fault of the app**, seen on the way to that one: in page mode, the late end of an action closed whichever menu was open by then. After a copy and a quick right-click on another block, the new menu went. An action closes only its own menu now.
 
 **One fault of the app**, next to that seed: a letter changed in a bare URL that touches another link, or code, took a link off once the caret left it. `linkTyped` took the whole run without spaces for the address, so it met the other link and gave up, with the edited one already off. The run now ends at its neighbours. At the end of the address, the position is that of the link after it, which lost its own link instead; the edited one is now looked for from the letter before the caret. An address that reads as before is left alone: a space after it, or the end of the link behind it, is no edit of it. The property cannot show either, as both its editors do the same; `external-link.test.ts` does. A link whose edited text is no address any more still goes, as it is meant to.
 
