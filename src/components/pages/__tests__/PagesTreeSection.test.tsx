@@ -125,7 +125,7 @@ describe('PagesTreeSection', () => {
         onNavigateToPage={vi.fn()}
       />,
     )
-    await userEvent.setup().click(await screen.findByRole('button', { name: /pages tree/i }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: /pages inside/i }))
     expect(await screen.findByText('docs')).toBeInTheDocument()
   })
 

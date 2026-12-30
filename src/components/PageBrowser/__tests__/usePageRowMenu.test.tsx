@@ -8,13 +8,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { withOps } from '@/__tests__/fixtures'
-import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
 import { type PageRowMenuPage, usePageRowMenu } from '@/components/PageBrowser/usePageRowMenu'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
-import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { blocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
@@ -300,7 +299,7 @@ describe('usePageRowMenu', () => {
     })
 
     it('takes the move back from its message, and the space offers the page again', async () => {
-      seedBlocks()
+      await answerInvokeFromMock(mockedInvoke)
       const [home, page, moved] = [
         SEED_IDS.SPACE_PERSONAL,
         SEED_IDS.PAGE_QUICK_NOTES,
@@ -313,7 +312,6 @@ describe('usePageRowMenu', () => {
           { id: SEED_IDS.SPACE_WORK, name: 'Work', accent_color: null },
         ],
       })
-      mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))
       const { set, resolveStatus } = useResolveStore.getState()
       set(page, moved, false)
       const user = userEvent.setup()
