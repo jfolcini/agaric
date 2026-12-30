@@ -185,8 +185,8 @@ export function WelcomeModal() {
     markOnboardingDone()
   }, [])
 
-  // Where the close leads to a line, what is typed from the close itself is kept for it: the
-  // line takes the caret only once the close has rendered and its editor is open.
+  // What is typed from the close itself is kept for the line that takes the caret, which it does
+  // only once its editor is open. Where no line comes, `giveCaretBack` ends the keeping.
   const typeAhead = useRef<TypeAhead | null>(null)
   const keepKeys = () => {
     if (typeAhead.current !== null) return

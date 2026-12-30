@@ -316,28 +316,48 @@ describe('WelcomeModal', () => {
   })
 
   describe('the letters typed as it closes', () => {
-    /** Whether the app keeps the letter pressed next, before the close has rendered. */
+    /** Whether the app keeps the letter pressed next. */
     const keepsLetter = () =>
       !fireEvent.keyDown(document.activeElement ?? document.body, { key: 'D' })
+
+    const pressEscape = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
 
     afterEach(() => {
       // A press of the pointer ends the keeping, which else goes on for some seconds.
       fireEvent.pointerDown(document.body)
     })
 
-    it('are kept for the line from the very next one on', () => {
+    // `fireEvent` only: `userEvent` waits for the timer that gives the caret back.
+    it.each([
+      ['Escape', pressEscape],
+      [
+        'Start writing',
+        () => fireEvent.click(screen.getByRole('button', { name: 'Start writing' })),
+      ],
+      ['the close-all key', () => fireEvent(window, new CustomEvent(CLOSE_ALL_OVERLAYS_EVENT))],
+    ])('are kept from the very next one on: %s', (_how, close) => {
       render(<WelcomeModal />)
       expect(keepsLetter()).toBe(false)
 
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      close()
 
       expect(keepsLetter()).toBe(true)
     })
 
-    it('stay the app’s when the close leads to Settings', async () => {
+    it('are kept on while the journal has yet to make its first line', async () => {
       render(<WelcomeModal />)
 
-      await userEvent.setup().click(screen.getByRole('button', { name: /^Bring in my notes/ }))
+      pressEscape()
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+      expect(keepsLetter()).toBe(true)
+    })
+
+    it('stay the app’s when the close leads to Settings', () => {
+      render(<WelcomeModal />)
+
+      fireEvent.click(screen.getByRole('button', { name: /^Bring in my notes/ }))
 
       expect(keepsLetter()).toBe(false)
     })
@@ -346,7 +366,7 @@ describe('WelcomeModal', () => {
       useNavigationStore.setState({ currentView: 'settings' })
       render(<WelcomeModal />)
 
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      pressEscape()
       expect(keepsLetter()).toBe(true)
 
       // Long before the keeping ends by itself.

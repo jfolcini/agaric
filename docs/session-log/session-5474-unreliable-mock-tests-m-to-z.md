@@ -1,10 +1,10 @@
 # Session 5474 — the unreliable tests of the mock lane, m to z
 
-Asked: every unreliable test of the mock lane whose spec begins with m to z made reliable, the app fixed where it is at fault. The share is 167 specs and 1,356 tests. The slow ones are a second PR.
+Asked: every unreliable test of the mock lane whose spec begins with m to z made reliable, the app fixed where it is at fault. The slow ones are a second PR.
 
 ## Found and fixed
 
-- **`onboarding-first-run`, *letters typed while the welcome fades away are the first of today's block*: the app was at fault.** Red 1 time in 3 with the processor busy, "ear diary" for "Dear diary". The welcome kept the letters for the line only once its close had rendered and a timer had run, so a letter pressed before that went to the closing window. With the browser slowed six times (`Emulation.setCPUThrottlingRate`) it lost one to five letters in 9 starts of 9, and none in 9 of 9 after the fix. The keeping starts in the event that closes the welcome now, and stops where the close leads to no line (Settings, the example page, a view that is not the journal). The test is unchanged: 60 of 60 with the processor busy.
+- **`onboarding-first-run`, *letters typed while the welcome fades away are the first of today's block*: the app was at fault.** Red 1 time in 3 with the processor busy, "ear diary" for "Dear diary". The welcome kept the letters for the line only once its close had rendered and a timer had run, so a letter pressed before that went to the closing window. With the browser slowed six times (`Emulation.setCPUThrottlingRate`) it lost one to five letters in 9 starts of 9, and none in 9 of 9 after the fix. The keeping starts in the event that closes the welcome now, and ends at once where no line comes: over a view that is not the journal and holds no block that had the caret. The test is unchanged: 60 of 60 with the processor busy.
 
 ## Red on GitHub this month, and why nothing here changes them
 
@@ -17,4 +17,4 @@ Asked: every unreliable test of the mock lane whose spec begins with m to z made
 
 ## Red first
 
-`just falsify src/components/pages/WelcomeModal.tsx` with `keepKeys()` taken out of the close, and with the letters never given back outside the journal: one unit test each goes red.
+`just falsify src/components/pages/WelcomeModal.tsx` with `keepKeys()` taken out of each of the three ways to close, put into the way to Settings, and with the letters given back never or always: the unit test for each goes red.
