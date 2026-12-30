@@ -1,4 +1,4 @@
-# Session 5559 — tagging, bars, menus and row heights, second half of #8054's first heading
+# Session 5575 — tagging, bars, menus and row heights, second half of #8054's first heading
 
 Asked: the small and medium entries of #8054. This is the second half of "Pages, Tags", on top of #8119: E4-20, V1-25, V8-13, N6-14, N6-13 with the small part of V1-34, W6-19, S6-18, S1-18, V1-22, S1-17, V1-32.
 
@@ -8,7 +8,7 @@ Asked: the small and medium entries of #8054. This is the second half of "Pages,
 - **Every bar ends in the same ✕**, *Clear selection*. V1-34's larger part, one row of icons on a phone, is a new layout and stays open.
 - **The number beside Trash counts rows**, by the rule the Trash lists by: a page deleted with its blocks is one.
 - **A folder's menu renames every page in it, or none.** When one new title is taken, the dialog says so and nothing changes. *Undo* takes all of them back. A folder of pages that belong to tags has no *Rename*: their names follow the tag.
-- **The name stands on top of the phone's menu** only where the row is the page, tag or folder the menu is about.
+- **The name on top of a phone's menu (S1-18) is #8131's**, which built the same thing for every row at the same time. A folder's menu takes it over.
 
 ## Left out
 
