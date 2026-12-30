@@ -341,7 +341,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A drop needs no click first: the block under the pointer shows a ring and takes the file, on its text, on a query or an embed, or on its chips and files.
-  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
+  Beside the text it goes to the nearest line, and below the last one to that line; the ring shows which.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none, nor does what is listed under the page.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.

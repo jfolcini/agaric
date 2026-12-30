@@ -47,11 +47,13 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
+| `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it; at the end of a block whose sub-items show, add the first of them (fold it, or `Shift+Tab` after, for a block at its own level) |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
-| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
+| `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position, also over a shorter line on the way. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below; so do `Ctrl+←` / `Ctrl+→` (`Option` on macOS), which move by word |
+| `Page Up` / `Page Down` | Scroll a page, the caret going along |
+| `Ctrl+Home` / `Ctrl+End` | Go to the block's start / end, and from there to the page's; in page mode, to the page's at once. On macOS `⌘↑` / `⌘↓` |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
 | `Shift+Enter` | Soft line break inside the current block |
 | `Backspace` (at block start) | Merge into the previous block; on a list block or a task, take its marker or checkbox off first |
