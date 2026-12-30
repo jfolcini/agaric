@@ -132,9 +132,12 @@ describe('the pickers', () => {
     expect(active(slashCommandPluginKey)).toBe(true)
     const { dom } = editor.view
     await vi.waitFor(() => expect(dom.getAttribute('aria-expanded')).toBe('false'))
-    // Enter closes the menu itself: a split would be a step for Ctrl+Z.
+    // Enter closes the menu itself: a new line, though taken out again, would be a step for Ctrl+Z.
+    const texts: string[] = []
+    editor.on('transaction', ({ transaction }) => texts.push(transaction.doc.textContent))
     const enter = new KeyboardEvent('keydown', { key: 'Enter' })
-    expect(editor.view.someProp('handleKeyDown', (on) => on(editor.view, enter))).toBe(true)
+    editor.view.someProp('handleKeyDown', (on) => on(editor.view, enter))
+    expect(texts.filter((text) => text.includes('\n'))).toEqual([])
     expect(active(slashCommandPluginKey)).toBe(false)
     expect(editor.state.doc.textContent).toBe('/')
     type(editor, ' /')
