@@ -943,3 +943,7 @@ mark[data-highlight-color='purple'] {
 .ProseMirror .query-hint {
   @apply text-muted-foreground/60 pointer-events-none select-none;
 }
+
+.drop-mark {
+  background: var(--ring);
+}

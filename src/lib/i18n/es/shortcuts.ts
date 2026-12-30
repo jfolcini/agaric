@@ -137,6 +137,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Abrir la paleta de comandos',
   'keyboard.navigateBack': 'Ir atrás',
   'keyboard.navigateForward': 'Ir adelante',
+  'keyboard.nextPart': 'Siguiente parte de la ventana (barra lateral, página, panel lateral)',
+  'keyboard.previousPart': 'Parte anterior de la ventana',
   'keyboard.findInPageNext': 'Siguiente coincidencia en la página',
   'keyboard.findInPagePrev': 'Coincidencia anterior en la página',
   'keyboard.condition.findInPageOpen': 'Cuando la barra de búsqueda está abierta',

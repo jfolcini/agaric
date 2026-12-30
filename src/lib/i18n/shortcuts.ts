@@ -198,6 +198,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Open the command palette',
   'keyboard.navigateBack': 'Go back',
   'keyboard.navigateForward': 'Go forward',
+  'keyboard.nextPart': 'Next part of the window (sidebar, page, side pane)',
+  'keyboard.previousPart': 'Previous part of the window',
   'keyboard.findInPageNext': 'Next match in page',
   'keyboard.findInPagePrev': 'Previous match in page',
   'keyboard.condition.findInPageOpen': 'When the find toolbar is open',

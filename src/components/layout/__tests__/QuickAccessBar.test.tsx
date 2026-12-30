@@ -496,6 +496,7 @@ describe('QuickAccessBar', () => {
         '[data-slot="scroll-area-viewport"]',
       ) as HTMLDivElement
 
+      Object.defineProperty(viewport, 'scrollWidth', { value: 900 })
       viewport.scrollLeft = 0
       const evt = new WheelEvent('wheel', {
         deltaY: 120,
