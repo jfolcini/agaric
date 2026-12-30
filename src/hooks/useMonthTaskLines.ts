@@ -26,7 +26,7 @@ export function useMonthTaskLines(
     const pane = document.querySelector<HTMLElement>('[data-slot="main-content"]')
     if (!enabled || !pane || !grid.current) return
     const { top } = grid.current.getBoundingClientRect()
-    const above = top - pane.getBoundingClientRect().top + pane.scrollTop
+    const above = top - pane.getBoundingClientRect().top
     const measure = () => {
       const week = (pane.clientHeight - above - AROUND_WEEKS) / weeks
       setLines(Math.max(MIN_LINES, Math.floor((week - AROUND_TASKS) / LINE)))

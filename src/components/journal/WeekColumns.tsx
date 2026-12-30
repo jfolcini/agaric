@@ -175,25 +175,23 @@ function DayColumn({
             {...lists}
           />
         )}
-        <div className="mt-auto space-y-2">
-          {dateStr <= today && (
-            <DayDone dateStr={dateStr} pageId={pageId} onNavigateToPage={lists.onNavigateToPage} />
-          )}
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            className="-ml-2 text-muted-foreground"
-            ariaLabel={t('agenda.day.addBlock')}
-            tooltip={t('agenda.day.addBlock')}
-            onClick={() =>
-              void typeAheadOf(() => onAddBlock(dateStr)).then((added) => {
-                if (added) openDay()
-              })
-            }
-          >
-            <Plus />
-          </IconButton>
-        </div>
+        {dateStr <= today && (
+          <DayDone dateStr={dateStr} pageId={pageId} onNavigateToPage={lists.onNavigateToPage} />
+        )}
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          className="mt-auto -ml-2 text-muted-foreground"
+          ariaLabel={t('agenda.day.addBlock')}
+          tooltip={t('agenda.day.addBlock')}
+          onClick={() =>
+            void typeAheadOf(() => onAddBlock(dateStr)).then((added) => {
+              if (added) openDay()
+            })
+          }
+        >
+          <Plus />
+        </IconButton>
       </section>
     </RescheduleDropZone>
   )

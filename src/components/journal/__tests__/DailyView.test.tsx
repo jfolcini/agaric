@@ -4,7 +4,7 @@
  * Validates:
  *  1. Renders a single DaySection with correct props
  *  2. Passes entry, onNavigateToPage, and onAddBlock through
- *  3. DaySection receives headingLevel="h2", hideHeading, mode="daily"
+ *  3. DaySection receives hideHeading, mode="daily"
  *  4. Has no a11y violations
  */
 

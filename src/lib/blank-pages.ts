@@ -9,6 +9,15 @@ const isBlank = (line: BlockRow) =>
   line.scheduled_date === null &&
   !line.content?.trim()
 
+/** Whether neither a property nor a tag is on the page itself: a mood, say, is written on its day. */
+async function isBarePage(id: string): Promise<boolean> {
+  const [properties, tags] = await Promise.all([
+    commands.getProperties(id).then(unwrap),
+    commands.listTagsForBlock(id).then(unwrap),
+  ])
+  return properties.length === 0 && tags.length === 0
+}
+
 /** Those of `pageIds` that nothing is written on: one line begun and left, say. */
 export async function blankPages(spaceId: string, pageIds: string[]): Promise<Set<string>> {
   if (pageIds.length === 0) return new Set()
@@ -16,8 +25,9 @@ export async function blankPages(spaceId: string, pageIds: string[]): Promise<Se
   const blank = await Promise.all(
     pageIds.map(async (id) => {
       const line = first[id]
+      if (line !== undefined && !isBlank(line)) return null
+      if (!(await isBarePage(id))) return null
       if (line === undefined) return id
-      if (!isBlank(line)) return null
       const { blocks } = unwrap(
         await commands.loadPageSubtree(id, { kind: 'active', space_id: spaceId }),
       )

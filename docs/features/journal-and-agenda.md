@@ -40,14 +40,14 @@ In the Week view, a day lists the open tasks from other pages that are [under th
 Its header counts the entries dated by any other date property or by a date tag (`#date/2026-06-15`), and an *N refs* badge counts the blocks that link to it; clicking one opens that day at the matching panel.
 In a wide window (about 1540 px with the sidebar open, less with it folded) the week has seven columns instead, one a day.
 A column has the first words of the day's notes and the open tasks under that day, those in its own notes too; its header or the words open the day, and its "+" opens it with a new empty block.
-At the foot of a day gone by, and of today, *Completed* counts the tasks finished on it; it opens onto the list.
+Under the tasks of a day gone by, and of today, *Completed* counts the tasks finished on it; it opens onto the list.
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
 With the keyboard, the seven headers are one stop: `←` / `→` go between them, and `↓` into the day's tasks.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
 In the Month view, each day of a wide window has its first words and open tasks. With a mouse you can tick a task there, or right-click it for the menu of a task's row.
 The arrow keys go from day to day and on into the next month, `PageUp` / `PageDown` go a month back or on, and `Home` / `End` to the ends of the week.
-On a phone a tap on a day lists its first words and its tasks under the grid, where today's are at first; a second tap, or a tap on the list's title, opens the day.
+On a phone a tap on a day lists its first words and its tasks under the grid, where at first those of the day you come from are; a second tap, or a tap on the list's title, opens the day.
 A finger that slides left or right over the grid turns the month.
 
 The list opens on today in the week that holds it, and at its top in any other week, or when the arrows go to it. Coming back to it with Back, you are where you left it.
@@ -78,7 +78,7 @@ Any other day you only look at is never saved, so it stays out of page lists, se
 | Pick a date | Calendar icon → date picker |
 | Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 
-A day whose only line is empty does not count as written on, in Month, in the date picker or for *Hide empty days*.
+A day whose only line is empty does not count as written on, unless the day itself has a property or a tag, in Month, in the date picker or for *Hide empty days*.
 
 The date picker marks days that have content with coloured dots, one per kind (page, due, scheduled, property), explained by a legend beneath it.
 Clicking a week number in the picker opens that week.

@@ -1,4 +1,4 @@
-/** What was finished on a day, folded, at the foot of its column in the week. */
+/** What was finished on a day, folded, under the open ones in its column in the week. */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DayTaskList } from '@/components/journal/DayTaskList'
 import { SectionCount } from '@/components/ui/section-count'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { unwrap } from '@/lib/app-error'
@@ -83,7 +84,8 @@ export function DayDone({
     },
     queryClient,
   )
-  if (!data || data.done.length === 0) return null
+  const shown = useRowsInPlace(data, `${spaceId}|${dateStr}`)
+  if (!shown || shown.done.length === 0) return null
   const heading = t('donePanel.title')
   return (
     <section aria-label={heading}>
@@ -92,14 +94,14 @@ export function DayDone({
         onToggle={() => setOpen((prev) => !prev)}
         className="-mx-1 w-auto gap-1 px-1 py-1 text-xs font-normal"
       >
-        <SectionCount label={heading} count={data.done.length} />
+        <SectionCount label={heading} count={shown.done.length} />
       </CollapsiblePanelHeader>
       {open && (
         // A finished task stands under the day it was finished on, whatever its dates.
         <RescheduleDragSourceContext.Provider value={false}>
           <DayTaskList
-            tasks={data.done.map((task) => ({ task, fields: [] }))}
-            titles={data.titles}
+            tasks={shown.done.map((task) => ({ task, fields: [] }))}
+            titles={shown.titles}
             label={heading}
             headingPageId={pageId}
             onNavigateToPage={onNavigateToPage}

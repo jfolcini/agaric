@@ -3,7 +3,7 @@
  *
  * Validates:
  * 1. Renders today first (top-anchored) plus older days in descending order.
- * 2. Today gets headingLevel="h2", older days "h3"; all are mode="stream",
+ * 2. Every day is mode="stream",
  *    compact, and lazyMount (virtualized — DaySection mounts BlockTree only
  *    once a day enters the viewport).
  * 3. Sentinel intersection calls `loadOlder()` (scroll loads older days).

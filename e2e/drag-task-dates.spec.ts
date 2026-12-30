@@ -721,6 +721,59 @@ test('in Stream a held task goes to a day far down, past those Stream keeps open
   await expect.poll(async () => Object.values(await datesOf(page, id))).toContain(dayFromToday(-14))
 })
 
+/** Holds `source` until it lifts, carries it over each of `targets` in turn, and lets go on the last. */
+async function dragByFinger(page: Page, source: Locator, ...targets: Locator[]): Promise<void> {
+  await source.scrollIntoViewIfNeeded()
+  let from = await centerOf(source, 'the dragged task')
+  await withTouch(page, async (touch) => {
+    await touch.start(from.x, from.y)
+    await expect(card(page)).toBeVisible()
+    for (const target of targets) {
+      // In view, and not under the bar at the bottom.
+      await expect
+        .poll(() =>
+          target.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+          }),
+        )
+        .toBe(true)
+      await carryOver(from, target, touch.move)
+      from = await centerOf(target, 'the day')
+    }
+    await renderedFrame(page)
+    await touch.end()
+  })
+  await dndClickGuardLifted(page)
+}
+
+test.describe('With a finger on a tablet @journal @mobile', () => {
+  const { defaultBrowserType: _, ...tablet } = devices['Galaxy Tab S9 landscape']
+  test.use(tablet)
+
+  test('in Month a held task goes to a day beside it, and the month stays', async ({ page }) => {
+    // Tuesday and Friday of a week that lies within the next month.
+    const now = new Date()
+    const second = new Date(now.getFullYear(), now.getMonth() + 1, 8)
+    const inWeek = (weekday: number) => {
+      const d = new Date(second)
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + weekday)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const [tuesday, friday] = [inWeek(1), inWeek(4)]
+    const cell = (date: string) => page.locator(`[role="gridcell"][data-date="${date}"]`)
+
+    await waitForBoot(page)
+    await seedSearchBlocks(page, [{ content: 'Oil the hinges', todo: 'TODO', due: tuesday }])
+    await page.getByRole('tab', { name: 'Monthly view' }).tap()
+    await page.getByRole('button', { name: 'Next month' }).tap()
+    await dragByFinger(page, cell(tuesday).getByText('Oil the hinges'), cell(friday))
+    await expect(cell(friday).getByText('Oil the hinges')).toBeVisible()
+    await dragByFinger(page, cell(friday).getByText('Oil the hinges'), cell(tuesday))
+    await expect(cell(tuesday).getByText('Oil the hinges')).toBeVisible()
+  })
+})
+
 test.describe('With a finger @journal @mobile', () => {
   const { defaultBrowserType: _, ...iPhone13 } = devices['iPhone 13']
   test.use(iPhone13)
@@ -728,32 +781,6 @@ test.describe('With a finger @journal @mobile', () => {
   async function openJournal(page: Page, mode: string): Promise<void> {
     await page.getByRole('button', { name: /^Journal view mode/ }).tap()
     await activePopover(page).getByRole('button', { name: mode, exact: true }).tap()
-  }
-
-  /** Holds `source` until it lifts, carries it over each of `targets` in turn, and lets go on the last. */
-  async function dragByFinger(page: Page, source: Locator, ...targets: Locator[]): Promise<void> {
-    await source.scrollIntoViewIfNeeded()
-    let from = await centerOf(source, 'the dragged task')
-    await withTouch(page, async (touch) => {
-      await touch.start(from.x, from.y)
-      await expect(card(page)).toBeVisible()
-      for (const target of targets) {
-        // In view, and not under the bar at the bottom.
-        await expect
-          .poll(() =>
-            target.evaluate((el) => {
-              const { x, y, width, height } = el.getBoundingClientRect()
-              return el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-            }),
-          )
-          .toBe(true)
-        await carryOver(from, target, touch.move)
-        from = await centerOf(target, 'the day')
-      }
-      await renderedFrame(page)
-      await touch.end()
-    })
-    await dndClickGuardLifted(page)
   }
 
   test('in Week a held task goes to a day, and let go where it is it opens its menu @journal @mobile', async ({

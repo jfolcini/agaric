@@ -4,6 +4,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DayTaskList } from '@/components/journal/DayTaskList'
+import type { MonthDayDetail } from '@/components/journal/MonthlyDayCell'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { useToday } from '@/hooks/useToday'
 import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
@@ -12,7 +13,7 @@ import type { DayEntry } from '@/lib/date-utils'
 
 export function MonthDayBelow({
   entry: { dateStr, displayDate, pageId },
-  words,
+  firstBlock,
   tasks,
   projected,
   titles,
@@ -20,7 +21,7 @@ export function MonthDayBelow({
   onNavigateToPage,
 }: {
   entry: DayEntry
-  words: string
+  firstBlock: MonthDayDetail['firstBlock']
   tasks: PlacedTask[]
   projected: ActiveProjectedAgendaEntry[] | undefined
   titles: Map<string, string>
@@ -29,6 +30,9 @@ export function MonthDayBelow({
 }): React.ReactElement {
   const { t } = useTranslation()
   const today = useToday()
+  // A first line that is one of the tasks is written once, among them.
+  const words =
+    firstBlock && !tasks.some(({ task }) => task.id === firstBlock.id) ? firstBlock.text.trim() : ''
   const anyTasks = tasks.length > 0 || projected !== undefined
   return (
     <section aria-label={displayDate} className="space-y-1">

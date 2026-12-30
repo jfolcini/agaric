@@ -57,6 +57,9 @@ import { useResolveStore } from '@/stores/resolve'
 /** 720 px of grid, where a day is about 100 px wide, and the pane's two 24 px gutters. */
 const WORDS_MIN_PANE_WIDTH = 768
 
+/** Whether a task is held, to be let go on another day. */
+const isTaskLifted = () => document.querySelector('[data-lifted]') !== null
+
 /** What the agenda has of a day. */
 interface DayContents {
   detail: MonthDayDetail
@@ -117,7 +120,8 @@ export function MonthlyView({
   const [chosen, setChosen] = useState<string | null>(null)
   const below = listsBelow
     ? (entries.find((e) => e.dateStr === chosen) ??
-      entries.find((e) => e.dateStr === todayStr && isSameMonth(e.date, currentDate)))
+      // The day the other views show: after a day was opened from here, that day.
+      entries.find((e) => e.dateStr === formatDate(currentDate)))
     : undefined
   const { tasks: openTasks, titles } = useOpenTasks(true)
   const dates = useMemo(() => entries.map((e) => e.dateStr), [entries])
@@ -274,9 +278,8 @@ export function MonthlyView({
 
   const swipe = useSwipeSteps((by) => {
     const day = addMonths(currentDate, by)
-    // A held task that is let go is a drop.
-    if (inJournal(day) && document.querySelector('[data-lifted]') === null) setCurrentDate(day)
-  })
+    if (inJournal(day)) setCurrentDate(day)
+  }, isTaskLifted)
 
   const handleNavigateToDate = (dateStr: string) => {
     const parts = dateStr.split('-')
@@ -371,7 +374,7 @@ export function MonthlyView({
       {below && (
         <MonthDayBelow
           entry={below}
-          words={days.get(below.dateStr)?.detail.firstBlock?.text ?? ''}
+          firstBlock={days.get(below.dateStr)?.detail.firstBlock}
           tasks={byDay.get(below.dateStr) ?? []}
           projected={projected.get(below.dateStr)}
           titles={titles}

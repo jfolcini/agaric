@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { AttachmentRow } from '@/lib/bindings'
 import { blankPages } from '@/lib/blank-pages'
@@ -19,6 +19,8 @@ const PAGES: Record<string, ReturnType<typeof line>[]> = {
   DATED: [{ ...line(''), due_date: '2025-01-15' }],
   RECORDING: [{ ...line(''), id: 'AUDIO' }],
   BARE: [],
+  MOOD: [line('')],
+  TAGGED: [],
 }
 
 describe('blankPages', () => {
@@ -33,8 +35,9 @@ describe('blankPages', () => {
               return first ? [[id, first]] : []
             }),
           ),
-        get_properties: () => [],
-        list_tags_for_block: () => [],
+        get_properties: (args) =>
+          args['blockId'] === 'MOOD' ? [makePropertyRow({ key: 'mood', value_text: 'good' })] : [],
+        list_tags_for_block: (args) => (args['blockId'] === 'TAGGED' ? ['TAG'] : []),
         list_attachments: (args) => (args['blockId'] === 'AUDIO' ? [{} as AttachmentRow] : []),
         get_backlinks: () => ({ items: [], next_cursor: null, has_more: false, total_count: null }),
         load_page_subtree: (args) => {
@@ -61,7 +64,13 @@ describe('blankPages', () => {
   })
 
   it('rejects when the pages cannot be read', async () => {
-    vi.mocked(invoke).mockRejectedValue(new Error('locked'))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        first_child_for_blocks: () => {
+          throw new Error('locked')
+        },
+      }),
+    )
     await expect(blankPages('SPACE', ['LEFT'])).rejects.toThrow()
   })
 })
