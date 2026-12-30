@@ -31,3 +31,9 @@ Its first form also delayed what a test wraps around `invoke`. A test then saw a
 ## Not settled
 
 `focus-mode`'s tablet test failed once in the CI of #8119: the tap on a line, 120 ms after the one on the palette's command, opened no editor. The trace has the row's elements unchanged to the end, so the click never took effect; it is not a caret lost again. About 600 tries passed: with late answers, late frames, a throttled processor, the editor's code held back, taps 0 to 450 ms apart, a page wider than the screen, and tracing on. The test is unchanged.
+
+`journal-add-block-while-editing` failed once in 10 runs with answers 300 ms late: the caret was still in the first blank line after the press on *Add block*. It then passed 90 more, 20 with the processor busy and 5 at 200 ms late. The cause is not known.
+
+## Checks
+
+Each changed browser test, 20 times with twice as many workers as cores: 920 of 920. The same tests, 5 times with every answer 200 ms late: 220 of 220. A review by a second agent, two rounds; its findings on the caret of a page that was left are fixed here. On the real commands, 536 of 538; the other two are one test of `keys-in-blocks`, which fails as often without this change (23 of 210 on `main`, 18 of 210 here, run side by side) and which #8128 fixes.
