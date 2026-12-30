@@ -16,6 +16,7 @@ import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import type { TableColumn } from '@/components/query/ColumnHeadings'
+import { QueryCheckboxCell } from '@/components/query/QueryCheckboxCell'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
@@ -299,6 +300,26 @@ describe('a query table cell against the mock backend', () => {
     )
   })
 
+  it('a second press on a yes/no, before the first is read back, takes it back', async () => {
+    render(
+      <QueryCheckboxCell
+        block={makeBlock({ id: 'B1', content: 'Plan' })}
+        label="Billable"
+        prop={makePropertyRow({ key: 'billable', value_bool: 0 })}
+      />,
+    )
+    mockedInvoke.mockClear()
+    stubInvoke(mockedInvoke, { set_property: () => ({ ...makeBlock({ id: 'B1' }), op_refs: [] }) })
+    await userEvent.dblClick(screen.getByRole('checkbox', { name: 'Billable' }))
+    await waitFor(() =>
+      expect(
+        mockedInvoke.mock.calls
+          .filter(([cmd]) => cmd === 'set_property')
+          .map(([, args]) => (args as { value: { value_bool: boolean } }).value.value_bool),
+      ).toEqual([true, false]),
+    )
+  })
+
   it('keeps a value that is no yes or no readable beside its checkbox', async () => {
     await invoke('set_property', {
       blockId: SEED_IDS.BLOCK_MTG_1,
@@ -313,7 +334,8 @@ describe('a query table cell against the mock backend', () => {
       multiple: false,
     })
     render(<QueryResult expression={`${QUERY} columns:billable`} />)
-    const cell = (await screen.findByText('ask Ann')).closest('td') as HTMLElement
+    await screen.findAllByRole('checkbox', { name: 'Billable' })
+    const cell = screen.getByText('ask Ann').closest('td') as HTMLElement
     expect(within(cell).getByRole('checkbox', { name: 'Billable' })).toBePartiallyChecked()
   })
 
@@ -358,7 +380,7 @@ describe('a query table cell against the mock backend', () => {
 
     await user.click(await editCell('Authors', 'Ann, Bob'))
     const add = screen.getByRole('textbox', {
-      name: t('property.addListItem', { key: 'authors' }),
+      name: t('property.addListItem', { key: 'Authors' }),
     })
     expect(add).toHaveFocus()
     expect(await axe(container)).toHaveNoViolations()
@@ -397,7 +419,7 @@ describe('a query table cell against the mock backend', () => {
 
     await user.click(await editCell('Reviewers', 'Getting Started'))
     const add = screen.getByRole('button', {
-      name: t('property.addListItem', { key: 'reviewers' }),
+      name: t('property.addListItem', { key: 'Reviewers' }),
     })
     expect(add).toHaveFocus()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -421,7 +443,7 @@ describe('a query table cell against the mock backend', () => {
     await user.click(await editCell('Reviewers', 'Getting Started'))
     const list = screen.getByRole('dialog', { name: 'Reviewers' })
     await user.click(
-      within(list).getByRole('button', { name: t('property.addListItem', { key: 'reviewers' }) }),
+      within(list).getByRole('button', { name: t('property.addListItem', { key: 'Reviewers' }) }),
     )
     await screen.findByRole('button', { name: 'Projects' })
     await user.keyboard('{Escape}')

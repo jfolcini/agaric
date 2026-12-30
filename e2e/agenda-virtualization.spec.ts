@@ -128,4 +128,29 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
 
     await expect(rows.filter({ hasText: text ?? '' })).toBeInViewport()
   })
+
+  test('a day picked from a row’s menu far down leaves the list where it is', async ({ page }) => {
+    await openAgendaWithItems(page)
+    const main = page.locator('#main-content')
+    const scrolled = (): Promise<number> => main.evaluate((el) => el.scrollTop)
+    await main.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    const rows = page.getByTestId('agenda-results-item')
+    await expect(rows.first()).not.toHaveAttribute('data-row-index', '0')
+    const row = rows.last()
+    const name = (await row.locator('.agenda-results-text').textContent()) ?? ''
+    await row.click({ button: 'right' })
+    const before = await scrolled()
+    expect(before).toBeGreaterThan(2000)
+
+    await page.getByRole('menuitem', { name: /^Tomorrow/ }).click()
+
+    await expect(rows.filter({ hasText: name })).not.toBeInViewport()
+    // The row it left is gone, which can take its own height off the end of the page.
+    await expect.poll(scrolled).toBeGreaterThan(before - 100)
+    await main.hover()
+    await page.mouse.wheel(0, -5000)
+    await expect(rows.filter({ hasText: name })).toBeInViewport()
+  })
 })

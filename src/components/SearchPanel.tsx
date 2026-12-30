@@ -52,6 +52,7 @@ import {
 import { SearchHeader } from '@/components/SearchPanel/SearchHeader'
 import { SearchStatusRegion } from '@/components/SearchPanel/SearchStatusRegion'
 import { useAliasResolution } from '@/components/SearchPanel/useAliasResolution'
+import { useParsedQuery } from '@/components/SearchPanel/useParsedQuery'
 import { useSearchHistoryControls } from '@/components/SearchPanel/useSearchHistoryControls'
 import { useSearchReplace, useSearchReplaceMode } from '@/components/SearchPanel/useSearchReplace'
 import { useSearchResults } from '@/components/SearchPanel/useSearchResults'
@@ -286,7 +287,7 @@ export function SearchPanel(): React.ReactElement {
   // derived state recomputed on every keystroke. The debounced query is also
   // parsed so the IPC sees the filters that match the rendered chips.
   const ast = useMemo(() => parse(query), [query])
-  const debouncedAst = useMemo(() => parse(debouncedQuery), [debouncedQuery])
+  const debouncedAst = useParsedQuery(debouncedQuery)
 
   const debounced = useDebouncedCallback((value: string) => {
     setTyping(false)

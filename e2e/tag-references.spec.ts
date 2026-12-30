@@ -68,7 +68,7 @@ async function expectWithin(picker: Locator, item: Locator): Promise<void> {
 const LONG_TITLE = 'Notes on every letter the publisher kept from that year'
 
 const authorValue = (page: Page): Locator =>
-  page.getByRole('button', { name: 'author value', exact: true })
+  page.getByRole('button', { name: 'Author value', exact: true })
 
 let frank: string
 let dune: string

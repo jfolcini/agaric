@@ -18,6 +18,7 @@ import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
+import { isComposingKey } from '@/lib/composing-key'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
@@ -193,7 +194,7 @@ export function PageTagSection({
               onChange={(e) => onTagQueryChange(e.target.value)}
               onKeyDown={(e) => {
                 const typed = foldForSearch(tagQuery.trim())
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
+                if (e.key !== 'Enter' || isComposingKey(e) || typed === '') return
                 e.preventDefault()
                 const named = (tag: TagEntry) => foldForSearch(tag.name) === typed
                 const exact = availableTags.find(named)

@@ -19,6 +19,7 @@ import { FieldError } from '@/components/ui/field-error'
 import { type CreatedPage, usePageCreation } from '@/hooks/usePageCreation'
 import { isInvalidOperation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { isComposingKey } from '@/lib/composing-key'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
@@ -99,7 +100,7 @@ export function NewTaggedPage({
             clearCreateError()
           }}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
+            if (isComposingKey(e)) return
             if (e.key === 'Enter') void submit()
             else if (e.key === 'Escape') {
               setTitle('')

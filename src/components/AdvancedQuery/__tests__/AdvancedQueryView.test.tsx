@@ -1032,6 +1032,39 @@ describe('AdvancedQueryView', () => {
       expect(headings()).toContain('People')
     })
 
+    it('comes with its columns, and keeps them until the next query’s have been read', async () => {
+      const asked: (() => void)[] = []
+      mockedInvoke.mockImplementation(async (cmd, args) => {
+        if (cmd === 'get_batch_properties') {
+          await new Promise<void>((resolve) => {
+            asked.push(resolve)
+          })
+        }
+        return dispatch(cmd, args as InvokeArgs)
+      })
+      const store = useAdvancedQueryStore.getState()
+      store.setView(SPACE, 'table')
+      render(<AdvancedQueryView />)
+      await waitFor(() => expect(asked).toHaveLength(1))
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      asked[0]?.()
+      await screen.findByRole('table')
+      const columns = ['Content', 'Author', 'Kind', 'Rating']
+      expect(headings()).toEqual(columns)
+
+      act(() =>
+        store.addLeaf(SPACE, [], {
+          type: 'HasProperty',
+          key: 'rating',
+          predicate: { type: 'Eq', value: { type: 'Num', value: 3 } },
+        }),
+      )
+      await waitFor(() => expect(screen.queryByText('Dune')).not.toBeInTheDocument())
+      expect(headings()).toEqual(columns)
+      for (const answer of asked) answer()
+      await waitFor(() => expect(headings()).toEqual(['Content', 'Kind', 'Rating']))
+    })
+
     it('edits a cell in place, and shows what it wrote', async () => {
       const user = userEvent.setup()
       useAdvancedQueryStore.getState().setView(SPACE, 'table')

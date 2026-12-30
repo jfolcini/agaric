@@ -7,7 +7,7 @@
  *  - Clicking Indent calls onIndent
  *  - Clicking Dedent calls onDedent
  *  - Clicking Set as TODO calls onToggleTodo
- *  - Clicking Set priority 1 calls onTogglePriority
+ *  - Clicking Set priority P1 calls onTogglePriority
  *  - Clicking Move Up calls onMoveUp
  *  - Clicking Move Down calls onMoveDown
  *  - Clicking Collapse/Expand calls onToggleCollapse
@@ -335,7 +335,7 @@ describe('BlockContextMenu', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
-  it('clicking Set priority 1 calls onTogglePriority with blockId and closes menu', async () => {
+  it('clicking Set priority P1 calls onTogglePriority with blockId and closes menu', async () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
@@ -427,19 +427,25 @@ describe('BlockContextMenu', () => {
     expect(screen.getByText(t('contextMenu.cancelledToClear'))).toBeInTheDocument()
   })
 
-  it('shows "Priority 1 → 2" when priority is 1', () => {
+  it('shows "Priority P1 → P2" when priority is 1', () => {
     renderMenu({ priority: '1' })
     expect(screen.getByText(t('contextMenu.priority1To2'))).toBeInTheDocument()
   })
 
-  it('shows "Priority 2 → 3" when priority is 2', () => {
+  it('shows "Priority P2 → P3" when priority is 2', () => {
     renderMenu({ priority: '2' })
     expect(screen.getByText(t('contextMenu.priority2To3'))).toBeInTheDocument()
   })
 
-  it('shows "Priority 3 → Clear" when priority is 3', () => {
+  it('shows "Priority P3 → Clear" when priority is 3', () => {
     renderMenu({ priority: '3' })
     expect(screen.getByText(t('contextMenu.priority3ToClear'))).toBeInTheDocument()
+  })
+
+  it('says a priority outside 1 to 3 will be taken away', () => {
+    renderMenu({ priority: 'A' })
+    expect(screen.getByRole('menuitem', { name: /^No priority/ })).toBeInTheDocument()
+    expect(screen.queryByText(t('contextMenu.setPriority1'))).not.toBeInTheDocument()
   })
 
   // ── Collapse/Expand visibility ─────────────────────────────────
@@ -897,7 +903,7 @@ describe('BlockContextMenu', () => {
     const items = screen.getAllByRole('menuitem')
     // Indent / Dedent / Move up / Move down live behind the collapsed "Move &
     // arrange" disclosure. So the default (collapsed) menu shows 7 rows: Copy
-    // link, Copy as (toggle), Set as TODO, Set priority 1, Move & arrange
+    // link, Copy as (toggle), Set as TODO, Set priority P1, Move & arrange
     // (toggle), Collapse, Delete.
     expect(items.length).toBe(7)
   })

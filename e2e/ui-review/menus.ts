@@ -153,7 +153,7 @@ export async function menus({ page, layout, shot }: Scene): Promise<void> {
     async () => {
       await navigateToView(page, 'Settings')
       await openSettingsTab(page, 'Properties')
-      await page.getByRole('button', { name: 'Edit property project', exact: true }).click()
+      await page.getByRole('button', { name: 'Edit property Project', exact: true }).click()
     },
     dialog,
   )

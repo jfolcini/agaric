@@ -1187,6 +1187,36 @@ describe('SearchPanel', () => {
     expect(screen.getByPlaceholderText(t('search.searchPlaceholder'))).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      'due:tomorrow',
+      { op: { op: 'eq', date: '2026-03-12' } },
+      { op: { op: 'eq', date: '2026-03-13' } },
+    ],
+    ['due:today', { named: 'today' }, { named: 'today' }],
+  ])('asks for another day once midnight has passed: %s', async (query, before, after) => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 11, 23, 59, 50) })
+    stubInvoke({ search_blocks: () => searchPage([]) })
+    const asked = () =>
+      mockedInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'search_blocks')
+        .map(([, args]) => (args as { filter: { dueFilter: unknown } }).filter.dueFilter)
+
+    render(<SearchPanel />)
+    fireEvent.change(screen.getByPlaceholderText(t('search.searchPlaceholder')), {
+      target: { value: query },
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(asked()).toEqual([before])
+
+    await act(async () => {
+      vi.advanceTimersByTime(11_000)
+    })
+    expect(asked()).toEqual([before, after])
+  })
+
   it('debounces rapid-fire typing and only fires for the final value', async () => {
     vi.useFakeTimers()
 

@@ -113,7 +113,7 @@ describe('metaRowMatchesFilter — answers a generated filter showed wrong (#785
   })
 
   it('a last-edited range ending on a day holds that whole day', () => {
-    const row = editedAt('2026-03-01T15:00:00.000Z')
+    const row = editedAt(new Date(2026, 2, 1, 23, 59).toISOString())
     expect(metaRowMatchesFilter(row, between('2026-03-01', '2026-03-01'))).toBe(true)
     expect(metaRowMatchesFilter(row, between('2026-02-01', '2026-02-28'))).toBe(false)
   })

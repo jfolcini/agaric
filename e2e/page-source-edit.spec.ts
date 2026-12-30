@@ -1133,7 +1133,7 @@ test.describe('Edit as Markdown, as the backend reads it back (#6926) @editor @p
     await page.keyboard.type('  srckey:: first value')
     await saveSource(page, editor)
     await reopenPage(page, 'Property lines')
-    await expect(chip('first value')).toBeVisible()
+    await expect(chip('First value')).toBeVisible()
     await expect(staticBlock(page, block as string)).toHaveText('Prop marker')
 
     editor = await openSourceMode(page, 'srckey:: first value')
@@ -1141,8 +1141,8 @@ test.describe('Edit as Markdown, as the backend reads it back (#6926) @editor @p
     await page.keyboard.type('  srckey:: second value')
     await saveSource(page, editor)
     await reopenPage(page, 'Property lines')
-    await expect(chip('second value')).toBeVisible()
-    await expect(chip('first value')).toHaveCount(0)
+    await expect(chip('Second value')).toBeVisible()
+    await expect(chip('First value')).toHaveCount(0)
 
     editor = await openSourceMode(page, 'srckey:: second value')
     await selectLine(editor, 'srckey:: second value')
@@ -1150,7 +1150,7 @@ test.describe('Edit as Markdown, as the backend reads it back (#6926) @editor @p
     await saveSource(page, editor)
     await reopenPage(page, 'Property lines')
     await expect(staticBlock(page, block as string)).toHaveText('Prop marker')
-    await expect(chip('second value')).toHaveCount(0)
+    await expect(chip('Second value')).toHaveCount(0)
     // The buffer re-reads the page: a property still stored, or the emptied line kept as text,
     // would be a line of it.
     editor = await openSourceMode(page, 'Prop marker')

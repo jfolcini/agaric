@@ -11,11 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { Toaster } from '@/components/ui/sonner'
-import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
+import { offerPropertyBack, offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { OpRef } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { properties, SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -26,8 +27,12 @@ const { PAGE_QUICK_NOTES: PAGE, BLOCK_GS_1: BLOCK, BLOCK_GS_2: OTHER, SPACE_PERS
 const textOf = (blockId: string) =>
   (dispatch('get_block', { blockId }) as { content: string }).content
 
+interface WithOps {
+  op_refs: OpRef[]
+}
+
 const write = (blockId: string, toText: string) =>
-  (dispatch('edit_block', { blockId, toText }) as { op_refs: OpRef[] }).op_refs
+  (dispatch('edit_block', { blockId, toText }) as WithOps).op_refs
 
 const messages = () => [
   ...document.querySelectorAll<HTMLElement>('[data-sonner-toast][data-removed="false"]'),
@@ -124,6 +129,24 @@ describe('a message that offers Undo for a write (#8019)', () => {
     })
     expect(undone).toBe(false)
     await waitFor(() => expect(said()).toContain('Undo failed'))
+  })
+
+  it('leaves a property alone that was given a new value since it was removed', async () => {
+    const key = 'context'
+    const set = (value_text: string) =>
+      (dispatch('set_property', { blockId: BLOCK, key, value: { value_text } }) as WithOps).op_refs
+    const held = () => properties.get(BLOCK)?.get(key)?.['value_text']
+    set('old')
+    const removed = (dispatch('delete_property', { blockId: BLOCK, key }) as WithOps).op_refs
+    recordOffPage([PAGE], removed)
+    act(() => offerPropertyBack(PAGE, BLOCK, key, removed))
+    recordOffPage([PAGE], set('new'))
+    await waitFor(() => expect(messages()).toHaveLength(1))
+
+    await pressUndo()
+
+    await waitFor(() => expect(said()).toContain(t('undo.stale')))
+    expect(held()).toBe('new')
   })
 
   it('records nothing for a write without ops or without a page', () => {

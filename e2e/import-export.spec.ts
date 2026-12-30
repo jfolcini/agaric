@@ -1022,7 +1022,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
       await pageIdTitled(page, 'Notes'),
     )
     await openPageProperties(page)
-    await expect(page.getByLabel('reviewer value', { exact: true })).toHaveValue('notion-ann')
+    await expect(page.getByLabel('Reviewer value', { exact: true })).toHaveValue('notion-ann')
     await closePageProperties(page)
 
     await reopenTitled(page, 'notion Org')

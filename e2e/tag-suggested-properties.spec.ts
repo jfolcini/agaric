@@ -130,7 +130,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await expect(blockRow(page, PROJ_1).getByTestId('property-chip')).toContainText(['Effort:1h'])
     sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByTestId('suggested-property-effort')).toHaveCount(0)
-    await expect(sheet.getByRole('combobox', { name: 'effort value' })).toHaveText('1h')
+    await expect(sheet.getByRole('combobox', { name: 'Effort value' })).toHaveText('1h')
   })
 
   test('properties created on the tag are its fields, and Tab goes from one to the next', async ({
@@ -151,10 +151,10 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await openPage(page, 'Projects')
     let sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByText('From #work', { exact: true })).toHaveCount(1)
-    await sheet.getByLabel('shelf value', { exact: true }).fill('Basement')
+    await sheet.getByLabel('Shelf value', { exact: true }).fill('Basement')
     await page.keyboard.press('Tab')
     await expect(sheet.getByTestId('suggested-property-shelf')).toHaveCount(0)
-    await expect(sheet.getByLabel('isbn value', { exact: true })).toBeFocused()
+    await expect(sheet.getByLabel('Isbn value', { exact: true })).toBeFocused()
     await page.keyboard.type('978')
     await page.keyboard.press('Tab')
     await expect(sheet.getByTestId('suggested-property-isbn')).toHaveCount(0)

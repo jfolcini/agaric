@@ -22,6 +22,7 @@ import type {
 } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
+import { formatPropertyName } from '@/lib/property-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import {
   blocks,
@@ -59,7 +60,9 @@ async function openSheet(key = 'context', title = 'Context'): Promise<HTMLElemen
   if (open) return open
   const user = userEvent.setup()
   await user.click(
-    await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+    await screen.findByRole('button', {
+      name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+    }),
   )
   return screen.findByRole('dialog', { name: title })
 }
@@ -104,7 +107,7 @@ const unfit = (count: number, type: string) => t('propertiesView.typeChangeUnfit
 /** The badge of `context`'s row: its type. */
 function contextType(): string | null | undefined {
   return screen
-    .getByRole('button', { name: t('propertiesView.editLabel', { key: 'context' }), hidden: true })
+    .getByRole('button', { name: t('propertiesView.editLabel', { key: 'Context' }), hidden: true })
     .closest('li')
     ?.querySelector('[data-slot="badge"]')?.textContent
 }
@@ -129,7 +132,7 @@ describe('ChangePropertyType', () => {
     expect(screen.getByTestId('builtin-lock-due_date')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', {
-        name: t('propertiesView.editLabel', { key: 'due_date' }),
+        name: t('propertiesView.editLabel', { key: 'Due Date' }),
         hidden: true,
       }),
     ).not.toBeInTheDocument()

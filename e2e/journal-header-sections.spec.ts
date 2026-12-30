@@ -153,7 +153,7 @@ test.describe('journal on a desktop @journal @pages', () => {
     const properties = await openPagePropertiesFromMenu(page)
     await properties.getByRole('button', { name: 'Add property', exact: true }).click()
     await activePopover(page).getByRole('button', { name: 'Reviewer text', exact: true }).click()
-    const reviewer = page.getByRole('textbox', { name: 'reviewer value', exact: true })
+    const reviewer = page.getByRole('textbox', { name: 'Reviewer value', exact: true })
     await reviewer.fill('Ana')
     await reviewer.press('Enter')
     await expect

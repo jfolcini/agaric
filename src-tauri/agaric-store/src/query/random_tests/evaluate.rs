@@ -257,7 +257,10 @@ impl Vault {
             LastEditedSpec::Rolling { days } => edited >= self.now_ms - i64::from(*days) * DAY_MS,
             LastEditedSpec::OlderThan { days } => edited < self.now_ms - i64::from(*days) * DAY_MS,
             LastEditedSpec::Range { start, end } => {
-                let last_ms = |day: &str| day_start_ms(day) + DAY_MS - 1;
+                let last_ms = |day: &str| {
+                    let day: chrono::NaiveDate = day.parse().unwrap();
+                    day_start_ms(&day.succ_opt().unwrap().to_string()) - 1
+                };
                 let bound = |text: &str, day: &dyn Fn(&str) -> i64| {
                     if text.contains('T') {
                         chrono::DateTime::parse_from_rfc3339(text)
@@ -594,7 +597,9 @@ pub(super) fn day_start_ms(day: &str) -> i64 {
     day.parse::<chrono::NaiveDate>()
         .unwrap()
         .and_time(chrono::NaiveTime::MIN)
-        .and_utc()
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .unwrap()
         .timestamp_millis()
 }
 

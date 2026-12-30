@@ -55,7 +55,7 @@ async function openOptions(label = 'Project'): Promise<HTMLElement> {
   const user = userEvent.setup()
   await user.click(
     await screen.findByRole('button', {
-      name: t('propertiesView.editLabel', { key: label.toLowerCase() }),
+      name: t('propertiesView.editLabel', { key: label }),
     }),
   )
   return screen.findByRole('dialog', { name: label })
@@ -251,7 +251,7 @@ describe('PropertyDefinitionSheet options', () => {
     await screen.findByText('Todo State')
     expect(
       within(row('Todo State')).queryByRole('button', {
-        name: t('propertiesView.editLabel', { key: 'todo_state' }),
+        name: t('propertiesView.editLabel', { key: 'Todo State' }),
       }),
     ).not.toBeInTheDocument()
   })

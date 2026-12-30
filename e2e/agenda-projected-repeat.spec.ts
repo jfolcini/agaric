@@ -321,6 +321,50 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
   )
 
   test(
+    'a repeating task stands under its day on All, first with Home and its heading with it, and not on No date',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const [today, tomorrow] = localDays(0, 2) as [string, string]
+      const { ids } = await seedTasks(page, 'Rounds', [
+        { task: 'Feed the hens', due: today, repeat: 'daily' },
+        ...Array.from({ length: 40 }, (_, i) => ({ task: `Errand ${i + 1}`, due: today })),
+      ])
+      for (const id of ids.slice(1)) await ipc(page, 'set_due_date', { blockId: id, date: null })
+      // Seeded for today and tomorrow, they would stand above it.
+      for (const key of [
+        'DAILY_3',
+        'DAILY_4',
+        'PROJ_1',
+        'PROJ_2',
+        'PROJ_4',
+        'OVERDUE_1',
+      ] as const) {
+        const blockId = SEED_IDS[`BLOCK_${key}`]
+        await ipc(page, 'set_todo_state', { blockId, state: 'CANCELLED' })
+      }
+      await settleBackend(page)
+      await stepJournalOver(page, [tomorrow])
+      const panel = page.locator(`section[id="journal-${tomorrow}"]`)
+      const entry = projectedEntries(page, tomorrow)
+      await expect(entry).toHaveText(/Feed the hens/)
+
+      await panel.getByRole('tab', { name: /^No date/ }).click()
+      await expect(panel.getByTestId('due-panel-item').first()).toContainText('Errand')
+      await expect(entry).toHaveCount(0)
+      await panel.getByRole('tab', { name: /^All/ }).click()
+
+      await entry.focus()
+      await page.keyboard.press('End')
+      const headings = panel.getByRole('heading', { name: /^(?:Tomorrow|Projected)/ })
+      await expect(headings.first()).not.toBeInViewport()
+      await page.keyboard.press('Home')
+      await expect(entry).toBeFocused()
+      await expect(headings).toHaveCount(2)
+      for (const heading of await headings.all()) await expect(heading).toBeInViewport({ ratio: 1 })
+    },
+  )
+
+  test(
     'Week and Month list a repeating task on the days it comes back on, and Month leaves out a daily one',
     { tag: '@real-only' },
     async ({ page }) => {

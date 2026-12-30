@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSpaceTags } from '@/hooks/useSpaceTags'
+import { formatPropertyName } from '@/lib/property-utils'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
@@ -42,7 +43,7 @@ export function TagFieldPages({ propKey }: { propKey: string }): React.ReactElem
         <SelectTrigger
           size="sm"
           className="min-w-0 max-w-64 flex-1"
-          aria-label={t('tagProperties.pagesLabel', { key: propKey })}
+          aria-label={t('tagProperties.pagesLabel', { key: formatPropertyName(propKey, t) })}
         >
           <SelectValue />
         </SelectTrigger>

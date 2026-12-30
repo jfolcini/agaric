@@ -266,6 +266,8 @@ export const properties: Record<string, string> = {
     '{{count}} bloco a tem. Remova-a desse bloco antes de excluí-la.',
   'propertiesView.inUseDescription_other':
     '{{count}} blocos a têm. Remova-a desses blocos antes de excluí-la.',
+  'propertiesView.inUseTrashNote':
+    'Os blocos na Lixeira que a têm não são contados aqui; exclua-os também permanentemente.',
   'propertiesView.deleted': 'Propriedade excluída',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Blocos na Lixeira também contam, até que você os exclua permanentemente.',

@@ -428,6 +428,9 @@ describe('classify / parse', () => {
     ['due:next-friday', '2027-01-01'],
     ['due:in-2-weeks', '2027-01-06'],
     ['due:dec-31', '2026-12-31'],
+    ['due:15-dec', '2027-12-15'],
+    ['due:1st-jan', '2027-01-01'],
+    ['due:+3d', '2026-12-26'],
   ])('reads the day a word names: %s', (query, date) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
     try {

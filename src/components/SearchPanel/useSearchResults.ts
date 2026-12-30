@@ -33,6 +33,7 @@ import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { useToday } from '@/hooks/useToday'
 import {
   isAppError,
   isCancellation,
@@ -180,6 +181,8 @@ export function useSearchResults({
   // but re-run N backend search scans per bump; for a potentially expensive
   // full-text scan the page-1 reset is cheaper.
   const { invalidationKey } = useBlockPropertyEvents()
+  // `due:today` is sent as the word, so the day is what makes it another query past midnight.
+  const today = useToday()
   const queryKey = useMemo(
     () =>
       [
@@ -191,6 +194,7 @@ export function useSearchResults({
         toggles.wholeWord,
         toggles.isRegex,
         invalidationKey,
+        today,
       ] as const,
     [
       currentSpaceId,
@@ -200,6 +204,7 @@ export function useSearchResults({
       toggles.wholeWord,
       toggles.isRegex,
       invalidationKey,
+      today,
     ],
   )
   // Held in a ref too so the stable `setItems` setter can target this exact cache

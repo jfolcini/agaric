@@ -265,6 +265,8 @@ export const properties: Record<string, string> = {
     '{{count}} bloque la tiene. Quítala de ese bloque antes de eliminarla.',
   'propertiesView.inUseDescription_other':
     '{{count}} bloques la tienen. Quítala de esos bloques antes de eliminarla.',
+  'propertiesView.inUseTrashNote':
+    'Los bloques de la papelera que la tienen no se cuentan aquí; elimínalos también definitivamente.',
   'propertiesView.deleted': 'Propiedad eliminada',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Los bloques de la papelera también cuentan, hasta que los elimines definitivamente.',

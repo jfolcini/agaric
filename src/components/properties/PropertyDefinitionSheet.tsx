@@ -41,6 +41,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
+import { isComposingKey } from '@/lib/composing-key'
 import {
   foldPropertyKey,
   isInlinePropertyKey,
@@ -200,7 +201,7 @@ export function PropertyDefinitionSheet({
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !isComposingKey(e)) {
                 e.preventDefault()
                 // `save` reports its own failure; never rejects.
                 void save()

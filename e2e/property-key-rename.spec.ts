@@ -35,7 +35,7 @@ function panel(page: Page) {
 test.describe('Rename and merge a property key @settings @editor', () => {
   test('a rename moves the definition and its values to the new key', async ({ page }) => {
     await openProperties(page)
-    const row = panel(page).getByRole('button', { name: 'Edit property context', exact: true })
+    const row = panel(page).getByRole('button', { name: 'Edit property Context', exact: true })
     // Closing the sheet puts focus back on the row that opened it.
     await row.click()
     await expect(activeDialog(page)).toBeVisible()

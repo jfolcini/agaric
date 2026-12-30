@@ -50,10 +50,10 @@ export const contextMenu: Record<string, string> = {
 
   // Translators: block context menu item that steps the task priority (1 = highest); it shows the
   // change it will make. "Clear" = no priority.
-  'contextMenu.priority1To2': 'Priority 1 → 2',
-  'contextMenu.priority2To3': 'Priority 2 → 3',
-  'contextMenu.priority3ToClear': 'Priority 3 → Clear',
-  'contextMenu.setPriority1': 'Set priority 1',
+  'contextMenu.priority1To2': 'Priority P1 → P2',
+  'contextMenu.priority2To3': 'Priority P2 → P3',
+  'contextMenu.priority3ToClear': 'Priority P3 → Clear',
+  'contextMenu.setPriority1': 'Set priority P1',
 
   // Translators: block context menu items. "Properties…" opens the BlockPropertyDrawer (side
   // panel of the block's typed fields); "Zoom in" shows only this block and its children.

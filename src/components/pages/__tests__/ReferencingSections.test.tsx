@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -8,6 +8,7 @@ import { emptyPage, makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { ReferencingSections } from '@/components/pages/ReferencingSections'
 import type { BlockRow, ReferencingKey } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
@@ -68,6 +69,7 @@ beforeEach(() => {
           totalCount: cursor === null ? rows.length : null,
         }
       },
+      set_property_batch: () => ({ updated: 1, op_refs: [] }),
       // A names change reads the page icons again; there are none.
       query_by_property: () => emptyPage,
       batch_resolve: () => [{ id: DUNE.id, title: 'Dune', block_type: 'page', deleted: false }],
@@ -91,6 +93,34 @@ describe('ReferencingSections', () => {
     expect(within(edits).getByRole('button', { name: /TODO|To do/i })).toBeInTheDocument()
     expect(within(edits).getByText(/Dune/)).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('shows a task’s priority and dates, and its menu takes the dates away', async () => {
+    held = {
+      author: [DUNE],
+      co_editors: [
+        { ...NOTE, priority: '1', due_date: '2099-08-09', scheduled_date: '2099-08-02' },
+      ],
+    }
+    render(<ReferencingSections pageId={FRANK} />)
+    const row = within(await findSection('Co Editors')).getByRole('listitem')
+    expect(within(row).getByTestId('priority-badge')).toHaveTextContent('P1')
+    expect(within(row).getByRole('button', { name: /Aug 9, 2099/ })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: /Aug 2, 2099/ })).toBeInTheDocument()
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByRole('menuitem', { name: t('agenda.noDate') }))
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(invoke)
+          .mock.calls.filter(([cmd]) => cmd === 'set_property_batch')
+          .map(([, args]) => args),
+      ).toEqual([
+        { blockIds: [NOTE.id], key: 'due_date', value: null },
+        { blockIds: [NOTE.id], key: 'scheduled_date', value: null },
+      ]),
+    )
   })
 
   it('shows nothing on a page no property names', async () => {

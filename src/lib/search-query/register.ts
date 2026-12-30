@@ -295,7 +295,7 @@ export function ensureRegistered(): void {
  *
  * - bucket keyword: `today`, `yesterday`, `overdue`, `this-week`,
  *   `this-month`, `next-week`, `older`, `none`
- * - a day in words, `-` for a space: `tomorrow`, `fri`, `next-friday`
+ * - a day in words, `-` for a space: `tomorrow`, `fri`, `next-friday`, `15-dec`
  * - absolute date (treated as `=YYYY-MM-DD`): `2026-05-17`
  * - comparison form: `<2026-06-01`, `<=2026-06-01`, `=2026-06-01`,
  *   `>=2026-01-01`, `>2026-01-01`
@@ -362,7 +362,7 @@ function parseDateToken(
 function readDayWord(value: string): string | null {
   const words = value.replaceAll('-', ' ')
   // `due:this-week` is a span, so `next-month` is not a day of it.
-  if (!/^[a-z]/i.test(words) || /^(?:this|next) (?:week|month|year)$/i.test(words)) return null
+  if (!/[a-z]/i.test(words) || /^(?:this|next) (?:week|month|year)$/i.test(words)) return null
   return typedDay(words)
 }
 

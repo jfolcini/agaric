@@ -42,7 +42,7 @@ test('+N opens the drawer for its block while no block is being edited @editor',
   await row.getByRole('button', { name: 'Show all 8 properties' }).click()
 
   // k8 is past the inline cap, so only the drawer shows it.
-  await expect(activeSheet(page).getByRole('textbox', { name: 'k8 value' })).toHaveValue('v8')
+  await expect(activeSheet(page).getByRole('textbox', { name: 'K8 value' })).toHaveValue('v8')
 })
 
 test('+N opens the drawer for its block, not the one being edited @editor', async ({ page }) => {
@@ -57,5 +57,5 @@ test('+N opens the drawer for its block, not the one being edited @editor', asyn
   const row = page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
   await row.getByRole('button', { name: 'Show all 8 properties' }).click()
 
-  await expect(activeSheet(page).getByRole('textbox', { name: 'k8 value' })).toHaveValue('v8')
+  await expect(activeSheet(page).getByRole('textbox', { name: 'K8 value' })).toHaveValue('v8')
 })

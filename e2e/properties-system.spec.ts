@@ -139,7 +139,7 @@ test.describe('Property drawer @editor', () => {
     // selection — the raw class name was brittle and drifted when the
     // wrapping div (not the input itself) owned `flex-1`.
     const contextInput = sheet.locator('input[data-testid="property-value-input-context"]')
-    const projectInput = sheet.getByRole('combobox', { name: 'project value' })
+    const projectInput = sheet.getByRole('combobox', { name: 'Project value' })
     await expect(contextInput).toBeVisible()
     await expect(projectInput).toBeVisible()
 
@@ -500,7 +500,7 @@ test.describe('Property definitions view @editor', () => {
       .toMatchObject({ value_type: 'select', options: '["small","large"]' })
 
     // The new property takes one of those options as its value.
-    await page.getByRole('combobox', { name: 'size value', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Size value', exact: true }).click()
     await page.getByRole('option', { name: 'large', exact: true }).click()
     await expect
       .poll(async () => {
@@ -812,7 +812,7 @@ test.describe('Property definitions made and edited in Settings @settings @edito
       await activePopover(page).getByRole('button', { name, exact: true }).click()
     }
     await add('Launch date')
-    await page.getByRole('button', { name: 'launch value', exact: true }).click()
+    await page.getByRole('button', { name: 'Launch value', exact: true }).click()
     await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill('2026-11-14')
     await page.keyboard.press('Enter')
     await expect
@@ -820,7 +820,7 @@ test.describe('Property definitions made and edited in Settings @settings @edito
       .toBe('2026-11-14')
 
     await add('Homepage url')
-    const url = page.getByRole('textbox', { name: 'homepage value', exact: true })
+    const url = page.getByRole('textbox', { name: 'Homepage value', exact: true })
     await url.fill('https://example.com')
     await url.press('Enter')
     await expect

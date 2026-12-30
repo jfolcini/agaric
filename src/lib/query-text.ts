@@ -153,7 +153,7 @@ function isTextOnly(token: FilterToken): boolean {
   return (
     (token.kind === 'due' || token.kind === 'scheduled') &&
     token.value.kind === 'op' &&
-    /^[a-z]/i.test(token.raw)
+    /[a-z]/i.test(token.raw)
   )
 }
 

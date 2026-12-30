@@ -3389,7 +3389,7 @@ describe('PageModeEditor properties (#5743)', () => {
     await editorIn(container)
     await user.click(await screen.findByRole('button', { name: 'Repeats weekly' }))
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: 'repeat value' })).toHaveFocus()
+      expect(screen.getByRole('textbox', { name: 'Repeat value' })).toHaveFocus()
     })
   })
 

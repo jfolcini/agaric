@@ -36,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { splitListItems } from '@/lib/property-list'
 import { readNumber, savePropertyList } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { unsavedField } from '@/lib/unsaved-field'
 
 export interface ListEditorProps {
@@ -92,7 +93,7 @@ export function ListEditor({
     }
   }
 
-  const addLabel = t('property.addListItem', { key: prop.key })
+  const addLabel = t('property.addListItem', { key: formatPropertyName(prop.key, t) })
   return (
     <fieldset
       aria-label={ariaLabel}

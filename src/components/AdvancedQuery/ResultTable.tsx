@@ -15,6 +15,7 @@ import { QueryResultTable, type QueryResultTableProps } from '@/components/query
 import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import { useRowProperties } from '@/components/query/use-row-properties'
+import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { listCardVariants } from '@/components/ui/list-item'
 import type { ColumnFilter } from '@/lib/column-filter'
 
@@ -47,10 +48,15 @@ export function ResultTable({
   const { t } = useTranslation()
   const [rows, setEditing] = useHeldWhileEditing(results)
   // The found ones too: they show as soon as a cell's editor lets go of the held.
-  const { propertyRows, customProps } = useRowProperties([...rows, ...results], true, updatedAt)
-  // The rows of the query before stand until this one's come, and hold no column of it.
+  const { propertyRows, customProps, readAt, reading } = useRowProperties(
+    [...rows, ...results],
+    true,
+    updatedAt,
+  )
+  // The columns of the query before stand until this one's rows and their properties have come.
   const [answered, setAnswered] = useState(matches)
-  if (!loading && answered !== matches) setAnswered(matches)
+  const isRead = !loading && (results.length === 0 || readAt === updatedAt)
+  if (isRead && answered !== matches) setAnswered(matches)
   const { columns, picker } = useQueryTableColumns({
     chosen,
     filters,
@@ -59,6 +65,8 @@ export function ResultTable({
     customProps,
     onChange: onColumns,
   })
+  if (reading)
+    return <LoadingSkeleton count={3} height="h-10" ariaLabel={t('advancedQuery.searching')} />
   return (
     <div
       className={listCardVariants({ className: '@container [--table-ground:var(--card)]' })}

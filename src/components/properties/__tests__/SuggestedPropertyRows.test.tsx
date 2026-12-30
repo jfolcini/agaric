@@ -15,6 +15,7 @@ import { deferred } from '@/__tests__/helpers/invoke'
 import { SuggestedPropertyRows } from '@/components/properties/SuggestedPropertyRows'
 import type { PropertyDefinition, SuggestedProperty } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { formatPropertyName } from '@/lib/property-utils'
 
 const SUGGESTIONS: SuggestedProperty[] = [
   { key: 'isbn', tag_id: 'TAG1', tag_name: 'book' },
@@ -47,7 +48,7 @@ function renderRows(shownKeys: string[] = []) {
 }
 
 function input(key: string): HTMLInputElement {
-  return screen.getByLabelText(t('pageProperty.valueLabel', { key }))
+  return screen.getByLabelText(t('pageProperty.valueLabel', { key: formatPropertyName(key, t) }))
 }
 
 beforeEach(() => {
@@ -83,7 +84,7 @@ describe('SuggestedPropertyRows', () => {
     renderRows(['pages'])
     expect(screen.queryByTestId('suggested-property-pages')).not.toBeInTheDocument()
     await user.click(
-      screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'isbn' }) }),
+      screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'Isbn' }) }),
     )
     expect(screen.queryByTestId('suggested-property-isbn')).not.toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
@@ -154,7 +155,7 @@ describe('SuggestedPropertyRows', () => {
     await act(async () => write.resolve())
 
     expect(screen.queryByTestId('suggested-property-pages')).not.toBeInTheDocument()
-    expect(screen.getByLabelText(t('property.addListItem', { key: 'genre' }))).toHaveFocus()
+    expect(screen.getByLabelText(t('property.addListItem', { key: 'Genre' }))).toHaveFocus()
   })
 
   // A sheet takes a lost focus on itself, and Tab then starts again from its top.
@@ -195,7 +196,7 @@ describe('SuggestedPropertyRows', () => {
     await act(async () => write.resolve())
 
     expect(screen.queryByTestId('suggested-property-pages')).not.toBeInTheDocument()
-    expect(screen.getByLabelText(t('property.addListItem', { key: 'genre' }))).toHaveFocus()
+    expect(screen.getByLabelText(t('property.addListItem', { key: 'Genre' }))).toHaveFocus()
   })
 
   it('has no a11y violations', async () => {

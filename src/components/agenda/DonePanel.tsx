@@ -42,6 +42,19 @@ import { cn } from '@/lib/utils'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
+type DonePage = PageResponse<BlockRow> & { titles: Map<string, string> }
+
+/** The titles of the rows' pages, read with them: a group is headed and placed by its title. */
+async function readTitles(spaceId: string, items: BlockRow[]): Promise<Map<string, string>> {
+  try {
+    return await resolveTitles(spaceId, collectUniqueParentIds(items))
+  } catch (err) {
+    // The rows show under "Untitled" rather than not at all.
+    logger.error('DonePanel', 'Failed to resolve page titles', undefined, err)
+    return new Map()
+  }
+}
+
 export interface DonePanelProps {
   date: string // YYYY-MM-DD
   onNavigateToPage?: NavigateToPageFn | undefined
@@ -57,7 +70,6 @@ export function DonePanel({
   const { invalidationKey } = useBlockPropertyEvents()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [collapsed, setCollapsed] = useState(false)
-  const [pageTitles, setPageTitles] = useState<Map<string, string>>(new Map())
 
   // The query key carries the fetch inputs (space / date / excludePageId /
   // invalidationKey), so a change to any is a fresh query: a late load-more
@@ -88,13 +100,19 @@ export function DonePanel({
         excludePageId ?? null,
         invalidationKey,
       ],
-      queryFn: async ({ pageParam }): Promise<PageResponse<BlockRow>> => {
+      queryFn: async ({ pageParam }): Promise<DonePage> => {
         // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
-          return { items: [], next_cursor: null, has_more: false, total_count: null }
+          return {
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+            titles: new Map(),
+          }
         }
         try {
-          return unwrap(
+          const page = unwrap(
             await commands.queryByProperty(
               {
                 key: 'completed_at',
@@ -113,6 +131,7 @@ export function DonePanel({
               requireActiveScope(currentSpaceId),
             ),
           )
+          return { ...page, titles: await readTitles(currentSpaceId, page.items) }
         } catch (err) {
           logger.error('DonePanel', 'Failed to load done items', undefined, err)
           throw err
@@ -133,6 +152,7 @@ export function DonePanel({
 
   const shown = useRowsInPlace(data, `${currentSpaceId}|${date}|${excludePageId}`)
   const blocks = useMemo<BlockRow[]>(() => shown?.pages.flatMap((p) => p.items) ?? [], [shown])
+  const pageTitles = useMemo(() => new Map(shown?.pages.flatMap((p) => [...p.titles])), [shown])
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
@@ -142,31 +162,6 @@ export function DonePanel({
   // `isError` alone is NOT an initial-vs-load-more discriminator. The render
   // gates the panel on `error != null && blocks.length === 0`.
   const error = isError ? queryError : null
-
-  // Resolve parent-page titles for the loaded blocks. Kept SEPARATE from the
-  // item fetch so a title-resolve failure surfaces blocks with an "Untitled"
-  // group header rather than failing the whole panel (the resolve rejection
-  // must not propagate into the paginated-query error state). Titles are MERGED
-  // (never rebuilt) so a later partial/failed resolve can't drop a title already
-  // resolved for a still-visible page from an earlier cursor page.
-  useEffect(() => {
-    if (currentSpaceId == null) return
-    const uniqueParentIds = collectUniqueParentIds(blocks)
-    if (uniqueParentIds.length === 0) return
-    let cancelled = false
-    resolveTitles(currentSpaceId, uniqueParentIds)
-      .then((titles) => {
-        if (cancelled) return
-        setPageTitles((prev) => new Map([...prev, ...titles]))
-      })
-      .catch((err) => {
-        // Non-critical: breadcrumbs / group headers fall back to "Untitled".
-        logger.error('DonePanel', 'Failed to resolve page titles', undefined, err)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [blocks, currentSpaceId])
 
   // Re-expand the panel for a new day / space / filter. A block-property change
   // keeps the user's choice.

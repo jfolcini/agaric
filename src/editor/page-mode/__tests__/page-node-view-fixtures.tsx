@@ -101,6 +101,7 @@ export class FakeTasks implements PageTaskSource {
   })
   duplicate = vi.fn<(ids: string[]) => void>()
   openDatePicker = vi.fn<(id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void>()
+  openDatesPicker = vi.fn<(ids: string[], mode: 'due' | 'schedule') => void>()
   openDateLinkPicker = vi.fn<() => void>()
   openPropertyDrawer = vi.fn<(id: string, key?: string) => void>()
   openHistory = vi.fn<(id: string) => void>()

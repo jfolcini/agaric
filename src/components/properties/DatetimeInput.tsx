@@ -7,6 +7,7 @@
  */
 
 import type React from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
@@ -42,11 +43,12 @@ export function DatetimeInput({
   const time = useSavedDraft(parts.time)
 
   const commit = (onDay: string, at: string): void => {
+    const isSending = day.isSending || time.isSending
     day.send(onDay)
     time.send(at)
     const canonical = localPartsToDatetime(onDay, at)
     if (canonical === null) return
-    if (canonical === value) {
+    if (canonical === value && !isSending) {
       day.drop()
       time.drop()
       return
@@ -57,6 +59,17 @@ export function DatetimeInput({
       time.drop()
     })
   }
+
+  // A day picked for a new value and given no time is not lost with the editor.
+  const leave = useRef(() => {})
+  useEffect(() => {
+    leave.current = () => {
+      if (value !== null || day.value === '' || time.value !== '') return
+      const canonical = localPartsToDatetime(day.value, localTimeNow())
+      if (canonical !== null) void onCommit(canonical)
+    }
+  })
+  useEffect(() => () => leave.current(), [])
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">

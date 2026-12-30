@@ -357,6 +357,28 @@ describe('DonePanel', () => {
     })
   })
 
+  it('waits for the page’s title rather than say “Untitled” first', async () => {
+    mockedQueryByProperty.mockResolvedValue({
+      items: [makeBlock({ id: 'B1', parent_id: 'PAGE1', page_id: 'PAGE1' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    let answer = (_rows: unknown[]) => {}
+    mockedBatchResolve.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    render(<DonePanel date="2025-06-15" />)
+    await waitFor(() => expect(mockedBatchResolve).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(screen.queryByText(t('donePanel.untitled'))).not.toBeInTheDocument()
+
+    answer([{ id: 'PAGE1', title: 'My Page Title', block_type: 'page', deleted: false }])
+    expect(await screen.findByText('My Page Title')).toBeInTheDocument()
+  })
+
   it('shows a page title the resolve store holds without calling batchResolve (#5439)', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [makeBlock({ id: 'B1', parent_id: 'PAGE1', page_id: 'PAGE1' })],

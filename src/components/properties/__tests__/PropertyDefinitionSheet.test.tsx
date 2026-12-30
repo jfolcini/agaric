@@ -7,7 +7,7 @@
  */
 
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,7 @@ import { axe } from 'vitest-axe'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
 import type { AppError } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { formatPropertyName } from '@/lib/property-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { properties, SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -32,13 +33,17 @@ beforeEach(() => {
 })
 
 function rowButton(key: string): HTMLElement | null {
-  return screen.queryByRole('button', { name: t('propertiesView.editLabel', { key }) })
+  return screen.queryByRole('button', {
+    name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+  })
 }
 
 async function openRename(key: string): Promise<HTMLElement> {
   const user = userEvent.setup()
   await user.click(
-    await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+    await screen.findByRole('button', {
+      name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+    }),
   )
   return screen.findByRole('dialog')
 }
@@ -179,6 +184,20 @@ describe('PropertyDefinitionSheet', () => {
 
     await waitFor(() => expect(properties.get(MTG_1)?.has('context')).toBe(false))
     expect(properties.get(MTG_1)?.get('where-it-is')?.['value_text']).toBe('@office')
+  })
+
+  it('Enter saves the name, but not the one that ends an input-method word', async () => {
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('context')
+    await typeKey(dialog, 'setting')
+    const field = within(dialog).getByRole('textbox', { name: t('propertiesView.nameLabel') })
+    const renames = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'rename_property_key')
+
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+    expect(renames()).toHaveLength(0)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(renames()).toHaveLength(1))
+    expect(await screen.findByText('Setting')).toBeInTheDocument()
   })
 
   it("shows the backend's reason when it refuses the new key", async () => {

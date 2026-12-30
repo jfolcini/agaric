@@ -199,9 +199,10 @@ export function BlockPropertyDrawer({
   const offerBack = useCallback(
     (key: string, refs: OpRef[]) => {
       const pageId = pageStore.getState().rootParentId
-      if (pageId) offerPropertyBack(pageId, key, refs, () => void reloadProperties())
+      if (!pageId || !blockId) return
+      offerPropertyBack(pageId, blockId, key, refs, () => void reloadProperties())
     },
-    [pageStore, reloadProperties],
+    [blockId, pageStore, reloadProperties],
   )
 
   // Save / delete via shared hook
@@ -340,17 +341,20 @@ export function BlockPropertyDrawer({
   // DRAFT row, an empty value means "nothing entered": drop the
   // draft locally without a backend call (an empty `value_text` would be
   // rejected). A non-empty value clears the draft flag and persists via the
-  // shared save hook (the reload then replaces the draft with the stored row).
+  // shared save hook (the reload then replaces the draft with the stored row);
+  // refused, the row is a draft again.
   const handleSaveField = useCallback(
-    (key: string, value: string, type: string): Promise<void> => {
-      if (draftKeys.has(key)) {
+    async (key: string, value: string, type: string): Promise<void> => {
+      const isDraft = draftKeys.has(key)
+      if (isDraft) {
         if (value.trim() === '') {
           dropDraft(key)
-          return Promise.resolve()
+          return
         }
         forgetDraft(key)
       }
-      return handleSave(key, value, type)
+      const written = await handleSave(key, value, type)
+      if (isDraft && !written) setDraftKeys((prev) => new Set(prev).add(key))
     },
     [draftKeys, dropDraft, forgetDraft, handleSave],
   )
@@ -526,21 +530,22 @@ function ValueField({
       : prop.value_bool != null
         ? String(prop.value_bool === 1)
         : '')
+  const name = formatPropertyName(prop.key, t)
   return (
     <PropertyField
       propKey={prop.key}
       icon={BUILTIN_PROPERTY_ICONS[prop.key]}
-      label={formatPropertyName(prop.key, t)}
+      label={name}
       value={value}
       {...(isDate && { inputType: 'date' })}
       number={isNumber}
       unfit={unfit}
-      ariaLabel={t('property.valueLabel', { key: prop.key })}
+      ariaLabel={t('property.valueLabel', { key: name })}
       testId={`property-value-input-${prop.key}`}
       forceSaveOnBlur={isDraft}
       onSave={onSave}
       onRemove={onRemove}
-      removeAriaLabel={t('pageProperty.deletePropertyLabel', { key: prop.key })}
+      removeAriaLabel={t('pageProperty.deletePropertyLabel', { key: name })}
     />
   )
 }

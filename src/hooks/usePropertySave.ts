@@ -45,8 +45,10 @@ export interface UsePropertySaveOptions {
 }
 
 export interface UsePropertySaveReturn {
-  handleSave: (key: string, value: string, type: string) => Promise<void>
-  handleDelete: (key: string) => Promise<void>
+  /** Resolves whether the value was written, or an empty one taken off. */
+  handleSave: (key: string, value: string, type: string) => Promise<boolean>
+  /** Resolves whether the property was taken off. */
+  handleDelete: (key: string) => Promise<boolean>
 }
 
 export function usePropertySave({
@@ -62,7 +64,7 @@ export function usePropertySave({
 
   const handleDelete = useCallback(
     async (key: string) => {
-      if (!blockId) return
+      if (!blockId) return false
       const recorded = holdUndo(null)
       try {
         await handleDeleteProperty(
@@ -81,6 +83,7 @@ export function usePropertySave({
             onDeleted?.(key, refs)
           },
         )
+        return true
       } catch (err) {
         if (logTag) {
           logger.error(
@@ -94,6 +97,7 @@ export function usePropertySave({
           )
         }
         notify.error(t(deleteFailed ?? 'property.deleteFailed'))
+        return false
       } finally {
         recorded()
       }
@@ -103,7 +107,7 @@ export function usePropertySave({
 
   const handleSave = useCallback(
     async (key: string, value: string, type: string) => {
-      if (!blockId) return
+      if (!blockId) return false
       // No type has an empty value: an emptied field, or a select's "—", takes the property off.
       if (value.trim() === '') return handleDelete(key)
       const recorded = holdUndo(null)
@@ -118,11 +122,12 @@ export function usePropertySave({
         )
         if (!ok) {
           notify.error(t(invalidNumber ?? 'property.invalidNumber'))
-          return
+          return false
         }
         if (announceOnSave) {
           announce(t(announceOnSave))
         }
+        return true
       } catch (err) {
         if (logTag) {
           logger.error(
@@ -142,6 +147,7 @@ export function usePropertySave({
         // started, which is the whole failure mode the validation removed.
         const repeatReason = invalidRepeatRuleMessage(err)
         notify.error(repeatReason ?? t(saveFailed ?? 'property.saveFailed'))
+        return false
       } finally {
         recorded()
       }

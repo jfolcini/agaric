@@ -684,7 +684,7 @@ async function openMeetingsProperties(page: Page, phone: boolean): Promise<void>
   if (phone) await openPageMobile(page, 'Meetings')
   else await openPage(page, 'Meetings')
   await page.getByRole('button', { name: /^Properties/ }).click()
-  await page.getByRole('button', { name: 'Edit options for project', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit options for Project', exact: true }).click()
 }
 
 /** The page ⋮ menu's Add tag, which opens the page's tag picker. */
@@ -763,7 +763,7 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
 
   test("a select property's options editor is a bottom sheet", async ({ page }) => {
     await openMeetingsProperties(page, true)
-    await expectBottomSheet(page, page.getByRole('dialog', { name: 'Edit options for project' }))
+    await expectBottomSheet(page, page.getByRole('dialog', { name: 'Edit options for Project' }))
   })
 
   test('the Pages ⋮ menu is a bottom-sheet list', async ({ page }) => {

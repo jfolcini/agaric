@@ -23,6 +23,7 @@ import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinit
 import type { AppError, PageResponse, PropertyDefinition } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { formatPropertyName } from '@/lib/property-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { properties, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -94,7 +95,9 @@ async function unfoldBuiltins(user: User): Promise<void> {
 /** Open `key`'s property sheet from its row. */
 async function openSheet(user: User, key: string): Promise<HTMLElement> {
   await user.click(
-    await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+    await screen.findByRole('button', {
+      name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+    }),
   )
   return screen.findByRole('dialog')
 }
@@ -142,7 +145,7 @@ describe('PropertyDefinitionsList', () => {
     expect(await screen.findByText('Status')).toBeInTheDocument()
     expect(screen.queryByText('Is Space')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: t('propertiesView.editLabel', { key: 'is_space' }) }),
+      screen.queryByRole('button', { name: t('propertiesView.editLabel', { key: 'Is Space' }) }),
     ).not.toBeInTheDocument()
   })
 
@@ -727,7 +730,9 @@ describe('PropertyDefinitionsList', () => {
       const lock = screen.getByTestId(`builtin-lock-${key}`)
       expect(lock).toHaveTextContent(t('propertiesView.builtIn'))
       expect(
-        screen.queryByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+        screen.queryByRole('button', {
+          name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+        }),
       ).not.toBeInTheDocument()
     }
     expect(screen.queryByTestId('builtin-lock-custom-field')).not.toBeInTheDocument()
@@ -735,7 +740,7 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.getAllByRole('button', { name: /^Edit property / })).toHaveLength(1)
     expect(
       screen.getByRole('button', {
-        name: t('propertiesView.editLabel', { key: 'custom-field' }),
+        name: t('propertiesView.editLabel', { key: 'Custom Field' }),
       }),
     ).toBeInTheDocument()
   })
@@ -778,7 +783,7 @@ describe('PropertyDefinitionsList', () => {
   it('has no line for what a property is for where nothing says it', async () => {
     stubDefs(pageOf([makePropDef('status')]))
     render(<PropertyDefinitionsList />)
-    const name = t('propertiesView.editLabel', { key: 'status' })
+    const name = t('propertiesView.editLabel', { key: 'Status' })
     expect(await screen.findByRole('button', { name })).not.toHaveAttribute('aria-describedby')
     expect(within(screen.getByRole('listitem')).queryByRole('paragraph')).toBeNull()
   })
@@ -846,7 +851,7 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
 
     const row = await screen.findByRole('button', {
-      name: t('propertiesView.editLabel', { key: 'my-prop' }),
+      name: t('propertiesView.editLabel', { key: 'My Prop' }),
     })
     expect(row).toHaveTextContent('My Prop')
     // Shown at rest, not only on hover.
@@ -1053,7 +1058,7 @@ describe('PropertyDefinitionsList', () => {
       await screen.findByText('Priority')
       // A built-in opens no sheet at all.
       expect(
-        screen.queryByRole('button', { name: t('propertiesView.editLabel', { key: 'priority' }) }),
+        screen.queryByRole('button', { name: t('propertiesView.editLabel', { key: 'Priority' }) }),
       ).not.toBeInTheDocument()
 
       const sheet = await openSheet(user, 'project')
@@ -1112,6 +1117,7 @@ describe('PropertyDefinitionsList', () => {
         name: t('propertiesView.inUseTitle', { name: 'Context' }),
       })
       expect(dialog).toHaveTextContent(t('propertiesView.inUseDescription', { count: 2 }))
+      expect(dialog).toHaveTextContent(t('propertiesView.inUseTrashNote'))
       expect(within(dialog).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
       expect(await axe(dialog)).toHaveNoViolations()
       await user.click(

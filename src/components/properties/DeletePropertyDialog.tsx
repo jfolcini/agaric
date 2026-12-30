@@ -62,7 +62,7 @@ export function DeletePropertyDialog({
         <Header>
           <Title>{t('propertiesView.inUseTitle', { name })}</Title>
           <Description>
-            {t('propertiesView.inUseDescription', { count })} {t('propertiesView.mergeTrashNote')}
+            {t('propertiesView.inUseDescription', { count })} {t('propertiesView.inUseTrashNote')}
           </Description>
         </Header>
         <Footer>

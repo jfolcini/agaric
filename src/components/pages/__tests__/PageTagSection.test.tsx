@@ -432,6 +432,21 @@ describe('PageTagSection interaction', () => {
     expect(onCreateTag).toHaveBeenCalledOnce()
   })
 
+  it('leaves the Enter that ends a composition to the input method', () => {
+    const onCreateTag = vi.fn()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="にほん"
+        availableTags={[]}
+        onCreateTag={onCreateTag}
+      />,
+    )
+    fireEvent.keyDown(screen.getByLabelText('Search tags'), { key: 'Enter', keyCode: 229 })
+    expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
   it('calls onCreateTag on Enter when no available tags and query present', async () => {
     const onCreateTag = vi.fn()
     const user = userEvent.setup()
