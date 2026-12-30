@@ -52,24 +52,29 @@ export function useCheckboxSyntax({
       // Not only once the write is sent, which waits for the one of the `- ` typed first: an
       // Enter meanwhile makes the next line what this one shows.
       show(before, state)
-      void optimisticWrite(focusedBlockId, () => ({
-        patch: { todo_state: state },
-        send: () => setTodoState(focusedBlockId, state),
-        failed: (err: unknown) => {
-          show(state, before)
-          if (err instanceof TaskStateKept) return
-          logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
-          notify.error(t('blockTree.setTaskStateFailed'))
-        },
-        commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
-          // The state and the style it takes off are one undo entry.
-          const cleared = before !== null ? [] : await clearListStyles([focusedBlockId])
-          if (rootParentId) {
-            useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
-          }
-          void reloadIfRepeating(focusedBlockId, state, pageStore)
-        },
-      }))
+      void optimisticWrite(focusedBlockId, ({ blocksById: latest }) => {
+        // A list marker typed before this one may have taken the state off since.
+        const now = latest.get(focusedBlockId)?.todo_state ?? null
+        const held = now === state ? before : now
+        return {
+          patch: { todo_state: state },
+          send: () => setTodoState(focusedBlockId, state),
+          failed: (err: unknown) => {
+            show(state, held)
+            if (err instanceof TaskStateKept) return
+            logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
+            notify.error(t('blockTree.setTaskStateFailed'))
+          },
+          commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
+            // The state and the style it takes off are one undo entry.
+            const cleared = held !== null ? [] : await clearListStyles([focusedBlockId])
+            if (rootParentId) {
+              useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
+            }
+            void reloadIfRepeating(focusedBlockId, state, pageStore)
+          },
+        }
+      })
     },
     [focusedBlockId, rootParentId, t, pageStore],
   )
