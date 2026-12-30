@@ -15,6 +15,7 @@ import {
   delegatedLinkClickProps,
   useOpenInBackgroundTab,
   useOpenLinkInNewTab,
+  useOpenPageOnClick,
 } from '@/hooks/useOpenInBackgroundTab'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -216,6 +217,31 @@ describe('link chips and the side pane', () => {
       { pageId: 'LINKED', title: 'Linked page' },
     ])
     expect(useTabsStore.getState().activeTabIndex).toBe(0)
+  })
+})
+
+describe('a page’s name', () => {
+  function Name() {
+    const openPage = useOpenPageOnClick()
+    return (
+      <button type="button" onClick={(e) => openPage(e, 'NAMED', 'Named page')}>
+        {useSidePane()?.pageId ?? 'closed'}
+      </button>
+    )
+  }
+
+  it.each([
+    ['plain', {}, 'NAMED', 1, 'closed'],
+    ['Ctrl', { ctrlKey: true }, 'CUR', 2, 'closed'],
+    ['Cmd', { metaKey: true }, 'CUR', 2, 'closed'],
+    ['Shift', { shiftKey: true }, 'CUR', 1, 'NAMED'],
+  ])('opens on a %s click', (_, keys, onScreen, tabs, pane) => {
+    render(<Name />, { wrapper: SidePaneProvider })
+    const name = screen.getByRole('button')
+    fireEvent.click(name, keys)
+    expect(activeTop()?.pageId).toBe(onScreen)
+    expect(useTabsStore.getState().tabs).toHaveLength(tabs)
+    expect(name).toHaveTextContent(pane)
   })
 })
 

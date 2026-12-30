@@ -94,6 +94,7 @@ import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
 import { fenceToCode } from '@/editor/fence-to-code'
 import { pageFootnotes } from '@/editor/footnotes'
+import { heldBlockLetGo } from '@/editor/held-caret'
 import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
@@ -147,7 +148,6 @@ import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndoWhile } from '@/stores/undo-holds'
 import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
-import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker loads on first use, not boot.
@@ -1521,9 +1521,9 @@ export function BlockTree({
     if (preserveEmptyBlockIds.current.delete(prevId)) return
 
     const spaceId = useSpaceStore.getState().currentSpaceId
-    // A link picked in the palette goes back into the block it was opened from. A page
-    // opened from it unmounts this tree first: the store it left is still the block's.
-    void paletteClosed().then(() =>
+    // What was opened from the block gives it the caret back, or a link picked in the palette. A
+    // page opened from there unmounts this tree first: the store it left is still the block's.
+    void heldBlockLetGo(prevId).then(() =>
       deleteBlockIfLeakedEmpty({
         blockId: prevId,
         zoomedBlockId,
@@ -1969,7 +1969,7 @@ export function BlockTree({
               setVoiceNoteBlockId={setVoiceNoteBlockId}
               meetingBlockId={meetingBlockId}
               setMeetingBlockId={setMeetingBlockId}
-              onMeetingCreated={() => void load()}
+              onMeetingCreated={load}
               moveToPage={
                 movingIds && {
                   excludedIds: rootParentId === null ? movingIds : [rootParentId, ...movingIds],

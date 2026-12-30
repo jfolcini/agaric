@@ -81,16 +81,17 @@ export function journalPanelId(mode: string): string {
 
 export function JournalControls(): React.ReactElement {
   const { t } = useTranslation()
-  const { mode, currentDate, setMode, setCurrentDate, navigateToDate, goToToday } = useJournalStore(
-    useShallow((s) => ({
-      mode: s.mode,
-      currentDate: s.currentDate,
-      setMode: s.setMode,
-      setCurrentDate: s.setCurrentDate,
-      navigateToDate: s.navigateToDate,
-      goToToday: s.goToToday,
-    })),
-  )
+  const { mode, currentDate, openMode, setCurrentDate, navigateToDate, goToToday } =
+    useJournalStore(
+      useShallow((s) => ({
+        mode: s.mode,
+        currentDate: s.currentDate,
+        openMode: s.openMode,
+        setCurrentDate: s.setCurrentDate,
+        navigateToDate: s.navigateToDate,
+        goToToday: s.goToToday,
+      })),
+    )
   const today = useToday()
   const [calendarOpen, setCalendarOpen] = useState(false)
   // A dragged task opens the calendar for one drop.
@@ -258,7 +259,7 @@ export function JournalControls(): React.ReactElement {
           (Agenda fires IPC on mount); Enter, Space or a click selects. */}
       <Tabs
         value={mode}
-        onValueChange={(next) => setMode(next as JournalMode)}
+        onValueChange={(next) => openMode(next as JournalMode)}
         activationMode="manual"
         className="contents"
       >
@@ -288,7 +289,7 @@ export function JournalControls(): React.ReactElement {
         modes={JOURNAL_MODES}
         mode={mode}
         labels={modeLabels}
-        onSelect={setMode}
+        onSelect={openMode}
       />
 
       <div className="hidden sm:block flex-1" />
@@ -421,7 +422,7 @@ export function JournalControls(): React.ReactElement {
                 }}
                 onSelectWeek={(dates) => {
                   if (dates.length > 0) {
-                    navigateToDate(dates[0] as Date, 'weekly')
+                    openMode('weekly', dates[0] as Date)
                     setCalendarOpen(false)
                   }
                 }}

@@ -5,7 +5,8 @@
 //! "Tagged with it" is the tag page's set (`TaggedItemsSection`): pages and
 //! content blocks carrying the tag directly, attached or written inline,
 //! live, in the tag's space, neither a template's by the query engine's rule
-//! (`build_query_ctx`) nor a saved view.
+//! (`build_query_ctx`) nor a saved view. A query block is in that list, but it
+//! names the tag it looks for: it is offered nothing and set nothing.
 
 use std::sync::Arc;
 
@@ -62,7 +63,7 @@ pub struct TaggedWriteCounts {
 
 /// The keys `block_id` is offered and does not hold, each once, from the
 /// first tag by name that lists it. Nothing for a block that is gone, in the
-/// Trash, under a template page or a saved view. A task on the journal
+/// Trash, under a template page, a saved view or a query block. A task on the journal
 /// template is offered them: each new day copies what it holds.
 ///
 /// # Errors
@@ -86,7 +87,8 @@ pub async fn list_suggested_properties_inner(
                                      WHERE tp.block_id = b.page_id AND tp.key = 'template'
                                        AND tp.value_text = 'true')
                      AND b.id NOT IN (SELECT block_id FROM block_properties
-                                      WHERE key = 'saved_view'))
+                                      WHERE key = 'saved_view')
+                     AND COALESCE(b.content, '') NOT GLOB '{{query *}}')
            ),
            givers(id, content) AS (
                SELECT DISTINCT g.id, g.content FROM direct d
@@ -166,6 +168,7 @@ async fn tagged_rows(
                                AND (tp.key = 'template'
                                     OR tp.key = 'journal-template' AND b.todo_state IS NOT NULL))
              AND b.id NOT IN (SELECT block_id FROM block_properties WHERE key = 'saved_view')
+             AND COALESCE(b.content, '') NOT GLOB '{{query *}}'
            ORDER BY b.id"#,
         tag_id,
         include_nested,

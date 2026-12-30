@@ -75,8 +75,8 @@ describe('MonthlyDayCell', () => {
     render(<MonthlyDayCell {...defaultProps} isCurrentMonth={false} />)
     const cell = screen.getByRole('gridcell')
     // Dimming the cell itself lets the grid's `bg-border` show through as a grey slab.
-    expect(cell).not.toHaveClass('opacity-40')
-    expect(cell).toHaveClass('[&>*]:opacity-40')
+    expect(cell).not.toHaveClass('opacity-80')
+    expect(cell).toHaveClass('[&>*]:opacity-80', 'contrast-more:[&>*]:opacity-100')
     expect(cell).toHaveClass('bg-background')
     expect(cell).toHaveAttribute('data-drop-date', '2025-01-15')
     // It would hide the cell from the pointer that carries a task.
@@ -85,7 +85,7 @@ describe('MonthlyDayCell', () => {
 
   it('current month cell does not dim its content', () => {
     render(<MonthlyDayCell {...defaultProps} />)
-    expect(screen.getByRole('gridcell')).not.toHaveClass('[&>*]:opacity-40')
+    expect(screen.getByRole('gridcell')).not.toHaveClass('[&>*]:opacity-80')
   })
 
   it('calls onNavigateToDate on click for current month', async () => {
@@ -97,7 +97,7 @@ describe('MonthlyDayCell', () => {
     expect(onNavigateToDate).toHaveBeenCalledWith('2025-01-15')
   })
 
-  it('does NOT call onNavigateToDate for adjacent month', async () => {
+  it('calls onNavigateToDate on click for adjacent month', async () => {
     const user = userEvent.setup()
     const onNavigateToDate = vi.fn()
     render(
@@ -109,7 +109,7 @@ describe('MonthlyDayCell', () => {
     )
 
     await user.click(screen.getByRole('gridcell'))
-    expect(onNavigateToDate).not.toHaveBeenCalled()
+    expect(onNavigateToDate).toHaveBeenCalledWith('2025-01-15')
   })
 
   it('keyboard: Enter triggers navigation for current month', async () => {
@@ -576,7 +576,7 @@ describe('MonthlyDayCell', () => {
           detail={{ firstBlock: note, tasks: [task(1)], projected: [], otherCounts: {} }}
         />,
       )
-      expect(cell()).toHaveClass('[&>*]:opacity-40')
+      expect(cell()).toHaveClass('[&>*]:opacity-80')
       expect(cell()).toHaveTextContent(/^15Walked to the lakeTask 1$/)
     })
 

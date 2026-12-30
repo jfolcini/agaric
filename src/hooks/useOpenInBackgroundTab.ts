@@ -39,6 +39,24 @@ export function useOpenInBackgroundTab(): OpenInBackgroundTab | undefined {
 }
 
 /**
+ * The click on a page's name: here, or with Ctrl/Cmd in a tab behind and with Shift in the side
+ * pane, where there is one.
+ */
+export function useOpenPageOnClick(): (e: React.MouseEvent, pageId: string, title: string) => void {
+  const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openInBackgroundTab = useOpenInBackgroundTab()
+  const openInSidePane = useOpenInSidePane()
+  return useCallback(
+    (e, pageId, title) => {
+      if ((e.ctrlKey || e.metaKey) && openInBackgroundTab) openInBackgroundTab(pageId, title)
+      else if (e.shiftKey && openInSidePane) openInSidePane(pageId, title)
+      else navigateToPage(pageId, title)
+    },
+    [navigateToPage, openInBackgroundTab, openInSidePane],
+  )
+}
+
+/**
  * Opens a link chip's target in a new tab behind the active one, on the block a `((ref))` names;
  * `'side-pane'` opens its page in the side pane instead, where there is one.
  */

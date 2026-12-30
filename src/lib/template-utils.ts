@@ -125,7 +125,39 @@ export async function loadTemplatePageIds(spaceId: string | null): Promise<Set<s
 export async function loadTemplatePagesWithPreview(
   spaceId: string | null,
 ): Promise<Array<{ id: string; content: string; preview: string | null }>> {
-  const pages = await loadTemplatePages(spaceId)
+  return withPreviews(await loadTemplatePages(spaceId))
+}
+
+/** What the Templates view lists: a page template, the journal's, or a page that is both. */
+export interface ListedTemplate {
+  id: string
+  content: string
+  preview: string | null
+  isTemplate: boolean
+  isJournalTemplate: boolean
+}
+
+/** Every page of the space that is a template or its journal template, with its preview. */
+export async function loadListedTemplates(spaceId: string): Promise<ListedTemplate[]> {
+  const [templates, journalTemplates] = await Promise.all([
+    loadTemplatePages(spaceId),
+    loadJournalTemplatePages(spaceId),
+  ])
+  const ids = new Set(templates.map((page) => page.id))
+  const journalIds = new Set(journalTemplates.map((page) => page.id))
+  const pages = [...templates, ...journalTemplates.filter((page) => !ids.has(page.id))]
+  return (await withPreviews(pages)).map(({ id, content, preview }) => ({
+    id,
+    content,
+    preview,
+    isTemplate: ids.has(id),
+    isJournalTemplate: journalIds.has(id),
+  }))
+}
+
+async function withPreviews(
+  pages: BlockRow[],
+): Promise<Array<{ id: string; content: string; preview: string | null }>> {
   if (pages.length === 0) return []
 
   let firstChildren: Record<string, BlockRow> = {}

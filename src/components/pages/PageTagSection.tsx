@@ -15,13 +15,15 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
+import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
+import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
 
-/** A tag set on the page itself: the tag chip, in the tag's colour, with its remove button. */
+/** A tag set on the page itself: the tag chip, in the tag's colour, which opens the tag, with its remove button. */
 function AppliedTag({
   tag,
   onRemoveTag,
@@ -32,11 +34,18 @@ function AppliedTag({
   onFocusLost: () => void
 }) {
   const { t } = useTranslation()
+  const openTag = useTagClickHandler()
+  const openBehind = useOpenInBackgroundTab()
   return (
     <FilterPill
       tone="tag"
       style={useTagColorStyle(tag.id)}
       label={tag.name}
+      onClick={(e) => {
+        if ((e.ctrlKey || e.metaKey) && openBehind) openBehind(tag.id, tag.name)
+        else openTag(tag.id)
+      }}
+      {...delegatedMiddleClickProps(() => openBehind && (() => openBehind(tag.id, tag.name)))}
       onRemove={() => onRemoveTag(tag.id)}
       onFocusLost={onFocusLost}
       removeAriaLabel={t('pageHeader.removeTag', { name: tag.name })}

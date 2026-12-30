@@ -44,6 +44,7 @@ import type { DayEntry } from '@/lib/date-utils'
 import { formatDate, formatJournalTitle, getCalendarMonthRange } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { marksSideTasks } from '@/lib/mark-above'
+import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { cn } from '@/lib/utils'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
@@ -90,18 +91,32 @@ function usePaneLayout(mode: JournalMode) {
   return { tasksBeside, weekColumns, fillsPane: mode === 'monthly' || weekColumns }
 }
 
-export function JournalPage({
-  onBlockClick: _onBlockClick,
-  onNavigateToPage,
-}: JournalPageProps): React.ReactElement {
-  const { mode, currentDate, scrollToDate, scrollToPanel, clearScrollTarget } = useJournalStore(
+/** Scrolls to the day or the panel the store asks for (Today, a badge), and clears the request. */
+function useJournalScrollTargets(weekColumns: boolean): void {
+  const { scrollToDate, scrollToPanel, clearScrollTarget } = useJournalStore(
     useShallow((s) => ({
-      mode: s.mode,
-      currentDate: s.currentDate,
       scrollToDate: s.scrollToDate,
       scrollToPanel: s.scrollToPanel,
       clearScrollTarget: s.clearScrollTarget,
     })),
+  )
+  const options = { behavior: 'smooth', block: 'start', onComplete: clearScrollTarget } as const
+  useScrollToFocus(scrollToDate && !weekColumns ? `journal-${scrollToDate}` : null, options)
+  useScrollToFocus(scrollToPanel ? `journal-${scrollToPanel}-panel` : null, options)
+  // In columns every day starts at the top.
+  useEffect(() => {
+    if (scrollToDate === null || !weekColumns) return
+    scrollViewToTop()
+    clearScrollTarget()
+  }, [scrollToDate, weekColumns, clearScrollTarget])
+}
+
+export function JournalPage({
+  onBlockClick: _onBlockClick,
+  onNavigateToPage,
+}: JournalPageProps): React.ReactElement {
+  const { mode, currentDate } = useJournalStore(
+    useShallow((s) => ({ mode: s.mode, currentDate: s.currentDate })),
   )
   const calendarRange = useMemo(() => getCalendarMonthRange(currentDate), [currentDate])
   const { pageMap, loading, fetchedThisMount, addPage } = useCalendarPageDates(calendarRange)
@@ -126,19 +141,9 @@ export function JournalPage({
     onPageCreated: addPage,
   })
 
-  // Scroll to a specific day section when requested (e.g., Today button in weekly/monthly)
-  useScrollToFocus(scrollToDate ? `journal-${scrollToDate}` : null, {
-    behavior: 'smooth',
-    block: 'start',
-    onComplete: clearScrollTarget,
-  })
+  const { tasksBeside, weekColumns, fillsPane } = usePaneLayout(mode)
 
-  // Scroll to a specific panel (due/references/done) when requested from badges
-  useScrollToFocus(scrollToPanel ? `journal-${scrollToPanel}-panel` : null, {
-    behavior: 'smooth',
-    block: 'start',
-    onComplete: clearScrollTarget,
-  })
+  useJournalScrollTargets(weekColumns)
 
   /** Build a DayEntry from a Date. */
   const makeDayEntry = useCallback(
@@ -159,7 +164,6 @@ export function JournalPage({
     [pageMap, createdPages, journalDateFormat],
   )
 
-  const { tasksBeside, weekColumns, fillsPane } = usePaneLayout(mode)
   const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
   const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
 
