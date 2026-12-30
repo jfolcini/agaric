@@ -10,10 +10,10 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { htmlBodyToOutline, type OutlineBlock } from '@/editor/html-to-blocks'
 import { createInlineTurndown } from '@/editor/inline-turndown'
 import { parse } from '@/editor/markdown-serializer'
-import { parseUsableHtmlBody } from '@/editor/pasted-input'
 
 /** Convert an HTML fragment to the outline blocks via the real Turndown config. */
 function convert(html: string): OutlineBlock[] {

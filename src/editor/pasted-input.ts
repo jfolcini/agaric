@@ -10,6 +10,7 @@
  * blocks here, so that a paste of it moves them (`paste_blocks`).
  */
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
@@ -31,38 +32,6 @@ export const SOURCE_LINE_ATTR = 'data-source-line'
 export const isBufferCopy = (html: string): boolean => html.includes(`${SOURCE_LINE_ATTR}=""`)
 
 export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
-
-/**
- * Parse a clipboard HTML string and return its `body` iff it is "usable" —
- * after stripping tags it carries some visible text AND it actually contains
- * at least one HTML tag (a `text/html` that is really just escaped plain
- * text has no element children and is better handled by the plain-text
- * path). Browsers commonly wrap a copied fragment in
- * `<html><body><!--StartFragment-->…<!--EndFragment--></body></html>`, so the
- * wrapper alone (no inner text) is correctly rejected. Returns `null` when
- * unusable or unavailable (no `DOMParser`).
- *
- * The single parse point for the whole paste path: `handlePaste`
- * calls this ONCE to both decide usability and obtain the `body` it threads
- * into `convertAndInsert`, so the identical clipboard string is DOM-parsed
- * once, and the blocking half happens on the main thread only once before
- * `handlePaste` can return.
- *
- * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
- * false and the paste falls through to the plain-text path — so the usability
- * assertions belong here and nowhere else. A host with no
- * `DOMParser` gets `null` too, so the browser's default paste runs there;
- * every environment this app ships to has one.
- *
- * @internal Exported for testing.
- */
-export function parseUsableHtmlBody(html: string): HTMLElement | null {
-  if (html === '' || typeof DOMParser === 'undefined') return null
-  const { body } = new DOMParser().parseFromString(html, 'text/html')
-  if (body.querySelector('*') === null) return null
-  if (body.textContent.trim().length === 0) return null
-  return body
-}
 
 /**
  * The files a paste attaches. A program that copies text as HTML can put a picture of it beside it,

@@ -21,6 +21,7 @@
 import type TurndownService from 'turndown'
 import { strikethrough } from 'turndown-plugin-gfm'
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import {
   htmlBodyToOutline,
@@ -28,7 +29,6 @@ import {
   type OutlineBlock,
   outlineToDocument,
 } from '@/editor/html-to-blocks'
-import { parseUsableHtmlBody } from '@/editor/pasted-input'
 import { createMarkdownTurndown } from '@/lib/markdown-turndown'
 
 /** Whether a pasted link keeps its address: that of a page, of a mailbox or a phone number. */

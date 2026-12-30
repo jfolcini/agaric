@@ -78,6 +78,7 @@ import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-block'
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { pasteDrop } from '@/editor/extensions/copy-forms'
 import {
   literalLines,
@@ -98,13 +99,7 @@ import {
 } from '@/editor/page-mode/page-document'
 import { treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
-import {
-  ownCopy,
-  type PastedBlocksInput,
-  parseUsableHtmlBody,
-  pasteFiles,
-  takePictures,
-} from '@/editor/pasted-input'
+import { ownCopy, type PastedBlocksInput, pasteFiles, takePictures } from '@/editor/pasted-input'
 import { asLinesOf, outsideText } from '@/editor/pasted-text'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
