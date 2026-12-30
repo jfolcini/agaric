@@ -20,7 +20,7 @@ import { copyBlocks, reportCopyFailed, selectionByPage } from '@/components/bloc
 import { scrollBlockIntoView } from '@/components/block-tree/use-block-action-orchestration'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { holdPastesUntil } from '@/lib/copy-in-flight'
-import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { isEditableTarget, matchesShortcutBinding, turnIntoChord } from '@/lib/keyboard-config'
 import {
   clearTreeInteractionIfHolder,
   isLastInteractedTree,
@@ -514,18 +514,18 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
     ],
   )
 
-  // ── Keyboard shortcut: heading level (configurable) ──────────────────
+  // ── Keyboard shortcut: turn into a heading or a list (configurable) ──
   useEffect(
     () =>
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e) => {
-        const level = headingChordLevel(e)
-        if (level === null) return
+        const type = turnIntoChord(e)
+        if (type === null) return
         // A non-owning tree's slash-command path would route into
         // `applyContentEdit` against ITS idle editor (content-overwrite
         // risk); the gate (addOwnedBlockListener) confines the chord to the
         // owning tree.
         e.preventDefault()
-        void handleSlashCommand({ id: `h${level}`, label: `Heading ${level}` })
+        void handleSlashCommand({ id: type.startsWith('h') ? type : `turn-${type}`, label: type })
       }),
     [focusedBlockId, pageStore, handleSlashCommand],
   )

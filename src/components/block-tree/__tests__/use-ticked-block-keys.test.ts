@@ -85,6 +85,11 @@ describe('a key on ticked blocks', () => {
     ['Ctrl+Enter', { key: 'Enter', ...CTRL }, ['onCycleTodo', ['A', 'B']]],
     ['Ctrl+Shift+2', { key: '@', code: 'Digit2', ...CTRL_SHIFT }, ['onSetPriority', '2']],
     ['Ctrl+Alt+3', { key: '3', code: 'Digit3', ...CTRL_ALT }, ['onTurnInto', ['A', 'B'], 'h3']],
+    [
+      'Ctrl+Shift+8',
+      { key: '*', code: 'Digit8', ...CTRL_SHIFT },
+      ['onTurnInto', ['A', 'B'], 'bullet-list'],
+    ],
     ['Delete', { key: 'Delete' }, ['onDelete']],
     ['Backspace', { key: 'Backspace' }, ['onDelete']],
   ])('%s acts on all of them, once', async (_name, key, action) => {
