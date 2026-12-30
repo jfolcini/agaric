@@ -31,7 +31,7 @@ import {
   underline,
 } from '@/editor/__tests__/builders'
 import { underscoreNeedsEscape, underscoreRunFlank } from '@/editor/markdown-common'
-import { MAX_MARKER_INDENT } from '@/editor/markdown-parse/vocab'
+import { MAX_LINK_SCAN, MAX_MARKER_INDENT } from '@/editor/markdown-parse/vocab'
 import {
   __resetSerializerToastsForTests,
   notifyUnknownNodeTypeToast,
@@ -2544,21 +2544,15 @@ describe('code blocks', () => {
 // -- hardening: link scan depth -----------------------------------------------
 
 describe('hardening: link scan depth', () => {
-  it('unclosed [ with 20KB of text does not hang (capped scan, not O(n^2))', () => {
-    const huge = `[${'a'.repeat(20_000)}`
-    const start = performance.now()
-    const result = parse(huge)
-    const elapsed = performance.now() - start
-    // The scan is capped at MAX_LINK_SCAN, so the capped path completes in
-    // ~100ms; a removed cap would be O(n^2) over 20KB → multiple SECONDS. The
-    // budget only needs to distinguish those two regimes. The earlier 100ms was
-    // too tight for CI jitter (observed 111ms → flaky cancellation of the whole
-    // run); 1000ms keeps a clean regression signal with no flake (measure,
-    // don't imagine).
-    expect(elapsed).toBeLessThan(1000)
-    // The unclosed bracket is treated as literal text
-    expect(result.content).toHaveLength(1)
-    expect(result.content?.[0]?.type).toBe('paragraph')
+  it.each([
+    ['link', '', (label: string) => linked(label, 'u')],
+    ['image', '!', (label: string) => ({ type: 'image', attrs: { alt: label, src: 'u' } })],
+  ])('looks for the ] of a %s MAX_LINK_SCAN characters ahead, no further', (_what, sigil, node) => {
+    const label = 'a'.repeat(MAX_LINK_SCAN - 1)
+    expect(parse(`${sigil}[${label}](u)`)).toEqual(doc(paragraph(node(label) as InlineNode)))
+
+    const tooLong = `${sigil}[${label}a](u)`
+    expect(parse(tooLong)).toEqual(doc(paragraph(text(tooLong))))
   })
 })
 

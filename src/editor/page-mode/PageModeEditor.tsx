@@ -104,6 +104,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
+import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
@@ -1432,7 +1433,7 @@ function PageModeDocument({
     else {
       takeFocused()
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-      if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus()
+      if (blocks.length <= 1 && !blocks[0]?.content) focusSoon(editor)
     }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()

@@ -25,7 +25,7 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
 - **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
   *Select all* takes every page the list has, those further down that are not loaded yet too, but not the pages in a closed folder. `Escape`, or Back on Android, ends the selection.
-  The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
+  The bar that appears at the foot of the view moves no row; it trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
 - **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it and goes on in the text, and leaving the title or the page saves it too; `Esc` takes back what was typed.
   *Rename* in the menu opens with the page's own name selected, without its folder, so typing replaces it.
   A title that could not be saved, as when another page has it, stays in the field, marked, so you can change a word of it; `Esc` gives the old one back.

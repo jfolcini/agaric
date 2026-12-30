@@ -49,18 +49,19 @@ beforeEach(() => {
   vi.clearAllMocks()
   resetAllShortcuts()
   __resetCalendarPageDatesForTests()
+  // b1 — `list_journal_pages_in_range` is required-active; seed an active
+  // space so the calendar-highlight mount fetch runs.
+  // Before the date: a switch of space brings that space's own.
+  useSpaceStore.setState({
+    currentSpaceId: 'SPACE_TEST',
+    availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
+    isReady: true,
+  })
   useJournalStore.setState({
     mode: 'daily',
     currentDate: new Date(2025, 5, 15),
     scrollToDate: null,
     scrollToPanel: null,
-  })
-  // b1 — `list_journal_pages_in_range` is required-active; seed an active
-  // space so the calendar-highlight mount fetch runs.
-  useSpaceStore.setState({
-    currentSpaceId: 'SPACE_TEST',
-    availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
-    isReady: true,
   })
   // The two commands the controls fire on mount: the calendar-highlight page
   // fetch (a flat `BlockRow[]`, no pagination envelope) and the dropdown's

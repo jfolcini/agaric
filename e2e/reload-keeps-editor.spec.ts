@@ -316,7 +316,7 @@ test.describe('a reload of the open page keeps its editor and rows (#6533) @edit
     await delayPageLoads(page, 300)
 
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await expect.poll(() => loadsSettled(page, pageId)).toBe(1)
     await expect(last).not.toContainText('typed')
 
@@ -394,10 +394,10 @@ test.describe('a reload of the open page keeps its editor and rows (#6533) @edit
       // each completed reload re-reads them.
       await blurEditors(page)
       await page.keyboard.press('Control+z')
-      await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+      await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
       await expect(state.shown(row)).toHaveCount(0)
       await page.keyboard.press('Control+y')
-      await expect(page.getByLabel('Notifications alt+T').getByText(/Red(one|id)/)).toBeVisible()
+      await expect(page.getByLabel('Notifications F8').getByText(/Red(one|id)/)).toBeVisible()
       await expect(state.shown(row)).toHaveCount(1)
 
       expect(await treeMutations(page)).toEqual(UNCHANGED_TREE)
@@ -441,7 +441,7 @@ test.describe('after an MCP write, Ctrl+Z undoes the agent’s op, then the user
 
     await page.keyboard.press('Control+z')
     await expect.poll(() => storedContent(page, GS1)).toBe(gs1)
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await page.keyboard.press('Control+z')
     await expect.poll(() => priorityOf(page, GS2)).toBeNull()
     expect(await storedContent(page, GS3)).toBe(`${GS3_TEXT} typed`)
@@ -656,7 +656,7 @@ test.describe('a dirty editor’s save keeps the peer’s edit a reload brought 
     await waitForBoot(page)
 
     await expect(
-      page.getByLabel('Notifications alt+T').getByText('Recovered 1 unsaved draft'),
+      page.getByLabel('Notifications F8').getByText('Recovered 1 unsaved draft'),
     ).toBeVisible()
     expect(await storedContent(page, GS3)).toBe(`${PEER_TEXT}\nstatus:: kept`)
   })

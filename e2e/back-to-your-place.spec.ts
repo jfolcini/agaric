@@ -284,12 +284,16 @@ test.describe('Edit as Markdown keeps the place @editor @pages', () => {
     const main = page.locator('#main-content')
     await main.evaluate((el) => el.scrollTo(0, el.scrollHeight))
     await expect(page.locator(ROWS).last()).not.toBeInViewport()
-    const left = await main.evaluate((el) => el.scrollTop)
+    // Not `scrollTop`: it goes on growing while the rows above the view are measured.
+    const references = '[data-slot="below-notes"] li'
+    const left = await placeAtRest(page, references)
+    expect(left?.text).toMatch(/^Order \d+ for/)
 
     const buffer = await openMarkdown(page)
     await expect(buffer.locator('[data-source-line]').first()).toBeInViewport()
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(left)
+    await expect(buffer).toHaveCount(0)
+    expect(await placeAtRest(page, references)).toEqual(left)
   })
 })
 

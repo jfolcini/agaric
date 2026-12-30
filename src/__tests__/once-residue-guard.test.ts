@@ -16,11 +16,12 @@
  * the global `afterEach` in `src/test-setup.ts` throws on anything left in it.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   beginOnceResidueTest,
   onceLeakMessage,
+  restoreMockImplementations,
   takeOnceLeaks,
 } from '@/__tests__/helpers/once-residue'
 
@@ -192,6 +193,53 @@ describe('once-residue guard', () => {
       expect(msg).toContain('#4211')
       expect(msg).toContain('this test is the victim, not the cause')
       expect(msg).toContain('`vi.restoreAllMocks()` skips `vi.fn()` mocks')
+    })
+  })
+
+  describe('restoreMockImplementations', () => {
+    const seeded = vi.fn(() => 'BASE')
+    seeded.mockReturnValue('SEEDED')
+
+    it.each<[string, () => unknown]>([
+      ['mockReturnValue', () => seeded.mockReturnValue('LEFT')],
+      ['mockReset', () => seeded.mockReset()],
+    ])('gives a mock back what its file seeded it with after a test’s %s', (_how, change) => {
+      change()
+      expect(seeded()).not.toBe('SEEDED')
+
+      restoreMockImplementations()
+
+      expect(seeded()).toBe('SEEDED')
+    })
+
+    describe('with a mock set in a beforeAll', () => {
+      const set = vi.fn()
+      beforeAll(() => {
+        set.mockReturnValue('BEFORE ALL')
+      })
+
+      it('keeps that answer', () => {
+        expect(set()).toBe('BEFORE ALL')
+      })
+    })
+
+    it('keeps the answer a mock is made with as a test imports its module', async () => {
+      const made = vi.fn()
+      made.mockReturnValue('SEEDED')
+      await Promise.resolve()
+      made.mockReturnValue('LEFT')
+
+      restoreMockImplementations()
+      expect(made()).toBe('SEEDED')
+    })
+
+    it('gives a spy the real function back, whatever the test that made it had it do', () => {
+      const target = { read: () => 'REAL' }
+      vi.spyOn(target, 'read').mockReturnValue('LEFT')
+
+      restoreMockImplementations()
+
+      expect(target.read()).toBe('REAL')
     })
   })
 })

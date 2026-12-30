@@ -33,7 +33,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 - The **picker triggers** — `[[`, `#`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
   They can't be moved.
 - Some keys are fixed: their rows in Settings → Keyboard have no edit button.
-  They are the editor's structural keys (`Enter`, `Escape`, `Backspace`, `Shift+Enter`, `Tab`, the arrow keys and their `Shift` chords), `Ctrl+B` / `Ctrl+I`, `Ctrl+Shift+V`, `Alt+↓`, the command palette's own keys, Trash's batch keys, the History list's navigation keys, the canvas's arrow and `Tab` keys, closing a focused tab, and mouse chords.
+  They are the editor's structural keys (`Enter`, `Escape`, `Backspace`, `Shift+Enter`, `Tab`, the arrow keys and their `Shift` chords), `Ctrl+B` / `Ctrl+I`, `Ctrl+Shift+V`, `Alt+↓`, the command palette's own keys, `F8`, Trash's batch keys, the History list's navigation keys, the canvas's arrow and `Tab` keys, closing a focused tab, and mouse chords.
 
 ## Editor & block operations
 
@@ -155,6 +155,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
 | `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
+| `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |

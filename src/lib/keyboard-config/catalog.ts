@@ -752,6 +752,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // wildcard always-on listener uses still surfaces.
     condition: 'keyboard.condition.whenOverlayOpen',
   },
+  // Documentation-only: sonner's own hotkey (`ui/sonner.tsx`).
+  {
+    id: 'goToMessage',
+    keys: 'F8',
+    category: 'keyboard.category.global',
+    description: 'keyboard.goToMessage',
+    rebindable: false,
+  },
   // Re-run the most recently invoked palette command
   // without opening the dialog. Mirrors Raycast's `⌘.` shortcut. When
   // there is no recent command yet the binding falls through to

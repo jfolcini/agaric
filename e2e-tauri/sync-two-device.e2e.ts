@@ -1577,7 +1577,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         .catch(() => undefined)
       expect(stored).toEqual(shown)
       // The other device's line, then every line read in the merged page, in the order typed. The
-      // merge takes the saved lines out of that page first, so its last read can lack some.
+      // page can change between a look and its read, so the last read can lack some.
       const [others, ...own] = stored
       expect(others).toBe(PEER_PAGE_HALF)
       const read = [...typed].filter((text) => text.length > 2 && text !== PEER_PAGE_HALF)

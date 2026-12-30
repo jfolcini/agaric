@@ -51,7 +51,15 @@ async function startSampling(page: Page): Promise<void> {
   })
 }
 
+/** What was sampled, once it has enough frames to have seen every keystroke land. */
 async function stopSampling(page: Page): Promise<Sample[]> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __popupSamples: Sample[] }).__popupSamples.length,
+      ),
+    )
+    .toBeGreaterThan(20)
   return page.evaluate(() => {
     const w = window as unknown as { __popupSamples: Sample[]; __popupSampling: boolean }
     w.__popupSampling = false
@@ -92,8 +100,6 @@ async function slowIpc(page: Page, ms: number): Promise<void> {
 }
 
 function expectStill(samples: Sample[], edge: 'top' | 'bottom'): void {
-  // Enough frames to have seen every keystroke land.
-  expect(samples.length).toBeGreaterThan(20)
   const [first] = samples
   if (!first) throw new Error('no samples')
   const drift = (pick: (s: Sample) => number) =>

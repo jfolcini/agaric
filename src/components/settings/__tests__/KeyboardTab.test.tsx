@@ -672,8 +672,7 @@ describe('KeyboardTab', () => {
 
   it('renders the Ctrl token as ⌘ on macOS', async () => {
     vi.resetModules()
-    const original = Object.getOwnPropertyDescriptor(navigator, 'platform')
-    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
     ;(navigator as any).userAgentData = undefined
 
     try {
@@ -688,14 +687,13 @@ describe('KeyboardTab', () => {
       expect(screen.getAllByText('⌘⇧→').length).toBeGreaterThan(0)
       expect(screen.queryByText(/Ctrl/)).toBeNull()
     } finally {
-      if (original) Object.defineProperty(navigator, 'platform', original)
+      platform.mockRestore()
     }
   })
 
   it('renders the Ctrl token verbatim on non-macOS', async () => {
     vi.resetModules()
-    const original = Object.getOwnPropertyDescriptor(navigator, 'platform')
-    Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64', configurable: true })
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
     ;(navigator as any).userAgentData = undefined
 
     try {
@@ -709,7 +707,7 @@ describe('KeyboardTab', () => {
       expect(screen.getAllByText('Ctrl+Shift+→').length).toBeGreaterThan(0)
       expect(screen.queryByText(/⌘/)).toBeNull()
     } finally {
-      if (original) Object.defineProperty(navigator, 'platform', original)
+      platform.mockRestore()
     }
   })
 })

@@ -218,13 +218,13 @@ test.describe('A picture taken out of the text @attachments @editor @pages', () 
     await expect(page.getByTestId('sortable-block')).toHaveCount(2)
     await saveBlock(page, 'Escape')
 
-    // One step or two, as the paste was saved before the split or not.
+    // One step or two, as the split came within half a second of the paste or not.
     await expect(async () => {
       await page.keyboard.press('Control+z')
       await expect(page.getByTestId('sortable-block')).toHaveCount(1, { timeout: 1000 })
       await expect.poll(() => text(page, one), { timeout: 1000 }).toBe('one')
+      await expect.poll(() => files(page, one), { timeout: 1000 }).toEqual([])
     }).toPass({ timeout: 10_000 })
-    await expect.poll(() => files(page, one)).toEqual([])
     await expect(pictures(page)).toHaveCount(0)
   })
 
