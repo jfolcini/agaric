@@ -48,19 +48,32 @@ import { holdUndoWhile } from '@/stores/undo-holds'
  * does. The editor's pending commit is flushed first, as
  * {@link handleListStyle} explains, so the style never goes without the change
  * `/code` and `/quote` make in the editor. Page mode clears it its own way.
- * A command whose `edit_block` was refused leaves the style alone: the block
- * is unchanged, and that refusal has already been toasted. The clear joins the
- * command's undo entry, which its edit recorded just before.
+ * A command whose edit was refused (`edited` is false) leaves the style alone:
+ * the block is unchanged, and that refusal has already been toasted. The clear
+ * joins the command's undo entry, which its edit recorded just before. The style
+ * stops showing at once, so an Enter pressed before the edit answers continues
+ * no list.
  */
-async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Promise<void> {
+async function clearListStyleFor(
+  ctx: SlashCommandContext,
+  failKey: string,
+  edited: Promise<boolean> | true = true,
+): Promise<void> {
   if (ctx.clearListStyle) {
-    ctx.clearListStyle()
+    if (await edited) ctx.clearListStyle()
+    return
+  }
+  const settle = showListStyle(ctx.blockId, 'none')
+  if (!(await edited)) {
+    settle(false)
     return
   }
   try {
     await flushActiveDraft()
     notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, 'none'))
+    settle(true)
   } catch (err) {
+    settle(false)
     logger.error('useSlashCommandStructural', 'clearing the list style failed', undefined, err)
     notify.error(ctx.t(failKey))
   }
@@ -69,8 +82,8 @@ async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Pro
 function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
     const newContent = convertBlockContent(readCurrentContent(ctx), `h${level}` as BlockTypeToken)
-    if (!(await applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed'))) return
-    await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
+    const edited = applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed')
+    await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed', edited)
   })
 }
 
@@ -78,8 +91,8 @@ function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
 export function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
     const newContent = convertBlockContent(readCurrentContent(ctx), 'callout', calloutType)
-    if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
-    await clearListStyleFor(ctx, 'slash.calloutFailed')
+    const edited = applyContentEdit(ctx, newContent, 'slash.calloutFailed')
+    await clearListStyleFor(ctx, 'slash.calloutFailed', edited)
   })
 }
 

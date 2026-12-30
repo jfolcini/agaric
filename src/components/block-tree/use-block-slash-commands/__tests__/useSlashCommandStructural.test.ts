@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { renderHook } from '@testing-library/react'
 import type { Editor } from '@tiptap/react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
@@ -870,14 +870,19 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
   })
 
   it.each([
-    ['is written', false],
-    ['is refused', true],
-  ])('turn-bullet-list shows the style before its edit, which %s, answers', async (_, refused) => {
+    ['turn-bullet-list', 'bullet', false],
+    ['turn-bullet-list', 'bullet', true],
+    ['h1', 'none', false],
+    ['h1', 'none', true],
+    ['callout', 'none', false],
+    ['callout', 'none', true],
+  ])('%s shows the style %s before its edit answers (refused: %s)', async (id, style, refused) => {
     const seen: unknown[] = []
-    const stopViewing = onListStyleShown((blockId, style) => {
-      seen.push([blockId, style])
+    const stopViewing = onListStyleShown((blockId, shown) => {
+      seen.push([blockId, shown])
       return (written) => seen.push(written)
     })
+    onTestFinished(stopViewing)
     let shownAtEdit: unknown[] = []
     mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd !== 'edit_block') return undefined
@@ -887,12 +892,12 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     })
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
-    const turnInto = result.current.prefix.find(([p]) => p === 'turn-')?.[1]
-    await turnInto?.(ctx, { id: 'turn-bullet-list', label: 'Bullet list' })
-    stopViewing()
+    const run =
+      result.current.exact[id] ?? result.current.prefix.find(([p]) => id.startsWith(p))?.[1]
+    await run?.(ctx, { id, label: id })
 
-    expect(shownAtEdit).toEqual([['BLOCK_1', 'bullet']])
-    expect(seen).toEqual([['BLOCK_1', 'bullet'], !refused])
+    expect(shownAtEdit).toEqual([['BLOCK_1', style]])
+    expect(seen).toEqual([['BLOCK_1', style], !refused])
   })
 
   it('turn-paragraph clears listStyle (converting AWAY from a list)', async () => {
