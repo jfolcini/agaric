@@ -266,7 +266,7 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
       await caretAt(page, PAGE_EDITOR, text, 1)
       expect(await shownSyntax(page)).toEqual(drawn)
       // The code block's bubble fades in under the caret: measure it at rest.
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
       expect(await axeViolations(page, '.page-editor')).toEqual([])
     }
   })

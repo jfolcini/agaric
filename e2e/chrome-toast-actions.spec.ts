@@ -7,6 +7,7 @@ import {
   clearConsoleErrors,
   emitMockEvent,
   expect,
+  expectRaised,
   expectViewLoaded,
   failNext,
   ipc,
@@ -14,7 +15,7 @@ import {
   navigateToView,
   openPage,
   pairOnePeer,
-  pauseClock,
+  pauseBetweenSyncs,
   syncButton,
   syncChannelCount,
   syncTooltipLines,
@@ -46,15 +47,14 @@ test('Retry sync on a failed sync starts a session again, which ends synced @syn
   await page.clock.install()
   await waitForBoot(page)
   await pairOnePeer(page)
-  await pauseClock(page)
+  await pauseBetweenSyncs(page)
   await keepSyncChannels(page)
   await failNext(page, 'start_sync', 'Connection refused')
   const button = syncButton(page)
 
   await button.click()
-  await page.clock.runFor(100)
   const failed = toast(page, 'Sync with Paired Device failed')
-  await expect(failed).toBeVisible()
+  await expectRaised(page, failed)
   await expect(button).toHaveAttribute('aria-disabled', 'false')
   const channels = await syncChannelCount(page)
 
