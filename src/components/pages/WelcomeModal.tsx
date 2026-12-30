@@ -195,7 +195,9 @@ export function WelcomeModal() {
   }
 
   // Today's page is already behind the welcome on a first run, not when Settings opened it.
+  const toToday = useRef(false)
   const startWriting = () => {
+    toToday.current = true
     useNavigationStore.getState().setView('journal')
     useJournalStore.getState().navigateToDate(new Date(), 'daily')
     keepKeys()
@@ -276,12 +278,17 @@ export function WelcomeModal() {
   const giveCaretBack = () => {
     const blockId = caretBlock.current
     let shown = false
+    let hasLines = false
     forEachPageStore((_pageId, store) => {
       shown ||= storeOwnsBlock(store, blockId)
+      hasLines ||= store.getState().blocks.length > 0
     })
     if (!shown || isOverlayOpen()) {
-      // The journal may still be making its first line, which takes the caret itself.
-      const lineToCome = useNavigationStore.getState().currentView === 'journal'
+      // Start writing goes to a line; a day without one is still making it, and it takes the caret.
+      const inDay =
+        useNavigationStore.getState().currentView === 'journal' &&
+        useJournalStore.getState().mode === 'daily'
+      const lineToCome = toToday.current || (inDay && !hasLines)
       if (!lineToCome || isOverlayOpen()) typeAhead.current?.drop()
       return
     }
