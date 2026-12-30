@@ -445,6 +445,28 @@ test.describe('The caret walks a page like one text @editor', () => {
       .toEqual(['0 plan', '1 first', '0 new', '0 after'])
   })
 
+  test('PageDown onto a divider selects it, so Backspace takes it and not the line above', async ({
+    page,
+  }) => {
+    // Dividers wherever a step can land, whatever the height of the window.
+    const texts = Array.from({ length: 80 }, (_, i) => (i < 8 ? `row ${i}` : '---'))
+    const { pageId, ids } = await open(
+      page,
+      texts.map((text) => [0, text] as const),
+    )
+    await focusBlockById(page, ids[7] as string)
+    await page.keyboard.press('PageDown')
+    const index = async () => ids.indexOf((await editingBlockId(page)) as string)
+    await expect.poll(index).toBeGreaterThan(8)
+    const at = await index()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('x')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(async () => (await backendBlocks(page, pageId)).map((b) => b.text))
+      .toEqual(texts.with(at, 'x'))
+  })
+
   test('PageDown and PageUp take the caret along, Ctrl+End and Ctrl+Home go to the ends', async ({
     page,
   }) => {

@@ -10,5 +10,7 @@ Decisions and traps:
 - `Page Down` past the last line moves the page and not the caret, so the references under the text can still be read by page.
 - The row a page away can be a placeholder of the row virtualizer. The caret is put into it only once the editor is drawn there (`flushSync`), and the editor is focused again, or a second press in the same frame is lost.
 - The arrow repeats dropped while a step is not drawn were measured in Chromium only, not on a slow desktop.
+- A divider or equation reached with `Page Down` keeps its own selection. With the caret set in it as in a line, `Backspace` joined the `---` onto the line above. The spec "PageDown onto a divider selects it" is red without the check: `editor-keyboard-6537`, a line's text ends up with the divider's dashes and the divider is gone.
+- On the vite dev server letters typed right after `Ctrl+End` can be lost; the built app keeps them all, also with the processor slowed six times, as `useFocusOnMount` gives the editor the focus in the same commit.
 
 Arrows between the title and the text (N4-09) had come with #8088. Folding and unfolding everything from the keyboard (C1-23, W2-24) and arrows from one journal day to the next (E1-27) stay out: the issue says to wait until somebody asks.

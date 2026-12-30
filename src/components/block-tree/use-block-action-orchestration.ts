@@ -600,7 +600,8 @@ export function useBlockActionOrchestration({
         flushSync(() => focusNeighbour(block, undefined, 'first'))
       }
       const at = view.posAtCoords({ left: x, top: onLineOfText(view.dom, y) })
-      if (at) editor.commands.setTextSelection(at.pos)
+      // A divider or equation is selected whole, and has no line to put the caret in.
+      if (at && !('node' in editor.state.selection)) editor.commands.setTextSelection(at.pos)
       // As Enter's `focusCreated`: the commit dropped the editor's focus, and the next key with it.
       view.focus()
     },
