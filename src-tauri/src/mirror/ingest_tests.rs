@@ -151,6 +151,21 @@ impl Fx {
         settle(&self.mat).await;
     }
 
+    /// Add a block with `content` at the end of `page`.
+    async fn append(&self, page: &str, content: &str) {
+        create_block_inner(
+            &self.pool,
+            DEV,
+            &self.mat,
+            "content".into(),
+            content.into(),
+            Some(BlockId::from_trusted(page)),
+            None,
+        )
+        .await
+        .unwrap();
+    }
+
     /// Two ticks: the first sees the file, the second reads it in.
     async fn settle_file(&mut self) {
         self.tick().await;
@@ -409,6 +424,47 @@ async fn a_save_keeping_a_line_only_the_newest_text_holds_is_read_against_it() {
     fx.settle_file().await;
 
     assert_eq!(fx.contents(&page).await, ["x", "e", "y"]);
+}
+
+/// A line Agaric added after the file was first written, then edited outside:
+/// the older text explains the file as well as the newest, and is shorter.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_of_a_line_only_the_newest_text_holds_is_no_second_line() {
+    for (first, edited) in [
+        (&[][..], "* call Ana tomorrow\n"),
+        (&["a"][..], "a\n\ncall Anna\n"),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, _) = fx.page("Alpha", first).await;
+        fx.tick().await;
+        fx.append(&page, "call Ana").await;
+        fx.tick().await;
+
+        fx.write(edited);
+        fx.settle_file().await;
+
+        let mut contents: Vec<&str> = first.to_vec();
+        contents.push(edited.trim().rsplit(['*', '\n']).next().unwrap().trim());
+        assert_eq!(fx.contents(&page).await, contents);
+    }
+}
+
+/// The new line is no edit of the one Agaric added since, so both are kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_added_in_a_stale_editor_keeps_a_block_agaric_added_since() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["a"]).await;
+    fx.tick().await;
+    let opened = fx.read();
+    fx.append(&page, "buy bread").await;
+    fx.tick().await;
+
+    fx.write(format!("{}\n\nbuy milk\n", opened.trim_end()));
+    fx.settle_file().await;
+
+    let mut contents = fx.contents(&page).await;
+    contents.sort_unstable();
+    assert_eq!(contents, ["a", "buy bread", "buy milk"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

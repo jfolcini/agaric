@@ -2623,7 +2623,8 @@ pub async fn find_undo_group_inner(
     // 'housekeeping'`) must neither seed a group nor be counted into one.
     //
     // So is the page-birth exclusion (the root's `create_block` and
-    // first `set_property(space)`), the exclusion of ops already reversed, and
+    // first `set_property(space)`), the blank lines tidied away, the exclusion
+    // of ops already reversed, and
     // the `since` bound — same note.
     let count: Option<i64> = undo_group_size(pool, page_id, since, window_ms).await?;
 
@@ -2664,24 +2665,16 @@ async fn undo_group_size(
                  ROW_NUMBER() OVER (ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC) AS rn, \
                  ol.device_id, ol.seq, ol.created_at \
              FROM op_log ol \
-             WHERE ( \
-                 ol.block_id IN (SELECT id FROM page_blocks) \
-                 OR ( \
-                     ol.op_type IN ('delete_attachment', 'rename_attachment') \
-                     AND ( \
-                         EXISTS (SELECT 1 FROM attachments a \
-                             WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
-                             AND a.block_id IN (SELECT id FROM page_blocks)) \
-                         OR ( \
-                             ol.op_type = 'delete_attachment' \
-                             AND EXISTS (SELECT 1 FROM op_log src_add \
-                                 WHERE src_add.op_type = 'add_attachment' \
-                                 AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks)) \
-                         ) \
-                     ) \
-                 ) \
-             ) \
+             WHERE (ol.block_id IN (SELECT id FROM page_blocks) \
+                 OR (ol.op_type IN ('delete_attachment', 'rename_attachment') AND ( \
+                     EXISTS (SELECT 1 FROM attachments a \
+                         WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
+                         AND a.block_id IN (SELECT id FROM page_blocks)) \
+                     OR (ol.op_type = 'delete_attachment' \
+                         AND EXISTS (SELECT 1 FROM op_log src_add \
+                             WHERE src_add.op_type = 'add_attachment' \
+                             AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
+                             AND src_add.block_id IN (SELECT id FROM page_blocks)))))) \
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0 \
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
@@ -2691,6 +2684,12 @@ async fn undo_group_size(
                            OR json_extract(prior.payload, '$.key') = 'space') \
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
+               AND NOT (ol.op_type IN ('create_block', 'delete_block') AND EXISTS (SELECT 1 FROM blocks b \
+                   WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL \
+                       AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = '' \
+                       AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id) \
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2 \
+                           AND e.op_type NOT IN ('create_block', 'delete_block')))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND ( \
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0 \
@@ -2712,7 +2711,7 @@ async fn undo_group_size(
                AND (w.created_at - o.created_at) <= ?3 \
                AND w.count_so_far < ?4 \
          ) \
-         SELECT MAX(count_so_far) FROM walk",
+         SELECT MAX(count_so_far) AS \"size?: i64\" FROM walk",
         page_id,
         since,
         window_ms,
@@ -2848,6 +2847,10 @@ pub async fn undo_page_group_inner(
 ///   `set_property(space)` push no frontend undo entry, and reversing them
 ///   trashes the open page or takes back nothing. "First" counts
 ///   replicated rows, as `reverse::property_ops::find_prior_property` does.
+/// - **No blank line come and gone**: one the app made to type in (a zoomed line
+///   with nothing under it) or found empty, and tidied away as the user left it.
+///   Neither its create nor its delete pushes a frontend undo entry, and undoing
+///   the delete alone would put an empty line on the page.
 /// - **No reversed op**: an op already undone or reverted has nothing left to
 ///   take back, so the newest op still standing seeds the group.
 ///   An op undone and redone stays out too: its redo is in the stream for it.
@@ -2877,24 +2880,16 @@ async fn enumerate_undo_group_in_tx(
                  ROW_NUMBER() OVER (ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC) AS rn,
                  ol.device_id, ol.seq, ol.created_at
              FROM op_log ol
-             WHERE (
-                 ol.block_id IN (SELECT id FROM page_blocks)
-                 OR (
-                     ol.op_type IN ('delete_attachment', 'rename_attachment')
-                     AND (
-                         EXISTS (SELECT 1 FROM attachments a
-                             WHERE a.id = json_extract(ol.payload, '$.attachment_id')
-                             AND a.block_id IN (SELECT id FROM page_blocks))
-                         OR (
-                             ol.op_type = 'delete_attachment'
-                             AND EXISTS (SELECT 1 FROM op_log src_add
-                                 WHERE src_add.op_type = 'add_attachment'
-                                 AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks))
-                         )
-                     )
-                 )
-             )
+             WHERE (ol.block_id IN (SELECT id FROM page_blocks)
+                 OR (ol.op_type IN ('delete_attachment', 'rename_attachment') AND (
+                     EXISTS (SELECT 1 FROM attachments a
+                         WHERE a.id = json_extract(ol.payload, '$.attachment_id')
+                         AND a.block_id IN (SELECT id FROM page_blocks))
+                     OR (ol.op_type = 'delete_attachment'
+                         AND EXISTS (SELECT 1 FROM op_log src_add
+                             WHERE src_add.op_type = 'add_attachment'
+                             AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
+                             AND src_add.block_id IN (SELECT id FROM page_blocks))))))
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
@@ -2904,6 +2899,12 @@ async fn enumerate_undo_group_in_tx(
                            OR json_extract(prior.payload, '$.key') = 'space')
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
+               AND NOT (ol.op_type IN ('create_block', 'delete_block') AND EXISTS (SELECT 1 FROM blocks b
+                   WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL
+                       AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = ''
+                       AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2
+                           AND e.op_type NOT IN ('create_block', 'delete_block'))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0

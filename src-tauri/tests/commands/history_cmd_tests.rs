@@ -1243,24 +1243,16 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                  ROW_NUMBER() OVER (ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC) AS rn,
                  ol.device_id, ol.seq, ol.created_at
              FROM op_log ol
-             WHERE (
-                 ol.block_id IN (SELECT id FROM page_blocks)
-                 OR (
-                     ol.op_type IN ('delete_attachment', 'rename_attachment')
-                     AND (
-                         EXISTS (SELECT 1 FROM attachments a
-                             WHERE a.id = json_extract(ol.payload, '$.attachment_id')
-                             AND a.block_id IN (SELECT id FROM page_blocks))
-                         OR (
-                             ol.op_type = 'delete_attachment'
-                             AND EXISTS (SELECT 1 FROM op_log src_add
-                                 WHERE src_add.op_type = 'add_attachment'
-                                 AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
-                                 AND src_add.block_id IN (SELECT id FROM page_blocks))
-                         )
-                     )
-                 )
-             )
+             WHERE (ol.block_id IN (SELECT id FROM page_blocks)
+                 OR (ol.op_type IN ('delete_attachment', 'rename_attachment') AND (
+                     EXISTS (SELECT 1 FROM attachments a
+                         WHERE a.id = json_extract(ol.payload, '$.attachment_id')
+                         AND a.block_id IN (SELECT id FROM page_blocks))
+                     OR (ol.op_type = 'delete_attachment'
+                         AND EXISTS (SELECT 1 FROM op_log src_add
+                             WHERE src_add.op_type = 'add_attachment'
+                             AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
+                             AND src_add.block_id IN (SELECT id FROM page_blocks))))))
                AND ol.created_at >= ?2 AND ol.is_undo = 0 AND ol.is_replicated = 0
                AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
@@ -1270,6 +1262,12 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                            OR json_extract(prior.payload, '$.key') = 'space')
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
+               AND NOT (ol.op_type IN ('create_block', 'delete_block') AND EXISTS (SELECT 1 FROM blocks b
+                   WHERE b.id = ol.block_id AND b.deleted_at IS NOT NULL
+                       AND b.block_type = 'content' AND TRIM(COALESCE(b.content, '')) = ''
+                       AND NOT EXISTS (SELECT 1 FROM blocks c WHERE c.parent_id = b.id)
+                       AND NOT EXISTS (SELECT 1 FROM op_log e WHERE e.block_id = b.id AND e.created_at >= ?2
+                           AND e.op_type NOT IN ('create_block', 'delete_block'))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
                    WHERE r.reverses_device_id = ol.device_id AND r.reverses_seq = ol.seq AND (
                    WITH RECURSIVE taken_back(device_id, seq, times) AS (SELECT r.device_id, r.seq, 0
@@ -1339,6 +1337,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         for seek in [
             "SEARCH ol USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
             "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
+            "SEARCH e USING INDEX idx_op_log_block_created (block_id=? AND created_at>?)",
             "SEARCH r USING INDEX idx_op_log_reverses \
              (reverses_device_id=? AND reverses_seq=?)",
             "SEARCH n USING INDEX idx_op_log_reverses \
