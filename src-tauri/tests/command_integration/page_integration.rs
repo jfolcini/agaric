@@ -333,9 +333,10 @@ async fn quick_capture_block_creates_today_journal_and_block() {
     let space = test_space(&pool, "Personal").await;
 
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let block = quick_capture_block_inner(&pool, DEV, &mat, "captured note".into(), &space)
+    let captured = quick_capture_block_inner(&pool, DEV, &mat, "captured note".into(), &space)
         .await
         .unwrap();
+    let block = captured.appended.blocks[0].clone();
     settle(&mat).await;
 
     assert_eq!(
@@ -391,9 +392,10 @@ async fn quick_capture_block_undo_leaves_the_day_it_made() {
         .unwrap();
     settle(&mat).await;
 
-    let block = get_block_inner(&pool, captured.inner.id).await.unwrap();
+    let task = captured.inner.appended.blocks[0].id.clone();
+    let block = get_block_inner(&pool, task).await.unwrap();
     assert!(block.deleted_at.is_some(), "the captured task is undone");
-    let day = get_block_inner(&pool, captured.inner.parent_id.unwrap())
+    let day = get_block_inner(&pool, captured.inner.page.id)
         .await
         .unwrap();
     assert_eq!(day.deleted_at, None, "its day stays");
@@ -411,17 +413,14 @@ async fn quick_capture_block_reuses_existing_journal_page() {
     let page = today_journal_inner(&pool, DEV, &mat, &space).await.unwrap();
     settle(&mat).await;
 
-    let block = quick_capture_block_inner(&pool, DEV, &mat, "after-create".into(), &space)
+    let captured = quick_capture_block_inner(&pool, DEV, &mat, "after-create".into(), &space)
         .await
         .unwrap();
     settle(&mat).await;
 
     assert_eq!(
-        block
-            .parent_id
-            .as_ref()
-            .map(agaric_core::ulid::BlockId::as_str),
-        Some(page.id.as_str()),
+        (&captured.page.id, &captured.appended.blocks[0].parent_id),
+        (&page.id, &Some(page.id.clone())),
         "quick capture must reuse the pre-existing today journal page"
     );
 
@@ -443,6 +442,7 @@ async fn quick_capture_block_appends_two_blocks_when_called_twice() {
         .await
         .unwrap();
     settle(&mat).await;
+    let [first, second] = [first, second].map(|captured| captured.appended.blocks[0].clone());
 
     assert_ne!(
         first.id, second.id,
@@ -463,7 +463,7 @@ async fn quick_capture_block_oversize_content_returns_validation_error() {
     let space = test_space(&pool, "Personal").await;
 
     // MAX_CONTENT_LENGTH = 256 KiB — anything larger must be rejected by
-    // create_block_inner with a Validation error, propagated through the
+    // the append with a Validation error, propagated through the
     // quick_capture wrapper unchanged.
     let oversize = "x".repeat(256 * 1024 + 1);
     let result = quick_capture_block_inner(&pool, DEV, &mat, oversize, &space).await;

@@ -17,7 +17,7 @@ import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import type { TodoState } from '@/lib/task-states'
-import { TASK_STATE_TO_MARKER, taskStateFromMarker } from '@/lib/task-states'
+import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 import {
   type TypedHandlers,
@@ -787,6 +787,12 @@ function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: str
   })
   return { planned, warnings: read.warnings }
 }
+
+/** `bullet_opening_tasks` (`commands/journal.rs`): a `- ` before each bare checkbox `text` opens with. */
+const bulletOpeningTasks = (text: string): string =>
+  text.replace(/^(?:[ \t]*(?:\[[ xX/-]\](?: .*)?)?(?:\n|$))+/, (opening) =>
+    opening.replace(/^([ \t]*)\[/gm, '$1- ['),
+  )
 
 /** What `is_paragraph` tells from plain text: a quote, table, `$$` block, heading, rule or fence. */
 const CONSTRUCT_RE = /^(?:>|\||\$\$|#{1,6}(?:\s|$)|([-*_])\1{2,}$)|^\s*(?:`{3}|~{3})/m
@@ -2517,54 +2523,37 @@ export const blocksHandlers = {
   // ---------------------------------------------------------------------------
   // Quick capture
   //
-  // Appends a content block to today's daily page in the requested space,
-  // creating the day first when it is missing — born with the space's
-  // journal template, as `createPageInSpace` mirrors — and returns
-  // the new BlockRow. A leading checkbox becomes the block's task state.
+  // Appends the text, read as `paste_blocks` reads it, to today's daily page in
+  // the requested space, creating the day first when it is missing — born with
+  // the space's journal template, as `createPageInSpace` mirrors.
   // ---------------------------------------------------------------------------
 
-  quick_capture_block: (args) => {
+  quick_capture_block: allOrNothing((args) => {
     const a = args as Record<string, unknown>
-    const typed = a['content'] as string
-    const checkbox = /^(?:[-*] )?\[([ xX/-])\](?: |$)/.exec(typed)
-    const content = checkbox === null ? typed : typed.slice(checkbox[0].length)
-    const todoState = checkbox === null ? null : taskStateFromMarker(checkbox[1] as string)
-    const spaceId = (a['spaceId'] as string | null) ?? null
+    const spaceId = a['spaceId'] as string
     // Local date, like the seed's daily page and the backend's `chrono::Local`.
     const todayIso = todayDate()
-    const parentId =
+    const pageId =
       findLivePageByTitle(todayIso, spaceId) ?? createPageInSpace(null, todayIso, spaceId)
-    const id = fakeId()
-    const row = {
-      id,
-      block_type: 'content',
-      content,
-      parent_id: parentId,
-      page_id: parentId,
-      position: 0,
-      deleted_at: null,
-      todo_state: todoState,
-      priority: null,
-      due_date: null,
-      scheduled_date: null,
-    }
-    blocks.set(id, row)
-    insertAtSlotAndRenumber(parentId, id, appendSlot(parentId, id))
-    const ops = [
-      pushOp('create_block', {
-        block_id: id,
-        content,
-        parent_id: parentId,
-        block_type: 'content',
-        position: row.position,
-      }),
-    ]
-    if (todoState !== null) {
-      ops.push(pushOp('set_property', { block_id: id, key: 'todo_state', from_value: null }))
-    }
+    const { planned, warnings } = plannedFromText(bulletOpeningTasks(a['content'] as string))
+    if (planned.length === 0) throw validationRejection('there is nothing to append')
     // The day it may have made is not among them: undoing a capture leaves it.
-    return { ...row, op_refs: ops.map(({ device_id, seq }) => ({ device_id, seq })) }
-  },
+    const opRefs: OpRefs = []
+    const names = resolveInboundNames(
+      planned.map((block) => block.content),
+      spaceId,
+      opRefs,
+    )
+    const under = { parent_id: pageId, page_id: pageId }
+    const slot = liveChildren(pageId).length
+    const rows = writePasted(under, planned, names.contents, false, slot, opRefs)
+    return {
+      page: { ...(blocks.get(pageId) as Record<string, unknown>) },
+      blocks: [...names.created, ...rows],
+      warnings,
+      op_refs: opRefs,
+    }
+  }),
 } satisfies Pick<
   TypedHandlers,
   | 'list_blocks'

@@ -5,9 +5,9 @@
  * `t('rename.cancel')` buttons.
  * Triggered by the user-configured global hotkey (registered at app
  * startup via `registerGlobalShortcut`). On submit, dispatches
- * `commands.quickCaptureBlock(content)` against today's journal page and closes
- * with a success toast — failure surfaces a `notify.error` plus a
- * `logger.error` capture.
+ * `commands.quickCaptureBlock(content)`, which reads the text as a paste does,
+ * against today's journal page and closes with a success toast — failure
+ * surfaces a `notify.error` plus a `logger.error` capture.
  *
  * UX choices:
  *  - Modal autofocuses the textarea on open so the user can start typing
@@ -61,6 +61,7 @@ import { notify } from '@/lib/notify'
 import { showKeyboard } from '@/lib/platform/android-share-bridge'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
+import { announceCreatedNames } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
 
 interface QuickCaptureDialogProps {
@@ -120,8 +121,7 @@ export function QuickCaptureDialog({
     setContent((typed) => withText(typed, prefill.text))
   }, [prefill, setContent])
 
-  const trimmed = content.trim()
-  const isEmpty = trimmed.length === 0
+  const isEmpty = content.trim().length === 0
 
   const handleSubmit = async () => {
     if (isEmpty || submitting) return
@@ -136,18 +136,24 @@ export function QuickCaptureDialog({
       if (spaceId == null) {
         throw new Error('No active space; cannot quick-capture')
       }
-      const { page_id, op_refs } = unwrap(await commands.quickCaptureBlock(trimmed, spaceId))
-      const pageIds = page_id === null ? [] : [page_id]
+      const { page, blocks, warnings, op_refs } = unwrap(
+        await commands.quickCaptureBlock(content.trimEnd(), spaceId),
+      )
+      const pageIds = [page.id]
       recordOffPage(pageIds, op_refs)
+      announceCreatedNames(blocks, spaceId)
       const undo = () => void takeBack(pageIds, op_refs)
       offerUndo(t('quickCapture.successToast'), op_refs, undo, { kind: 'success' })
+      if (warnings.length > 0) {
+        notify.warning(t('quickCapture.keptAsText'), { description: warnings.join('\n') })
+      }
       setContent('')
       onOpenChange(false)
     } catch (err) {
       logger.error(
         'QuickCaptureDialog',
         'quick_capture_block IPC failed',
-        { contentLength: trimmed.length },
+        { contentLength: content.length },
         err,
       )
       notify.error(t('quickCapture.failureToast'))
