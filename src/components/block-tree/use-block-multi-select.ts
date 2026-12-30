@@ -93,6 +93,9 @@ export async function setTodoStateOnBlocks(
   }
 }
 
+/** How many blocks each action has set so far, on every day of a journal view: one toast tells of it all. */
+const stateChanges = new WeakMap<object, { count: number; toast?: string | number }>()
+
 async function writeTodoStates(
   pageStore: StoreApi<PageBlockState>,
   rootParentId: string | null,
@@ -148,9 +151,17 @@ async function writeTodoStates(
     notify.error(t('blockTree.updateFailedMessage', { failCount, totalCount: ids.length }))
     return false
   }
-  notify.success(
-    t('blockTree.setStateMessage', { successCount, state: state ?? t('task.noneState') }),
-  )
+  const action = (rootParentId && openAction(rootParentId)) || {}
+  const all = stateChanges.get(action) ?? { count: 0 }
+  stateChanges.set(action, all)
+  all.count += successCount
+  // One block changes under the eyes of who changed it.
+  if (all.count > 1) {
+    all.toast = notify.success(
+      t('blockTree.setStateMessage', { count: all.count, state: state ?? t('task.noneState') }),
+      all.toast === undefined ? undefined : { id: all.toast },
+    )
+  }
   for (const [i, chunk] of chunks.entries()) {
     const made = chunk.filter((id) => madeTasks.has(id))
     if (made.length > 0) chunkRefs[i] = [...(chunkRefs[i] ?? []), ...(await clearLists(made))]
@@ -174,16 +185,16 @@ export function useBlockMultiSelect({
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false)
 
   // A click elsewhere in the view ends the selection: not on a block, which edits or selects
-  // it, nor on the bar, nor on a control in another list's row. Menus, dialogs and toasts are outside the view. In the bubble phase:
-  // dnd-kit stops the click a drag ends in at the document's capture phase.
+  // it, nor on a control in another list's row. The bar, menus, dialogs and toasts are outside
+  // the view. In the bubble phase: dnd-kit stops the click a drag ends in at the document's
+  // capture phase.
   const hasSelection = selectedBlockIds.length > 0
   useEffect(() => {
     if (!hasSelection) return
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element
       if (target.closest('#main-content') === null) return
-      if (target.closest('li[data-block-id], .batch-toolbar, :is(li, tr) button') === null)
-        clearSelected()
+      if (target.closest('li[data-block-id], :is(li, tr) button') === null) clearSelected()
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)

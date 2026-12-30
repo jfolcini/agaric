@@ -67,7 +67,7 @@ export interface BlockContextMenuProps {
   blockId: string
   position: { x: number; y: number }
   onClose: () => void
-  /** Ref to the element that triggered the menu, for focus restoration. */
+  /** What the menu was opened on, whose scrolling moves it. */
   triggerRef?: React.RefObject<HTMLElement | null> | undefined
   /**
    * The per-block action callbacks, passed as a single cohesive

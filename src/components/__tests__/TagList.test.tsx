@@ -1820,10 +1820,10 @@ describe('TagList', () => {
       tabsBySpace: {},
       activeTabIndexBySpace: {},
     })
-    useTabsStore.getState().navigateToPage('T1', 'old-name')
     stubTags([makeTag('T1', 'old-name')], {
       edit_block: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'new-name' })),
     })
+    useTabsStore.getState().navigateToPage('T1', 'old-name')
 
     render(<TagList />)
     const tag = await screen.findByText('old-name')

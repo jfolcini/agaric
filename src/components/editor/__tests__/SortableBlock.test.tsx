@@ -3138,6 +3138,8 @@ describe('SortableBlock property chips', () => {
 describe('SortableBlock property chip click-to-edit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // Definitions are per space; the block is in the active one.
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockUseSortable.mockReturnValue(makeSortable())
     mockSetProperty.mockResolvedValue({ op_refs: [] })
   })

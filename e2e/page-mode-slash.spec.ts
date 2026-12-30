@@ -267,8 +267,7 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
       await sheet.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(sheet).toHaveCount(0)
 
-      if (mode === 'Page') await caret(page, 0, 'end')
-      else await focusBlockById(page, seeded.ids[0] as string)
+      // The caret is back in the block.
       await page.keyboard.press('Control+Shift+P')
       await expect(sheet.getByText('No properties set')).toBeVisible()
       await expect(sheet.getByTestId('property-value-input-assignee')).toHaveCount(0)

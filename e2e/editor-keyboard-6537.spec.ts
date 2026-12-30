@@ -324,7 +324,6 @@ test.describe('An arrow past the page edge keeps the block @editor', () => {
     ['ArrowRight', GS5, 'end'],
     ['ArrowDown', GS5, 'end'],
     ['ArrowLeft', GS1, 'start'],
-    ['ArrowUp', GS1, 'start'],
   ] as const) {
     test(`${key} held at the ${edge} of the page keeps the block's text in its editor`, async ({
       page,

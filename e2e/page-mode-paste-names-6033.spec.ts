@@ -182,7 +182,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     await blurEditors(page)
     await page.keyboard.press('Control+z')
 
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
     expect(await storedTexts(page, pageId)).toEqual(['Hello ', 'next'])

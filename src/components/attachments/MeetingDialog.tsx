@@ -108,7 +108,7 @@ export interface MeetingDialogProps {
   linkBlockId?: string
   onClose: () => void
   /** Called once the meeting exists, and again after its Undo, so the link's page reloads. */
-  onCreated: (created: MeetingResult) => void
+  onCreated: (created: MeetingResult) => void | Promise<void>
   /** Opens the meeting's page, `blockId` taking the caret; without it the user stays. */
   onOpenPage?: (pageId: string, title: string, blockId: string) => void
 }
@@ -178,7 +178,8 @@ export function MeetingDialog({
         summary_file: summaryMode === 'file' ? await fileInput(summaryFile) : null,
       }
       const created = unwrap(await commands.addMeeting(input))
-      onCreated(created)
+      // Closed, the dialog gives the caret back to the block, which is to open with its link in it.
+      await onCreated(created)
       const page = onOpenPage && (await openedMeeting(created, spaceId))
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
       const linkPage = await meetingLinkPage(created)

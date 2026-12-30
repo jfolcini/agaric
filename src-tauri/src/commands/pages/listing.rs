@@ -397,6 +397,9 @@ pub async fn load_page_subtree_inner(
     space_id: &str,
 ) -> Result<PageSubtree, AppError> {
     BlockId::from_string(root_block_id)?;
+    // One snapshot: a sync that merges the page away between the reads would
+    // else empty it on screen, live by the first and childless by the second.
+    let mut tx = pool.begin().await?;
 
     // Enforce space membership. A request whose root page is not in
     // `space_id` is rejected with a `ValidationCode::PageNotInSpace`-coded
@@ -415,7 +418,7 @@ pub async fn load_page_subtree_inner(
         root_block_id,
         space_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?;
     let Some(trashed) = trashed else {
         return Err(AppError::validation_coded(
@@ -443,7 +446,7 @@ pub async fn load_page_subtree_inner(
         NULL_POSITION_SENTINEL,
         PAGE_SUBTREE_MAX_BLOCKS,
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?;
 
     let returned = i64::try_from(rows.len()).unwrap_or(i64::MAX);
@@ -461,7 +464,7 @@ pub async fn load_page_subtree_inner(
                  AND deleted_at IS NULL"#,
             root_block_id,
         )
-        .fetch_one(pool)
+        .fetch_one(&mut *tx)
         .await?
     } else {
         returned

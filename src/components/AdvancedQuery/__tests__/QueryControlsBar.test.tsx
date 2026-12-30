@@ -30,14 +30,14 @@ const baseProps: QueryControlsBarProps = {
   boardAvailable: false,
 }
 
-describe('QueryControlsBar', () => {
-  beforeEach(() => {
-    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
-    vi.mocked(invoke).mockImplementation(
-      mockInvokeCommands(propertyHandlers({ estimate: 'number', status: 'text' })),
-    )
-  })
+beforeEach(() => {
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands(propertyHandlers({ estimate: 'number', status: 'text' })),
+  )
+})
 
+describe('QueryControlsBar', () => {
   it('re-syncs the full-text input when the committed prop changes (e.g. a space switch)', () => {
     const { rerender } = render(<QueryControlsBar {...baseProps} fulltext="hello" />)
     const input = screen.getByTestId('advanced-query-fulltext') as HTMLInputElement

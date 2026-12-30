@@ -80,7 +80,12 @@ describe('HistoryPanel restorability invariant (#1610)', () => {
         total_count: null,
       }),
       get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Current text' }),
-      edit_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Old content' }),
+      edit_block: () => ({
+        id: 'BLOCK001',
+        block_type: 'content',
+        content: 'Old content',
+        op_refs: [],
+      }),
     })
 
     render(<HistoryPanel blockId="BLOCK001" />)

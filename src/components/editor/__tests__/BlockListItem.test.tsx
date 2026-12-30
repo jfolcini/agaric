@@ -42,17 +42,26 @@ vi.mock('@/lib/bindings', async () => {
   }
 })
 
-// Mock Calendar to capture onSelect for simulated date selection
-let mockCalendarOnSelect: ((day: Date | undefined) => void) | undefined
-let mockCalendarProps: { selected?: Date; month?: Date; weekStartsOn?: number } | undefined
+// Mock Calendar to hold its props, for simulated date selection. By element: each date chip of a
+// row has a calendar too, and the last to load is any of them.
+interface CalendarProps {
+  onSelect?: (day: Date | undefined) => void
+  selected?: Date
+  month?: Date
+  weekStartsOn?: number
+}
+const mockCalendarProps = new WeakMap<Element, CalendarProps>()
 vi.mock('@/components/ui/calendar', () => ({
-  Calendar: (
-    props: { onSelect?: (day: Date | undefined) => void } & NonNullable<typeof mockCalendarProps>,
-  ) => {
-    mockCalendarOnSelect = props.onSelect
-    mockCalendarProps = props
-    return <div data-testid="mock-calendar">Calendar</div>
-  },
+  Calendar: (props: CalendarProps) => (
+    <div
+      ref={(el) => {
+        if (el) mockCalendarProps.set(el, props)
+      }}
+      data-testid="mock-calendar"
+    >
+      Calendar
+    </div>
+  ),
 }))
 
 // Mock Popover components — render children inline, controlled by open prop
@@ -135,6 +144,12 @@ import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
 
+/** The calendar of the row's reschedule button, once it has loaded. */
+async function rescheduleCalendar(): Promise<CalendarProps | undefined> {
+  const popover = screen.getByTestId('reschedule-btn').closest('[data-testid="popover"]')
+  return mockCalendarProps.get(await within(popover as HTMLElement).findByTestId('mock-calendar'))
+}
+
 function defaultProps(overrides: Partial<BlockListItemProps> = {}): BlockListItemProps {
   return {
     content: 'Test block content',
@@ -148,8 +163,6 @@ beforeEach(() => {
   mockGetBlock.mockReset()
   mockSet.mockReset()
   mockSet.mockResolvedValue({ status: 'ok', data: { updated: 1, op_refs: [] } })
-  mockCalendarOnSelect = undefined
-  mockCalendarProps = undefined
   localStorage.clear()
 })
 
@@ -709,8 +722,8 @@ describe('BlockListItem — the calendar of an undated task', () => {
     const onDateChanged = vi.fn()
     renderRow({ dueDateBlockId: 'block-1', taskState: 'TODO', onDateChanged })
 
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
+    const calendar = await rescheduleCalendar()
+    act(() => calendar?.onSelect?.(new Date(2025, 5, 15)))
     await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
     expect(mockSet).toHaveBeenCalledWith(['block-1'], 'due_date', '2025-06-15')
   })
@@ -732,8 +745,7 @@ describe('BlockListItem — what the calendar opens on', () => {
         <BlockListItem {...defaultProps({ blockId: 'block-1', ...overrides })} />
       </ul>,
     )
-    await waitFor(() => expect(mockCalendarProps).toBeDefined())
-    return mockCalendarProps
+    return rescheduleCalendar()
   }
 
   it('starts the week as the setting says, on Monday unless set', async () => {
@@ -769,8 +781,8 @@ describe('BlockListItem — a day picked in the calendar', () => {
         <BlockListItem {...defaultProps({ blockId: 'block-1', ...overrides })} />
       </ul>,
     )
-    await waitFor(() => expect(mockCalendarOnSelect).toBeDefined())
-    act(() => mockCalendarOnSelect?.(new Date(2025, 5, 15)))
+    const calendar = await rescheduleCalendar()
+    act(() => calendar?.onSelect?.(new Date(2025, 5, 15)))
   }
 
   it.each([
@@ -1021,7 +1033,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     expect(calendar).not.toHaveClass('not-coarse:hidden')
     await userEvent.setup().click(calendar)
     // On the date left out, which a pick replaces.
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+    expect((await rescheduleCalendar())?.selected).toEqual(new Date(2099, 7, 9))
   })
 
   it('moves the scheduled date its heading says, beside a due date still shown (#7590)', async () => {
@@ -1031,8 +1043,9 @@ describe('BlockListItem — one task row (#7040)', () => {
     const calendar = screen.getByTestId('reschedule-btn')
     expect(calendar).not.toHaveClass('not-coarse:hidden')
     await userEvent.setup().click(calendar)
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
-    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
+    const shown = await rescheduleCalendar()
+    expect(shown?.selected).toEqual(new Date(2099, 7, 1))
+    act(() => shown?.onSelect?.(new Date(2099, 7, 3)))
     await waitFor(() =>
       expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-03'),
     )
@@ -1047,7 +1060,7 @@ describe('BlockListItem — one task row (#7040)', () => {
     })
     const user = userEvent.setup()
     await user.click(screen.getByTestId('reschedule-btn'))
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+    expect((await rescheduleCalendar())?.selected).toEqual(new Date(2099, 7, 9))
     await user.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', null))
     expect(mockSet).toHaveBeenCalledTimes(1)
@@ -1062,8 +1075,9 @@ describe('BlockListItem — one task row (#7040)', () => {
   it('moves the due date its heading says, not a plan on another day (#7590)', async () => {
     renderTask({ dueDate: '2099-08-09', headingDate: '2099-08-09' })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
-    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 12)))
+    const shown = await rescheduleCalendar()
+    expect(shown?.selected).toEqual(new Date(2099, 7, 9))
+    act(() => shown?.onSelect?.(new Date(2099, 7, 12)))
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'due_date', '2099-08-12'))
     expect(mockSet).toHaveBeenCalledTimes(1)
   })
@@ -1077,8 +1091,9 @@ describe('BlockListItem — one task row (#7040)', () => {
       placed: { task: makeBlock(), fields: ['scheduled_date'] },
     })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
-    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 5)))
+    const shown = await rescheduleCalendar()
+    expect(shown?.selected).toEqual(new Date(2099, 7, 1))
+    act(() => shown?.onSelect?.(new Date(2099, 7, 5)))
     await waitFor(() =>
       expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-05'),
     )
@@ -1089,8 +1104,9 @@ describe('BlockListItem — one task row (#7040)', () => {
     const day = '2099-08-01'
     renderTask({ dueDate: day, scheduledDate: day, headingDate: day })
     await userEvent.setup().click(screen.getByTestId('reschedule-btn'))
-    await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 1)))
-    act(() => mockCalendarOnSelect?.(new Date(2099, 7, 3)))
+    const shown = await rescheduleCalendar()
+    expect(shown?.selected).toEqual(new Date(2099, 7, 1))
+    act(() => shown?.onSelect?.(new Date(2099, 7, 3)))
     await waitFor(() =>
       expect(mockSet).toHaveBeenCalledWith(['BLOCK1'], 'scheduled_date', '2099-08-03'),
     )
@@ -1235,7 +1251,7 @@ describe('BlockListItem — one task row (#7040)', () => {
         'data-open',
         'true',
       )
-      await waitFor(() => expect(mockCalendarProps?.selected).toEqual(new Date(2099, 7, 9)))
+      expect((await rescheduleCalendar())?.selected).toEqual(new Date(2099, 7, 9))
     })
 
     it('Priority steps it, and Cancel task cancels it', async () => {

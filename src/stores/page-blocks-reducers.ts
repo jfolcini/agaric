@@ -6,7 +6,7 @@
 
 import type { StoreApi } from 'zustand'
 
-import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
+import { isInvalidOperation, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import type {
   BlockRow,
   MoveResponse,
@@ -567,9 +567,14 @@ export function createReducers({
         const turn = inTurn([savesOf(removedIds)])
         if (turn) await turn
         // Released before the rollback, which may load.
-        const resp = await retryOnPoolBusy(() =>
-          commands.deleteBlock(blockId).then(unwrap),
-        ).finally(release)
+        const resp = await retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
+          .catch((err: unknown) => {
+            // An undo that crossed this delete took the block first: nothing is left to delete, or
+            // to undo. The one other such refusal is of a space, which no page holds.
+            if (isInvalidOperation(err)) return { op_refs: [], affected_page_ids: [] }
+            throw err
+          })
+          .finally(release)
         // Another store of this page (an embed) may have mirrored in a snapshot
         // from before the delete: remove the block again, recomputing
         // descendants from current state.

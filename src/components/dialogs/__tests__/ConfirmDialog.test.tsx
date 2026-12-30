@@ -1065,7 +1065,7 @@ describe('ConfirmDialog focus return', () => {
     render(<Opener />)
     const opener = screen.getByRole('button', { name: 'Open' })
     // As TipTap marks its element.
-    const focus = vi.fn()
+    const focus = vi.fn(() => HTMLElement.prototype.focus.call(opener))
     Object.assign(opener, { editor: { view: { focus } } })
 
     await user.click(opener)

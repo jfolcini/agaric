@@ -5,7 +5,7 @@ import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
-import { useTyping } from '@/hooks/useTyping'
+import { useLeaveFieldWithKeyboard, useTyping } from '@/hooks/useTyping'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
@@ -94,5 +94,36 @@ describe('useTyping', () => {
 
   it('stops listening once unmounted', () => {
     expect(listenersLeftBy(document, () => renderHook(() => useTyping()).unmount())).toEqual([])
+  })
+})
+
+describe('useLeaveFieldWithKeyboard', () => {
+  const { innerWidth, innerHeight } = window
+  const resize = (width: number, height: number) => {
+    Object.assign(window, { innerWidth: width, innerHeight: height })
+    window.dispatchEvent(new Event('resize'))
+  }
+  beforeEach(() => resize(400, 800))
+  afterEach(() => resize(innerWidth, innerHeight))
+
+  it.each([
+    ['in one step', [480, 800], false],
+    ['in several', [480, 560, 640], false],
+    ['to a lower keyboard', [480, 560], true],
+  ])('as the window grows back %s', (_, heights, stays) => {
+    const field = mount(document.createElement('input'))
+    renderHook(() => useLeaveFieldWithKeyboard())
+    field.focus()
+    for (const height of heights) resize(400, height)
+    expect(document.activeElement === field).toBe(stays)
+  })
+
+  it('stays in the field as the phone turns', () => {
+    const field = mount(document.createElement('input'))
+    renderHook(() => useLeaveFieldWithKeyboard())
+    field.focus()
+    resize(800, 200)
+    resize(400, 800)
+    expect(field).toHaveFocus()
   })
 })

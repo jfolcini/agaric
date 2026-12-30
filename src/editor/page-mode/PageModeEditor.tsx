@@ -104,6 +104,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
+import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
@@ -262,6 +263,8 @@ export interface PageModeEditorHandle {
   cursor: () => BlockCaret | null
   /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
   writeAtEnd?: () => void
+  /** Put the caret at the start of block `id`, by default the page's first; a canvas has none. */
+  writeAt?: (id: string | undefined) => void
 }
 
 export interface PageModeEditorProps {
@@ -1406,7 +1409,7 @@ function PageModeDocument({
     else {
       takeFocused()
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-      if (blocks.length <= 1 && !blocks[0]?.content) editor.commands.focus()
+      if (blocks.length <= 1 && !blocks[0]?.content) focusSoon(editor)
     }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()
@@ -1478,6 +1481,11 @@ function PageModeDocument({
         if (current === null) return
         writeAtEnd(current.state, current.view.dispatch)
         current.commands.focus()
+      },
+      writeAt: (id) => {
+        const current = editorRef.current
+        if (current === null) return
+        if (id === undefined || !cursorInto(current, id)) current.commands.focus('start')
       },
     }),
     [],

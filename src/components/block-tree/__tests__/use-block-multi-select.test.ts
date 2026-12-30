@@ -183,6 +183,19 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
     expect(vi.mocked(toast.success)).toHaveBeenCalled()
   })
 
+  it('says nothing for one block, which changes in plain sight', async () => {
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1'] })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(() => result.current.handleBatchSetTodo('TODO'))
+
+    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', {
+      blockIds: ['BLOCK_1'],
+      state: 'TODO',
+    })
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
+  })
+
   it('shows error toast when the batch IPC fails', async () => {
     stubMultiSelectInvoke({
       set_todo_state_batch: () => {
@@ -434,31 +447,23 @@ describe('useBlockMultiSelect after the selection changed', () => {
 })
 
 describe('useBlockMultiSelect click elsewhere', () => {
-  /** A view with a row, the bar, a task's checkbox and room beside them, and a menu outside of it. */
-  function view(): Record<'row' | 'bar' | 'task' | 'empty' | 'menu', HTMLElement> {
+  /** A view with a row, a task's checkbox and room beside them, and a menu outside of it. */
+  function view(): Record<'row' | 'task' | 'empty' | 'menu', HTMLElement> {
     document.body.innerHTML = `<div id="main-content"><ul><li data-block-id="BLOCK_1"><i id="row"></i></li></ul>
-      <div class="batch-toolbar"><i id="bar"></i></div>
       <ul><li><button id="task"></button></li></ul><i id="empty"></i></div><i id="menu"></i>`
     const get = (id: string) => document.getElementById(id) as HTMLElement
-    return {
-      row: get('row'),
-      bar: get('bar'),
-      task: get('task'),
-      empty: get('empty'),
-      menu: get('menu'),
-    }
+    return { row: get('row'), task: get('task'), empty: get('empty'), menu: get('menu') }
   }
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('ends the selection, and one on a row, the bar, a task’s checkbox or a menu does not', () => {
+  it('ends the selection, and one on a row, a task’s checkbox or in a menu does not', () => {
     const at = view()
     const params = makeDefaultParams()
     renderHook(() => useBlockMultiSelect(params), { wrapper, container: at.menu })
 
     at.row.click()
-    at.bar.click()
     at.task.click()
     at.menu.click()
     expect(params.clearSelected).not.toHaveBeenCalled()
@@ -1017,7 +1022,7 @@ describe('useBlockMultiSelect past the backend id cap', () => {
     expect(propertyReads).toEqual([MAX_BATCH_BLOCK_IDS, 1])
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     expect(params.t).toHaveBeenCalledWith('blockTree.setStateMessage', {
-      successCount: OVER_CAP,
+      count: OVER_CAP,
       state: 'TODO',
     })
     expect(onNewActionSpy.mock.calls).toEqual([

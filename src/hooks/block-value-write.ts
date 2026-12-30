@@ -36,7 +36,7 @@ import { holdUndo } from '@/stores/undo-holds'
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
 export interface BlockValueTarget {
   propertyKey?: string
-  value?: string
+  value?: string | null
 }
 
 /** Every board column and inline query re-reads: rows, counts and summaries. */

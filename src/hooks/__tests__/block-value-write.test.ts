@@ -151,17 +151,22 @@ describe('setRowTaskState', () => {
     expect(shown().message).toBe(t('taskRow.done', { text: t('common.empty') }))
   })
 
-  it('writes the state although the block could not be read first', async () => {
-    const before = task('TODO')
+  it.each<[TodoState, TodoState]>([
+    ['TODO', 'DONE'],
+    // The row may be behind: TODO is still written where it shows TODO already.
+    ['DOING', 'TODO'],
+  ])('writes over %s although the block could not be read first: %s', async (state, to) => {
+    const drawn = { ...task('TODO') }
+    task(state)
     // As the backend refuses: the bindings hand on an `Error` as a throw.
     vi.mocked(invoke).mockImplementationOnce(
       mockInvokeCommands({
         get_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }),
       }),
     )
-    await setRowTaskState(before, 'DONE')
+    await setRowTaskState(drawn, to)
     expect(invoke).toHaveBeenNthCalledWith(1, 'get_block', { blockId: BLOCK })
-    expect(read().todo_state).toBe('DONE')
+    expect(read().todo_state).toBe(to)
   })
 
   it('Undo of a completed repeat also takes away its next occurrence', async () => {

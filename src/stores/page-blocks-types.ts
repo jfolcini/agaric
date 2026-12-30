@@ -208,7 +208,7 @@ export interface PageBlockState {
   editInFlight: (blockId: string) => boolean
   /**
    * Delete a block and its subtree; `options` default to a user-initiated delete.
-   * The ops it took, none when it failed, which it says.
+   * The ops it took: none when it failed, which it says, or when the block was already gone.
    */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<OpRef[]>
   /**
