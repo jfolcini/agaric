@@ -36,10 +36,12 @@ const SETTINGS = english('sidebar.settings')
 const REMINDERS_TAB = english('settings.tabNotifications')
 const REMIND_ME = english('notifications.enableLabel')
 const DUE = english('block.dueDate').split('{{')[0]
+const TOMORROW = english('dateChip.tomorrow')
 const TODO = english('block.taskState.todo')
 const DONE = english('block.taskState.done')
-const KEYCODE_ENTER = '66'
 const KEYCODE_MOVE_END = '123'
+const KEYCODE_CTRL_LEFT = '113'
+const KEYCODE_A = '29'
 const ALARM_TIMEOUT_MS = 20_000
 const BOOT_TIMEOUT_MS = 240_000
 /** Longer than the backend's minute tick, which would announce the task again. */
@@ -112,7 +114,7 @@ async function restartPhone() {
 async function main() {
   adb(['wait-for-device'])
   adb(['shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'])
-  // Quick capture holds what an earlier script typed until the app is gone.
+  // From a closed app, whatever an earlier script left open.
   adb(['shell', 'am', 'force-stop', PKG])
 
   open('today')
@@ -129,8 +131,10 @@ async function main() {
   await waitFor('Quick capture did not open with the cursor in its field', (nodes) =>
     labelled(CAPTURE)(nodes) ? nodes.find((n) => n.typing) : undefined,
   )
+  // It opens on the text an earlier script left in it, which this one replaces.
+  adb(['shell', 'input', 'keycombination', KEYCODE_CTRL_LEFT, KEYCODE_A])
   type(`[ ] ${TASK}`)
-  await waitFor('the task was not typed', (nodes) => nodes.find((n) => n.label.includes(TASK)))
+  await waitFor('Quick capture did not hold the task alone', labelled(`[ ] ${TASK}`))
   tap(await waitFor('no capture button', labelled(CAPTURE)))
   open('today')
   await waitFor(`'${TASK}' never reached the journal`, (nodes) =>
@@ -147,13 +151,14 @@ async function main() {
   key(KEYCODE_MOVE_END)
   type(' /due')
   tap(await waitFor('the slash menu never offered DUE', starting('DUE')))
-  await waitFor('the date picker did not open with the cursor in its field', (nodes) =>
-    nodes.find((n) => n.typing && !n.label.includes(TASK)),
-  )
-  type('tomorrow')
-  key(KEYCODE_ENTER)
-  // The date's name starts with the word on it, as in `Tomorrow, Due …`.
-  await waitFor('the task got no due date', (nodes) => nodes.find((n) => n.label.includes(DUE)))
+  // The sheet ignores a tap in its first moment, so the tap repeats until the
+  // date is on the task, named as in `Tomorrow, Due …`.
+  await waitFor('the task got no due date', (nodes) => {
+    const date = nodes.find((n) => n.label.startsWith(TOMORROW) && n.label.includes(DUE))
+    const tomorrow = labelled(TOMORROW)(nodes)
+    if (!date && tomorrow) tap(tomorrow)
+    return date
+  })
   key(KEYCODE_ESCAPE)
 
   await leave()
