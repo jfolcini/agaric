@@ -75,6 +75,8 @@ describe('what the backend is told', () => {
     expect(mockEmit).not.toHaveBeenCalled()
     document.body.style.backgroundColor = 'rgb(18, 20, 24)'
     rememberWindowBackground()
+    // Every component that reads the theme asks, and only a change is told.
+    rememberWindowBackground()
     expect(mockEmit).toHaveBeenCalledExactlyOnceWith('window-background', [18, 20, 24])
   })
 })

@@ -59,6 +59,9 @@ export async function setWebviewZoom(factor: number): Promise<void> {
   }
 }
 
+/** The background last told, which every component that reads the theme asks to tell again. */
+let toldBackground = ''
+
 /**
  * Tell the backend the page's background, for the next start's window before its page is there
  * (`window_start.rs`).
@@ -67,6 +70,9 @@ export function rememberWindowBackground(): void {
   if (isMobilePlatform()) return
   const rgb = resolveToRgb(getComputedStyle(document.body).backgroundColor)
   if (!rgb) return
+  const background = `${rgb.r},${rgb.g},${rgb.b}`
+  if (background === toldBackground) return
+  toldBackground = background
   emit('window-background', [rgb.r, rgb.g, rgb.b]).catch((err: unknown) => {
     logger.warn('window', 'reporting the background failed', undefined, err)
   })
