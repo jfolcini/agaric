@@ -1433,8 +1433,11 @@ describe('page mode against the mock backend', () => {
   // The backend equals the document, ids stay on their text, and peers' changes stay.
   it.each<[string, typeof EXAMPLES, number]>([
     ['the examples', EXAMPLES, 0],
-    ['random runs', [], 25],
-    ['more random runs', [], 25],
+    ...[1, 2, 3, 4, 5].map((part): [string, typeof EXAMPLES, number] => [
+      `random runs, ${part} of 5`,
+      [],
+      10,
+    ]),
     // The time is for a failure, whose shrinking outlasts the global limit.
   ])('keeps document, ids and peers: %s', { timeout: 60_000 }, async (_what, examples, random) => {
     await fc.assert(
