@@ -1,6 +1,6 @@
 # Session 5522 — the Pages and Tags lists, first half of #8054's first heading
 
-Asked: the small and medium entries of #8054, one pull request per heading, the long headings in two. This is the first half of "Pages, Tags": V1-05, V1-06, V1-02, V1-36, V1-17, N7-16, V1-12, V1-15, C3-13, V1-16, V1-08, V1-26, V1-21, V1-09.
+Asked: the small and medium entries of #8054, one pull request per heading, the long headings in two. This is the first half of "Pages, Tags": V1-05, V1-06, V1-02, V1-36, V1-17, N7-16, V1-12, V1-15, C3-13, V1-16, V1-08, V1-26, V1-21, V1-09. Pull request #8119.
 
 ## Decisions
 
@@ -17,6 +17,7 @@ Asked: the small and medium entries of #8054, one pull request per heading, the 
 - Every new or changed unit test fails on `main`'s code (28 of 288), and so do the two browser tests for the press beside a control and the double click.
 - `tag-name-whitespace` no longer makes the backend refuse a name with a space from the field: the field sends dashes. The backend's own refusal has its Rust test.
 - "Create page stands right under what the search found" fails on `main`'s build. The three new browser tests and `tag-name-whitespace` passed 20 repeats each with more workers than cores.
+- CI's first run failed `date-editor`'s "nothing moves while it is typed" every time: the Agenda's filter bar is a row shorter with a mouse, so the chip stood higher and its editor opened below it. The test needs it above, and now has a lower window.
 - Ran: the unit tests of the Pages, Tags, Trash, History, filter and shared components and of the hooks (4,830), the pages, tags and filter-bar specs on the mock, and the 21 pages and tags specs on the real commands (188). The full suites are left to CI.
 
 ## Review
