@@ -188,7 +188,6 @@ test.describe('A block’s lists copied by Duplicate and /template (#6741) @edit
     await typeSlashCommand(page, 'template')
     await page.keyboard.press('Enter')
     await activeRoleDialog(page).getByText('Meeting Notes Template').click()
-    await expect(page.getByText('Template inserted')).toBeVisible()
 
     const gettingStarted = SEED_IDS.PAGE_GETTING_STARTED
     await expect

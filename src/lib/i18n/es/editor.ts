@@ -102,9 +102,8 @@ export const editor: Record<string, string> = {
   'slash.effortSet': 'Esfuerzo establecido en {{value}}',
   'slash.effortFailed': 'No se ha podido establecer el esfuerzo',
   'slash.noTemplates':
-    'No se han encontrado plantillas. Para crear una: crea una página, abre sus propiedades (haz clic en la zona del título de la página) y añade una propiedad "template" con el valor "true".',
+    'Aún no hay plantillas en este espacio. En el menú de una página (⋮), elige «Usar como plantilla».',
   'slash.templateLoadFailed': 'No se han podido cargar las plantillas',
-  'slash.templateInserted': 'Plantilla insertada',
   'slash.templateInsertFailed': 'No se ha podido insertar la plantilla',
   'slash.templatePicker': 'Seleccionar plantilla',
   'slash.manageTemplates': 'Gestionar plantillas…',
