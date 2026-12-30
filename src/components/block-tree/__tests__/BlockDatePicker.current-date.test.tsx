@@ -113,11 +113,26 @@ describe('BlockDatePicker on an existing date', () => {
   })
 
   // Several selected blocks have no one date to open on.
-  it('offers to clear without a date when it is asked to', async () => {
-    const user = userEvent.setup()
-    render(<BlockDatePicker clearable onSelect={onSelect} onClose={onClose} onClear={onClear} />)
+  it.each([
+    ['due', 'Due date for 3 blocks'],
+    ['schedule', 'Scheduled date for 3 blocks'],
+  ] as const)(
+    'names the %s date of how many blocks, and clears them without a date to show',
+    async (mode, name) => {
+      const user = userEvent.setup()
+      render(
+        <BlockDatePicker
+          mode={mode}
+          count={3}
+          onSelect={onSelect}
+          onClose={onClose}
+          onClear={onClear}
+        />,
+      )
+      expect(screen.getByRole('dialog', { name })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
-    expect(onClear).toHaveBeenCalledTimes(1)
-  })
+      await user.click(screen.getByRole('button', { name: t('dateChip.clear') }))
+      expect(onClear).toHaveBeenCalledTimes(1)
+    },
+  )
 })

@@ -275,6 +275,8 @@ export const block: Record<string, string> = {
   'blockTree.setRepeatEndDateFailed': 'Impossible de définir la date de fin de répétition',
   'blockTree.setScheduledDateFailed': 'Impossible de définir la date planifiée',
   'blockTree.propertyKeptAsText': 'Conservé en texte\u00A0: {{lines}}',
+  'blockTree.dateKeptAsText':
+    'Conservé en texte\u00A0: {{lines}}. Écrivez une date sous la forme {{date}}.',
   'blockTree.pasteKeptAsText': 'Une partie du collage a été conservée en texte',
   'blockTree.loadingLabel': 'Chargement des blocs',
   'blockTree.truncatedNotice':

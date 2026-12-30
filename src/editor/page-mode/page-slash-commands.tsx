@@ -242,7 +242,7 @@ export function usePageSlashCommands({
           mode = next
         },
         setDatePickerOpen: (open, word) => {
-          if (open) datePicker.openDatePickerFor(id, mode, word)
+          if (open) datePicker.openDatePickerFor(id, mode, undefined, word)
           else datePicker.setDatePickerOpen(false)
         },
         t,

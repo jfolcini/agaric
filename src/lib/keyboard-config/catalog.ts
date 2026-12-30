@@ -253,6 +253,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.openDatePicker',
   },
   {
+    id: 'setDueDate',
+    keys: '',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.setDueDate',
+  },
+  {
     id: 'openPropertiesDrawer',
     keys: 'Ctrl + Shift + P',
     category: 'keyboard.category.blockTree',

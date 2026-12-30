@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { RescheduleEditor, RowMenu } from '@/components/editor/BlockListItem'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { setRowTaskDates } from '@/hooks/block-value-write'
-import { movedFields } from '@/hooks/task-dates'
+import { clearsDates, movedFields, type TaskDates } from '@/hooks/task-dates'
 import { modifiedClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import type { BlockRow } from '@/lib/bindings'
@@ -42,9 +42,11 @@ export function QueryResultTarget({
 
   const moved = movedFields(block)
   const [first] = moved
-  const moveTo = async (date: string | null): Promise<void> => {
-    await setRowTaskDates(block, Object.fromEntries(moved.map((field) => [field, date])))
+  const writeDates = async (dates: TaskDates): Promise<void> => {
+    await setRowTaskDates(block, dates)
   }
+  const moveTo = (date: string | null): Promise<void> =>
+    writeDates(Object.fromEntries(moved.map((field) => [field, date])))
   return (
     <>
       <RowMenu
@@ -52,6 +54,7 @@ export function QueryResultTarget({
         pageTitle={pageTitle}
         task={block.todo_state === null ? null : block}
         priority={block.priority}
+        clearDates={clearsDates(block, writeDates)}
         movesDue={first === 'due_date'}
         moveTo={moveTo}
         onPickDate={() => setPicking(true)}

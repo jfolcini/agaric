@@ -431,8 +431,9 @@ export const block: Record<string, string> = {
   'blockTree.setScheduledDateFailed': 'Failed to set scheduled date',
 
   // Translators: Toasts when typed "key:: value" lines could not be saved as properties and stay
-  // as plain text; {{lines}} = those lines, separated by commas.
+  // as plain text; {{lines}} = those lines, separated by commas; {{date}} = a date, 2026-11-26.
   'blockTree.propertyKeptAsText': 'Kept as text: {{lines}}',
+  'blockTree.dateKeptAsText': 'Kept as text: {{lines}}. Write a date as {{date}}.',
   'blockTree.pasteKeptAsText': 'Some of the paste was kept as text',
 
   // Translators: Screen-reader label while a page's blocks load.

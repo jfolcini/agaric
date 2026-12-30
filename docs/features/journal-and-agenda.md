@@ -136,7 +136,7 @@ In a narrower view both panels are under the notes, and scroll with them.
 - **Overdue**: what is late today, on every page: its due date has passed, or its scheduled date when it has no due date.
 - **A coming day**: the day's own tab is named after it, "Tomorrow", then "Friday", then "Dec 31".
   A task under a day between today and that day is on its own day's page, and *All* does not count it.
-- **The day's own tab** also lists the day's other dated blocks and the repeating tasks projected onto it.
+- **The day's own tab** also lists the day's other dated blocks and the repeating tasks projected onto it, which stand right under the day's tasks on *All* too.
 - **A past day**: no tabs, just the open tasks under that day, which are the late ones.
 - **Order**: by date, then priority.
   *Group* (None / Page, kept per device) puts each page's tasks under its heading.
@@ -156,7 +156,7 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 - A finished or cancelled task is struck through and muted, as on its page.
 - The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](query.md) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
 - Under a heading that names the page, a row does not name it again.
-- A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *No priority*, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
+- A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, each with its day beside it, *Pick a date…*, *No date* on a task that has one, the next priority, *No priority*, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
 - A middle click or `Ctrl+click` anywhere on a row opens its task's page in a background tab, on the task, and `Shift+click` opens the page in the side pane.
 - A toast names the task and the result ("“Submit report” is due tomorrow") and offers *Undo*; `Ctrl+Z` takes the change back too.
@@ -238,17 +238,23 @@ In the Week view a task leaves out the day it is listed under, from today on.
 
 The due and scheduled chips on a task row are clickable, except in Search and on a board card.
 Clicking one opens the date editor: a field to type in, *Today*, *Tomorrow*, *Next week* and *Clear*, and the calendar.
-On a phone the keyboard stays away until you tap the field, so the whole month shows.
+It opens beside the chip, and a second click on the chip closes it; from a menu, a command or a key it is a dialog, whose title says what it sets.
+The down arrow goes from the field to the calendar.
+On a phone it is a sheet, and the keyboard stays away until you tap the field, so the whole month shows.
 The second press of a double click or double tap picks nothing in the editor that has just opened, and a press on another row's date, checkbox or priority closes it.
 A block's dates, a date property, a date in a query's table, the date of a filter, of *New meeting* and of the Pages selection's *Set property* open the same editor.
 
-The field takes `today`, `tom`, `fri`, `next monday`, `3d`, `3 days`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
-A weekday or a day of the month is the next one, today included.
+*Next week* is the first day of the next week, by the *Week starts on* setting, here, in the row's menu and typed.
+
+The field takes `today`, `tom`, `fri`, `next week`, `next fri`, `3d`, `3 days`, `a week`, `15th`, `eow` (the end of the week), `eom` (the end of the month), `Apr 15`, `Apr 15th`, `2026-04-15` and `15.4.2026` (with dots the day comes first; `15.4.` is the next one), and says which day it read, *Thu, Dec 24, 2026 · Enter*, as the calendar turns to it; Enter applies it, Escape cancels.
+A weekday or a day of the month is the next one, today included; *next* before a weekday is that day of the next week, so on a Wednesday `fri` is in two days and `next fri` in nine.
+Where the editor offers *Clear*, `no date` or `none` clears the date.
 An open task with no date shows a calendar button instead, when you point at its row or reach it with the keyboard; on a touch screen it always shows.
 
 ## Repeating tasks
 
 A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
+The chip on the task says the rule, *every 2 weeks*, and a click on it opens the block's properties on it.
 Marking it DONE creates its next occurrence as a new task right after it, with a copy of the lines under it whose steps are open again and whose dates moved along; the finished one stays in the *Completed* panel and the History view.
 A step left open under the finished task stays in the Agenda, beside its fresh copy.
 Marking it CANCELLED asks whether to end the series or skip this occurrence.

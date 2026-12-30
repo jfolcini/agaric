@@ -273,6 +273,7 @@ export const block: Record<string, string> = {
   'blockTree.setRepeatEndDateFailed': 'No se ha podido establecer la fecha de fin de la repetición',
   'blockTree.setScheduledDateFailed': 'No se ha podido establecer la fecha programada',
   'blockTree.propertyKeptAsText': 'Conservado como texto: {{lines}}',
+  'blockTree.dateKeptAsText': 'Conservado como texto: {{lines}}. Escribe una fecha como {{date}}.',
   'blockTree.pasteKeptAsText': 'Parte de lo pegado se ha conservado como texto',
   'blockTree.loadingLabel': 'Cargando bloques',
   'blockTree.truncatedNotice':

@@ -29,7 +29,6 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.doneToCancelled': 'DONE → CANCELLED',
   'contextMenu.cancelledToClear': 'CANCELLED → Limpar',
   'contextMenu.setTodo': 'Definir como TODO',
-  'contextMenu.dueDate': 'Data de vencimento…',
   'contextMenu.select': 'Selecionar',
   'contextMenu.priority1To2': 'Prioridade 1 → 2',
   'contextMenu.priority2To3': 'Prioridade 2 → 3',

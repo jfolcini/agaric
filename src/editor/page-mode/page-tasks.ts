@@ -122,11 +122,11 @@ export interface PageTaskActions {
   /** Copy the blocks `ids`, with the blocks under them and all they hold, after the last. */
   duplicate: (ids: string[]) => void
   /** Open block mode's date picker on block `id`'s due or scheduled date. */
-  openDatePicker: (id: string, mode: 'due' | 'schedule') => void
+  openDatePicker: (id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void
   /** Open block mode's date picker to link a date's page at the caret. */
   openDateLinkPicker: () => void
   /** Open block mode's property drawer on block `id`. */
-  openPropertyDrawer: (id: string) => void
+  openPropertyDrawer: (id: string, key?: string) => void
   /** Open block mode's history sheet on block `id`. */
   openHistory: (id: string) => void
   /** A property editor, the drawer or the history sheet closed: read the page's properties again. */
@@ -863,6 +863,10 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
             }
             if (matchesShortcutBinding(event, 'openDatePicker')) {
               tasks.openDateLinkPicker()
+              return true
+            }
+            if (matchesShortcutBinding(event, 'setDueDate')) {
+              tasks.openDatePicker(id, 'due')
               return true
             }
             if (matchesShortcutBinding(event, 'openPropertiesDrawer')) {

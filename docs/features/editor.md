@@ -170,7 +170,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
-Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
+Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date*, which opens into *Today*, *Tomorrow*, *Next week*, *No date* (when the block has one) and *Pick a date…*, or with a key you set for *Set due date*.
 
 ### Folding
 

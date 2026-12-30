@@ -1,7 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { pageRow } from './domain'
+import { expectBeside, pageRow } from './domain'
 import {
   activeDialog,
   activeMenu,
@@ -95,7 +95,7 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
       date: page
         .locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
         .locator('.due-date-chip'),
-      editor: activeDialog(page),
+      editor: activePopover(page),
       leaveAndReturn: () => reopenPage(page, PAGE),
     }
   },
@@ -331,37 +331,42 @@ test('the first date after a start takes the day typed at once after /due @edito
   expect((await stored()).content.trim()).toBe('Dated block')
 })
 
-test('the second click of a double click picks no date from the editor that opened under it @editor', async ({
+test('a block’s date editor opens at its chip, and a second click on the chip closes it @editor', async ({
   page,
 }) => {
+  // Above the dated block, clear of the editor under its chip.
+  await seedSearchBlocks(page, [
+    { content: `[[${SEED_IDS.PAGE_MEETINGS}]]`, parentId: SEED_IDS.PAGE_QUICK_NOTES },
+  ])
   const id = await seedBlock(page, '2026-03-10')
   await openPage(page, PAGE)
   const chip = page.locator(`[data-block-id="${id}"] .due-date-chip`)
-  // The editor's code loads on the first opening; the slip needs it there at once.
+  const editor = page.getByTestId('date-picker-popup')
   await chip.click()
-  const today = activeDialog(page).getByRole('button', { name: 'Today', exact: true })
-  const at = await centerOf(today, 'Today')
+  await expect(typeADate(page)).toBeFocused()
+  await expectBeside(editor, await chip.boundingBox())
+
+  await chip.click()
+  await expect(editor).toHaveCount(0)
+
+  // Opened while the block is written in, it gives the caret back, and Escape ends only itself.
+  const text = await focusBlockById(page, id)
+  await chip.click()
+  await expect(typeADate(page)).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('date-editor')).toHaveCount(0)
+  await expect(editor).toHaveCount(0)
+  await expect(text).toBeFocused()
 
-  // The chip where the dialog's *Today* opens, as a chip in the upper third of a page is.
-  await chip.evaluate((el, { x, y }) => {
-    const box = el.getBoundingClientRect()
-    el.style.translate = `${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px`
-  }, at)
-  await page.mouse.move(at.x, at.y)
-  for (const clickCount of [1, 2]) {
-    await page.mouse.down({ clickCount })
-    await page.mouse.up({ clickCount })
-    if (clickCount === 1) await expect(today).toBeVisible()
-  }
-  await expect(page.getByTestId('date-editor')).toBeVisible()
-  expect((await ipc<{ due_date: string }>(page, 'get_block', { blockId: id })).due_date).toBe(
-    '2026-03-10',
-  )
-
-  await today.click()
+  await chip.click()
+  await editor.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(chip).toHaveText('Today')
+
+  // It goes with its chip: here with the page.
+  await chip.click()
+  await expect(typeADate(page)).toBeFocused()
+  await page.getByTestId('block-link-chip').filter({ hasText: 'Meetings' }).click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Meetings')
+  await expect(editor).toHaveCount(0)
 })
 
 test('one date editor is open at a time: a press on another row’s controls closes it @journal @search @pages', async ({

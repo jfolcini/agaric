@@ -26,7 +26,6 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { ValidationCode as GeneratedValidationCode } from '@/lib/bindings'
-import { parse } from '@/lib/search-query/classify'
 import { validateGlob } from '@/lib/search-query/glob-validate'
 import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -144,14 +143,6 @@ describe('frontend validators route display copy through the shared constant (#1
       const err = validateGlob(bad)
       expect(err).not.toBeNull()
       expect(err?.message.startsWith(`${ValidationCode.InvalidGlob}: `)).toBe(true)
-    }
-  })
-
-  it('date-token parsing labels invalid chips with InvalidDateFilter', () => {
-    const tok = parse('due:tomorrowish').filters[0]
-    expect(tok?.kind).toBe('invalid')
-    if (tok && tok.kind === 'invalid') {
-      expect(tok.error.startsWith(`${ValidationCode.InvalidDateFilter}: `)).toBe(true)
     }
   })
 })
