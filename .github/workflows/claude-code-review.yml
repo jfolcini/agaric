@@ -127,6 +127,10 @@ jobs:
             `gh pr diff ${{ github.event.pull_request.number }}`, then judge the
             diff by the posture below. The PR's files are in `pr/`: read them
             there for context. The workspace root is `main`, without the PR.
+            If GitHub refuses the diff because it has more than 300 files,
+            compare the files in `pr/` with the workspace root yourself, part by
+            part, and wait for every helper you start before you give the
+            verdict.
 
             REVIEW POSTURE. Read AGENTS.md "How we work" in the workspace root
             first; it is the bar.
