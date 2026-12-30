@@ -122,7 +122,11 @@ describe('AgentList — empty', () => {
 describe('AgentList — a list that cannot be read', () => {
   it('says so and reads it again on a retry', async () => {
     agents = [makeAgent()]
-    vi.mocked(invoke).mockRejectedValueOnce({ kind: 'io', message: 'disk gone' })
+    mockedInvoke.mockImplementationOnce(
+      mockInvokeCommands({
+        list_mcp_agents: () => Promise.reject({ kind: 'io', message: 'disk gone' }),
+      }),
+    )
     render(<AgentList bridge={BRIDGE} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(t('agentAccess.agents.loadFailed'))
