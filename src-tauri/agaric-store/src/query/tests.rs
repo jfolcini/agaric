@@ -383,8 +383,8 @@ async fn has_property_on_a_column_backed_key_reads_its_blocks_column() {
 }
 
 /// `Contains` and `StartsWith` on a column-backed key match the text the
-/// `blocks` column holds, as `LIKE` does for a property row's text: ASCII case
-/// folded, the substring anywhere for one and only at the start for the other.
+/// `blocks` column holds, as they do a property row's text: case ignored, the
+/// substring anywhere for one and only at the start for the other.
 #[tokio::test]
 async fn has_property_substring_on_a_column_backed_key_reads_its_blocks_column() {
     use crate::filters::primitive::{PropertyPredicate, PropertyValue};

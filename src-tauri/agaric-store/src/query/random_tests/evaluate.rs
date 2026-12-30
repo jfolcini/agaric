@@ -718,10 +718,10 @@ fn matches_value(
                 _ => false,
             }
         }
-        // A text is the same in another case of its ASCII letters; an option of
-        // a select is not.
+        // A text is the same in another case of its letters; an option of a
+        // select is not.
         (PropertyValue::Text { value }, Value::Text(held)) if equality && key != "status" => {
-            held.eq_ignore_ascii_case(value)
+            same_letters(held, value)
         }
         (PropertyValue::Text { value }, Value::Text(held)) => test_text(held, test, value),
         // The words `true` and `false` name a checkbox.
@@ -733,7 +733,7 @@ fn matches_value(
         // A key nobody declared keeps a day as text.
         (PropertyValue::Date { value }, Value::Text(held)) => equality && held == value,
         (PropertyValue::Text { value }, Value::List(items)) if equality => {
-            any_text(items, |held| held.eq_ignore_ascii_case(value))
+            any_text(items, |held| same_letters(held, value))
         }
         (
             PropertyValue::Text { value }
@@ -752,17 +752,17 @@ fn any_text(items: &[Item], accepts: impl Fn(&str) -> bool) -> bool {
         .any(|item| matches!(item, Item::Text(t) if accepts(t)))
 }
 
+fn same_letters(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
 /// Text compares byte by byte; a part of it is found whatever the case of its
-/// ASCII letters.
+/// letters.
 fn test_text(held: &str, test: Test, operand: &str) -> bool {
     match test {
         Test::Order(accepts) => accepts(held.cmp(operand)),
-        Test::Contains => held
-            .to_ascii_lowercase()
-            .contains(&operand.to_ascii_lowercase()),
-        Test::StartsWith => held
-            .to_ascii_lowercase()
-            .starts_with(&operand.to_ascii_lowercase()),
+        Test::Contains => held.to_lowercase().contains(&operand.to_lowercase()),
+        Test::StartsWith => held.to_lowercase().starts_with(&operand.to_lowercase()),
     }
 }
 
