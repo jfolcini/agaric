@@ -6,11 +6,11 @@
  * drives the real one).
  */
 
-import { Editor } from '@tiptap/core'
+import { Editor, Node } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { Selection, TextSelection } from '@tiptap/pm/state'
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setSelectionProbe } from '@/editor/pm-selection-probe'
@@ -181,5 +181,40 @@ describe('ArrowLeft / ArrowRight in a right-to-left paragraph (#7040)', () => {
     handleBlockKeyDown(press('ArrowLeft'), arabic(END, 'left'), cb)
     expect(cb.onFocusNext).toHaveBeenCalledOnce()
     expect(cb.onFocusPrev).not.toHaveBeenCalled()
+  })
+})
+
+describe('an equation selected, with no caret beside it', () => {
+  const Equation = Node.create({
+    name: 'equation',
+    group: 'block',
+    atom: true,
+    renderHTML: () => ['div'],
+  })
+  const line = { type: 'paragraph', content: [{ type: 'text', text: 'why' }] }
+
+  it.each([
+    ['alone', [{ type: 'equation' }], 0, ['prev', 'next', 'prev', 'next']],
+    ['above a line', [{ type: 'equation' }, line], 0, ['prev', null, 'prev', null]],
+    ['under a line', [line, { type: 'equation' }], 5, [null, 'next', null, 'next']],
+  ] as const)('%s: an arrow leaves the block on its open sides', (_, content, at, leaves) => {
+    editor = new Editor({
+      extensions: [Document, Paragraph, Text, Equation],
+      content: { type: 'doc', content: [...content] },
+    })
+    const { state } = editor
+    const view = { endOfTextblock: () => false, coordsAtPos: () => ({ left: 42 }) }
+    const selected = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, at)))
+    const left = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((key) => {
+      const cb = callbacks()
+      handleBlockKeyDown(
+        new KeyboardEvent('keydown', { key }),
+        { state: selected, isEmpty: false, view },
+        cb,
+      )
+      if (cb.onFocusPrev.mock.calls.length > 0) return 'prev'
+      return cb.onFocusNext.mock.calls.length > 0 ? 'next' : null
+    })
+    expect(left).toEqual(leaves)
   })
 })

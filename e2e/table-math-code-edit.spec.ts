@@ -206,6 +206,28 @@ for (const mode of MODES) {
       await expect.poll(() => stored(page, id)).toBe('```js\nxab\n```')
     })
 
+    test('Tab and Shift+Tab move every line of code that is selected, from its start', async ({
+      page,
+    }) => {
+      const { id, row } = await open(page, mode, '```js\nabc\n  def\nghi\n```')
+      const code = row.locator('pre code')
+      await clickInto(page, row.locator('pre'))
+      await code.click({ position: { x: 5, y: 5 } })
+      await caretSettled(page)
+      await page.keyboard.press('Home')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Shift+ArrowDown')
+      await page.keyboard.press('Shift+End')
+      await page.keyboard.press('Tab')
+      await expect.poll(() => code.textContent()).toBe('  abc\n    def\nghi')
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect.poll(() => code.textContent()).toBe('abc\ndef\nghi')
+      await page.keyboard.press('Tab')
+      await blurEditors(page)
+      await expect.poll(() => stored(page, id)).toBe('```js\n  abc\n  def\nghi\n```')
+    })
+
     for (const key of ['Enter', 'Shift+Enter']) {
       test(`${key} in a cell goes to the cell below, and in the last row adds a row`, async ({
         page,
@@ -297,9 +319,17 @@ test.describe('equations and the keys between blocks @editor', () => {
       expect(await stored(page, id)).toBe(content)
     })
 
-    test(`${key} selects a display equation and leaves it closed`, async ({ page }) => {
+    test(`${key} selects a display equation, leaves it closed, and goes on past it`, async ({
+      page,
+    }) => {
       const { row } = await arrowInto(page, '$$\nx + 1\n$$')
       await expect(row.locator('.ProseMirror-selectednode')).toBeVisible()
+      await page.keyboard.press(key)
+      await expect(page.locator('.ProseMirror-focused')).toHaveText(to)
+      await page.keyboard.press(key === 'ArrowDown' ? 'ArrowUp' : 'ArrowDown')
+      await expect(row.locator('.ProseMirror-selectednode')).toBeVisible()
+      await page.keyboard.press(key === 'ArrowDown' ? 'ArrowRight' : 'ArrowLeft')
+      await expect(page.locator('.ProseMirror-focused')).toHaveText(to)
     })
   }
 

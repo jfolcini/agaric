@@ -22,7 +22,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import Text from '@tiptap/extension-text'
 import { Placeholder } from '@tiptap/extensions'
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
-import { Selection } from '@tiptap/pm/state'
+import { Selection, type Transaction } from '@tiptap/pm/state'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
@@ -323,6 +323,23 @@ function patchStyleProperties(
   if (el.getAttribute('style') === '') el.removeAttribute('style')
 }
 
+/** Put `indent` ahead of each line of code the selection is in, or take up to as much off if `back`. */
+function indentLines(tr: Transaction, indent: string, back: boolean): boolean {
+  const { $from, $to } = tr.selection
+  const code = $from.parent.textContent
+  const first = code.slice(0, $from.parentOffset).lastIndexOf('\n') + 1
+  // A line the selection ends right before is not in it.
+  const breaks = [...code.slice(first, $to.parentOffset - 1).matchAll(/\n/g)]
+  const starts = [first, ...breaks.map(({ index }) => first + index + 1)]
+  for (const start of starts.toReversed()) {
+    const at = $from.start() + start
+    const ahead = code.slice(start, start + indent.length)
+    if (back) tr.delete(at, at + ahead.length - ahead.trimStart().length)
+    else tr.insertText(indent, at)
+  }
+  return true
+}
+
 /** CodeBlockLowlight with configurable shortcut to toggle code blocks. @internal Exported for testing. */
 export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
   // `.extend()` copies the parent's `addProseMirrorPlugins` into this config and also
@@ -345,25 +362,22 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
   },
   addKeyboardShortcuts() {
     const parent = this.parent?.() ?? {}
-    // TipTap's indent reads the selection as one code block's text, and *Tab indents blocks* off
-    // leaves Tab to move focus here too.
+    // TipTap's indent takes a selection for whole lines, and *Tab indents blocks* off leaves Tab to
+    // move focus here too.
     const indents =
-      (key: string): KeyboardShortcutCommand =>
+      (key: 'Tab' | 'Shift-Tab'): KeyboardShortcutCommand =>
       (props) => {
-        const { $from, $to } = this.editor.state.selection
-        return isTabIndentEnabled() && $from.sameParent($to) && (parent[key]?.(props) ?? false)
+        const { $from, $to, empty } = this.editor.state.selection
+        if (!isTabIndentEnabled() || !$from.sameParent($to)) return false
+        if (empty || $from.parent.type !== this.type) return parent[key]?.(props) ?? false
+        return this.editor.commands.command(({ tr }) =>
+          indentLines(tr, ' '.repeat(this.options.tabSize ?? 2), key === 'Shift-Tab'),
+        )
       }
     return {
       ...parent,
       Tab: indents('Tab'),
-      'Shift-Tab': (props) => {
-        // TipTap would put back an empty text node, which throws: take the line's indent off.
-        const { doc, selection } = this.editor.state
-        const { $from, from, to } = selection
-        const onlySpaces = $from.parent.type === this.type && /^ +$/.test(doc.textBetween(from, to))
-        if (onlySpaces && isTabIndentEnabled()) this.editor.commands.setTextSelection(from)
-        return indents('Shift-Tab')(props)
-      },
+      'Shift-Tab': indents('Shift-Tab'),
       ...tipTapShortcutMap('codeBlock', () => {
         toggleCodeBlockSafely(this.editor as Editor)
         return true
