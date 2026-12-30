@@ -1,4 +1,4 @@
-# Session 5497 — The editor findings the reviews of two days left open
+# Session 5512 — The editor findings the reviews of two days left open
 
 Eighteen findings that reviews of the pull requests merged on 29 and 30 December had left, each tried on `main` first. Four were fixed by then: the empty line `Ctrl+O` and `Escape` took away (#8088), an empty line in a pasted list and cells copied with a picture of them (both #8086), and *Turn into* opening two menus (#8077). The rest is below. The rule for each key and paste: no word may be lost, in the text, in what an undo gives back, or in the stored Markdown.
 
