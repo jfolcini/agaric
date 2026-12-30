@@ -31,7 +31,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS, getEventCoordinates } from '@dnd-kit/utilities'
-import { Bookmark, BookmarkX } from 'lucide-react'
+import { Bookmark, BookmarkX, PanelRight } from 'lucide-react'
 import type React from 'react'
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -98,9 +98,19 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
   const openInPane = useOpenInSidePane()
   const menuItems = [
     ...(openInPane
-      ? [{ label: t('sidePane.openIn'), onSelect: () => openInPane(pageId, title) }]
+      ? [
+          {
+            icon: <PanelRight />,
+            label: t('sidePane.openIn'),
+            onSelect: () => openInPane(pageId, title),
+          },
+        ]
       : []),
-    { label: t('journal.dayRemoveBookmark'), onSelect: () => onRemove(pageId) },
+    {
+      icon: <BookmarkX />,
+      label: t('journal.dayRemoveBookmark'),
+      onSelect: () => onRemove(pageId),
+    },
   ]
 
   return (

@@ -280,7 +280,7 @@ A line that starts with a checkbox (`- [ ]`, or `[x]`, `[/]`, `[-]` for done, do
 The *Task* button under the field writes that checkbox before the line you are on, or takes it off again.
 Nothing is saved until you capture.
 Closing it gives the caret back to the line you were writing; opened with the keys while Agaric's window was hidden or minimised, it leaves the window so again.
-The message that it was captured offers *Undo*, the last one's when you capture several in a row; `Ctrl+Z` on the same screen takes it back too.
+The message that it was captured offers *Open*, which goes to the first line of it, and *Undo*, the last one's when you capture several in a row; `Ctrl+Z` on the same screen takes it back too.
 Escape, the × and a click outside keep what you typed for the next time you open it, also after the app was closed; *Cancel* throws it away, and *Undo* on its message brings it back.
 
 ## Reminders

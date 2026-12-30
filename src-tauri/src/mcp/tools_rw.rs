@@ -13,7 +13,7 @@
 //! |------|-------------------|-------|
 //! | `append_block` | `append_block_resolving_names` | `block_type` hard-coded to `"content"`. `parent_id` required. |
 //! | `append_markdown` | [`append_markdown_inner`] | Markdown under `parent_id`, read and resolved as paste does: an unmatched `[[Name]]` / `#name` creates the page or tag. |
-//! | `update_block_content` | `edit_block_resolving_names` | |
+//! | `update_block_content` | `edit_block_resolving_names` | With `base`, the content the agent read, a block that holds another text by now is refused and the error gives that text. |
 //! | `set_property` | [`set_property_reporting_inner`], or [`set_property_list_inner`] for a `value_list` | Exactly one of `value_*` must be provided. |
 //! | `add_tag` | [`add_tag_inner`] | Tag block must already exist in the block's space. |
 //! | `create_page` | [`create_block_inner_with_space`] | `block_type = "page"`, `parent_id = None`. |
@@ -154,6 +154,8 @@ struct AppendMarkdownArgs {
 struct UpdateBlockContentArgs {
     block_id: String,
     content: String,
+    #[serde(default)]
+    base: Option<String>,
     space_id: String,
 }
 
@@ -655,7 +657,12 @@ fn tool_desc_append_markdown() -> ToolDescription {
 fn tool_desc_update_block_content() -> ToolDescription {
     ToolDescription {
         name: TOOL_UPDATE_BLOCK_CONTENT.to_string(),
-        description: "Replace the content of an existing block. Reversible via page history."
+        description: "Replace the content of an existing block. Pass the content you read as \
+                      `base`: if the block holds another text, because the user, a sync or \
+                      another agent changed it since, the call is refused, nothing is written, \
+                      and the error gives the content the block holds, to redo the edit on. \
+                      Without `base` the content is replaced whatever the block holds. \
+                      Reversible via page history."
             .to_string(),
         input_schema: json!({
             "type": "object",
@@ -664,6 +671,7 @@ fn tool_desc_update_block_content() -> ToolDescription {
             "properties": {
                 "block_id": { "type": "string", "description": "ULID of the block to edit." },
                 "content": { "type": "string", "description": "New Markdown content. In a content block, a `[[Name]]` or `#name` links the page or tag of that name in the space, creating it when none matches." },
+                "base": { "type": "string", "description": "The block's whole `content` as a tool returned it, unedited: not a `search` row's, which is cut at 512 characters, nor a line of `get_page_markdown`." },
                 "space_id": {
                     "type": "string",
                     "description": "ULID of the space the agent is operating in. The edit is rejected with a Validation error if `block_id`'s owning page lives in a different space.",
@@ -1410,7 +1418,14 @@ async fn handle_update_block_content(
     let (block, warnings) = with_space_guard(
         &space_id,
         guarded,
-        edit_block_resolving_names(pool, device_id, materializer, &block_id, args.content),
+        edit_block_resolving_names(
+            pool,
+            device_id,
+            materializer,
+            &block_id,
+            args.content,
+            args.base,
+        ),
     )
     .await?;
     emit_blocks_changed_for(pool, emitter, block_id).await;
@@ -2360,7 +2375,8 @@ enum BatchOp {
     },
     UpdateBlockContent {
         block: BlockId,
-        content: String,
+        text: String,
+        base: Option<String>,
     },
     SetProperty(SetPropertyArgs),
     AddTag {
@@ -2470,7 +2486,8 @@ async fn prepare_batch_op(
             let a: UpdateBlockContentArgs = parse_args(TOOL_UPDATE_BLOCK_CONTENT, args)?;
             BatchOp::UpdateBlockContent {
                 block: BlockId::from_trusted(&normalize_ulid_arg(&a.block_id)),
-                content: a.content,
+                text: a.content,
+                base: a.base,
             }
         }
         TOOL_SET_PROPERTY => {
@@ -2580,9 +2597,9 @@ async fn apply_batch_op(
             tx = next;
             with_warnings(&block, &warnings)?
         }
-        BatchOp::UpdateBlockContent { block, content } => {
+        BatchOp::UpdateBlockContent { block, text, base } => {
             let edited =
-                edit_block_resolving_names_in_tx(tx, materializer, device_id, &block, content);
+                edit_block_resolving_names_in_tx(tx, materializer, device_id, &block, text, base);
             let (next, row, warnings) = Box::pin(edited).await?;
             tx = next;
             with_warnings(&row, &warnings)?

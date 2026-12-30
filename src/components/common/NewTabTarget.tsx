@@ -10,9 +10,10 @@
  * phone, which shows no tabs, an element without `items` renders untouched.
  */
 
+import { ExternalLink } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useBlockTouchLongPress } from '@/components/block-tree/use-block-touch-long-press'
@@ -22,18 +23,24 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import { menuRowVariants } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { setPageDragData } from '@/lib/page-drag'
+import { cn } from '@/lib/utils'
 
 export interface TargetMenuItem {
   /** Where two rows of the menu can have one label. */
   id?: string
+  icon: React.ReactNode
   label: string
+  /** The row that deletes: red, below a line. */
+  destructive?: boolean
   /** Runs once the menu has closed and given the focus back, so it can open something that takes it. */
   onSelect: () => void
 }
@@ -49,15 +56,17 @@ export interface NewTabTargetProps {
   items?: readonly TargetMenuItem[]
   /** Puts "Open in new tab" above `items` instead. */
   newTabFirst?: boolean
-  /** The heading of the menu's bottom sheet on a phone. */
+  /** The accessible name of the menu's bottom sheet on a phone. */
   menuTitle?: string
-  /** What the menu is of, shown above its rows in that sheet. */
-  menuOf?: string
+  /** What the menu is for, shown at the top of that sheet; the page's title unless given. */
+  menuSubject?: string
   /** One element that takes a ref and event props. */
   children: React.ReactElement
 }
 
 const NO_ITEMS: readonly TargetMenuItem[] = []
+
+const toneOf = (row: TargetMenuItem) => (row.destructive ? 'destructive' : 'default')
 
 /** The keys pressed in a menu reach the list the element is in through the React tree, and are not the list's. */
 const stopKeys = (e: React.KeyboardEvent) => e.stopPropagation()
@@ -125,7 +134,7 @@ export function NewTabTarget({
   items: own,
   newTabFirst = false,
   menuTitle,
-  menuOf,
+  menuSubject = title,
   children,
 }: NewTabTargetProps): React.ReactElement {
   const { t } = useTranslation()
@@ -133,11 +142,13 @@ export function NewTabTarget({
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
   const openPage = open && (() => open(pageId, title, blockId))
-  const newTab = openPage ? [{ label: t('tabs.openInNewTab'), onSelect: openPage }] : NO_ITEMS
+  const newTab: readonly TargetMenuItem[] = openPage
+    ? [{ icon: <ExternalLink />, label: t('tabs.openInNewTab'), onSelect: openPage }]
+    : NO_ITEMS
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
   if (phoneLayout && items.length > 0) {
     return (
-      <SheetTarget rows={rows} openPage={openPage} heading={menuOf || menuTitle} shown={!!menuOf}>
+      <SheetTarget rows={rows} openPage={openPage} heading={menuTitle} subject={menuSubject}>
         {children}
       </SheetTarget>
     )
@@ -197,9 +208,16 @@ export function MenuTarget({
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
-          <ContextMenuItem key={row.id ?? row.label} onSelect={() => pick(row)}>
-            {row.label}
-          </ContextMenuItem>
+          <Fragment key={row.id ?? row.label}>
+            {row.destructive && <Separator className="my-1" />}
+            <ContextMenuItem
+              className={cn(menuRowVariants({ tone: toneOf(row) }))}
+              onSelect={() => pick(row)}
+            >
+              {row.icon}
+              {row.label}
+            </ContextMenuItem>
+          </Fragment>
         ))}
       </ContextMenuContent>
     </ContextMenu>
@@ -211,13 +229,13 @@ function SheetTarget({
   rows,
   openPage,
   heading,
-  shown,
+  subject,
   children,
 }: {
   rows: readonly TargetMenuItem[]
   openPage: (() => void) | undefined
   heading: string | undefined
-  shown: boolean
+  subject: string
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -243,7 +261,7 @@ function SheetTarget({
         open={open}
         onOpenChange={setOpen}
         title={heading ?? t('contextMenu.blockActions')}
-        showsTitle={shown}
+        subject={subject}
         onKeyDown={stopKeys}
         onCloseAutoFocus={(e) => {
           keepFocusThatMovedOn(e)
@@ -251,15 +269,19 @@ function SheetTarget({
         }}
       >
         {rows.map((row) => (
-          <PopoverMenuItem
-            key={row.label}
-            onClick={() => {
-              pick(row)
-              setOpen(false)
-            }}
-          >
-            {row.label}
-          </PopoverMenuItem>
+          <Fragment key={row.id ?? row.label}>
+            {row.destructive && <Separator className="my-1" />}
+            <PopoverMenuItem
+              tone={toneOf(row)}
+              onClick={() => {
+                pick(row)
+                setOpen(false)
+              }}
+            >
+              {row.icon}
+              {row.label}
+            </PopoverMenuItem>
+          </Fragment>
         ))}
       </MenuSheet>
     </>

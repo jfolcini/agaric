@@ -2,6 +2,9 @@ import type * as React from 'react'
 import { useEffect } from 'react'
 import { Toaster as Sonner, type ToasterProps, useSonner } from 'sonner'
 
+const TOAST_BUTTON =
+  'h-7! rounded-md! border! border-input! bg-background! px-3! text-xs! text-foreground! hover:bg-accent! coarse:h-9! coarse:text-sm! touch-hit-area'
+
 /** `onShown` runs once a new toast is on the page. */
 const Toaster = ({
   ref,
@@ -61,8 +64,9 @@ const Toaster = ({
         toastOptions={{
           classNames: {
             toast: 'shadow-(--shadow-floating)! text-sm!',
-            actionButton:
-              'h-7! rounded-md! border! border-input! bg-background! px-3! text-xs! text-foreground! hover:bg-accent! coarse:mr-3.5! coarse:h-9! coarse:text-sm! touch-hit-area',
+            actionButton: `${TOAST_BUTTON} coarse:mr-3.5!`,
+            // The first of two, whose touch areas do not meet.
+            cancelButton: `${TOAST_BUTTON} coarse:mr-1.5!`,
             closeButton: 'touch-hit-area',
           },
         }}

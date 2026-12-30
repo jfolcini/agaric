@@ -73,8 +73,8 @@ function useOfferedCommands(
   const online = useOnlineStatus()
   const syncing = useSyncStore((s) => s.state === 'syncing')
   const { isStarred } = useStarredPages()
-  const page = pageOnScreen()
-  const bookmarked = page && isStarred(page.pageId)
+  const pageId = pageOnScreen()?.pageId
+  const bookmarked = pageId === undefined ? undefined : isStarred(pageId)
   return useMemo(() => {
     const offered = {
       speech,

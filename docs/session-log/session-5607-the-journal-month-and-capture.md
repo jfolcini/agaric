@@ -1,4 +1,4 @@
-# Session 5587 — the journal: Month, what a week finished, and Quick capture and meetings
+# Session 5607 — the journal: Month, what a week finished, and Quick capture and meetings
 
 Asked: the entries of #8048 for the journal, second half, and for Quick capture and meetings.
 
@@ -11,7 +11,7 @@ Asked: the entries of #8048 for the journal, second half, and for Quick capture 
 - **The columns of a past week** have *Completed* under their tasks, with a count that opens onto what was finished that day.
 - **A day whose only line is empty is not written on**, unless the day itself has a property or a tag, in Month, in the date picker and for *Hide empty days*: pressing + and changing one's mind marked the day for good.
 - **Today** first goes to the week or month that holds today, if that is elsewhere or out of sight, and opens today from there. It had no effect in Week and Month when today was in sight.
-- A dragged task that waits on ‹ or › turns the week or the month. The sheet a hold opens is headed by its task. The days' headings in Week and Stream are the dates, on one level. *Today* is a word from 640 px on with a mouse, and the date keeps its side of the bar.
+- A dragged task that waits on ‹ or › turns the week or the month. The days' headings in Week and Stream are the dates, on one level. *Today* is a word from 640 px on with a mouse, and the date keeps its side of the bar.
 - The calendar's week numbers take a whole fingertip.
 
 ### Quick capture and meetings
@@ -34,7 +34,7 @@ Asked: the entries of #8048 for the journal, second half, and for Quick capture 
 - C2-20, a field in the journal's calendar to type a day into: *Go to…* takes a date.
 - S8-22 needs a look at a real phone first.
 - S5-14, the picture of the day while the app starts, is large and stays open.
-- J1-04 went with #8084, W3-17 with #8088.
+- J1-04 went with #8084, W3-17 with #8088, J2-27 with #8131.
 
 ## Traps
 

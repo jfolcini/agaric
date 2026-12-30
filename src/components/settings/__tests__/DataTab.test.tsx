@@ -15,7 +15,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { type TypedInvokeHandlers, stubInvoke } from '@/__tests__/helpers/invoke'
@@ -182,6 +182,7 @@ beforeEach(() => {
   // / `mockResolvedValueOnce` impls. A test that leaves an unconsumed `once`
   // (e.g. the cancel test, whose 2nd file is never reached) would bleed it
   // into the next test — reset the implementation queue explicitly.
+  mockDownloadBlob.mockResolvedValue('saved.zip')
   mockImportMarkdown.mockReset()
   mockImportBibliography.mockReset()
   mockResolvePageTitle.mockReset()
@@ -496,7 +497,7 @@ describe('DataTab', () => {
         mockBlob,
         expect.stringMatching(/agaric-export-.+\.zip/),
       )
-      expect(toast.success).toHaveBeenCalledWith('Export complete')
+      expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
     })
   })
 
@@ -535,6 +536,30 @@ describe('DataTab', () => {
         expect.stringMatching(/^agaric-export-my-project-\d{4}-\d{2}-\d{2}\.zip$/),
       )
     })
+  })
+
+  it('names the folder too on a Mac, where the backend saves to Downloads', async () => {
+    const userAgent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')
+    onTestFinished(() => {
+      userAgent.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+    __resetPlatformCacheForTests()
+    mockExportGraphAsZip.mockResolvedValueOnce({
+      blob: new Blob(['zip']),
+      exportedPages: 1,
+      skippedPages: 0,
+      skippedAttachments: 0,
+    })
+    render(<DataTab />)
+    await userEvent.setup().click(screen.getByRole('button', { name: t('data.exportButton') }))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        t('data.savedToDownloads', { fileName: 'saved.zip' }),
+      ),
+    )
   })
 
   // Android saves through the backend, so the rows work there. The save
@@ -714,7 +739,7 @@ describe('DataTab', () => {
     await user.click(exportBtn)
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Export complete')
+      expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
     })
     expect(toast.warning).not.toHaveBeenCalled()
   })
@@ -745,7 +770,7 @@ describe('DataTab', () => {
           mockBlob,
           expect.stringMatching(/agaric-export-all-spaces-\d{4}-\d{2}-\d{2}\.zip/),
         )
-        expect(toast.success).toHaveBeenCalledWith('Exported 2 spaces')
+        expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
       })
       // The single-space exporter is a fully separate action — clicking the
       // all-spaces button must never invoke it.
@@ -1563,6 +1588,10 @@ describe('DataTab', () => {
     })
 
     const viewBtn = await screen.findByTestId('import-view-button')
+    // The user went to another space meanwhile.
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'ELSEWHERE' })
+    })
     await user.click(viewBtn)
 
     await waitFor(() => {
@@ -1574,6 +1603,7 @@ describe('DataTab', () => {
       // … then reuses the app's navigation action.
       expect(mockNavigateToPage).toHaveBeenCalledWith('PAGE_ULID', 'My Imported Page')
     })
+    expect(useSpaceStore.getState().currentSpaceId).toBe(DEFAULT_TEST_SPACE.id)
   })
 
   // Cancel stops the loop between files and reports how many were

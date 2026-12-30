@@ -33,6 +33,7 @@ import { menuRowVariants } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
@@ -151,17 +152,20 @@ function DayActionsMenu({
             {t('journal.dayProperties')}
           </PopoverMenuItem>
           {onDeleteRequest && (
-            <PopoverMenuItem
-              role="menuitem"
-              tone="destructive"
-              onClick={() => {
-                setOpen(false)
-                onDeleteRequest()
-              }}
-            >
-              <Trash2 aria-hidden="true" />
-              {t('pageHeader.deletePage')}
-            </PopoverMenuItem>
+            <>
+              <Separator className="my-1" />
+              <PopoverMenuItem
+                role="menuitem"
+                tone="destructive"
+                onClick={() => {
+                  setOpen(false)
+                  onDeleteRequest()
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+                {t('pageHeader.deletePage')}
+              </PopoverMenuItem>
+            </>
           )}
         </div>
       </MenuPopoverContent>
@@ -379,15 +383,18 @@ export function DayPageEditor({
                 {t('journal.dayProperties')}
               </button>
               {onDeleteRequest && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={cn(menuRowVariants({ tone: 'destructive' }))}
-                  onClick={() => closeMenuThen(onDeleteRequest)}
-                >
-                  <Trash2 aria-hidden="true" />
-                  {t('pageHeader.deletePage')}
-                </button>
+                <>
+                  <Separator className="my-1" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={cn(menuRowVariants({ tone: 'destructive' }))}
+                    onClick={() => closeMenuThen(onDeleteRequest)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    {t('pageHeader.deletePage')}
+                  </button>
+                </>
               )}
             </div>
           </MenuSheet>

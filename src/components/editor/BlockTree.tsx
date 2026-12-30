@@ -642,7 +642,7 @@ export function BlockTree({
 
   // `rovingEditor` is a `RovingEditorHandle` facade; the TipTap module and
   // `Editor` instance load off the cold-start path via `editorHost`.
-  const { rovingEditor, editorHost, editorSurface } = useLazyRovingEditor({
+  const { rovingEditor, editorHost, editorSurface, editorLoaded } = useLazyRovingEditor({
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveBlockStatus: resolve.resolveBlockStatus,
     resolveTagName: resolve.resolveTagName,
@@ -1554,6 +1554,7 @@ export function BlockTree({
     pageStore,
     visibleIds,
     rovingEditorRef,
+    editorLoaded,
     setFocused,
     clearSelected,
   })

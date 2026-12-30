@@ -12,18 +12,20 @@
  * chevrons so they never read as the journal's previous / next day.
  */
 
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileText } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MenuTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { marksBack } from '@/lib/mark-above'
+import { NAV_ITEMS } from '@/lib/nav-items'
 import { cn } from '@/lib/utils'
 import { locationName } from '@/stores/location-name'
 import {
@@ -73,6 +75,14 @@ export function PhoneBackButton(): React.ReactElement | null {
 /** How long the mouse holds a button until its menu opens, as in a browser. */
 const HOLD_MS = 500
 
+/** The icon the place has where it is listed: a page's own, or its view's in the sidebar. */
+function LocationIcon({ loc }: { loc: NavLocation }): React.ReactNode {
+  if (loc.kind === 'page') return <PageIcon pageId={loc.pageId} fallback={<FileText />} />
+  const view = loc.kind === 'view' ? loc.view : 'journal'
+  const Icon = NAV_ITEMS.find((item) => item.id === view)?.icon
+  return Icon && <Icon />
+}
+
 function HistoryButton({ delta }: { delta: -1 | 1 }): React.ReactElement {
   const { t } = useTranslation()
   const history = useNavHistory()
@@ -96,6 +106,7 @@ function HistoryButton({ delta }: { delta: -1 | 1 }): React.ReactElement {
     <MenuTarget
       rows={steps.map((at) => ({
         id: String(at),
+        icon: <LocationIcon loc={history.entries[at] as NavLocation} />,
         label: locationName(history.entries[at] as NavLocation),
         onSelect: () => goToStep(at),
       }))}

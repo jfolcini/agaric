@@ -634,6 +634,147 @@ async fn update_block_content_rejects_unknown_field() {
     assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
 }
 
+/// The text after "It holds:" in the refusal of an edit made from a text
+/// the block no longer holds.
+fn held_now(err: &AppError) -> &str {
+    let AppError::Validation { message, code } = err else {
+        panic!("a validation error, got {err:?}");
+    };
+    assert_eq!(*code, Some(ValidationCode::RequiresRefresh), "{message}");
+    let (said, held) = message.split_once('\n').expect("the text on its own line");
+    assert!(
+        said.contains("does not hold the text given as `base`") && said.ends_with("It holds:"),
+        "{message}"
+    );
+    held
+}
+
+/// The user changes a block after the agent read it. An edit that says what
+/// it was made from is refused with the text the block holds now, as the
+/// agent reads it, and writes nothing; made again from that text it lands, as
+/// does one made from the stored text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn update_block_content_made_from_a_text_the_block_no_longer_holds_is_refused() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let page = mk_page(&pool, &mat, &space, "Journal").await;
+    let marta = mk_page(&pool, &mat, &space, "Marta").await;
+    let block = mk_child_of(&pool, &mat, &page, &format!("[[{marta}]] called")).await;
+    settle(&mat).await;
+    let ctx = test_ctx_agent();
+    let read = tools
+        .call_tool(
+            "get_block",
+            json!({ "block_id": block, "space_id": space }),
+            &ctx,
+        )
+        .await
+        .unwrap();
+    let read = read["content"].as_str().unwrap();
+    assert_eq!(read, "[[Marta]] called", "the fixture");
+    crate::commands::edit_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        BlockId::from_trusted(&block),
+        format!("[[{marta}]] called twice"),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+    let before = op_count(&pool).await;
+    let edit = |content: &'static str, base: String| {
+        tools.call_tool(
+            "update_block_content",
+            json!({ "block_id": block, "content": content, "base": base, "space_id": space }),
+            &ctx,
+        )
+    };
+
+    let err = edit("[[Marta]] wrote", read.to_owned())
+        .await
+        .expect_err("the block changed after it was read");
+
+    let held = held_now(&err);
+    assert_eq!(held, "[[Marta]] called twice");
+    assert_eq!(op_count(&pool).await, before, "no op was written");
+    assert_eq!(
+        child_contents(&pool, &page).await,
+        [format!("[[{marta}]] called twice")]
+    );
+
+    edit("[[Marta]] wrote", held.to_owned())
+        .await
+        .expect("made from the text the refusal gave");
+    assert_eq!(
+        child_contents(&pool, &page).await,
+        [format!("[[{marta}]] wrote")]
+    );
+    edit("done", format!("[[{marta}]] wrote"))
+        .await
+        .expect("made from the stored text");
+    assert_eq!(child_contents(&pool, &page).await, ["done"]);
+}
+
+/// A page's title is given as it is stored, a token in it included, by the
+/// read tools and by the refusal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn update_block_content_refusal_gives_a_page_title_as_stored() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let marta = mk_page(&pool, &mat, &space, "Marta").await;
+    let title = format!("About [[{marta}]]");
+    let page = mk_page(&pool, &mat, &space, &title).await;
+    settle(&mat).await;
+
+    let err = tools
+        .call_tool(
+            "update_block_content",
+            json!({ "block_id": page, "content": "Renamed", "base": "About her", "space_id": space }),
+            &test_ctx_agent(),
+        )
+        .await
+        .expect_err("the title is another");
+
+    assert_eq!(held_now(&err), title);
+}
+
+/// In a batch the refusal takes the other ops with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn batch_refuses_an_update_made_from_a_text_the_block_no_longer_holds() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let page = mk_page(&pool, &mat, &space, "P").await;
+    let a = mk_child_of(&pool, &mat, &page, "A").await;
+    let b = mk_child_of(&pool, &mat, &page, "B").await;
+    settle(&mat).await;
+    let before = op_count(&pool).await;
+    let ctx = test_ctx_agent();
+    let batch = |base: &'static str| {
+        tools.call_tool(
+            "batch",
+            json!({
+                "ops": [
+                    { "op": "update_block_content", "block_id": a, "content": "A2" },
+                    { "op": "update_block_content", "block_id": b, "content": "B2", "base": base },
+                ],
+                "space_id": space,
+            }),
+            &ctx,
+        )
+    };
+
+    let err = batch("an older B").await.expect_err("B is another text");
+
+    assert!(
+        matches!(&err, AppError::Validation { message, .. }
+            if message.starts_with("ops[1]: ") && message.ends_with("It holds:\nB")),
+        "got {err:?}"
+    );
+    assert_eq!(op_count(&pool).await, before, "no op was written");
+    assert_eq!(child_contents(&pool, &page).await, ["A", "B"]);
+
+    batch("B").await.expect("made from the text B holds");
+    assert_eq!(child_contents(&pool, &page).await, ["A2", "B2"]);
+}
+
 // -------------------------------------------------------------------
 // set_property
 // -------------------------------------------------------------------

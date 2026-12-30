@@ -823,14 +823,6 @@ describe('MonthlyView', () => {
         expect(within(list).getAllByText(/Call/)).toHaveLength(1)
       })
 
-      it('names the task in the menu of its row', async () => {
-        render(<MonthlyView makeDayEntry={makeDayEntry} />)
-        fireEvent.click(cell('2025-01-14'))
-        const list = screen.getByRole('region', { name: 'Tue, Jan 14, 2025' })
-        fireEvent.contextMenu(await within(list).findByText('Ana'))
-        expect(await screen.findByRole('dialog', { name: 'Call Ana' })).toBeInTheDocument()
-      })
-
       it('lists the day that was opened from it, and in another month the same day of that', () => {
         useJournalStore.setState({ currentDate: new Date(2025, 0, 10) })
         render(<MonthlyView makeDayEntry={makeDayEntry} />)

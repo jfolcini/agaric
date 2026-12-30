@@ -281,7 +281,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <button type="button" onClick={onClick}>
               Target page
@@ -331,25 +331,26 @@ describe('NewTabTarget', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it.each([
-      ['Call Ana', 'Call Ana', false],
-      ['', 'Block actions', true],
-    ])('heads the sheet with what the menu is of (%j)', async (menuOf, name, hidden) => {
+    it('names the element at the top of its sheet, and draws the row that deletes red, below a line', async () => {
       window.innerWidth = 500
-      touch = true
       render(
         <NewTabTarget
-          pageId="T"
-          title="T"
-          items={[{ label: 'Tomorrow', onSelect: onItem }]}
-          menuOf={menuOf}
+          pageId="TARGET"
+          title="Target page"
+          items={[
+            { icon: null, label: 'Tomorrow', onSelect: onItem },
+            { icon: null, label: 'Delete', onSelect: onItem, destructive: true },
+          ]}
         >
-          <button type="button">Target page</button>
+          <button type="button">Row</button>
         </NewTabTarget>,
       )
-      fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
-      const title = within(await screen.findByRole('dialog', { name })).getByText(name)
-      expect(title.classList.contains('sr-only')).toBe(hidden)
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Row' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Block actions' })
+      expect(within(sheet).getByText('Target page')).toBeInTheDocument()
+      const row = within(sheet).getByRole('button', { name: 'Delete' })
+      expect(row).toHaveClass('text-destructive')
+      expect(row.previousElementSibling).toHaveAttribute('data-slot', 'separator')
     })
 
     it('offers them below its page with `newTabFirst`, in a sheet named by `menuTitle`', async () => {
@@ -359,7 +360,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId="TARGET"
           title="Target page"
-          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           newTabFirst
           menuTitle="Page actions"
         >
@@ -410,7 +411,7 @@ describe('NewTabTarget', () => {
             <NewTabTarget
               pageId="TARGET"
               title="Target page"
-              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+              items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
             >
               <button type="button">Target page</button>
             </NewTabTarget>
@@ -438,7 +439,7 @@ describe('NewTabTarget', () => {
             <NewTabTarget
               pageId="TARGET"
               title="Target page"
-              items={[{ label: 'Tomorrow', onSelect: onItem }]}
+              items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
             >
               <button type="button">Target page</button>
             </NewTabTarget>,
@@ -497,7 +498,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>
               <NewTabTarget pageId="LINK" title="Link">
@@ -523,7 +524,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>{createPortal(<input aria-label="Date" />, document.body)}</div>
           </NewTabTarget>,
@@ -539,7 +540,7 @@ describe('NewTabTarget', () => {
           <NewTabTarget
             pageId="TARGET"
             title="Target page"
-            items={[{ label: 'Tomorrow', onSelect: onItem }]}
+            items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
           >
             <div>
               <button
@@ -574,7 +575,7 @@ describe('NewTabTarget', () => {
         <NewTabTarget
           pageId="TARGET"
           title="Target page"
-          items={[{ label: 'Tomorrow', onSelect: onItem }]}
+          items={[{ icon: null, label: 'Tomorrow', onSelect: onItem }]}
         >
           <div>{createPortal(<input aria-label="Type a date" />, document.body)}</div>
         </NewTabTarget>,

@@ -17,13 +17,17 @@ You orchestrate; builders ship. Each item is one PR that a builder takes through
 - Give each builder its session-log number in the brief ([session-log](../agaric-pr/references/session-log.md)).
 
 ```text
-You are a builder subsession, orchestrated by session <your id> on behalf of the maintainer of jfolcini/agaric. Read AGENTS.md, then follow .claude/skills/ship-issue/SKILL.md step by step on the item below. Use `gh api` (REST) only. Your session log is <N>. Comment on issues; leave their bodies to the orchestrator. Message the orchestrator with send_message (session <your id>) once when the PR is open (number, one line), and once when it merges or is blocked.
+You are a builder subsession, orchestrated by session <your id> on behalf of the maintainer of jfolcini/agaric. Read AGENTS.md, then follow .claude/skills/ship-issue/SKILL.md step by step on the item below. Use `gh api` (REST) only. Open your PR yourself once CI has room (agaric-pr § Open the PR); nobody hands out turns, except that it waits for <#PR, or none>. Have one PR open at a time, and put what you finish meanwhile into the next one. Your session log is <N>. Comment on issues; leave their bodies to the orchestrator. Message the orchestrator with send_message (session <your id>) once when the PR is open (number, one line), and once when it merges or is blocked.
 ```
 
 ## State and coordination
 
 - Track the loop in the Task tools: one task per in-flight item, one per open PR. It survives `/compact`; run that between batches.
-- Subscribe to each PR you open, and keep one `send_later` check-in armed while anything waits. Events and messages wake you.
+- Keep one Monitor on `bash scripts/watch-prs.sh` while a PR is open, and start it again when it expires. It reports merges, failed checks, conflicts, PRs that can merge, room in CI while drafts wait, and a red `main`. Subscribe to each PR you open yourself, and keep one `send_later` check-in armed as the fallback.
+- A builder gets no event when its PR starts to conflict or when another PR merges, so pass both on. On a conflict, convert the PR to a draft, which stops a CI run that cannot lead to a merge, and tell the builder to merge `main`, push once and mark it ready. When the PR that another one waits for has merged, tell the waiting builder it can go.
+- Every builder sees a red `main` and starts to look for its cause. Give it to one builder at once and tell the others to leave it alone.
+- Builders open their PRs themselves; you only name the PR that one has to wait for. An orchestrator that hands out turns leaves the runners idle whenever it is busy.
+- Merged PRs are the measure of a sweep, not open ones. While finished branches wait for room in CI, get the open PRs merged before you start another item.
 - Builders cannot see each other's plans. When several work near the same files, keep a file-ownership table on the tracking issue, and relay what one needs from another.
 - Tick an issue's checkboxes yourself, from the builders' reports.
 - Close out a builder once its PR has merged and it has nothing left to do: archive its subsession (`archive_session`), or remove its subagent worktree (`git worktree remove ../wt-x`, which refuses while uncommitted work is left). A finished session left open hides the ones still working, and a finished worktree keeps its build on disk.
@@ -52,7 +56,7 @@ Pick a row other than the default only when the item clearly sits in it; unsure,
 
 ## 2. Build
 
-Split by domain or file boundary, each builder owning at most 6 files, never one handed "refactor X across the codebase". In a cloud session, start a builder for every item whose files no other builder owns: each has its own container, and the cap on open PRs below is what keeps CI from filling up. Elsewhere run up to 6 at once, since they share one machine's memory and disk. Each item gets its own `claude/<issue>-<slug>` branch and PR, up to 10 open at once; a cloud session's designated branch is one of them. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
+Split by domain or file boundary, each builder owning at most 6 files, never one handed "refactor X across the codebase". In a cloud session, start a builder for every item whose files no other builder owns: each has its own container, and the wait for room in CI (agaric-pr § Open the PR) paces their PRs. An item that touches another builder's files goes to that builder: two PRs over the same files cost a conflict, a push and a full CI run each. Elsewhere run up to 6 at once, since they share one machine's memory and disk. Each item gets its own `claude/<issue>-<slug>` branch and PR; a cloud session's designated branch is one of them. A builder has one PR open at a time, and what it finishes meanwhile goes into its next one. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
 
 ### Subagent builders
 
@@ -80,7 +84,7 @@ Subagent brief; keep the git and background lines verbatim:
 
 ## 3. Reconcile
 
-Do not wait for CI: record each PR as a task and start the next batch from the latest `origin/main`. At each batch boundary, or when the 10-PR cap blocks you, take every open PR through agaric-pr § Merge. Prefer one PR carrying a coherent set of changes over several small ones; each costs a full CI fan-out.
+Do not wait for CI: record each PR as a task and start the next batch from the latest `origin/main`. At each batch boundary take every open PR through agaric-pr § Merge. When several are ready at once, for instance after a red `main`, merge their heads into one local tree, test that once, and merge them one after another, each `--tested-with` the `main` the one before it left. Prefer one PR carrying a coherent set of changes over several small ones; each costs a full CI fan-out.
 
 Issue #7338 holds every non-blocking note that missed its PR's window, one checklist line each. At a batch boundary, or once a few have piled up, clear them in ONE PR off a fresh `origin/main`, titled `chore: pending review notes`, with its own session log, and tick each line with that PR's number. A note earns its place as any finding does (agaric-pr § Disposing of a finding); one whose premise is wrong is struck through with what you checked. A note that needs the maintainer's decision gets a comment there and waits; ask in the session too when one is live. The notes PR's own non-blocking notes are dropped.
 
