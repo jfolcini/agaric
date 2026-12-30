@@ -1419,7 +1419,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await page.mouse.move(from.x, from.y + 40, { steps: 3 })
       const last = text(page, seeded.ids[LAST] as string)
       await expect(async () => {
-        await page.mouse.wheel(0, 4000)
+        await page.mouse.wheel(0, 8000)
         await expect(last).toBeInViewport({ timeout: 200 })
       }).toPass({ timeout: 30_000 })
       await dragTo(page, await pointAt(last, 4))
@@ -1445,19 +1445,22 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       const seeded = await openHighlighted(page)
       await ipc(page, 'plugin:clipboard-manager|write_text', { text: 'from before' })
       // The system can take longer over the copy than the next key does.
-      await page.evaluate(() => {
+      const copied = await page.evaluateHandle(() => {
         const { __TAURI_INTERNALS__: internals } = window as unknown as {
           __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
         }
         const { invoke } = internals
+        let release = () => {}
+        const held = new Promise<void>((resolve) => (release = resolve))
         internals.invoke = async (cmd, ...rest) => {
-          if (cmd === 'plugin:clipboard-manager|write_html')
-            await new Promise((resolve) => setTimeout(resolve, 400))
+          if (cmd === 'plugin:clipboard-manager|write_html') await held
           return invoke(cmd, ...rest)
         }
+        return release
       })
       await page.keyboard.press('Control+x')
       await page.keyboard.press('Control+v')
+      await copied.evaluate((release) => release())
       const texts = async () => (await stored(page, seeded.pageId)).map(([, , line]) => line)
       // It reads the same before the cut too: only the ids tell.
       const old = new Set(seeded.ids)

@@ -94,7 +94,8 @@ test.describe('Back to your place @pages @editor', () => {
     await waitForBoot(page)
   })
 
-  test('Back opens a page that others link to where it was left', async ({ page }) => {
+  /** A page of 40 entries that a dozen lines elsewhere link to, open. */
+  async function openLinkedDiary(page: Page): Promise<void> {
     const diary = await makePage(
       page,
       'Garden diary',
@@ -107,15 +108,33 @@ test.describe('Back to your place @pages @editor', () => {
     )
     await openPage(page, 'Garden diary')
     await expect(page.locator(ROWS)).toHaveCount(40)
-    for (const top of [300, 900]) {
-      await scrollTo(page, top)
-      const left = await placeAtRest(page)
-      expect(left?.text).toMatch(/^Entry \d+/)
-      await navigateToView(page, 'Pages')
-      await goBack(page)
-      await expect(page.locator(ROWS)).toHaveCount(40)
-      expect(await placeAtRest(page)).toEqual(left)
-    }
+  }
+
+  /** Leave the page at `top` and come back; the place it was left at. */
+  async function leaveAt(page: Page, top: number) {
+    await scrollTo(page, top)
+    const left = await placeAtRest(page)
+    expect(left?.text).toMatch(/^Entry \d+/)
+    await navigateToView(page, 'Pages')
+    await goBack(page)
+    await expect(page.locator(ROWS)).toHaveCount(40)
+    return left
+  }
+
+  test('Back opens a page that others link to where it was left', async ({ page }) => {
+    await openLinkedDiary(page)
+    const left = await leaveAt(page, 300)
+    expect(await placeAtRest(page)).toEqual(left)
+  })
+
+  test('Back opens it where it was left last, not where it was the time before', async ({
+    page,
+  }) => {
+    await openLinkedDiary(page)
+    const before = await leaveAt(page, 300)
+    const left = await leaveAt(page, 900)
+    expect(left).not.toEqual(before)
+    expect(await placeAtRest(page)).toEqual(left)
   })
 })
 
@@ -212,9 +231,8 @@ test.describe('Edit as Markdown keeps the place @editor @pages', () => {
   }
 
   for (const mode of ['Blocks', 'Page'] as const) {
-    test(`${mode}: it opens at the paragraph on top, and Cancel and Save return to it`, async ({
-      page,
-    }) => {
+    /** The buffer of a long page opened from its middle, and the paragraph that was on top. */
+    const openFromTheMiddle = async (page: Page) => {
       await waitForBoot(page)
       await makePage(
         page,
@@ -231,13 +249,22 @@ test.describe('Edit as Markdown keeps the place @editor @pages', () => {
       const buffer = await openMarkdown(page)
       const line = buffer.locator('[data-source-line]', { hasText: entry })
       await expect(line).toBeInViewport({ ratio: 1 })
+      return { left, entry, buffer, line }
+    }
+
+    test(`${mode}: it opens at the paragraph on top, and Cancel returns to it`, async ({
+      page,
+    }) => {
+      const { left, buffer } = await openFromTheMiddle(page)
       const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
       await expect(cancel).toBeInViewport({ ratio: 1 })
       await cancel.click()
       await expect(buffer).toHaveCount(0)
       expect(await placeAtRest(page, ROWS_OF[mode])).toEqual(left)
+    })
 
-      await openMarkdown(page)
+    test(`${mode}: a paragraph typed in where it opened is on top after Save`, async ({ page }) => {
+      const { left, entry, buffer, line } = await openFromTheMiddle(page)
       await page.keyboard.type('Today, ')
       await expect(line).toContainText(`Today, ${entry}`)
       await page.getByRole('button', { name: /^Save/ }).click()
