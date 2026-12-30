@@ -8,11 +8,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createPortal } from 'react-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   delegatedLinkClickProps,
+  modifiedClickProps,
   useOpenInBackgroundTab,
   useOpenLinkInNewTab,
   useOpenPageOnClick,
@@ -243,6 +245,27 @@ describe('a page’s name', () => {
     expect(useTabsStore.getState().tabs).toHaveLength(tabs)
     expect(name).toHaveTextContent(pane)
   })
+})
+
+it('a row leaves the keys on a click in the popover it opened to the popover (#8049)', () => {
+  const openInTab = vi.fn()
+  const openInPane = vi.fn()
+  render(
+    <div {...modifiedClickProps(openInTab, openInPane)}>
+      row
+      {createPortal(<div>popover</div>, document.body)}
+    </div>,
+  )
+  for (const text of ['popover', 'row']) {
+    const at = screen.getByText(text)
+    // A Shift+press selects text in the popover, and none in the row.
+    expect(fireEvent.mouseDown(at, { shiftKey: true })).toBe(text === 'popover')
+    fireEvent.click(at, { shiftKey: true })
+    fireEvent.click(at, { ctrlKey: true })
+    const times = text === 'popover' ? 0 : 1
+    expect(openInPane).toHaveBeenCalledTimes(times)
+    expect(openInTab).toHaveBeenCalledTimes(times)
+  }
 })
 
 describe('at phone width', () => {
