@@ -1,4 +1,4 @@
-# Session 5501 — Slow browser tests p to z, and a dialog that could open under its own backdrop
+# Session 5505 — Slow browser tests p to z, and a dialog that could open under its own backdrop
 
 52 browser tests of the real backend named p to z took more than 6 s, the slowest 26 s. None does now: the slowest takes 5.6 s. No test checks less.
 
