@@ -539,16 +539,21 @@
 /* Bold, coloured type label rendered above the callout body, matching the
  * view-mode header, with room on its left for the icon. */
 .ProseMirror blockquote[data-callout-type]::before {
-  content: attr(data-callout-type);
+  content: attr(data-callout-label);
   display: block;
   margin-bottom: 0.25rem;
   padding-inline-start: calc(var(--callout-icon-size) + 0.375rem);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25rem;
-  text-transform: capitalize;
   pointer-events: none;
   user-select: none;
+}
+
+/* A title line nothing is written on takes no room, as in the view mode, until the caret is in it:
+ * then its line holds the callout's marker too. */
+.ProseMirror blockquote[data-callout-type] > p:first-child:not(:last-child):has(> br:only-child) {
+  height: 0;
 }
 
 /* The style's icon, the view mode's lucide glyph (`CALLOUT_CONFIG`) as an SVG
@@ -722,7 +727,7 @@
   height: var(--bullet-size);
   border-radius: 9999px;
   background-color: var(--muted-foreground);
-  translate: 0 -50%;
+  translate: 0 calc(-50% + var(--marker-drop));
 }
 @media (forced-colors: active) {
   .list-marker[data-list-style='bullet']::before {
@@ -765,6 +770,10 @@
    The second `content` keeps it from screen readers where alt text is known. */
 .ProseMirror .md-reveal-block-syntax {
   position: relative;
+}
+/* Page mode keeps the room for them at rest, so the caret going in moves nothing. */
+.ProseMirror .md-reveal-block-syntax,
+.page-mode-editor :is(pre:not(.node-codeBlock pre), .node-math_block) {
   margin-block: calc(var(--agaric-font-size, 1rem) * 1.25);
 }
 /* The code's own size and line (`text-block-sm`), which the margins above make room for. */
@@ -948,4 +957,8 @@ mark[data-highlight-color='purple'] {
    intercepts Enter. Muted + non-interactive; Tab accepts it. */
 .ProseMirror .query-hint {
   @apply text-muted-foreground/60 pointer-events-none select-none;
+}
+
+.drop-mark {
+  background: var(--ring);
 }

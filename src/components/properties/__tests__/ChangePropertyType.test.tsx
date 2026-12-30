@@ -154,8 +154,8 @@ describe('ChangePropertyType', () => {
         'Datum',
         'Datum und Uhrzeit',
         'Auswahl',
-        'Verweis',
-        'Wahrheitswert',
+        'Seite',
+        'Ja/Nein',
         'URL',
       ])
     } finally {
@@ -278,7 +278,7 @@ describe('ChangePropertyType', () => {
       '@office, @home',
     )
     expect(await within(dialog).findByText(converts(1))).toBeInTheDocument()
-    expect(counts(dialog)).toHaveTextContent(unfit(1, 'select'))
+    expect(counts(dialog)).toHaveTextContent(unfit(1, t('pageProperty.selectType')))
     await user.click(confirmButton(dialog))
 
     await waitFor(() => {

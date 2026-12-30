@@ -209,7 +209,9 @@ test.describe('closing a toolbar menu on a phone @editor @mobile', () => {
         await bar.getByRole('button', { name, exact: true }).tap()
         await expect(menus).toHaveCount(i + 1)
         // A menu still at the start of its fade does not hold the block open.
-        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+        await page.evaluate(() =>
+          Promise.allSettled(document.getAnimations().map((a) => a.finished)),
+        )
       }
       await page.touchscreen.tap(200, 20)
       await expect(menus).toHaveCount(0)

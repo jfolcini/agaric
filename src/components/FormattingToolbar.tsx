@@ -10,7 +10,7 @@
  * + External Link live in `SelectionBubbleMenu` (Layer A); the leading
  * "Format" popover re-exposes those same mark toggles so they can be
  * applied at the caret with no selection (and on touch, where the bubble is
- * suppressed).
+ * suppressed and the popover has the link button too).
  *
  * Layer B: each button carries a `priority` (see
  * `src/components/FormattingToolbar/toolbar-config.ts`). When the container is narrow enough that not

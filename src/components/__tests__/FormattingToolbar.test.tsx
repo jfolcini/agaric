@@ -340,8 +340,7 @@ describe('FormattingToolbar', () => {
       expect(
         within(formatGroup).getByRole('button', { name: t('toolbar.underline') }),
       ).toBeInTheDocument()
-      // External Link still lives ONLY in the selection bubble — not in the
-      // Format popover or the toolbar.
+      // With a mouse the link button is the selection bubble's alone.
       expect(screen.queryByRole('button', { name: t('toolbar.link') })).toBeNull()
     })
 

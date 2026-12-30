@@ -269,9 +269,42 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
       await caretAt(page, PAGE_EDITOR, text, 1)
       expect(await shownSyntax(page)).toEqual(drawn)
       // The code block's bubble fades in under the caret: measure it at rest.
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
       expect(await axeViolations(page, '.page-editor')).toEqual([])
     }
+  })
+
+  test('the page holds still as the cursor goes into code or a callout without a title', async ({
+    page,
+  }) => {
+    const callout = ids[1] ?? ''
+    await openPage(page, 'Getting Started')
+    await ipc(page, 'edit_block', { blockId: callout, toText: '> [!faq]\n> body' })
+    await openInPageMode(page)
+    const tops = () =>
+      page
+        .locator(`${PAGE_EDITOR} [data-page-block]`)
+        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)))
+    await caretAt(page, PAGE_EDITOR, 'plain start', 2)
+    const atRest = await tops()
+    for (const text of ['let a', 'body']) {
+      await caretAt(page, PAGE_EDITOR, text, 1)
+      expect(await tops()).toEqual(atRest)
+    }
+    // The card's word is the type's own, and the line above its text opens for a title.
+    await expect(page.locator(`${PAGE_EDITOR} blockquote`).first()).toHaveAttribute(
+      'data-callout-label',
+      'Faq',
+    )
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.type('Why?')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(
+        async () =>
+          (await ipc<{ content: string }>(page, 'get_block', { blockId: callout })).content,
+      )
+      .toBe('> [!FAQ] Why?\n> \n> body')
   })
 
   test('the caret stays where it was as the syntax comes and goes, and the arrows cross the fence lines', async ({

@@ -85,6 +85,21 @@ function placeOnFocus(caret: BlockCaret): void {
   document.addEventListener('focusin', onFocusIn)
 }
 
+/**
+ * Whether `pageId` is on screen still, asked once a save or a read is answered: of a page left by
+ * then, the caret would be taken from the next one, or a block open by itself at the next visit.
+ */
+export function useIsShown(pageId: string): () => boolean {
+  const shown = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    shown.current = pageId
+    return () => {
+      shown.current = null
+    }
+  }, [pageId])
+  return useCallback(() => shown.current === pageId, [pageId])
+}
+
 /** `chosenFor`: what the switch chooses a mode for, a journal day, whose page a sync can replace. */
 export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const [setting] = usePreference(PREFERENCES.editMode)
@@ -102,11 +117,13 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const loading = usePageBlockStore((s) => s.loading)
   const editorRef = useRef<PageModeEditorHandle>(null)
   const switching = useRef(false)
+  const isShown = useIsShown(pageId)
   const pageStore = usePageBlockStoreApi()
   const setFocused = useBlockStore((s) => s.setFocused)
 
   /** Open page mode on block mode's caret and place, the block committing as it loses focus. */
   const takeCursor = useCallback(() => {
+    if (!isShown()) return
     const focused = useBlockStore.getState().focusedBlockId
     setOpening({
       pageId,
@@ -116,7 +133,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     // The shortcut leaves the block focused: its blur commits it to the store page mode opens on.
     getActiveEditor()?.view.dom.blur()
     setFocused(null)
-  }, [pageId, setFocused])
+  }, [pageId, isShown, setFocused])
 
   // Page mode back by itself, the page fitting again (blocks deleted in block mode): that opening
   // takes the cursor too, or it opens on the block the switch last named, perhaps gone.
@@ -202,13 +219,13 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             if (place !== null) placeInBlocks.current = { place, read: false }
             switchedTo.set(chosenFor, 'blocks')
             setChosen({ chosenFor, mode: 'blocks' })
-            if (at === null) return
+            if (at === null || !isShown()) return
             placeOnFocus(at)
             setFocused(at.blockId)
           })
       })
     },
-    [saved, chosenFor, pageStore, setFocused, takeCursor],
+    [saved, chosenFor, pageStore, isShown, setFocused, takeCursor],
   )
 
   const wanted = mode === 'page' && blocker === null

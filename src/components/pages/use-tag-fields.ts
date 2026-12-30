@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { TAG_FIELDS_QUERY_ROOT } from '@/hooks/derived-caches'
+import type { TagEntry } from '@/hooks/useBlockTags'
 import { useSpaceTags } from '@/hooks/useSpaceTags'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
@@ -133,6 +134,42 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
     queryClient,
   )
   return nested ? data : NONE
+}
+
+/**
+ * The keys listed by `tags` and by those of `allTags` each nests under, the
+ * nearest first, as `list_suggested_properties` offers them; none until read.
+ */
+export function useFieldsOfTags(
+  tags: readonly TagEntry[],
+  allTags: readonly TagEntry[],
+): readonly string[] {
+  const { t } = useTranslation()
+  const ids = tags.flatMap((tag) => [
+    tag.id,
+    ...allTags
+      .filter((other) => nestsUnder(tag.name, other.name))
+      .toSorted((a, b) => b.name.length - a.name.length)
+      .map((other) => other.id),
+  ])
+  const { data } = useQuery(
+    {
+      queryKey: [...TAG_FIELDS_KEY, 'of', ...ids],
+      staleTime: 0,
+      enabled: ids.length > 0,
+      queryFn: async (): Promise<string[]> => {
+        try {
+          const rows = unwrap(await commands.getBatchProperties([...new Set(ids)]))
+          return [...new Set(ids.flatMap((id) => listedKeys(rows[id])))]
+        } catch (err) {
+          reportIpcError('useFieldsOfTags', 'tagProperties.loadFailed', err, t)
+          return NONE
+        }
+      },
+    },
+    queryClient,
+  )
+  return data ?? NONE
 }
 
 /** Whether a tag is nested under `tagName` (`book/novel` under `book`); `undefined` until read. */

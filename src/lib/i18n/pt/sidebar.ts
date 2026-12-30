@@ -21,6 +21,7 @@ export const sidebar: Record<string, string> = {
   'sidebar.collapseSidebar': 'Recolher barra lateral',
   'sidebar.expandSidebar': 'Expandir barra lateral',
   'sidebar.toggleSidebar': 'Alternar barra lateral',
+  'sidebar.resize': 'Redimensionar a barra lateral',
   'sidebar.openMenu': 'Abrir menu de navegação',
   'nav.back': 'Voltar',
   'nav.forward': 'Avançar',

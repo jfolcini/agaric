@@ -171,6 +171,11 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
   test('the grip and the chevron sit on the block under the pointer, in the frame left of its text, on its first line, and pass axe', async ({
     page,
   }) => {
+    // On the middle of the line in Inter; Literata has its marks lower, on its capitals
+    // (`gutter-alignment.spec.ts`).
+    await page.evaluate(() => localStorage.setItem('agaric:note-font', 'inter'))
+    await page.reload()
+    await waitForBoot(page)
     const { ids } = await seedRows(page, 'Gutter place', [
       [0, 'parent'],
       [1, 'child'],

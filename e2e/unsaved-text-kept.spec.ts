@@ -172,7 +172,7 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
   /** Type into the second block while the backend refuses its saves. */
   async function typeUnsaved(page: Page): Promise<void> {
     await focusBlockById(page, id)
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await refuseEdits(page)
     await page.keyboard.type(' typed')
   }
@@ -208,7 +208,7 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
     test(`text taken back while its save waits stays taken back after ${way}`, async ({ page }) => {
       await openPage(page, TITLE)
       await focusBlockById(page, id)
-      await page.keyboard.press('Control+End')
+      await page.keyboard.press('End')
       const answer = await holdFirstEdit(page)
       await page.keyboard.type('!')
       await answer.sent()
@@ -254,7 +254,7 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
     test(`text taken back while its save waits stays taken back when ${way}`, async ({ page }) => {
       await openPage(page, TITLE)
       await focusBlockById(page, id)
-      await page.keyboard.press('Control+End')
+      await page.keyboard.press('End')
       const answer = await holdFirstEdit(page)
       await page.keyboard.type('!')
       await answer.sent()

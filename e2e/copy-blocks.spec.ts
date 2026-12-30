@@ -853,6 +853,30 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     await expect.poll(() => highlighted(page)).not.toBe('')
   }
 
+  /** Compose `word` as an input method does, letter by letter; '' gives it up. */
+  async function compose(page: Page, word: string): Promise<void> {
+    const cdp = await page.context().newCDPSession(page)
+    const letters = word === '' ? ['n'] : Array.from(word, (_, i) => word.slice(0, i + 1))
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      key: 'Process',
+      windowsVirtualKeyCode: 229,
+    })
+    for (const shown of letters)
+      await cdp.send('Input.imeSetComposition', {
+        text: shown,
+        selectionStart: shown.length,
+        selectionEnd: shown.length,
+      })
+    await cdp.send('Input.insertText', { text: word })
+    await cdp.detach()
+  }
+
+  async function paste(page: Page, words: string): Promise<void> {
+    await page.evaluate((plain) => navigator.clipboard.writeText(plain), words)
+    await page.keyboard.press('Control+v')
+  }
+
   const stored = async (page: Page, pageId: string) =>
     (await backendBlocks(page, pageId)).map((b) => [b.id, b.depth, b.text])
 
@@ -1139,6 +1163,183 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     ])
   })
 
+  test.describe('what replaces it', () => {
+    const LINES: readonly Line[] = [
+      [0, 'alpha one'],
+      [1, 'beta two'],
+      [0, 'gamma three'],
+      [1, 'delta four'],
+    ]
+
+    /** `LINES` with "one … gamma" highlighted, and what the page holds before. */
+    async function over(page: Page) {
+      const seeded = await open(page, LINES)
+      const [first, , last, under] = seeded.ids as [string, string, string, string]
+      await outlastUndoGroup()
+      await highlight(page, [first, 6], [last, 5])
+      const before = LINES.map(([depth, line], i) => [seeded.ids[i], depth, line] as const)
+      const after = (line: string) => [[first, 0, line] as const, [under, 1, 'delta four'] as const]
+      return { ...seeded, first, before, after }
+    }
+
+    for (const [what, type, put] of [
+      ['a letter', (page: Page) => page.keyboard.press('X'), 'X'],
+      ['a word composed with an input method', (page: Page) => compose(page, 'にほん'), 'にほん'],
+      [
+        'a pasted line',
+        (page: Page) => paste(page, 'now [here](https://e.com/)'),
+        'now [here](https://e.com/)',
+      ],
+    ] as const) {
+      test(`${what} goes where it began, and one Ctrl+Z brings the text back`, async ({ page }) => {
+        const { pageId, first, before, after } = await over(page)
+        await type(page)
+        await expect(row(page, first).locator(EDITOR)).toBeFocused()
+        await expect.poll(() => stored(page, pageId)).toEqual(after(`alpha ${put} three`))
+        await page.keyboard.press('Control+z')
+        await expect.poll(() => stored(page, pageId)).toEqual(before)
+        await expect(row(page, first)).toContainText('alpha one')
+        await settleBackend(page)
+        await page.keyboard.press('Control+Shift+z')
+        await expect.poll(() => stored(page, pageId)).toEqual(after(`alpha ${put} three`))
+        await expect(row(page, first).locator(EDITOR)).toBeFocused()
+        await settleBackend(page)
+        await page.keyboard.type('!')
+        await expectPage(page, pageId, after(`alpha ${put} three!`))
+      })
+    }
+
+    test('a word typed fast is all there', async ({ page }) => {
+      const { pageId, after } = await over(page)
+      await page.keyboard.type('some *new* words, ')
+      await expectPage(page, pageId, after('alpha some *new* words,  three'))
+    })
+
+    for (const [what, start, line] of [
+      ['a cut', (page: Page) => page.keyboard.press('Control+x'), 'alpha new words three'],
+      ['a paste', (page: Page) => paste(page, 'pasted, '), 'alpha pasted, new words three'],
+    ] as const) {
+      test(`words typed right after ${what} are all there, behind it`, async ({ page }) => {
+        const { pageId, after } = await over(page)
+        await start(page)
+        await page.keyboard.type('new words')
+        await expectPage(page, pageId, after(line))
+      })
+    }
+
+    test('several pasted lines are blocks, and one Ctrl+Z brings the text back', async ({
+      page,
+    }) => {
+      const { pageId, before } = await over(page)
+      await paste(page, 'one\n\ntwo')
+      const lines = async () => (await stored(page, pageId)).map(([, depth, line]) => [depth, line])
+      await expect.poll(lines).toEqual([
+        [0, 'alpha one'],
+        [1, 'delta four'],
+        [0, 'two three'],
+      ])
+      await settleBackend(page)
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => stored(page, pageId)).toEqual(before)
+    })
+
+    test('a shortcut, a key that types nothing and a composition given up change nothing', async ({
+      page,
+    }) => {
+      const { pageId, before } = await over(page)
+      const words = await highlighted(page)
+      await compose(page, '')
+      expect(await highlighted(page)).toBe(words)
+      for (const key of ['Shift', 'Control+Shift+k', 'Alt+x'])
+        await test.step(key, async () => {
+          await page.keyboard.press(key)
+          expect(await highlighted(page)).toBe(words)
+        })
+      await settleBackend(page)
+      expect(await stored(page, pageId)).toEqual(before)
+      await page.keyboard.press('X')
+      await expect(page.locator(EDITOR)).toHaveText('alpha X three')
+    })
+
+    test('a key for a menu, a dialog or a button leaves the highlight alone', async ({ page }) => {
+      const { pageId, before } = await over(page)
+      await page.getByRole('button', { name: 'Page actions' }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('e')
+      await page.keyboard.press('Backspace')
+      await paste(page, 'pasted')
+      await page.getByRole('menuitem', { name: 'Delete page' }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('x')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      const bookmark = page.getByRole('button', { name: 'Bookmark this page' })
+      await bookmark.click()
+      const marked = page.getByRole('button', { name: 'Remove this page from bookmarks' })
+      await expect(marked).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(bookmark).toBeVisible()
+      await settleBackend(page)
+      expect(await stored(page, pageId)).toEqual(before)
+    })
+
+    test('an input method writes over it after a word given up, and syllable after syllable', async ({
+      page,
+    }) => {
+      const { pageId, after } = await over(page)
+      await compose(page, '')
+      // Korean ends one and starts the next in one key, which Chrome's interface does not send so.
+      await page.evaluate(() => {
+        const host = document.activeElement as HTMLElement
+        for (const syllable of ['한', '글']) {
+          host.dispatchEvent(new CompositionEvent('compositionstart'))
+          host.querySelector('.fixed')?.append(syllable)
+          host.dispatchEvent(new CompositionEvent('compositionend', { data: syllable }))
+        }
+      })
+      await expectPage(page, pageId, after('alpha 한글 three'))
+    })
+
+    for (const [what, press] of [
+      ['another block', (page: Page) => page.getByText('delta four').click()],
+      [
+        'a button',
+        (page: Page) => page.getByRole('button', { name: 'Bookmark this page' }).click(),
+      ],
+    ] as const) {
+      test(`a word still being composed is kept by a press on ${what}`, async ({ page }) => {
+        const { pageId, ids, first, after } = await over(page)
+        await page.keyboard.press('Control+c')
+        // The same words again: that is a new highlight to write over.
+        await highlight(page, [first, 6], [ids[2] as string, 5])
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.imeSetComposition', {
+          text: 'にほん',
+          selectionStart: 3,
+          selectionEnd: 3,
+        })
+        await press(page)
+        await expectPage(page, pageId, after('alpha にほん three'))
+      })
+    }
+
+    test('a letter over a whole code block stays in it', async ({ page }) => {
+      const seeded = await open(page, [
+        [0, '```js\ncode\n```'],
+        [0, 'after it'],
+      ])
+      const [code, last] = seeded.ids as [string, string]
+      await highlight(page, [code, 0], [last, 5])
+      await page.keyboard.press('X')
+      await expectPage(page, seeded.pageId, [
+        [code, 0, '```js\nX\n```'],
+        [last, 0, ' it'],
+      ])
+    })
+  })
+
   test.describe('over two days of the journal', () => {
     interface Day {
       pageId: string
@@ -1256,6 +1457,23 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
       await expect(row(page, upper.ids[1] as string)).toHaveCount(0)
       expect(await both()).toEqual(after)
+    })
+
+    test('a letter goes where it began in the first, and one undo brings both back', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper keeps this']], LOWER)
+      const [first, last] = [upper.ids[0] as string, lower.ids[1] as string]
+      const before = await both()
+      await highlight(page, [first, 6], [last, 6])
+      await page.keyboard.press('X')
+      await expect.poll(both).toEqual([
+        [first, 0, 'upper X'],
+        [last, 0, 'keeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+      await settleBackend(page)
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
     })
 
     test('a cut of blocks selected over them selects the block above the first, for the paste', async ({

@@ -209,7 +209,7 @@ test(
     const badge = (alias: string) => aliasChip(page, alias)
     await expect(badge('getting-started')).toBeVisible()
     await page.keyboard.press('Control+k')
-    await page.getByRole('combobox').first().fill('Projects')
+    await page.getByTestId('command-palette-input').fill('Projects')
     await expect(page.getByRole('option', { name: /Projects/ }).first()).toBeVisible()
 
     // Every frame the header paints from the jump until Projects' own alias shows.

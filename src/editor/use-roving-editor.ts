@@ -55,6 +55,7 @@ import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
+import { DropMark } from '@/editor/extensions/drop-mark'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import {
   ExternalLink,
@@ -88,6 +89,7 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { WrapSelection } from '@/editor/extensions/wrap-selection'
 import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
@@ -625,12 +627,11 @@ export interface ContentExtensionOptions {
  * page mode (`page-mode-extensions.ts`) after its list keys.
  */
 export function contentExtensions(o: ContentExtensionOptions) {
-  const listTypes = o.listInputRules
-    ? [OrderedList, BulletList]
-    : [
-        OrderedList.extend({ addInputRules: () => [] }),
-        BulletList.extend({ addInputRules: () => [] }),
-      ]
+  // Their stock keys make a list inside the block; `turnIntoChord` makes the block a list item.
+  const listTypes = [
+    OrderedList.extend({ addKeyboardShortcuts: () => ({}) }),
+    BulletList.extend({ addKeyboardShortcuts: () => ({}) }),
+  ].map((list) => (o.listInputRules ? list : list.extend({ addInputRules: () => [] })))
   const text: Extensions = [
     // Paragraph carrying the GFM task `todoState` attr so parsed checkbox
     // state survives `nodeFromJSON` (the stock Paragraph drops it).
@@ -643,6 +644,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     withFlankingShortcuts(StrikeWithShortcut, ['~~']),
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,
+    WrapSelection,
   ]
   const lists: Extensions = [
     CalloutBlockquote,
@@ -1068,6 +1070,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       PriorityShortcuts,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
+      DropMark,
       ...content.chips,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchSlashCommandsRef` powers the `/`-menu's query and `onSlashCommandRef` fires on selection; see #4406
       SlashCommand.configure({

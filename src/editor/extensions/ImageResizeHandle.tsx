@@ -14,6 +14,8 @@
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { escapeGivesUp } from '@/lib/drag-escape'
+
 /** Narrowest width a resize sets; any smaller and the handle covers the image. */
 const MIN_WIDTH = 32
 const KEY_STEP = 10
@@ -96,8 +98,8 @@ export function ImageResizeHandle({
   }, [])
 
   // Keys stay with the handle, away from the page's shortcuts; Tab still moves
-  // focus by default. Escape never gets here: the block keyboard handler takes
-  // it first, to leave editing.
+  // focus by default. Escape never gets here: a drag takes it first, or else the block
+  // keyboard handler, to leave editing.
   const onKeyDown = (e: React.KeyboardEvent) => {
     e.stopPropagation()
     const direction = KEY_DIRECTION[e.key]
@@ -111,7 +113,11 @@ export function ImageResizeHandle({
     }
   }
 
+  const stopEscapeRef = useRef<() => void>(undefined)
+  useEffect(() => () => stopEscapeRef.current?.(), [])
+
   const endDrag = (): Drag | null => {
+    stopEscapeRef.current?.()
     const drag = dragRef.current
     dragRef.current = null
     onPreview(null)
@@ -136,6 +142,8 @@ export function ImageResizeHandle({
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)
         dragRef.current = { startX: e.clientX, startWidth: laidOutWidth(e.currentTarget) }
+        stopEscapeRef.current?.()
+        stopEscapeRef.current = escapeGivesUp(endDrag)
       }}
       onPointerMove={(e) => {
         if (dragRef.current !== null) onPreview(widthAt(e.clientX, dragRef.current))

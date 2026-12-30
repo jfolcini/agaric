@@ -17,8 +17,11 @@ const GLIDE_MS = 600
 
 const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3
 
-/** Have `behavior`'s view glide on after a flick, unless motion is reduced. */
-export function glideAfterFlick<E extends Element>(behavior: ZoomBehavior<E, unknown>): void {
+/** Have `behavior`'s view glide on after a flick, unless motion is reduced; `onGlide` as one begins. */
+export function glideAfterFlick<E extends Element>(
+  behavior: ZoomBehavior<E, unknown>,
+  onGlide?: () => void,
+): void {
   let samples: { at: number; transform: ZoomTransform }[] = []
 
   // d3's own zooms out and back in on the way between two places at one zoom.
@@ -53,5 +56,6 @@ export function glideAfterFlick<E extends Element>(behavior: ZoomBehavior<E, unk
       vx * reach,
       vy * reach,
     )
+    onGlide?.()
   })
 }

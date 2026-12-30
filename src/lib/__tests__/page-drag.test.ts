@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { carriesPage, droppedPageId, dropPageAt, setPageDragData } from '@/lib/page-drag'
+import {
+  carriesPage,
+  dragPageOver,
+  droppedPageId,
+  dropPageAt,
+  leavePageDrag,
+  setPageDragData,
+} from '@/lib/page-drag'
 
 const PAGE = '01HZ00000000000000000PAGE1'
 
@@ -39,6 +46,29 @@ describe('page-drag', () => {
     expect(at).toHaveBeenCalledWith(12, 34)
     expect(drop).toHaveBeenCalledTimes(1)
     target.remove()
+  })
+
+  it('tells what it is dragged over, and what it leaves', () => {
+    const heard: string[] = []
+    const [a, b] = ['a', 'b'].map((name) => {
+      const el = document.createElement('div')
+      for (const type of ['dragover', 'dragleave']) {
+        el.addEventListener(type, () => heard.push(`${name} ${type}`))
+      }
+      return el
+    })
+    const at = vi.spyOn(document, 'elementFromPoint')
+    for (const el of [a, a, b, null]) {
+      at.mockReturnValue(el ?? null)
+      dragPageOver(PAGE, 1, 1)
+    }
+    expect(heard).toEqual(['a dragover', 'a dragover', 'a dragleave', 'b dragover', 'b dragleave'])
+
+    at.mockReturnValue(a ?? null)
+    dragPageOver(PAGE, 1, 1)
+    leavePageDrag(PAGE)
+    leavePageDrag(PAGE)
+    expect(heard.slice(5)).toEqual(['a dragover', 'a dragleave'])
   })
 
   it('drops nothing on a point over nothing', () => {

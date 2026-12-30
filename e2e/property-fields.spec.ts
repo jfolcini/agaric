@@ -71,6 +71,13 @@ async function stored(page: Page, key: string, blockId: string = BLOCK): Promise
 
 const chipValue = (page: Page, name: string) =>
   blockRow(page, BLOCK).getByRole('button', { name, exact: true })
+/** A date's chip by the whole date in its name: its text may be "Tomorrow", or leave the year out. */
+const dateChip = (page: Page, key: string, date: string) => {
+  const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(date),
+  )
+  return blockRow(page, BLOCK).getByRole('button', { name: new RegExp(`^${key}: .*${day}`) })
+}
 const chipName = (page: Page, name: string) =>
   blockRow(page, BLOCK).getByRole('button', { name: `Edit property ${name}`, exact: true })
 const chipField = (page: Page) => page.getByRole('textbox', { name: 'Edit property', exact: true })
@@ -222,7 +229,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await define(page, 'starts', 'date')
     await set(page, 'starts', { value_date: '2026-12-01' })
     await open(page)
-    await chipValue(page, 'Starts: 2026-12-01').click()
+    await dateChip(page, 'Starts', '2026-12-01').click()
     await page.getByRole('textbox', { name: 'Type a date' }).fill('tomorrow')
     await page.keyboard.press('Enter')
     const tomorrow = await page.evaluate(() => {
@@ -231,7 +238,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
       return new Intl.DateTimeFormat('sv-SE').format(day)
     })
     await expect.poll(() => stored(page, 'starts')).toBe(tomorrow)
-    await expect(chipValue(page, `Starts: ${tomorrow}`)).toBeFocused()
+    await expect(dateChip(page, 'Starts', tomorrow)).toBeFocused()
   })
 
   test('a date and time chip opens both fields, and its date editor does not close it', async ({
@@ -240,9 +247,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await define(page, 'begins', 'datetime')
     await set(page, 'begins', { value_date: '2026-12-01T08:30Z' })
     await open(page)
-    await blockRow(page, BLOCK)
-      .getByRole('button', { name: /^Begins: 2026-12-01/ })
-      .click()
+    await dateChip(page, 'Begins', '2026-12-01').click()
     const editor = page.getByRole('dialog', { name: 'Edit property' })
     await editor.getByRole('button', { name: /date$/i }).click()
     await page.getByRole('textbox', { name: 'Type a date' }).fill('2026-12-05')
