@@ -20,6 +20,7 @@
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { getTodayString } from '@/lib/date-utils'
 import { i18n, type UiCopy } from '@/lib/i18n'
 import {
   buildInlinePropertySetParams,
@@ -37,10 +38,16 @@ import { dashedTagName, type TagToken } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { fetchPropertyKeysOnce } from '@/lib/property-keys-cache'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
-import { invalidRepeatRuleMessage, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
+import {
+  invalidRepeatRuleMessage,
+  readRepeatRule,
+  reloadIfRepeating,
+  setTodoState,
+} from '@/lib/repeat-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { readDateField } from '@/lib/typed-day'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -70,6 +77,18 @@ function writtenColumn({
   if (key === 'todo_state' || key === 'priority') return { [key]: valueText ?? null }
   if (key === 'due_date' || key === 'scheduled_date') return { [key]: valueDate ?? null }
   return {}
+}
+
+/** Show what a write set in the block's own columns on its row at once. */
+function showColumns(
+  pageStore: PageBlockStoreLike | undefined,
+  blockId: string,
+  columns: Partial<BlockColumns>,
+): void {
+  if (Object.keys(columns).length === 0) return
+  pageStore?.setState((s) => ({
+    blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...columns } : b)),
+  }))
 }
 
 /** Per-block flush sequence tokens; see the module doc. */
@@ -122,6 +141,20 @@ export function readFlushSeq(blockId: string): number | undefined {
   return flushSeqByBlock.get(blockId)
 }
 
+/** A typed value as its property takes it: a repeat in words is its rule. */
+const typedValue = (key: string, value: string): string =>
+  key === 'repeat' ? readRepeatRule(value, i18n.t) : value
+
+/** The day the words of a refused date line name, today when they name none; `null` for no date. */
+const dateMeant = (def: PropertyDefinition | null, value: string): string | null =>
+  def?.value_type === 'date' ? (readDateField(value) ?? getTodayString()) : null
+
+/** What the toast says of the lines left as text; a `date` shows how one is written. */
+const keptAsTextMessage = (lines: string, date: string | null): UiCopy =>
+  date === null
+    ? i18n.t('blockTree.propertyKeptAsText', { lines })
+    : i18n.t('blockTree.dateKeptAsText', { lines, date })
+
 /**
  * Write the parsed property lines through the typed property API, then save
  * `content` with only the succeeded lines stripped. A line whose value does not
@@ -153,6 +186,7 @@ export async function commitInlineProperties(opts: {
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
   // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
+  let date: string | null = null
   let defs: Promise<PropertyDefinition[]> | undefined
   let names: Promise<string[]> | undefined
   /** The key a line names; null for a name beyond a to z the space has not, whose line is text. */
@@ -169,9 +203,10 @@ export async function commitInlineProperties(opts: {
       const named = await resolveKey(prop.key)
       if (named === null) continue
       const { key, def } = named
-      const params = buildInlinePropertySetParams(blockId, key, prop.value, def)
+      const params = buildInlinePropertySetParams(blockId, key, typedValue(key, prop.value), def)
       if (params === null) {
         keptAsText.push(`${prop.key}:: ${prop.value}`)
+        date ??= dateMeant(def, prop.value)
         continue
       }
       // A task state goes through `setTodoState`, which says when a repeat needs a date.
@@ -203,15 +238,9 @@ export async function commitInlineProperties(opts: {
     }
   }
   if (keptAsText.length > 0) {
-    notify.error(
-      repeatReason ?? i18n.t('blockTree.propertyKeptAsText', { lines: keptAsText.join(', ') }),
-    )
+    notify.error(repeatReason ?? keptAsTextMessage(keptAsText.join(', '), date))
   }
-  if (Object.keys(columns).length > 0) {
-    pageStore?.setState((s) => ({
-      blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, ...columns } : b)),
-    }))
-  }
+  showColumns(pageStore, blockId, columns)
   // Superseded: skip `edit()` and resolve `true`. Re-seeding a draft with this
   // stale content would resurrect the stripped line over the newer text.
   if (readFlushSeq(blockId) !== mySeq) return true

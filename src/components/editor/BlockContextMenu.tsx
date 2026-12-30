@@ -14,7 +14,6 @@ import { autoUpdate, computePosition, flip, offset, shift, size } from '@floatin
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
-  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -33,6 +32,7 @@ import {
   PanelRight,
   Replace,
   Scissors,
+  Share2,
   Settings2,
   Signal,
   Smile,
@@ -52,6 +52,7 @@ import {
   copyBlocksAs,
   selectionByPage,
 } from '@/components/block-tree/copy-blocks'
+import { shareBlocks } from '@/components/block-tree/share-blocks'
 import { focusCursorRow } from '@/components/block-tree/use-ticked-block-keys'
 import {
   getPriorityLabel,
@@ -83,9 +84,12 @@ import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { writeText } from '@/lib/clipboard'
+import { DATE_ICONS } from '@/lib/date-icons'
+import { dayFromToday, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
+import { isAndroid } from '@/lib/platform'
 import { nextPriority } from '@/lib/priority-levels'
 import { headingLevel } from '@/lib/section-fold'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
@@ -146,6 +150,7 @@ interface MenuGroupContext {
   isCollapsed: boolean | undefined
   todoState: (string | null) | undefined
   priority: (string | null) | undefined
+  dueDate: (string | null) | undefined
   linkUrl: string | undefined
   pageLinkId: string | undefined
   /** Whether there is a side pane to open a page link in (`useOpenInSidePane`). */
@@ -168,6 +173,9 @@ interface MenuGroupContext {
   moveArrangeOpen: boolean
   setMoveArrangeOpen: React.Dispatch<React.SetStateAction<boolean>>
   moveArrangeGroupId: string
+  dueDateOpen: boolean
+  setDueDateOpen: React.Dispatch<React.SetStateAction<boolean>>
+  dueDateGroupId: string
   copyAsOpen: boolean
   setCopyAsOpen: React.Dispatch<React.SetStateAction<boolean>>
   copyAsGroupId: string
@@ -420,6 +428,39 @@ function buildSelectGroup(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
+/** *Due date*: a disclosure with a task row's days, and the calendar. */
+function buildDueDateRows(
+  ctx: MenuGroupContext,
+  openPicker: NonNullable<BlockContextMenuProps['actions']['onOpenDatePicker']>,
+): MenuItem[] {
+  const { t, handleAction, actions, dueDate } = ctx
+  const { onSetDueDate } = actions
+  const row = (label: string, action: (id: string) => void | Promise<unknown>): MenuItem => ({
+    id: 'dueDate',
+    label,
+    icon: <DATE_ICONS.due />,
+    action: () => handleAction(action),
+    indented: true,
+    disclosureId: ctx.dueDateGroupId,
+    disclosureLabel: t('datePicker.dueTitle'),
+  })
+  const day = (labelKey: string, date: string): MenuItem => ({
+    ...row(t(labelKey), (id) => onSetDueDate?.(id, date)),
+    note: formatShortDay(date),
+  })
+  return [
+    ...(onSetDueDate
+      ? [
+          day('dateChip.today', dayFromToday(0)),
+          day('dateChip.tomorrow', dayFromToday(1)),
+          day('dateChip.nextWeek', nextWeekDay()),
+          ...(dueDate ? [row(t('agenda.noDate'), (id) => onSetDueDate(id, null))] : []),
+        ]
+      : []),
+    row(t('taskRow.menuPickDate'), (id) => openPicker(id, 'due')),
+  ]
+}
+
 /** Group 4: TODO cycle, on a selection one state set on all of it, a block's due date, Priority cycle and its end. */
 function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, todoState, priority } = ctx
@@ -451,16 +492,6 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
           action: () => handleAction(() => onBatchSetTodo(state)),
         }))
       : []),
-    ...(!isBulk && onOpenDatePicker
-      ? [
-          {
-            id: 'dueDate' as const,
-            label: t('contextMenu.dueDate'),
-            icon: <CalendarDays />,
-            action: () => handleAction((id) => onOpenDatePicker(id, 'due')),
-          },
-        ]
-      : []),
     {
       id: 'cyclePriority',
       label: isBulk ? t('contextMenu.cyclePrioritySelected') : getPriorityLabel(priority, t),
@@ -476,6 +507,20 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
             icon: <Signal />,
             action: () => handleAction((id) => onTogglePriority(id, () => null)),
           },
+        ]
+      : []),
+    // Last: the rows it opens render at their group's end.
+    ...(!isBulk && onOpenDatePicker
+      ? [
+          {
+            id: 'dueDate' as const,
+            label: t('datePicker.dueTitle'),
+            icon: <DATE_ICONS.due />,
+            action: () => ctx.setDueDateOpen((open) => !open),
+            expanded: ctx.dueDateOpen,
+            disclosureId: ctx.dueDateGroupId,
+          },
+          ...(ctx.dueDateOpen ? buildDueDateRows(ctx, onOpenDatePicker) : []),
         ]
       : []),
   ]
@@ -650,10 +695,13 @@ function runCopy(
  * block, so a selection has none.
  */
 function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, ownIds, actions, handleAction } = ctx
+  const { t, blockId, blocks, bulkIds, ownIds, actions, handleAction, pageLinkId } = ctx
   const { onCopy, onPaste } = actions
   const ids = bulkIds ?? [blockId]
   const content = blocks.find((block) => block.id === blockId)?.content ?? ''
+  // The chip the menu was opened on, when it is a page's.
+  const linkedPage =
+    pageLinkId !== undefined && content.includes(`[[${pageLinkId}`) ? pageLinkId : undefined
   return [
     {
       id: 'cut',
@@ -677,8 +725,19 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
       shortcut: shortcutHint('pasteBlocks'),
     },
     {
+      id: 'copyPageLink',
+      label: t('palette.actionCopyPageLink'),
+      icon: <Link2 />,
+      action:
+        linkedPage === undefined
+          ? undefined
+          : () => runCopy(ctx, () => writeText(`[[${linkedPage}]]`), 'palette.copyPageLinkSuccess'),
+    },
+    {
       id: 'copyLink',
-      label: t('pageBrowser.rowMenu.copyLink'),
+      label: t(
+        linkedPage === undefined ? 'pageBrowser.rowMenu.copyLink' : 'palette.actionCopyBlockLink',
+      ),
       icon: <Link2 />,
       action:
         bulkIds === null
@@ -686,12 +745,27 @@ function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
           : undefined,
     },
     ...buildCopyAsRows(ctx),
+    {
+      id: 'share',
+      label: t('pageHeader.share'),
+      icon: <Share2 />,
+      action:
+        isAndroid() && ctx.pageStore !== null
+          ? () => handleAction(() => void shareBlocks(rootsOf(ctx)))
+          : undefined,
+    },
   ]
+}
+
+/** The blocks the menu acts on, less those under another of them, a list per page. */
+function rootsOf({ pageStore, bulkIds, blockId }: MenuGroupContext): string[][] {
+  if (pageStore === null) return []
+  return selectionByPage(pageStore, bulkIds ?? [blockId]).map((page) => page.roots)
 }
 
 /** *Copy as*: a disclosure with the other forms a copy can take. */
 function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, pageStore, pageRefId } = ctx
+  const { t, blockId, blocks, bulkIds, pageRefId } = ctx
   const { copyAsOpen, setCopyAsOpen, copyAsGroupId } = ctx
   const label = t('contextMenu.copyAs')
   const row = (
@@ -711,10 +785,6 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
   // With no page store above the menu there is no block to read, only its reference.
   const onPage = blocks.some((block) => block.id === blockId)
   const hasChildren = blocks.some((block) => block.parent_id === blockId)
-  const roots = () =>
-    pageStore === null
-      ? []
-      : selectionByPage(pageStore, bulkIds ?? [blockId]).map((page) => page.roots)
   const rows = [
     row(
       'copyBlockRef',
@@ -739,12 +809,12 @@ function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
     row(
       'copyPlainText',
       'toolbar.plainText',
-      onPage ? () => copyBlocksAs(roots(), 'plainText') : undefined,
+      onPage ? () => copyBlocksAs(rootsOf(ctx), 'plainText') : undefined,
     ),
     row(
       'copyMarkdown',
       'referenceSheet.markdown.title',
-      onPage ? () => copyBlocksAs(roots(), 'markdown') : undefined,
+      onPage ? () => copyBlocksAs(rootsOf(ctx), 'markdown') : undefined,
     ),
   ]
   return [
@@ -935,7 +1005,7 @@ export function BlockContextMenu({
   isCollapsed,
   todoState,
   priority,
-  dueDate: _dueDate,
+  dueDate,
   linkUrl,
   pageLinkId,
   pageRefId,
@@ -999,7 +1069,9 @@ export function BlockContextMenu({
   // Stable id linking the "Move & arrange" toggle (`aria-controls`) to
   // its inline-expanded options group, announced to screen readers.
   const moveArrangeGroupId = useId()
-  // *Copy as*, the same way.
+  // *Due date* and *Copy as*, the same way.
+  const [dueDateOpen, setDueDateOpen] = useState(false)
+  const dueDateGroupId = useId()
   const [copyAsOpen, setCopyAsOpen] = useState(false)
   const copyAsGroupId = useId()
 
@@ -1233,6 +1305,7 @@ export function BlockContextMenu({
     isCollapsed,
     todoState,
     priority,
+    dueDate,
     linkUrl,
     pageLinkId,
     hasSidePane,
@@ -1249,6 +1322,9 @@ export function BlockContextMenu({
     moveArrangeOpen,
     setMoveArrangeOpen,
     moveArrangeGroupId,
+    dueDateOpen,
+    setDueDateOpen,
+    dueDateGroupId,
     copyAsOpen,
     setCopyAsOpen,
     copyAsGroupId,

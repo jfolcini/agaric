@@ -6,6 +6,7 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ReactRenderer } from '@tiptap/react'
@@ -21,6 +22,7 @@ import {
 } from '@/__tests__/helpers/viewport-observer-mocks'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import { markdownOf, type as typeText } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
   editorIn,
@@ -699,7 +701,7 @@ describe('PageModeEditor', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 0, 5))
-      editor.view.pasteText(' one\ntwo\nthree')
+      pasteForms(editor.view, 'two\n\nthree', null)
     })
     await act(async () => {
       await handle.current?.flush()
@@ -708,7 +710,7 @@ describe('PageModeEditor', () => {
 
     expect([callsTo('create_blocks_batch'), callsTo('create_block')]).toEqual([1, 0])
     expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first one'],
+      [ids[0], 'first'],
       [pasted[0], 'two'],
       [pasted[1], 'three'],
       [ids[1], 'second'],
@@ -724,7 +726,7 @@ describe('PageModeEditor', () => {
     })
 
     expect([callsTo('delete_blocks_by_ids'), callsTo('delete_block')]).toEqual([1, 0])
-    expect(backendPage(pageId)).toEqual([[ids[0], 'first one']])
+    expect(backendPage(pageId)).toEqual([[ids[0], 'first']])
   })
 
   it('sends a refused batch a write at a time, and every block still lands or goes (#6559)', async () => {
@@ -741,7 +743,7 @@ describe('PageModeEditor', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 0, 5))
-      editor.view.pasteText(' one\ntwo\nthree')
+      pasteForms(editor.view, 'two\n\nthree', null)
     })
     await act(async () => {
       await handle.current?.flush()
@@ -750,7 +752,7 @@ describe('PageModeEditor', () => {
 
     expect(callsTo('create_block')).toBe(2)
     expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first one'],
+      [ids[0], 'first'],
       [pasted[0], 'two'],
       [pasted[1], 'three'],
       [ids[1], 'second'],
@@ -766,7 +768,7 @@ describe('PageModeEditor', () => {
     })
 
     expect(callsTo('delete_block')).toBe(3)
-    expect(backendPage(pageId)).toEqual([[ids[0], 'first one']])
+    expect(backendPage(pageId)).toEqual([[ids[0], 'first']])
     expect(warn).toHaveBeenCalledWith(
       'savePage',
       'A batch write was refused; sending it a write at a time',
@@ -2454,7 +2456,7 @@ describe('PageModeEditor tasks (#5743)', () => {
 
     act(() => {
       editor.commands.setTextSelection(at(editor, 1, 0))
-      editor.view.pasteText('- [ ] one\n[/] two')
+      pasteForms(editor.view, '- [ ] one\n- [/] two', null)
     })
     const pasted = blockIdOf(editor.state.doc.child(2)) as string
     caretTo(editor, 0)
@@ -2468,6 +2470,39 @@ describe('PageModeEditor tasks (#5743)', () => {
     await waitFor(() => {
       expect(docTexts(editor)).toEqual(['first', 'one', 'two'])
     })
+  })
+
+  it('lines pasted into an empty task are a task each', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    dispatch('set_todo_state', { blockId: ids[1], state: 'TODO' })
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      pasteForms(editor.view, 'Alpha\nBeta', null)
+    })
+    const pasted = blockIdOf(editor.state.doc.child(2)) as string
+    caretTo(editor, 0)
+
+    await waitFor(() => expect(docTexts(editor)).toEqual(['first', 'Alpha', 'Beta']))
+    expect([ids[1] as string, pasted].map(backendState)).toEqual(['TODO', 'TODO'])
+  })
+
+  it('a task line pasted as plain text stays text once left', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      editor.view.pasteText('- [ ] call Ann')
+    })
+    caretTo(editor, 0)
+
+    await waitFor(() => expect(backendText(ids[1] as string)).toBe('\\- \\[ \\] call Ann'))
+    expect(docTexts(editor)).toEqual(['first', '\\- \\[ \\] call Ann'])
+    expect(backendState(ids[1] as string)).toBeNull()
   })
 
   it('a marker whose state write is refused stays text, and says so', async () => {
@@ -3241,7 +3276,7 @@ describe('PageModeEditor properties (#5743)', () => {
       container
         .querySelector(`[data-page-block-id="${ids[0]}"] .repeat-indicator`)
         ?.getAttribute('aria-label'),
-    ).toBe(t('block.repeats', { value: 'every 1 week' }))
+    ).toBe(t('block.repeats', { value: 'weekly' }))
     // The rule has its chip; the stamps the task's state wrote are the app's.
     expect(chips(container, ids[0] as string)).toEqual([])
     expect(
@@ -3252,6 +3287,18 @@ describe('PageModeEditor properties (#5743)', () => {
     expect(onBlocked).not.toHaveBeenCalled()
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+
+  it('the repeat chip opens the block’s properties on the rule', async () => {
+    const user = userEvent.setup()
+    const { pageId, ids } = seedPage(['water plants', 'plain'])
+    setProp(ids[0] as string, 'repeat', '+1w')
+    const { container } = renderPageMode(pageId)
+    await editorIn(container)
+    await user.click(await screen.findByRole('button', { name: 'Repeats weekly' }))
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'repeat value' })).toHaveFocus()
     })
   })
 
@@ -5005,6 +5052,32 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     expect(docTexts(editor)).toEqual(['first', '{{query tag:work}}', embedOf(SEED_IDS.BLOCK_GS_1)])
     expect(onBlocked).not.toHaveBeenCalled()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a Ctrl+click on an embed’s Open source opens it in a tab behind this one', async () => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [], label: '' }],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+    })
+    const source = seedPage(['a note'], 'Source page')
+    const { pageId, ids } = seedPage(['first', embedOf(source.ids[0] as string)])
+    const onNavigateToPage = vi.fn()
+    const { container } = renderPageMode(pageId, { onNavigateToPage })
+    await editorIn(container)
+
+    const open = await inBlock(container, ids[1] as string).findByRole('button', {
+      name: t('embed.openSource'),
+    })
+    await act(async () => {
+      fireEvent.click(open, { ctrlKey: true })
+    })
+
+    await waitFor(() => {
+      expect(useTabsStore.getState().tabs[1]?.pageStack).toMatchObject([{ pageId: source.pageId }])
+    })
+    expect(onNavigateToPage).not.toHaveBeenCalled()
   })
 
   it('an embedded block’s link names its page, as block mode’s tree resolves it', async () => {

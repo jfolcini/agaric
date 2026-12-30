@@ -140,6 +140,7 @@ function makeLate({ answers, frames }: typeof LATE): void {
   if (answers === 0) return
   // Kept from before a test's `page.clock` replaces it: an answer waiting on a stopped clock never comes.
   const wait = window.setTimeout.bind(window)
+  const late = new Set<Promise<void>>()
   const slowed =
     (invoke: Invoke): Invoke =>
     async (cmd, ...rest) => {
@@ -147,10 +148,25 @@ function makeLate({ answers, frames }: typeof LATE): void {
         return await invoke(cmd, ...rest)
       } finally {
         if (!cmd.startsWith('plugin:')) {
-          await new Promise((done) => wait(done, Math.random() * answers))
+          const held = new Promise<void>((done) => wait(done, Math.random() * answers))
+          late.add(held)
+          await held
+          late.delete(held)
         }
       }
     }
+  // `settleBackend` waits for them too, as it does for an answer that is not held.
+  let settle: (() => Promise<void>) | undefined
+  Object.defineProperty(window, '__settleBackend', {
+    configurable: true,
+    get: () => settle,
+    set: (next: () => Promise<void>) => {
+      settle = async () => {
+        await next()
+        await Promise.all(late)
+      }
+    },
+  })
   let internals: object | undefined
   Object.defineProperty(window, '__TAURI_INTERNALS__', {
     configurable: true,

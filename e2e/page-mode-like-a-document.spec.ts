@@ -144,6 +144,32 @@ test.describe('page mode’s keys around a divider, a table and an equation @edi
       .toEqual(['| A | B |\n| --- | --- |\n| 1 | 2! |', 'below'])
   })
 
+  test('Shift+Down and Shift+Up select a table on the way whole; /footnote writes its note under it', async ({
+    page,
+  }) => {
+    const { pageId } = await open(page, 'Over a table', [
+      [0, 'above'],
+      [0, TABLE],
+      [0, 'below'],
+    ])
+    const selected = () =>
+      page.evaluate(() => getSelection()?.toString().replace(/\s+/g, ' ').trim())
+    await caret(page, 0, 0)
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect.poll(selected).toBe('above A B 1 2')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect.poll(selected).toBe('above')
+
+    await caret(page, 0, 'end')
+    await page.keyboard.type(' /footnote')
+    await expect(page.getByRole('option', { name: /FOOTNOTE/ })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('source')
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual(['above [^1]', TABLE, 'below', '[^1]: source'])
+  })
+
   test('a divider the arrows select wears a ring; Enter opens a line under it, and a letter is written there', async ({
     page,
   }) => {

@@ -1,7 +1,5 @@
 import { formatDate } from '@/lib/date-utils'
-import { parseDate, parseDottedDay } from '@/lib/parse-date'
-
-const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+import { parseDate, parseDottedDay, readWeekday } from '@/lib/parse-date'
 
 /**
  * The ISO day a typed text names, or null. On top of `parseDate`, a weekday or
@@ -11,8 +9,7 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satur
  */
 export function typedDay(text: string): string | null {
   const word = text.trim().toLowerCase()
-  const weekday = word.length >= 3 ? WEEKDAYS.find((day) => day.startsWith(word)) : undefined
-  if (weekday !== undefined) return parseDate(`this ${weekday}`)
+  if (readWeekday(word) !== null) return parseDate(`this ${word}`)
   return parseDate(word) ?? (word.endsWith('.') ? parseDottedDay(word) : null)
 }
 
@@ -26,7 +23,7 @@ const MONTH_DAY = /^(?:[a-z]+\s+\d{1,2}|\d{1,2}\s+[a-z]+)(?<year>,?\s+\d{4})?$/i
  */
 export function linkedDays(text: string): string[] {
   const [, weekday, rest] = /^([a-z]{3,}),?\s+(.+)$/i.exec(text.trim()) ?? []
-  const isWeekday = WEEKDAYS.some((day) => day.startsWith(weekday?.toLowerCase() ?? '-'))
+  const isWeekday = readWeekday(weekday?.toLowerCase() ?? '') !== null
   const shown = isWeekday && MONTH_DAY.test(rest ?? '') ? (rest ?? '') : text.trim()
   const next = typedDay(shown)
   if (next === null) return []
@@ -38,6 +35,8 @@ export function linkedDays(text: string): string[] {
 
 const SHORT_WORDS = new Map([
   ['tom', 'tomorrow'],
+  ['tmr', 'tomorrow'],
+  ['tmrw', 'tomorrow'],
   ['eow', 'end of week'],
   ['eom', 'end of month'],
 ])
@@ -55,8 +54,8 @@ function nextDayOfMonth(day: number): string | null {
 }
 
 /**
- * The ISO day a date field's text names, or null. On top of `typedDay`, `tom`,
- * `eow`, `eom`, `3d`, `3 days`, `15th` and `1.12`. `typedDay` must not take those: the
+ * The ISO day a date field's text names, or null. On top of `typedDay`, `tom`, `tmr`,
+ * `eow`, `eom`, `3d`, `3 days`, `a week`, `15th` and `1.12`. `typedDay` must not take those: the
  * palette and the link picker would offer a day for the page or tag "tom".
  */
 export function readDateField(text: string): string | null {

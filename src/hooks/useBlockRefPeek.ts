@@ -64,6 +64,19 @@ const HOVER_INTENT_MS = 350
 /** Grace for the pointer to cross the gap from chip to peek (WCAG 1.4.13). */
 const CLOSE_GRACE_MS = 250
 
+interface Point {
+  x: number
+  y: number
+}
+
+/** The box of the line of `chip` that `pointer` is on, or of the whole chip. */
+function lineAt(chip: HTMLElement, pointer: Point | undefined): DOMRect {
+  const line =
+    pointer &&
+    [...chip.getClientRects()].find((box) => box.top <= pointer.y && pointer.y <= box.bottom)
+  return line ?? chip.getBoundingClientRect()
+}
+
 export type PeekKind = 'block-ref' | 'page-link'
 
 export interface BlockRefPeekState {
@@ -118,6 +131,8 @@ export function useBlockRefPeek(
   const peekRef = useRef<HTMLDivElement | null>(null)
   /** The page-link chip under the pointer, for a Ctrl (Cmd) pressed after it arrived. */
   const hoveredPageLinkRef = useRef<HTMLElement | null>(null)
+  /** Where the pointer is over a chip; its lines are told apart by it when the peek opens. */
+  const pointerRef = useRef<Point | undefined>(undefined)
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** The touch press on a chip, while a long press may still open the sheet. */
   const pressRef = useRef<{ x: number; y: number; opened: boolean } | null>(null)
@@ -162,7 +177,7 @@ export function useBlockRefPeek(
   )
 
   const open = useCallback(
-    (chip: HTMLElement, fromKeyboard: boolean, asSheet = false) => {
+    (chip: HTMLElement, fromKeyboard: boolean, asSheet = false, pointer?: Point) => {
       // A click that navigates inside the dwell unmounts the chip before its timer fires.
       if (!chip.isConnected) return
       clearOpenTimer()
@@ -179,7 +194,7 @@ export function useBlockRefPeek(
       setState({
         refId,
         kind: chip.matches(PAGE_LINK_SELECTOR) ? 'page-link' : 'block-ref',
-        anchorRect: chip.getBoundingClientRect(),
+        anchorRect: lineAt(chip, pointer),
         fromKeyboard,
         asSheet,
       })
@@ -242,11 +257,15 @@ export function useBlockRefPeek(
       if (chipRef.current === chip) return
       clearOpenTimer()
       openTimerRef.current = setTimeout(() => {
-        open(chip, false)
+        open(chip, false, false, pointerRef.current)
       }, HOVER_INTENT_MS)
     },
     [clearCloseTimer, clearOpenTimer, open],
   )
+
+  const handlePointerMove = useCallback((e: PointerEvent) => {
+    if (e.pointerType !== 'touch') pointerRef.current = { x: e.clientX, y: e.clientY }
+  }, [])
 
   const handlePointerLeave = useCallback(
     (e: Event) => {
@@ -308,7 +327,7 @@ export function useBlockRefPeek(
         if (e.repeat || hovered === null || chipRef.current === hovered) return
         clearOpenTimer()
         openTimerRef.current = setTimeout(() => {
-          open(hovered, false)
+          open(hovered, false, false, pointerRef.current)
         }, HOVER_INTENT_MS)
         return
       }
@@ -427,6 +446,7 @@ export function useBlockRefPeek(
     // chip's inner `.block-ref-chip-label` span is what the pointer actually
     // enters.
     container.addEventListener('pointerenter', handlePointerEnter, true)
+    container.addEventListener('pointermove', handlePointerMove, true)
     container.addEventListener('pointerleave', handlePointerLeave, true)
     container.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('click', handleClick, true)
@@ -444,6 +464,7 @@ export function useBlockRefPeek(
 
     return () => {
       container.removeEventListener('pointerenter', handlePointerEnter, true)
+      container.removeEventListener('pointermove', handlePointerMove, true)
       container.removeEventListener('pointerleave', handlePointerLeave, true)
       container.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('click', handleClick, true)
@@ -461,6 +482,7 @@ export function useBlockRefPeek(
   }, [
     container,
     handlePointerEnter,
+    handlePointerMove,
     handlePointerLeave,
     handlePointerDown,
     handleClick,

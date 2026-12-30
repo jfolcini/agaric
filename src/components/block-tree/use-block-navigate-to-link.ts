@@ -138,8 +138,8 @@ export async function openLinkTarget(
       targetBlock.deleted_at !== null,
     )
 
-  // If target is a page, navigate to it in the page editor
-  if (targetBlock.block_type === 'page') {
+  // A page, or a tag, which has a page of its own, opens in the page editor
+  if (targetBlock.block_type === 'page' || targetBlock.block_type === 'tag') {
     open?.(targetId, targetBlock.content ?? 'Untitled')
     return null
   }

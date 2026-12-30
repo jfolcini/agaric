@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlock, makeBlockRow, makePropertyRow, withOps } from '@/__tests__/fixtures'
 import { type TypedInvokeHandlers, stubInvoke } from '@/__tests__/helpers/invoke'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
+import { dayFromToday, getTodayString } from '@/lib/date-utils'
 import { parseInlineProperties } from '@/lib/inline-property-parse'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
@@ -103,7 +104,21 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
 
     expect(edit).toHaveBeenCalledExactlyOnceWith(BLOCK, 'task\ndue:: soon')
     expect(stored().properties.map((p) => p.key)).not.toContain('due')
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Kept as text: due:: soon')
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      `Kept as text: due:: soon. Write a date as ${getTodayString()}.`,
+    )
+
+    vi.clearAllMocks()
+    await commit('task\ndue:: tomorrow')
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      `Kept as text: due:: tomorrow. Write a date as ${dayFromToday(1)}.`,
+    )
+  })
+
+  it('a repeat in words is written as its rule', async () => {
+    await commit('task\nrepeat:: Every 2 weeks')
+    expect(stored().properties.find((p) => p.key === 'repeat')?.value_text).toBe('+2w')
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   // A datetime key reads a local or zoned time to its canonical UTC

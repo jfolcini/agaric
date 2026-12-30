@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SidePane } from '@/components/layout/SidePane'
 import { PageReader } from '@/components/pages/PageReader'
@@ -162,6 +163,7 @@ describe('PageReader in the side pane', () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_block_tags_in_page: () => [],
+        get_block: () => makeBlockRow({ id: PAGE, block_type: 'page' }),
         load_page_subtree: () => {
           if (gone) throw Object.assign(new Error('stale page reference'), rejection)
           return { blocks: [row('B1', 'First block', PAGE, 0)], truncated: false, total: 1 }

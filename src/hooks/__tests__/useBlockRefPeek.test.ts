@@ -72,6 +72,30 @@ describe('useBlockRefPeek', () => {
     expect(result.current.refId).toBeNull()
   })
 
+  it('opens under the line of the chip the pointer is on, and under the whole chip from the keyboard', () => {
+    const { container, chip } = mountChip()
+    chip.tabIndex = 0
+    const whole = new DOMRect(0, 0, 300, 40)
+    const lines = [new DOMRect(200, 0, 100, 20), new DOMRect(0, 20, 60, 20)]
+    chip.getBoundingClientRect = () => whole
+    chip.getClientRects = () => lines as unknown as DOMRectList
+    const { result } = renderHook(() => useBlockRefPeek(container))
+
+    act(() => {
+      fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
+      fireEvent(chip, new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 30 }))
+      vi.advanceTimersByTime(350)
+    })
+    expect(result.current.anchorRect).toBe(lines[1])
+
+    act(() => result.current.close())
+    chip.focus()
+    act(() => {
+      fireEvent.keyDown(chip, { key: 'ArrowDown', altKey: true })
+    })
+    expect(result.current.anchorRect).toBe(whole)
+  })
+
   // `.block-ref-chip` carries `padding: 0.15em 0.5em` around its label span,
   // so crossing from the label onto that padding fires `pointerleave` on the
   // label while the pointer is still inside the chip.

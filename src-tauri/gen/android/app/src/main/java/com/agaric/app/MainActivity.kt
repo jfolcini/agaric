@@ -346,6 +346,16 @@ class MainActivity : TauriActivity() {
       }
     }
 
+    /** Offers [text] to the other apps; a mail takes [title] as its subject. */
+    @JavascriptInterface
+    fun shareText(title: String, text: String) {
+      val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_SUBJECT, title)
+        .putExtra(Intent.EXTRA_TEXT, text)
+      runOnUiThread { startActivity(Intent.createChooser(send, null)) }
+    }
+
     private fun shortcut(name: String, label: String, icon: Int) =
       ShortcutInfo.Builder(this@MainActivity, name)
         .setShortLabel(label)

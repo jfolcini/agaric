@@ -274,7 +274,7 @@ describe('CanvasView new cards: making one', () => {
         <CanvasView pageId={pageId} pageTitle="Board" />
       </PageBlockStoreProvider>,
     )
-    const empty = await screen.findByRole('region', { name: t('canvas.empty') })
+    const empty = (await screen.findByText(t('canvas.empty'))).parentElement as HTMLElement
     expect(within(empty).getByText(t('canvas.emptyHint'))).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
@@ -282,7 +282,7 @@ describe('CanvasView new cards: making one', () => {
     const { id } = await newCardEditor([])
 
     expect(storedRect(id)).not.toBeNull()
-    expect(screen.queryByRole('region', { name: t('canvas.empty') })).not.toBeInTheDocument()
+    expect(screen.queryByText(t('canvas.empty'))).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 })

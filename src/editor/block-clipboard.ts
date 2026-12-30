@@ -8,6 +8,7 @@
  * `data-pm-slice` does.
  */
 
+import { blockFootnotes, definedLabel, numberFootnotes } from '@/editor/footnotes'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { COPIED_BLOCKS_ATTRIBUTE } from '@/editor/pasted-input'
@@ -17,7 +18,7 @@ import {
   parsePastedText,
   pushDocumentLines,
 } from '@/editor/source-buffer-document'
-import type { BlockLevelNode, DocNode, InlineNode, PMMark } from '@/editor/types'
+import type { BlockLevelNode, DocNode, InlineNode, PMMark, TableNode } from '@/editor/types'
 import type { CopiedForms } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
@@ -120,9 +121,16 @@ function withMark(html: string, mark: PMMark): string {
   return opensElsewhere(href) ? `<a href="${escapeHtml(href)}">${html}</a>` : html
 }
 
-function inlineHtml(nodes: readonly InlineNode[] | undefined): string {
+/** The number each footnote label of a copy has, in the order the copy refers to them. */
+type NoteNumbers = ReadonlyMap<string, number>
+
+function inlineHtml(nodes: readonly InlineNode[] | undefined, notes: NoteNumbers): string {
   return (nodes ?? [])
     .map((node) => {
+      if (node.type === 'footnote_ref') {
+        const { label } = node.attrs
+        return `<sup>${escapeHtml(String(notes.get(label) ?? label))}</sup>`
+      }
       const { alt, src } = node.type === 'image' ? node.attrs : { alt: '', src: '' }
       const html = opensElsewhere(src)
         ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`
@@ -135,28 +143,43 @@ function inlineHtml(nodes: readonly InlineNode[] | undefined): string {
 
 const wrap = (tag: string, html: string): string => `<${tag}>${html}</${tag}>`
 
+/** `doc`'s nodes, a footnote's note read as `5. Its text`. */
+function readNote(doc: DocNode, notes: NoteNumbers): readonly BlockLevelNode[] | undefined {
+  const label = definedLabel(doc)
+  const [first, ...others] = doc.content ?? []
+  if (label === null || first?.type !== 'paragraph') return doc.content
+  const [, colon, ...rest] = first.content ?? []
+  if (colon?.type !== 'text') return doc.content
+  const text = `${notes.get(label) ?? label}. ${colon.text.slice(2)}`
+  return [{ ...first, content: [{ ...colon, text }, ...rest] }, ...others]
+}
+
 /** `nodes` as HTML; in a list item (`inItem`) the first paragraph is the item's own text. */
-function nodesHtml(nodes: readonly BlockLevelNode[] | undefined, inItem: boolean): string {
+function nodesHtml(
+  nodes: readonly BlockLevelNode[] | undefined,
+  inItem: boolean,
+  notes: NoteNumbers,
+): string {
   return (nodes ?? [])
     .map((node, i) => {
       switch (node.type) {
         case 'paragraph': {
-          const html = inlineHtml(node.content)
+          const html = inlineHtml(node.content, notes)
           return inItem && i === 0 ? html : wrap('p', html)
         }
         case 'heading': {
-          return wrap(`h${node.attrs.level}`, inlineHtml(node.content))
+          return wrap(`h${node.attrs.level}`, inlineHtml(node.content, notes))
         }
         case 'codeBlock': {
           return wrap('pre', wrap('code', escapeHtml(node.content?.[0].text ?? '')))
         }
         case 'blockquote': {
-          return wrap('blockquote', nodesHtml(node.content, false))
+          return wrap('blockquote', nodesHtml(node.content, false, notes))
         }
         case 'bulletList':
         case 'orderedList': {
           const items = (node.content ?? []).map((item) =>
-            wrap('li', nodesHtml(item.content, true)),
+            wrap('li', nodesHtml(item.content, true, notes)),
           )
           return wrap(node.type === 'bulletList' ? 'ul' : 'ol', items.join(''))
         }
@@ -166,7 +189,10 @@ function nodesHtml(nodes: readonly BlockLevelNode[] | undefined, inItem: boolean
               'tr',
               (row.content ?? [])
                 .map((cell) =>
-                  wrap(cell.type === 'tableHeader' ? 'th' : 'td', nodesHtml(cell.content, true)),
+                  wrap(
+                    cell.type === 'tableHeader' ? 'th' : 'td',
+                    nodesHtml(cell.content, true, notes),
+                  ),
                 )
                 .join(''),
             ),
@@ -183,6 +209,10 @@ function nodesHtml(nodes: readonly BlockLevelNode[] | undefined, inItem: boolean
     })
     .join('')
 }
+
+/** Table cells selected, as text: a tab between two, a line for each row. */
+export const cellsText = (rows: TableNode['content']): string =>
+  nodesText([{ type: 'table', ...(rows === undefined ? {} : { content: rows }) }])
 
 /** `nodes` as the lines a reader sees with no formatting: a table's cells apart by tabs. */
 function nodesText(nodes: readonly BlockLevelNode[] | undefined): string {
@@ -269,7 +299,14 @@ function copiedBlocks(documentText: string): CopiedBlock[] {
   return roots
 }
 
-function blocksHtml(blocks: readonly CopiedBlock[]): string {
+/** The numbers of the footnotes `docs` refer to. */
+const numbersIn = (docs: readonly DocNode[]): NoteNumbers =>
+  numberFootnotes(docs.map((doc) => ({ id: '', footnotes: blockFootnotes(doc) }))).numbers
+
+const docsOf = (blocks: readonly CopiedBlock[]): DocNode[] =>
+  blocks.flatMap(({ doc, children }) => [doc, ...docsOf(children)])
+
+function blocksHtml(blocks: readonly CopiedBlock[], notes: NoteNumbers): string {
   let html = ''
   let list = ''
   for (const { block, doc, marker, children } of blocks) {
@@ -278,7 +315,8 @@ function blocksHtml(blocks: readonly CopiedBlock[]): string {
     list = tag
     const checked = block.todoState === 'DONE' ? ' checked' : ''
     const box = block.todoState === null ? '' : `<input type="checkbox"${checked} disabled> `
-    const body = box + nodesHtml(doc.content, tag !== '') + blocksHtml(children)
+    const body =
+      box + nodesHtml(readNote(doc, notes), tag !== '', notes) + blocksHtml(children, notes)
     html += tag === '' ? body : wrap('li', body)
   }
   return html + (list && `</${list}>`)
@@ -352,18 +390,20 @@ const htmlFrom = (documentText: string, body: string): string =>
 
 /** The forms a copy of the blocks of `documentText` takes. */
 export function copiedForms(documentText: string): CopiedForms {
+  const blocks = copiedBlocks(documentText)
   return {
     documentText,
-    html: htmlFrom(documentText, blocksHtml(copiedBlocks(documentText))),
+    html: htmlFrom(documentText, blocksHtml(blocks, numbersIn(docsOf(blocks)))),
     text: plainTextOf(documentText),
   }
 }
 
 /** The forms a copy of text inside one block takes, `markdown` being `doc` as Markdown. */
 export function copiedTextForms(doc: DocNode, markdown: string): CopiedForms {
+  const notes = numbersIn([doc])
   return {
     documentText: markdown,
-    html: htmlFrom(markdown, nodesHtml(doc.content, doc.content?.length === 1)),
+    html: htmlFrom(markdown, nodesHtml(readNote(doc, notes), doc.content?.length === 1, notes)),
     text: nodesText(doc.content),
   }
 }

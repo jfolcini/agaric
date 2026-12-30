@@ -51,9 +51,9 @@ async function openPagesView(page: Page) {
 }
 
 async function expectStillOnPagesWithBackgroundTab(page: Page) {
-  await expect(tabs(page)).toHaveCount(2)
-  await expect(tabs(page).nth(1)).toHaveText(/Quick Notes/)
-  await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'false')
+  // No page was open before it, so it is the only tab.
+  await expect(tabs(page)).toHaveText(/Quick Notes/)
+  await expect(tabs(page)).toHaveAttribute('aria-selected', 'false')
   await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
   await expect(page.locator('.page-browser-item').first()).toBeVisible()
 }
@@ -126,6 +126,10 @@ test.describe('Background tabs @pages @mobile @search', () => {
     await row.click({ button: 'middle' })
 
     await expectStillOnPagesWithBackgroundTab(page)
+
+    // The page opened next has a tab of its own, in front.
+    await page.locator('.page-browser-item', { hasText: 'Getting Started' }).click()
+    await expectStillOnGettingStartedWithBackgroundTab(page)
   })
 
   test('Ctrl+click on a bookmark opens it behind, and Shift+click in the side pane', async ({
@@ -253,9 +257,9 @@ test.describe('Query results @search @pages', () => {
     await expect(row).toHaveCount(1)
     await row.click({ button: 'right' })
     await expect(page.getByRole('menuitem')).toHaveText([
-      'Due today',
-      'Tomorrow',
-      'Next week',
+      /^Due today/,
+      /^Tomorrow/,
+      /^Next week/,
       'Pick a date…',
       'Set priority 1',
       'Cancel task',

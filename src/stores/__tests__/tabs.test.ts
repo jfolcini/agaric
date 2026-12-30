@@ -588,6 +588,13 @@ describe('reopenClosedTab', () => {
     expect(tabs[0]?.id).toBe('0')
   })
 
+  it('puts a tab back at its place when an empty tab stood before it', () => {
+    seed([tab('1'), tab('2', 'A'), tab('3', 'B'), tab('4', 'C')])
+    useTabsStore.getState().closeTab(1)
+    useTabsStore.getState().reopenClosedTab()
+    expect(labels()).toEqual(['A', 'B', 'C'])
+  })
+
   it('keeps no empty tab, and does nothing with none closed', () => {
     seed([tab('1', 'A'), tab('2')])
     useTabsStore.getState().closeTab(1)

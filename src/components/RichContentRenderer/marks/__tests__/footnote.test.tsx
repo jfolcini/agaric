@@ -57,11 +57,11 @@ function row(id: string): HTMLElement {
   return screen.getByTestId(`row-${id}`)
 }
 
-/** The numbers a row's references show, in order; a missing one's sits in its explanation's trigger. */
+/** The numbers a row's references show, in order; a missing one's is under its explanation's trigger. */
 function refNumbers(id: string): string[] {
   return within(row(id))
     .queryAllByTestId('footnote-ref')
-    .map((el) => (el.querySelector('button') ?? el).firstChild?.textContent ?? '')
+    .map((el) => el.firstChild?.textContent ?? '')
 }
 
 describe('footnotes in the static view (#6033)', () => {

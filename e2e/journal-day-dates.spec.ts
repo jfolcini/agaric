@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expectBeside } from './domain'
 import {
   activePopover,
   expect,
@@ -127,8 +128,12 @@ test('Tab reaches the date of a task due today that is not being edited @journal
   await expect(marker).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(chip).toBeFocused()
+  const place = await chip.boundingBox()
   await page.keyboard.press('Enter')
   const picker = page.getByTestId('date-picker-popup')
+  // The chip shows only while its row has the focus, which the picker takes.
+  await expect(picker.getByRole('textbox')).toBeFocused()
+  await expectBeside(picker, place)
   await picker.getByRole('textbox').fill('tomorrow')
   await page.keyboard.press('Enter')
   await expect(picker).toBeHidden()

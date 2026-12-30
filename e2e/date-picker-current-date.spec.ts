@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  activeDialog,
+  activePopover,
   expect,
   openPage,
   reopenPage,
@@ -51,7 +51,7 @@ for (const { kind, label, title } of [
       .getByRole('button', { name: new RegExp(`${label} .*May 20`) })
       .click()
 
-    const picker = activeDialog(page)
+    const picker = activePopover(page)
     await expect(picker).toHaveAccessibleName(title)
     await expect(picker.locator('[role="gridcell"][data-selected]')).toHaveAttribute(
       'data-day',

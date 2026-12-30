@@ -1366,8 +1366,9 @@ const LIST_VIEWS: ListView[] = [
 async function settle(page: Page, rows: string): Promise<void> {
   await page.evaluate(
     ({ selector, every, looks }) =>
-      new Promise<void>((resolve) => {
+      new Promise<void>((resolve, reject) => {
         const probe = window.__perf__ as PerfProbe
+        const from = performance.now()
         let last = ''
         let still = 0
         const look = (): void => {
@@ -1375,6 +1376,8 @@ async function settle(page: Page, rows: string): Promise<void> {
           still = now === last && probe.pending === 0 ? still + 1 : 0
           last = now
           if (still === looks) resolve()
+          else if (performance.now() - from > 30_000)
+            reject(new Error(`never quiet: ${probe.pending} calls pending, rows and calls ${now}`))
           else setTimeout(look, every)
         }
         look()
