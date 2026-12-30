@@ -186,6 +186,21 @@ test.describe('Heading folds @editor @search', () => {
     await expect.poll(() => shown(page)).toEqual(all)
   })
 
+  test('the palette folds the section being written in, and the caret goes to its heading', async ({
+    page,
+  }) => {
+    await focusBlockById(page, ids.betaOne)
+    await page.keyboard.press('Control+p')
+    await page.keyboard.type('Collapse all headings')
+    await page.locator('[cmdk-item]').filter({ hasText: 'Collapse all headings' }).click()
+
+    await expect.poll(() => shown(page)).toEqual([ids.alpha, ids.delta])
+    await expect(row(page, ids.alpha).locator('.ProseMirror')).toBeFocused()
+    await page.keyboard.type('My ')
+    await expect(row(page, ids.alpha)).toContainText('My Alpha')
+    await expect.poll(() => shown(page)).toEqual([ids.alpha, ids.delta])
+  })
+
   test('a heading with nothing to fold has no chevron', async ({ page }) => {
     await row(page, ids.lone).hover()
     await expect(row(page, ids.gamma).getByTestId('collapse-toggle')).toHaveCount(1)

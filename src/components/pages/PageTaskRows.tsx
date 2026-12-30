@@ -6,6 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
@@ -13,7 +14,6 @@ import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
-import { BUILTIN_PROPERTY_ICONS } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -42,8 +42,13 @@ export function PageTaskRows({
     queryClient,
   )
 
+  // The row keeps what was chosen in it until its value changes, which a write that is refused or
+  // called off does not do.
+  const [chosen, setChosen] = useState<{ key: TaskColumn; value: string } | null>(null)
+
   const write = async (key: TaskColumn, value: string | null): Promise<void> => {
     const recorded = holdUndo(null)
+    if (value !== null) setChosen({ key, value })
     try {
       const { op_refs } =
         key === 'todo_state'
@@ -55,14 +60,15 @@ export function PageTaskRows({
       reportIpcErrorWithReason('PageTaskRows', 'pageProperty.saveFailed', err, t, { pageId, key })
     } finally {
       recorded()
-      void queryClient.invalidateQueries({ queryKey })
+      await queryClient.invalidateQueries({ queryKey })
+      setChosen(null)
     }
   }
 
   return (
     <>
       {TASK_COLUMNS.map((key) => {
-        const value = page?.[key] ?? null
+        const value = chosen?.key === key ? chosen.value : (page?.[key] ?? null)
         if (value === null) return null
         const isDate = key === 'due_date' || key === 'scheduled_date'
         return (
@@ -78,7 +84,6 @@ export function PageTaskRows({
                 value_bool: null,
               }}
               def={definitions.find((def) => def.key === key)}
-              icon={BUILTIN_PROPERTY_ICONS[key]}
               onSave={(raw) => void write(key, raw || null)}
               onDelete={() => void write(key, null)}
             />
