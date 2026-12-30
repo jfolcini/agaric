@@ -1225,7 +1225,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"],
       "name": "skipped",
-      "returns": ["B2#todo_state=CANCELLED"]
+      "returns": ["B2#todo_state=CANCELLED#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1267,7 +1267,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B4#changed_keys=[\"todo_state\"]"],
       "name": "done",
-      "returns": ["B4#todo_state=DONE"]
+      "returns": ["B4#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1312,7 +1312,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
       "name": "setup_4_done",
-      "returns": ["B5#todo_state=DONE"]
+      "returns": ["B5#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1326,7 +1326,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B5#changed_keys=[\"todo_state\"]"],
       "name": "a_trashed_occurrence_is_replaced",
-      "returns": ["B5#todo_state=DONE"]
+      "returns": ["B5#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1340,7 +1340,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
       "name": "setup_6_done",
-      "returns": ["B6#todo_state=DONE"]
+      "returns": ["B6#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1361,7 +1361,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B6#changed_keys=[\"todo_state\"]"],
       "name": "skipping_a_reopened_task_goes_by_the_date",
-      "returns": ["B6#todo_state=CANCELLED"]
+      "returns": ["B6#todo_state=CANCELLED#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1382,7 +1382,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
       "name": "setup_8_done",
-      "returns": ["B7#todo_state=DONE"]
+      "returns": ["B7#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1396,14 +1396,14 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B8#changed_keys=[\"todo_state\"]"],
       "name": "setup_9_done",
-      "returns": ["B8#todo_state=DONE"]
+      "returns": ["B8#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B23#changed_keys=[\"todo_state\"]"],
       "name": "setup_10_done",
-      "returns": ["B23#todo_state=DONE"]
+      "returns": ["B23#todo_state=DONE#next_date=2025-06-29"]
     },
     {
       "code": null,
@@ -1431,14 +1431,14 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B9#changed_keys=[\"todo_state\"]"],
       "name": "setup_11_done",
-      "returns": ["B9#todo_state=DONE"]
+      "returns": ["B9#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B25#changed_keys=[\"todo_state\"]"],
       "name": "skip_the_second",
-      "returns": ["B25#todo_state=CANCELLED"]
+      "returns": ["B25#todo_state=CANCELLED#next_date=2025-06-29"]
     },
     {
       "code": null,
@@ -1452,14 +1452,14 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B13#changed_keys=[\"todo_state\"]"],
       "name": "setup_12_done",
-      "returns": ["B13#todo_state=DONE"]
+      "returns": ["B13#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B27#changed_keys=[\"todo_state\"]"],
       "name": "setup_13_done",
-      "returns": ["B27#todo_state=DONE"]
+      "returns": ["B27#todo_state=DONE#next_date=2025-06-29"]
     },
     {
       "code": null,
@@ -1480,14 +1480,14 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B10#changed_keys=[\"todo_state\"]"],
       "name": "setup_14_done",
-      "returns": ["B10#todo_state=DONE"]
+      "returns": ["B10#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B11#changed_keys=[\"todo_state\"]"],
       "name": "setup_15_done",
-      "returns": ["B11#todo_state=DONE"]
+      "returns": ["B11#todo_state=DONE#next_date=2025-06-22"]
     },
     {
       "code": null,
@@ -1511,7 +1511,7 @@
       "error": null,
       "events": ["block:properties-changed#block_id=B15#changed_keys=[\"todo_state\"]"],
       "name": "skipping_a_task_a_batch_completed",
-      "returns": ["B15#todo_state=CANCELLED"]
+      "returns": ["B15#todo_state=CANCELLED#next_date=2025-06-22"]
     }
   ],
   "name": "recurrence_cancel_edges",

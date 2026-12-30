@@ -10,13 +10,12 @@ use super::types::{BacklinkFilter, CompareOp};
 use super::{FTS_ROW_CAP, SMALL_IN_LIMIT};
 use crate::filters::datetime_operand::LocalDay;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, Projection, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, Projection, PropertyPredicate, PropertyValue, like_test,
 };
 use crate::fts::{parse_query, shown_text_contains};
 use crate::tag_query::{resolve_tag_leaves, resolve_tag_prefix_leaves};
 use agaric_core::error::AppError;
 use agaric_core::error::ValidationCode;
-use agaric_core::sql_utils::escape_like;
 
 // ---------------------------------------------------------------------------
 // Crockford Base32 ULID timestamp extraction
@@ -214,28 +213,19 @@ async fn resolve_property_string(
     // with this key and filtering in Rust.  Mirrors the pattern
     // in `pagination/properties.rs::query_by_property`.
     //
-    // For LIKE-based operators (`Contains` / `StartsWith`) the
-    // user-supplied `value` is escaped via `escape_like` and
-    // the SQL uses `ESCAPE '\'` so `%` / `_` / `\` in the user
-    // input match literally.
-    //
     // On `value_date`, SQLite's lexicographic string comparison on
     // ISO-8601 dates (YYYY-MM-DD…) preserves chronological order.
-    let (sql_op, needs_escape) = match op {
-        CompareOp::Eq => ("=", false),
-        CompareOp::Neq => ("<>", false),
-        CompareOp::Lt => ("<", false),
-        CompareOp::Gt => (">", false),
-        CompareOp::Lte => ("<=", false),
-        CompareOp::Gte => (">=", false),
-        CompareOp::Contains | CompareOp::StartsWith => ("LIKE", true),
+    let as_is = |op| (op, "", value.to_owned());
+    let (sql_op, escape_clause, bind_value) = match op {
+        CompareOp::Eq => as_is("="),
+        CompareOp::Neq => as_is("<>"),
+        CompareOp::Lt => as_is("<"),
+        CompareOp::Gt => as_is(">"),
+        CompareOp::Lte => as_is("<="),
+        CompareOp::Gte => as_is(">="),
+        CompareOp::Contains => like_test(value, true),
+        CompareOp::StartsWith => like_test(value, false),
     };
-    let bind_value: String = match op {
-        CompareOp::Contains => format!("%{}%", escape_like(value)),
-        CompareOp::StartsWith => format!("{}%", escape_like(value)),
-        _ => value.to_string(),
-    };
-    let escape_clause = if needs_escape { " ESCAPE '\\'" } else { "" };
     let text = (column == "value_text")
         .then(|| text_equality(sql_op, "?2"))
         .flatten();
