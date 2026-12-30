@@ -328,6 +328,18 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.heading6',
   },
+  {
+    id: 'numberedList',
+    keys: 'Ctrl + Shift + 7',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.numberedList',
+  },
+  {
+    id: 'bulletList',
+    keys: 'Ctrl + Shift + 8',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.bulletList',
+  },
 
   // Pickers — documentation-only: suggestion-plugin trigger
   // CHARACTERS compiled into the TipTap extensions, not keyboard chords.
@@ -718,6 +730,21 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + Alt + Arrow Right',
     category: 'keyboard.category.global',
     description: 'keyboard.navigateForward',
+  },
+  // On a canvas F6 is its toolbar's (`canvasFocusToolbar`), which hears it first.
+  {
+    id: 'nextPart',
+    keys: 'F6',
+    category: 'keyboard.category.global',
+    description: 'keyboard.nextPart',
+    condition: 'keyboard.condition.desktopOnly',
+  },
+  {
+    id: 'previousPart',
+    keys: 'Shift + F6',
+    category: 'keyboard.category.global',
+    description: 'keyboard.previousPart',
+    condition: 'keyboard.condition.desktopOnly',
   },
   // F3 / Shift+F3 cycle matches in the in-page-find toolbar.
   // The matcher is responsible for actually wiring these (it listens

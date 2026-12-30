@@ -35,16 +35,21 @@ import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
  * its release, so it never holds the swap.
  */
 let primaryPressDown = false
-/** The editor-to-static swap the press that is down holds back. */
-let swapWhenPressEnds: (() => void) | null = null
+/** What the press that is down holds back, as the editor-to-static swap. */
+let heldBack: (() => void)[] = []
+
+/** Runs `change` once the press that is down has ended, or at once: it may move what is pressed. */
+export function afterPress(change: () => void): void {
+  if (primaryPressDown) heldBack.push(change)
+  else change()
+}
 
 function endPress(): void {
   primaryPressDown = false
-  const swap = swapWhenPressEnds
-  swapWhenPressEnds = null
-  // The release's mouseup and click run later in this same task. Swapping in
-  // the next one lets their handlers see the layout and focus the press saw.
-  if (swap) setTimeout(swap)
+  // The release's mouseup and click run later in this same task. Changing the
+  // page in the next one lets their handlers see the layout and focus the press saw.
+  for (const change of heldBack) setTimeout(change)
+  heldBack = []
 }
 
 window.addEventListener(
@@ -313,7 +318,7 @@ export function useEditorBlur(params: {
           if (state.focusedBlockId !== blockId) endHold(false)
         })
         pendingSwapRef.current = swap
-        swapWhenPressEnds = swap
+        afterPress(swap)
         return
       }
       setFocused(null)

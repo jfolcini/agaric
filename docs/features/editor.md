@@ -31,7 +31,8 @@ When you select text inside a block, a formatting bubble appears above the selec
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
 *Highlight colour* offers the theme's default and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
-On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks and colours.
+On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
+A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
 With *Tab indents blocks* off, Tab moves into the bubble, `←` / `→` move between its buttons, and `Enter` or `Space` presses one.
 
 ## Markdown surface
@@ -51,19 +52,21 @@ Type, paste, or use the toolbar:
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
 | Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
-| Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
+| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
 | Footnote | `[^label]` |
 | Table | `/table` |
 
-Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+A sign typed over selected words in one block formats them instead of replacing them: `*` or `_` once for italic, twice for bold, three times for both, `` ` ``, `~` and `=` for code, strikethrough and highlight, and `[[` to look the words up as a page.
+`Ctrl+Z` gives the words back as they were, still selected.
 Misspelt words are underlined.
 On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
-  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
+  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the look of the nearest of the five styles under their own name (`[!faq]` is an orange *Faq*), any other type in that of a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
@@ -349,7 +352,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A drop needs no click first: the block under the pointer shows a ring and takes the file, on its text, on a query or an embed, or on its chips and files.
-  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
+  Beside the text it goes to the nearest line, and below the last one to that line; the ring shows which.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none, nor does what is listed under the page.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.

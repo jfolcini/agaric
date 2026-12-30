@@ -35,6 +35,8 @@ import { setPageDragData } from '@/lib/page-drag'
 import { cn } from '@/lib/utils'
 
 export interface TargetMenuItem {
+  /** Where two rows of the menu can have one label. */
+  id?: string
   icon: React.ReactNode
   label: string
   /** The row that deletes: red, below a line. */
@@ -140,23 +142,62 @@ export function NewTabTarget({
   const items = own ?? NO_ITEMS
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
-  const [pick, runPicked] = usePickedItem()
   const openPage = open && pageId !== null ? () => open(pageId, title, blockId) : undefined
   const newTab: readonly TargetMenuItem[] = openPage
     ? [{ icon: <ExternalLink />, label: t('tabs.openInNewTab'), onSelect: openPage }]
     : NO_ITEMS
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
-  const isTouch = useIsTouch()
-  const menuOnRelease = useMenuOnRelease()
-  const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
       <SheetTarget rows={rows} openPage={openPage} heading={menuTitle} subject={menuSubject}>
-        {target}
+        {children}
       </SheetTarget>
     )
   }
   if (rows.length === 0) return children
+  return (
+    <MenuTarget
+      rows={rows}
+      onRelease={own !== undefined}
+      {...(openPage && delegatedMiddleClickProps(() => openPage))}
+      {...(dragsPage &&
+        pageId !== null && {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
+        })}
+    >
+      {children}
+    </MenuTarget>
+  )
+}
+
+/** `children`, whose hold on touch opens its menu as the finger lets go, where `onRelease` asks. */
+function useMenuOnReleaseOf(children: React.ReactElement, onRelease: boolean): React.ReactElement {
+  const isTouch = useIsTouch()
+  const menuOnRelease = useMenuOnRelease()
+  return isTouch && onRelease ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
+}
+
+export interface MenuTargetProps extends Omit<
+  React.ComponentProps<typeof ContextMenuTrigger>,
+  'asChild' | 'children' | 'onTouchEnd'
+> {
+  rows: readonly TargetMenuItem[]
+  /** On touch, the release of a hold opens the menu: for an element that moving on would drag. */
+  onRelease?: boolean
+  /** One element that takes a ref and event props. */
+  children: React.ReactElement
+}
+
+/** One element with a right-click (on touch, long-press) menu of `rows`. */
+export function MenuTarget({
+  rows,
+  onRelease = false,
+  children,
+  ...trigger
+}: MenuTargetProps): React.ReactElement {
+  const [pick, runPicked] = usePickedItem()
+  const target = useMenuOnReleaseOf(children, onRelease)
   // A long-press opened the menu, so the release is no tap, and an enclosing
   // block must not open its own menu as well.
   const claimRelease = (e: React.TouchEvent) => {
@@ -164,21 +205,12 @@ export function NewTabTarget({
   }
   return (
     <ContextMenu>
-      <ContextMenuTrigger
-        asChild
-        {...(openPage && delegatedMiddleClickProps(() => openPage))}
-        onTouchEnd={claimRelease}
-        {...(dragsPage &&
-          pageId !== null && {
-            draggable: true,
-            onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
-          })}
-      >
+      <ContextMenuTrigger asChild {...trigger} onTouchEnd={claimRelease}>
         {target}
       </ContextMenuTrigger>
       <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
-          <Fragment key={row.label}>
+          <Fragment key={row.id ?? row.label}>
             {row.destructive && <Separator className="my-1" />}
             <ContextMenuItem
               className={cn(menuRowVariants({ tone: toneOf(row) }))}
@@ -211,6 +243,7 @@ function SheetTarget({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [pick, runPicked] = usePickedItem()
+  const target = useMenuOnReleaseOf(children, true)
   return (
     <>
       <Slot.Root
@@ -224,7 +257,7 @@ function SheetTarget({
           setOpen(true)
         }}
       >
-        {children}
+        {target}
       </Slot.Root>
       <MenuSheet
         open={open}
@@ -238,7 +271,7 @@ function SheetTarget({
         }}
       >
         {rows.map((row) => (
-          <Fragment key={row.label}>
+          <Fragment key={row.id ?? row.label}>
             {row.destructive && <Separator className="my-1" />}
             <PopoverMenuItem
               tone={toneOf(row)}

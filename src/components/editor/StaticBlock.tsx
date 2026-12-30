@@ -48,6 +48,7 @@ export interface StaticBlockProps {
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onMouseDown?: React.MouseEventHandler<HTMLDivElement> | undefined
   onDragOver?: React.DragEventHandler<HTMLDivElement> | undefined
+  onDragLeave?: React.DragEventHandler<HTMLDivElement> | undefined
   onDrop?: ((e: React.DragEvent<HTMLDivElement>) => void | Promise<void>) | undefined
   /** Write a query block's expression from the query builder; the page store's `edit` when absent. */
   onSaveQuery?: ((blockId: string, expression: string) => Promise<boolean>) | undefined
@@ -68,6 +69,7 @@ function StaticBlockInner({
   onSelect,
   onMouseDown,
   onDragOver,
+  onDragLeave,
   onDrop,
   onSaveQuery,
   onRemoveBrokenLink,
@@ -172,6 +174,7 @@ function StaticBlockInner({
       }}
       onClick={handleOuterClick}
       onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
     >
       <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />

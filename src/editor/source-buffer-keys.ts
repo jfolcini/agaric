@@ -23,7 +23,7 @@ import {
 } from '@/editor/source-buffer-blocks'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
-import { headingChordLevel, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { matchesShortcutBinding, turnIntoChord } from '@/lib/keyboard-config'
 import { isTabKey } from '@/lib/keyboard-config/keys'
 
 /**
@@ -55,11 +55,11 @@ function moveLines(direction: -1 | 1): Command {
   return onTouched((first, last) => moveRange(first, last, direction))
 }
 
-/** Turn the block the caret is in into a heading of `level`, as Turn into's row does. */
-function turnIntoHeading(level: number): Command {
+/** Turn the block the caret is in into `type`, as Turn into's row does. */
+function turnCaretsInto(type: BlockTypeToken): Command {
   return (state, dispatch) => {
     const block = blockAtCursor(state)
-    return block === null || turnInto(block, `h${level}` as BlockTypeToken)(state, dispatch)
+    return block === null || turnInto(block, type)(state, dispatch)
   }
 }
 
@@ -70,8 +70,8 @@ function commandFor(event: KeyboardEvent): Command | null {
   if (matchesShortcutBinding(event, 'moveBlockUp')) return moveLines(-1)
   if (matchesShortcutBinding(event, 'moveBlockDown')) return moveLines(1)
   if (matchesShortcutBinding(event, 'cycleTaskState')) return cycleTask
-  const level = headingChordLevel(event)
-  if (level !== null) return turnIntoHeading(level)
+  const type = turnIntoChord(event)
+  if (type !== null) return turnCaretsInto(type)
   const plainTab = isTabKey(event) && !event.ctrlKey && !event.metaKey && !event.altKey
   if (plainTab && isTabIndentEnabled()) return event.shiftKey ? dedentBlocks : indentBlocks
   return null
