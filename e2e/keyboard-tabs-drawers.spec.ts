@@ -98,6 +98,22 @@ test.describe('Tab management shortcuts @editor @pages @settings', () => {
     await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
   })
 
+  test('F6 leaves the block being edited for the sidebar, and comes back to its caret', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    const editor = await focusBlock(page)
+    await editor.press('End')
+    await editor.press('ArrowLeft')
+    const text = (await editor.textContent()) ?? ''
+
+    await page.keyboard.press('F6')
+    await expect(page.locator('[data-slot="sidebar-container"] :focus')).toBeVisible()
+    await page.keyboard.press('Shift+F6')
+    await page.keyboard.type('q')
+    await expect(editor).toHaveText(`${text.slice(0, -1)}q${text.slice(-1)}`)
+  })
+
   test('Ctrl+T makes a page in a new tab when no page has the name', async ({ page }) => {
     await openPage(page, 'Getting Started')
 

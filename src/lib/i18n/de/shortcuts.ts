@@ -135,6 +135,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.commandPalette': 'Befehlspalette öffnen',
   'keyboard.navigateBack': 'Zurück',
   'keyboard.navigateForward': 'Vorwärts',
+  'keyboard.nextPart': 'Nächster Teil des Fensters (Seitenleiste, Seite, Seitenbereich)',
+  'keyboard.previousPart': 'Vorheriger Teil des Fensters',
   'keyboard.findInPageNext': 'Nächster Treffer auf der Seite',
   'keyboard.findInPagePrev': 'Vorheriger Treffer auf der Seite',
   'keyboard.condition.findInPageOpen': 'Wenn die Suchleiste geöffnet ist',
