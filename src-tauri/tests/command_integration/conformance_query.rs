@@ -355,7 +355,7 @@ fn list_segments(mut token: String, row: &Value, key: &str) -> String {
 /// So these steps pin WHICH ops each query selects, in WHICH order, and how it
 /// pages them; they do not pin the entries' contents. A fixture using them must
 /// therefore choose ops whose TYPES discriminate.
-const HISTORY_ATTRS: &[&str] = &["is_replicated", "agent"];
+const HISTORY_ATTRS: &[&str] = &["is_replicated", "is_undo", "agent"];
 
 /// Project a bare `Vec<TagCacheRow>` response.
 fn tag_rows(rows: &[agaric_store::tag_query::TagCacheRow]) -> RawResult {

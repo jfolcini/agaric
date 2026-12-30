@@ -72,6 +72,7 @@ function makeEntry(
     payload: JSON.stringify(payload),
     created_at: createdAt,
     is_replicated: isReplicated,
+    is_undo: false,
     agent: null,
   }
 }
@@ -1007,6 +1008,7 @@ describe('BlockHistoryItem', () => {
       payload: JSON.stringify(payload),
       created_at: createdAt,
       is_replicated: isReplicated,
+      is_undo: false,
       agent: null,
     }
   }

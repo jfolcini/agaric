@@ -47,6 +47,7 @@ const ENTRIES: HistoryEntry[] = [
     payload: '{}',
     created_at: 1_735_689_600_000,
     is_replicated: false,
+    is_undo: false,
     agent: null,
   },
   {
@@ -56,6 +57,7 @@ const ENTRIES: HistoryEntry[] = [
     payload: '{}',
     created_at: 1_735_689_500_000,
     is_replicated: false,
+    is_undo: false,
     agent: null,
   },
 ]

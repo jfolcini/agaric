@@ -227,6 +227,30 @@ test.describe('HistoryView batch revert @pages', () => {
     expect(await storedText(page, kept)).toBe('the edit to keep')
   })
 
+  test('a revert of several edits is a row of its own, and reverting that brings them back', async ({
+    page,
+  }) => {
+    const target = SEED_IDS.BLOCK_GS_1
+    const before = await storedText(page, target)
+    await ipc(page, 'edit_block', { blockId: target, toText: 'the first edit' })
+    await ipc(page, 'edit_block', { blockId: target, toText: 'the second edit' })
+    await navigateToView(page, 'History')
+    const groups = page.getByRole('button', { name: '2 edits', exact: true })
+    const revertNewest = async () => {
+      await page.locator('[data-history-item]').first().getByRole('checkbox').click()
+      await page.getByRole('button', { name: /Revert selected/i }).click()
+      await page.getByRole('button', { name: 'Revert', exact: true }).click()
+    }
+
+    await expect(groups).toHaveCount(1)
+    await revertNewest()
+    await expect.poll(() => storedText(page, target)).toBe(before)
+
+    await expect(groups).toHaveCount(2)
+    await revertNewest()
+    await expect.poll(() => storedText(page, target)).toBe('the second edit')
+  })
+
   test('a revert far down the list leaves it where it was, and its message takes it back', async ({
     page,
   }) => {

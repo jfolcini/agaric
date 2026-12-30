@@ -537,6 +537,8 @@ pub struct HistoryEntry {
     /// (replicated rows are not locally revertible; see
     /// `reverse::reject_replicated_targets`). Local-authored ops are `false`.
     pub is_replicated: bool,
+    /// `true` for an op that an undo or a revert wrote (`op_log.is_undo`).
+    pub is_undo: bool,
     /// The name of the MCP agent that wrote the op (`op_log.origin =
     /// 'agent:<name>'`), `None` for every other origin.
     pub agent: Option<String>,

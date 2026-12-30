@@ -403,7 +403,7 @@ const TAG_TOKEN = { kind: 'id', idKey: 'tag_id', attrKeys: ['name', 'usage_count
 const HISTORY_TOKEN = {
   kind: 'id',
   idKey: 'op_type',
-  attrKeys: ['is_replicated', 'agent'],
+  attrKeys: ['is_replicated', 'is_undo', 'agent'],
 } as const
 /** A `PropertyDefinition`: the registry `key` plus what the
  *  declaration says. `created_at` is a wall clock and stays off the token.

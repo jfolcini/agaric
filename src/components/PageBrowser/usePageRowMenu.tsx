@@ -20,6 +20,7 @@ import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import type { SpaceRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
@@ -142,7 +143,7 @@ export function usePageRowMenu({
   )
 
   /** Answers why the name was refused. */
-  const renameOpenFolder = async (from: string, to: string): Promise<string | null> => {
+  const renameOpenFolder = async (from: string, to: string): Promise<UiCopy | null> => {
     if (to === from || spaceId === null) return null
     try {
       const { ids, opRefs, taken } = await renameFolder(from, to, spaceId)
@@ -162,7 +163,10 @@ export function usePageRowMenu({
       logger.error('PageBrowser', 'Failed to rename a folder', { from, to }, err)
       const refusal = renameRefusal(err, t)
       if (refusal !== null) return refusal
-      notify.retry(t('nestedRename.pagesFailed'), () => void renameOpenFolder(from, to))
+      // The dialog, which shows why a name is refused, is gone by then.
+      notify.retry(t('nestedRename.pagesFailed'), () => {
+        void renameOpenFolder(from, to).then((refused) => refused && notify.error(refused))
+      })
     }
     return null
   }

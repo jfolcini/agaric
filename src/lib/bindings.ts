@@ -2820,6 +2820,8 @@ export type HistoryEntry = {
 	 *  `reverse::reject_replicated_targets`). Local-authored ops are `false`.
 	 */
 	is_replicated: boolean,
+	/**  `true` for an op that an undo or a revert wrote (`op_log.is_undo`). */
+	is_undo: boolean,
 	/**
 	 *  The name of the MCP agent that wrote the op (`op_log.origin =
 	 *  'agent:<name>'`), `None` for every other origin.

@@ -60,7 +60,10 @@ export function changedBlockId(entry: HistoryEntry): string | null {
 /** Edits of one block no further than this from the newest of them are one row of the History list. */
 const EDIT_GROUP_MS = 5 * 60_000
 
-/** `entries`, newest first, with the edits that one spell of typing saved put together. */
+/**
+ * `entries`, newest first, with the edits that one spell of typing saved put together. Those of a
+ * revert stay apart: a row that held them and what they reverted would revert to no change.
+ */
 export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
   const groups: HistoryEntry[][] = []
   for (const entry of entries) {
@@ -72,6 +75,7 @@ export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       entry.op_type === 'edit_block' &&
       newest.device_id === entry.device_id &&
       newest.agent === entry.agent &&
+      newest.is_undo === entry.is_undo &&
       newest.created_at - entry.created_at <= EDIT_GROUP_MS &&
       blockId !== null &&
       blockId === changedBlockId(newest)

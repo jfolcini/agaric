@@ -26,6 +26,7 @@ function makeEntry(payload: string, opType = 'edit_block'): HistoryEntry {
     payload,
     created_at: 1704067200000,
     is_replicated: false,
+    is_undo: false,
     agent: null,
   }
 }
@@ -68,6 +69,7 @@ describe('groupEdits', () => {
     ['another block', op(1, {}, 'B2')],
     ['another kind of change', op(1, { op_type: 'move_block' })],
     ['an agent', op(1, { agent: 'Helper' })],
+    ['a revert', op(1, { is_undo: true })],
     ['another device', op(1, { device_id: 'OTHER', is_replicated: true })],
   ])('keeps the change of %s apart, and what it stands between', (_, other) => {
     expect(seqs([op(2), other, op(0)])).toEqual([[2], [1], [0]])

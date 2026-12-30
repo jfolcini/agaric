@@ -420,6 +420,21 @@ describe('usePageRowMenu', () => {
       await renameTo('Budget')
       await waitFor(() => expect(messagesOf(toast.error)).toEqual([t('nestedRename.pagesFailed')]))
       expect(toast.success).not.toHaveBeenCalled()
+
+      // Taken since, and the dialog that would say so is closed.
+      stubInvoke(mockedInvoke, {
+        list_all_pages_in_space: () => [...pages, heading('P9', 'Budget/2025')],
+      })
+      const action = vi.mocked(toast.error).mock.lastCall?.[1]?.action as unknown as {
+        onClick: () => void
+      }
+      act(() => action.onClick())
+      await waitFor(() =>
+        expect(messagesOf(toast.error)).toEqual([
+          t('nestedRename.pagesFailed'),
+          t('nestedRename.pagesTaken'),
+        ]),
+      )
     })
   })
 })

@@ -394,6 +394,7 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
     // Foreign audit ops carry is_replicated=1; the mock
     // op log is local-authored unless a row seeds it otherwise.
     is_replicated: (o as { is_replicated?: boolean }).is_replicated ?? false,
+    is_undo: o.is_undo,
     // The backend's `CASE WHEN origin LIKE 'agent:%'`.
     agent: o.origin?.startsWith('agent:') ? o.origin.slice('agent:'.length) : null,
   }))
