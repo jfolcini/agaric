@@ -155,10 +155,20 @@ function escapeListMarker(text: string): string {
   return text.replace(/^(\d+)\. /, '$1\\. ').replace(/^([-*+]) /, '\\$1 ')
 }
 
+/** Code and math, whose backslashes are their own, or a sign or line break Markdown has to escape in other text. */
+const ESCAPED_RE =
+  /(`+)[\s\S]*?\1|\$\$[\s\S]*?\$\$|\$(?![\s\d])(?:\\.|[^$\\\n])+\$|\\([!-/:-@[-`{-~\n])/g
+
+/** `source` as code shows it: Markdown, without the backslashes text needs and code does not. */
+export function sourceAsCode(source: string): string {
+  return source.replace(ESCAPED_RE, (all, _, sign) => sign ?? all)
+}
+
 /**
  * `content` converted to `type` as stored markdown: [`convertBlockText`], with
  * a list marker the text of a heading or quote starts with escaped, as it
- * would otherwise read back as a list item once its marker is gone.
+ * would otherwise read back as a list item once its marker is gone, and text
+ * made code without its escapes.
  */
 export function convertBlockContent(
   content: string,
@@ -166,6 +176,9 @@ export function convertBlockContent(
   calloutType = 'info',
 ): string {
   const converted = convertBlockText(content, type, calloutType)
+  if (type === 'code' && converted !== content) {
+    return `\`\`\`\n${sourceAsCode(converted.slice(4, -4))}\n\`\`\``
+  }
   return type === 'paragraph' || type === 'numbered-list' || type === 'bullet-list'
     ? escapeListMarker(converted)
     : converted

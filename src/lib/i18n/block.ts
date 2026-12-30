@@ -197,6 +197,7 @@ export const block: Record<string, string> = {
   // Translators: Turn into › Page in the block menu makes a page of a block: the toast once done
   // ({{title}} = the new page's title), and the error for a block without text.
   'turnIntoPage.done': '{{title}} is a page now',
+  'turnIntoPage.isThisPage': '{{title}} is the page this block is on',
   'turnIntoPage.noTitle': "This block has no words for a page's title",
 
   // Translators: Paperclip chip on a block that has attached files: screen-reader label and

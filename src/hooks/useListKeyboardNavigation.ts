@@ -406,7 +406,8 @@ export function useRovingRowFocus<T extends HTMLElement>(
   return rowRef
 }
 
-const MENU_ROW = '[data-slot="popover-menu-item"]:not(:disabled)'
+const MENU_ROW =
+  ':is([data-slot="popover-menu-item"], [role^="menuitem"]):not(:disabled, [aria-disabled="true"])'
 const TYPES_TEXT =
   'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]'
 
@@ -414,11 +415,11 @@ const TYPES_TEXT =
  * The next of a menu's rows, after `current` and round again, whose words start with the letter
  * pressed. An accent makes no difference: `a` finds *Ändern*.
  */
-export function rowByLetter<T extends HTMLElement>(
+function rowByLetter(
   e: React.KeyboardEvent,
-  rows: readonly T[],
+  rows: readonly HTMLElement[],
   current: number,
-): T | undefined {
+): HTMLElement | undefined {
   if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) return undefined
   return [...rows.slice(current + 1), ...rows.slice(0, current + 1)].find((row) => {
     const [first = ''] = row.textContent.trim()
@@ -427,9 +428,9 @@ export function rowByLetter<T extends HTMLElement>(
 }
 
 /**
- * The arrow keys, Home, End and the first letters of a menu made of `PopoverMenuItem` rows: the
- * focus moves among the rows that can be pressed, and wraps. For the `onKeyDown` of the box the rows are
- * in. It leaves a text field its keys, and a key the menu has already answered.
+ * The arrow keys, Home, End and the first letters of a menu made of `PopoverMenuItem` or `menuitem`
+ * rows: the focus moves among the rows that can be pressed, and wraps. For the `onKeyDown` of the
+ * box the rows are in. It leaves a text field its keys, and a key the menu has already answered.
  */
 export function moveMenuFocus(e: React.KeyboardEvent<HTMLElement>): void {
   if (e.defaultPrevented || !(e.target instanceof Element)) return

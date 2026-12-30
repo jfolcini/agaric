@@ -2055,6 +2055,8 @@ describe('PageHeader breadcrumb', () => {
       expect(fireEvent.keyDown(title, { key, metaKey: true })).toBe(false)
       expect(fireEvent.keyDown(title, { key })).toBe(true)
     }
+    // The B key of a Russian keyboard.
+    expect(fireEvent.keyDown(title, { key: 'и', code: 'KeyB', ctrlKey: true })).toBe(false)
     expect(fireEvent.keyDown(title, { key: 'z', ctrlKey: true })).toBe(true)
   })
 
@@ -2078,8 +2080,8 @@ describe('PageHeader breadcrumb', () => {
     expect(nav.textContent ?? '').not.toContain('/')
   })
 
-  it('does not show breadcrumb for flat page title', () => {
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="Simple Page" />)
+  it.each(['Simple Page', 'https://example.com'])('does not show one for %s', (title) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
 
     expect(screen.queryByRole('navigation', { name: /page breadcrumb/i })).not.toBeInTheDocument()
   })

@@ -665,7 +665,7 @@ function PageOutlineFooter({
         </>
       )}
 
-      {/* Pages tree — child pages of this page (Bug 2).
+      {/* Pages inside — child pages of this page (Bug 2).
           Sits ABOVE LinkedReferences so the navigation affordance for
           descendant pages lives next to the editor body, not buried under
           the references stack. The section hides itself entirely when

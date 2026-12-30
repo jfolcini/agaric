@@ -50,11 +50,12 @@ import { countBlockWords } from '@/lib/count-words'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldHeadings, OPEN_OUTLINE_EVENT } from '@/lib/overlay-events'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
-import { cleanPath } from '@/lib/page-tree'
+import { cleanPath, pathParts } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
@@ -173,7 +174,7 @@ export function PageHeader({
   const openPage = useOpenPageOnClick()
   const openInTab = useOpenInBackgroundTab()
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
-    const segments = title.split('/')
+    const segments = pathParts(title)
     return segments.slice(0, -1).map((segment, i) => {
       const path = segments.slice(0, i + 1).join('/')
       return {
@@ -659,7 +660,7 @@ export function PageHeader({
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
     // A title is plain text: the webview would show it bold, which no save keeps.
-    if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(e.key.toLowerCase()))
+    if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(chordKey(e).toLowerCase()))
       e.preventDefault()
     const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
     const down = e.key === 'ArrowDown' && plainKey && onWriteInText !== undefined

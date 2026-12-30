@@ -319,7 +319,7 @@ describe('moveToPage', () => {
   })
 
   describe('Turn into › Page', () => {
-    const made = vi.fn(() => Promise.resolve(OTHER))
+    const made = vi.fn((): Promise<string> => Promise.resolve(OTHER))
     const turn = (content: string) => turnIntoPage(source, idOf(content), made)
     const rewrite = async (text: string, toText: string) => {
       dispatch('edit_block', { blockId: idOf(text), toText, baseText: null })
@@ -354,12 +354,39 @@ describe('moveToPage', () => {
       '| a | b |\n| --- | --- |\n| 1 | 2 |',
       '---',
       '{{query tag:x}}',
+      '$$\nE = mc^2\n$$',
+      '> ![pic](https://example.com/p.png)',
+      `- [[${OTHER}]]`,
     ])('makes no page of %j', async (content) => {
       await rewrite('three', content)
       await turn(content)
       expect(made).not.toHaveBeenCalled()
       expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('turnIntoPage.noTitle'))
       expect(shown(source)[3]).toBe(content)
+    })
+
+    it('takes what a folded heading hides beside it', async () => {
+      await turnIntoPage(source, idOf('two'), made, [idOf('three')])
+      expect(shown(source)).toEqual(['one', link, 'four'])
+      await waitFor(() => expect(shown(other)).toEqual(['already there', 'under two', 'three']))
+    })
+
+    it('leaves a line with the name of the page it is on', async () => {
+      made.mockResolvedValueOnce(SOURCE)
+      await turn('two')
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        t('turnIntoPage.isThisPage', { title: 'two' }),
+      )
+      expect(shown(source)).toEqual(BEFORE)
+    })
+
+    it('says why the name is refused, as one that is an alias of a page is', async () => {
+      const refusal = { kind: 'validation', message: 'taken', code: 'DuplicatePageTitle' }
+      made.mockRejectedValueOnce(refusal)
+      await turn('two')
+      expect(toast.error).not.toHaveBeenCalledWith(t('slash.turnIntoFailed'))
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      expect(shown(source)).toEqual(BEFORE)
     })
 
     it('can be undone as far as it came when the link is refused', async () => {

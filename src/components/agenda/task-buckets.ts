@@ -36,9 +36,7 @@ export interface TaskDays {
 }
 
 /** A task with the one day every list has it under; `null` for *No date*. */
-export interface TaskOnDay extends PlacedTask {
-  date: string | null
-}
+export type TaskOnDay = Required<PlacedTask>
 
 /**
  * The one rule for the day a task stands under, in the Agenda, a day's *Tasks*,
@@ -120,14 +118,18 @@ export function bucketTasks(
   }
   const days = { today: dates.today, titles }
   const placed = new Map<string, string>()
-  for (const task of openTasks) {
+  const place = (task: BlockRow): void => {
     const { date } = taskOnDay(task, days)
     const bucket = bucketOf(date, dates)
-    if (bucket === null) continue
+    if (bucket === null) return
     buckets[bucket].push(task)
     placed.set(task.id, date ?? '')
   }
+  openTasks.forEach(place)
   for (const row of dayRows) {
+    if (placed.has(row.id)) continue
+    // The open tasks take longer to read than the day's rows.
+    if (row.todo_state !== null) place(row)
     if (!placed.has(row.id) && listsOn(row, dates.day, days)) buckets.today.push(row)
   }
   const order = byDateThenPriority((row) => placed.get(row.id) ?? dates.day)

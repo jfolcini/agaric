@@ -4,7 +4,8 @@
  * the selection; what a drop of a block's grip does (`page-drag.ts`); and
  * block mode's chords for the Move and Duplicate rows (`PageBlockKeys`). The
  * document owns structure, so these edit it and the save writes the result, as
- * it writes a key's.
+ * it writes a key's. Duplicate alone goes through the backend: the document
+ * lacks a block's task state, dates and properties (`PageModeEditor`).
  */
 
 import { Extension } from '@tiptap/core'
@@ -230,31 +231,6 @@ function subtreeRange(doc: PMNode, id: string): { start: number; end: number } |
   return { start: startOf(doc, index), end: startOf(doc, subtreeEnd(rows, index)) }
 }
 
-/**
- * A copy of each block of `ids` with the blocks under it, in one run right after the last one's,
- * at its depth, each with no id yet.
- */
-export const duplicateBlocks =
-  (ids: readonly string[]): Command =>
-  (state, dispatch) => {
-    const last = subtreeRange(state.doc, ids.at(-1) ?? '')
-    if (last === null) return false
-    const depth = depthOf(state.doc.nodeAt(last.start) as PMNode)
-    const copies: PMNode[] = []
-    for (const id of ids) {
-      const range = subtreeRange(state.doc, id)
-      if (range === null) continue
-      const { content } = state.doc.slice(range.start, range.end)
-      const shift = depth - depthOf(content.child(0))
-      content.forEach((node) => {
-        const attrs = { ...node.attrs, blockId: null, depth: depthOf(node) + shift }
-        copies.push(node.type.create(attrs, node.content))
-      })
-    }
-    dispatch?.(state.tr.insert(last.end, copies).scrollIntoView())
-    return true
-  }
-
 /** Delete each of `ids` with the blocks under it; a block already gone with its parent is skipped. */
 export const deleteBlocks =
   (ids: readonly string[]): Command =>
@@ -322,13 +298,14 @@ export function shownOf(state: EditorState, ids: readonly string[]): string[] {
 
 /**
  * Block mode's move and duplicate chords: the selected blocks a place up or
- * down, and a copy of them after the last, as the block menu's rows do; after
- * Ctrl+A no copy, as no task key acts then. Here, not in `PageKeys`, which
- * these commands build on.
+ * down, and a copy of them after the last (`duplicate`), as the block menu's
+ * rows do; after Ctrl+A no copy, as no task key acts then. Here, not in
+ * `PageKeys`, which these commands build on.
  */
-export const PageBlockKeys = Extension.create({
+export const PageBlockKeys = Extension.create<{ duplicate?: (ids: string[]) => void }>({
   name: 'pageBlockKeys',
   addProseMirrorPlugins() {
+    const { duplicate } = this.options
     return [
       new Plugin({
         props: {
@@ -344,7 +321,8 @@ export const PageBlockKeys = Extension.create({
               matchesShortcutBinding(event, 'duplicateBlock') &&
               state.selection.$head.depth > 0
             ) {
-              command = duplicateBlocks(selectedRoots(state, treeRows(state.doc)))
+              duplicate?.(selectedRoots(state, treeRows(state.doc)))
+              return true
             }
             return command !== null && command(state, view.dispatch, view)
           },

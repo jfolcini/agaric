@@ -79,7 +79,7 @@ async function leaveLinkAt(
 }
 
 /** Undo the move if it is still the page's latest undo entry. */
-async function takeBack(pageId: string, entry: UndoStackEntry): Promise<void> {
+async function undoMove(pageId: string, entry: UndoStackEntry): Promise<void> {
   if (latestUndoEntry(pageId) === entry) await performPageUndo(pageId)
   else notify(t('moveToPage.undoStale'))
 }
@@ -136,7 +136,7 @@ async function showMoved(
     onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
   }
   if (entry === undefined) notify(message, { cancel })
-  else offerUndo(message, refs, () => void takeBack(pageId, entry), { cancel })
+  else offerUndo(message, refs, () => void undoMove(pageId, entry), { cancel })
 }
 
 /**
@@ -148,6 +148,8 @@ export async function turnIntoPage(
   pageStore: StoreApi<PageBlockState>,
   blockId: string,
   onCreatePage: (title: string) => Promise<string>,
+  /** What a folded heading hides beside it goes to the page too. */
+  folded: readonly string[] = [],
 ): Promise<void> {
   const { blocks, blocksById, rootParentId, load } = pageStore.getState()
   const { currentSpaceId } = useSpaceStore.getState()
@@ -156,7 +158,7 @@ export async function turnIntoPage(
   const [line = '', ...rest] = content.split('\n')
   const text = stripBlockMarker(line)
   const title = shownTitle(blockFirstLineOr(text)).trim()
-  if (text.trim() === '' || !canBeTitle(content)) {
+  if (!canBeTitle(content, text)) {
     notify.error(t('turnIntoPage.noTitle'))
     return
   }
@@ -167,6 +169,10 @@ export async function turnIntoPage(
   const recorded = holdUndo(rootParentId)
   try {
     target = { id: await onCreatePage(title), title }
+    if (target.id === rootParentId) {
+      notify.error(t('turnIntoPage.isThisPage', { title: displayPageTitle(title) }))
+      return
+    }
     if (title !== text.trim()) {
       const scope = requireActiveScope(currentSpaceId)
       const kept = await retryOnPoolBusy(() =>
@@ -174,7 +180,8 @@ export async function turnIntoPage(
       )
       refs.push(...kept.op_refs)
     }
-    const under = blocks.filter((b) => b.parent_id === blockId).map((b) => b.id)
+    const inside = blocks.filter((b) => b.parent_id === blockId).map((b) => b.id)
+    const under = computeSelectionRoots(blocks, [...inside, ...folded])
     if (under.length > 0) {
       const moved = await retryOnPoolBusy(() =>
         commands.moveBlocksBatch(under, target.id, Number.MAX_SAFE_INTEGER).then(unwrap),
@@ -189,7 +196,7 @@ export async function turnIntoPage(
     refs.push(...edited.op_refs)
   } catch (err) {
     logger.error('move-to-page', 'Failed to turn a block into a page', { blockId }, err)
-    notify.error(t('slash.turnIntoFailed'))
+    notify.error(validationCode(err) === null ? t('slash.turnIntoFailed') : err)
     await load()
     return
   } finally {
@@ -200,13 +207,20 @@ export async function turnIntoPage(
   await showMoved(message, rootParentId, load, refs, target)
 }
 
-/** Whether `content` opens with words, not a table, a rule, a code block, a query or a picture. */
-function canBeTitle(content: string): boolean {
+/** What stands for another page, block or tag: a line of only these is no title of its own. */
+const REFERENCES = /\[\[[^\]]*\]\]|\(\([^)]*\)\)|#\[[^\]]*\]/g
+
+/**
+ * Whether `content` opens with words, not a table, a rule, a code block, an equation, a query or a
+ * picture. `text` is its first line without the marker.
+ */
+function canBeTitle(content: string, text: string): boolean {
   const [first] = parse(content).content ?? []
   return (
     first !== undefined &&
     !['table', 'horizontalRule', 'codeBlock'].includes(first.type) &&
-    !/^(?:\{\{|!\[)/.test(content)
+    !/^(?:\{\{|!\[|\$\$)/.test(text) &&
+    text.replace(REFERENCES, '').trim() !== ''
   )
 }
 

@@ -239,6 +239,33 @@ test.describe('New page dialog (desktop) @pages @editor @mobile @search @setting
     })
   }
 
+  test('what an on-screen keyboard types straight after Enter is the first line too @mock-only', async ({
+    page,
+  }) => {
+    await setMockLatency(page, 150)
+    await page.keyboard.press('Control+n')
+    await expect(titleInput(page)).toBeFocused()
+    await page.keyboard.type('Weekend trip')
+    await page.keyboard.press('Enter')
+    // It names no key: the letters come as a composition.
+    const keyboard = await page.context().newCDPSession(page)
+    for (const text of ['P', 'Pa', 'Pack']) {
+      await keyboard.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      })
+    }
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
+    const main = page.locator('#main-content')
+    await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+
+    await setMockLatency(page, 0)
+    await navigateToView(page, 'Pages')
+    await openPage(page, 'Weekend trip')
+    await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+  })
+
   test('what is typed in the palette opened over the new page goes there @mock-only', async ({
     page,
   }) => {

@@ -116,6 +116,7 @@ export const block: Record<string, string> = {
   'moveToPage.linkFailed': 'Die Blöcke wurden verschoben, aber der Link wurde nicht hinzugefügt',
   'moveToPage.undoStale': 'Das Verschieben lässt sich hier nicht mehr rückgängig machen',
   'turnIntoPage.done': '{{title}} ist jetzt eine Seite',
+  'turnIntoPage.isThisPage': 'Dieser Block steht schon auf der Seite {{title}}',
   'turnIntoPage.noTitle': 'Dieser Block hat keine Wörter für einen Seitentitel',
   'block.attachments_one': '{{count}} Anhang',
   'block.attachments_other': '{{count}} Anhänge',

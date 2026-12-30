@@ -45,7 +45,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { rowByLetter } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { EditMode } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -130,68 +129,6 @@ export interface PageHeaderMenuProps {
   isSpaceBlock?: boolean | undefined
   moveTargets?: MoveTargetSpace[] | undefined
   onMoveToSpace?: ((targetSpaceId: string) => void) | undefined
-}
-
-interface MenuFlags {
-  hasIcon: boolean
-  offersNewTab: boolean
-  hasFindInPage: boolean
-  hasFoldHeadings: boolean
-  canRedo: boolean
-  hasHistory: boolean
-  hasSaveMarkdownFile: boolean
-  hasPrint: boolean
-  hasCanvasToggle: boolean
-  canvasView: PageHeaderMenuProps['canvasView']
-  hasEditMode: boolean
-  hasEditSource: boolean
-  showMoveEntry: boolean
-  exportOpen: boolean
-  phoneLayout: boolean
-}
-
-function exportMenuIds(f: MenuFlags): string[] {
-  return [
-    'copyAppLink',
-    'export',
-    ...(f.hasSaveMarkdownFile ? ['saveMarkdownFile'] : []),
-    ...(f.hasPrint ? ['print'] : []),
-  ]
-}
-
-/**
- * Ordered menuitem ids — mirrors the conditional render order: the Add, View,
- * Template and Edit sections, Export and its open rows, Delete. On a phone an
- * open Export is all the sheet shows. A disabled Redo cannot take focus, so it
- * leaves the roving set.
- */
-function menuIds(f: MenuFlags): string[] {
-  if (f.exportOpen && f.phoneLayout) return ['exportBack', ...exportMenuIds(f)]
-  return [
-    'addAlias',
-    'addTag',
-    'properties',
-    'setIcon',
-    ...(f.hasIcon ? ['removeIcon'] : []),
-    ...(f.hasFindInPage ? ['findInPage'] : []),
-    'openOutline',
-    ...(f.hasFoldHeadings ? ['foldHeadings', 'unfoldHeadings'] : []),
-    ...(f.hasHistory ? ['pageHistory'] : []),
-    'showInGraph',
-    ...(f.offersNewTab ? ['openInNewTab'] : []),
-    'toggleTemplate',
-    'toggleJournalTemplate',
-    ...(f.hasCanvasToggle ? ['toggleCanvas'] : []),
-    'undo',
-    ...(f.canRedo ? ['redo'] : []),
-    ...(f.hasEditMode && f.canvasView?.shown === false ? ['showCanvas'] : []),
-    ...(f.hasEditMode ? ['editMode'] : []),
-    ...(f.hasEditSource ? ['editSource'] : []),
-    ...(f.showMoveEntry ? ['moveTo'] : []),
-    'exportMenu',
-    ...(f.exportOpen ? exportMenuIds(f) : []),
-    'delete',
-  ]
 }
 
 interface ExportRowsProps extends Pick<
@@ -456,34 +393,9 @@ export function PageHeaderMenu({
   }
   const exportGroupId = useId()
 
-  // CR-A11Y — roving-tabindex over the menuitems. Items render
-  // conditionally (open-in-new-tab, move-to-space, the Export rows) and are
-  // interleaved with separators, so we build the ordered id list
-  // declaratively below in render order (which is DOM order) rather than
-  // measuring the live DOM. Each <button> registers its node via
-  // `registerItem`, keyed by a stable id. The nested "move to space" sub-menu
-  // has its own role="menu"/role="menuitem" and is intentionally NOT part of
-  // this set, so its targets are never counted in the roving set.
+  // The menu's one tab stop is the row that last had the focus.
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const [activeId, setActiveId] = useState<string | null>(null)
-
-  const orderedIds = menuIds({
-    hasIcon,
-    offersNewTab,
-    hasFindInPage: onFindInPage != null,
-    hasFoldHeadings: onFoldHeadings != null,
-    canRedo,
-    hasHistory: onOpenHistory != null,
-    hasSaveMarkdownFile: onSaveMarkdownFile != null,
-    hasPrint: onPrint != null,
-    hasCanvasToggle: onToggleCanvas != null,
-    canvasView,
-    hasEditMode: onEditModeChange != null,
-    hasEditSource: onEditSource != null,
-    showMoveEntry,
-    exportOpen,
-    phoneLayout,
-  })
 
   const registerItem = useCallback((id: string, node: HTMLButtonElement | null) => {
     if (node) itemRefs.current.set(id, node)
@@ -522,45 +434,6 @@ export function PageHeaderMenu({
     setExportOpen((open) => !open)
   }
 
-  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const ids = orderedIds
-    if (ids.length === 0) return
-    // Only the roving set responds to arrow keys. The nested "move to space"
-    // sub-menu uses normal Tab order, so when focus is inside it (target is
-    // not a registered item) we leave the event alone.
-    const target = event.target as HTMLElement
-    const onRovingItem = ids.some((id) => itemRefs.current.get(id) === target)
-    if (!onRovingItem) return
-    const current = activeId ?? ids[0]
-    const idx = current ? ids.indexOf(current) : -1
-    switch (event.key) {
-      case 'ArrowDown': {
-        event.preventDefault()
-        focusItem(ids[(idx + 1 + ids.length) % ids.length] ?? null)
-        break
-      }
-      case 'ArrowUp': {
-        event.preventDefault()
-        focusItem(ids[(idx - 1 + ids.length) % ids.length] ?? null)
-        break
-      }
-      case 'Home': {
-        event.preventDefault()
-        focusItem(ids[0] ?? null)
-        break
-      }
-      case 'End': {
-        event.preventDefault()
-        focusItem(ids.at(-1) ?? null)
-        break
-      }
-      default: {
-        const rows = ids.flatMap((id) => itemRefs.current.get(id) ?? [])
-        rowByLetter(event, rows, rows.indexOf(event.target as HTMLButtonElement))?.focus()
-      }
-    }
-  }
-
   /** Shared props for every roving menuitem button. */
   const menuItemProps = (id: string) => ({
     role: 'menuitem' as const,
@@ -590,7 +463,6 @@ export function PageHeaderMenu({
     role: 'menu',
     tabIndex: -1,
     'aria-label': t('pageHeader.pageActions'),
-    onKeyDown: handleMenuKeyDown,
   } as const
   // Back to the kebab only when closing left focus nowhere: a row that
   // focused something (Edit as Markdown's textarea) keeps it.

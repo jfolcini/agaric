@@ -36,7 +36,7 @@ export const sidebar: Record<string, string> = {
   'bookmarks.removed': 'Quitada de marcadores',
   'bookmarks.writeFailed': 'No se han podido guardar tus marcadores. Se ha restaurado la lista.',
   'bookmarks.reorderInstructions':
-    'Para reordenar un marcador, pulsa la barra espaciadora para levantarlo, usa las flechas arriba y abajo para moverlo y vuelve a pulsar la barra espaciadora para soltarlo. Pulsa Escape para cancelar. Pulsa Enter para abrir la página.',
+    'Para reordenar un marcador, pulsa la barra espaciadora para levantarlo, usa las flechas arriba y abajo para moverlo y vuelve a pulsar la barra espaciadora para soltarlo. Pulsa Esc para cancelar. Pulsa Intro para abrir la página.',
   'sidebar.properties': 'Propiedades',
   'sidebar.label': 'Barra lateral',
   'sidebar.mobileDescription': 'Muestra la barra lateral móvil.',

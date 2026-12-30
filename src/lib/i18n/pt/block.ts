@@ -114,6 +114,7 @@ export const block: Record<string, string> = {
   'moveToPage.linkFailed': 'Os blocos foram movidos, mas o link não foi adicionado',
   'moveToPage.undoStale': 'A movimentação não pode mais ser desfeita aqui',
   'turnIntoPage.done': '{{title}} agora é uma página',
+  'turnIntoPage.isThisPage': 'Este bloco já está na página {{title}}',
   'turnIntoPage.noTitle': 'Este bloco não tem palavras para o título de uma página',
   'block.attachments_one': '{{count}} anexo',
   'block.attachments_other': '{{count}} anexos',

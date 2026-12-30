@@ -102,7 +102,7 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
       <SelectionBar className="batch-toolbar gap-2" data-testid="batch-toolbar">
         <span className="mr-auto text-sm font-medium tabular-nums">
           {count} {t('blockContext.selected')}
-          <span className="font-normal text-muted-foreground">
+          <span className="font-normal text-muted-foreground max-[400px]:hidden">
             {' · '}
             {t('metadata.wordCount', { count: words })}
           </span>
