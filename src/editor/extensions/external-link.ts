@@ -104,12 +104,12 @@ function addressIn(run: Run): Run | null {
   return { from: run.from + start, to: run.from + end, text: run.text.slice(start, end) }
 }
 
-/** `run` without the other links and the code it touches, which are no part of the address in `own`. */
-function clearOfOthers(run: Run, own: { from: number; to: number }, doc: Node): Run {
+/** `run` without the other links and the code it touches, which are no part of the address that ends at `end`. */
+function clearOfOthers(run: Run, end: number, doc: Node): Run {
   let { from, to } = run
   doc.nodesBetween(from, to, (node, pos) => {
     if (!node.marks.some(({ type }) => type.name === 'link' || type.name === 'code')) return
-    if (pos >= own.to) to = Math.min(to, pos)
+    if (pos >= end) to = Math.min(to, pos)
     else from = pos + node.nodeSize
   })
   return { from, to, text: run.text.slice(from - run.from, to - run.from) }
@@ -135,7 +135,7 @@ function linkTyped(
   // What changed was beside the address.
   if (old && state.doc.textBetween(old.from, old.to) === typed.renames) return null
   if (old) tr.removeMark(old.from, old.to, link)
-  const address = addressIn(old ? clearOfOthers(run, old, tr.doc) : run)
+  const address = addressIn(old ? clearOfOthers(run, old.to, tr.doc) : run)
   if (!address) return old ? tr : null
   const { from, to, text } = address
   const marked = [link, code].some((type) => type && tr.doc.rangeHasMark(from, to, type))
@@ -148,10 +148,8 @@ function ownAddress({ doc, schema, selection: { $from } }: EditorState): string 
   const { link } = schema.marks
   const mark = $from.nodeBefore?.marks.find(({ type }) => type === link)
   const range = link && mark && getMarkRange(doc.resolve($from.pos - 1), link, mark.attrs)
-  const href: unknown = mark?.attrs['href']
-  return range && typeof href === 'string' && href === doc.textBetween(range.from, range.to)
-    ? href
-    : null
+  const text = range && doc.textBetween(range.from, range.to)
+  return text !== undefined && text === mark?.attrs['href'] ? text : null
 }
 
 /** Link the address the user just typed, up to `limit`, for an editor about to lose the caret. */
