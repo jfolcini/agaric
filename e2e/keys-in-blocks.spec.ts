@@ -203,6 +203,46 @@ for (const mode of MODES) {
       expect(await rowOf(page, pageId, ids[0] as string)).toMatchObject({ due_date: '2027-01-15' })
     })
 
+    test('Backspace under an empty line takes that line away: the one below keeps its date, its links and its sub-lines', async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, TITLE, [
+        [0, 'above'],
+        [0, ''],
+        [0, 'Pay rent'],
+        [1, 'by card'],
+        [0, ''],
+        [1, 'Call the yard'],
+        [2, 'at noon'],
+        [1, 'and the harbour'],
+      ])
+      const [, , rent = '', , , yard = ''] = ids
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: `see ((${rent}))`,
+        parentId: pageId,
+        index: null,
+        scope: SCOPE,
+      })
+      for (const blockId of [rent, yard]) {
+        await ipc(page, 'set_due_date', { blockId, date: '2027-01-15' })
+      }
+      await show(page, mode)
+      await edit(page, mode, ids, 5, 0)
+      await page.keyboard.press('Backspace')
+      const joined = ['Call the yard', '>at noon', '>and the harbour', `see ((${rent}))`]
+      const before = ['above', '', 'Pay rent', '>by card']
+      await expectStored(page, pageId, [...before, ...joined])
+      await edit(page, mode, ids, 2, 0)
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('Re')
+      await page.keyboard.press('Escape')
+      await expectStored(page, pageId, ['above', 'RePay rent', '>by card', ...joined])
+      for (const id of [rent, yard]) {
+        expect(await rowOf(page, pageId, id)).toMatchObject({ due_date: '2027-01-15' })
+      }
+    })
+
     test('Enter after a list with no result starts the next line and keeps the words', async ({
       page,
     }) => {

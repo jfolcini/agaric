@@ -1182,6 +1182,28 @@ describe('Backspace and Delete joining blocks', () => {
     expect(rowsOf(ed.state.doc)).toEqual(rows)
   })
 
+  it.each([
+    { line: 'a level deeper goes, and the block keeps its place', depth: 1, block: 0 },
+    { line: 'beside it goes, and the block takes its place', depth: 0, block: 0 },
+    { line: 'it is under goes, and the block takes its place', depth: 0, block: 1 },
+  ])('Backspace under an empty line $line and its sub-lines', ({ depth, block }) => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, depth, ''],
+      [C, block, 'c'],
+      [D, block + 1, 'd'],
+    ])
+    caret(ed, 2, 0)
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+      [D, 1, 'd'],
+    ])
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toHaveLength(4)
+  })
+
   it('Backspace at the start of a block that opens with a list joins no text: the list goes to the block before', () => {
     const ed = build([
       [A, 0, 'a'],

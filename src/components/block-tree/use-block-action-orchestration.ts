@@ -24,8 +24,10 @@ import { setTodoState } from '@/lib/repeat-utils'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
+import { carriesNothing } from '@/stores/empty-block-cleanup'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
+import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 import { classifyUnmountFlush, textToSave } from '@/stores/unmount-flush'
@@ -918,35 +920,80 @@ export function useBlockActionOrchestration({
     t,
   ])
 
-  /** Whether the block has no children, date or priority, which deleting it would take away. */
+  /**
+   * Whether the block has no children, date or priority, which deleting it would take away.
+   * One that holds `child` may have others beside it.
+   */
   const isBare = useCallback(
-    (blockId: string) => {
+    (blockId: string, child?: string) => {
       const { blocks: live, blocksById } = pageStore.getState()
       const block = blocksById.get(blockId)
       return (
         block !== undefined &&
         [block.priority, block.due_date, block.scheduled_date].every((value) => value === null) &&
-        !live.some((b) => b.parent_id === blockId)
+        (child === undefined
+          ? !live.some((b) => b.parent_id === blockId)
+          : blocksById.get(child)?.parent_id === blockId)
       )
     },
     [pageStore],
   )
 
-  // Backspace takes back the Enter that put the empty line `aboveId` over the block: a
-  // merge into it would leave the block's dates, properties and links on a deleted one.
-  // The block gets the checkbox or list style the line had.
-  const takeBackLineAbove = useCallback(
+  /** `child` where `parentId` holds it: what `isBare` lets it hold. */
+  const heldBy = useCallback(
+    (parentId: string, child: string) =>
+      pageStore.getState().blocksById.get(child)?.parent_id === parentId ? child : undefined,
+    [pageStore],
+  )
+
+  /**
+   * Whether Backspace at the start of `blockId` takes the line above it away, and joins nothing:
+   * a blank one that is bare but for `blockId` itself. Asked for only where there is such a line,
+   * so any other join shows before an answer.
+   */
+  const goesForBlock = useCallback(
+    (blockId: string, above: FlatBlock): false | Promise<boolean> => {
+      if ((above.content ?? '').trim() !== '') return false
+      if (!isBare(above.id, heldBy(above.id, blockId))) return false
+      if (openedAbove.current.has(above.id)) return Promise.resolve(true)
+      return carriesNothing(above.id, useSpaceStore.getState().currentSpaceId, {
+        listStyle: false,
+      })
+    },
+    [heldBy, isBare],
+  )
+
+  // The blocks an empty line held go under `blockId`, the first of them, which takes the
+  // line's place.
+  const takePlaceOf = useCallback(
     async (blockId: string, aboveId: string): Promise<void> => {
+      const { blocks: live } = pageStore.getState()
+      const childrenOf = (id: string | null) =>
+        live.filter((b) => (b.parent_id ?? null) === id).map((b) => b.id)
+      const parentId = live.find((b) => b.id === aboveId)?.parent_id ?? null
+      const others = childrenOf(aboveId).filter((id) => id !== blockId)
+      await moveBlocks([blockId], parentId, childrenOf(parentId).indexOf(aboveId))
+      if (others.length > 0) await moveBlocks(others, blockId, childrenOf(blockId).length)
+    },
+    [moveBlocks, pageStore],
+  )
+
+  // Backspace takes the empty line `aboveId` over the block away: a merge into it would
+  // leave the block's dates, properties and links on a deleted one. The block gets the
+  // checkbox or list style the line had.
+  const removeLineAbove = useCallback(
+    async (blockId: string, aboveId: string, child: string | undefined): Promise<void> => {
       // That Enter writes the line's task and style once the block exists.
       await enterInFlight.current
       // An arrow into the line meanwhile makes it the user's.
       const line = pageStore.getState().blocksById.get(aboveId)?.content
       const entered = useBlockStore.getState().focusedBlockId === aboveId
-      if (entered || line !== '' || !isBare(aboveId)) return
+      if (entered || (line ?? '').trim() !== '' || !isBare(aboveId, child)) return
       const task = taskOf(aboveId)
       const style = focusedListStyle(aboveId)
       const { rootParentId } = pageStore.getState()
       await holdUndoWhile(rootParentId, async () => {
+        if (child !== undefined) await takePlaceOf(blockId, aboveId)
         await remove(aboveId)
         await continueTask(blockId, task)
         const refs = await continueListStyle(blockId, style, () => undefined)
@@ -957,13 +1004,22 @@ export function useBlockActionOrchestration({
         // As in `handleDeleteBlock`: the store toasts, and BlockTree's wrapper throws.
         logger.warn(
           'useBlockActionOrchestration',
-          'Failed to take the new line back',
+          'Failed to take the empty line away',
           { blockId: aboveId },
           err,
         )
       })
     },
-    [continueListStyle, continueTask, focusedListStyle, isBare, pageStore, remove, taskOf],
+    [
+      continueListStyle,
+      continueTask,
+      focusedListStyle,
+      isBare,
+      pageStore,
+      remove,
+      takePlaceOf,
+      taskOf,
+    ],
   )
 
   const handleMergeWithPrev = useCallback(async () => {
@@ -1000,9 +1056,15 @@ export function useBlockActionOrchestration({
 
     mergeInProgress.current = true
     try {
-      if (openedAbove.current.has(prevBlock.id) && prevContent === '' && isBare(prevBlock.id)) {
-        await takeBackLineAbove(focusedBlockId, prevBlock.id)
-        return
+      const child = heldBy(prevBlock.id, focusedBlockId)
+      const goes = goesForBlock(focusedBlockId, prevBlock)
+      if (goes !== false) {
+        if (await goes) {
+          await removeLineAbove(focusedBlockId, prevBlock.id, child)
+          return
+        }
+        // The user moved on while that was asked.
+        if (useBlockStore.getState().focusedBlockId !== focusedBlockId) return
       }
       const baseText = rovingEditorRef.current.storedMarkdown
       const typed = textToSave(
@@ -1067,8 +1129,9 @@ export function useBlockActionOrchestration({
     focusedListStyle,
     leaveList,
     taskOf,
-    isBare,
-    takeBackLineAbove,
+    goesForBlock,
+    heldBy,
+    removeLineAbove,
     remountUnsaved,
     saveUnmounted,
     pageStore,
@@ -1177,6 +1240,13 @@ export function useBlockActionOrchestration({
 
       mergeInProgress.current = true
       try {
+        const child = heldBy(prevBlock.id, blockId)
+        const goes = goesForBlock(blockId, prevBlock)
+        // Not a line being edited: the caret is in it.
+        if (focusedBlockIdRef.current !== prevBlock.id && goes !== false && (await goes)) {
+          await removeLineAbove(blockId, prevBlock.id, child)
+          return
+        }
         const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
           focusedBlockIdRef.current === blockId
@@ -1207,7 +1277,17 @@ export function useBlockActionOrchestration({
         mergeInProgress.current = false
       }
     },
-    [collapsedVisible, mergeInto, setFocused, remountUnsaved, saveUnmounted, pageStore],
+    [
+      collapsedVisible,
+      goesForBlock,
+      heldBy,
+      mergeInto,
+      removeLineAbove,
+      setFocused,
+      remountUnsaved,
+      saveUnmounted,
+      pageStore,
+    ],
   )
 
   /** Whether Enter on the empty block `id` takes it out of a list or a sub-list, and makes no other. */
