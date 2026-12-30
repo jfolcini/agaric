@@ -22,6 +22,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import { MenuRowNote } from '@/components/ui/menu-row'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useIsTouch } from '@/hooks/useIsTouch'
@@ -32,6 +33,8 @@ import { setPageDragData } from '@/lib/page-drag'
 
 export interface TargetMenuItem {
   label: string
+  /** What the choice comes to, muted at the row's end. */
+  note?: string
   /** Runs once the menu has closed and given the focus back, so it can open something that takes it. */
   onSelect: () => void
 }
@@ -49,6 +52,8 @@ export interface NewTabTargetProps {
   newTabFirst?: boolean
   /** The heading of the menu's bottom sheet on a phone. */
   menuTitle?: string
+  /** Shows that heading over the rows, where it says what was held. */
+  showsMenuTitle?: boolean
   /** One element that takes a ref and event props. */
   children: React.ReactElement
 }
@@ -121,6 +126,7 @@ export function NewTabTarget({
   items: own,
   newTabFirst = false,
   menuTitle,
+  showsMenuTitle = false,
   children,
 }: NewTabTargetProps): React.ReactElement {
   const { t } = useTranslation()
@@ -136,7 +142,12 @@ export function NewTabTarget({
   const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
-      <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
+      <SheetTarget
+        rows={rows}
+        openPage={openPage}
+        heading={menuTitle}
+        showsHeading={showsMenuTitle}
+      >
         {target}
       </SheetTarget>
     )
@@ -164,6 +175,7 @@ export function NewTabTarget({
         {rows.map((row) => (
           <ContextMenuItem key={row.label} onSelect={() => pick(row)}>
             {row.label}
+            {row.note && <MenuRowNote>{row.note}</MenuRowNote>}
           </ContextMenuItem>
         ))}
       </ContextMenuContent>
@@ -176,11 +188,13 @@ function SheetTarget({
   rows,
   openPage,
   heading,
+  showsHeading,
   children,
 }: {
   rows: readonly TargetMenuItem[]
   openPage: (() => void) | undefined
   heading: string | undefined
+  showsHeading: boolean
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -211,6 +225,12 @@ function SheetTarget({
           runPicked()
         }}
       >
+        {showsHeading && (
+          // The sheet's own title says it to a screen reader.
+          <p aria-hidden="true" className="truncate px-2 pt-1 pb-2 text-sm text-muted-foreground">
+            {heading}
+          </p>
+        )}
         {rows.map((row) => (
           <PopoverMenuItem
             key={row.label}
@@ -220,6 +240,7 @@ function SheetTarget({
             }}
           >
             {row.label}
+            {row.note && <MenuRowNote>{row.note}</MenuRowNote>}
           </PopoverMenuItem>
         ))}
       </MenuSheet>

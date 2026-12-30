@@ -48,4 +48,14 @@ function MenuRowChevron({ expanded }: { expanded: boolean }): React.ReactElement
   return <Chevron aria-hidden="true" className="ml-auto text-muted-foreground" />
 }
 
-export { MenuRowChevron, menuRowVariants }
+/** What a row's choice comes to, muted at its end: the day *Next week* is. */
+function MenuRowNote({ children }: { children: React.ReactNode }): React.ReactElement {
+  return (
+    <>
+      {/* Between the two in the row's accessible name. */}{' '}
+      <span className="ms-auto ps-4 text-xs text-muted-foreground">{children}</span>
+    </>
+  )
+}
+
+export { MenuRowChevron, MenuRowNote, menuRowVariants }

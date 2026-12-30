@@ -76,8 +76,13 @@ describe('parseDate', () => {
     expect(parseDate('next monday')).toBe('2026-04-13')
   })
 
-  it('parses "next week"', () => {
-    expect(parseDate('next week')).toBe('2026-04-17')
+  it('parses "next week" as the first day of the next week, by the week-start setting', () => {
+    expect(parseDate('next week')).toBe('2026-04-13')
+    vi.setSystemTime(new Date(2026, 3, 13))
+    expect(parseDate('next week')).toBe('2026-04-20')
+    localStorage.setItem('week-start-preference', '0')
+    expect(parseDate('next week')).toBe('2026-04-19')
+    localStorage.removeItem('week-start-preference')
   })
 
   it('parses "in 3 days"', () => {
@@ -328,12 +333,15 @@ describe('edge cases', () => {
       expect(parseDate('this week')).toBe('2026-04-10')
     })
 
-    it('end of week is the coming Sunday, or today when today is Sunday', () => {
+    it('end of week is the last day of this week, by the week-start setting', () => {
       expect(parseDate('end of week')).toBe('2026-04-12')
       vi.setSystemTime(new Date(2026, 3, 12))
       expect(parseDate('end of week')).toBe('2026-04-12')
       vi.setSystemTime(new Date(2026, 3, 13))
       expect(parseDate('end of week')).toBe('2026-04-19')
+      localStorage.setItem('week-start-preference', '0')
+      expect(parseDate('end of week')).toBe('2026-04-18')
+      localStorage.removeItem('week-start-preference')
     })
 
     it('next month keeps the day', () => {

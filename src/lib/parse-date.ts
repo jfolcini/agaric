@@ -1,6 +1,6 @@
-import { addMonths, addYears } from 'date-fns'
+import { addMonths, addYears, endOfWeek } from 'date-fns'
 
-import { formatDate } from '@/lib/date-utils'
+import { formatDate, getWeekOptions, nextWeekDay } from '@/lib/date-utils'
 
 // A Date whose time value is non-finite (NaN) renders as "Invalid time value"
 // and makes date-fns `format` (via `formatDate`) throw a RangeError. The
@@ -137,26 +137,16 @@ function tryNatural(input: string, today: Date): string | null {
     return formatDate(d)
   }
 
-  if (lower === 'next week') {
-    const d = new Date(today)
-    d.setDate(d.getDate() + 7)
-    return formatDate(d)
-  }
+  if (lower === 'next week') return nextWeekDay()
 
   if (lower === 'end of month') {
     const d = new Date(today.getFullYear(), today.getMonth() + 1, 0)
     return formatDate(d)
   }
 
-  // Weeks are Monday to Sunday here: parseDate is a pure parser with no access
-  // to the week-start setting, so "this week" / "end of week" do not follow it.
   if (lower === 'this week') return formatDate(today)
 
-  if (lower === 'end of week') {
-    const d = new Date(today)
-    d.setDate(d.getDate() + ((7 - today.getDay()) % 7))
-    return formatDate(d)
-  }
+  if (lower === 'end of week') return formatDate(endOfWeek(today, getWeekOptions()))
 
   if (lower === 'next month') return safeFormatDate(addMonths(today, 1))
 

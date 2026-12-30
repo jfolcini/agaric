@@ -251,9 +251,9 @@ test.describe('Query results @search @pages', () => {
     await expect(row).toHaveCount(1)
     await row.click({ button: 'right' })
     await expect(page.getByRole('menuitem')).toHaveText([
-      'Due today',
-      'Tomorrow',
-      'Next week',
+      /^Due today/,
+      /^Tomorrow/,
+      /^Next week/,
       'Pick a date…',
       'Set priority 1',
       'Cancel task',

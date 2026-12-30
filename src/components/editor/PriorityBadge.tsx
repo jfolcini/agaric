@@ -51,7 +51,7 @@ export function PriorityBadge({
           type="button"
           tabIndex={tabIndex}
           className={cn(
-            'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center',
+            'priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center hover:[&>span]:ring-2 hover:[&>span]:ring-ring/40',
             className,
           )}
           data-testid="priority-badge"

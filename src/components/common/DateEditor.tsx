@@ -17,15 +17,15 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import { dayFromToday, formatDate, formatDateDisplay } from '@/lib/date-utils'
+import { dayFromToday, formatDate, formatDateDisplay, nextWeekDay } from '@/lib/date-utils'
 import { readDateField } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { parseISODate } from '@/stores/journal'
 
 const QUICK_PICKS = [
-  { labelKey: 'dateChip.today', days: 0 },
-  { labelKey: 'dateChip.tomorrow', days: 1 },
-  { labelKey: 'dateChip.nextWeek', days: 7 },
+  { labelKey: 'dateChip.today', day: () => dayFromToday(0) },
+  { labelKey: 'dateChip.tomorrow', day: () => dayFromToday(1) },
+  { labelKey: 'dateChip.nextWeek', day: nextWeekDay },
 ]
 
 /** How long after it opened a press may still be the second of the double click that opened it. */
@@ -115,13 +115,8 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
         )}
       </div>
       <div className="flex flex-wrap gap-1">
-        {QUICK_PICKS.map(({ labelKey, days }) => (
-          <Button
-            key={labelKey}
-            variant="ghost"
-            size="sm"
-            onClick={() => onPick(dayFromToday(days))}
-          >
+        {QUICK_PICKS.map(({ labelKey, day }) => (
+          <Button key={labelKey} variant="ghost" size="sm" onClick={() => onPick(day())}>
             {t(labelKey)}
           </Button>
         ))}

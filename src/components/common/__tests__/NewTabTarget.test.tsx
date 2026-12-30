@@ -351,6 +351,28 @@ describe('NewTabTarget', () => {
       expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Tomorrow'])
     })
 
+    it('says over them what was held, with `showsMenuTitle`, and what a choice comes to', async () => {
+      window.innerWidth = 500
+      touch = false
+      render(
+        <NewTabTarget
+          pageId="TARGET"
+          title="Target page"
+          items={[{ label: 'Next week', note: 'Mon, Jan 4', onSelect: onItem }]}
+          menuTitle="Ship it"
+          showsMenuTitle
+        >
+          <button type="button">Target page</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Target page' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Ship it' })
+      expect(within(sheet).getByText('Ship it', { selector: 'p' })).toBeInTheDocument()
+      expect(
+        within(sheet).getByRole('button', { name: 'Next week Mon, Jan 4' }),
+      ).toBeInTheDocument()
+    })
+
     describe('held by a finger', () => {
       const at = { touches: [{ clientX: 10, clientY: 20 }] }
       const pass = () => act(() => void vi.advanceTimersByTime(LONG_PRESS_DELAY))

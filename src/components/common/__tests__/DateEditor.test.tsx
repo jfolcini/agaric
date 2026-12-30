@@ -28,14 +28,15 @@ afterEach(() => {
 
 describe('DateEditor', () => {
   it.each([
-    ['dateChip.today', 0],
-    ['dateChip.tomorrow', 1],
-    ['dateChip.nextWeek', 7],
-  ])('%s picks the day %i days from today', async (label, days) => {
+    ['dateChip.today', '2099-03-11'],
+    ['dateChip.tomorrow', '2099-03-12'],
+    ['dateChip.nextWeek', '2099-03-16'],
+  ])('%s, seen from a Wednesday, picks %s', async (label, day) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
     const user = userEvent.setup()
     render(<DateEditor value={null} onPick={onPick} />)
     await user.click(screen.getByRole('button', { name: t(label) }))
-    expect(onPick.mock.calls).toEqual([[dayFromToday(days)]])
+    expect(onPick.mock.calls).toEqual([[day]])
   })
 
   it('shows its date in the calendar, and a day picked there is handed over', async () => {

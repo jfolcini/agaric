@@ -40,10 +40,12 @@ import {
 } from '@/hooks/block-value-write'
 import { usePressedRow } from '@/hooks/pressed-rows'
 import {
+  clearsDates,
   movedFields,
   type PlacedTask,
   RESCHEDULE_FIELDS,
   type RescheduleField,
+  type TaskDates,
 } from '@/hooks/task-dates'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import {
@@ -56,8 +58,9 @@ import {
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
+import { dayFromToday, displayPageTitle, formatShortDay, nextWeekDay } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
@@ -268,6 +271,7 @@ export function RowMenu({
   priority,
   movesDue,
   moveTo,
+  clearDates,
   onPickDate,
   children,
 }: {
@@ -280,19 +284,24 @@ export function RowMenu({
   /** The days below move the due date, not the scheduled one alone. */
   movesDue: boolean
   moveTo: (date: string) => Promise<void>
+  /** Takes every date away; none on a task without one. */
+  clearDates: (() => Promise<void>) | undefined
   onPickDate: () => void
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
+  const dayItem = (label: string, day: string): TargetMenuItem => ({
+    label,
+    note: formatShortDay(day),
+    onSelect: () => void moveTo(day),
+  })
   const items: TargetMenuItem[] = task
     ? [
-        {
-          label: movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'),
-          onSelect: () => void moveTo(dayFromToday(0)),
-        },
-        { label: t('dateChip.tomorrow'), onSelect: () => void moveTo(dayFromToday(1)) },
-        { label: t('dateChip.nextWeek'), onSelect: () => void moveTo(dayFromToday(7)) },
+        dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), dayFromToday(0)),
+        dayItem(t('dateChip.tomorrow'), dayFromToday(1)),
+        dayItem(t('dateChip.nextWeek'), nextWeekDay()),
         { label: t('taskRow.menuPickDate'), onSelect: onPickDate },
+        ...(clearDates ? [{ label: t('agenda.noDate'), onSelect: () => void clearDates() }] : []),
         {
           label: getPriorityLabel(priority, t),
           onSelect: () => void setRowTaskPriority(task, nextPriority(priority ?? null)),
@@ -314,7 +323,16 @@ export function RowMenu({
     })
   }
   return (
-    <NewTabTarget pageId={pageId} title={pageTitle} blockId={blockId} items={items}>
+    <NewTabTarget
+      pageId={pageId}
+      title={pageTitle}
+      blockId={blockId}
+      items={items}
+      {...(task && {
+        menuTitle: shownText(task.content ?? '') || t('common.empty'),
+        showsMenuTitle: true,
+      })}
+    >
       {children}
     </NewTabTarget>
   )
@@ -427,10 +445,11 @@ function BlockListItemInner({
   const dates = { due_date: dueDate, scheduled_date: scheduledDate }
   const { calendarDate, fields, calendarOnly } = calendarOf(taskState, dates, headingDate, placed)
 
-  const moveTo = async (date: string | null): Promise<void> => {
-    const moved = Object.fromEntries(movedFields(dates, fields).map((field) => [field, date]))
-    if (task && (await setRowTaskDates(task, moved))) onDateChanged?.()
+  const writeDates = async (written: TaskDates): Promise<void> => {
+    if (task && (await setRowTaskDates(task, written))) onDateChanged?.()
   }
+  const moveTo = (date: string | null): Promise<void> =>
+    writeDates(Object.fromEntries(movedFields(dates, fields).map((field) => [field, date])))
 
   const reschedule = (date: string | null): void => {
     focusRowOnClose.current = true
@@ -611,6 +630,7 @@ function BlockListItemInner({
       blockId={rowBlockId}
       task={task}
       priority={priority}
+      clearDates={clearsDates(dates, writeDates)}
       movesDue={movedFields(dates, fields).includes('due_date')}
       moveTo={moveTo}
       onPickDate={() => {

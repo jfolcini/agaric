@@ -19,7 +19,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -141,7 +141,7 @@ import { BlockListItem, type BlockListItemProps } from '@/components/editor/Bloc
 import type { PageLinkProps } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
-import { dayFromToday, formatFullDate } from '@/lib/date-utils'
+import { dayFromToday, formatFullDate, nextWeekDay } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { useTabsStore } from '@/stores/tabs'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
@@ -1215,12 +1215,15 @@ describe('BlockListItem — one task row (#7040)', () => {
     const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
 
     it('offers its days, its priority, its end and its page', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 12) })
       await openMenu()
+      vi.useRealTimers()
       expect(labels()).toEqual([
-        'Due today',
-        'Tomorrow',
-        'Next week',
+        'Due today Wed, Mar 11',
+        'Tomorrow Thu, Mar 12',
+        'Next week Mon, Mar 16',
         'Pick a date…',
+        'No date',
         'Priority 1 → 2',
         'No priority',
         'Cancel task',
@@ -1242,7 +1245,7 @@ describe('BlockListItem — one task row (#7040)', () => {
 
     it('says no due date where it moves the scheduled one, and cancels no closed task', async () => {
       await openMenu({ dueDate: null, taskState: 'DONE' })
-      expect(labels()[0]).toBe('Today')
+      expect(labels()[0]).toMatch(/^Today /)
       expect(labels()).not.toContain('Cancel task')
     })
 
@@ -1270,22 +1273,40 @@ describe('BlockListItem — one task row (#7040)', () => {
     })
 
     it.each([
-      ['Due today', 0],
-      ['Tomorrow', 1],
-      ['Next week', 7],
-    ])('%s moves the date the row stands under', async (name, days) => {
+      [/^Due today/, () => dayFromToday(0)],
+      [/^Tomorrow/, () => dayFromToday(1)],
+      [/^Next week/, nextWeekDay],
+    ])('%s moves the date the row stands under', async (name, day) => {
       const onDateChanged = vi.fn()
       const user = await openMenu({ onDateChanged })
       await user.click(screen.getByRole('menuitem', { name }))
       await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
-      expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'due_date', dayFromToday(days)]])
+      expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'due_date', day()]])
+    })
+
+    it('No date takes away every date it has, and is not there without one', async () => {
+      const onDateChanged = vi.fn()
+      const user = await openMenu({
+        onDateChanged,
+        dueDate: '2099-01-02',
+        scheduledDate: '2099-01-05',
+      })
+      await user.click(screen.getByRole('menuitem', { name: 'No date' }))
+      await waitFor(() => expect(onDateChanged).toHaveBeenCalledTimes(1))
+      expect(mockSet.mock.calls).toEqual([
+        [['BLOCK1'], 'due_date', null],
+        [['BLOCK1'], 'scheduled_date', null],
+      ])
+      cleanup()
+      await openMenu({ dueDate: null, scheduledDate: null })
+      expect(labels()).not.toContain('No date')
     })
 
     it('Tomorrow moves the scheduled date of a row its list placed by it', async () => {
       const user = await openMenu({
         placed: { task: makeBlock({ id: 'BLOCK1' }), fields: ['scheduled_date'] },
       })
-      await user.click(screen.getByRole('menuitem', { name: 'Tomorrow' }))
+      await user.click(screen.getByRole('menuitem', { name: /^Tomorrow/ }))
       await waitFor(() => expect(mockSet).toHaveBeenCalled())
       expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'scheduled_date', dayFromToday(1)]])
     })
