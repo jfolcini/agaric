@@ -1167,7 +1167,8 @@ export function BlockTree({
     },
     [onCreatePage, pageStore, foldedSiblings],
   )
-  // Selected blocks go with those of the journal's other days, all to the one page made.
+  // Selected blocks go with those of the journal's other days, all to the one page made. Those on
+  // the page picked stay where they are, and those that could not be moved stay selected.
   const moveBlocksToPage = useCallback(
     async (ids: string[], pick: PagePick, leaveLink: boolean) => {
       const edited = useBlockStore.getState().focusedBlockId
@@ -1179,9 +1180,14 @@ export function BlockTree({
         target = { id, title }
         return id
       }
-      if (!(await moveOwnBlocks(ids, pick, leaveLink, createPage))) return
-      for (const share of others) await share.onMoveTo(target, leaveLink)
-      clearSelected()
+      const isThere = (pageId: string | null) => 'id' in target && target.id === pageId
+      if (!isThere(rootParentId) && !(await moveOwnBlocks(ids, pick, leaveLink, createPage))) return
+      const failed: string[] = []
+      for (const share of others) {
+        if (isThere(share.pageId) || (await share.onMoveTo(target, leaveLink))) continue
+        failed.push(...share.selectedBlockIds)
+      }
+      setSelected(failed)
       // Once its block has gone, the caret goes on in the block after it, or else before it.
       const { blocksById: left } = pageStore.getState()
       const now = useBlockStore.getState().focusedBlockId
@@ -1196,15 +1202,7 @@ export function BlockTree({
         cursorPlacement: after === undefined ? 'end' : 'start',
       })
     },
-    [
-      onCreatePage,
-      rootParentId,
-      moveOwnBlocks,
-      clearSelected,
-      pageStore,
-      zoomedVisible,
-      setFocused,
-    ],
+    [onCreatePage, rootParentId, moveOwnBlocks, setSelected, pageStore, zoomedVisible, setFocused],
   )
   const cycleSelectionPriority = useCallback(
     (ids: string[]) =>
@@ -1989,7 +1987,11 @@ export function BlockTree({
               onMeetingCreated={() => void load()}
               moveToPage={
                 movingIds && {
-                  excludedIds: rootParentId === null ? movingIds : [rootParentId, ...movingIds],
+                  // With blocks of other days it can be the page those go to.
+                  excludedIds:
+                    rootParentId === null || sharesBeside(rootParentId, movingIds).length > 0
+                      ? movingIds
+                      : [rootParentId, ...movingIds],
                   searchPages: resolve.searchPages,
                   onPick: (pick, leaveLink) => {
                     setMovingIds(null)

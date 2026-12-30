@@ -12,6 +12,31 @@ import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
 
+let stopWaiting = () => {}
+
+/**
+ * Give the views back the room of a bar that went. A view scrolled into it would jump, and the next
+ * press land on another row, so it keeps the room until it is scrolled out of it.
+ */
+function giveBackRoom(room: number): void {
+  const waiting = new AbortController()
+  stopWaiting = () => waiting.abort()
+  const tryNow = () => {
+    if (waiting.signal.aborted) return
+    const scrollers = document.querySelectorAll(
+      '[data-slot="sidebar-inset"] [data-slot="scroll-area-viewport"]',
+    )
+    for (const { scrollTop, scrollHeight, clientHeight } of scrollers)
+      if (scrollTop > 0 && scrollHeight - clientHeight - scrollTop < room) return
+    waiting.abort()
+    document.documentElement.style.removeProperty('--phone-nav-h')
+  }
+  // Scrolls do not bubble.
+  document.addEventListener('scroll', tryNow, { capture: true, signal: waiting.signal })
+  // The view that the bar went with is off the page by then.
+  queueMicrotask(tryNow)
+}
+
 export function SelectionBar({
   ref,
   className,
@@ -28,29 +53,32 @@ export function SelectionBar({
   useLayoutEffect(() => {
     const bar = barRef.current
     if (bar === null) return
+    stopWaiting()
     const root = document.documentElement.style
-    const fit = () =>
+    let height = 0
+    const fit = () => {
+      height = bar.offsetHeight
       root.setProperty(
         '--phone-nav-h',
-        phoneLayout
-          ? `calc(${bar.offsetHeight}px - var(--safe-area-bottom))`
-          : `calc(${bar.offsetHeight}px + 1rem)`,
+        phoneLayout ? `calc(${height}px - var(--safe-area-bottom))` : `calc(${height}px + 1rem)`,
       )
+    }
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(bar)
     return () => {
       observer.disconnect()
-      root.removeProperty('--phone-nav-h')
+      giveBackRoom(height + 16)
     }
   }, [barRef, phoneLayout])
 
   const bar = (
     <div
       ref={barRef}
-      // The second press of a double click on a row that the bar came up over is not for the bar.
+      // The second press of a double click on a row that the bar came up over is not for the bar. A
+      // press in a menu it opened comes through here too, from elsewhere on the page.
       onClickCapture={(e) => {
-        if (e.detail > 1) e.stopPropagation()
+        if (e.detail > 1 && e.currentTarget.contains(e.target as Node)) e.stopPropagation()
       }}
       // Wraps: a phone cannot fit the actions on one line.
       className={cn(

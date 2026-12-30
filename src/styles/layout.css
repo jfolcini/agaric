@@ -321,17 +321,18 @@
     --touch-target: 2.75rem;
     /* The phone header's height (`App.tsx`), where a bottom sheet stops. */
     --phone-header-h: 3.5rem;
-    /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
-     * their foot for it; 0 where there is none. The media queries are
-     * `usePhoneLayout`'s. The bar for picked rows (`SelectionBar`) sets the room
-     * it takes here, on a wide screen too. */
-    --phone-nav-h: 0px;
+    /* The height of the phone's bottom bar (`PhoneNavBar`); 0 where there is
+     * none. The media queries are `usePhoneLayout`'s. */
+    --nav-bar-h: 0px;
+    /* The room the views keep at their foot for it. The bar for picked rows
+     * (`SelectionBar`) sets what it takes here, on a wide screen too. */
+    --phone-nav-h: var(--nav-bar-h);
     @variant coarse {
       @media (max-width: 767px) {
-        --phone-nav-h: 4rem;
+        --nav-bar-h: 4rem;
       }
       @media (max-device-height: 499px) {
-        --phone-nav-h: 3rem;
+        --nav-bar-h: 3rem;
       }
     }
   }

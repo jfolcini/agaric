@@ -126,7 +126,7 @@ describe('PageBrowser multi-select', () => {
   })
 
   it.each([
-    ['above the list', false],
+    ['over the foot of the list', false],
     ['at the foot of a phone’s screen', true],
   ])('the toolbar stands %s, once', async (_where, onPhone) => {
     phone = onPhone

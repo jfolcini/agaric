@@ -22,7 +22,16 @@ The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link
 
 ## Red first
 
-`e2e/nothing-moves.spec.ts` ran on a build of `main` with #8085 first, and each of its sixteen tests failed on what it is about: a row 74 px lower, the last block at 647 of 72 px, two bars for two days, an alert dialog nobody asked for, a link opened by a drag, a dialog gone, the toaster focused by Alt+T.
+`e2e/nothing-moves.spec.ts` ran on a build of `main` with #8085 first, and its first sixteen tests failed: a row 74 px lower, the last block at 647 of 72 px, two bars for two days, an alert dialog nobody asked for, a link opened by a drag, a dialog gone, the toaster focused by Alt+T. The one about a message over the bar stopped at the message's words there, since the bar stood at the top; it fails on the overlap when `AppToaster` leaves the bar's room out.
+
+## What the review found
+
+- **The bar moved the rows as it went.** Without its room the view was too short for where it was scrolled to, and jumped 74 px. The view keeps the room now until it is scrolled out of it. `--nav-bar-h` is split from `--phone-nav-h` for that: the phone's bottom bar is not as tall as the room.
+- **A double click in a menu of the bar lost its second press**: React sends a press in a portal through the bar.
+- **Blocks of several days** went to the end of their own day when that day was the page picked, and lost the selection when they could not be moved.
+- **A block taken with `Shift+↓`** at the foot came to lie under the bar.
+
+Each has a test, seen red with its line taken out.
 
 ## Old behaviour that tests pinned
 

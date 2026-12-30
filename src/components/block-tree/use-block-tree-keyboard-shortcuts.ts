@@ -17,6 +17,7 @@ import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { copyBlocks, reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
+import { scrollBlockIntoView } from '@/components/block-tree/use-block-action-orchestration'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -282,6 +283,9 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       if (direction === null) return
       e.preventDefault()
       extendSelection(direction, visibleIds)
+      // The bar comes up with the second block, over the foot of the view.
+      const cursorId = selectCursorBlockId(useBlockStore.getState())
+      if (cursorId !== null) scrollBlockIntoView(cursorId)
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)

@@ -10,7 +10,7 @@
  *  - a11y compliance
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -204,7 +204,7 @@ describe('BatchActionToolbar', () => {
       expect(room()).toBe('calc(112px - var(--safe-area-bottom))')
       expect(await axe(container)).toHaveNoViolations()
       unmount()
-      expect(room()).toBe('')
+      await waitFor(() => expect(room()).toBe(''))
     })
 
     it('keeps up with its height as its buttons wrap, until it goes', () => {
@@ -232,12 +232,12 @@ describe('BatchActionToolbar', () => {
       vi.unstubAllGlobals()
     })
 
-    it('elsewhere floats over the pane, and the views keep its height and margin free', () => {
+    it('elsewhere floats over the pane, and the views keep its height and margin free', async () => {
       const { unmount } = renderToolbar(56)
       expect(screen.getByRole('toolbar')).toHaveClass('absolute', 'bottom-4')
       expect(room()).toBe('calc(56px + 1rem)')
       unmount()
-      expect(room()).toBe('')
+      await waitFor(() => expect(room()).toBe(''))
     })
   })
 })

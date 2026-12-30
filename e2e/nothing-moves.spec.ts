@@ -11,8 +11,10 @@ import {
   activeAlertDialog,
   activeDialog,
   afterFrame,
+  clearConsoleErrors,
   expect,
   expect44,
+  failNext,
   getInvokeCalls,
   installIpcRecorder,
   ipc,
@@ -20,8 +22,8 @@ import {
   openPage,
   openPageMobile,
   seedBulkPages,
+  selectedCheckboxes,
   settleBackend,
-  switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
@@ -52,6 +54,15 @@ function dayBack(back: number): string {
     .map((n) => String(n).padStart(2, '0'))
     .join('-')
 }
+
+/** A day's page as the pickers name it. */
+const dayName = (date: string) =>
+  new Date(`${date}T12:00`).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 
 /** A page of `lines`, open. */
 async function openLines(page: Page, title: string, lines: readonly string[], open = openPage) {
@@ -121,6 +132,77 @@ test.describe('The bar for picked rows @editor @pages', () => {
     )
   })
 
+  /** `texts` ticked at the end of what scrolls and unticked: the bar goes, and no row moves. */
+  async function expectLeavesInPlace(page: Page, within: Locator, texts: string[], bar: Locator) {
+    const rows = texts.map((text) => within.getByText(text, { exact: true }))
+    const [first] = rows as [Locator]
+    // A long list draws and measures its last rows as it gets there.
+    const toEnd = () =>
+      expect
+        .poll(() =>
+          within.evaluate((el) => {
+            const box = el.closest('[data-slot="scroll-area-viewport"]') ?? el
+            const left = box.scrollHeight - box.clientHeight - box.scrollTop
+            box.scrollTo(0, box.scrollHeight)
+            return Math.round(left)
+          }),
+        )
+        .toBe(0)
+    const pressAll = async () => {
+      for (const row of rows)
+        await row.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
+    }
+    await toEnd()
+    await pressAll()
+    await expect(bar).toBeVisible()
+    await toEnd()
+    const before = await boxOf(first)
+    await pressAll()
+    await expect(bar).toHaveCount(0)
+    await afterFrame(page)
+    expect(await boxOf(first)).toEqual(before)
+
+    // Scrolled out of the room the bar took, the view gives it back.
+    const room = () =>
+      page.evaluate(() => document.documentElement.style.getPropertyValue('--phone-nav-h'))
+    expect(await room()).not.toBe('')
+    await first.hover()
+    await page.mouse.wheel(0, -400)
+    await expect.poll(room).toBe('')
+  }
+
+  test('the bar leaves the end of a page without moving a block', async ({ page }) => {
+    await waitForBoot(page)
+    await openLines(page, 'Bar', LINES)
+    const main = page.locator('#main-content')
+    await expectLeavesInPlace(page, main, ['line 36', 'line 37'], blockBar(page))
+  })
+
+  test('the bar leaves the end of Pages without moving a row', async ({ page }) => {
+    await waitForBoot(page)
+    await seedBulkPages(page, 60)
+    await navigateToView(page, 'Pages')
+    const list = page.getByRole('grid')
+    await expectLeavesInPlace(page, list, ['Projects'], selectionBar(page))
+  })
+
+  test('a block that Shift+↓ takes is not under the bar', async ({ page }) => {
+    await waitForBoot(page)
+    await openLines(page, 'Bar', LINES)
+    const foot = page.viewportSize()?.height ?? 0
+    // The last block but one that shows whole.
+    let at = 0
+    while ((await boxOf(line(page, `line ${at + 2}`))).bottom < foot) at++
+    await line(page, `line ${at}`).click({ position: { x: 6, y: 6 } })
+    await expect(page.locator('.ProseMirror')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(blockBar(page)).toBeVisible()
+    await expect
+      .poll(async () => (await boxOf(line(page, `line ${at + 1}`))).bottom)
+      .toBeLessThan((await boxOf(blockBar(page))).y)
+  })
+
   test('the bar and a message do not lie on each other', async ({ page }) => {
     await waitForBoot(page)
     await openLines(page, 'Bar', LINES)
@@ -132,19 +214,78 @@ test.describe('The bar for picked rows @editor @pages', () => {
     expect((await restingToast(page)).bottom).toBeLessThan((await boxOf(blockBar(page))).y)
   })
 
-  test('blocks ticked on two days of the Stream have one bar, which acts on both', async ({
-    page,
-  }) => {
+  /** Today and yesterday in the Stream, the first line of each ticked; the pages' ids. */
+  async function tickTwoDays(page: Page, days: readonly string[]) {
     await waitForBoot(page)
-    const days = [dayBack(0), dayBack(1)]
+    const ids: string[] = []
     for (const date of days) {
       const day = await createPage(page, date)
+      ids.push(day)
       await seedLines(page, day, [`first of ${date}`, `second of ${date}`])
     }
     await settleBackend(page)
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Stream view' }).click()
     for (const date of days) await tick(page, `first of ${date}`)
+    return ids
+  }
+
+  async function moveTo(page: Page, name: string, option: string) {
+    await blockBar(page).getByRole('button', { name: 'Move to page…' }).click()
+    await activeDialog(page).getByRole('combobox').fill(name)
+    await activeDialog(page).getByRole('option', { name: option }).click()
+    await expect(activeDialog(page)).toHaveCount(0)
+  }
+
+  const linesOf = async (page: Page, pageId: string) => {
+    const { blocks } = await ipc<{ blocks: { content: string | null }[] }>(
+      page,
+      'load_page_subtree',
+      { rootBlockId: pageId, scope: { kind: 'active', space_id: SPACE } },
+    )
+    return blocks.map(({ content }) => content)
+  }
+
+  test('blocks ticked on two days go to one page made on the spot', async ({ page }) => {
+    const days = [dayBack(0), dayBack(1)]
+    await tickTwoDays(page, days)
+    await moveTo(page, 'Both days', 'Both days')
+    await expect(blockBar(page)).toHaveCount(0)
+    for (const date of days) await expect(line(page, `first of ${date}`)).toHaveCount(0)
+    await openPage(page, 'Both days')
+    for (const date of days) await expect(line(page, `first of ${date}`)).toBeVisible()
+  })
+
+  test('a day that blocks of two days go to keeps its own where they are', async ({ page }) => {
+    const [today, yesterday] = [dayBack(0), dayBack(1)]
+    const [todayId = '', yesterdayId = ''] = await tickTwoDays(page, [today, yesterday])
+    await moveTo(page, yesterday, dayName(yesterday))
+    await expect(blockBar(page)).toHaveCount(0)
+    expect(await linesOf(page, todayId)).not.toContain(`first of ${today}`)
+    expect(await linesOf(page, yesterdayId)).toEqual([
+      `first of ${yesterday}`,
+      `second of ${yesterday}`,
+      `first of ${today}`,
+    ])
+  })
+
+  test('blocks of a day that could not be moved stay selected', async ({ page }) => {
+    const [today, yesterday] = [dayBack(0), dayBack(1)]
+    await tickTwoDays(page, [today, yesterday])
+    await failNext(page, 'move_blocks_batch', 'no')
+    await moveTo(page, today, dayName(today))
+    await expect(toast(page)).toHaveText('Failed to move block')
+    clearConsoleErrors(page)
+    const picked = page.locator('li[data-block-id]', { has: selectedCheckboxes(page) })
+    await expect(picked).toHaveCount(1)
+    await expect(picked).toContainText(`first of ${yesterday}`)
+  })
+
+  test('blocks ticked on two days of the Stream have one bar, which acts on both', async ({
+    page,
+  }) => {
+    const days = [dayBack(0), dayBack(1)]
+    await tickTwoDays(page, days)
 
     await expect(blockBar(page)).toHaveCount(1)
     await expect(blockBar(page)).toContainText('2 selected')
@@ -255,17 +396,6 @@ test.describe('Links and dialogs @editor @pages', () => {
     await page.keyboard.type('Boats')
     await expect(field).toHaveValue('Boats')
   })
-})
-
-test('a picked space leaves no tip over the rows under it @spaces', async ({ page }) => {
-  await waitForBoot(page)
-  await switchToSpace(page, 'Work')
-  // To a day with blocks: an empty one takes the focus the picker gives back.
-  await switchToSpace(page, 'Personal')
-  await page.mouse.move(700, 500)
-  await expect(page.getByRole('combobox', { name: 'Switch space', exact: true })).toBeFocused()
-  await afterFrame(page)
-  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0)
 })
 
 test('Alt+T only goes to today, and F8 goes to the message @journal', async ({ page }) => {

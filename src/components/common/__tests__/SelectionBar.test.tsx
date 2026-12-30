@@ -1,10 +1,11 @@
 /**
  * SelectionBar: it floats in the pane rather than in the scroller, and the second press of a double
- * click presses nothing in it. Its place at the foot and the room it claims are
+ * click presses nothing in it, though it does in a menu it opened. Its place at the foot and the room it claims are
  * `BatchActionToolbar.test.tsx`'s and `e2e/nothing-moves.spec.ts`'s.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -43,5 +44,17 @@ describe('SelectionBar', () => {
     // A key's click counts none.
     fireEvent.click(button, { detail: 0 })
     expect(onClick).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a double click in what it opened alone', () => {
+    const onClick = vi.fn()
+    const next = (
+      <button type="button" onClick={onClick}>
+        Next month
+      </button>
+    )
+    render(<SelectionBar>{createPortal(next, document.body)}</SelectionBar>)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }), { detail: 2 })
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 })
