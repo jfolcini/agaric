@@ -378,10 +378,7 @@ export function DonePanel({
                         ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
                         : ''
                     }
-                    className={cn(
-                      'done-panel-item hover:bg-muted/50 active:bg-muted/70',
-                      OUTLINE_ROW_CLASS,
-                    )}
+                    className={cn('done-panel-item', OUTLINE_ROW_CLASS)}
                     contentClassName="done-panel-item-text"
                     // The group's heading names the page.
                     hideBreadcrumb

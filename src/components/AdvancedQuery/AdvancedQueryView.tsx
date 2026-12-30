@@ -251,7 +251,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
       {/* Builder pane — the #1280 D3 recursive nested-boolean tree. It keeps
           the list column's width beside a board. */}
       <div className="advanced-query-builder mx-auto flex w-full max-w-list flex-col gap-3">
-        <FeaturePageHeader title={t('sidebar.query')} />
+        <FeaturePageHeader title={t('sidebar.query')} className="mb-1" />
         {/* The buttons take a line of their own where the summary has no room beside them. */}
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-48 flex-1 truncate text-sm" data-testid="advanced-query-summary">

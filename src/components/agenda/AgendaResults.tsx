@@ -365,7 +365,7 @@ export function AgendaResults({
         dependencyBlockId={block.id}
         pageId={block.page_id}
         pageTitle={pageTitles.get(block.page_id ?? '') ?? t('agenda.untitled')}
-        className="agenda-results-item hover:bg-accent/50 active:bg-accent/70 focus-visible:-outline-offset-3"
+        className="agenda-results-item focus-visible:-outline-offset-3"
         contentClassName="agenda-results-text"
         breadcrumbClassName="agenda-results-breadcrumb"
         // The group's heading names the page.

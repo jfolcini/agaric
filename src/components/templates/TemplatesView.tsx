@@ -241,7 +241,7 @@ export function TemplatesView(): React.ReactElement {
             {filtered.length > 0 && (
               <ul className={listCardVariants()}>
                 {filtered.map((tpl) => (
-                  <ListItem key={tpl.id} className="active:bg-accent/70 cursor-pointer">
+                  <ListItem key={tpl.id} className="cursor-pointer">
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button

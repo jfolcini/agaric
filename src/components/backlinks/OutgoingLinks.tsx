@@ -201,7 +201,7 @@ export function OutgoingLinks({
                     <li key={link.id} className="border-b last:border-b-0">
                       <button
                         type="button"
-                        className="flex w-full min-w-0 items-center px-2 py-1.5 text-left text-block-sm hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)"
+                        className="flex w-full min-w-0 items-center px-2 py-1.5 text-left text-block-sm hover:bg-accent/50 active:bg-accent focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)"
                         onClick={() => onNavigateToPage?.(pageId, pageTitle, link.source_id)}
                       >
                         <span className={REFERENCE_TEXT_CLASS}>

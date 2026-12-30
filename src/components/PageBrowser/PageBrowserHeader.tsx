@@ -205,7 +205,7 @@ export function PageBrowserHeader({
     // On a phone the header is one row, and it stays pinned while the list
     // scrolls under it (`data-sticky-search`, read by the outlet in App.tsx).
     <div className="page-browser-header space-y-2" data-sticky-search="">
-      <FeaturePageHeader title={t('sidebar.pages')} className="md:mt-3" />
+      <FeaturePageHeader title={t('sidebar.pages')} className="mb-4 md:mt-3" />
       {/* On desktop `flex-wrap` lets the controls stack onto a second line
           instead of overflowing, and the search field keeps a width it can be
           typed in. A phone keeps one row: the search field shrinks, and the
