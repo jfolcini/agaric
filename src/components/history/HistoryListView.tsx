@@ -105,11 +105,12 @@ export function HistoryListView({
     if (seenRef.current === entries) return
     seenRef.current = entries
     const newest = newestBefore.current
+    if (newest === null) return
     newestBefore.current = null
+    // The rows read again after a revert are not ones *Load more* brought.
+    prevLengthRef.current = entries.length
     const added = entries.findIndex((entry) => entryKey(entry) === newest)
     if (added <= 0) return
-    // Rows on top are not ones *Load more* brought.
-    prevLengthRef.current += added
     const list = listRef.current
     if (list && list.scrollTop > 0) {
       list.scrollTop += virtualizer.measurementsCache[added]?.start ?? 0

@@ -1768,6 +1768,7 @@ describe('HistoryView screen reader announcements', () => {
           reversed_op: { device_id: 'DEVICE01', seq },
           reversed_op_type: 'edit_block',
           block_id: 'B1',
+          property_key: null,
           new_op_ref: { device_id: 'DEVICE01', seq: seq + 2 },
           new_op_type: 'edit_block',
           is_redo: false,

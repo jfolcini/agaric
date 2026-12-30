@@ -138,8 +138,18 @@ describe('HistoryListView live region (#2245)', () => {
     const shown = { newestBefore: 'DEVICE01:5', onRowsAdded }
     const { rerender } = render(<Harness entries={all.slice(4)} {...shown} />)
     rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
+    expect(screen.getByRole('status')).toHaveTextContent('')
     rerender(<Harness entries={all} {...shown} />)
     expect(onRowsAdded).not.toHaveBeenCalled()
+  })
+
+  it('counts what Load more brings after a revert under a full first page', () => {
+    const all = makeEntries(6)
+    const shown = { newestBefore: 'DEVICE01:2' }
+    const { rerender } = render(<Harness entries={all.slice(1, 4)} {...shown} />)
+    rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
+    rerender(<Harness entries={all} {...shown} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loaded 3 more entries')
   })
 
   it('has no a11y violations', async () => {

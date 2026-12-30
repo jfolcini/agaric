@@ -26,7 +26,7 @@ Asked: the small and medium entries of #8054. This is the first half of "Trash, 
 
 One reviewer read the branch and ran it on the real commands. Everything it found is fixed:
 
-- *Undo* on a revert's message put back the text from before, also over a line written since, and Ctrl+Z did not bring that back. *Go back to here* had the same fault before. The message now goes at the first change made after it, and text still being typed as *Undo* is pressed counts as one.
+- *Undo* on a revert's message put back the text from before, also over a line written since, and Ctrl+Z did not bring that back. *Go back to here* had the same fault before. The message now goes at the first change made after it, and text still being typed or saved as *Undo* is pressed counts as one.
 - Shift+R with nothing selected restored a row before any key had shown where the cursor is, and one row after another while held.
 - *Load more* jumped once a revert under a filter had pushed the old newest row out of the rows read again, and a screen reader was told that the revert's own rows were loaded.
 - A restore that landed while a comparison was still loading left it empty.

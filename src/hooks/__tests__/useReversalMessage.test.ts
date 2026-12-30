@@ -7,6 +7,7 @@ import type { UndoResult } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useUndoStore, withoutStep } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 const { revertOps } = vi.hoisted(() => ({ revertOps: vi.fn() }))
 vi.mock('@/lib/bindings', () => ({ commands: { revertOps } }))
@@ -76,5 +77,17 @@ describe('useReversalMessage', () => {
 
     expect(revertOps).not.toHaveBeenCalled()
     expect(notify.error).toHaveBeenCalledExactlyOnceWith(words.failed)
+  })
+
+  it('waits for the save of a line just left, whose step comes with its answer', async () => {
+    const undo = said()
+    const recorded = holdUndo('PAGE')
+    await undo()
+    await act(async () => {
+      write(2)
+      recorded()
+    })
+
+    expect(revertOps).not.toHaveBeenCalled()
   })
 })
