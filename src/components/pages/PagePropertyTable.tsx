@@ -12,6 +12,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { PageTaskRows } from '@/components/pages/PageTaskRows'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import { SuggestedPropertyRows } from '@/components/properties/SuggestedPropertyRows'
@@ -333,6 +334,10 @@ export function PagePropertyTable({
                 <div aria-busy="true">
                   <LoadingSkeleton count={2} height="h-6" data-testid="property-loading" />
                 </div>
+              )}
+
+              {!loading && (
+                <PageTaskRows pageId={pageId} definitions={definitions} onWritten={recordWrite} />
               )}
 
               {!loading &&
