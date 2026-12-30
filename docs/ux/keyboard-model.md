@@ -22,7 +22,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
-- **Menus** — the up and down arrows walk the rows of any menu of `PopoverMenuItem`s and wrap, `Home` and `End` go to the ends (`moveMenuFocus`, which `PopoverContent` and `MenuSheet` call); a text field in the menu keeps its keys.
+- **Menus** — the up and down arrows walk the rows of any menu of `PopoverMenuItem`s and wrap, `Home` and `End` go to the ends, and a letter goes to the next row that starts with it (`moveMenuFocus`, which `PopoverContent` and `MenuSheet` call; a menu that moves its own focus calls `rowByLetter`); a text field in the menu keeps its keys.
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
   In the Agenda and the other lists of `BlockListItem` rows, a query's results and the rows of the references and of a tag's page, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
 

@@ -161,6 +161,7 @@ export function renderDateMenu({
       </PopoverAnchor>
       <MenuPopoverContent
         align="start"
+        aria-label={t('toolbar.date')}
         data-editor-portal
         data-testid="toolbar-date-menu"
         // The rows act on the focused block through the editor's focus: keep it there.

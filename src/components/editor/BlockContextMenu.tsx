@@ -72,7 +72,7 @@ import { Separator } from '@/components/ui/separator'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { rowByLetter, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { noteOpener, rememberFocus, useGiveBackOnClose } from '@/hooks/useReturnFocus'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
@@ -1290,7 +1290,10 @@ export function BlockContextMenu({
     }
     if (navHandleKeyDown(e)) {
       e.preventDefault()
+      return
     }
+    const rows = itemRefs.current.filter((row) => row?.isConnected) as HTMLButtonElement[]
+    rowByLetter(e, rows, rows.indexOf(e.target as HTMLButtonElement))?.focus()
   }
 
   // The cursor follows focus, so a key after a click on a row moves on from that row.

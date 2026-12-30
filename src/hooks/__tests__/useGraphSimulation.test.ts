@@ -104,6 +104,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    constrain: vi.fn().mockReturnThis(),
+    interpolate: vi.fn().mockReturnThis(),
     wheelDelta: vi.fn().mockReturnThis(),
     filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
