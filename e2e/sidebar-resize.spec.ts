@@ -84,6 +84,29 @@ test('a click on the rail collapses and expands the sidebar, and a double-click 
   await expect.poll(() => sidebarWidth(page)).toBe(startWidth + DRAG_PX)
 })
 
+test('one drag folds the sidebar and unfolds it again, and its edge moves by arrow key @settings', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const startWidth = (await sidebarWidth(page)) ?? 0
+  const rail = page.getByRole('separator', { name: 'Resize sidebar' })
+  const box = await rail.boundingBox()
+  if (box === null) throw new Error('the sidebar rail has no layout box')
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(60, y, { steps: 6 })
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
+  await page.mouse.move(box.x + box.width / 2 + 60, y, { steps: 6 })
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+  await page.mouse.up()
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth + 60)
+
+  await rail.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth + 44)
+})
+
 test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces @settings @spaces', async ({
   page,
 }) => {
@@ -144,8 +167,8 @@ test('the sidebar dragged as narrow as it goes still shows the name of every vie
     if (box === null) throw new Error('the sidebar rail has no layout box')
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    // Not past the icon rail's width, where a drag folds the sidebar.
-    await page.mouse.move(60, box.y + box.height / 2, { steps: 6 })
+    // Not under 120 px, where a drag folds the sidebar.
+    await page.mouse.move(130, box.y + box.height / 2, { steps: 6 })
     await page.mouse.up()
     await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
 

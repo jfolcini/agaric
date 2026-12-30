@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, test, waitForBoot } from './helpers'
+import { seedPage } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -119,7 +120,11 @@ function expectCentred(found: Record<string, number>, expected: readonly string[
 for (const size of ['small', 'medium', 'large'] as const) {
   test.describe(`gutter controls centre on the first line, ${size} text @editor @pages`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
+      await page.addInitScript((s) => {
+        localStorage.setItem('agaric-font-size', s)
+        // The middle of its line is the middle of its letters.
+        localStorage.setItem('agaric:note-font', 'inter')
+      }, size)
       await waitForBoot(page)
     })
 
@@ -176,3 +181,72 @@ for (const size of ['small', 'medium', 'large'] as const) {
     })
   })
 }
+
+test.describe('marks stand on the capitals of the note typeface @editor @settings', () => {
+  /** Each mark's middle minus the middle of the first line's capitals, in px. */
+  const fromCapitals = (row: Locator): Promise<Record<string, number>> =>
+    row.evaluate((el) => {
+      const text = el.querySelector('[data-testid="block-static"]') as HTMLElement
+      const words = [...text.childNodes].findLast((node) => node.textContent?.trim()) as Node
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const pen = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+      const { fontSize, fontFamily } = getComputedStyle(text)
+      pen.font = `${fontSize} ${fontFamily}`
+      const letter = pen.measureText('H')
+      const capitals =
+        range.getBoundingClientRect().top +
+        letter.fontBoundingBoxAscent -
+        letter.actualBoundingBoxAscent / 2
+      const middle = (mark: Element) => {
+        const box = mark.getBoundingClientRect()
+        return box.top + box.height / 2 - capitals
+      }
+      const out: Record<string, number> = {}
+      const checkbox = el.querySelector('.task-checkbox')
+      if (checkbox) out['checkbox'] = middle(checkbox)
+      const marker = el.querySelector('.list-marker')
+      if (marker) {
+        const dot = getComputedStyle(marker, '::before')
+        // `translate` keeps its percentage: `0px calc(-50% + 1.44px)`.
+        const drop = Number.parseFloat(/([\d.]+)px\)$/.exec(dot.translate)?.[1] ?? '0')
+        out['dot'] =
+          marker.getBoundingClientRect().top + Number.parseFloat(dot.top) + drop - capitals
+      }
+      return out
+    })
+
+  for (const face of ['literata', 'inter'] as const) {
+    test(`a bullet and a checkbox, in ${face}`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('agaric:note-font', f), face)
+      await waitForBoot(page)
+      const title = `Marks ${face}`
+      const { ids } = await seedPage(page, title, [
+        [0, 'Hand in the report'],
+        [0, 'Hand in the report'],
+      ])
+      const [task = '', item = ''] = ids
+      await ipc(page, 'set_todo_state', { blockId: task, state: 'TODO' })
+      await ipc(page, 'set_property', {
+        blockId: item,
+        key: 'listStyle',
+        value: {
+          value_text: 'bullet',
+          value_num: null,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        },
+      })
+      await open(page, title)
+      const row = (id: string) =>
+        page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+      await expect(row(item).locator('.list-marker')).toHaveCount(1)
+      const { checkbox = Number.NaN } = await fromCapitals(row(task))
+      const { dot = Number.NaN } = await fromCapitals(row(item))
+      // Without `--marker-drop` both are a pixel above them in Literata.
+      expect(Math.abs(checkbox), `the checkbox is ${checkbox}px off`).toBeLessThan(0.75)
+      expect(Math.abs(dot), `the bullet is ${dot}px off`).toBeLessThan(0.75)
+    })
+  }
+})

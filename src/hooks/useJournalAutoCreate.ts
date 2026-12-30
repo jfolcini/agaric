@@ -225,7 +225,7 @@ export function useJournalAutoCreate({
   }, [mode, failed, currentDate, spaceId, createdPages])
 
   // Another day opened before the caret came: what is typed now is not for this one.
-  useEffect(() => () => typeAheadRef.current?.drop(), [mode, currentDate, spaceId])
+  useEffect(() => () => void typeAheadRef.current?.drop(), [mode, currentDate, spaceId])
 
   // Once a claimed date's page is deleted, the claim would leave the create
   // shortcut dead on that empty day for the rest of the session.

@@ -98,7 +98,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointAddr, EndpointId, RelayUrl, SecretKey,
+    Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayUrl, SecretKey,
     endpoint::{BindError, Connection, Incoming, RecvStream, SendStream},
 };
 use iroh_dns::dns::DnsResolver;
@@ -461,12 +461,16 @@ impl SyncService {
         host_addrs: &[IpAddr],
         resolver: DnsResolver,
         secret: SecretKey,
-        relay: Option<RelayUrl>,
+        relay: Option<RelayConfig>,
     ) -> Result<Self, ServiceBindError> {
         let builder = match &relay {
-            Some(url) => {
-                lan_with_relay_with_host_addrs(bind, prefix_len, resolver, host_addrs, url.clone())?
-            }
+            Some(relay) => lan_with_relay_with_host_addrs(
+                bind,
+                prefix_len,
+                resolver,
+                host_addrs,
+                relay.clone(),
+            )?,
             None => lan_only_with_host_addrs(bind, prefix_len, resolver, host_addrs)?,
         };
         // The relay tests dial through `iroh::test_utils::run_relay_server`, whose
@@ -484,7 +488,7 @@ impl SyncService {
 
         Ok(Self {
             endpoint,
-            relay_url: relay,
+            relay_url: relay.map(|relay| relay.url),
             limiter: Arc::new(Semaphore::new(MAX_CONCURRENT_RESPONDER_SESSIONS)),
             setup_timeout: CONNECTION_SETUP_TIMEOUT,
             first_frame_timeout: FIRST_FRAME_TIMEOUT,
@@ -645,10 +649,8 @@ mod tests {
     const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 
     /// How long the endpoint is given to phone home before the LAN-only guard concludes
-    /// it did not. Carried from `endpoint`'s own guard, where the measurement behind it
-    /// lives: a fully leaking endpoint makes ~220 queries in the first 5 s, and all 5
-    /// distinct hostnames appear inside the first 5 s.
-    const SETTLE: Duration = Duration::from_secs(3);
+    /// it did not: several times what a leaking endpoint takes to make its first query.
+    const SETTLE: Duration = Duration::from_secs(1);
 
     /// How long the over-capacity peer gets to observe its refusal.
     ///

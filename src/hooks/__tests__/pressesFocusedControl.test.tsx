@@ -21,7 +21,7 @@ describe('pressesFocusedControl', () => {
   })
 
   /** Dispatches `key` on the element `id` names; returns the predicate's answer at the document. */
-  function pressOn(id: string, key: string, { withList = true } = {}) {
+  function pressOn(id: string, key: string, { withList = true, used = false } = {}) {
     document.body.innerHTML = `
       <main id="main" tabindex="-1">
         <button id="header-button">Restore all</button>
@@ -35,7 +35,8 @@ describe('pressesFocusedControl', () => {
     const listen = (e: KeyboardEvent) => results.push(pressesFocusedControl(e, list))
     document.addEventListener('keydown', listen)
     const target = document.getElementById(id) ?? document.body
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    if (used) target.addEventListener('keydown', (e) => e.preventDefault())
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
     document.removeEventListener('keydown', listen)
     expect(results).toHaveLength(1)
     return results[0]
@@ -57,6 +58,10 @@ describe('pressesFocusedControl', () => {
   it('leaves every other key to the list', () => {
     expect(pressOn('header-button', 'ArrowDown')).toBe(false)
     expect(pressOn('header-button', 'Escape')).toBe(false)
+  })
+
+  it('leaves a key to the control that used it, as a bookmark being moved does', () => {
+    expect(pressOn('header-button', 'ArrowDown', { used: true })).toBe(true)
   })
 
   it('without a list, only a press with nothing focused is the list’s', () => {

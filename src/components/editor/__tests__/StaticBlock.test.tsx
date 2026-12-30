@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { BlockAttachments } from '@/components/editor/BlockAttachments'
 import { BULLET_GLYPH } from '@/components/editor/ListMarker'
 import { ListMarkerProvider } from '@/components/editor/ListMarkerContext'
@@ -26,6 +26,7 @@ import { clearRichContentParseCache } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
+import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn() }))
@@ -301,6 +302,23 @@ describe('StaticBlock', () => {
       </TooltipProvider>,
     )
     expect(screen.getByText('Start writing, or type / for commands')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the only one', 1, 'Start writing, or type / for commands'],
+    ['one of two', 2, ''],
+  ])('an empty block that is %s on its page reads as it should', (_, count, text) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({
+      blocks: ['B1', 'B2'].slice(0, count).map((id) => makeBlock({ id, content: '' })),
+    })
+    render(
+      <PageBlockContext.Provider value={store}>
+        <StaticBlock blockId="B1" content="" onFocus={vi.fn()} />
+      </PageBlockContext.Provider>,
+    )
+    expect(screen.getByTestId('block-static').textContent).toBe(text)
+    expect(document.querySelector('.block-static .block-placeholder')).not.toBeNull()
   })
 
   it('empty block has min-height class for visibility', () => {
@@ -1137,6 +1155,16 @@ describe('StaticBlock', () => {
       expect(container.querySelector('[data-testid="attachment-section"]')).not.toBeInTheDocument()
     })
 
+    it('leaves the empty block’s hint out where it holds a picture', () => {
+      const empty = <StaticBlock blockId="B1" content="" onFocus={vi.fn()} />
+      mockBatchAttachments([])
+      const { container, rerender } = render(empty)
+      expect(container.querySelector('.block-placeholder')).not.toBeNull()
+      mockBatchAttachments([makeAttachment()])
+      rerender(<StaticBlock blockId="B1" content="" onFocus={vi.fn(() => {})} />)
+      expect(container.querySelector('.block-placeholder')).toBeNull()
+    })
+
     it('shows nothing when attachments are loading', () => {
       mockBatchAttachments([], { loading: true })
 
@@ -1173,10 +1201,11 @@ describe('StaticBlock', () => {
 
       const section = screen.getByTestId('attachment-section')
       expect(section).toHaveTextContent('a.zip')
-      expect(section.children).toHaveLength(2)
+      const pictures = section.firstElementChild
+      expect(pictures?.children).toHaveLength(1)
 
       rerender(<BlockAttachments blockId="B1" content="no picture now" rovingEditor={null} />)
-      expect(section.children).toHaveLength(3)
+      expect(pictures?.children).toHaveLength(2)
     })
 
     it('keeps the attachments it has while the batch refetches them', () => {

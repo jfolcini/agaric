@@ -30,6 +30,7 @@ import { dispatchBlockCommand } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { addRecentCommand, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
@@ -8103,6 +8104,22 @@ describe('#2943: DnD screen-reader announcements resolve block text, not ULIDs',
     expect(message).toBe(t('dnd.movedOver', { block: 'Buy milk', target: 'Walk the dog' }))
   })
 
+  it('names a block as it reads on screen, and says nothing over its own place', async () => {
+    const A = 'A'
+    useResolveStore.getState().set('01ARZ3NDEKTSV4RRFFQ69G5FAV', 'Porto', false)
+    const tree = [
+      makeBlock({ id: A, content: '- [ ] **Ask** [[01ARZ3NDEKTSV4RRFFQ69G5FAV]]' }),
+      makeBlock({ id: 'B', content: 'Walk the dog' }),
+    ]
+    pageStore.setState({ blocks: tree, loading: false })
+    renderBlockTree()
+    await screen.findByTestId('sortable-block-A')
+    const say = capturedDndAccessibility?.announcements
+    const message = say?.onDragOver({ active: { id: A }, over: { id: 'B' } })
+    expect(message).toBe(t('dnd.movedOver', { block: 'Ask Porto', target: 'Walk the dog' }))
+    expect(say?.onDragOver({ active: { id: A }, over: { id: A } })).toBeUndefined()
+  })
+
   it('onDragOver falls back to the "no target" announcement when over is null', async () => {
     const tree = [makeBlock({ id: 'A', content: 'Buy milk' })]
     pageStore.setState({ blocks: tree, loading: false })
@@ -8458,6 +8475,35 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
     expect(screen.queryByTestId('sortable-block-S')).not.toBeInTheDocument()
     expect(screen.queryByTestId('sortable-block-S1')).not.toBeInTheDocument()
   }
+
+  it.each(['ticked', 'being written'])(
+    'the key zooms into a line and not into a heading whose section is beside it: %s',
+    async (how) => {
+      const line = makeBlock({ id: 'S1', position: 1, content: 'In the section' })
+      pageStore.setState({
+        blocks: [makeBlock({ id: 'H', content: '## Plan' }), line],
+        loading: false,
+      })
+      renderBlockTree()
+      await screen.findByTestId('sortable-block-H')
+      const zoom = async (id: string) => {
+        mockActiveBlockId = how === 'ticked' ? null : id
+        act(() => {
+          const { setSelected, setFocused } = useBlockStore.getState()
+          if (how === 'ticked') setSelected([id])
+          else setFocused(id)
+        })
+        await act(async () => void fireEvent.keyDown(document.body, { key: '.', altKey: true }))
+      }
+      mockUnmount.mockClear()
+      await zoom('H')
+      expect(screen.getByTestId('sortable-block-S1')).toBeInTheDocument()
+      // The editor stays in the heading being written.
+      expect(mockUnmount).not.toHaveBeenCalled()
+      await zoom('S1')
+      expect(screen.queryByTestId('sortable-block-H')).not.toBeInTheDocument()
+    },
+  )
 
   it('Ctrl+A then batch delete removes only the zoomed blocks', async () => {
     const user = userEvent.setup()

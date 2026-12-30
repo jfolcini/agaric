@@ -719,7 +719,7 @@ describe('useSlashCommandProperty — attach', () => {
 
       await waitFor(() => {
         expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-          'blockTree.attachmentTypeNotAllowed:{"type":"application/x-msdownload"}',
+          'blockTree.attachmentTypeNotAllowed:{"filename":"evil.exe"}',
         )
       })
       // The upload itself runs past this point; the refusal shows in the file never being read.

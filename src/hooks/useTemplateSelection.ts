@@ -16,6 +16,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { insertTemplateBlocks, loadTemplatePagesWithPreview } from '@/lib/template-utils'
 import { useBlockStore } from '@/stores/blocks'
+import { useNavigationStore } from '@/stores/navigation'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { siblingSlot } from '@/stores/page-blocks-reducers'
 import { keyFor, useResolveStore } from '@/stores/resolve'
@@ -61,7 +62,12 @@ export function useTemplateSelection({
       const tplSpaceId = useSpaceStore.getState().currentSpaceId
       const pages = await loadTemplatePagesWithPreview(tplSpaceId)
       if (pages.length === 0) {
-        notify.error(t('slash.noTemplates'))
+        notify(t('slash.noTemplates'), {
+          action: {
+            label: t('templates.openView'),
+            onClick: () => useNavigationStore.getState().setView('templates'),
+          },
+        })
         return
       }
       setTemplatePages(pages)
@@ -110,7 +116,6 @@ export function useTemplateSelection({
           const blank = (block.content ?? '').trim() === ''
           const caretBlockId = cursorBlockId ?? (blank ? ids[0] : null)
           if (caretBlockId) useBlockStore.getState().setFocused(caretBlockId)
-          notify.success(t('slash.templateInserted'))
         }
       } catch (err) {
         logger.warn('useTemplateSelection', 'template insert failed', { templatePageId }, err)

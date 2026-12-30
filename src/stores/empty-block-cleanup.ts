@@ -154,18 +154,21 @@ export function isLeakedEmptyCandidate({
   return true
 }
 
+/** The properties that go with a block's being a list item or a task. */
+const KIND_KEYS: ReadonlySet<string> = new Set([LIST_STYLE_KEY, 'created_at', 'completed_at'])
+
 /**
  * Guards 5 and 6, in parallel: `true` only when the block provably carries
  * nothing (`block_links` behind `get_backlinks` holds both `((id))` and
  * `[[id]]`). A failed query, or no active space, keeps the block. The backlink
  * probe is space-scoped: cross-space links are refused at write time,
  * and one a "Move to space" left behind already renders broken. With
- * `listStyle: false` a list style counts for nothing.
+ * `ownKind: false` a list style, and the days a task was made and done, count for nothing.
  */
 export async function carriesNothing(
   blockId: string,
   spaceId: string | null,
-  { listStyle = true } = {},
+  { ownKind = true } = {},
 ): Promise<boolean> {
   if (spaceId == null) return false
   try {
@@ -178,7 +181,7 @@ export async function carriesNothing(
         .then(unwrap),
     ])
     return (
-      !properties.some(({ key }) => listStyle || key !== LIST_STYLE_KEY) &&
+      !properties.some(({ key }) => ownKind || !KIND_KEYS.has(key)) &&
       tags.length === 0 &&
       attachments.length === 0 &&
       backlinks.items.length === 0

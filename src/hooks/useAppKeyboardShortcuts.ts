@@ -43,6 +43,7 @@ import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom, sayInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { retainText } from '@/hooks/useRetainedText'
+import { focusPart } from '@/hooks/window-parts'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -149,7 +150,7 @@ interface TabShortcut {
 const TAB_SHORTCUTS: ReadonlyArray<TabShortcut> = [
   {
     binding: 'openInNewTab',
-    run: () => openPaletteIn('search', { newTab: true }),
+    run: openNewTab,
   },
   {
     binding: 'closeActiveTab',
@@ -346,6 +347,11 @@ function openPaletteIn(mode: PaletteMode, { newTab = false } = {}): void {
   useCommandPaletteStore.getState().setMode(mode)
 }
 
+/** The palette's page search, whose pick opens in a new tab. */
+export function openNewTab(): void {
+  openPaletteIn('search', { newTab: true })
+}
+
 /**
  * `quickSwitcher` (Ctrl+O) opens the palette's page search, `commandPalette`
  * (Ctrl+P) its commands. Unlike `paletteOpen` they act inside the editor too,
@@ -401,6 +407,16 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
   e.preventDefault()
   changeInterfaceZoom(direction)
   sayInterfaceZoom()
+  return true
+}
+
+/** `nextPart` / `previousPart` (F6 / Shift+F6). A canvas takes F6 for its toolbar. */
+function tryFocusPart(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented) return false
+  const back = matchesShortcutBinding(e, 'previousPart')
+  if (!back && !matchesShortcutBinding(e, 'nextPart')) return false
+  e.preventDefault()
+  focusPart(back ? -1 : 1)
   return true
 }
 
@@ -535,6 +551,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (tryPaletteMode(e)) return
       if (tryHistoryNav(e)) return
       if (tryFocusMode(e)) return
+      if (tryFocusPart(e)) return
       if (tryOpenSettings(e)) return
       tryCreateNewPage(e)
     }

@@ -21,6 +21,7 @@ use crate::commands::{
 use crate::db::init_pool;
 use agaric_core::ulid::BlockId;
 use agaric_store::pagination::with_lowered_cap;
+use agaric_store::test_support::Part;
 
 const ALPHA: &str = "TestSpace/Alpha.md";
 
@@ -726,16 +727,18 @@ async fn a_new_ref_to_a_block_anchors_it_in_the_file_and_keeps_the_other_lines()
     assert!(lines[1].ends_with(&format!(" ^{}", blocks[1])), "{file}");
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: 12, ..ProptestConfig::default() })]
-
-    /// Any edit outside Agaric to the other lines of a page keeps the id of
-    /// the block another page refers to, and the blocks it left untouched
-    /// keep theirs.
-    #[test]
-    fn anchored_and_untouched_blocks_keep_their_ids(
+/// Any edit outside Agaric to the other lines of a page keeps the id of
+/// the block another page refers to, and the blocks it left untouched
+/// keep theirs.
+fn anchored_and_untouched_blocks_keep_their_ids(part: Part) {
+    let config = ProptestConfig {
+        cases: part.share(12),
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    proptest!(config, |(
         edits in prop::collection::vec((0usize..6, 0u8..3, "[a-z]{1,6}"), 1..5),
-    ) {
+    )| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -773,7 +776,11 @@ proptest! {
                 }
                 Ok(())
             })?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    anchored_and_untouched_blocks_keep_their_ids:
+        part_0 part_1
 }
 
 /// The live pages titled `title`.
