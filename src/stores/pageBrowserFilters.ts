@@ -183,7 +183,12 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
           return { viewBySpace, ...withFilters(state, spaceKey, []) }
         }),
       setLoadedView: (spaceKey, viewId) =>
-        set((state) => ({ viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } })),
+        set((state) =>
+          // The space's own chips, back once the folder is left, do not come from its view.
+          state.folder?.spaceKey === spaceKey
+            ? state
+            : { viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } },
+        ),
       showFolder: (spaceKey, pattern) =>
         set((state) => {
           const nextAddId = state.nextAddId + 1

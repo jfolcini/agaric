@@ -13,3 +13,9 @@ Asked: a saved view of the Pages list can be updated the way one of Advanced Que
 
 - The browser test "a saved view restores its sort and filter chips, takes changes, …" fails without the change and passed 20 repeats with twice as many workers as cores, on the real commands.
 - Ran: the unit tests of the changed files.
+
+## Review
+
+- A view saved from inside a folder was taken for the source of the space's own list, so *Save changes to …* could overwrite the folder's view with that list's filters. Fixed, with a test.
+- Nothing held that the view is remembered over a restart. A test does now.
+- Not changed: a view with a deleted tag opens without that tag's chip and so counts as changed at once. Saving that asks for a press and has an Undo.

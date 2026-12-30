@@ -56,6 +56,8 @@ describe('pageBrowserFilters store', () => {
 
     showFolder(SPACE_A, 'Work/*')
     expect(loaded(SPACE_A)).toBeUndefined()
+    // The folder itself saved as a view, whose chips the space's own are not.
+    setLoadedView(SPACE_A, 'FOLDER')
     clearFilters(SPACE_A)
     leaveFolder()
     expect(loaded(SPACE_A)).toBe('VIEW')
@@ -251,6 +253,16 @@ describe('pageBrowserFilters store', () => {
       ])
       // nextAddId is persisted so rehydrated chips don't collide with fresh ones.
       expect(persisted.state.nextAddId).toBe(2)
+    })
+
+    it('keeps the view the chips come from over a restart', async () => {
+      usePageBrowserFiltersStore.getState().setLoadedView(SPACE_A, 'VIEW')
+      const stored = localStorage.getItem(STORAGE_KEY)
+      usePageBrowserFiltersStore.setState({ viewBySpace: {} })
+      localStorage.setItem(STORAGE_KEY, stored ?? '')
+
+      await usePageBrowserFiltersStore.persist.rehydrate()
+      expect(selectLoadedView(usePageBrowserFiltersStore.getState(), SPACE_A)).toBe('VIEW')
     })
 
     it('rehydrates the chip set from localStorage', async () => {
