@@ -336,8 +336,10 @@ mod tests {
         // -- Guard: the production client must go straight to loopback -------
         let guarded = build_export_http_client().expect("export client builds");
         let response = guarded.post(&traces_url).body("guarded").send();
+        // The stub reports a connection before it answers it, so the answer above
+        // leaves nothing to wait for.
         assert!(
-            proxy_hits.recv_timeout(Duration::from_secs(2)).is_err(),
+            proxy_hits.try_recv().is_err(),
             "OTLP span batch was routed through the system proxy — a loopback-validated \
              endpoint must never egress off-box (#3317). Restore `.no_proxy()` in \
              `build_export_http_client`."
