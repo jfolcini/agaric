@@ -64,7 +64,7 @@ async function openGettingStarted(page: Page): Promise<void> {
 /** Press a page undo or redo chord and wait for its toast. */
 async function pageHistory(page: Page, chord: string, toast: string): Promise<void> {
   await page.keyboard.press(chord)
-  await expect(page.getByLabel('Notifications alt+T').getByText(toast)).toBeVisible()
+  await expect(page.getByLabel('Notifications F8').getByText(toast)).toBeVisible()
 }
 
 /**
@@ -171,7 +171,7 @@ test.describe('Block-level undo/redo @editor', () => {
 
     // Press Ctrl+Z — triggers block-level undo
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
 
     // Navigate away and back to re-fetch from the backend
     await reopenPage(page, 'Getting Started')
@@ -425,7 +425,7 @@ test.describe('Block-level undo/redo @editor', () => {
     // calls refreshAfterUndoRedo → the store reloads and the depth reverts
     // IN PLACE with no navigation.
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
 
     // WITHOUT reopening: the block must be back at its original depth.
     await expect
@@ -439,7 +439,7 @@ test.describe('Block-level undo/redo @editor', () => {
 
     // Ctrl+Shift+Z — redo re-applies the indent, again in place.
     await page.keyboard.press('Control+Shift+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Red(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Red(one|id)/)).toBeVisible()
     await expect
       .poll(async () =>
         Number.parseInt(
@@ -514,7 +514,7 @@ test.describe('Block-level undo/redo @editor', () => {
     // place (the dedent was the last op; its reversal re-nests the block).
     await blurEditors(page)
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
 
     await expect
       .poll(async () =>
@@ -554,14 +554,14 @@ test.describe('Block-level undo/redo @editor', () => {
     // Ctrl+Z — undo the move. Order must revert IN PLACE (no reopen): the
     // original first block is first again.
     await page.keyboard.press('Control+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Und(one|id)/)).toBeVisible()
     await expect(blocks.nth(0)).toHaveAttribute('data-block-id', originalFirstId, {
       timeout: 5000,
     })
 
     // Ctrl+Shift+Z — redo re-applies the move, again in place.
     await page.keyboard.press('Control+Shift+z')
-    await expect(page.getByLabel('Notifications alt+T').getByText(/Red(one|id)/)).toBeVisible()
+    await expect(page.getByLabel('Notifications F8').getByText(/Red(one|id)/)).toBeVisible()
     await expect(blocks.nth(0)).toHaveAttribute('data-block-id', originalSecondId, {
       timeout: 5000,
     })

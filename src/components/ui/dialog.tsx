@@ -10,6 +10,7 @@ import {
   keepOpenOnToast,
   ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
+  useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
@@ -57,16 +58,18 @@ const DialogContent = ({
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) => {
+  const { onMouseDown, keepOpen } = useSecondPressGuard()
   const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus, ref)
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay onMouseDown={onMouseDown} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(DIALOG_CONTENT_BASE, className)}
         onBlur={keepFocusFromBehind}
         onInteractOutside={(event) => {
           keepOpenOnToast(event)
+          keepOpen(event)
           onInteractOutside?.(event)
         }}
         {...returnFocus}
