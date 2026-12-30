@@ -44,22 +44,43 @@ export function useCheckboxSyntax({
       const block = typedBlock(focusedBlockId, own)
       if (!block) return
       const { blockId, pageStore } = block
-      void pageStore.getState().optimisticWrite(blockId, ({ blocksById }) => {
-        const was = blocksById.get(blockId)?.todo_state ?? null
-        const before = replaced.current?.blockId === blockId ? replaced.current.state : null
-        const state = typed ?? before
-        if (typed !== null) replaced.current = { blockId, state: was }
+      const { blocksById, optimisticWrite } = pageStore.getState()
+      const before = blocksById.get(blockId)?.todo_state ?? null
+      if (typed !== null) replaced.current = { blockId, state: before }
+      const taken = replaced.current?.blockId === blockId ? replaced.current : null
+      const wanted = () => typed ?? taken?.state ?? null
+      const show = (from: string | null, to: string | null) =>
+        pageStore.setState((s) => ({
+          blocks: s.blocks.map((b) =>
+            b.id === blockId && b.todo_state === from ? { ...b, todo_state: to } : b,
+          ),
+        }))
+      // Not only once the write is sent, which waits for the one of the `- ` typed first: an
+      // Enter meanwhile makes the next line what this one shows.
+      show(before, wanted())
+      void optimisticWrite(blockId, ({ blocksById: latest }) => {
+        const state = wanted()
+        // A list marker typed before this one may have taken the state off since.
+        const now = latest.get(blockId)?.todo_state ?? null
+        const held = now === state ? before : now
+        if (typed !== null && taken !== null) taken.state = held
         return {
           patch: { todo_state: state },
           send: () => setTodoState(blockId, state),
           failed: (err: unknown) => {
+            show(state, held)
             if (err instanceof TaskStateKept) return
             logger.error('useCheckboxSyntax', 'setTodoState failed', { blockId, state }, err)
             notify.error(t('blockTree.setTaskStateFailed'))
           },
           commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
             // The state and the style it takes off are one undo entry.
-            const cleared = was !== null || state === null ? [] : await clearListStyles([blockId])
+            // Either alone can mislead: a checkbox typed after this one fills `held`, and a list
+            // marker typed before it has taken off what `before` shows.
+            const cleared =
+              (before !== null && held !== null) || state === null
+                ? []
+                : await clearListStyles([blockId])
             const { rootParentId } = pageStore.getState()
             if (rootParentId) {
               useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])

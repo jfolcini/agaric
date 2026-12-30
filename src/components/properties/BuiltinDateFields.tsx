@@ -37,7 +37,6 @@ export function BuiltinDateFields({
     <>
       {dueDate !== null && (
         <PropertyField
-          key={`due-${dueDate}`}
           icon={DATE_ICONS.due}
           label={t('property.dueDate')}
           value={dueDate}
@@ -52,7 +51,6 @@ export function BuiltinDateFields({
       )}
       {scheduledDate !== null && (
         <PropertyField
-          key={`sched-${scheduledDate}`}
           icon={DATE_ICONS.scheduled}
           label={t('property.scheduledDate')}
           value={scheduledDate}

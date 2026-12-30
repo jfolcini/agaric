@@ -7,6 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
+import { createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -25,11 +26,14 @@ import { seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
 import { beginGesture, commitGesture, type Gesture } from '@/components/canvas/commit'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { useBlockAttachments } from '@/hooks/useBlockAttachments'
 import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
+import { setPageIcon } from '@/hooks/usePageIcons'
+import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import type { OpRef, PropertyRow } from '@/lib/bindings'
+import type { AttachmentRow, OpRef, PropertyRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -37,7 +41,7 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { __resetBlockCommandBus, dispatchBlockCommand } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
-import { createPageBlockStore } from '@/stores/page-blocks'
+import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { MAX_COALESCED_UNDO_REFS, MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 import { holdUndo, holdUndoWhile, undoHolds } from '@/stores/undo-holds'
@@ -109,6 +113,72 @@ it.each(WRITES)('an undo pressed before %s answered takes it back', async (_, co
 
   await useUndoStore.getState().redo(PAGE)
   expect(await storedRows()).not.toEqual(before)
+})
+
+it.each([
+  ['the icon of the page', PAGE, 'icon', () => setPageIcon(PAGE, '🌱')],
+  [
+    'the caption of a picture',
+    FIRST,
+    'image_caption',
+    async (page: PageStore) => {
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(PageBlockContext.Provider, { value: page }, children)
+      const { result } = renderHook(() => useSaveImageProperty(FIRST), { wrapper })
+      await result.current('image_caption', 'The lake')
+    },
+  ],
+] as const)('an undo pressed before %s was saved takes it back', async (_, blockId, key, write) => {
+  const stored = () =>
+    (dispatch('get_properties', { blockId }) as PropertyRow[]).some((row) => row.key === key)
+  const page = await loadedPage()
+  await page.getState().edit(SECOND, 'before it')
+  const answer = holdBack('set_property')
+
+  const written = write(page)
+  const undone = useUndoStore.getState().undo(PAGE)
+  answer()
+  await Promise.all([written, undone])
+  expect(stored()).toBe(false)
+  expect((await storedRows()).find(([id]) => id === SECOND)?.[2]).toBe('before it')
+
+  await useUndoStore.getState().redo(PAGE)
+  expect(stored()).toBe(true)
+})
+
+it.each([
+  ['a deleted file', 'delete_attachment', []],
+  ['a file’s new name', 'rename_attachment', ['renamed.txt']],
+] as const)('an undo pressed before %s was saved takes it back', async (_, command, written) => {
+  const { id } = dispatch('add_attachment_with_bytes', {
+    blockId: FIRST,
+    filename: 'notes.txt',
+    mimeType: 'text/plain',
+    bytes: btoa('a note'),
+  }) as { id: string }
+  const names = () =>
+    (dispatch('list_attachments', { blockId: FIRST }) as AttachmentRow[]).map((f) => f.filename)
+  const page = await loadedPage()
+  await page.getState().edit(SECOND, 'before it')
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(PageBlockContext.Provider, { value: page }, children)
+  const { result } = renderHook(() => useBlockAttachments(FIRST), { wrapper })
+  const answer = holdBack(command)
+
+  await act(async () => {
+    const saved =
+      command === 'delete_attachment'
+        ? result.current.handleDeleteAttachment(id)
+        : result.current.handleRenameAttachment(id, 'renamed.txt')
+    const undone = useUndoStore.getState().undo(PAGE)
+    answer()
+    await Promise.all([saved, undone])
+  })
+  expect(names()).toEqual(['notes.txt'])
+  expect((await storedRows()).find(([rowId]) => rowId === SECOND)?.[2]).toBe('before it')
+
+  await useUndoStore.getState().redo(PAGE)
+  expect(names()).toEqual(written)
 })
 
 it.each([
