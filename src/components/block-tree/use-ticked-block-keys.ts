@@ -11,6 +11,7 @@ import { useEffect, useEffectEvent } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { requestBlockMenu } from '@/components/block-tree/block-menu-request'
+import { rowsAround } from '@/components/block-tree/use-block-drag-select'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { isEditableTarget, matchesShortcutBinding, turnIntoChord } from '@/lib/keyboard-config'
@@ -125,10 +126,11 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
     // A fold can have hidden the cursor's row.
     const from = visibleIds.some((id) => id === cursorId)
       ? cursorId
-      : visibleIds.find((id) => selected.includes(id))
-    const at = visibleIds.findIndex((id) => id === from)
+      : (visibleIds.find((id) => selected.includes(id)) ?? null)
+    const rows = rowsAround(from, visibleIds)
+    const at = rows.findIndex((id) => id === from)
     if (at < 0) return false
-    const next = visibleIds[e.key === 'ArrowUp' ? at - 1 : at + 1] ?? visibleIds[at]
+    const next = rows[e.key === 'ArrowUp' ? at - 1 : at + 1] ?? rows[at]
     useBlockStore.getState().setSelected([next as string])
     return true
   }

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Editor } from '@tiptap/react'
 import { Profiler } from 'react'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -185,10 +186,12 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
   BlockContextMenu: ({
     onClose,
     blockId,
+    pageLinkId,
     actions,
   }: {
     onClose: () => void
     blockId: string
+    pageLinkId?: string
     actions: BlockActions
     position: { x: number; y: number }
   }) =>
@@ -198,6 +201,7 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
           Close
         </button>
         <span data-testid="context-menu-block-id">{blockId}</span>
+        <span data-testid="context-menu-link">{pageLinkId}</span>
         {actions.onInsertEmoji && (
           <button type="button" role="menuitem" onClick={() => actions.onInsertEmoji?.(blockId)}>
             Insert emoji
@@ -315,6 +319,7 @@ vi.mock('@/components/block-tree/use-block-swipe-actions', () => ({
 import userEvent from '@testing-library/user-event'
 
 import { TestBlockActionsOverride } from '@/components/__tests__/_test-utils/TestBlockActionsOverride'
+import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import type { BlockActions } from '@/components/block-tree/use-block-actions'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { RestingDayContext } from '@/components/editor/resting-day'
@@ -2046,6 +2051,68 @@ describe('SortableBlock long-press and context menu', () => {
     expect(screen.getByTestId('context-menu-block-id')).toHaveTextContent('BLOCK_42')
   })
 
+  describe('with other blocks ticked', () => {
+    const openedBy = {
+      'a right click': (row: HTMLElement) => fireEvent.contextMenu(row),
+      'the Menu key': (row: HTMLElement) => fireEvent(row, new BlockMenuRequest(false, {})),
+      'a hold': (row: HTMLElement) => {
+        fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 200 }] })
+        act(() => void vi.advanceTimersByTime(400))
+        fireEvent.touchEnd(row)
+      },
+    }
+    afterEach(() => act(() => useBlockStore.getState().clearSelected()))
+
+    it.each([
+      ['a right click', 'BLOCK_1', []],
+      ['the Menu key', 'BLOCK_1', []],
+      ['a hold', 'BLOCK_1', ['BLOCK_2', 'BLOCK_3']],
+      ['a right click', 'BLOCK_2', ['BLOCK_2', 'BLOCK_3']],
+      ['the Menu key', 'BLOCK_2', ['BLOCK_2', 'BLOCK_3']],
+    ] as const)('its menu by %s on %s leaves %j ticked', (way, blockId, ticked) => {
+      useBlockStore.getState().setSelected(['BLOCK_2', 'BLOCK_3'])
+      const { container } = render(
+        <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
+          <SortableBlock
+            blockId={blockId}
+            content="hello"
+            isFocused={false}
+            rovingEditor={makeRovingEditor()}
+          />
+        </TestBlockActionsOverride>,
+      )
+      openedBy[way](container.querySelector('.sortable-block') as HTMLElement)
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(useBlockStore.getState().selectedBlockIds).toEqual(ticked)
+    })
+  })
+
+  // A key's `contextmenu` is on the editor, a click's on what was clicked.
+  it.each([
+    ['on the text, the link the caret is on', '.ProseMirror', 'TARGET'],
+    ['beside it, none', '[data-testid="block-metadata-row"]', ''],
+  ])('its menu while writing has, asked for %s', (_, selector, link) => {
+    const node = { type: { name: 'block_link' }, attrs: { id: 'TARGET' }, nodeSize: 1 }
+    const editor = { state: { selection: { node, from: 1 } } } as unknown as Editor
+    const { container } = render(
+      <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
+        <SortableBlock
+          blockId="BLOCK_1"
+          content="hello"
+          isFocused
+          priority="1"
+          rovingEditor={{ ...makeRovingEditor(), editor }}
+        />
+      </TestBlockActionsOverride>,
+    )
+    const text = document.createElement('div')
+    text.className = 'ProseMirror'
+    text.setAttribute('contenteditable', 'true')
+    screen.getByTestId('editable-block-BLOCK_1').append(text)
+    fireEvent.contextMenu(container.querySelector(selector) as Element)
+    expect(screen.getByTestId('context-menu-link')).toHaveTextContent(link)
+  })
+
   it.each([
     ['hello', true],
     ['{{query tag:work}}', false],
@@ -2248,6 +2315,53 @@ describe('SortableBlock hold: the finger decides', () => {
 // drag) also fires indent/outdent/swipe-delete on the same block.
 // =========================================================================
 
+describe('a press on an empty place of the row', () => {
+  const PLACES = ['block-frame', 'block-content', 'block-metadata-row']
+  function renderRow(isFocused: boolean) {
+    render(
+      <SortableBlock
+        blockId="BLOCK_1"
+        content="hello"
+        isFocused={isFocused}
+        priority="1"
+        rovingEditor={makeRovingEditor()}
+      />,
+    )
+    const heard = { mousedown: vi.fn(), click: vi.fn() }
+    const text = screen.getByTestId('block-static')
+    text.addEventListener('mousedown', heard.mousedown)
+    text.addEventListener('click', heard.click)
+    return { text, heard }
+  }
+  beforeEach(() => void mockUseSortable.mockReturnValue(makeSortable()))
+
+  it.each(PLACES)('at rest, on %s, is one on its text', (place) => {
+    const { heard } = renderRow(false)
+    fireEvent.mouseDown(screen.getByTestId(place), { ctrlKey: true })
+    fireEvent.click(screen.getByTestId(place), { ctrlKey: true, clientX: 7 })
+    expect(heard.mousedown).toHaveBeenCalledOnce()
+    expect(heard.click).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ctrlKey: true, clientX: 7 }),
+    )
+  })
+
+  it.each(PLACES)('while it is edited, on %s, leaves the caret where it is', (place) => {
+    const { heard } = renderRow(true)
+    expect(fireEvent.mouseDown(screen.getByTestId(place))).toBe(false)
+    fireEvent.click(screen.getByTestId(place))
+    expect(heard.click).not.toHaveBeenCalled()
+  })
+
+  it('on a chip, or with the right button, is not', () => {
+    const { heard } = renderRow(false)
+    const chip = within(screen.getByTestId('block-metadata-row')).getByText(/./)
+    fireEvent.click(chip)
+    expect(fireEvent.mouseDown(screen.getByTestId('block-frame'), { button: 2 })).toBe(true)
+    expect(heard.mousedown).not.toHaveBeenCalled()
+    expect(heard.click).not.toHaveBeenCalled()
+  })
+})
+
 describe('SortableBlock touch gesture arbitration (findings 33/35)', () => {
   const swipeOnTouchStart = vi.fn()
   const swipeOnTouchMove = vi.fn()
@@ -2299,6 +2413,17 @@ describe('SortableBlock touch gesture arbitration (findings 33/35)', () => {
     const wrapper = view.container.querySelector('.sortable-block') as HTMLElement
     return { ...view, makeUi, wrapper }
   }
+
+  it('a press outside a row whose Delete a swipe left open closes it, one inside does not', () => {
+    mockUseSortable.mockReturnValue(makeSortable())
+    const swipe = mockUseBlockSwipeActions()
+    mockUseBlockSwipeActions.mockImplementation(() => ({ ...swipe, isRevealed: true }))
+    const { wrapper } = renderRow()
+    fireEvent.pointerDown(wrapper)
+    expect(swipeReset).not.toHaveBeenCalled()
+    fireEvent.pointerDown(document.body)
+    expect(swipeReset).toHaveBeenCalledOnce()
+  })
 
   it('feeds the swipe recognizer normally while no drag or long-press has claimed the touch', () => {
     mockUseSortable.mockReturnValue(makeSortable())
@@ -4728,7 +4853,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
         />
       </TestBlockActionsOverride>,
     )
-    const text = screen.getByTestId('editable-block-BLOCK_TOUCH')
+    const text = screen.getByTestId('block-static')
     text.addEventListener('click', onTextClick)
 
     fireEvent.click(text)
