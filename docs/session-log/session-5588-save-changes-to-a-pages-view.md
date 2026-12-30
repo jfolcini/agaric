@@ -1,4 +1,4 @@
-# Session 5552 — *Save changes to …* for a saved view in Pages
+# Session 5588 — *Save changes to …* for a saved view in Pages
 
 Asked: a saved view of the Pages list can be updated the way one of Advanced Query can since #8027's work: the same words, in the same place, at once and with an Undo. An addition to #8054.
 
