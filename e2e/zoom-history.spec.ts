@@ -6,7 +6,16 @@
 
 import type { Page } from '@playwright/test'
 
-import { expect, focusBlockById, openPage, openPageInNewTab, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  focusBlockById,
+  holdAnswer,
+  openPage,
+  openPageInNewTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 function blockRow(page: Page, blockId: string) {
   return page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
@@ -86,5 +95,26 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
     await page.keyboard.press('Control+Shift+T')
     await expect(tabs).toHaveCount(2)
     await expectZoomedInto(page, parentId)
+  })
+
+  test('a menu opened before a zoomed block without children has its empty line stays open', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const blockId = (await rows.first().getAttribute('data-block-id')) ?? ''
+    await holdAnswer(page, 'create_block')
+    await zoomInto(page, blockId)
+    await expectZoomedInto(page, blockId)
+    await expect(rows).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    const menu = page.getByRole('menu', { name: 'Page actions', exact: true })
+    await expect(menu).toBeVisible()
+    await answerHeld(page)
+
+    await expect(rows).toHaveCount(1)
+    await menu.getByRole('menuitem', { name: 'Set icon…', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Page icon' })).toBeVisible()
   })
 })
