@@ -2,7 +2,7 @@
 
 import { MoreVertical, Paintbrush, Pencil, Trash2 } from 'lucide-react'
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -11,9 +11,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { accentTokenSwatches } from '@/lib/tag-colors'
 
+export type TagMenuShown = 'menu' | 'colors' | null
+
 interface TagRowMenuProps {
   tagName: string
   color: string | undefined
+  /** What is open: the menu, or the colours, which take its place in the same popover. */
+  shown: TagMenuShown
+  onShownChange: (shown: TagMenuShown) => void
   onSetColor: (color: string) => void
   onClearColor: () => void
   onRename: () => void
@@ -23,20 +28,20 @@ interface TagRowMenuProps {
 export function TagRowMenu({
   tagName,
   color,
+  shown,
+  onShownChange,
   onSetColor,
   onClearColor,
   onRename,
   onDelete,
 }: TagRowMenuProps): React.ReactElement {
   const { t } = useTranslation()
-  // The colours take the menu's place in the same popover.
-  const [shown, setShown] = useState<'menu' | 'colors' | null>(null)
   // A dialog waits for the menu to close and hand the focus back to the ⋮: a
   // dialog returns it to what held it as the dialog opened.
   const afterClose = useRef<(() => void) | null>(null)
   const closeThen = (open: () => void) => {
     afterClose.current = open
-    setShown(null)
+    onShownChange(null)
   }
   const label = t('tagList.tagActions', { name: tagName })
   const title = shown === 'colors' ? t('tagList.colorTagLabel') : label
@@ -44,7 +49,7 @@ export function TagRowMenu({
   return (
     <Popover
       open={shown !== null}
-      onOpenChange={(open) => setShown(open ? 'menu' : null)}
+      onOpenChange={(open) => onShownChange(open ? 'menu' : null)}
       sheetTitle={title}
     >
       <PopoverTrigger asChild>
@@ -56,6 +61,8 @@ export function TagRowMenu({
         align="end"
         className={shown === 'colors' ? 'w-auto' : 'w-48 p-1'}
         aria-label={title}
+        // The row's own menu hears a right click in here through React's tree.
+        onContextMenu={(e) => e.stopPropagation()}
         onCloseAutoFocus={() => {
           afterClose.current?.()
           afterClose.current = null
@@ -68,14 +75,14 @@ export function TagRowMenu({
             value={color}
             onValueChange={(value) => {
               onSetColor(value)
-              setShown(null)
+              onShownChange(null)
             }}
             // The custom-hex escape hatch; the picker stays open while the
             // colour is tuned.
             onCustomColor={onSetColor}
             onClear={() => {
               onClearColor()
-              setShown(null)
+              onShownChange(null)
             }}
             clearLabel={t('tagList.clearColor')}
             customLabel={t('tagList.customColorLabel')}
@@ -84,7 +91,7 @@ export function TagRowMenu({
           />
         ) : (
           <div role="menu" tabIndex={-1} aria-label={label} className="flex flex-col gap-0.5">
-            <PopoverMenuItem role="menuitem" onClick={() => setShown('colors')}>
+            <PopoverMenuItem role="menuitem" onClick={() => onShownChange('colors')}>
               <Paintbrush aria-hidden="true" />
               {t('tagList.colorTagLabel')}
             </PopoverMenuItem>

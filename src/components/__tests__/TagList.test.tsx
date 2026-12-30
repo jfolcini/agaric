@@ -23,6 +23,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -37,6 +38,7 @@ import { answerNestedRename } from '@/__tests__/helpers/nested-rename'
 import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TagList } from '@/components/TagList'
+import { PrimaryFocusProvider, usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { i18n, t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { invalidateNameCaches, subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -52,6 +54,9 @@ import { useUndoStore } from '@/stores/undo'
 // rows. Every row renders unless a test sets `virtualWindow.size`.
 const virtualWindow = vi.hoisted(() => ({ size: null as number | null }))
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual({ windowSize: () => virtualWindow.size }))
+
+const device = vi.hoisted(() => ({ touch: false }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
 
 const mockedInvoke = vi.mocked(invoke)
 const mockedToastError = vi.mocked(toast.error)
@@ -110,6 +115,7 @@ const listed = (): Array<string | undefined> =>
 beforeEach(() => {
   vi.clearAllMocks()
   virtualWindow.size = null
+  device.touch = false
   localStorage.removeItem('tag-colors')
   removePreference(PREFERENCES.tagSort)
   useResolveStore.setState({ tagColors: {} })
@@ -360,11 +366,58 @@ describe('TagList', () => {
       expect(rows.map((row) => row.getAttribute('aria-level'))).toEqual(['1', '1'])
       expect(screen.getByRole('button', { name: 'work/Garage 9' })).toBeInTheDocument()
       expect(createRow()).toHaveTextContent('Create "#gar"')
+      // After what was found.
+      expect(rows.at(-1)?.compareDocumentPosition(createRow())).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
       expect(await axe(container)).toHaveNoViolations()
 
       await user.clear(field())
       expect(listed()).toEqual(['café', 'garden', 'work', 'work/Garage'])
       expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
+    })
+
+    it('spells the tag it offers and makes with dashes for spaces', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'deep-work/plans')], {
+        create_block: ({ content }) =>
+          withOps(
+            makeBlockRow({ id: 'T9', block_type: 'tag', content: String(content), position: null }),
+          ),
+      })
+      render(<TagList />)
+      await screen.findByTestId('tag-item-deep-work/plans')
+
+      await user.type(field(), 'deep work')
+      expect(listed()).toEqual(['deep-work/plans'])
+      expect(createRow()).toHaveTextContent('Create "#deep-work"')
+      await user.click(createRow())
+
+      expect(await screen.findByTestId('tag-item-deep-work')).toBeInTheDocument()
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'create_block',
+        expect.objectContaining({ content: 'deep-work' }),
+      )
+      // The words typed still name it.
+      expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
+      expect(mockedToastError).not.toHaveBeenCalled()
+    })
+
+    it.each([false, true])('takes the focus as the view opens, but not on touch (%s)', (touch) => {
+      device.touch = touch
+      function FocusOnEntry(): null {
+        const registry = usePrimaryFocusRegistry()
+        useEffect(() => void registry?.focus(), [registry])
+        return null
+      }
+      stubTags(TAGS)
+      render(
+        <PrimaryFocusProvider>
+          <TagList />
+          <FocusOnEntry />
+        </PrimaryFocusProvider>,
+      )
+      expect(document.activeElement).toBe(touch ? document.body : field())
     })
 
     it.each([' #Garden ', 'CAFÉ'])('offers no new tag for "%s", which a tag is', async (text) => {
@@ -842,13 +895,11 @@ describe('TagList', () => {
       await user.clear(input)
       await user.type(input, 'second-tag')
 
-      await user.click(screen.getByRole('button', { name: /Save/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.duplicateName'))
+      expect(screen.getByRole('button', { name: /Save/i })).toBeDisabled()
+      await user.keyboard('{Enter}')
 
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith('A tag with that name already exists.')
-      })
-
-      // editBlock should not have been called (only the initial list call)
+      // Nothing was asked of the backend after the list itself.
       expect(mockedInvoke).toHaveBeenCalledTimes(1)
     })
 
@@ -865,17 +916,28 @@ describe('TagList', () => {
       const input = await screen.findByDisplayValue('first-tag')
       await user.clear(input)
       await user.type(input, 'second-TAG')
-      await user.click(screen.getByRole('button', { name: /Save/i }))
 
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(t('tags.duplicateName'))
+      expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.duplicateName'))
+      expect(screen.getByRole('button', { name: /Save/i })).toBeDisabled()
+    })
+
+    it('takes its own name in other capitals', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'first-tag')], {
+        edit_block: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'x' })),
       })
-      expect(mockedInvoke).toHaveBeenCalledTimes(1)
+      render(<TagList />)
+      const tag = await screen.findByText('first-tag')
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
+      const input = await screen.findByDisplayValue('first-tag')
+      await user.clear(input)
+      await user.type(input, 'First-Tag{Enter}')
+      expect(await screen.findByTestId('tag-item-First-Tag')).toBeInTheDocument()
     })
 
     // The list can be stale; the backend's coded refusal names the
     // clash instead of the generic failure.
-    it('shows the duplicate-name toast when the backend refuses the rename', async () => {
+    it('keeps the dialog and says so in it when the backend knows the name as taken', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'first-tag')], {
         edit_block: () =>
@@ -895,18 +957,19 @@ describe('TagList', () => {
       await user.type(input, 'taken')
       await user.click(screen.getByRole('button', { name: /Save/i }))
 
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(t('tags.duplicateName'))
-      })
-      expect(mockedToastError).not.toHaveBeenCalledWith(
-        expect.stringContaining('Failed to rename tag'),
-      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.duplicateName'))
+      expect(input).toHaveValue('taken')
+      expect(mockedToastError).not.toHaveBeenCalled()
+
+      await user.type(input, 'x')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Save/i })).toBeEnabled()
     })
   })
 
   // A rename whose page would land on another page's title is refused
-  // coded; the toast names that page as what to resolve.
-  it("shows the page-in-the-way toast when the tag's page cannot follow the rename", async () => {
+  // coded; the dialog names that page as what to resolve.
+  it("says in the dialog that a page is in the way when the tag's page cannot follow the rename", async () => {
     const user = userEvent.setup()
     stubTags([makeTag('T1', 'first-tag')], {
       edit_block: () =>
@@ -926,57 +989,69 @@ describe('TagList', () => {
     await user.type(input, 'second')
     await user.click(screen.getByRole('button', { name: /Save/i }))
 
-    await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith(t('tags.pageTitleTaken'))
-    })
-    expect(mockedToastError).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('tags.pageTitleTaken'))
+    expect(mockedToastError).not.toHaveBeenCalled()
   })
 
-  // A tag name holding whitespace is refused coded; the toast says
-  // to use `-`, not the generic failure.
-  describe('a name holding whitespace', () => {
-    const refusal = () =>
-      Promise.reject({
-        kind: 'validation',
-        code: 'TagNameWhitespace',
-        message: "the tag name 'deep work' holds whitespace; use '-' instead",
-      })
+  it.each([
+    ['deep work', 'tags.nameHasWhitespace'],
+    ['x'.repeat(101), 'rename.errorTooLong'],
+  ])('refuses the name "%s" in the rename dialog', async (name, reason) => {
+    const user = userEvent.setup()
+    stubTags([makeTag('T1', 'first-tag')])
+    render(<TagList />)
 
-    it('shows the use-a-dash toast when the backend refuses the create', async () => {
-      const user = userEvent.setup()
-      stubTags([], { create_block: refusal })
+    const tag = await screen.findByText('first-tag')
+    await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
+    const input = await screen.findByDisplayValue('first-tag')
+    await user.clear(input)
+    await user.click(input)
+    await user.paste(name)
 
+    expect(await screen.findByRole('alert')).toHaveTextContent(t(reason, { max: 100 }))
+    expect(screen.getByRole('button', { name: /Save/i })).toBeDisabled()
+  })
+
+  describe("the row's own menu", () => {
+    const openMenu = async () => {
+      stubTags([makeTag('T1', 'garden', 2)])
       render(<TagList />)
+      const row = (await screen.findByTestId('tag-item-garden')).closest('li') as HTMLElement
+      fireEvent.contextMenu(row)
+      return screen.findAllByRole('menuitem')
+    }
 
-      await user.type(
-        await screen.findByRole('textbox', { name: t('tagList.fieldLabel') }),
-        'deep work',
-      )
-      await user.click(createRow())
-
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(t('tags.nameHasWhitespace'))
-      })
-      expect(mockedToastError).toHaveBeenCalledTimes(1)
+    it('offers a new tab and what the ⋮ does', async () => {
+      const items = await openMenu()
+      expect(items.map((item) => item.textContent)).toEqual([
+        t('tabs.openInNewTab'),
+        t('tagList.colorTagLabel'),
+        t('tagList.renameTagLabel'),
+        t('tagList.deleteTagLabel'),
+      ])
     })
 
-    it('shows the use-a-dash toast when the backend refuses the rename', async () => {
+    it.each([
+      ['colorTagLabel', () => screen.findByRole('radiogroup', { name: /color palette/i })],
+      ['renameTagLabel', () => screen.findByDisplayValue('garden')],
+      ['deleteTagLabel', () => screen.findByRole('alertdialog')],
+    ] as const)('opens what %s names', async (key, opened) => {
       const user = userEvent.setup()
-      stubTags([makeTag('T1', 'first-tag')], { edit_block: refusal })
+      await openMenu()
+      await user.click(screen.getByRole('menuitem', { name: t(`tagList.${key}`) }))
+      expect(await opened()).toBeInTheDocument()
+    })
 
+    it('a middle click on the row opens the tag in a tab behind', async () => {
+      stubTags([makeTag('T1', 'garden', 2)])
       render(<TagList />)
-
-      const tag = await screen.findByText('first-tag')
-      await pickRowAction(user, tag.closest('li') as HTMLElement, 'renameTagLabel')
-      const input = await screen.findByDisplayValue('first-tag')
-      await user.clear(input)
-      await user.type(input, 'deep work')
-      await user.click(screen.getByRole('button', { name: /Save/i }))
-
-      await waitFor(() => {
-        expect(mockedToastError).toHaveBeenCalledWith(t('tags.nameHasWhitespace'))
-      })
-      expect(mockedToastError).toHaveBeenCalledTimes(1)
+      const row = (await screen.findByTestId('tag-item-garden')).closest('li') as HTMLElement
+      const before = useTabsStore.getState().activeTabIndex
+      fireEvent(row, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+      await waitFor(() =>
+        expect(useTabsStore.getState().tabs.map((tab) => tab.label)).toContain('garden'),
+      )
+      expect(useTabsStore.getState().activeTabIndex).toBe(before)
     })
   })
 
