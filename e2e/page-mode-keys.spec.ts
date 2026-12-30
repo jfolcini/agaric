@@ -214,7 +214,7 @@ test.describe('page mode’s structure keys (#5691) @editor @pages', () => {
     // Indent has no key of its own beside Tab until the user sets one.
     await openSettingsTab(page, 'Keyboard')
     await page.getByRole('button', { name: 'Edit shortcut for Indent block' }).click()
-    await page.getByPlaceholder('Type new key binding...').fill('Ctrl + Alt + J')
+    await page.getByPlaceholder('Press the new keys').fill('Ctrl + Alt + J')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Customized')).toBeVisible()
     await openInPageMode(page, 'Tab moves focus', 2)

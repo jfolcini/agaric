@@ -31,9 +31,8 @@ use std::sync::LazyLock;
 use crate::filters::datetime_operand::LocalDay;
 use crate::filters::primitive::{
     Bind, DatePredicate, Projection, PropertyPredicate, PropertyValue, WhereClause, any_list_item,
-    any_list_item_where, column_text, compile_column_property, text_is,
+    any_list_item_where, column_text, compile_column_property, like_test, text_is,
 };
-use agaric_core::sql_utils::escape_like;
 
 use super::filters::{CompiledFilter, FilterBind, ms_to_ulid_prefix};
 
@@ -89,7 +88,7 @@ impl BacklinkProjection {
 enum PropCmp {
     /// A direct comparison operator (`=`/`<>`/`<`/`>`/`<=`/`>=`).
     Op(&'static str),
-    /// `LIKE ? ESCAPE '\'` with the given pattern wrapper.
+    /// A part of the text ([`like_test`]), or its start.
     Like { contains: bool },
 }
 
@@ -439,7 +438,7 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
         PropertyValue::Num { .. } => "value_num",
     };
     let numeric = matches!(value, PropertyValue::Num { .. });
-    let (op, bind) = match cmp {
+    let (op, escape, bind) = match cmp {
         PropCmp::Op(op) => {
             let val_bind = match value {
                 PropertyValue::Num { value } => Bind::Real(*value),
@@ -450,7 +449,7 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
                     Bind::Text(value.clone())
                 }
             };
-            (op, val_bind)
+            (op, "", val_bind)
         }
         PropCmp::Like { contains } => {
             // `LIKE` on a numeric value is meaningless → empty set (`1=0`),
@@ -463,16 +462,10 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
                     return WhereClause::new("1=0", Vec::new());
                 }
             };
-            let escaped = escape_like(&raw);
-            let pattern = if contains {
-                format!("%{escaped}%")
-            } else {
-                format!("{escaped}%")
-            };
-            ("LIKE", Bind::Text(pattern))
+            let (op, escape, pattern) = like_test(&raw, contains);
+            (op, escape, Bind::Text(pattern))
         }
     };
-    let escape = if op == "LIKE" { " ESCAPE '\\'" } else { "" };
     let list = list_items_match(numeric, op, &format!("?{escape}"));
     WhereClause::new(
         format!(
@@ -549,10 +542,10 @@ mod tests {
             cf.sql,
             "EXISTS (SELECT 1 FROM block_properties bp \
              WHERE bp.block_id = b.id AND bp.key = ? \
-               AND ((bp.value_text = ? COLLATE NOCASE AND (bp.value_text = ? OR NOT EXISTS \
+               AND ((bp.value_text = ? COLLATE IGNORE_CASE AND (bp.value_text = ? OR NOT EXISTS \
                (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select'))) \
                OR EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
-               WHERE li.type = 'text' AND (li.value = ? COLLATE NOCASE AND (li.value = ? OR NOT EXISTS \
+               WHERE li.type = 'text' AND (li.value = ? COLLATE IGNORE_CASE AND (li.value = ? OR NOT EXISTS \
                (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select'))))))"
         );
         assert_eq!(
@@ -582,11 +575,11 @@ mod tests {
             "EXISTS (SELECT 1 FROM block_properties bp \
              WHERE bp.block_id = b.id AND bp.key = ? \
                AND ((bp.value_text IS NOT NULL \
-               AND NOT (bp.value_text = ? COLLATE NOCASE AND (bp.value_text = ? OR NOT EXISTS \
+               AND NOT (bp.value_text = ? COLLATE IGNORE_CASE AND (bp.value_text = ? OR NOT EXISTS \
                (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select')))) OR (EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
                WHERE li.type = 'text' AND li.value IS NOT NULL) \
                AND NOT EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
-               WHERE li.type = 'text' AND (li.value = ? COLLATE NOCASE AND (li.value = ? OR NOT EXISTS \
+               WHERE li.type = 'text' AND (li.value = ? COLLATE IGNORE_CASE AND (li.value = ? OR NOT EXISTS \
                (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select')))))))"
         );
     }

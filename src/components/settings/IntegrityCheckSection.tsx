@@ -30,7 +30,8 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { SettingRow } from '@/components/ui/setting-row'
 import type { UseReconciliationReportResult } from '@/hooks/useReconciliationReport'
 import type { ArtefactDivergences, DivergenceSample, ReconciliationReport } from '@/lib/bindings'
 import { formatIntegrityReport } from '@/lib/bug-report'
@@ -234,24 +235,25 @@ export function IntegrityCheckSection({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle data-testid="integrity-panel-title">{t('integrity.title')}</CardTitle>
-        <CardDescription>{t('integrity.description')}</CardDescription>
-      </CardHeader>
       <CardContent className="space-y-3">
-        <Button
-          variant="outline"
-          size="sm"
-          loading={running}
-          disabled={busy}
-          onClick={() => {
-            void run()
-          }}
-          data-testid="integrity-run-button"
+        <SettingRow
+          label={<span data-testid="integrity-panel-title">{t('integrity.title')}</span>}
+          description={t('integrity.description')}
         >
-          <ShieldCheck />
-          {t('integrity.runButton')}
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            loading={running}
+            disabled={busy}
+            onClick={() => {
+              void run()
+            }}
+            data-testid="integrity-run-button"
+          >
+            <ShieldCheck />
+            {t('integrity.runButton')}
+          </Button>
+        </SettingRow>
 
         {/* `output` is an implicit `status` live region, so the result is
             announced when it lands rather than only appearing. */}

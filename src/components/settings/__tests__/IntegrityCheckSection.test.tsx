@@ -118,12 +118,14 @@ beforeEach(() => {
 })
 
 describe('IntegrityCheckSection', () => {
-  it('shows its description as the card description in the header, like the other tabs', () => {
+  it('is a setting row: its name and what it does beside the button', () => {
     render(<Harness />)
 
-    const description = screen.getByText(t('integrity.description'))
-    expect(description).toHaveAttribute('data-slot', 'card-description')
-    expect(description.closest('[data-slot="card-header"]')).not.toBeNull()
+    const row = screen
+      .getByText(t('integrity.title'))
+      .closest<HTMLElement>('[data-slot="setting-row"]') as HTMLElement
+    expect(within(row).getByText(t('integrity.description'))).toBeInTheDocument()
+    expect(within(row).getByTestId('integrity-run-button')).toBeInTheDocument()
   })
 
   it('shows Run on mount with no switch, and sweeps nothing until it is pressed', () => {

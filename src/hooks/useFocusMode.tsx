@@ -127,7 +127,7 @@ export function FocusModeProvider({ children }: { children: ReactNode }): ReactE
 
   const sayHowToLeave = useEffectEvent(() => {
     notify(
-      keyboard
+      keyboard && keyText('closeOverlays') && keyText('toggleFocusMode')
         ? t('focusMode.enteredKeys', {
             escape: keyText('closeOverlays'),
             toggle: keyText('toggleFocusMode'),
