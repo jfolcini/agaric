@@ -23,13 +23,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { unwrap } from '@/lib/app-error'
-import {
-  commands,
-  type MirrorStatus,
-  type OpRef,
-  type PageSourceReport,
-  type Pause,
-} from '@/lib/bindings'
+import { commands, type OpRef, type PageSourceReport, type Pause } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { clampText, clampTextEnd } from '@/lib/text-utils'
@@ -159,11 +153,18 @@ export function useMirrorIngestEvents(): void {
   const heldTold = useRef(false)
   const pauseTold = useRef(false)
 
-  /** Say what the start of the app told before anything listened. */
-  const sayFromStatus = (say: (status: MirrorStatus) => void): void => {
+  const listening = useRef(new Set<string>())
+  /** Once both events are listened to, say what the start of the app told before. */
+  const listensTo = (event: string): void => {
+    listening.current.add(event)
+    if (listening.current.size < 2) return
     commands
       .getMirrorStatus()
-      .then((res) => say(unwrap(res)))
+      .then((res) => {
+        const { held, paused } = unwrap(res)
+        if (held.length > 0 && !heldTold.current) sayHeld(held)
+        if (paused !== null && !pauseTold.current) sayPaused(paused)
+      })
       .catch((err: unknown) => {
         logger.warn('useMirrorIngestEvents', 'could not read the mirror status', undefined, err)
       })
@@ -176,12 +177,7 @@ export function useMirrorIngestEvents(): void {
       if (folders.length === 0) notify.dismiss(MIRROR_HELD_TOAST_ID)
       else sayHeld(folders)
     },
-    {
-      onSubscribed: () =>
-        sayFromStatus(({ held }) => {
-          if (held.length > 0 && !heldTold.current) sayHeld(held)
-        }),
-    },
+    { onSubscribed: () => listensTo(MIRROR_HELD_EVENT) },
   )
 
   useTauriEventListener<Pause | null>(
@@ -191,12 +187,7 @@ export function useMirrorIngestEvents(): void {
       if (pause === null) notify.dismiss(MIRROR_PAUSED_TOAST_ID)
       else sayPaused(pause)
     },
-    {
-      onSubscribed: () =>
-        sayFromStatus(({ paused }) => {
-          if (paused !== null && !pauseTold.current) sayPaused(paused)
-        }),
-    },
+    { onSubscribed: () => listensTo(MIRROR_PAUSED_EVENT) },
   )
 
   useTauriEventListener<MirrorIngested>(MIRROR_INGESTED_EVENT, ({ payload }) => {

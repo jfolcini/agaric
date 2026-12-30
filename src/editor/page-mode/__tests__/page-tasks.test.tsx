@@ -1791,6 +1791,24 @@ describe('files pasted or dropped', () => {
     dropOn(['Files'], [dropped])
     expect(tasks.attach).toHaveBeenCalledTimes(1)
   })
+
+  it('a letter typed in a line open in an embed throws nothing', async () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { container } = mount([[A, 0, 'one']], tasks)
+    const checkbox = await findIn(blockEl(container, A), MARKER)
+    checkbox.parentElement?.classList.add('block-editor')
+    const thrown = vi.fn((e: ErrorEvent) => e.preventDefault())
+    window.addEventListener('error', thrown)
+    onTestFinished(() => window.removeEventListener('error', thrown))
+    const typed = new InputEvent('beforeinput', { data: 'a', bubbles: true, cancelable: true })
+    // As in a browser, for text that is typed.
+    Object.defineProperty(typed, 'dataTransfer', { value: null })
+
+    act(() => void checkbox.dispatchEvent(typed))
+
+    expect(thrown).not.toHaveBeenCalled()
+  })
 })
 
 describe('leadingTask', () => {
