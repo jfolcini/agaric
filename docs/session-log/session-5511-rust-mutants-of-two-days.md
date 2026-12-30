@@ -1,8 +1,8 @@
 # Session 5511 — The Rust mutants that survived two days of merges
 
-Mutants of the Rust that the pull requests merged between `8eec9b46f7` and `493f36b72` changed,
-without the code #8069 only moved. Of 546, 532 ran: 100 do not compile, 398 were caught by the first
-pass, and 34 survived it. No survivor was a fault of the app and none was equivalent.
+Mutants of the Rust that the pull requests merged between `8eec9b46f7` and `1f0d8c5b5` changed,
+without the code #8069 only moved. Of 571, 557 ran: 104 do not compile, 418 were caught by the first
+pass, and 35 survived it. No survivor was a fault of the app and none was equivalent.
 
 - Most new tests hold behaviour nobody had written down: a cut of two blocks one of which was put
   back is pasted as copies and leaves that one where it is; a list pasted over a parent's whole text
@@ -17,7 +17,10 @@ pass, and 34 survived it. No survivor was a fault of the app and none was equiva
   with a test filter is a question; ask the whole suite before writing a test.
 - Not run: `lib.rs` `run` and `setup_app`, which only the real binary reaches, and what
   `gtk_clipboard.rs` asks of GTK, which needs a display. The two mutants of `read_primary_selection`
-  ran and survive for the same reason.
+  ran and survive for the same reason, and so does `set_spell_check_language`, which sets it on the
+  web view: `e2e-tauri/smoke.e2e.ts` covers that one.
+- A test that lowers a limit (`with_lowered_cap`) no longer holds the real one. `history.rs` has one
+  assertion for the number an undo takes; without it, 792 undo and limit tests passed with no limit.
 
 For the next run on one machine: `CARGO_INCREMENTAL=1` (cloud sessions set 0) takes an engine mutant
 from 75 s to 20 s. cargo-mutants builds only the mutated package for its baseline, so `--test
