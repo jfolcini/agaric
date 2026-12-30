@@ -193,7 +193,7 @@ describe('HistoryListItem', () => {
 
   // -- Device ------------------------------------------------------------------
 
-  it('names a local op\'s device "This device", not its id', () => {
+  it('names no device for a change made here', () => {
     renderInListbox(
       defaultProps({
         entry: makeEntry(
@@ -206,7 +206,7 @@ describe('HistoryListItem', () => {
       }),
     )
 
-    expect(screen.getByText(t('device.thisDevice'))).toBeInTheDocument()
+    expect(document.querySelector('.history-item-device')).toBeNull()
     expect(screen.queryByText(/ABCDEF12/)).not.toBeInTheDocument()
   })
 
@@ -1263,9 +1263,15 @@ describe('BlockHistoryItem', () => {
   })
 
   it('shows the device with full opacity (not /60)', () => {
-    renderInList(blockDefaultProps())
+    renderInList(
+      blockDefaultProps({
+        entry: { ...makeBlockEntry(1, 'edit_block', { to_text: 'a' }), is_replicated: true },
+      }),
+    )
     // The label inherits its colour from the group it sits in.
-    const deviceEl = screen.getByText(t('device.thisDevice')).closest('.history-item-device-group')
+    const deviceEl = document
+      .querySelector('.history-item-device')
+      ?.closest('.history-item-device-group')
     expect(deviceEl).toHaveClass('text-muted-foreground')
     expect(deviceEl?.className).not.toContain('/60')
   })

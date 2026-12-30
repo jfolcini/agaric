@@ -7,11 +7,15 @@ Opened from the Trash's *Edit history* button.
   It names the page, lists and restores that page's operations only, and *Show all pages* goes back to the whole log.
 - **Block history**: *History* in a block's menu (right-click, or long-press on touch) opens a sheet with only that block's edits.
   Every version of its text can be restored there, the first one too.
-- **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
+- **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and link the page it was made on, but for a change of that page's own title.
+  A change synced from a paired device names it (by its truncated id until it has a name).
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  *Add tag* and *Remove tag* show the tag.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
-- **Filter bar**: filter by op type.
+- **Edits in a row**: edits of one block within five minutes, with no other change between them, are one row that says how many; its button lists them.
+  Ticked while closed, the row stands for all of them.
+- **Filter bar**: filter by op type. A kind with no changes says so and offers *Clear filter*.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first. The message afterwards offers *Undo*, and the list stays where it was.

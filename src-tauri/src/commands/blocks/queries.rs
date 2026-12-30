@@ -356,7 +356,8 @@ pub async fn batch_resolve_inner(
              b.id,
              b.content AS title,
              b.block_type,
-             (CASE WHEN b.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS "deleted: bool"
+             (CASE WHEN b.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS "deleted: bool",
+             b.page_id
            FROM blocks b
            WHERE b.id IN (SELECT value FROM json_each(?1))
              AND (?2 IS NULL OR b.space_id = ?2)"#,
@@ -373,6 +374,7 @@ pub async fn batch_resolve_inner(
             title: r.title,
             block_type: r.block_type,
             deleted: r.deleted.unwrap_or(false),
+            page_id: r.page_id,
         })
         .collect())
 }

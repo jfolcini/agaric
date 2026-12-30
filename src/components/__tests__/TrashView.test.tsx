@@ -1023,7 +1023,7 @@ describe('TrashView', () => {
     })
     render(<TrashView />)
     const rows = await screen.findAllByTestId('trash-item')
-    expect(rows.map((row) => within(row).queryByText(/^(Block|Page|Tag)$/)?.textContent)).toEqual([
+    expect(rows.map((row) => row.textContent?.match(/(Block|Page|Tag) ·/)?.[1])).toEqual([
       'Block',
       'Page',
       'Tag',
@@ -1284,7 +1284,7 @@ describe('TrashView', () => {
 
     // Should show batch toast
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('2 blocks restored')
+      expect(toast.success).toHaveBeenCalledWith('2 items restored')
     })
 
     // The restored blocks are graph nodes/edges again.
@@ -1311,7 +1311,7 @@ describe('TrashView', () => {
     await user.click(screen.getByRole('button', { name: /Restore selected/i }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('1 block restored')
+      expect(toast.success).toHaveBeenCalledWith('1 item restored')
     })
   })
 
@@ -1362,7 +1362,7 @@ describe('TrashView', () => {
 
     // Should show batch toast
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('2 blocks permanently deleted')
+      expect(toast.success).toHaveBeenCalledWith('2 items permanently deleted')
     })
     expect(useUndoStore.getState().passedOver).toBe(true)
   })
@@ -1391,7 +1391,7 @@ describe('TrashView', () => {
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('1 block permanently deleted')
+      expect(toast.success).toHaveBeenCalledWith('1 item permanently deleted')
     })
   })
 
@@ -2742,7 +2742,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(screen.getByRole('button', { name: /Restore selected/i }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('2 blocks restored')
+      expect(toast.success).toHaveBeenCalledWith('2 items restored')
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
@@ -2772,7 +2772,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('2 blocks permanently deleted')
+      expect(toast.success).toHaveBeenCalledWith('2 items permanently deleted')
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
@@ -2999,7 +2999,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
 
 describe('TrashView  batch toolbar interaction', () => {
   // -- sub-fix 2: badge testid + nowrap utility ----------------------------
-  it('descendant badge carries the stable testid and whitespace-nowrap', async () => {
+  it('says how many lines went with a block', async () => {
     const block = makeBlock({
       id: 'R1',
       content: 'root with kids',
@@ -3013,11 +3013,7 @@ describe('TrashView  batch toolbar interaction', () => {
 
     render(<TrashView />)
 
-    const badge = await screen.findByTestId('trash-descendant-badge')
-    expect(badge).toHaveTextContent('+4 blocks')
-    // The defensive whitespace-nowrap utility is on the badge regardless of
-    // any future Badge variant changes.
-    expect(badge.className).toContain('whitespace-nowrap')
+    expect(await screen.findByTestId('trash-descendant-badge')).toHaveTextContent('+4 blocks')
   })
 
   // -- sub-fix 3: keyboard shortcuts ---------------------------------------

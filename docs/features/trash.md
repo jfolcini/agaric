@@ -13,6 +13,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 - **Restore** or **Delete for good** a single item, or multi-select (*Select all* takes the whole list) and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
   Every delete asks first, and so does restoring more than five items at once.
   `Shift+R` restores the selected items or, with none selected, the one under the cursor.
-- A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
+- A row shows two lines of the text and, under them, what it is, how many blocks went with it and when it was deleted.
+  A deleted block's row names the page it came from; a page in the Trash too is named and marked *(deleted)*.
 - The sidebar's **Trash** item shows how many items the Trash lists: a page deleted with its blocks is one.
 - **Edit history**, under the header, opens [History](history.md), for something you changed rather than deleted.

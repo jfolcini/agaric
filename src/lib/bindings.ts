@@ -4640,6 +4640,11 @@ export type ResolvedBlock = {
 	title: string | null,
 	block_type: string,
 	deleted: boolean,
+	/**
+	 *  The page the block is on, a page's own id for a page. Left out when it
+	 *  is on none.
+	 */
+	page_id?: string | null,
 };
 
 /**  What [`resolve_page_title_inner`] answers. */

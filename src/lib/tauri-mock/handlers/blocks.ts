@@ -2281,6 +2281,7 @@ export const blocksHandlers = {
         title: (b?.['content'] as string | null) ?? null,
         block_type: b?.['block_type'] as string,
         deleted: b?.['deleted_at'] !== null,
+        page_id: (b?.['page_id'] as string | null) ?? undefined,
       }))
   },
 

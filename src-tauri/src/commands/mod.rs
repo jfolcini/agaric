@@ -951,6 +951,11 @@ pub struct ResolvedBlock {
     pub title: Option<String>,
     pub block_type: String,
     pub deleted: bool,
+    /// The page the block is on, a page's own id for a page. Left out when it
+    /// is on none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub page_id: Option<String>,
 }
 
 /// Internal row type for the batch_resolve query (sqlx-compatible).
@@ -960,6 +965,7 @@ struct ResolvedBlockRow {
     title: Option<String>,
     block_type: String,
     deleted: Option<bool>,
+    page_id: Option<String>,
 }
 
 /// List op-log history entries for a specific block, with cursor pagination.

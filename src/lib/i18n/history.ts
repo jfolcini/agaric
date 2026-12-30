@@ -120,15 +120,21 @@ export const history: Record<string, string> = {
   // label.
   'history.selectOperationLabel': 'Select operation {{opType}} #{{seq}}',
   'history.diffButton': 'Diff',
+  // Translators: Button on a row that stands for several edits of one block, made within a few
+  // minutes; it opens the list of them. Short, beside the time.
+  'history.editGroup_one': '{{count}} edit',
+  'history.editGroup_other': '{{count}} edits',
   'history.nonReversibleTooltip': "Deleting for good can't be undone",
   'history.nonReversibleInfoLabel': "Why this can't be undone",
 
-  // Translators: History view: empty-state messages (for the whole space, or for one page); the
+  // Translators: History view: empty-state messages (for the whole space, for one page, or for the
+  // kind of change picked in the type filter); the
   // header line when a page's menu opened the view on that page alone ({{title}} = the page title),
   // and the button beside it that goes back to the changes of every page. "Space" = a separate
   // workspace of notes.
   'history.emptyCurrentSpace': 'No changes in this space yet.',
   'history.emptyPage': 'No changes to this page yet.',
+  'history.emptyFiltered': 'No changes of this kind.',
   'history.pageScope': 'Changes to {{title}}',
   'history.showAllPages': 'Show all pages',
 
@@ -230,12 +236,12 @@ export const history: Record<string, string> = {
   'trash.deletedPageNamed': '{{page}} (deleted)',
 
   // Translators: Toasts after restoring the ticked Trash rows or deleting them for good.
-  // {{count}} = blocks. batchPurgeStale: the list was outdated, so nothing was deleted and
+  // {{count}} = ticked rows. batchPurgeStale: the list was outdated, so nothing was deleted and
   // the list was reloaded.
-  'trash.batchRestored_one': '{{count}} block restored',
-  'trash.batchRestored_other': '{{count}} blocks restored',
-  'trash.batchPurged_one': '{{count}} block permanently deleted',
-  'trash.batchPurged_other': '{{count}} blocks permanently deleted',
+  'trash.batchRestored_one': '{{count}} item restored',
+  'trash.batchRestored_other': '{{count}} items restored',
+  'trash.batchPurged_one': '{{count}} item permanently deleted',
+  'trash.batchPurged_other': '{{count}} items permanently deleted',
   'trash.batchRestoreFailed': 'Failed to restore selected blocks',
   'trash.batchPurgeFailed': "Couldn't delete the selected items",
   // `purge_blocks_by_ids` rejected the batch because the trash
@@ -267,7 +273,7 @@ export const history: Record<string, string> = {
   'trash.noMatchMessage': 'No matching deleted items',
   'trash.clearFilter': 'Clear filter',
 
-  // Translators: Chip on a Trash row: the number of child blocks deleted together with it
+  // Translators: Part of the grey line under a Trash row: the number of child blocks deleted together with it
   // ({{count}}). Very short.
   'trash.itemsInBatch_one': '+{{count}} block',
   'trash.itemsInBatch_other': '+{{count}} blocks',
@@ -449,13 +455,6 @@ export const history: Record<string, string> = {
   // tooltip (filterBar.clear).
   'history.clearFilter': 'Clear filter',
   'history.filterBar.clear': 'Clear active filter',
-
-  // Translators: Floating toolbar shown on touch screens only in the History view: its
-  // screen-reader label, then the buttons (label and tooltip) that move the highlight to the
-  // previous or next entry.
-  'history.touchNavLabel': 'List navigation',
-  'history.touchNavPrev': 'Previous entry',
-  'history.touchNavNext': 'Next entry',
 
   // Translators: Screen-reader label of the ✕ button that empties the Trash filter box.
   'trash.searchClear': 'Clear filter',

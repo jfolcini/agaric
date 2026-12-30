@@ -44,7 +44,10 @@ function Harness({
   return (
     <HistoryListView
       entries={entries}
-      deletedNames={new Map()}
+      blocks={new Map()}
+      showPages={false}
+      groups={new Map()}
+      onToggleGroup={vi.fn()}
       selectedIds={new Set()}
       focusedIndex={-1}
       expandedKeys={new Set()}

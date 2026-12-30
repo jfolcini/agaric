@@ -68,6 +68,9 @@ export { HistoryItemCore, opIcon } from '@/components/HistoryListItem/HistoryIte
 export interface HistoryListItemProps {
   entry: HistoryEntry
   deletedName?: HistoryItemCoreProps['deletedName']
+  page?: HistoryItemCoreProps['page']
+  group?: HistoryItemCoreProps['group']
+  onToggleGroup?: HistoryItemCoreProps['onToggleGroup']
   index: number
   isSelected: boolean
   isFocused: boolean
@@ -100,6 +103,9 @@ export interface HistoryListItemProps {
 function HistoryListItemInner({
   entry,
   deletedName,
+  page,
+  group,
+  onToggleGroup,
   index,
   isSelected,
   isFocused,
@@ -182,6 +188,9 @@ function HistoryListItemInner({
         <HistoryItemCore
           entry={entry}
           deletedName={deletedName}
+          page={page}
+          group={group}
+          onToggleGroup={onToggleGroup}
           isExpanded={isExpanded}
           isLoadingDiff={isLoadingDiff}
           onToggleDiff={onToggleDiff}

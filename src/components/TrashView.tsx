@@ -360,7 +360,7 @@ export function TrashView(): React.ReactElement {
     reload()
     clearSelection()
     if (restored > 0) {
-      notify.success(t('trash.batchRestored', { count: restored }))
+      notify.success(t('trash.batchRestored', { count: selectedBlocks.length }))
     } else {
       // A confirmed bulk action that changed nothing while rows were listed.
       // The backend matches ids byte for byte after canonicalising them, so a
@@ -444,7 +444,7 @@ export function TrashView(): React.ReactElement {
     reload()
     clearSelection()
     if (purged > 0) {
-      notify.success(t('trash.batchPurged', { count: purged }))
+      notify.success(t('trash.batchPurged', { count: selectedIds.length }))
     } else {
       logger.warn('TrashView', 'batch purge changed nothing', {
         listed: selectedIds.length,

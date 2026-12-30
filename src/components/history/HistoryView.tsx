@@ -9,7 +9,7 @@
  */
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp, Clock } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,60 +21,54 @@ import { HistoryRevertDialog } from '@/components/dialogs/HistoryRevertDialog'
 import { HistoryFilterBar } from '@/components/history/HistoryFilterBar'
 import { HistoryListView } from '@/components/history/HistoryListView'
 import { HistorySelectionToolbar } from '@/components/history/HistorySelectionToolbar'
+import type { EditGroup } from '@/components/HistoryListItem/HistoryItemCore'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { CompactionCard } from '@/components/templates/CompactionCard'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
-import { IconButton } from '@/components/ui/icon-button'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
 import { useHistoryKeyboardNav } from '@/hooks/useHistoryKeyboardNav'
 import { entryKey, isRevertible, useHistorySelection } from '@/hooks/useHistorySelection'
-import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { isCancellation, unwrap } from '@/lib/app-error'
-import type { HistoryEntry, PageResponse } from '@/lib/bindings'
+import type { HistoryEntry, PageResponse, ResolvedBlock } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { displayPageTitle } from '@/lib/date-utils'
-import { ALL_PAGES_HISTORY_ID, deletedBlockId } from '@/lib/history-utils'
+import { ALL_PAGES_HISTORY_ID, changedBlockId, groupEdits } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type HistoryPageScope, useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 
-/** What each deleted block is called, by id: `null` once it is gone for good. */
-type DeletedNames = Map<string, string | null>
+/** The blocks the changes were made on and their pages, by id: `null` once one is gone for good. */
+type HistoryBlocks = Map<string, ResolvedBlock | null>
 
-type HistoryPage = PageResponse<HistoryEntry> & { deletedNames: DeletedNames }
+type HistoryPage = PageResponse<HistoryEntry> & { blocks: HistoryBlocks }
 
 /**
- * A `delete_block` op carries only the block's id. Asked afresh, not through the resolve store,
+ * An op carries only the block's id. Asked afresh, not through the resolve store,
  * which still names a block purged since.
  */
-async function loadDeletedNames(entries: HistoryEntry[], spaceId: string): Promise<DeletedNames> {
-  const names: DeletedNames = new Map()
-  for (const entry of entries) {
-    const id = deletedBlockId(entry)
-    if (id !== null) names.set(id, null)
+async function loadBlocks(entries: HistoryEntry[], spaceId: string): Promise<HistoryBlocks> {
+  const blocks: HistoryBlocks = new Map()
+  const read = async (ids: (string | null)[]): Promise<void> => {
+    const missing = [...new Set(ids)].filter((id) => id !== null && !blocks.has(id)) as string[]
+    if (missing.length === 0) return
+    const found = unwrap(await commands.batchResolve(missing, requireActiveScope(spaceId)))
+    for (const id of missing) blocks.set(id, null)
+    for (const block of found) blocks.set(block.id, block)
   }
-  if (names.size === 0) return names
   try {
-    const blocks = unwrap(
-      await commands.batchResolve([...names.keys()], requireActiveScope(spaceId)),
-    )
-    for (const { id, title, block_type } of blocks) {
-      const text = title ?? ''
-      names.set(id, block_type === 'page' ? displayPageTitle(text) : text)
-    }
-    return names
+    await read(entries.map(changedBlockId))
+    await read([...blocks.values()].map((block) => block?.page_id ?? null))
   } catch (err) {
-    logger.warn('HistoryView', 'Failed to name what was deleted', { count: names.size }, err)
-    return new Map()
+    logger.warn('HistoryView', 'Failed to name what was changed', { count: entries.length }, err)
   }
+  return blocks
 }
 
 export function HistoryView(): React.ReactElement {
@@ -140,7 +134,7 @@ export function HistoryView(): React.ReactElement {
             next_cursor: null,
             has_more: false,
             total_count: null,
-            deletedNames: new Map(),
+            blocks: new Map(),
           }
         }
         try {
@@ -153,7 +147,7 @@ export function HistoryView(): React.ReactElement {
               PAGINATION_LIMIT,
             ),
           )
-          return { ...result, deletedNames: await loadDeletedNames(result.items, currentSpaceId) }
+          return { ...result, blocks: await loadBlocks(result.items, currentSpaceId) }
         } catch (err) {
           if (!isCancellation(err)) {
             logger.error(
@@ -188,11 +182,28 @@ export function HistoryView(): React.ReactElement {
     queryClient,
   )
 
-  const entries = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  const deletedNames = useMemo<DeletedNames>(
-    () => new Map(data?.pages.flatMap((p) => [...p.deletedNames])),
+  const loaded = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
+  const blocks = useMemo<HistoryBlocks>(
+    () => new Map(data?.pages.flatMap((p) => [...p.blocks])),
     [data],
   )
+
+  // ── Edit groups ──────────────────────────────────────────────────
+  // A closed group is one row, its newest edit; an open one lists them all. By the key of the
+  // oldest edit, which stays while newer ones join.
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
+  const { entries, groups } = useMemo(() => {
+    const rows: HistoryEntry[] = []
+    const byRow = new Map<string, EditGroup>()
+    for (const parts of groupEdits(loaded)) {
+      const [newest, oldest] = [parts[0], parts.at(-1)]
+      if (!newest || !oldest) continue
+      const open = openGroups.has(entryKey(oldest))
+      rows.push(...(open ? parts : [newest]))
+      if (parts.length > 1) byRow.set(entryKey(newest), { parts, open })
+    }
+    return { entries: rows, groups: byRow }
+  }, [loaded, openGroups])
   // `loading` is true during ANY in-flight fetch (initial AND load-more),
   // driving both the skeleton and the LoadMoreButton busy state (`isLoading`
   // would be false during load-more).
@@ -217,6 +228,11 @@ export function HistoryView(): React.ReactElement {
     handleRowClick: selectionHandleRowClick,
     getSelectedEntries,
   } = useHistorySelection(entries)
+  // A ticked row that stands for several edits takes them all.
+  const selectedEntries = getSelectedEntries().flatMap((entry) => {
+    const group = groups.get(entryKey(entry))
+    return group && !group.open ? group.parts : [entry]
+  })
   // The log is as long as the vault is old, so *Select all* takes what is loaded, and the bar says so.
   const allSelected = entries.every((e) => !isRevertible(e) || selectedIds.has(entryKey(e)))
 
@@ -252,6 +268,24 @@ export function HistoryView(): React.ReactElement {
     [selectionHandleRowClick, setFocusedIndex],
   )
 
+  const handleToggleGroup = useCallback(
+    (entry: HistoryEntry) => {
+      const key = entryKey(entry)
+      const oldest = groups.get(key)?.parts.at(-1)
+      if (!oldest) return
+      const index = entries.indexOf(entry)
+      // The tick stood for other edits than it would now.
+      if (selectedIds.has(key)) toggleSelectedIndex(index)
+      newestBefore.current = null
+      setFocusedIndex(index)
+      const id = entryKey(oldest)
+      setOpenGroups((open) =>
+        open.has(id) ? new Set([...open].filter((other) => other !== id)) : new Set([...open, id]),
+      )
+    },
+    [entries, groups, selectedIds, toggleSelectedIndex, setFocusedIndex],
+  )
+
   const handleRestoreToHere = useCallback((entry: HistoryEntry) => {
     setRestoreTarget(entry)
     setConfirmRestore(true)
@@ -260,8 +294,8 @@ export function HistoryView(): React.ReactElement {
   // A ref: *Undo* on a message calls the reload of the revert it was shown for.
   const newest = useRef<string | null>(null)
   useEffect(() => {
-    newest.current = entries[0] ? entryKey(entries[0]) : null
-  }, [entries])
+    newest.current = loaded[0] ? entryKey(loaded[0]) : null
+  }, [loaded])
   const handleRowsAdded = useCallback(
     (added: number) => setFocusedIndex((index) => (index < 0 ? index : index + added)),
     [setFocusedIndex],
@@ -283,6 +317,9 @@ export function HistoryView(): React.ReactElement {
     // The button goes away with the scope; the list is where the user was.
     listRef.current?.focus()
   }, [])
+
+  let emptyMessage = t(scopedPage == null ? 'history.emptyCurrentSpace' : 'history.emptyPage')
+  if (opTypeFilter !== null) emptyMessage = t('history.emptyFiltered')
 
   // ── Render ───────────────────────────────────────────────────────
 
@@ -319,7 +356,7 @@ export function HistoryView(): React.ReactElement {
 
       {selectedIds.size > 0 && (
         <HistorySelectionToolbar
-          selectedCount={selectedIds.size}
+          selectedCount={selectedEntries.length}
           listRef={listRef}
           reverting={false}
           onRevertClick={() => setConfirmRevert(true)}
@@ -351,13 +388,23 @@ export function HistoryView(): React.ReactElement {
       {!loading && !error && entries.length === 0 && (
         <EmptyState
           icon={Clock}
-          message={scopedPage == null ? t('history.emptyCurrentSpace') : t('history.emptyPage')}
+          message={emptyMessage}
+          action={
+            opTypeFilter !== null && (
+              <Button variant="outline" size="sm" onClick={() => setOpTypeFilter(null)}>
+                {t('history.clearFilter')}
+              </Button>
+            )
+          }
         />
       )}
 
       <HistoryListView
         entries={entries}
-        deletedNames={deletedNames}
+        blocks={blocks}
+        showPages={scopedPage == null}
+        groups={groups}
+        onToggleGroup={handleToggleGroup}
         selectedIds={selectedIds}
         focusedIndex={focusedIndex}
         expandedKeys={expandedKeys}
@@ -375,56 +422,11 @@ export function HistoryView(): React.ReactElement {
         onRestoreToHere={handleRestoreToHere}
       />
 
-      {/* touch-only ↑/↓ navigation buttons.
-          Vim-mode (`j`/`k`) and arrow keys only fire on physical keyboards;
-          on touch devices the user has no equivalent. These two buttons map
-          to the same `setFocusedIndex` calls a keyboard nav step would make,
-          and paint the cursor as one does (`showListCursor`).
-          Hidden off touch (mouse / trackpad) — those users already
-          have arrow keys. Hidden when there are no entries. */}
-      {entries.length > 0 && (
-        <div
-          className="hidden coarse:flex sticky bottom-2 z-10 ml-auto w-fit gap-2 rounded-md border bg-background/90 p-1 shadow-(--shadow-resting) backdrop-blur"
-          role="toolbar"
-          aria-label={t('history.touchNavLabel')}
-          data-testid="history-touch-nav"
-        >
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            ariaLabel={t('history.touchNavPrev')}
-            tooltip={t('history.touchNavPrev')}
-            disabled={focusedIndex <= 0}
-            onClick={() => {
-              setFocusedIndex((idx) => (idx > 0 ? idx - 1 : 0))
-              showListCursor()
-            }}
-          >
-            <ChevronUp />
-          </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            ariaLabel={t('history.touchNavNext')}
-            tooltip={t('history.touchNavNext')}
-            disabled={focusedIndex >= entries.length - 1}
-            onClick={() => {
-              setFocusedIndex((idx) => (idx < entries.length - 1 ? idx + 1 : entries.length - 1))
-              showListCursor()
-            }}
-          >
-            <ChevronDown />
-          </IconButton>
-        </div>
-      )}
-
       {/* Revert confirmation dialog */}
       <HistoryRevertDialog
         open={confirmRevert}
         onOpenChange={setConfirmRevert}
-        selectedEntries={getSelectedEntries()}
+        selectedEntries={selectedEntries}
         onSuccess={reloadAfterMutation}
       />
 

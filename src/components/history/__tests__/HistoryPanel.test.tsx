@@ -28,6 +28,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeHistoryEntry, withOps } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
+import { truncateId } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
@@ -530,9 +531,18 @@ describe('HistoryPanel', () => {
     })
   })
 
-  it('shows the device for each entry', async () => {
+  it('names the paired device a change came from', async () => {
     const page = {
-      items: [makeHistoryEntry(1, 'edit_block', { to_text: 'content' }, 1736942400000)],
+      items: [
+        makeHistoryEntry(
+          1,
+          'edit_block',
+          { to_text: 'content' },
+          1736942400000,
+          'XY987654AABBCCDD',
+          true,
+        ),
+      ],
       next_cursor: null,
       has_more: false,
       total_count: null,
@@ -542,7 +552,7 @@ describe('HistoryPanel', () => {
     render(<HistoryPanel blockId="BLOCK001" />)
 
     await screen.findByText(t('history.opTypeEdit'), BADGE)
-    expect(screen.getByText(t('device.thisDevice'))).toBeInTheDocument()
+    expect(screen.getByText(truncateId('XY987654AABBCCDD'))).toBeInTheDocument()
   })
 
   // -- Op-type filter bar -------------------------------------------

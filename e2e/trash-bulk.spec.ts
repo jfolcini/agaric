@@ -82,7 +82,7 @@ test.describe('Trash bulk restore/purge @pages', () => {
     expect(restoredIds?.length).toBe(2)
 
     await expect(rows).toHaveCount(0)
-    await expect(page.getByText('2 blocks restored', { exact: true })).toBeVisible()
+    await expect(page.getByText('2 items restored', { exact: true })).toBeVisible()
 
     await openPage(page, 'Getting Started')
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(countBefore)

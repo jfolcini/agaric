@@ -1,9 +1,8 @@
 /**
  * TrashRowItem — single trashed-block row for TrashView's listbox.
  *
- * Renders the checkbox, type/descendant badges, content + relative
- * deletion timestamp + breadcrumb, and the inline restore/purge
- * action buttons. Stays pure-presentational: all state and handlers
+ * Renders the checkbox, the text, a grey line (kind, blocks deleted with it, when, from which page)
+ * and the inline restore/purge action buttons. Stays pure-presentational: all state and handlers
  * are passed in from the orchestrator. Sibling extracted from
  * TrashView.tsx to keep the orchestrator thin.
  */
@@ -13,8 +12,8 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Kbd } from '@/components/ui/kbd'
@@ -25,7 +24,6 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow, TrashMatch } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
-import { formatRelativeTime } from '@/lib/format-relative-time'
 import { blockFindText } from '@/lib/in-page-find/block-text'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -103,7 +101,7 @@ export function TrashRowItem({
       content
         ? renderRichContent(content, {
             interactive: true,
-            // The row is one clamped `truncate` line.
+            // The row clamps it to two lines.
             inline: true,
             onTagClick,
             resolveBlockTitle,
@@ -157,7 +155,7 @@ export function TrashRowItem({
       tabIndex={isFocused ? 0 : -1}
     >
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell in a CSS-grid aria grid; <td> requires table ancestry and breaks the flex layout */}
-      <div role="gridcell" className="trash-item-content flex min-w-0 items-center gap-3 flex-wrap">
+      <div role="gridcell" className="trash-item-content flex min-w-0 items-start gap-3">
         <Checkbox
           checked={isSelected}
           onCheckedChange={() => onToggleSelection(block.id)}
@@ -175,21 +173,12 @@ export function TrashRowItem({
           })}
           data-testid="trash-item-checkbox"
           tabIndex={-1}
+          className="mt-0.5"
         />
-        <Badge tone="metadata" className="trash-item-type">
-          {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
-        </Badge>
-        {descendantCount > 0 && (
-          <Badge
-            tone="metadata"
-            className="trash-item-batch-count"
-            data-testid="trash-descendant-badge"
-          >
-            {t('trash.itemsInBatch', { count: descendantCount })}
-          </Badge>
-        )}
         <div className="flex flex-col min-w-0">
-          <span className="trash-item-text text-block-sm truncate">{renderedContent}</span>
+          <span className="trash-item-text line-clamp-2 text-block-sm break-words">
+            {renderedContent}
+          </span>
           {block.inside != null && (
             <span
               className="truncate text-xs text-muted-foreground"
@@ -200,19 +189,34 @@ export function TrashRowItem({
               })}
             </span>
           )}
-          <span className="trash-item-date text-xs text-muted-foreground">
-            {t('trash.deletedPrefix')}{' '}
-            {block.deleted_at ? formatRelativeTime(block.deleted_at, t) : ''}
+          <span className="text-xs text-muted-foreground break-words">
+            {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
+            {descendantCount > 0 && (
+              <>
+                {' · '}
+                <span data-testid="trash-descendant-badge">
+                  {t('trash.itemsInBatch', { count: descendantCount })}
+                </span>
+              </>
+            )}
+            {block.deleted_at != null && (
+              <>
+                {' · '}
+                <span className="trash-item-date">
+                  {t('trash.deletedPrefix')}{' '}
+                  <RelativeTime value={block.deleted_at} tabIndex={isFocused ? 0 : -1} />
+                </span>
+              </>
+            )}
+            {pageLabel && (
+              <>
+                {' · '}
+                <span data-testid="trash-item-breadcrumb">
+                  {t('trash.fromPage', { page: pageLabel })}
+                </span>
+              </>
+            )}
           </span>
-          {/* Its page's name comes after the row: the line's room is there before it. */}
-          {block.page_id !== null && block.page_id !== block.id && (
-            <span
-              className="trash-item-breadcrumb text-xs text-muted-foreground"
-              data-testid="trash-item-breadcrumb"
-            >
-              {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
-            </span>
-          )}
         </div>
       </div>
       {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- gridcell focus is delegated to inner action buttons */}

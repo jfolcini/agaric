@@ -361,7 +361,8 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
     seq: o.seq,
     op_type: o.op_type,
     payload: o.payload,
-    created_at: o.created_at,
+    // The op log's own stamps are ISO strings; the backend sends epoch milliseconds.
+    created_at: Date.parse(o.created_at),
     // Foreign audit ops carry is_replicated=1; the mock
     // op log is local-authored unless a row seeds it otherwise.
     is_replicated: (o as { is_replicated?: boolean }).is_replicated ?? false,
@@ -375,7 +376,7 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
  *  `seq` alone would rank a multi-device vault by each device's lifetime op
  *  count, because the op_log PK is `(device_id, seq)`. */
 function historyKey(row: Record<string, unknown>): SortKey {
-  return [row['created_at'] as string, row['seq'] as number, row['device_id'] as string]
+  return [row['created_at'] as number, row['seq'] as number, row['device_id'] as string]
 }
 
 export const historyHandlers = {

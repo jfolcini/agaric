@@ -14,17 +14,23 @@ import { useTranslation } from 'react-i18next'
 
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { HistoryListItem } from '@/components/HistoryListItem'
+import type { EditGroup } from '@/components/HistoryListItem/HistoryItemCore'
 import { listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import { entryKey, isRevertible } from '@/hooks/useHistorySelection'
-import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
-import { deletedBlockId } from '@/lib/history-utils'
-import { cn } from '@/lib/utils'
+import type { DiffSpan, HistoryEntry, ResolvedBlock } from '@/lib/bindings'
+import { displayPageTitle } from '@/lib/date-utils'
+import { changedBlockId } from '@/lib/history-utils'
 
 export interface HistoryListViewProps {
   entries: HistoryEntry[]
-  /** What each deleted block is called, by id: `null` once it is gone for good. */
-  deletedNames: ReadonlyMap<string, string | null>
+  /** The blocks the changes were made on and their pages, by id: `null` once one is gone for good. */
+  blocks: ReadonlyMap<string, ResolvedBlock | null>
+  /** Whether a row names its page: not in the list of one page's changes. */
+  showPages: boolean
+  /** The edits a row stands for, by the key of the newest, which `entries` holds. */
+  groups: ReadonlyMap<string, EditGroup>
+  onToggleGroup: (entry: HistoryEntry) => void
   selectedIds: Set<string>
   focusedIndex: number
   expandedKeys: Set<string>
@@ -44,9 +50,30 @@ export interface HistoryListViewProps {
   onRestoreToHere: (entry: HistoryEntry) => void
 }
 
+/** What a deleted block is called: `null` once it is gone for good, `undefined` where that is not known. */
+function nameOf(block: ResolvedBlock | null | undefined): string | null | undefined {
+  if (!block) return block
+  const text = block.title ?? ''
+  return block.block_type === 'page' ? displayPageTitle(text) : text
+}
+
+/** The page `entry` changed `block` on, but for a change whose own text is that page's title. */
+function pageOf(
+  entry: HistoryEntry,
+  block: ResolvedBlock,
+  blocks: HistoryListViewProps['blocks'],
+): ResolvedBlock | null {
+  const showsTitle = ['create_block', 'edit_block', 'delete_block'].includes(entry.op_type)
+  if (block.page_id == null || (showsTitle && block.page_id === block.id)) return null
+  return blocks.get(block.page_id) ?? null
+}
+
 export function HistoryListView({
   entries,
-  deletedNames,
+  blocks,
+  showPages,
+  groups,
+  onToggleGroup,
   selectedIds,
   focusedIndex,
   expandedKeys,
@@ -109,7 +136,10 @@ export function HistoryListView({
     newestBefore.current = null
     // The rows read again after a revert are not ones *Load more* brought.
     prevLengthRef.current = entries.length
-    const added = entries.findIndex((entry) => entryKey(entry) === newest)
+    const added = entries.findIndex((entry) => {
+      const parts = groups.get(entryKey(entry))?.parts ?? [entry]
+      return parts.some((part) => entryKey(part) === newest)
+    })
     if (added <= 0) return
     const list = listRef.current
     if (list && list.scrollTop > 0) {
@@ -118,7 +148,7 @@ export function HistoryListView({
     // The cursor stays on its row, which is no move to scroll to.
     if (scrolledIndexRef.current >= 0) scrolledIndexRef.current += added
     onRowsAdded(added)
-  }, [entries, newestBefore, listRef, virtualizer, onRowsAdded])
+  }, [entries, groups, newestBefore, listRef, virtualizer, onRowsAdded])
 
   // Keep the keyboard-focused row in view (mirrors TrashListView). A jump
   // (End / PageDown) can land outside the mounted window, where a DOM lookup
@@ -153,14 +183,9 @@ export function HistoryListView({
     <>
       {entries.length > 0 && (
         <ViewListScrollArea
-          // The touch padding keeps the last row off the bottom corner, so that
-          // corner stays round under the cursor.
-          className={cn(
-            listCardVariants(),
-            'coarse:[&:has(.list-cursor:last-child)]:rounded-es-lg',
-          )}
+          className={listCardVariants()}
           viewportRef={listRef}
-          viewportClassName="history-list p-0 m-0 focus:outline-none coarse:pb-16"
+          viewportClassName="history-list p-0 m-0 focus:outline-none"
           // ARIA grid pattern for history list — no semantic HTML
           // equivalent for a non-tabular interactive grid. Lives on the
           // scroll viewport (the focusable element keyboard nav drives).
@@ -178,7 +203,8 @@ export function HistoryListView({
               const entry = entries[virtualRow.index]
               if (!entry) return null
               const key = entryKey(entry)
-              const deletedId = deletedBlockId(entry)
+              const blockId = changedBlockId(entry)
+              const block = blockId === null ? undefined : blocks.get(blockId)
               return (
                 <HistoryListItem
                   key={virtualRow.key}
@@ -192,7 +218,10 @@ export function HistoryListView({
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
                   entry={entry}
-                  deletedName={deletedId === null ? undefined : deletedNames.get(deletedId)}
+                  deletedName={entry.op_type === 'delete_block' ? nameOf(block) : undefined}
+                  page={showPages && block ? pageOf(entry, block, blocks) : null}
+                  group={groups.get(key)}
+                  onToggleGroup={onToggleGroup}
                   index={virtualRow.index}
                   isSelected={selectedIds.has(key)}
                   isFocused={focusedIndex === virtualRow.index}
