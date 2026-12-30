@@ -9,9 +9,10 @@
  * `page_alias_writes`, `query_tag_and_property_listings`,
  * `query_tag_and_property_boundaries`, `query_trash_and_page_listings`). The
  * four below are the sites no fixture drives: `filtered_blocks_query`'s tag
- * prefix, the backlink `PropertyText` LIKE, `list_spaces`, and the advanced
- * query's title sort. The two ordering probes seed the code-unit answer as the
- * insertion order, so a handler that dropped its sort reddens too.
+ * prefix, the backlink `PropertyText` filter with one accent, `list_spaces`,
+ * and the advanced query's title sort. The two ordering probes seed the
+ * code-unit answer as the insertion order, so a handler that dropped its sort
+ * reddens too.
  *
  * Not pinned anywhere: the property KEY tiebreaks (`list_property_keys`,
  * `list_property_definitions`), because the backend rejects a non-ASCII key
@@ -21,9 +22,10 @@
  * sort.
  *
  * Probe pairs: `Ärger` / `är` for the ASCII-only fold (`Ä` is C3 84, never
- * folded); `ｱ` (U+FF71, EF BD B1) and `🍎` (U+1F34E, F0 9F 8D 8E) for the
- * byte compare, where UTF-16 code units put the apple first (its leading
- * surrogate D83C is below FF71).
+ * folded there) and for the property texts, which fold every letter; `ｱ`
+ * (U+FF71, EF BD B1) and `🍎` (U+1F34E, F0 9F 8D 8E) for the byte compare,
+ * where UTF-16 code units put the apple first (its leading surrogate D83C is
+ * below FF71).
  *
  * The sibling-rank probes below are out of fixture reach for a different
  * reason: `comparePositionThenId`'s `(position, id)` tiebreak is the mock's own
@@ -99,8 +101,10 @@ describe('LIKE folds ASCII only', () => {
     expect(ids('är')).toEqual([])
     expect(ids('Är')).toEqual([id('B1')])
   })
+})
 
-  it('a backlink PropertyText Contains filter does not reach Ärger from är', () => {
+describe('a property text folds the case of every letter', () => {
+  it('a backlink PropertyText Contains filter reaches Ärger from är, not from ar', () => {
     const target = id('T0')
     page(target, 'Target')
     page(id('SP'), 'Source page')
@@ -118,9 +122,9 @@ describe('LIKE folds ASCII only', () => {
         }) as { filtered_count: number }
       ).filtered_count
 
-    // `value_text LIKE '%…%'` (`backlink/filters.rs`) — the same ASCII-only fold.
-    expect(matched('är')).toBe(0)
-    expect(matched('Är')).toBe(1)
+    // `like_test` (`filters/primitive.rs`) folds every letter's case, no accent.
+    expect(matched('är')).toBe(1)
+    expect(matched('ar')).toBe(0)
   })
 })
 

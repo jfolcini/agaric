@@ -25,6 +25,7 @@ export const palette: Record<string, string> = {
   'palette.footerHintOpen': 'abrir',
   'palette.footerHintOpenNewTab': 'abrir en una pestaña nueva',
   'palette.footerHintNewTab': 'nueva pestaña',
+  'palette.footerHintActions': 'acciones',
   'palette.footerHintClose': 'cerrar',
   'palette.searching': 'Buscando…',
   'palette.commandsPlaceholder': 'Ejecuta un comando…',
@@ -81,7 +82,8 @@ export const palette: Record<string, string> = {
   'palette.recentCommandsTitle': 'Recientes',
   'palette.modeTags': 'Etiquetas',
   'palette.modeHelp': 'Ayuda',
-  'palette.modeHint': '> comandos · # etiquetas · ? ayuda · [[ enlace',
+  'palette.modeHint': '> comandos · # etiquetas · ? ayuda',
+  'palette.modeHintLink': '[[ enlace',
   'palette.modeBackHint': 'Volver a la búsqueda',
   'palette.tagsTitle': 'Etiquetas',
   'palette.tagsWelcomeEmpty':
