@@ -179,12 +179,13 @@ export function TrashRowItem({
             {t('trash.deletedPrefix')}{' '}
             {block.deleted_at ? formatRelativeTime(block.deleted_at, t) : ''}
           </span>
-          {pageLabel && (
+          {/* Its page's name comes after the row: the line's room is there before it. */}
+          {block.page_id !== null && block.page_id !== block.id && (
             <span
               className="trash-item-breadcrumb text-xs text-muted-foreground"
               data-testid="trash-item-breadcrumb"
             >
-              {t('trash.fromPage', { page: pageLabel })}
+              {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
             </span>
           )}
         </div>
