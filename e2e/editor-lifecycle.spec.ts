@@ -11,6 +11,7 @@ import {
   navigateToView,
   openPage,
   openPageMobile,
+  pauseClock,
   reopenPage,
   replaceEditorText,
   saveBlock,
@@ -568,7 +569,7 @@ test.describe('A save behind the editor leaves its text written once @editor', (
     await expect(editor).toBeFocused()
     const blockId = (await page.locator(editorRow).getAttribute('data-block-id')) as string
     const answer = await holdFirstEdit(page)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await editor.pressSequentially('ab')
     // The link dialog takes the focus: the new block's text is saved, its editor stays.
     await page.keyboard.press('ControlOrMeta+a')
@@ -604,7 +605,7 @@ test.describe('A save behind the editor leaves its text written once @editor', (
     await expect(editor).toBeFocused()
     const blockId = (await page.locator(editorRow).getAttribute('data-block-id')) as string
     const answer = await holdFirstEdit(page)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     await editor.pressSequentially('ab')
     await page.clock.runFor(700)
     await expect.poll(() => stored(page, blockId)).toBe('ab')
@@ -636,7 +637,7 @@ test.describe('A save behind the editor leaves its text written once @editor', (
     await openGettingStarted(page)
     const editor = await focusBlockById(page, SEED_GS_1)
     await editor.press('End')
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
     // A key every 600 ms: the text's own save (700 ms idle) never runs, and past 5 s of that the
     // draft row is written.
     for (const key of ' typed on') {

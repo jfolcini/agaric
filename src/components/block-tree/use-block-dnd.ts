@@ -16,9 +16,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
   pointerWithin,
-  TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
@@ -35,21 +33,16 @@ import {
 
 import { scrollBlockIntoView } from '@/components/block-tree/use-block-action-orchestration'
 import { INDENT_WIDTH } from '@/components/editor/SortableBlock'
+import { usePointerDragSensor } from '@/components/layout/reorder-dnd'
 import { moveTasks } from '@/hooks/block-value-write'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { RESCHEDULE_FIELDS } from '@/hooks/task-dates'
 import { useAutoScrollOnDrag, useAutoScrollUnderPointer } from '@/hooks/useAutoScrollOnDrag'
 import { dropDayAt, dropDayOf, type Point, useDropDay } from '@/hooks/useDropDay'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import { logger } from '@/lib/logger'
 import { consumePreDragFocus } from '@/lib/pre-drag-focus'
-import {
-  exceedsThreshold,
-  LONG_PRESS_DELAY,
-  LONG_PRESS_MOVE_THRESHOLD,
-  MOUSE_DRAG_ACTIVATION_DISTANCE,
-} from '@/lib/touch-press'
+import { exceedsThreshold } from '@/lib/touch-press'
 import {
   computeDropIndex,
   computeSelectionRoots,
@@ -421,13 +414,8 @@ export function useBlockDnD({
   // itself once the hold has activated. Its delay and tolerance are the
   // long-press hook's, so the hold, the menu and the drag are one gesture.
   // Fine pointer: 8px of travel, so a click still clicks.
-  const isTouch = useIsTouch()
   const sensors = useSensors(
-    useSensor(isTouch ? TouchSensor : PointerSensor, {
-      activationConstraint: isTouch
-        ? { delay: LONG_PRESS_DELAY, tolerance: LONG_PRESS_MOVE_THRESHOLD }
-        : { distance: MOUSE_DRAG_ACTIVATION_DISTANCE },
-    }),
+    usePointerDragSensor(),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 

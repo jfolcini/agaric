@@ -1,4 +1,4 @@
-import { emitMockEvent, expect, test } from './helpers'
+import { emitMockEvent, expect, pauseClock, test } from './helpers'
 
 /**
  * E2E — live `mcp:activity` events into the Agent access settings tab
@@ -99,7 +99,7 @@ test.describe('mcp:activity live events (#2683 / #2686) @mcp', () => {
   test("a row's time ages as time passes", async ({ page }) => {
     await page.clock.install()
     await openAgentAccessTab(page)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
 
     await emitMockEvent(page, 'mcp:activity', {
       toolName: 'search_blocks',

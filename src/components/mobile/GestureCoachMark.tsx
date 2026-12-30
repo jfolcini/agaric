@@ -17,6 +17,7 @@ import { markGestureCoachMarkSeen } from '@/lib/gesture-coachmark'
 import { isEditableTarget } from '@/lib/keyboard-config/match'
 import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
+import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const GESTURES = [
   { icon: Hand, titleKey: 'gestures.swipe.title', descKey: 'gestures.swipe.desc' },
@@ -34,13 +35,18 @@ export function GestureCoachMark(): React.ReactElement {
 
   useEffect(() => {
     if (writing || stage !== 'waiting') return
+    // What a menu opens comes only once the menu has gone, so one look can fall between the two.
+    let wasFree = false
     const timer = setInterval(() => {
       const busy =
         isOverlayOpen() ||
+        // Open, though its sheet, loaded on first use, may be yet to come.
+        useSearchSheetStore.getState().open ||
         isEditableTarget(document.activeElement) ||
         // A line held or dragged.
         document.querySelector('.sortable-block-overlay') !== null
-      if (!busy) setStage('open')
+      if (!busy && wasFree) setStage('open')
+      wasFree = !busy
     }, LOOK_AGAIN_MS)
     return () => clearInterval(timer)
   }, [writing, stage])
