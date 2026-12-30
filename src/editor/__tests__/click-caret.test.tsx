@@ -511,6 +511,12 @@ describe('endOfChange', () => {
       'go there now',
       { textOffset: 8, bias: 'before' },
     ],
+    [
+      'a word with the same accent on another letter',
+      'a fe\u0301 now',
+      'a go\u0301 now',
+      { textOffset: 5, bias: 'before' },
+    ],
     ['the same text as a heading', 'title', '## title', null],
   ] as const)('of %s', (_, before, after, expected) => {
     expect(endOfChange(before, after)).toEqual(expected)
