@@ -1545,6 +1545,10 @@ describe('App', () => {
     it('does not show the palette for the one the sheet opened, closed after the sheet', async () => {
       render(<App />)
       await screen.findByRole('combobox', { name: /Switch space/ })
+      // Loaded, the palette shows as it opens.
+      act(() => useCommandPaletteStore.getState().open$())
+      await screen.findByTestId('command-palette-stub')
+      act(() => useCommandPaletteStore.getState().close())
 
       act(() => {
         useSearchSheetStore.getState().open$('all-pages')
@@ -1737,7 +1741,7 @@ describe('App', () => {
       })
       // Ctrl+Z is to bring the page back, and a field keeps that key.
       await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
-      expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
+      expect(await screen.findByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
     })
 
     it('stays in a menu open over it', async () => {
