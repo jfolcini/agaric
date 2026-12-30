@@ -15,6 +15,15 @@ The browser specs of the real backend named p to z were run with every answer of
 
 Left as they are: `ticked-blocks` *a menu row leaves the page where it is* sets 45 tasks one by one, which is on purpose (the batch command makes no repeats), and `tag-page-table` seeds by some 360 calls. Both only run out of time while every answer is held.
 
+**Over 6 s, each alone on a quiet machine.** All 1,290 tests of the share ran once more, one at a time, with what came in from main since #8111. Two were too slow; each checked two things and is two tests now, with every check kept.
+
+| Test | Before | After |
+| --- | --- | --- |
+| `undo-last-thing` *two ticks in the Agenda …* | 6.8 s | 4.1 s and 3.6 s |
+| `task-rows-undo` *a query list row ticks by keyboard, its table by mouse …* | 6.3 s | 3.5 s and 3.1 s |
+
+The first also waited twice for a ticked row to leave the list, two seconds each; it ticks both rows and waits once.
+
 **Taken out again.** *Ctrl+Z brought back an empty line the app had tidied away* was fixed here too, by a command of its own for that delete. #8128 had the same fault fixed in the undo query alone, with no new command, so its fix stays and this one went.
 
 **Run after the fixes.** Three rounds of the 18 changed specs with the processor busy: 852 of 852. The tests that write into a page, 60 rounds with the processor busy: 1,800 of 1,800. All 143 specs with each animation frame 80 ms late (`E2E_LATE_FRAMES=80`): none failed. The real app (`e2e-tauri/`): all 17 files on a quiet machine, the slowest test 16.5 s, so none is over the 20 s limit; then seven rounds in random order with the processor busy, and most of an eighth. Only *Settings shows this device's sync address* failed, each time: the container has no network address to show.

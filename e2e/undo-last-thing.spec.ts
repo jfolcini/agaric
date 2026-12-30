@@ -54,16 +54,21 @@ async function seedTwo(page: Page): Promise<[string, string]> {
   return ids as [string, string]
 }
 
+const agendaRow = (page: Page) => (text: string) =>
+  page.getByTestId('agenda-results-item').filter({ hasText: text })
+
 test('two ticks in the Agenda come back newest first, and are redone in their order @journal', async ({
   page,
 }) => {
   const read = states(page, await seedTwo(page))
   await navigateToView(page, 'Agenda')
-  const row = (text: string) => page.getByTestId('agenda-results-item').filter({ hasText: text })
+  const row = agendaRow(page)
   for (const text of [TASK, OTHER]) {
     await row(text).getByTestId('task-marker').click()
-    await expect(row(text)).toHaveCount(0)
+    await expect(row(text).getByTestId('task-checkbox-done')).toBeVisible()
   }
+  // Ticked rows stay a while after the last press: one wait for both.
+  for (const text of [TASK, OTHER]) await expect(row(text)).toHaveCount(0)
 
   await page.keyboard.press('Control+z')
   await expect.poll(read).toEqual(['DONE', 'TODO'])
@@ -81,8 +86,18 @@ test('two ticks in the Agenda come back newest first, and are redone in their or
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+z')
   await expect.poll(read).toEqual(['TODO', 'TODO'])
+})
 
-  // What an earlier view did stays: this one has nothing to undo.
+test('what an earlier view did stays: the next one has nothing to undo @journal', async ({
+  page,
+}) => {
+  const read = states(page, await seedTwo(page))
+  await navigateToView(page, 'Agenda')
+  const row = agendaRow(page)
+  await row(TASK).getByTestId('task-marker').click()
+  await expect(row(TASK)).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect.poll(read).toEqual(['TODO', 'TODO'])
   await page.keyboard.press('Control+y')
   await expect.poll(read).toEqual(['DONE', 'TODO'])
   // A step belongs to the view its answer finds.
