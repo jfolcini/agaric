@@ -30,6 +30,7 @@ import { InfoPopover } from '@/components/ui/info-popover'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
+import { formatTimestamp } from '@/lib/format'
 import { opTypeLabel } from '@/lib/history-utils'
 import { cn } from '@/lib/utils'
 
@@ -198,7 +199,7 @@ function HistoryListItemInner({
                   e.stopPropagation()
                   onRestoreToHere(entry)
                 }}
-                aria-label={t('history.restoreToHereLabel')}
+                aria-label={`${t('history.restoreToHereLabel')} ${formatTimestamp(entry.created_at, 'full')}`}
               >
                 <RotateCcw />
                 {/* Visible only on touch (`coarse:`) so SRs that

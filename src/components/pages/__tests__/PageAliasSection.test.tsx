@@ -20,6 +20,7 @@ const defaultProps = {
   onStartEditing: vi.fn(),
   onStopEditing: vi.fn(),
   onCancelEditing: vi.fn(),
+  returnFocusRef: { current: null },
 }
 
 beforeEach(() => {
@@ -103,6 +104,32 @@ describe('PageAliasSection interaction', () => {
     rerender(<PageAliasSection {...defaultProps} aliases={['my-alias']} editingAliases />)
 
     expect(screen.getByLabelText('New alias input')).toHaveFocus()
+  })
+
+  it('gives the focus to Edit as the editor closes, or with no alias to the page menu', () => {
+    const kebab = document.createElement('button')
+    document.body.append(kebab)
+    const props = { ...defaultProps, returnFocusRef: { current: kebab } }
+    const { rerender } = render(<PageAliasSection {...props} aliases={['a']} editingAliases />)
+    rerender(<PageAliasSection {...props} aliases={['a']} />)
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus()
+
+    rerender(<PageAliasSection {...props} editingAliases />)
+    rerender(<PageAliasSection {...props} />)
+    expect(kebab).toHaveFocus()
+    kebab.remove()
+  })
+
+  it('leaves the focus where a press on something else took it', () => {
+    const { rerender } = render(
+      <PageAliasSection {...defaultProps} aliases={['a']} editingAliases />,
+    )
+    const elsewhere = document.createElement('button')
+    document.body.append(elsewhere)
+    elsewhere.focus()
+    rerender(<PageAliasSection {...defaultProps} aliases={['a']} />)
+    expect(elsewhere).toHaveFocus()
+    elsewhere.remove()
   })
 
   it('cancels on Escape', async () => {

@@ -792,7 +792,8 @@ describe('HistoryListItem', () => {
     it('names the action in its label, its touch label and its tooltip', async () => {
       const user = userEvent.setup()
       renderInListbox(defaultProps())
-      const button = screen.getByRole('button', { name: 'Go back to here' })
+      const when = formatTimestamp(1736942400000, 'full')
+      const button = screen.getByRole('button', { name: `Go back to here ${when}` })
       expect(screen.getByTestId('restore-to-here-touch-label')).toHaveTextContent('Go back')
       await user.hover(button)
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
