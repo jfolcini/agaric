@@ -11,7 +11,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   On a phone the drawer closes on it.
 - **Switch by index**: `Alt+1` through `Alt+9` (`⌥1`–`⌥9` on macOS) jump to the first nine spaces alphabetically, so adding or renaming a space can change which key a space has.
   The switcher's rows show the key where there is a keyboard (on a touch device, once a hardware keyboard has been used).
-- **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space.
+- **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space; its tooltip names the space you are in.
 - **Manage spaces** in Settings › Spaces, also reached from *Manage spaces…* at the end of the switcher's list.
   There you create a space (a name and an accent colour), rename it inline (Enter or leaving the field saves, Escape keeps the old name), or change its colour (emerald, blue, violet, amber, rose, slate, orange).
   A space's name and colour reach your other devices, *Personal* and *Work* included.

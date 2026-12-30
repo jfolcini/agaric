@@ -53,19 +53,15 @@ export function RecentPagesGroup({
                 group heading. The page's icon takes the glyph's place. */}
             <PageIcon
               pageId={page.id}
-              className="w-3.5"
               fallback={
                 isBookmarked ? (
                   <Bookmark
-                    className="h-3.5 w-3.5 shrink-0 text-foreground"
+                    className="size-4 shrink-0 text-foreground"
                     fill="currentColor"
                     aria-hidden="true"
                   />
                 ) : (
-                  <Clock
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                  <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )
               }
             />

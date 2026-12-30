@@ -567,12 +567,13 @@ describe('useAutoScrollUnderPointer', () => {
     expect(page.scrollTop).toBe(MAX_SPEED)
   })
 
-  it('scrolls sideways only an area with a scrollbar for it', () => {
+  it.each(['scroll', 'auto'])('scrolls sideways an area with a bar for it (%s)', (overflowX) => {
     const hidden = area(300)
+    hidden.style.overflowX = 'hidden'
     hold(hidden, 800, 300)
     expect(hidden.scrollLeft).toBe(0)
     const tabs = area(300)
-    tabs.style.overflowX = 'scroll'
+    tabs.style.overflowX = overflowX
     const page = area(300, tabs)
     page.style.overflowX = 'scroll'
     hold(tabs, 800, 300)

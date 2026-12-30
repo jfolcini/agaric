@@ -785,6 +785,7 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
     ['focusSearch', { key: 'F', ctrlKey: true, shiftKey: true }],
     ['navigateBack', { key: 'ArrowLeft', ctrlKey: true, altKey: true }],
     ['toggleFocusMode', { key: 'F11' }],
+    ['openSettings', { key: ',', ctrlKey: true }],
   ])('%s closes the open palette, over which it would act unseen', (_id, chord) => {
     useCommandPaletteStore.getState().open$()
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))

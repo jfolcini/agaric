@@ -132,8 +132,8 @@ export const pageHeader: Record<string, string> = {
 
   // Translators: PageHeader kebab menu: screen-reader names of its groups of items: adding things
   // to the page, ways to view it, its template status, and editing it. "Export" is the item that
-  // opens the submenu of ways to copy, save or print the page; "Back" leaves that submenu on a
-  // phone.
+  // opens the submenu of ways to copy, save or print the page; "Back" leaves that submenu, and the
+  // one of "Move to space", on a phone.
   'pageHeader.sectionAdd': 'Add',
   'pageHeader.sectionView': 'View',
   'pageHeader.sectionTemplate': 'Template',

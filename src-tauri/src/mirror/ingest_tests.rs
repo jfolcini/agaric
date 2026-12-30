@@ -152,6 +152,21 @@ impl Fx {
         settle(&self.mat).await;
     }
 
+    /// Add a block with `content` at the end of `page`.
+    async fn append(&self, page: &str, content: &str) {
+        create_block_inner(
+            &self.pool,
+            DEV,
+            &self.mat,
+            "content".into(),
+            content.into(),
+            Some(BlockId::from_trusted(page)),
+            None,
+        )
+        .await
+        .unwrap();
+    }
+
     /// Two ticks: the first sees the file, the second reads it in.
     async fn settle_file(&mut self) {
         self.tick().await;
@@ -410,6 +425,97 @@ async fn a_save_keeping_a_line_only_the_newest_text_holds_is_read_against_it() {
     fx.settle_file().await;
 
     assert_eq!(fx.contents(&page).await, ["x", "e", "y"]);
+}
+
+/// A line Agaric added after the file was first written, then given more words
+/// outside: the older text explains the file as well as the newest.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_only_the_newest_text_holds_given_words_outside_is_no_second_line() {
+    for (first, edited, contents) in [
+        (&[][..], "* call Ana tomorrow\n", &["call Ana tomorrow"][..]),
+        (
+            &["a"][..],
+            "a\n\nthen call Ana\n",
+            &["a", "then call Ana"][..],
+        ),
+        (
+            &["a"][..],
+            "a\n\ncall aunt Ana\n",
+            &["a", "call aunt Ana"][..],
+        ),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, _) = fx.page("Alpha", first).await;
+        fx.tick().await;
+        fx.append(&page, "call Ana").await;
+        fx.tick().await;
+
+        fx.write(edited);
+        fx.settle_file().await;
+
+        assert_eq!(fx.contents(&page).await, contents);
+    }
+}
+
+/// A line Agaric wrote in two goes, then changed outside, is the line of the
+/// newest text: the file also reads as the first go with words of its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_typed_with_a_pause_and_corrected_outside_is_no_second_line() {
+    for (first, whole, edited) in [
+        ("call Ana", "call Ana at nine", "call Ana at ten"),
+        ("meeting", "meeting at 10", "meeting at 11"),
+        (
+            "buy milk",
+            "buy milk and bread, two loaves",
+            "buy milk and eggs",
+        ),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, blocks) = fx.page("Alpha", &["a", first]).await;
+        fx.tick().await;
+        fx.edit(&blocks[1], whole).await;
+        fx.tick().await;
+
+        let file = fx.read();
+        assert!(file.contains(whole), "{file}");
+        fx.write(file.replace(whole, edited));
+        fx.settle_file().await;
+
+        assert_eq!(fx.contents(&page).await, ["a", edited]);
+    }
+}
+
+/// An editor with the text from before Agaric's lines open adds one of its
+/// own. However alike they are, none is taken for the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_line_added_in_a_stale_editor_keeps_the_blocks_agaric_added_since() {
+    for (agaric, theirs) in [
+        (&["buy bread"][..], "buy milk"),
+        (&["call Ana"][..], "call Bob"),
+        (&["2026-12-30 dentist"][..], "2026-12-30 gym"),
+        (&["call Ana and Bob"][..], "call Bob"),
+        (&["one"][..], "oneself"),
+        // The longer line keeps the first one's words, but not the second's.
+        (&["call Ana", "buy bread"][..], "call Ana tomorrow"),
+    ] {
+        let mut fx = Fx::new().await;
+        let (page, _) = fx.page("Alpha", &["a"]).await;
+        fx.tick().await;
+        let opened = fx.read();
+        for line in agaric {
+            fx.append(&page, line).await;
+        }
+        fx.tick().await;
+
+        fx.write(format!("{}\n\n{theirs}\n", opened.trim_end()));
+        fx.settle_file().await;
+
+        let mut contents = fx.contents(&page).await;
+        contents.sort_unstable();
+        let mut all = [&["a", theirs], agaric].concat();
+        all.sort_unstable();
+        assert_eq!(contents, all);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -34,32 +34,41 @@ import {
   Clock,
   Download,
   Feather,
+  FileDown,
   FilePlus2,
   FileSearch,
   FileText,
   Focus,
+  FolderInput,
   Funnel,
   Import,
   Keyboard,
   LayoutTemplate,
+  Link,
+  Link2,
   List,
   ListChevronsDownUp,
   ListChevronsUpDown,
   type LucideIcon,
   Network,
   PanelLeftIcon,
+  Printer,
   RefreshCw,
   RotateCcw,
   Rows3,
   ScrollText,
   Settings as SettingsIcon,
+  Settings2,
+  Smile,
   SunMoon,
   Tag as TagIcon,
+  TextCursorInput,
   Trash2,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react'
+import { flushSync } from 'react-dom'
 
 import { readOpenPageAloud } from '@/hooks/useReadAloud'
 import { setPageBookmarked } from '@/hooks/useStarredPages'
@@ -70,8 +79,8 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
-  foldHeadings,
-  OPEN_OUTLINE_EVENT,
+  type PageAction,
+  requestPageAction,
   openNewMeetingDialog,
   openNewPageDialog,
   openQuickCapture,
@@ -81,6 +90,7 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
+import { isAndroid } from '@/lib/platform'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { useJournalStore } from '@/stores/journal'
@@ -124,8 +134,8 @@ export interface PaletteCommandSpec {
   /**
    * Offered only where *Read aloud* can speak (`speech`), only while it reads (`reading`), or only
    * where there is a keyboard (`keyboard`, `useKeyboardHints`) or an agent can reach the app
-   * (`desktop`), or only online with no sync running (`canSync`), or only while a page is on screen
-   * (`page`), or one that has a bookmark or lacks one.
+   * (`desktop`), or only online with no sync running (`canSync`), or only while the page on screen
+   * has a bookmark or lacks one.
    */
   requires?:
     | 'speech'
@@ -134,7 +144,6 @@ export interface PaletteCommandSpec {
     | 'desktop'
     | 'notPhone'
     | 'canSync'
-    | 'page'
     | 'pageWithBookmark'
     | 'pageWithoutBookmark'
 }
@@ -150,11 +159,6 @@ function bookmarkPageOnScreen(starred: boolean): void {
   const page = pageOnScreen()
   if (page === undefined) notify.error(t('palette.noPageToBookmark'))
   else setPageBookmarked(page.pageId, starred)
-}
-
-function foldHeadingsOnScreen(fold: boolean): void {
-  const page = pageOnScreen()
-  if (page !== undefined) foldHeadings(page.pageId, fold)
 }
 
 // The `go-<view>` entries mirror every `NAV_ITEMS` destination
@@ -470,39 +474,6 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     },
   },
   {
-    id: 'open-outline',
-    labelKey: 'pageHeader.openOutline',
-    category: 'action',
-    icon: List,
-    requires: 'page',
-    run: ({ onClose }) => {
-      onClose()
-      window.dispatchEvent(new CustomEvent(OPEN_OUTLINE_EVENT))
-    },
-  },
-  {
-    id: 'fold-headings',
-    labelKey: 'pageHeader.foldHeadings',
-    category: 'action',
-    icon: ListChevronsDownUp,
-    requires: 'page',
-    run: ({ onClose }) => {
-      onClose()
-      foldHeadingsOnScreen(true)
-    },
-  },
-  {
-    id: 'unfold-headings',
-    labelKey: 'pageHeader.unfoldHeadings',
-    category: 'action',
-    icon: ListChevronsUpDown,
-    requires: 'page',
-    run: ({ onClose }) => {
-      onClose()
-      foldHeadingsOnScreen(false)
-    },
-  },
-  {
     id: 'bookmark-page',
     labelKey: 'pageHeader.addBookmark',
     category: 'action',
@@ -692,9 +663,55 @@ function spaceCommands(): PaletteCommandSpec[] {
     }))
 }
 
-/** Every command there is right now, in the order the palette lists them. */
+/** The rows of the page menu, while a page is on screen to answer them. */
+function pageCommands(): PaletteCommandSpec[] {
+  const page = pageOnScreen()
+  if (page === undefined) return []
+  const command = (
+    action: PageAction,
+    labelKey: string,
+    icon: LucideIcon,
+    space?: { id: string; name: string },
+  ): PaletteCommandSpec => ({
+    id: space === undefined ? `page-${action}` : `page-${action}-${space.id}`,
+    labelKey,
+    ...(space && { labelName: () => space.name }),
+    category: 'action',
+    icon,
+    run: ({ onClose }) => {
+      // Closed first: an open palette takes the focus back from the title and the dialogs.
+      flushSync(onClose)
+      requestPageAction(action, space?.id)
+    },
+  })
+  const { availableSpaces, currentSpaceId } = useSpaceStore.getState()
+  const isSpace = availableSpaces.some((space) => space.id === page.pageId)
+  const targets = isSpace ? [] : availableSpaces.filter((space) => space.id !== currentSpaceId)
+  return [
+    command('rename', 'palette.cmdRenamePage', TextCursorInput),
+    command('add-alias', 'pageHeader.menuAddAlias', Link),
+    command('add-tag', 'pageHeader.menuAddTag', TagIcon),
+    command('properties', 'pageHeader.menuProperties', Settings2),
+    command('set-icon', 'pageHeader.setIcon', Smile),
+    command('outline', 'pageHeader.openOutline', List),
+    command('fold-headings', 'pageHeader.foldHeadings', ListChevronsDownUp),
+    command('unfold-headings', 'pageHeader.unfoldHeadings', ListChevronsUpDown),
+    command('history', 'pageHeader.pageHistory', Clock),
+    command('copy-app-link', 'pageHeader.copyAppLink', Link2),
+    command('save-markdown', 'pageHeader.saveMarkdownFile', FileDown),
+    // As in the menu: printing on Android is out of scope.
+    ...(isAndroid() ? [] : [command('print', 'pageHeader.print', Printer)]),
+    ...targets.map((space) => command('move', 'palette.cmdMovePage', FolderInput, space)),
+    command('delete', 'pageHeader.deletePage', Trash2),
+  ]
+}
+
+/**
+ * Every command there is right now, in the order the palette lists them. A space's name means
+ * going there before it means moving the page there.
+ */
 export function allPaletteCommands(): PaletteCommandSpec[] {
-  return [...PALETTE_COMMANDS, ...spaceCommands(), ...SETTINGS_COMMANDS]
+  return [...PALETTE_COMMANDS, ...spaceCommands(), ...pageCommands(), ...SETTINGS_COMMANDS]
 }
 
 /** Lookup a command by id. Returns undefined for ids that are no longer there. */

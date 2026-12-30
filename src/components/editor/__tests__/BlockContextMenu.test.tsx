@@ -2694,6 +2694,24 @@ describe('BlockContextMenu on a phone', () => {
     expect(await axe(sheet)).toHaveNoViolations()
   })
 
+  it('says which block it is for, and nothing for a selection', () => {
+    const store = createPageBlockStore('PAGE_1')
+    const blocks = [
+      { id: 'BLOCK_01', content: '**Buy** milk' },
+      { id: 'BLOCK_02', content: 'Eggs' },
+    ]
+    store.setState({ blocks: blocks as never })
+    const inPage = (children: React.ReactElement) => (
+      <PageBlockContext.Provider value={store}>{children}</PageBlockContext.Provider>
+    )
+    const { unmount } = renderMenu({}, inPage)
+    expect(screen.getByText('Buy milk')).toBeInTheDocument()
+    unmount()
+    renderMenu({ selectedBlockIds: ['BLOCK_01', 'BLOCK_02'] }, inPage)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByText('Buy milk')).toBeNull()
+  })
+
   it('a press inside the sheet but off the rows keeps it open', async () => {
     const { props } = renderMenu()
     // The dropdown's outside-press listener arms a frame after opening.

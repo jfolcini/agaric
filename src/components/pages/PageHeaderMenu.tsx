@@ -43,6 +43,7 @@ import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -56,6 +57,10 @@ export interface MoveTargetSpace {
 }
 
 const SHORTCUT_HINT_CLASS = 'ml-auto shrink-0'
+
+/** A row that opens rows of its own, by its id. */
+const SECTIONS = ['moveTo', 'exportMenu'] as const
+type Section = (typeof SECTIONS)[number]
 
 export interface PageHeaderMenuProps {
   canRedo: boolean
@@ -114,7 +119,7 @@ export interface PageHeaderMenuProps {
    */
   canvasView?: EditModeSwitchProps['canvas']
   /** The kebab trigger, so focus can return to it. */
-  kebabRef?: React.Ref<HTMLButtonElement> | undefined
+  kebabRef?: React.RefObject<HTMLButtonElement | null> | undefined
   onDeleteRequest: () => void
   onOpenInNewTab?: (() => void) | undefined
   /**
@@ -132,6 +137,8 @@ export interface PageHeaderMenuProps {
   moveTargets?: MoveTargetSpace[] | undefined
   onMoveToSpace?: ((targetSpaceId: string) => void) | undefined
 }
+
+const moveId = (space: MoveTargetSpace): string => `moveTo:${space.id}`
 
 interface ExportRowsProps extends Pick<
   PageHeaderMenuProps,
@@ -198,6 +205,79 @@ function ExportRows({
 
 type ItemProps = (id: string) => React.ComponentProps<'button'>
 
+/** A row that opens rows of its own below it. */
+function SectionRow({
+  section,
+  open,
+  controls,
+  icon,
+  label,
+  onToggle,
+  itemProps,
+  children,
+}: {
+  section: Section
+  open: boolean
+  /** The id of the group its rows are. */
+  controls: string
+  icon: React.ReactNode
+  label: string
+  onToggle: (section: Section) => void
+  itemProps: ItemProps
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <>
+      <button
+        type="button"
+        className={menuRowVariants()}
+        aria-expanded={open}
+        aria-controls={open ? controls : undefined}
+        onClick={() => onToggle(section)}
+        {...itemProps(section)}
+      >
+        {icon}
+        {label}
+        <MenuRowChevron expanded={open} />
+      </button>
+      {open && children}
+    </>
+  )
+}
+
+/** The spaces under *Move to space*. */
+function MoveRows({
+  id,
+  indent,
+  targets,
+  itemProps,
+  onPick,
+}: {
+  id: string
+  indent: 0 | 1
+  targets: readonly MoveTargetSpace[]
+  itemProps: ItemProps
+  onPick: (space: MoveTargetSpace) => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows
+    <div id={id} role="group" aria-label={t('space.moveTo')}>
+      {targets.map((space) => (
+        <button
+          key={space.id}
+          type="button"
+          className={menuRowVariants({ indent })}
+          onClick={() => onPick(space)}
+          {...itemProps(moveId(space))}
+        >
+          <TruncatedText>{space.name}</TruncatedText>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** The checkable Canvas row, which turns the page into a canvas or back (#7214). */
 function CanvasToggleRow({
   isCanvas = false,
@@ -255,7 +335,7 @@ function TemplateSection({
   return (
     <>
       {separator}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows */}
       <div role="group" aria-label={t('pageHeader.sectionTemplate')}>
         <button
           type="button"
@@ -436,28 +516,30 @@ export function PageHeaderMenu({
 }: PageHeaderMenuProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
+  useCloseOnScroll(kebabRef, kebabOpen && !phoneLayout, () => onKebabOpenChange(false))
   const isTouch = useIsTouch()
   const keyboardHints = useKeyboardHints()
   // A touch phone has no tab bar (`TabBar`), so a new tab there could never be seen.
   const offersNewTab = onOpenInNewTab != null && !(isTouch && phoneLayout)
 
-  // The `t('space.moveTo')` entry expands inline (no nested
-  // Radix popover) to keep focus management simple and the a11y tree
-  // flat. The sub-menu is keyboard-navigable via normal Tab order.
-  const [moveSubmenuOpen, setMoveSubmenuOpen] = useState(false)
-  const showMoveEntry =
-    !isSpaceBlock && onMoveToSpace != null && moveTargets != null && moveTargets.length > 0
+  const targets = isSpaceBlock || onMoveToSpace == null ? [] : (moveTargets ?? [])
 
-  // Export opens in place on a desktop, as the block menu's disclosures do, and
-  // drills in on a phone, where the sheet shows its rows alone. The menu
-  // reopens with it closed.
-  const [exportOpen, setExportOpen] = useState(false)
+  // *Move to space* and Export open in place on a desktop, as the block menu's
+  // disclosures do, and drill in on a phone, where the sheet shows their rows
+  // alone. The menu reopens with them closed.
+  const [openSections, setOpenSections] = useState<readonly Section[]>([])
   const [wasOpen, setWasOpen] = useState(kebabOpen)
   if (kebabOpen !== wasOpen) {
     setWasOpen(kebabOpen)
-    if (kebabOpen) setExportOpen(false)
+    if (kebabOpen) setOpenSections([])
   }
+  const drilled = phoneLayout ? openSections[0] : undefined
+  const moveGroupId = useId()
   const exportGroupId = useId()
+  const sectionRows = {
+    moveTo: { groupId: moveGroupId, firstRow: targets.map(moveId)[0] },
+    exportMenu: { groupId: exportGroupId, firstRow: 'copyAppLink' },
+  }
 
   // The menu's one tab stop is the row that last had the focus.
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -487,17 +569,41 @@ export function PageHeaderMenu({
     return () => cancelAnimationFrame(raf)
   }, [kebabOpen, focusItem])
 
-  // A phone's drill unmounts the row that had focus, so focus follows the
-  // drill: into the Export rows, or back onto the Export row.
-  const drillFocus = useRef<string | null>(null)
+  // The row pressed or left can go, so the focus follows: into a section's rows,
+  // or back onto the row that opened them.
+  const nextFocus = useRef<string | null>(null)
   useEffect(() => {
-    const id = drillFocus.current
-    drillFocus.current = null
+    const id = nextFocus.current
+    nextFocus.current = null
     focusItem(id)
-  }, [exportOpen, focusItem])
-  const toggleExport = () => {
-    if (phoneLayout) drillFocus.current = exportOpen ? 'exportMenu' : 'copyAppLink'
-    setExportOpen((open) => !open)
+  }, [openSections, focusItem])
+  const openSection = (section: Section, goIn = phoneLayout) => {
+    if (goIn) nextFocus.current = sectionRows[section].firstRow ?? null
+    setOpenSections((open) => [...open.filter((other) => other !== section), section])
+  }
+  const closeSection = (section: Section) => {
+    nextFocus.current = section
+    setOpenSections((open) => open.filter((other) => other !== section))
+  }
+  const toggleSection = (section: Section) =>
+    openSections.includes(section) ? closeSection(section) : openSection(section)
+
+  /** Right goes into the section whose row has the focus, Left closes the one the focus is in. */
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement
+    const onRowOf = (section: Section) => itemRefs.current.get(section) === target
+    const inside = (section: Section) =>
+      drilled !== undefined || target.closest(`[id="${sectionRows[section].groupId}"]`) !== null
+    if (event.key === 'ArrowRight') {
+      const section = SECTIONS.find(onRowOf)
+      if (section === undefined) return
+      openSection(section, true)
+    } else if (event.key === 'ArrowLeft') {
+      const section = openSections.find((open) => onRowOf(open) || inside(open))
+      if (section === undefined) return
+      closeSection(section)
+    } else return
+    event.preventDefault()
   }
 
   /** Shared props for every roving menuitem button. */
@@ -529,12 +635,15 @@ export function PageHeaderMenu({
     role: 'menu',
     tabIndex: -1,
     'aria-label': t('pageHeader.pageActions'),
+    onKeyDown: handleMenuKeyDown,
   } as const
   // Back to the kebab only when closing left focus nowhere: a row that
-  // focused something (Edit as Markdown's textarea) keeps it.
+  // focused something (Edit as Markdown's textarea) keeps it. It can be out of
+  // view, where a scroll closed the menu, and does not take the page back there.
   const onCloseAutoFocus = (e: Event) => {
     onClosed()
-    if (document.activeElement !== document.body) e.preventDefault()
+    e.preventDefault()
+    if (document.activeElement === document.body) kebabRef?.current?.focus({ preventScroll: true })
   }
 
   const row = menuRowVariants()
@@ -553,20 +662,35 @@ export function PageHeaderMenu({
     />
   )
 
-  const drilledIntoExport = (
+  const moveRows = (
+    <MoveRows
+      id={moveGroupId}
+      indent={phoneLayout ? 0 : 1}
+      targets={targets}
+      itemProps={menuItemProps}
+      onPick={(space) => onMoveToSpace?.(space.id)}
+    />
+  )
+
+  const drilledInto = (section: Section) => (
     <>
-      <button type="button" className={row} onClick={toggleExport} {...menuItemProps('exportBack')}>
+      <button
+        type="button"
+        className={row}
+        onClick={() => closeSection(section)}
+        {...menuItemProps('back')}
+      >
         <ChevronLeft />
         {t('pageHeader.exportBack')}
       </button>
       {separator}
-      {exportRows}
+      {section === 'moveTo' ? moveRows : exportRows}
     </>
   )
 
   const sections = (
     <>
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows */}
       <div role="group" aria-label={t('pageHeader.sectionAdd')}>
         <button type="button" className={row} onClick={onAddAlias} {...menuItemProps('addAlias')}>
           <Link />
@@ -594,7 +718,7 @@ export function PageHeaderMenu({
         />
       </div>
       {separator}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows */}
       <div role="group" aria-label={t('pageHeader.sectionView')}>
         {onFindInPage != null && (
           <button
@@ -669,7 +793,7 @@ export function PageHeaderMenu({
         itemProps={menuItemProps}
       />
       {separator}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows */}
       <div role="group" aria-label={t('pageHeader.sectionEdit')}>
         <button type="button" className={row} onClick={onUndo} {...menuItemProps('undo')}>
           <Undo2 />
@@ -717,55 +841,32 @@ export function PageHeaderMenu({
             {t('pageSource.edit')}
           </button>
         )}
-        {showMoveEntry && (
-          <>
-            <button
-              type="button"
-              className={row}
-              aria-haspopup="menu"
-              aria-expanded={moveSubmenuOpen}
-              onClick={() => setMoveSubmenuOpen((open) => !open)}
-              {...menuItemProps('moveTo')}
-            >
-              <FolderOutput />
-              {t('space.moveTo')}
-              <MenuRowChevron expanded={moveSubmenuOpen} />
-            </button>
-            {moveSubmenuOpen && (
-              <div role="menu" aria-label={t('space.moveTo')}>
-                {moveTargets.map((target) => (
-                  <button
-                    key={target.id}
-                    type="button"
-                    role="menuitem"
-                    className={menuRowVariants({ indent: 1 })}
-                    onClick={() => {
-                      setMoveSubmenuOpen(false)
-                      onMoveToSpace?.(target.id)
-                    }}
-                  >
-                    <TruncatedText>{target.name}</TruncatedText>
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
+        {targets.length > 0 && (
+          <SectionRow
+            section="moveTo"
+            open={openSections.includes('moveTo')}
+            controls={moveGroupId}
+            icon={<FolderOutput />}
+            label={t('space.moveTo')}
+            onToggle={toggleSection}
+            itemProps={menuItemProps}
+          >
+            {moveRows}
+          </SectionRow>
         )}
       </div>
       {separator}
-      <button
-        type="button"
-        className={row}
-        aria-expanded={exportOpen}
-        aria-controls={exportOpen ? exportGroupId : undefined}
-        onClick={toggleExport}
-        {...menuItemProps('exportMenu')}
+      <SectionRow
+        section="exportMenu"
+        open={openSections.includes('exportMenu')}
+        controls={exportGroupId}
+        icon={<FileOutput />}
+        label={t('pageHeader.exportMenu')}
+        onToggle={toggleSection}
+        itemProps={menuItemProps}
       >
-        <FileOutput />
-        {t('pageHeader.exportMenu')}
-        <MenuRowChevron expanded={exportOpen} />
-      </button>
-      {exportOpen && exportRows}
+        {exportRows}
+      </SectionRow>
       {separator}
       <button
         type="button"
@@ -791,7 +892,7 @@ export function PageHeaderMenu({
         trigger={trigger}
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <div {...menuProps}>{exportOpen ? drilledIntoExport : sections}</div>
+        <div {...menuProps}>{drilled ? drilledInto(drilled) : sections}</div>
       </MenuSheet>
     )
   }

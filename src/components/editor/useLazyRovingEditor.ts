@@ -82,6 +82,8 @@ export interface UseLazyRovingEditorResult {
   editorHost: ReactNode
   /** The lazily-loaded editor surface component, or null until the runtime loads. */
   editorSurface: EditorSurfaceComponent | null
+  /** Load the real editor now, and wait until it is live or the tree is gone. */
+  editorLoaded: () => Promise<void>
 }
 
 export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRovingEditorResult {
@@ -107,6 +109,17 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
   liveHandleRef.current = liveHandle
 
   const requestLoad = useCallback(() => setShouldLoad(true), [])
+  const waiting = useRef<(() => void)[]>([])
+  const editorLoaded = useCallback(async () => {
+    if (liveHandleRef.current !== null) return
+    requestLoad()
+    await new Promise<void>((resolve) => waiting.current.push(resolve))
+  }, [requestLoad])
+  const letGo = useCallback(() => {
+    for (const resolve of waiting.current.splice(0)) resolve()
+  }, [])
+  // A key that waits holds pastes and letters back until it is let go.
+  useEffect(() => letGo, [letGo])
 
   // Prefetch + construct the editor off the critical path once the page has
   // painted, so the first interaction is seamless. `requestLoad` (below) also
@@ -211,8 +224,9 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
       // Now, not at the next render: the stub hands its calls on from here.
       liveHandleRef.current = handle
       setLiveHandle(handle)
+      letGo()
     },
-    [],
+    [letGo],
   )
 
   const editorHost: ReactNode = shouldLoad
@@ -228,5 +242,6 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
     rovingEditor: liveHandle ?? stub,
     editorHost,
     editorSurface,
+    editorLoaded,
   }
 }

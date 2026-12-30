@@ -34,10 +34,11 @@ The palette has no filter chips and no toggles.
   A row of Settings is one of the three when no more than two others match, and opens Settings at that row: `backup` finds *Settings › Daily snapshot*.
   A page or tag named exactly as you typed comes before them, so `Enter` opens the page, or lists what has the tag.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
-- **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`) offers that day of the Journal above the commands, the other pages and *Create page*.
-- **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches.
+- **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`, `25.12.`) offers that day of the Journal above the commands, the other pages and *Create page*.
+- **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches. Among those alike, the pages you opened recently come first.
+  The letters that match are marked in the title.
   A page in a folder ranks by its own name as well: `recipes` lists *Home/Recipes* before *Old recipes*.
-  Close misspellings (`alfa` for *Alpha*) still rank well.
+  Marks in a title need not be typed: `whats next` finds *What's next?* and `nodejs` *Node.js*.
 - **Operators** are words here: `not today` finds text with *not* in it.
 - **New page**: *Create page "…"*, below the matches, offers the text as a new page unless a page has that very name.
 - **Keyboard**: `↑` / `↓` walk the list, `Page Up` / `Page Down` go ten rows, `Enter` opens the lit row, `Esc` or a second `Ctrl+K` closes.
@@ -52,8 +53,9 @@ The palette has no filter chips and no toggles.
 - **Footer**: *Search all pages, with filters* opens the Search view with the query filled in, and so does `Ctrl+Shift+F`.
 - **Other shortcuts** that act on the page, such as `Ctrl+N`, `Ctrl+W` or `Ctrl+E`, close the palette first.
 
-**Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` searches tags; `?` lists the keyboard shortcuts.
-The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, bookmark the page on screen, start a quick capture, a sync or an import, and more.
+**Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` lists the tags used most, and searches them all once you type; `?` lists the keyboard shortcuts. `Backspace` in the empty box leads back from each.
+The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, start a quick capture, a sync or an import, and more.
+With a page open they do to it what its *Page actions* menu does: rename it, add an alias or a tag, set its icon, show its properties, outline or history, collapse or expand its headings, copy its app link, save it as Markdown, print it, move it to another space or delete it; and bookmark it.
 Typed text also finds each row of Settings, below the commands.
 Some commands are also found by everyday words: the theme by `dark mode`, `light` or `colours`, *Open Month* by `calendar`, *Copy page as Markdown* by `export`, *Keyboard shortcuts* by `help`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
 The field's grey text says what the mode looks for.

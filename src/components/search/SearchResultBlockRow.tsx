@@ -33,6 +33,7 @@ import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
+import { isQueryBlockText } from '@/lib/query-utils'
 import { cn } from '@/lib/utils'
 
 export interface SearchResultBlockRowProps {
@@ -131,7 +132,9 @@ function SearchResultBlockRowImpl({
       )}
       <div className={ROW_BODY_CLASS}>
         <span className={cn(ROW_TEXT_CLASS, 'text-block-sm line-clamp-2 bidi-plaintext')}>
-          {row.snippet ? (
+          {isQueryBlockText(row.content ?? '') ? (
+            <span className="text-muted-foreground">{t('search.queryBlock')}</span>
+          ) : row.snippet ? (
             <SnippetHighlight
               snippet={row.snippet}
               maxLead={phoneLayout ? PHONE_LEAD : desktopLead}

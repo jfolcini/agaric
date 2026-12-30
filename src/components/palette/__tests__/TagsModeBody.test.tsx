@@ -12,9 +12,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
+import { PALETTE_DEBOUNCE_MS, TAGS_QUERY_LIMIT } from '@/components/palette/constants'
 import { TagsModeBody } from '@/components/palette/TagsModeBody'
 import { Command, CommandList } from '@/components/ui/command'
+import type { TagCacheRow } from '@/lib/bindings'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
@@ -39,6 +40,7 @@ const realFailure = new Error('search backend down')
 function renderBody(
   onEscalate: (query: string) => void = vi.fn(),
   currentSpaceId: string | null = 'space-1',
+  allTags: readonly TagCacheRow[] = [],
   onAnswer: (query: string | null) => void = vi.fn(),
 ) {
   // The search effect only fires once the space store is ready.
@@ -49,7 +51,7 @@ function renderBody(
   return render(
     <Command label="Palette">
       <CommandList>
-        <TagsModeBody onEscalate={onEscalate} onAnswer={onAnswer} t={t} />
+        <TagsModeBody allTags={allTags} onEscalate={onEscalate} onAnswer={onAnswer} t={t} />
       </CommandList>
     </Command>,
   )
@@ -57,6 +59,8 @@ function renderBody(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // Nothing typed asks the search nothing.
+  useCommandPaletteStore.setState({ query: 'tag' })
 })
 
 afterEach(() => {
@@ -69,9 +73,7 @@ describe('TagsModeBody', () => {
       items: [{ id: 'b1', content: 'urgent' } as never],
     } as never)
     renderBody()
-    await waitFor(() => {
-      expect(screen.getByTestId('palette-tags-group')).toBeInTheDocument()
-    })
+    await screen.findByTestId('palette-tag-b1')
     expect(mockSearch).toHaveBeenCalled()
     expect(mockNotify.error).not.toHaveBeenCalled()
   })
@@ -108,7 +110,24 @@ describe('TagsModeBody', () => {
     expect(screen.getByTestId('palette-tags-empty')).toBeInTheDocument()
   })
 
+  it('lists the most used tags until something is typed', () => {
+    useCommandPaletteStore.setState({ query: '' })
+    const tag = (name: string, usage_count: number): TagCacheRow => ({
+      tag_id: name,
+      name,
+      usage_count,
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+    const many = Array.from({ length: TAGS_QUERY_LIMIT }, (_, i) => tag(`rare-${i}`, 1))
+    renderBody(vi.fn(), 'space-1', [...many, tag('work', 2), tag('garden', 7), tag('car', 2)])
+    const names = screen.getAllByRole('option').map((row) => row.textContent)
+    expect(names).toHaveLength(TAGS_QUERY_LIMIT)
+    expect(names.slice(0, 4)).toEqual(['garden', 'car', 'work', 'rare-0'])
+    expect(mockSearch).not.toHaveBeenCalled()
+  })
+
   it('shows the welcome text when there is no space to search', () => {
+    useCommandPaletteStore.setState({ query: '' })
     renderBody(vi.fn(), null)
     expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsWelcomeEmpty')
     expect(mockSearch).not.toHaveBeenCalled()
@@ -117,7 +136,7 @@ describe('TagsModeBody', () => {
   it('answers what is typed with no tags when there is no space to search', async () => {
     useCommandPaletteStore.setState({ query: '#plan' })
     const onAnswer = vi.fn()
-    renderBody(vi.fn(), null, onAnswer)
+    renderBody(vi.fn(), null, [], onAnswer)
     await waitFor(() => expect(onAnswer).toHaveBeenLastCalledWith('#plan'))
     expect(screen.getByTestId('palette-tags-empty')).toHaveTextContent('palette.tagsNoResults')
     expect(mockSearch).not.toHaveBeenCalled()
@@ -156,8 +175,8 @@ describe('TagsModeBody', () => {
     it('keeps only the rows the typed text is in, and says "none" only once it is answered', async () => {
       const pending = deferSearches()
       renderBody()
-      expect(screen.queryByTestId('palette-tags-empty')).not.toBeInTheDocument()
       await typeAndWait('wor', PALETTE_DEBOUNCE_MS)
+      expect(screen.queryByTestId('palette-tags-empty')).not.toBeInTheDocument()
       const answer = found('work', 'Homework')
       answer.items.push({ id: 'unnamed', content: null } as (typeof answer.items)[number])
       await act(async () => pending.get('wor')?.(answer))

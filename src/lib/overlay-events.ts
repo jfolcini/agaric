@@ -121,9 +121,6 @@ export function openNewMeetingDialog(): void {
  */
 export const TOGGLE_PAGE_MODE_EVENT = 'agaric:togglePageMode'
 
-/** The command palette's *Open outline*: the header of the page on screen answers it. */
-export const OPEN_OUTLINE_EVENT = 'agaric:openOutline'
-
 /** Fold (`true`) or unfold (`false`) every heading of a page. */
 export interface FoldHeadingsRequest {
   pageId: string
@@ -144,3 +141,31 @@ export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
 
 /** The command palette's *Sync now*: `App` answers it as it does the sidebar's Sync row. */
 export const SYNC_NOW_EVENT = 'agaric:syncNow'
+
+/** What the command palette asks of the page on screen; `PageHeader` answers as its menu does. */
+export type PageAction =
+  | 'rename'
+  | 'add-alias'
+  | 'add-tag'
+  | 'properties'
+  | 'set-icon'
+  | 'outline'
+  | 'fold-headings'
+  | 'unfold-headings'
+  | 'history'
+  | 'copy-app-link'
+  | 'save-markdown'
+  | 'print'
+  | 'move'
+  | 'delete'
+
+export const PAGE_ACTION_EVENT = 'agaric:pageAction'
+
+/** `spaceId` is where to `move` the page. */
+export function requestPageAction(action: PageAction, spaceId = ''): void {
+  window.dispatchEvent(
+    new CustomEvent<{ action: PageAction; spaceId: string }>(PAGE_ACTION_EVENT, {
+      detail: { action, spaceId },
+    }),
+  )
+}

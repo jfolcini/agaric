@@ -183,7 +183,7 @@ export const block: Record<string, string> = {
   'status.lastSyncedInfo': 'Temps écoulé depuis la dernière synchronisation réussie',
   'status.importedMessage': '{{totalBlocks}} blocs importés depuis {{fileCount}} fichier(s)',
   'status.loadingLabel': 'Chargement de l’état',
-  'status.upToDate': 'Tout est à jour.',
+  'status.noWorkWaiting': 'Aucun travail en attente.',
   'status.workingThrough_one': 'Traitement de {{count}} modification.',
   'status.workingThrough_other': 'Traitement de {{count}} modifications.',
   'status.missedChanges_one':

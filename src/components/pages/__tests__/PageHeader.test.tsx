@@ -40,7 +40,13 @@ import { writeText } from '@/lib/clipboard'
 import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { type NameChange, subscribeToNameChanges } from '@/lib/name-change-bus'
-import { OPEN_OUTLINE_EVENT, TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
+import {
+  FOLD_HEADINGS_EVENT,
+  type FoldHeadingsRequest,
+  type PageAction,
+  requestPageAction,
+  TOGGLE_PAGE_MODE_EVENT,
+} from '@/lib/overlay-events'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
@@ -2197,12 +2203,6 @@ describe('PageHeader kebab menu (#639)', () => {
     })
   })
 
-  it('the palette’s Open outline opens it too', async () => {
-    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
-    act(() => void window.dispatchEvent(new CustomEvent(OPEN_OUTLINE_EVENT)))
-    expect(await screen.findByRole('dialog', { name: t('outline.title') })).toBeInTheDocument()
-  })
-
   it('renders page actions menu button', async () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
@@ -3434,6 +3434,67 @@ describe('PageHeader  header outlet migration', () => {
 // entry is hidden when the page itself is a space block (spaces can't
 // be nested inside other spaces).
 
+describe('PageHeader, asked by the command palette', () => {
+  const BLOCK_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  const ask = (action: PageAction) => act(async () => requestPageAction(action))
+  beforeEach(() => setupTagMock([]))
+
+  it.each(['Roadmap', `See [[${BLOCK_ID}]]`])('puts the caret in the title %j', async (title) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title={title} />)
+    await ask('rename')
+    await waitFor(() => {
+      const field = screen.getByRole('textbox', { name: 'Page title' })
+      expect(field).toHaveAttribute('contenteditable')
+      expect(field).toHaveFocus()
+    })
+  })
+
+  it.each([
+    ['add-alias', () => screen.findByLabelText('New alias input')],
+    ['add-tag', () => screen.findByPlaceholderText('Search or create tag...')],
+    ['properties', () => screen.findByRole('dialog', { name: 'Properties' })],
+    ['set-icon', () => screen.findByRole('dialog', { name: 'Page icon' })],
+    ['outline', () => screen.findByRole('dialog', { name: 'Outline' })],
+    ['delete', () => screen.findByRole('alertdialog')],
+  ] as const)('opens what the menu row opens for %s', async (action, shown) => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask(action)
+    expect(await shown()).toBeInTheDocument()
+  })
+
+  it('folds and unfolds the headings, on a page that has some', async () => {
+    const asked = vi.fn((e: Event) => (e as CustomEvent<FoldHeadingsRequest>).detail)
+    window.addEventListener(FOLD_HEADINGS_EVENT, asked)
+    onTestFinished(() => window.removeEventListener(FOLD_HEADINGS_EVENT, asked))
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask('fold-headings')
+    expect(asked).not.toHaveBeenCalled()
+
+    act(() => pageStore.setState({ blocks: [makeBlock({ id: 'H', content: '# Head' })] }))
+    await ask('fold-headings')
+    await ask('unfold-headings')
+    expect(asked.mock.results.map(({ value }) => value)).toEqual([
+      { pageId: 'PAGE_1', fold: true },
+      { pageId: 'PAGE_1', fold: false },
+    ])
+  })
+
+  it('copies the app link', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask('copy-app-link')
+    expect(mockedWriteText).toHaveBeenCalledExactlyOnceWith('agaric://page/PAGE_1')
+  })
+
+  it('opens the history of the page', async () => {
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    await ask('history')
+    expect(useNavigationStore.getState()).toMatchObject({
+      currentView: 'history',
+      pendingHistoryPage: { id: 'PAGE_1', title: 'My Page' },
+    })
+  })
+})
+
 describe('PageHeader Move to space (Phase 2)', () => {
   /**
    * Install an invoke mock for a page of the current space. Like the backend
@@ -3519,7 +3580,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     await user.click(screen.getByRole('button', { name: /page actions/i }))
     await user.click(await screen.findByText(/Move to space/i))
 
-    const submenu = await screen.findByRole('menu', { name: /Move to space/i })
+    const submenu = await screen.findByRole('group', { name: /Move to space/i })
     const targets = within(submenu).getAllByRole('menuitem')
     expect(targets.map((item) => item.textContent)).toEqual(['Work'])
   })
@@ -3565,6 +3626,17 @@ describe('PageHeader Move to space (Phase 2)', () => {
     })
     expect(mockedToastSuccess.mock.calls[0]?.[1]).toHaveProperty('action.label', t('action.undo'))
     expect(mockedAnnounce).not.toHaveBeenCalled()
+  })
+
+  it('moves to the space the command palette names', async () => {
+    setupPage()
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    act(() => requestPageAction('move', SEED_IDS.SPACE_WORK))
+    await waitFor(() => {
+      expect(mockedToastSuccess.mock.calls.map(([message]) => message)).toEqual([
+        'Page moved to Work',
+      ])
+    })
   })
 
   // Moving the CURRENTLY-VIEWED page used to reload the
@@ -3717,7 +3789,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
     await user.click(await screen.findByText(/Move to space/i))
-    await screen.findByRole('menu', { name: /Move to space/i })
+    await screen.findByRole('group', { name: /Move to space/i })
 
     await waitFor(
       async () => {

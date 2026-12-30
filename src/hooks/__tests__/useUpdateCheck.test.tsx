@@ -34,7 +34,7 @@ import {
   useUpdateCheck,
   useUpdateStatus,
 } from '@/hooks/useUpdateCheck'
-import { PREFERENCES, readPreference } from '@/lib/preferences'
+import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 // ── Module mocks ────────────────────────────────────────────────────
 // These need to be hoisted, hence the `vi.mock` + module-scope captured
@@ -643,13 +643,16 @@ describe('update status (#3076)', () => {
   })
 
   it('captures status=error and says so in a toast (manual path)', async () => {
+    const lastCheckedAt = '2020-01-01T00:00:00.000Z'
+    writePreference(PREFERENCES.updateStatus, { status: 'up-to-date', lastCheckedAt })
     mockCheck.mockRejectedValueOnce(new Error('network down'))
 
     await checkForUpdatesNow()
 
     const persisted = readPreference(PREFERENCES.updateStatus)
     expect(persisted.status).toBe('error')
-    expect(persisted.lastCheckedAt).toBeTypeOf('string')
+    // "Last checked" keeps the time of the check that got an answer.
+    expect(persisted.lastCheckedAt).toBe(lastCheckedAt)
     // The manual path still surfaces a toast on failure.
     expect(notify.error).toHaveBeenCalledWith(i18n.t('help.updateCheckFailedLabel'))
   })

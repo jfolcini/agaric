@@ -6,7 +6,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
@@ -54,7 +54,7 @@ import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { foldHeadings, OPEN_OUTLINE_EVENT } from '@/lib/overlay-events'
+import { foldHeadings, PAGE_ACTION_EVENT, type PageAction } from '@/lib/overlay-events'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
 import { cleanPath, pathParts } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
@@ -430,12 +430,6 @@ export function PageHeader({
     setKebabOpen(false)
   }, [])
 
-  useEffect(() => {
-    const open = () => setOutlineOpen(true)
-    window.addEventListener(OPEN_OUTLINE_EVENT, open)
-    return () => window.removeEventListener(OPEN_OUTLINE_EVENT, open)
-  }, [])
-
   const handleFoldHeadings = useFoldHeadings(pageId, closeKebab, { canvasView, sourceShown })
 
   // On a phone the find field is in the search sheet. A keyboard has its key for it.
@@ -573,6 +567,37 @@ export function PageHeader({
     }
     await requestMove({ ids: [pageId], targetSpaceId, targetName, onMoved, onFailed })
   }
+
+  // The palette is gone by then, so nothing here hands the focus to the kebab first.
+  const onPageAction = useEffectEvent((e: Event) => {
+    const { action, spaceId } = (e as CustomEvent<{ action: PageAction; spaceId: string }>).detail
+    const run: Record<PageAction, () => void> = {
+      rename: () => {
+        // A title with a link in it is no field, and becomes one with the focus.
+        const field = titleRow?.querySelector<HTMLElement>('h1 [role="textbox"]')
+        if (field) focusEndOf(field)
+      },
+      'add-alias': handleKebabAddAlias,
+      'add-tag': handleKebabAddTag,
+      properties: handleKebabOpenProperties,
+      'set-icon': () => setIconPickerOpen(true),
+      outline: handleKebabOpenOutline,
+      'fold-headings': () => handleFoldHeadings?.(true),
+      'unfold-headings': () => handleFoldHeadings?.(false),
+      history: handleKebabOpenHistory,
+      'copy-app-link': () => void handleCopyAppLink(),
+      'save-markdown': () => void handleSaveMarkdownFile(),
+      print: () => void handlePrint(),
+      move: () => void handleMoveToSpace(spaceId),
+      delete: () => requestDelete(pageId, title),
+    }
+    run[action]()
+  })
+  useEffect(() => {
+    const listener = (e: Event): void => onPageAction(e)
+    window.addEventListener(PAGE_ACTION_EVENT, listener)
+    return () => window.removeEventListener(PAGE_ACTION_EVENT, listener)
+  }, [])
 
   // The user edits the title's DOM directly, so with nothing typed it is put back to the title.
   useEffect(() => {

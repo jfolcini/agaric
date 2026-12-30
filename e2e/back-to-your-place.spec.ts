@@ -445,13 +445,15 @@ test.describe('Back from a day to the place in the journal @journal', () => {
       ),
     )
     await page.getByRole('tab', { name: 'Weekly view' }).click()
-    await expect(section(page, saturday).getByTestId('day-task')).toHaveCount(6)
+    // The seed's own tasks for yesterday and tomorrow stand here too, on a Sunday or a Friday.
+    const errands = section(page, saturday).getByTestId('day-task').filter({ hasText: 'errand' })
+    await expect(errands).toHaveCount(6)
     await section(page, saturday).evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await placeAtRest(page)
     const left = await topOf(page, saturday)
 
     await openDayAndBack(page, saturday)
-    await expect(section(page, saturday).getByTestId('day-task')).toHaveCount(6)
+    await expect(errands).toHaveCount(6)
     await expect.poll(() => topOf(page, saturday)).toBe(left)
 
     await page.getByRole('button', { name: 'Previous week' }).click()
