@@ -1033,6 +1033,7 @@ mod tests {
         for (query, line) in [
             ("train night", "The Night Tráin to Rome"),
             ("packing rome train", "The Night Tráin to Rome"),
+            ("packing", "Packing"),
         ] {
             let found = search(query, None).await.unwrap();
             assert_eq!(found.items[0].inside.as_deref(), Some(line), "{query}");
