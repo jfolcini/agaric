@@ -9,7 +9,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { Underline } from '@/editor/extensions/underline'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -2986,4 +2986,30 @@ describe('list input rules: typed list and task markers', () => {
       expect(onCheckbox).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('a paste of files', () => {
+  it('leaves the focus in the text, for the keys pressed right after it', async () => {
+    const { result } = renderHook(() => useRovingEditor())
+    await waitFor(() => expect(result.current.editor).not.toBeNull())
+    const { dom } = (result.current.editor as Editor).view
+    const box = document.createElement('div')
+    box.append(dom)
+    document.body.append(box)
+    onTestFinished(() => box.remove())
+    result.current.mount('A', 'one')
+    dom.focus()
+
+    const picture = new DataTransfer()
+    picture.items.add(new File(['x'], 'cat.png', { type: 'image/png' }))
+    const paste = new ClipboardEvent('paste', {
+      clipboardData: picture,
+      bubbles: true,
+      cancelable: true,
+    })
+    dom.dispatchEvent(paste)
+
+    expect(dom).toHaveFocus()
+    expect(paste.defaultPrevented).toBe(true)
+  })
 })
