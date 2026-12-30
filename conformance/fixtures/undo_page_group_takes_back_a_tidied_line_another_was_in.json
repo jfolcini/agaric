@@ -1,5 +1,5 @@
 {
-  "description": "A block with changes of its own that the app tidied away (`delete_leaked_block`) stays a step of the positional undo: an edit of a block in the Trash cannot be undone, so its delete has to go first.",
+  "description": "A block the app tidied away (`delete_leaked_block`) stays a step of the positional undo where another op names it: a move out of it cannot be undone while it is in the Trash, so its delete has to go first.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -24,6 +24,19 @@
         "id": "B2",
         "page_id": "B1",
         "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "two",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
         "position": 1,
         "priority": null,
         "scheduled_date": null,
@@ -34,26 +47,29 @@
         "content": "",
         "deleted_at": "DELETED",
         "due_date": null,
-        "id": "B3",
+        "id": "B4",
         "page_id": "B1",
-        "parent_id": "B2",
-        "position": 1,
+        "parent_id": "B1",
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 8,
+      "count": 10,
       "ops": [
         {
           "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "move_block"
         },
         {
           "op_type": "delete_block"
@@ -62,10 +78,13 @@
           "op_type": "restore_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "move_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "move_block"
+        },
+        {
+          "op_type": "delete_block"
         },
         {
           "op_type": "delete_block"
@@ -80,28 +99,29 @@
       "code": null,
       "error": null,
       "name": "tidy_away",
-      "returns": ["B3#deleted_at=DELETED#descendants_affected=1"]
+      "returns": ["B4#deleted_at=DELETED#descendants_affected=1"]
     },
     {
       "code": null,
       "error": null,
       "name": "undo_the_line",
       "returns": [
-        "undo_page_group#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false#block_id=B3",
-        "undo_page_group#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3",
-        "undo_page_group#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false#block_id=B3",
+        "undo_page_group#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false#block_id=B4",
+        "undo_page_group#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B3",
+        "undo_page_group#reversed_op_type=move_block#new_op_type=move_block#is_redo=false#block_id=B3",
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B4",
         "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false#block_id=B3"
       ]
     }
   ],
-  "name": "undo_page_group_takes_back_a_line_emptied_and_tidied",
+  "name": "undo_page_group_takes_back_a_tidied_line_another_was_in",
   "ops": [
     {
       "args": {
         "blockType": "content",
-        "content": "",
-        "index": null,
-        "parentId": "S2",
+        "content": "two",
+        "index": 0,
+        "parentId": "S1",
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
@@ -112,26 +132,42 @@
     },
     {
       "args": {
-        "blockId": "C1",
-        "toText": "typed"
+        "blockType": "content",
+        "content": "",
+        "index": 2,
+        "parentId": "S1",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
-      "command": "edit_block",
-      "comment": "O2 — written in."
+      "command": "create_block",
+      "comment": "O2 — a blank line."
     },
     {
       "args": {
         "blockId": "C1",
-        "toText": ""
+        "newIndex": 0,
+        "newParentId": "C2"
       },
-      "command": "edit_block",
-      "comment": "O3 — and emptied."
+      "command": "move_block",
+      "comment": "O3 — the line goes into it."
     },
     {
       "args": {
-        "blockId": "C1"
+        "blockId": "C1",
+        "newIndex": 0,
+        "newParentId": "S1"
+      },
+      "command": "move_block",
+      "comment": "O4 — and out again."
+    },
+    {
+      "args": {
+        "blockId": "C2"
       },
       "command": "delete_leaked_block",
-      "comment": "O4 — left blank, so tidied away.",
+      "comment": "O5 — left blank, so tidied away.",
       "name": "tidy_away",
       "via": "command"
     },
@@ -142,7 +178,7 @@
         "windowMs": 60000
       },
       "command": "undo_page_group",
-      "comment": "O5 — takes all four back.",
+      "comment": "O6 — takes all five back.",
       "name": "undo_the_line",
       "via": "command"
     }

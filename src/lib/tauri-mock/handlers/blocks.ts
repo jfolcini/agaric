@@ -1980,13 +1980,13 @@ export const blocksHandlers = {
     }
   },
 
-  // `delete_leaked_block_inner`: the same delete, its op the app's own unless the block has seen
-  // more than its create.
+  // `delete_leaked_block_inner`: the same delete, its op the app's own unless another op than the
+  // block's create names it.
   delete_leaked_block: (args): WithOps<DeleteResponse> => {
     const blockId = (args as Record<string, unknown>)['blockId'] as string
-    const before = opLog.filter((op) => JSON.parse(op.payload).block_id === blockId)
+    const naming = opLog.filter((op) => op.payload.includes(blockId))
     const deleted = blocksHandlers.delete_block({ blockId })
-    if (before.length !== 1 || before[0]?.op_type !== 'create_block') return deleted
+    if (naming.length !== 1 || naming[0]?.op_type !== 'create_block') return deleted
     for (const op of opLog) {
       if (deleted.op_refs.some((ref) => ref.seq === op.seq)) op.origin = 'housekeeping'
     }
