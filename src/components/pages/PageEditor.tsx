@@ -6,7 +6,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DonePanel } from '@/components/agenda/DonePanel'
@@ -36,6 +36,12 @@ import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
+import {
+  holdScroll,
+  placeOf,
+  type ScrollPlace,
+  scrollPlace,
+} from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
 import { unwrap } from '@/lib/app-error'
@@ -286,14 +292,25 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     setSourcePageId(null)
   }
   const sourceMode = sourcePageId === pageId && isTagPage === false
-  const { afterFlush } = pageMode
+  const { afterFlush, editorRef: pageModeRef } = pageMode
+  // Where the page was when source mode opened: the buffer opens there, and closing it goes back.
+  const [sourceFrom, setSourceFrom] = useState<{ place: ScrollPlace | null; top: number }>({
+    place: null,
+    top: 0,
+  })
   const handleEditSource = useCallback(() => {
+    const caretIn =
+      pageModeRef.current?.cursor()?.blockId ?? useBlockStore.getState().focusedBlockId
+    const top = document.getElementById('main-content')?.scrollTop ?? 0
+    // At its top a page shows its title, and the buffer what comes before the blocks.
+    const place = (caretIn && placeOf(caretIn)) || (top === 0 ? null : scrollPlace())
     // Page mode's unsaved text first, or the buffer would load without it.
     afterFlush(() => {
       setFocused(null)
+      setSourceFrom({ place, top })
       setSourcePageId(pageId)
     })
-  }, [pageId, setFocused, afterFlush])
+  }, [pageId, setFocused, afterFlush, pageModeRef])
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
@@ -322,10 +339,17 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   useEffect(() => {
     if (!focusKebab.current) return
     focusKebab.current = false
-    kebabRef.current?.focus()
+    kebabRef.current?.focus({ preventScroll: true })
   }, [sourceClosed])
+  const backToPlace = useEffectEvent(() => holdScroll(sourceFrom.place, sourceFrom.top))
+  const heldAfter = useRef(0)
+  useEffect(() => {
+    if (sourceClosed === heldAfter.current) return undefined
+    heldAfter.current = sourceClosed
+    return backToPlace()
+  }, [sourceClosed, pageId])
   // The buffer's link to page mode, which opens on the store, so that is read again first. The
-  // header is read again too, and the caret goes to the page's start: nothing else takes the focus.
+  // header is read again too, and the caret goes to the block it opened at: nothing else takes the focus.
   const { changeMode } = pageMode
   const handleSwitchToPage = useCallback(() => {
     void pageStore
@@ -334,10 +358,12 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       .finally(() => {
         setSourcePageId(null)
         setSourceClosed((closed) => closed + 1)
-        setFocused(pageStore.getState().blocks[0]?.id ?? null)
+        const read = pageStore.getState()
+        const blockId = sourceFrom.place?.blockId
+        setFocused(blockId && read.blocksById.has(blockId) ? blockId : (read.blocks[0]?.id ?? null))
         changeMode('page')
       })
-  }, [pageStore, changeMode, setFocused])
+  }, [pageStore, changeMode, setFocused, sourceFrom])
 
   // Clear undo state for the previous page when navigating away or unmounting
   useEffect(
@@ -458,6 +484,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       {sourceMode ? (
         <PageSourceEditor
           pageId={pageId}
+          openAt={sourceFrom.place}
           onClose={handleCloseSource}
           onSwitchToPage={handleSwitchToPage}
           pageModeBlocked={pageMode.blocked}

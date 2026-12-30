@@ -16,14 +16,18 @@
  * contents, rendering breadcrumbs over an empty pane; see `zoomedVisible`.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { holdScroll, placeOf, type ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { hiddenRows, outlineOf } from '@/lib/section-fold'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { SelectAllScopeIds, ZoomedBlocks } from '@/lib/zoom-scope'
+import { useBlockStore } from '@/stores/blocks'
+import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, recordNextAsReplace } from '@/stores/navigation-history'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 export interface BreadcrumbItem {
   id: string
@@ -143,8 +147,11 @@ export function useBlockZoom(
   const rebaseCacheRef = useRef<RebaseCache>(undefined)
   rebaseCacheRef.current ??= new Map()
 
+  // Where each block zoomed into stood.
+  const placesRef = useRef(new Map<string, ScrollPlace | null>())
   const zoomIn = useCallback(
     (blockId: string) => {
+      placesRef.current.set(blockId, placeOf(blockId))
       setZoomedBlockId(blockId)
     },
     [setZoomedBlockId],
@@ -285,6 +292,33 @@ export function useBlockZoom(
     rebaseCacheRef.current = nextRebased
     return viewScope(result)
   }, [zoomedBlockId, blocks, collapseVisible, collapsedIds])
+
+  // A zoom that ends leaves its block where it stood, with the block cursor on it: the zoomed pane
+  // was shorter, so the scroller is near the top by now.
+  const paneRef = useRef(zoomedVisible)
+  const paneBeforeRef = useRef(zoomedVisible)
+  useLayoutEffect(() => {
+    paneBeforeRef.current = paneRef.current
+    paneRef.current = zoomedVisible
+  })
+  const leftRef = useRef<string | null>(null)
+  useEffect(() => {
+    const left = leftRef.current
+    leftRef.current = zoomedBlockId
+    if (left === null || left === zoomedBlockId) return undefined
+    if (!paneRef.current.some((b) => b.id === left)) return undefined
+    // A link went to another block.
+    if (useNavigationStore.getState().selectedBlockId !== null) return undefined
+    const { focusedBlockId, setSelected } = useBlockStore.getState()
+    if (focusedBlockId === null) setSelected([left])
+    // A caret in the zoomed pane stays where it is.
+    else if (!paneBeforeRef.current.some((b) => b.id === focusedBlockId)) return undefined
+    const { setRevealBlockId } = useInPageFindStore.getState()
+    setRevealBlockId(left)
+    // One the history zoomed into, or a key while it was out of view.
+    const place = placesRef.current.get(left) ?? { blockId: left, top: window.innerHeight / 3 }
+    return holdScroll(place, 0, () => setRevealBlockId(null))
+  }, [zoomedBlockId])
 
   // See `UseBlockZoomReturn.selectAllIds` for why the page-wide arm is legal.
   const selectAllIds = useMemo<SelectAllScopeIds>(

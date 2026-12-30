@@ -89,7 +89,7 @@ function SpaceDot({ space, ...props }: { space: SpaceRow } & ComponentProps<'spa
 }
 
 interface SpaceSwitcherProps {
-  /** Runs after an item has taken the user to Settings › Spaces. */
+  /** Runs after an item has taken the user to another space, or to Settings › Spaces. */
   onNavigate?: () => void
 }
 
@@ -116,6 +116,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
       return
     }
     setCurrentSpace(next)
+    onNavigate?.()
   }
 
   const accentDot = activeSpace != null && (

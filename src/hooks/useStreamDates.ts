@@ -37,12 +37,13 @@ import { journalPageMap } from '@/lib/calendar-page-dates-cache'
 import { formatDate, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 
 /** Number of days revealed per `loadOlder()` call (one "batch"), at the least. */
 export const STREAM_BATCH_DAYS = 14
 
-/** Number of days shown on first mount (today + the preceding span). */
+/** Number of days shown on the first visit (today + the preceding span); a later one shows as many as were loaded. */
 export const STREAM_INITIAL_DAYS = 14
 
 /** Subtract `n` whole days from a date (local time, DST-safe via setDate). */
@@ -88,9 +89,13 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
     return Math.max(0, Math.floor(ms / 86_400_000))
   }, [today])
 
-  const [oldestOffset, setOldestOffset] = useState(() =>
-    Math.min(STREAM_INITIAL_DAYS - 1, maxOffset),
-  )
+  const [oldestOffset, setOldestOffset] = useState(() => {
+    const days = Math.max(STREAM_INITIAL_DAYS, useJournalStore.getState().streamDays)
+    return Math.min(days - 1, maxOffset)
+  })
+  useEffect(() => {
+    useJournalStore.setState({ streamDays: oldestOffset + 1 })
+  }, [oldestOffset])
 
   const dates = useMemo(() => {
     const out: Date[] = []

@@ -419,6 +419,20 @@ test.describe('Finding a setting @settings', () => {
       .toMatchObject([{ url: expect.stringMatching(/\/docs\/guides\/README\.md$/) }])
   })
 
+  test('a section opens at its title, wherever the last one was scrolled', async ({ page }) => {
+    // Tall enough for the rail to be pinned: reaching a tab that is not scrolls the view up.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const main = page.locator('#main-content')
+    await openSettingsTab(page, 'Keyboard')
+    await main.evaluate((el) => el.scrollTo(0, 1500))
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(1500)
+    await openSettingsTab(page, 'Appearance')
+    await expect(
+      page.getByRole('heading', { name: 'Appearance', exact: true }).first(),
+    ).toBeInViewport()
+    expect(await main.evaluate((el) => el.scrollTop)).toBe(0)
+  })
+
   test('the last of many results is a scroll of the list away', async ({ page }) => {
     // Tall enough for the rail to be pinned, so the page's own scroll does not move it.
     await page.setViewportSize({ width: 1280, height: 800 })

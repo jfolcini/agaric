@@ -52,6 +52,21 @@ export function descendantGlob(title: string): string {
   return `${title.replace(GLOB_SIGNIFICANT, '?')}/*`
 }
 
+/** `path` with each part trimmed and the empty ones left out; empty when nothing remains. */
+export function cleanPath(path: string): string {
+  return path
+    .split('/')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .join('/')
+}
+
+/** A page name as typed: a clean path, whose slash at the end stays to ask for a page in that folder. */
+export function typedPageName(raw: string): string {
+  const path = cleanPath(raw)
+  return path !== '' && raw.trim().endsWith('/') ? `${path}/` : path
+}
+
 export function buildPageTree(
   pages: Array<{ id: string; content: string | null }>,
   /** What makes two segments the same node; tag names nest in any case. */

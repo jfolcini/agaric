@@ -7,7 +7,8 @@
  * `[[` picker's own matcher (`matchPages`). Whether a page already carries the
  * name follows the picker's own rule for a typed name: a title or an alias,
  * ignoring case. Then Open it is the primary action and Create is disabled.
- * A blank title creates the first free `Untitled N`.
+ * A blank title creates the first free `Untitled N`, and one that ends in a
+ * slash the first free one in that folder.
  *
  * In a space with templates the page can start from one: its lines are put in
  * before the page opens, since an open page without lines gets an empty first
@@ -50,6 +51,7 @@ import { type BlockRow, commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { typedPageName } from '@/lib/page-tree'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { insertTemplateBlocks, loadTemplatePages } from '@/lib/template-utils'
@@ -213,7 +215,7 @@ export function NewPageDialog({
 
   const runSearch = useCallback(async (value: string): Promise<SearchResult | null> => {
     const seq = ++searchSeqRef.current
-    const name = value.trim()
+    const name = typedPageName(value)
     let next: SearchResult = { ...NO_RESULT, name }
     if (name !== '') {
       try {
@@ -239,7 +241,7 @@ export function NewPageDialog({
     if (startTitle.trim() !== '') search.schedule(startTitle)
   }, [startTitle, search])
 
-  const name = title.trim()
+  const name = typedPageName(title)
   const existing = result.name === name ? result.existing : undefined
   const slash = name.lastIndexOf('/')
   const parentPath = slash > 0 ? name.slice(0, slash) : ''

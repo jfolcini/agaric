@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { setActiveEditor } from '@/editor/active-editor'
-import { holdCaret } from '@/editor/held-caret'
+import { posOfSpan } from '@/editor/click-caret'
+import { editedSpan, holdCaret } from '@/editor/held-caret'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockContext, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -180,5 +181,24 @@ describe('holdCaret', () => {
     roving.unmount()
     editor.destroy()
     expect(reopen?.()).toBeNull()
+  })
+})
+
+describe('editedSpan', () => {
+  it.each([
+    { where: 'the start', text: 'one two', at: 1 },
+    { where: 'a word', text: 'one two', at: 5 },
+    { where: 'the end', text: 'one two', at: 8 },
+    { where: 'the end of bold', text: 'one **two** three', at: 8 },
+    { where: 'a second paragraph', text: 'one\n\ntwo', at: 6 },
+  ])('is the block and its caret at $where, as the editor opens on it again', async (c) => {
+    const { editor } = await editA(c.text, c.at)
+    const edited = editedSpan()
+    expect(edited?.blockId).toBe('A')
+    expect(edited && posOfSpan(editor.state.doc, edited.span)).toEqual({ from: c.at, to: c.at })
+  })
+
+  it('is none without a block being edited', () => {
+    expect(editedSpan()).toBeNull()
   })
 })
