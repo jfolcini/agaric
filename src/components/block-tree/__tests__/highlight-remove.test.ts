@@ -107,6 +107,7 @@ function remove(
       span,
       cutInto: cutInto.includes(block),
       attachedAfter: attachedAfter.includes(block),
+      touched: false,
     }
   })
   return removeHighlight(highlighted, schema, putCaret, replacement)

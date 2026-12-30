@@ -77,7 +77,8 @@ function enumerateUndoGroup(
         new Date(o.created_at).getTime() >= since &&
         !wasReversed(o) &&
         opInPageScope(o, scope) &&
-        !isPageBirthOp(o, pageId),
+        !isPageBirthOp(o, pageId) &&
+        !isTidiedBlankLineOp(o, since),
     ),
   )
 
@@ -98,6 +99,33 @@ function enumerateUndoGroup(
   }
 
   return group
+}
+
+/** The parent a move or a create names. */
+interface MockParents {
+  new_parent_id?: string | null
+  parent_id?: string | null
+}
+
+/** The create or the delete of a blank line come and gone, as `enumerate_undo_group_in_tx` leaves out. */
+function isTidiedBlankLineOp(entry: MockOpLogEntry, since: number): boolean {
+  const comesOrGoes = (o: MockOpLogEntry) =>
+    o.op_type === 'create_block' || o.op_type === 'delete_block'
+  if (!comesOrGoes(entry)) return false
+  const id = opBlockId(entry)
+  const block = id === null ? undefined : blocks.get(id)
+  return (
+    block?.['deleted_at'] != null &&
+    block['block_type'] === 'content' &&
+    ((block['content'] as string | null) ?? '').trim() === '' &&
+    ![...blocks.values()].some((child) => child['parent_id'] === id) &&
+    !opLog.some((o) => {
+      const recent = new Date(o.created_at).getTime() >= since
+      if (opBlockId(o) === id) return !recent || !comesOrGoes(o)
+      const { new_parent_id: to, parent_id: under } = JSON.parse(o.payload) as MockParents
+      return recent && (to ?? under) === id
+    })
+  )
 }
 
 /**

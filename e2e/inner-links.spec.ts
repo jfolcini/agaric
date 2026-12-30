@@ -81,7 +81,7 @@ test.describe('Inner links — rendering @editor @pages', () => {
     const blockTree = page.getByTestId('block-tree')
     await expect(blockTree.locator('[data-testid="block-link-chip"]')).toHaveCount(1)
     const tagChips = blockTree.locator('[data-testid="tag-ref-chip"]')
-    expect(await tagChips.count()).toBeGreaterThanOrEqual(2)
+    await expect(tagChips).toHaveCount(2)
     await expect(blockTree.locator('strong')).toHaveCount(1)
   })
 })
