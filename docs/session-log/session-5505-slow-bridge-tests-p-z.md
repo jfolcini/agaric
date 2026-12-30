@@ -54,7 +54,7 @@ The run of all 143 specs also found `space-move-property-loss` at 6.0 s; it take
 - *A question none of whose buttons could be pressed.* The quicker `rename-nested.spec.ts` failed about once in 60 runs. A dialog's backdrop closed in 150 ms and the dialog in 200 ms. Asked for again between the two, the dialog kept its place and got a new backdrop above it, for good. Dialogs, questions and sheets now leave together with their backdrop.
 - *Ctrl+Z right after* Move to space *took back the change before the move.* `undo-from-message.spec.ts` failed once in 15 runs with the processor busy. The app first asks what the move would remove, and undo waited only for the move itself. It now waits from the press on.
 
-**One test was at fault.** `query-table-columns.spec.ts` clicked elsewhere within the 50 ms after a drop in which dnd-kit takes every click; it now waits that out as the other drag tests do.
+**Two tests were at fault.** `paste-lands.spec.ts` read the stored order once, which could be just before the pasted block moved in, and then waited for the page to show that; it reads both again now. `query-table-columns.spec.ts` clicked elsewhere within the 50 ms after a drop in which dnd-kit takes every click; it now waits that out as the other drag tests do.
 
 `removed-picture.spec.ts` failed four times in the same run; #8101 and #8105 fixed that.
 

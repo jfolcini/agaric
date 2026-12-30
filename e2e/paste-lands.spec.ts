@@ -78,11 +78,13 @@ async function expectInPageMode(
 
 /** The page's block ids once page mode shows `count` blocks and the backend holds the same. */
 async function settledIds(page: Page, pageId: string, count: number): Promise<string[]> {
-  await expect.poll(() => storedIds(page, pageId)).toHaveLength(count)
-  await expect
-    .poll(async () => (await shownBlocks(page)).map((b) => b.id))
-    .toEqual(await storedIds(page, pageId))
-  return storedIds(page, pageId)
+  let ids: string[] = []
+  await expect(async () => {
+    ids = await storedIds(page, pageId)
+    expect(ids).toHaveLength(count)
+    expect((await shownBlocks(page)).map((b) => b.id)).toEqual(ids)
+  }).toPass({ intervals: [100] })
+  return ids
 }
 
 async function listStyle(page: Page, blockId: string): Promise<string | null> {
