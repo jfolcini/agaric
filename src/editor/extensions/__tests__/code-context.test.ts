@@ -5,7 +5,7 @@ import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { atTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
 import {
@@ -20,6 +20,7 @@ import {
   rowsOf,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { searchSlashCommands } from '@/lib/slash-commands'
 
 let editor: Editor
 
@@ -110,17 +111,35 @@ describe('the pickers', () => {
     expect(active(atTagPickerPluginKey)).toBe(open)
   })
 
-  it('leaves a typed / in code alone, but opens the menu a chord asks for', () => {
+  it('leaves a typed / in code alone, but opens the menu a chord asks for', async () => {
     editor = new Editor({
       element: document.createElement('div'),
-      extensions: [Document, Paragraph, Text, CodeBlock, SlashCommand],
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        CodeBlock,
+        SlashCommand.configure({ items: (query) => searchSlashCommands(query, []) }),
+      ],
       content: '<pre><code></code></pre>',
     })
     type(editor, '/')
     expect(active(slashCommandPluginKey)).toBe(false)
     openSlashPicker(editor, 'turn')
     expect(active(slashCommandPluginKey)).toBe(true)
-    editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    // Letters no type has: closed, the menu would leave the next ones in the block.
+    type(editor, 'zzz me')
+    expect(active(slashCommandPluginKey)).toBe(true)
+    const { dom } = editor.view
+    await vi.waitFor(() => expect(dom.getAttribute('aria-expanded')).toBe('false'))
+    // Enter closes the menu itself: a new line, though taken out again, would be a step for Ctrl+Z.
+    const texts: string[] = []
+    editor.on('transaction', ({ transaction }) => texts.push(transaction.doc.textContent))
+    const enter = new KeyboardEvent('keydown', { key: 'Enter' })
+    editor.view.someProp('handleKeyDown', (on) => on(editor.view, enter))
+    expect(texts.filter((text) => text.includes('\n'))).toEqual([])
+    expect(active(slashCommandPluginKey)).toBe(false)
+    expect(editor.state.doc.textContent).toBe('/')
     type(editor, ' /')
     expect(active(slashCommandPluginKey)).toBe(false)
   })

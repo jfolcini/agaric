@@ -54,7 +54,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleIndentTouch':
     'Deslize para a esquerda para mover esta linha para fora e para a direita para trazê-la de volta.',
   'welcome.exampleSlash':
-    'Digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
+    'Em uma nova linha, digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
   'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
   'welcome.exampleTags': 'Etiquetas reúnem linhas de toda parte: {{tag}}.',
   'welcome.exampleUndo': 'Excluiu algo? Desfazer traz de volta, e a lixeira também guarda.',

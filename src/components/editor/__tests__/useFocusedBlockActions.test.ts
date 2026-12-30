@@ -86,8 +86,9 @@ describe('handleTurnIntoFocused', () => {
     const { ed, turnInto } = setup()
     act(() => turnInto())
 
-    await waitFor(() => expect(popup.props?.query).toBe('turn'))
-    expect(slashCommandPluginKey.getState(ed.state)).toMatchObject({ active: true, query: 'turn' })
+    // At once: a letter typed next is the list's, not the block's.
+    expect(slashCommandPluginKey.getState(ed.state)).toMatchObject({ active: true, query: 'turn ' })
+    await waitFor(() => expect(popup.props?.query).toBe('turn '))
   })
 
   it('runs the picked command with the block text exactly as before', async () => {
@@ -101,17 +102,20 @@ describe('handleTurnIntoFocused', () => {
     expect(textAtCommand).toEqual([TEXT])
   })
 
-  it('closing the picker leaves the text unchanged and puts the caret back', async () => {
-    const { ed, caret, turnInto } = setup()
-    act(() => turnInto())
-    await waitFor(() => expect(popup.props).not.toBeNull())
+  it.each([1, 3])(
+    'closing the picker after %i presses leaves the text unchanged and puts the caret back',
+    async (presses) => {
+      const { ed, caret, turnInto } = setup()
+      for (let press = 0; press < presses; press += 1) act(() => turnInto())
+      await waitFor(() => expect(popup.props).not.toBeNull())
 
-    act(() => exitSuggestion(ed.view, slashCommandPluginKey))
+      act(() => exitSuggestion(ed.view, slashCommandPluginKey))
 
-    expect(popup.props).toBeNull()
-    expect(ed.getText()).toBe(TEXT)
-    expect(ed.state.selection.from).toBe(caret)
-  })
+      expect(popup.props).toBeNull()
+      expect(ed.getText()).toBe(TEXT)
+      expect(ed.state.selection.from).toBe(caret)
+    },
+  )
 
   it('a caret moved past the trigger into the first word closes the picker and keeps the word', async () => {
     const { ed, turnInto } = setup()

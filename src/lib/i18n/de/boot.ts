@@ -56,7 +56,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleIndentTouch':
     'Wische nach links, um diese Zeile auszurücken, und nach rechts, um sie wieder einzurücken.',
   'welcome.exampleSlash':
-    'Tippe /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
+    'Tippe in einer neuen Zeile /, um alles Mögliche hinzuzufügen: eine Überschrift, eine Tabelle, ein Foto.',
   'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
   'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
   'welcome.exampleUndo':

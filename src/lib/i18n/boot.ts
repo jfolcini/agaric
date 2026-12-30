@@ -100,7 +100,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleUnder': 'Lines can sit under other lines.',
   'welcome.exampleIndent': 'Shift+Tab moves this line out, Tab moves it back in.',
   'welcome.exampleIndentTouch': 'Swipe left to move this line out, right to move it back in.',
-  'welcome.exampleSlash': 'Type / to add anything: a heading, a table, a photo.',
+  'welcome.exampleSlash': 'On a new line, type / to add anything: a heading, a table, a photo.',
   'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
   'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
   'welcome.exampleUndo': 'Deleted something? Undo brings it back, and the Trash keeps it too.',

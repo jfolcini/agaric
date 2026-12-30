@@ -28,7 +28,7 @@ const DESKTOP_LINES = [
   'This one is due today. Click the date to change it.',
   'Lines can sit under other lines.',
   'Shift+Tab moves this line out, Tab moves it back in.',
-  'Type / to add anything: a heading, a table, a photo.',
+  'On a new line, type / to add anything: a heading, a table, a photo.',
   'This is a link: Ideas. Type [[ to make your own.',
   'Tags gather lines from everywhere: example.',
   'Deleted something? Undo brings it back, and the Trash keeps it too.',

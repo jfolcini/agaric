@@ -53,13 +53,18 @@ export function matchesKeys(e: ChordEvent, keys: string): boolean {
 }
 
 /** A block type with a key of its own, as `TURN_INTO_BLOCK` names it. */
-export type TurnIntoChord = `h${1 | 2 | 3 | 4 | 5 | 6}` | 'bullet-list' | 'numbered-list'
+export type TurnIntoChord =
+  | 'paragraph'
+  | `h${1 | 2 | 3 | 4 | 5 | 6}`
+  | 'bullet-list'
+  | 'numbered-list'
 
 /** The block type whose key `e` is, or null. */
 export function turnIntoChord(e: ChordEvent): TurnIntoChord | null {
   for (const level of [1, 2, 3, 4, 5, 6] as const) {
     if (matchesShortcutBinding(e, `heading${level}`)) return `h${level}`
   }
+  if (matchesShortcutBinding(e, 'plainText')) return 'paragraph'
   if (matchesShortcutBinding(e, 'bulletList')) return 'bullet-list'
   return matchesShortcutBinding(e, 'numberedList') ? 'numbered-list' : null
 }
