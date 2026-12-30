@@ -116,7 +116,7 @@ test.describe('Property drawer @editor', () => {
     await expect(sheet.getByText('Block properties')).toBeVisible()
 
     // Verify both properties are listed: context and project
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 
@@ -203,7 +203,7 @@ test.describe('Set property via drawer @editor', () => {
     await expect(sheet.getByText('No properties set')).not.toBeVisible()
 
     // The new property should now appear in the drawer
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
   })
 })
 
@@ -301,7 +301,7 @@ test.describe('Delete property via drawer @editor', () => {
     await expect(sheet.getByText('Block properties')).toBeVisible()
 
     // Both properties should be visible
-    await expect(sheet.getByText('context', { exact: true })).toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
 
     // Click the delete (X) button for the first property
@@ -311,7 +311,7 @@ test.describe('Delete property via drawer @editor', () => {
 
     // The "context" property should disappear from the drawer
     // (project should remain)
-    await expect(sheet.getByText('context', { exact: true })).not.toBeVisible()
+    await expect(sheet.getByText('Context', { exact: true })).not.toBeVisible()
     await expect(sheet.getByText('Project', { exact: true })).toBeVisible()
   })
 })
@@ -345,7 +345,7 @@ test.describe('Property definitions view @editor', () => {
     await expect(settingsPanel.locator('li', { hasText: 'context' })).toBeVisible()
     await expect(settingsPanel.locator('li', { hasText: 'project' })).toBeVisible()
     await expect(settingsPanel.locator('li', { hasText: 'context' })).toContainText('text')
-    await expect(settingsPanel.locator('li', { hasText: 'project' })).toContainText('select')
+    await expect(settingsPanel.locator('li', { hasText: 'project' })).toContainText('choice')
   })
 
   test('search filters property definitions by key', async ({ page }) => {
@@ -418,7 +418,7 @@ test.describe('Property definitions view @editor', () => {
       .fill('small, large')
     await create.click()
 
-    await expect(settingsPanel.locator('ul > li', { hasText: 'Size' })).toContainText('select')
+    await expect(settingsPanel.locator('ul > li', { hasText: 'Size' })).toContainText('choice')
     expect(await storedDefinition(page, 'size')).toMatchObject({
       value_type: 'select',
       options: '["small","large"]',
@@ -606,7 +606,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
     await expect(row('context')).toBeVisible()
 
     await chooseSelectOption(page, DEFINITIONS_IN, 'Work')
-    await expect(row('status')).toContainText('select')
+    await expect(row('status')).toContainText('choice')
     await expect(row('context')).toHaveCount(0)
 
     await chooseSelectOption(page, DEFINITIONS_IN, 'Personal')
@@ -694,7 +694,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
     await navigateToView(page, 'Journal')
     const panel = await openPropertiesSettings(page)
     await chooseSelectOption(page, DEFINITIONS_IN, 'Work')
-    await expect(panel.locator('ul > li', { hasText: 'project' })).toContainText('select')
+    await expect(panel.locator('ul > li', { hasText: 'project' })).toContainText('choice')
   })
 })
 
