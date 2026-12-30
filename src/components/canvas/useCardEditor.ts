@@ -45,6 +45,7 @@ import type { TextPoint } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import { closesFence, documentFenceOpener } from '@/editor/source-buffer-document'
 import type { InlineNode } from '@/editor/types'
 import {
   type BlockKeyboardCallbacks,
@@ -77,33 +78,41 @@ export interface CardEditor extends CardEditing {
   navigateTo: (id: string, openPage: NavigateToPageFn) => Promise<void>
 }
 
-const TASK_BOX = /^\[[ xX]\] /
 const NUMBERED = /^\d+\./
-const FENCE = /^\s*(?:```|~~~)/
 
 /**
- * A line of Markdown without what makes it a heading, a list item, a task or a quote. Its indent
- * stays, and a numbered item's number, which says something as text too.
+ * A line of Markdown without what makes it a heading, a list item or a quote. Its indent stays, and
+ * what says something as text too: a numbered item's number and a task's box.
  */
 function unmarked(line: string): string {
   const text = line.trimStart()
   if (NUMBERED.test(text)) return line
   const indent = line.slice(0, line.length - text.length)
-  return indent + stripBlockMarker(text).replace(TASK_BOX, '')
+  return indent + (text === '>' ? '' : stripBlockMarker(text))
+}
+
+const isMathFence = (line: string): boolean => line.trim() === '$$'
+
+/** What ends the code or display math `line` opens, in a list item too, or null if it opens none. */
+function verbatimEnd(line: string): ((line: string) => boolean) | null {
+  const fence = documentFenceOpener(line)
+  if (fence !== null) return (later) => closesFence(later, fence)
+  return isMathFence(unmarked(line)) ? isMathFence : null
 }
 
 /**
  * `text` as one block's inline content: each line's inline Markdown, a line break between lines. The
- * lines of code keep every sign.
+ * lines of code and of display math keep every sign.
  */
 function asLines(text: string): InlineNode[] {
   const nodes: InlineNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
-  let code = false
+  let ends: ((line: string) => boolean) | null = null
   for (const [at, line] of lines.entries()) {
     if (at > 0) nodes.push({ type: 'hardBreak' })
-    if (FENCE.test(line)) code = !code
-    nodes.push(...parseLine(code ? line : unmarked(line)))
+    nodes.push(...parseLine(ends === null ? unmarked(line) : line))
+    if (ends === null) ends = verbatimEnd(line)
+    else if (ends(line)) ends = null
   }
   return nodes
 }

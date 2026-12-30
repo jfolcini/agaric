@@ -293,24 +293,26 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await expect(detail).toHaveText('Bold detail')
   })
 
-  test('a selected card shows over the one it overlaps', async ({ page }) => {
+  test('a selected card shows over the one it overlaps, and under the labels', async ({ page }) => {
     const pageId = await seedCanvasPage(page, OVERLAP)
-    for (const [content, rect] of [
-      ['Under card', '[0,0,240,120]'],
-      ['Over card', '[120,60,240,120]'],
+    const under = await seedBlock(page, pageId, 'Under card')
+    const over = await seedBlock(page, pageId, 'Over card')
+    for (const [blockId, key, value] of [
+      [under, 'canvas_rect', '[0,0,240,120]'],
+      [over, 'canvas_rect', '[120,60,240,120]'],
+      [under, `canvas_edge_${over}`, '{"label":"causes"}'],
     ] as const) {
-      const id = await seedBlock(page, pageId, content)
-      await ipc(page, 'set_property', { blockId: id, key: 'canvas_rect', value: text(rect) })
+      await ipc(page, 'set_property', { blockId, key, value: text(value) })
     }
     await openPage(page, OVERLAP)
     await expect(cards(page)).toHaveCount(2)
-    /** The card on top where the two overlap. */
+    /** The card on top where the two overlap, clear of the label. */
     const onTop = async () => {
       const { x, y } = await box(card(page, 'Over card'))
       return await page.evaluate(
         ([atX, atY]) =>
           document.elementFromPoint(atX, atY)?.closest('[data-testid="canvas-card"]')?.textContent,
-        [x + 60, y + 30] as const,
+        [x + 10, y + 10] as const,
       )
     }
     expect(await onTop()).toBe('Over card')
@@ -318,6 +320,13 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await card(page, 'Under card').click({ position: { x: 40, y: 30 } })
 
     await expect.poll(onTop).toBe('Under card')
+    const label = page.getByTestId('canvas-edge-label')
+    const { x, y, width, height } = await box(label)
+    const seen = await page.evaluate(
+      ([atX, atY]) => document.elementFromPoint(atX, atY)?.textContent,
+      [x + width / 2, y + height / 2] as const,
+    )
+    expect(seen).toBe('causes')
   })
 
   test('a card far outside the viewport is not drawn, and Fit draws it again', async ({ page }) => {

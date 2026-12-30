@@ -217,9 +217,9 @@ export interface PageBlockState {
    * chunk. Only committed chunks leave the store, each its own undo entry, so
    * one Ctrl+Z stays within what `undo_ops` takes. A block nested in another
    * listed block must not be listed (`computeSelectionRoots`). Shows no toast:
-   * the caller says what failed.
+   * the caller says what failed. `name` names the step for an undo's message.
    */
-  removeMany: (ids: readonly string[]) => Promise<RemoveManyResult>
+  removeMany: (ids: readonly string[], name?: string) => Promise<RemoveManyResult>
 
   /**
    * Split `markdown` with newlines into blocks: the first line edits the

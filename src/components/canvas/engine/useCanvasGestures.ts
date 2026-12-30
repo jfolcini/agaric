@@ -190,6 +190,7 @@ export function useCanvasGestures(
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastTap = useRef<(Pick<Press, 'x' | 'y' | 'cardId'> & { time: number }) | null>(null)
   const keepsFocus = useRef(false)
+  /** Whether a finger's taps add to the selection, which ends once it is empty. */
   const adding = useRef(false)
   /** Where the pointer of the drag under way is. */
   const pointer = useRef<ScreenPoint>({ clientX: 0, clientY: 0 })
@@ -289,6 +290,10 @@ export function useCanvasGestures(
   }
   const followCamera = useEffectEvent(follow)
   useEffect(() => store.subscribe('camera', () => followCamera()), [store])
+  useEffect(
+    () => store.subscribe('selection', () => void (adding.current &&= store.selection.size > 0)),
+    [store],
+  )
 
   /** Pan on, frame by frame, while the drag is held at the viewport's edge. */
   const panAtEdge = (): void => {
@@ -384,12 +389,9 @@ export function useCanvasGestures(
     return store.edgeAt(worldAt(viewport, clientX, clientY), reach)
   }
 
-  /** Whether taps still add to the selection: once it is empty they do not. */
-  const addsMore = (): boolean => (adding.current &&= store.selection.size > 0)
-
   const click = ({ cardId, additive, endsEdit, label, touch, x, y }: Press): void => {
     if (cardId !== null) {
-      const adds = additive || (touch && addsMore())
+      const adds = additive || (touch && adding.current)
       announcer.select(adds ? toggled(store.selection, cardId) : [cardId])
       return
     }
@@ -450,7 +452,7 @@ export function useCanvasGestures(
     const nested = nestedCounts(pageId, pageStore.getState().blocks)
     void pageStore
       .getState()
-      .removeMany(ids)
+      .removeMany(ids, 'deleteBlock')
       .then(({ failed, affectedPageIds, opRefs }) => {
         // A page nested under a deleted card went with it: the `[[` picker hears of it only here.
         notifyPagesRemoved([], spaceId, affectedPageIds)
@@ -490,7 +492,7 @@ export function useCanvasGestures(
    */
   const isSecondTap = ({ touch, cardId, x, y }: Press, time: number): boolean => {
     const prior = lastTap.current
-    lastTap.current = !touch || viewOnly || addsMore() ? null : { cardId, x, y, time }
+    lastTap.current = !touch || viewOnly || adding.current ? null : { cardId, x, y, time }
     if (lastTap.current === null || prior === null) return false
     const near = cardId !== null || Math.hypot(x - prior.x, y - prior.y) <= TOUCH_TARGET / 2
     return prior.cardId === cardId && near && time - prior.time <= DOUBLE_TAP
@@ -576,6 +578,8 @@ export function useCanvasGestures(
     onPointerDown: (e) => {
       const touch = e.pointerType === 'touch'
       lastPressWasTouch.current = touch
+      // Its `touchend` never came where the release took the touched element away.
+      keepsFocus.current = false
       // A second finger makes two, the camera's pinch: what the first began is given up.
       if (touch && !e.isPrimary) {
         drop(e)

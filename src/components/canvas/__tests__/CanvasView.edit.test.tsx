@@ -595,10 +595,34 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     // The blank line is a break: read again, each line is text of this block, not a second
     // paragraph. A number says something as text, and a sign in code is code.
     expect(first).toBe(
-      'Title\\\n\\\none **bold**\n  nested\ndone\nquoted\n2\\. second\n\\`\\`\\`\n\\- code\n\\`\\`\\`\nlast',
+      'Title\\\n\\\none **bold**\n  nested\n\\[x\\] done\nquoted\n2\\. second\n\\`\\`\\`\n\\- code\n\\`\\`\\`\nlast',
     )
     expect(dispatch('get_block', { blockId: alpha })).toMatchObject({ parent_id: pageId })
     expect(cardOf(alpha).querySelector('strong')?.textContent).toBe('bold')
+  })
+
+  it.each([
+    [
+      'code in a list item',
+      '- ```sh\n  # install\n  ```\n- after',
+      '```sh\n  # install\n  ```\nafter',
+    ],
+    [
+      'a fence in a longer one',
+      '````\n```\n# a\n```\n- b\n````\n# c',
+      '````\n```\n# a\n```\n- b\n````\nc',
+    ],
+    ['tildes in backticks', '```\n~~~\n# a\n```\n# b', '```\n~~~\n# a\n```\nb'],
+    ['display math', '$$\n- x\n+ y\n$$\n- z', '$$\n- x\n+ y\n$$\nz'],
+    ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],
+  ])('pasted %s keeps the signs that are its own', async (_what, pasted, shown) => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.selectAll())
+
+    paste(editor, pasted)
+
+    expect(editor.getText({ blockSeparator: '\n' })).toBe(shown)
   })
 
   it('a pasted HTML list is lines of the card’s text too', async () => {

@@ -105,7 +105,7 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 
 `CanvasView` owns one roving editor (`useCardEditor`), which moves between cards as `BlockTree`'s moves between rows; every other card renders static.
 
-- The keymap stays attached with the outline's actions inert (`INERT_BLOCK_KEYBOARD_CALLBACKS`): Enter breaks the line, and nothing splits, nests or merges a card. A multi-line paste stays in the card as lines, their block markers stripped (`asLines`), except in fenced code.
+- The keymap stays attached with the outline's actions inert (`INERT_BLOCK_KEYBOARD_CALLBACKS`): Enter breaks the line, and nothing splits, nests or merges a card. A multi-line paste stays in the card as lines, their block markers stripped (`asLines`), except a number, a task's box, and what fenced code and display math hold.
 - The viewport is `overflow: clip`, so ProseMirror's scroll-into-view cannot move the world behind d3's back.
 - A double-click on empty canvas, *Add card* or `N` creates a card (`useNewCard`) and opens it for editing. A card left blank when its edit ends is removed and taken back out of history.
 - A card made from another (a click on its side dot, Alt and an arrow key, or a dot dropped on empty canvas) takes that card's shape, colour and size and is connected from it: two writes, the card and then the connector on its source, in one undo entry, so the blank-card rule takes both back. A click or a key places it at the first free spot on that side of the source's drawn box (`besideSpot`, then `freeSpot`); a drop centres it on the pointer.

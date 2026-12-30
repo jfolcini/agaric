@@ -325,10 +325,10 @@ function CardViewInner({
         className={cn(
           'absolute top-0 left-0 flex flex-col text-card-foreground [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent',
           // A selected card lies over the ones it overlaps, as its handles do.
-          'data-selected:z-10',
+          'data-selected:not-data-editing:z-10',
           // The card being edited clips nothing: the editor's bubble menu shows above its text, and
           // its `scrollIntoView` would scroll a hidden box under the camera.
-          'data-editing:z-10 data-editing:overflow-visible',
+          'data-editing:z-11 data-editing:overflow-visible',
           // The tint's and the coloured edge's shares are mirrored in `theme-contrast.test.ts`.
           '[--card-surface:var(--card)] [--card-edge:var(--muted-foreground)] [--card-ring:1px]',
           'data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_20%,var(--card))] dark:data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_9%,var(--card))]',

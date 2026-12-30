@@ -527,9 +527,12 @@ describe('CanvasView on a tablet: a hold', () => {
     tap(card('Gamma'))
     expect(selected()).toEqual(['Alpha', 'Gamma'])
 
+    // Empty, the selection ends it, whatever the next gesture is: here a hold.
     tap(viewport(), onScreen(300, 200))
     expect(selected()).toEqual([])
-    tap(card('Alpha'))
+    hold(card('Alpha'))
+    touchUp(card('Alpha'))
+    expect(selected()).toEqual(['Alpha'])
     tap(card('Beta'))
     expect(selected()).toEqual(['Beta'])
   })
@@ -700,6 +703,9 @@ describe('CanvasView on a tablet: a double tap', () => {
     expect(
       await screen.findByRole('textbox', { name: t('canvas.connectorLabelField') }),
     ).toBeInTheDocument()
+    // The label tapped is gone, and its `touchend` with it: the next tap keeps its click.
+    tap(card('Alpha'))
+    expect(touchEnd(card('Alpha'))).toBe(true)
   })
 })
 
