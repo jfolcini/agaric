@@ -89,8 +89,8 @@ export const boot: Record<string, string> = {
   'welcome.exampleTagName': 'example',
 
   // Translators: the lines of the example page, in order; each is the thing it talks about (a
-  // checkbox stands before "Tick this box", the "Tab" line sits under the one before it). {{ideas}}
-  // is a link to the page "Ideas" and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
+  // checkbox stands before "Tick this box", the "Tab" line sits under the one before it, so it can move out first). {{ideas}}
+  // is a link to the page "Ideas", which the last line names too, and {{tag}} the tag "example". Keep "/", "[[", ⋯, ⋮ and the key
   // names. "Undo" is the toolbar button's name. A "Touch" line replaces the one before it on a phone
   // or tablet.
   'welcome.exampleBlock': 'This line is a block. Press Enter for another one.',
@@ -98,15 +98,15 @@ export const boot: Record<string, string> = {
   'welcome.exampleDue': 'This one is due today. Click the date to change it.',
   'welcome.exampleDueTouch': 'This one is due today. Tap the date to change it.',
   'welcome.exampleUnder': 'Lines can sit under other lines.',
-  'welcome.exampleIndent': 'Tab moves a line in, Shift+Tab moves it back.',
-  'welcome.exampleIndentTouch': 'Swipe right to move a line in, left to move it back.',
+  'welcome.exampleIndent': 'Shift+Tab moves this line out, Tab moves it back in.',
+  'welcome.exampleIndentTouch': 'Swipe left to move this line out, right to move it back in.',
   'welcome.exampleSlash': 'On a new line, type / to add anything: a heading, a table, a photo.',
   'welcome.exampleLink': 'This is a link: {{ideas}}. Type [[ to make your own.',
   'welcome.exampleTags': 'Tags gather lines from everywhere: {{tag}}.',
   'welcome.exampleUndo': 'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'welcome.exampleUndoTouch':
     "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
-  'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',
+  'welcome.exampleDone': 'Done? Delete this page and Ideas, each from its ⋮ menu.',
 
   // Translators: sheet shown once on phones and tablets, after the first line is written, to teach
   // touch gestures: title, close button, then two rows, each a title and a description.
@@ -114,7 +114,7 @@ export const boot: Record<string, string> = {
   'gestures.coachmark.dismiss': 'Got it',
   'gestures.swipe.title': 'Swipe a line',
   'gestures.swipe.desc':
-    'Swipe right to indent, short-swipe left to outdent, or swipe further left to reveal delete.',
+    'Swipe right to move a line in, left to move it out. Keep going left to delete.',
   'gestures.longPress.title': 'Hold a line',
   'gestures.longPress.desc': 'Hold a line, then drag to move it, or let go to open its menu.',
 

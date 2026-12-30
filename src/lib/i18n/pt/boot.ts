@@ -50,9 +50,9 @@ export const boot: Record<string, string> = {
   'welcome.exampleDue': 'Esta vence hoje. Clique na data para alterá-la.',
   'welcome.exampleDueTouch': 'Esta vence hoje. Toque na data para alterá-la.',
   'welcome.exampleUnder': 'Linhas podem ficar embaixo de outras linhas.',
-  'welcome.exampleIndent': 'Tab move uma linha para dentro, Shift+Tab a traz de volta.',
+  'welcome.exampleIndent': 'Shift+Tab move esta linha para fora, Tab a traz de volta para dentro.',
   'welcome.exampleIndentTouch':
-    'Deslize para a direita para mover uma linha para dentro e para a esquerda para trazê-la de volta.',
+    'Deslize para a esquerda para mover esta linha para fora e para a direita para trazê-la de volta.',
   'welcome.exampleSlash':
     'Em uma nova linha, digite / para adicionar qualquer coisa: um título, uma tabela, uma foto.',
   'welcome.exampleLink': 'Isto é um link: {{ideas}}. Digite [[ para criar o seu.',
@@ -60,13 +60,13 @@ export const boot: Record<string, string> = {
   'welcome.exampleUndo': 'Excluiu algo? Desfazer traz de volta, e a lixeira também guarda.',
   'welcome.exampleUndoTouch':
     'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
-  'welcome.exampleDone': 'Terminou? Exclua esta página pelo menu ⋮ dela.',
+  'welcome.exampleDone': 'Terminou? Exclua esta página e Ideias, cada uma pelo seu menu ⋮.',
 
   'gestures.coachmark.title': 'Dois gestos que vale a pena conhecer',
   'gestures.coachmark.dismiss': 'Entendi',
   'gestures.swipe.title': 'Deslize uma linha',
   'gestures.swipe.desc':
-    'Deslize para a direita para aumentar o recuo, um pouco para a esquerda para diminuir o recuo, ou mais para a esquerda para revelar a opção de excluir.',
+    'Deslize para a direita para mover uma linha para dentro e para a esquerda para movê-la para fora. Continue para a esquerda para excluí-la.',
   'gestures.longPress.title': 'Mantenha uma linha pressionada',
   'gestures.longPress.desc':
     'Mantenha uma linha pressionada e arraste para movê-la, ou solte para abrir o menu dela.',
