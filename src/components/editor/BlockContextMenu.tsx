@@ -1290,20 +1290,7 @@ export function BlockContextMenu({
     }
     if (navHandleKeyDown(e)) {
       e.preventDefault()
-      return
     }
-    // A letter goes to the next row that starts with it, accents and case aside.
-    if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) return
-    const after = rowsEntered.current ? focusedIndex + 1 : 0
-    const starts = ({ label }: MenuItem) =>
-      label.slice(0, 1).localeCompare(e.key, undefined, { sensitivity: 'base' }) === 0
-    const next = visibleItems.findIndex((item, index) => index >= after && starts(item))
-    const index = next === -1 ? visibleItems.findIndex(starts) : next
-    if (index === -1) return
-    rowsEntered.current = true
-    e.preventDefault()
-    setFocusedIndex(index)
-    itemRefs.current[index]?.focus()
   }
 
   // The cursor follows focus, so a key after a click on a row moves on from that row.

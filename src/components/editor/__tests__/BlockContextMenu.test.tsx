@@ -2753,23 +2753,6 @@ describe('BlockContextMenu opening focus', () => {
     expect(screen.getAllByRole('menuitem').at(-1)).toHaveFocus()
   })
 
-  it('a letter goes to the next row that starts with it, and round again', () => {
-    fireEvent.pointerDown(document.body)
-    renderMenu()
-    const menu = screen.getByRole('menu')
-    const rows = screen.getAllByRole('menuitem')
-    const starting = rows.filter((row) => /^c/i.test(row.textContent))
-    expect(starting.length).toBeGreaterThan(1)
-    for (const row of [...starting, starting[0]]) {
-      fireEvent.keyDown(document.activeElement as Element, { key: 'c' })
-      expect(row).toHaveFocus()
-    }
-    fireEvent.keyDown(starting[0] as Element, { key: '#' })
-    fireEvent.keyDown(starting[0] as Element, { key: 'd', ctrlKey: true })
-    expect(starting[0]).toHaveFocus()
-    expect(menu).toBeInTheDocument()
-  })
-
   it('a modifier pressed first still lets ArrowDown enter at the first row', () => {
     fireEvent.pointerDown(document.body)
     renderMenu()
