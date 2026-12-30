@@ -479,10 +479,11 @@ describe('BlockContextMenu', () => {
   })
 
   it('a letter moves focus to the next item that starts with it, and the arrows go on from there', () => {
-    renderMenu()
+    renderMenu({ onTurnInto: vi.fn() })
     const menu = screen.getByRole('menu')
     fireEvent.keyDown(menu, { key: 't' })
-    const turnInto = screen.getByRole('menuitem', { name: t('contextMenu.turnInto') })
+    // The row's name ends in its shortcut.
+    const turnInto = screen.getByRole('menuitem', { name: /^Turn into/ })
     expect(turnInto).toHaveFocus()
     const items = screen.getAllByRole('menuitem')
     fireEvent.keyDown(turnInto, { key: 'ArrowDown' })

@@ -234,6 +234,8 @@ describe('PageHeaderMenu interaction', () => {
     await user.keyboard('a')
     expect(screen.getByRole('menuitem', { name: t('pageHeader.menuAddTag') })).toHaveFocus()
     await user.keyboard('e')
+    expect(screen.getByRole('menuitem', { name: t('pageSource.edit') })).toHaveFocus()
+    await user.keyboard('e')
     expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: t('pageHeader.deletePage') })).toHaveFocus()

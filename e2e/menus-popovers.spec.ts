@@ -120,7 +120,8 @@ test.describe('The Add filter menu (#7603) @pages @search', () => {
 test("a right-click menu and a button's label keep 8 px off the window's edge @pages", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 600 })
+  // Low enough for a row's menu to reach the window's foot.
+  await page.setViewportSize({ width: 1280, height: 400 })
   await waitForBoot(page)
   const room = (box: Locator) =>
     box.evaluate((el) => {
@@ -138,7 +139,7 @@ test("a right-click menu and a button's label keep 8 px off the window's edge @p
   await last.click({ button: 'right' })
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
-  await expect.poll(() => room(menu)).toBeGreaterThanOrEqual(8)
+  await expect.poll(() => room(menu)).toBe(8)
 })
 
 // ===========================================================================
