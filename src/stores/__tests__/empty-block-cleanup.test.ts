@@ -41,6 +41,7 @@ import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { AttachmentRow } from '@/lib/bindings'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { deleteBlockIfLeakedEmpty, isLeakedEmptyCandidate } from '@/stores/empty-block-cleanup'
+import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { runUnmountFlush } from '@/stores/unmount-flush'
 
@@ -88,6 +89,7 @@ async function runCleanup(
     zoomedBlockId: opts.zoomedBlockId ?? null,
     spaceId: useSpaceStore.getState().currentSpaceId,
     remove,
+    whenEditsSettle: async () => {},
     readBlocks: () => blocks,
     isPageTruncated: () => opts.truncated ?? false,
     isStillBlurred: () => (opts.focusedBlockId ?? null) !== blockId,
@@ -395,6 +397,7 @@ describe('deleteBlockIfLeakedEmpty — liveness and races', () => {
         zoomedBlockId: null,
         spaceId: useSpaceStore.getState().currentSpaceId,
         remove,
+        whenEditsSettle: async () => {},
         readBlocks: () => blocks,
         isPageTruncated: () => false,
         isStillBlurred: () => true,
@@ -513,6 +516,47 @@ describe('a block whose `key:: value` save is still in flight (#5448)', () => {
     const { remove, deleted } = await runCleanup(blocks)
     expect(deleted).toBe(true)
     expect(remove).toHaveBeenCalledWith('EMPTY', { undoable: false })
+  })
+})
+
+describe('a block whose create is still in flight', () => {
+  it('keeps the block the caret came back to before the create was answered', async () => {
+    const asked = deferred<undefined>()
+    const created = deferred<undefined>()
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        create_block: async (args) => {
+          asked.resolve(undefined)
+          await created.promise
+          return withOps(makeBlockRow({ id: args?.['blockId'] as string, position: 1 }))
+        },
+      }),
+    )
+    const store = createPageBlockStore('PAGE')
+    const first = makeBlock({ id: 'FIRST', content: 'first', parent_id: 'PAGE' })
+    store.setState({ blocks: [first], blocksById: new Map([['FIRST', first]]) })
+    const creating = store.getState().createBelow('FIRST', '', 'EMPTY')
+    await asked.promise
+
+    let focused: string | null = null
+    const cleanup = deleteBlockIfLeakedEmpty({
+      blockId: 'EMPTY',
+      zoomedBlockId: null,
+      spaceId: 'SPACE_1',
+      remove: store.getState().remove,
+      whenEditsSettle: store.getState().whenEditsSettle,
+      readBlocks: () => store.getState().blocks,
+      isPageTruncated: () => false,
+      isStillBlurred: () => focused !== 'EMPTY',
+    })
+    // Long enough for a cleanup that does not wait for the create to have decided.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    focused = 'EMPTY'
+    created.resolve(undefined)
+
+    expect(await cleanup).toBe(false)
+    await creating
+    expect(store.getState().blocks.map((b) => b.id)).toEqual(['FIRST', 'EMPTY'])
   })
 })
 
