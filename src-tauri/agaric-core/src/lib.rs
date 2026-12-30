@@ -21,6 +21,7 @@ pub mod hash;
 pub mod sql_utils;
 pub mod sync_status;
 pub mod tag_norm;
+pub mod text_case;
 pub mod text_utils;
 pub mod time;
 pub mod title_sort;
