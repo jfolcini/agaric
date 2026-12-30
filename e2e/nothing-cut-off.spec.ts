@@ -413,9 +413,12 @@ test.describe('A longer page title @pages', () => {
         scope: SCOPE,
       })
       await settleBackend(page)
+      // The app may be reading the icons of its start now, and hears of no icon set past it.
+      await emitMockEvent(page, 'blocks:changed', { changed_page_ids: [id] })
       await openPage(page, 'Garden')
       const title = page.locator('[aria-label="Page title"]')
       const icon = page.getByRole('button', { name: 'Change icon', exact: true })
+      await expect(icon).toBeVisible()
       const buttons = page.locator('[data-slot="title-actions"]').getByRole('button')
       const box = async (locator: Locator) => {
         const at = await locator.boundingBox()
