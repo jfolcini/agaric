@@ -21,7 +21,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
-import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
+import { notifyRenameFailure, renameRefusal, savePageTitle } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -101,16 +101,20 @@ export function usePageRowMenu({
     [spaces, t, onCreateUnder, onToggleStar, onDeleteRequest],
   )
 
-  const rename = async ({ id, title }: Target, to: string): Promise<void> => {
-    if (to === title) return
+  /** Answers why the title was refused. */
+  const rename = async ({ id, title }: Target, to: string): Promise<string | null> => {
+    if (to === title) return null
     try {
       const done = await savePageTitle(id, title, to, spaceId)
       notify.success(t('pageHeader.pageRenamed'))
       void renameNested(done)
     } catch (err) {
       logger.error('PageBrowser', 'Failed to rename page', { pageId: id }, err)
+      const refusal = renameRefusal(err, t)
+      if (refusal !== null) return refusal
       notifyRenameFailure(err, t, () => void rename({ id, title }, to))
     }
+    return null
   }
 
   const move = ({ id }: Target, space: SpaceRow): void => {
@@ -144,9 +148,7 @@ export function usePageRowMenu({
           ariaLabel={t('pageHeader.pageTitle')}
           maxLength={null}
           isPath
-          onConfirm={(name) => {
-            if (renaming) void rename(renaming, name)
-          }}
+          onConfirm={(name) => (renaming ? rename(renaming, name) : undefined)}
         />
         <MoveToSpaceDialog
           pageTitle={moving?.title ?? null}

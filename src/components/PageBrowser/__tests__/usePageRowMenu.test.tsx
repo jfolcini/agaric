@@ -219,18 +219,19 @@ describe('usePageRowMenu', () => {
       ])
     })
 
-    it('says which rule refused a title', async () => {
+    it('keeps the dialog open and says in it which rule refused a title', async () => {
       stubInvoke(mockedInvoke, {
         edit_block: () =>
           Promise.reject({ kind: 'validation', message: 'taken', code: 'DuplicatePageTitle' }),
       })
       const user = userEvent.setup()
-      await user.type(await openRename(user), 'Home{Enter}')
-      await waitFor(() =>
-        expect(messagesOf(toast.error)).toEqual([
-          'A page with this title already exists in this space',
-        ]),
+      const field = await openRename(user)
+      await user.type(field, 'Home{Enter}')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'A page with this title already exists in this space',
       )
+      expect(field).toHaveValue('Home')
+      expect(messagesOf(toast.error)).toEqual([])
       expect(useTabsStore.getState().tabs[0]?.label).toBe('Work/Plans')
     })
 
