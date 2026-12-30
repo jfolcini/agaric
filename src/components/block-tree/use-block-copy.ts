@@ -161,7 +161,10 @@ export function useBlockCopy({
       const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
       const schema = rovingEditorRef.current?.editor?.schema
       // Less a first one that is only touched, which can be the last of the day before.
-      const [first] = schema === undefined ? blocks : highlightedParts(blocks, schema)
+      const [first] =
+        schema === undefined
+          ? blocks.slice(blocks[0]?.touched ? 1 : 0)
+          : highlightedParts(blocks, schema)
       return storeOwnsBlock(pageStore, first?.block.id ?? null) ? blocks : []
     },
     [pageStore, rovingEditorRef],

@@ -329,6 +329,25 @@ describe('the keys on a highlight', () => {
     expect(copyHighlight).toHaveBeenCalledTimes(copies)
   })
 
+  it('before the editor has loaded a day that is only touched does not answer', async () => {
+    const days = [dayOf('DAY_0', 'A'), dayOf('DAY_1', 'B')]
+    const loads = days.map((day) => {
+      const { editor, editorLoaded } = setup(day)
+      Object.assign(editor, { editor: null })
+      return editorLoaded
+    })
+    getSelection()?.selectAllChildren(document.body)
+    vi.mocked(highlightedBlocks).mockReturnValue(
+      days.map((day, i) => ({
+        block: day.getState().blocks[0],
+        touched: i === 0,
+      })) as unknown as ReturnType<typeof highlightedBlocks>,
+    )
+    expect(press('Delete')).toBe(true)
+    expect(loads.map((load) => load.mock.calls.length)).toEqual([0, 1])
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+  })
+
   it('a paste before the editor has loaded holds others back only until it has', async () => {
     const day = dayOf('DAY_0', 'A', 'B')
     const { editor, pasteOver } = setup(day)

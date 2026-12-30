@@ -852,6 +852,18 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     await page.keyboard.press('Control+v')
   }
 
+  /** Boot with the editor's code held back until the function returned is called. */
+  async function holdEditor(page: Page): Promise<() => void> {
+    let load = () => {}
+    const held = new Promise<void>((resolve) => (load = resolve))
+    await page.route('**/assets/RovingEditorHost-*.js', async (route) => {
+      await held
+      await route.continue()
+    })
+    await waitForBoot(page)
+    return load
+  }
+
   const stored = async (page: Page, pageId: string) =>
     (await backendBlocks(page, pageId)).map((b) => [b.id, b.depth, b.text])
 
@@ -910,13 +922,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     ['Control+c', null],
   ] as const) {
     test(`${key} pressed before the editor has loaded is done once it has`, async ({ page }) => {
-      let load = () => {}
-      const held = new Promise<void>((resolve) => (load = resolve))
-      await page.route('**/assets/RovingEditorHost-*.js', async (route) => {
-        await held
-        await route.continue()
-      })
-      await waitForBoot(page)
+      const load = await holdEditor(page)
       const seeded = await open(page, [
         [0, 'Buy **fresh milk** today'],
         [0, 'Then ask'],
@@ -1406,16 +1412,37 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       [1, 'and its child'],
     ] as const
 
-    test('one that only touches the first day leaves the caret at the join in the second', async ({
-      page,
-    }) => {
-      const { upper, lower, both } = await twoDays(page, [[0, 'upper stays']], LOWER)
-      // From right after its last letter.
-      const lastLetter = await pointAt(text(page, upper.ids[0] as string), 10)
-      const to = await pointAt(text(page, lower.ids[1] as string), 6)
+    /** `LOWER` highlighted up to its "keeps this", from right after the last letter of the day before. */
+    async function touching(page: Page) {
+      const days = await twoDays(page, [[0, 'upper stays']], LOWER)
+      const lastLetter = await pointAt(text(page, days.upper.ids[0] as string), 10)
+      const to = await pointAt(text(page, days.lower.ids[1] as string), 6)
       await pressAndDrag(page, { ...lastLetter, x: lastLetter.x + 40 }, to)
       await page.mouse.up()
       await expect.poll(() => highlighted(page)).toContain('lower goes')
+      return days
+    }
+
+    test('a paste over one that only touches the first day, before the editors have loaded, is kept in the second', async ({
+      page,
+    }) => {
+      const load = await holdEditor(page)
+      const { upper, lower, both } = await touching(page)
+      await paste(page, 'pasted, ')
+      load()
+      await expect(page.locator(EDITOR)).toBeFocused()
+      await page.keyboard.type('X')
+      await expect.poll(both).toEqual([
+        [upper.ids[0], 0, 'upper stays'],
+        [lower.ids[0], 0, 'pasted, Xkeeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+    })
+
+    test('one that only touches the first day leaves the caret at the join in the second', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await touching(page)
       await page.keyboard.press('Delete')
       await expect(page.locator(EDITOR)).toBeFocused()
       await page.keyboard.type('X')
