@@ -74,7 +74,7 @@ import {
 } from '@/editor/page-mode/page-keys'
 import { fromBlockId, idsIn, type PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED, renderedText } from '@/editor/page-mode/page-rendered'
-import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
+import { noteCommitted, type PageSaveApi, type PageSaveState } from '@/editor/page-mode/page-save'
 import {
   PageBlockMetadata,
   type PageBlockMetadataProps,
@@ -1021,7 +1021,7 @@ export async function commitPageTask(
       // A refused state write keeps the text as it is saved: nothing to write.
       if (text === markdown) return
       refs.push(...(await api.edit(id, text, markdown)))
-      save.writes += 1
+      noteCommitted(save, id, [text])
       markdown = text
     },
     pageStore,
