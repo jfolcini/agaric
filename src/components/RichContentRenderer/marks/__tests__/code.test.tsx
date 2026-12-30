@@ -12,7 +12,8 @@
  * `waitFor` the post-effect upgrade.
  */
 
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -26,7 +27,11 @@ import {
   writeHighlightCache,
 } from '@/components/RichContentRenderer/marks/code'
 import type { CodeBlockNode } from '@/editor/types'
+import { writeText } from '@/lib/clipboard'
+import { t } from '@/lib/i18n'
 import { curatedLowlight } from '@/lib/lowlight-curated'
+
+vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(() => Promise.resolve()) }))
 
 function codeBlock(text: string, language: string | null = null): CodeBlockNode {
   return {
@@ -79,6 +84,26 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('renderCodeBlock — Copy', () => {
+  it('copies the code without a click reaching the block, where the content is interactive', async () => {
+    const user = userEvent.setup()
+    const opened = vi.fn()
+    const block = codeBlock('a = 1\n  b', null)
+    const { container, rerender } = render(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- stands for the block a click opens
+      <div onClick={opened} onMouseDown={opened}>
+        {renderCodeBlock(block, 'k', true)}
+      </div>,
+    )
+    await user.click(screen.getByRole('button', { name: t('pageMode.codeCopy') }))
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('a = 1\n  b')
+    expect(opened).not.toHaveBeenCalled()
+    expect(await axe(container)).toHaveNoViolations()
+    rerender(<>{renderCodeBlock(block, 'k')}</>)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
 })
 
 describe('renderCodeBlock — highlight size cap (#747 item 3)', () => {

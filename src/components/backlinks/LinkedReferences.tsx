@@ -267,6 +267,7 @@ export function LinkedReferences({
     handleKeyDown: handleListKeyDown,
   } = useListKeyboardNavigation({
     itemCount: flatVisibleBlocks.length,
+    homeEnd: true,
     // Keys also bubble up from the group-header buttons and rows inside.
     listRef,
     onSelect: (idx) => {

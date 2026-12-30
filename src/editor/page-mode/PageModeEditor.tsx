@@ -121,6 +121,7 @@ import {
   restoreScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import {
+  AS_TEXT,
   type BlockPathPaste,
   caretAtJoin,
   type Landed,
@@ -167,7 +168,11 @@ import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
-import { delegatedLinkClickProps, useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import {
+  delegatedLinkClickProps,
+  type LinkClickProps,
+  useOpenLinkInNewTab,
+} from '@/hooks/useOpenInBackgroundTab'
 import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
@@ -267,8 +272,11 @@ export interface PageModeEditorHandle {
   cursor: () => BlockCaret | null
   /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
   writeAtEnd?: () => void
-  /** Put the caret at the start of block `id`, by default the page's first; a canvas has none. */
-  writeAt?: (id: string | undefined) => void
+  /**
+   * Put the caret at the start of block `id`, by default the page's first, and say whether the
+   * editor was up to take it; a canvas has none.
+   */
+  writeAt?: (id: string | undefined) => boolean
 }
 
 export interface PageModeEditorProps {
@@ -678,7 +686,7 @@ function PageModeDocument({
     t: translate,
   })
   const openLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
-  const linkClick = useMemo(
+  const linkClick = useMemo<Partial<LinkClickProps>>(
     () => (openLinkInNewTab ? delegatedLinkClickProps(openLinkInNewTab) : {}),
     [openLinkInNewTab],
   )
@@ -1382,6 +1390,8 @@ function PageModeDocument({
             // edited, nothing typed is left to commit.
             const loaded = typedIn.get(id)
             if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
+          } else if (transaction.getMeta(AS_TEXT) === true) {
+            typedIn.set(id, blockById(editor.state.doc, id))
           } else if (!typedIn.has(id)) {
             const loaded = blockById(transaction.before, id)
             // Not a block cut and pasted back: page mode knew it before.
@@ -1528,8 +1538,9 @@ function PageModeDocument({
       },
       writeAt: (id) => {
         const current = editorRef.current
-        if (current === null) return
+        if (current === null) return false
         if (id === undefined || !cursorInto(current, id)) current.commands.focus('start')
+        return true
       },
     }),
     [],
@@ -1561,8 +1572,11 @@ function PageModeDocument({
           (`page-mode-frame`); a phone's runs to the screen's sides. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a tap under the text writes on at its end, as one further down does (`WriteBelow`); the keyboard has the text itself */}
       <div
+        // On the frame, not on the text: an embed's clicks come up beside its element (`ReactRenderer`).
+        {...linkClick}
         // A tap's own: a mouse may start a sweep over the text here.
         onMouseDown={(e) => {
+          linkClick.onMouseDown?.(e)
           const target = e.target as Element
           if (!isTouch || target.closest(`[${SURFACE}], button`) !== null) return
           // A tap in an overlay a block opened arrives here through the React tree.
@@ -1593,7 +1607,6 @@ function PageModeDocument({
             onFocus={() => setEditing(true)}
             onBlur={(e) => leave(e.relatedTarget as Element | null)}
             {...{ [SURFACE]: '' }}
-            {...linkClick}
           />
         </BlockResolversProvider>
         <div

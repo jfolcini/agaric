@@ -61,7 +61,12 @@ import { cn } from '@/lib/utils'
 import { wheelScrollsSideways } from '@/lib/wheel-scroll'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
-import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '@/stores/tabs'
+import {
+  holdsPage,
+  selectActiveTabIndexForSpace,
+  selectTabsForSpace,
+  useTabsStore,
+} from '@/stores/tabs'
 
 // Every tab overlaps the strip's hairline (`-mb-px`) so the active one's
 // background opens into the content. The strip's scroll viewport clips below
@@ -122,6 +127,7 @@ interface SortableTabProps {
   id: string
   pageId: string | undefined
   isActive: boolean
+  isTabStop: boolean
   state: 'inactive' | 'editing' | 'elsewhere'
   fullPath: string
   label: string
@@ -142,6 +148,7 @@ function SortableTab({
   id,
   pageId,
   isActive,
+  isTabStop,
   state,
   fullPath,
   label,
@@ -171,7 +178,7 @@ function SortableTab({
         type="button"
         {...attributes}
         role="tab"
-        tabIndex={isActive ? 0 : -1}
+        tabIndex={isTabStop ? 0 : -1}
         // A tab announces itself as a tab, not as dnd-kit's "sortable".
         aria-roledescription={undefined}
         // dnd-kit marks a dragged button `aria-pressed`, which a tab does not take.
@@ -229,13 +236,17 @@ export function TabBar(): React.ReactElement | null {
   // Read tabs through the per-space selector so tabs
   // opened in space-A never bleed into space-B's bar.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const tabs = useTabsStore((s) => selectTabsForSpace(s, currentSpaceId))
-  const activeTabIndex = useTabsStore((s) => selectActiveTabIndexForSpace(s, currentSpaceId))
+  const all = useTabsStore((s) => selectTabsForSpace(s, currentSpaceId))
+  const activeInAll = useTabsStore((s) => selectActiveTabIndexForSpace(s, currentSpaceId))
+  // The empty tab of a space with no page open, in front of those opened behind it, is not shown.
+  const hidden = all[0] !== undefined && !holdsPage(all[0]) ? 1 : 0
+  const tabs = all.slice(hidden)
+  const activeTabIndex = activeInAll - hidden
   const currentView = useNavigationStore((s) => s.currentView)
-  const switchTab = useTabsStore((s) => s.switchTab)
-  const closeTab = useTabsStore((s) => s.closeTab)
-  const closeOtherTabs = useTabsStore((s) => s.closeOtherTabs)
-  const moveTab = useTabsStore((s) => s.moveTab)
+  const store = useTabsStore.getState()
+  const switchTab = (i: number) => store.switchTab(i + hidden)
+  const closeTab = (i: number) => store.closeTab(i + hidden)
+  const closeOtherTabs = (i: number, which?: 'right') => store.closeOtherTabs(i + hidden, which)
   const sensors = useReorderSensors()
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -283,7 +294,7 @@ export function TabBar(): React.ReactElement | null {
 
   // Per decision: autohide guard preserved by explicit user direction
   // in session 461.
-  if (tabs.length <= 1) return null
+  if (all.length <= 1) return null
 
   /**
    * Close a tab with the mouse: the next one takes its width, and the strip keeps its own, which
@@ -307,7 +318,7 @@ export function TabBar(): React.ReactElement | null {
     requestAnimationFrame(() => {
       if (!focusIsFree()) return
       // One tab has no strip.
-      const tab = tabRefs.current[useTabsStore.getState().activeTabIndex]
+      const tab = tabRefs.current[useTabsStore.getState().activeTabIndex - hidden]
       ;(tab ?? document.getElementById('main-content'))?.focus()
     })
   }
@@ -360,7 +371,7 @@ export function TabBar(): React.ReactElement | null {
     t('tabs.reorderInstructions'),
   )
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over) moveTab(indexOf(active.id), indexOf(over.id))
+    if (over) store.moveTab(indexOf(active.id) + hidden, indexOf(over.id) + hidden)
   }
 
   return (
@@ -412,6 +423,7 @@ export function TabBar(): React.ReactElement | null {
                     id={tab.id}
                     pageId={tab.pageStack.at(-1)?.pageId}
                     isActive={i === activeTabIndex}
+                    isTabStop={i === Math.max(0, activeTabIndex)}
                     state={tabState(i)}
                     fullPath={fullPath}
                     label={displayLabel(fullPath)}

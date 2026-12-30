@@ -217,7 +217,7 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages @editor', () => {
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
     await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
     // The delete is an undo step of its own, not one with the connect.
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
 
     await card(page, 'Beta card').click()
     await page.keyboard.press('Delete')

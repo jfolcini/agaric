@@ -278,6 +278,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.numberedList': 'Make the block a numbered list item.',
   'slashCommand.description.bulletList': 'Make the block a bulleted list item.',
   'slashCommand.description.divider': 'Add a horizontal line below the text.',
+  'slashCommand.description.footnote': 'Add a note at the end of the page and its number here.',
   'slashCommand.description.turn': 'Type /turn to change the block’s type.',
   'slashCommand.description.duplicate': 'Copy the block and everything under it.',
   'slashCommand.description.move': 'Move the block and everything under it to another page.',

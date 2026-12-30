@@ -2,11 +2,12 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  answerHeld,
   expect,
+  holdAnswer,
   navigateToView,
   openPage,
   openSettingsTab,
-  pauseClock,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -40,7 +41,6 @@ const tooltip = (page: Page) => page.getByTestId('link-preview-tooltip')
 
 test.describe('External link hover preview @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
-    await page.clock.install()
     await waitForBoot(page)
     await seedSearchBlocks(page, [
       { content: `Read [the guide](${LINK_URL}) first`, parentId: PAGE_ID },
@@ -59,13 +59,12 @@ test.describe('External link hover preview @editor @pages', () => {
     await flipPreviewFetch(page, false)
     await openPage(page, PAGE)
 
-    // Paused, the fetch debounce (`DEBOUNCE_MS` in `useLinkPreview.ts`) cannot
-    // fire, so the loading shell stays up: proof the hover reached the chip
-    // before the negative below.
-    await pauseClock(page)
+    // Until the cache answers, the loading shell stays up: proof the hover
+    // reached the chip before the negative below.
+    await holdAnswer(page, 'get_link_metadata')
     await chip(page).hover()
     await expect(tooltip(page)).toContainText(LINK_URL)
-    await page.clock.resume()
+    await answerHeld(page)
     await expect(tooltip(page)).toHaveCount(0)
 
     await flipPreviewFetch(page, true)

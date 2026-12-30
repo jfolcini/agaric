@@ -3,9 +3,9 @@
  *
  * Atomic inline node, attr `label`. It shows its label's number on the page
  * (`options.footnotes`), muted with a tooltip when no block defines the label,
- * and a click focuses the defining block; one that opens a definition goes back to the block that
- * refers to it first. Typing `[^label]` converts on the
- * closing `]`; one undo restores the typed text.
+ * and a click focuses the defining block, or says that there is none; one that
+ * opens a definition goes back to the block that refers to it first. Typing
+ * `[^label]` converts on the closing `]`; one undo restores the typed text.
  *
  * Page mode's document holds the whole page, so by default the numbering is
  * read from it, and the shown numbers follow every edit. Block mode's editor
@@ -27,6 +27,7 @@ import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import { blockIdOf } from '@/editor/token-ids'
 import { t } from '@/lib/i18n'
+import { notify } from '@/lib/notify'
 
 export interface FootnoteRefOptions {
   /** The numbering of the page the editor's document is on. */
@@ -196,10 +197,11 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
           pos !== undefined && opensDefinition(editor.state.doc.resolve(pos))
             ? options.footnotes(editor.state.doc).references.get(label)
             : definition
-        if (target === undefined) return
+        if (target === undefined && definition !== undefined) return
         event.preventDefault()
         event.stopPropagation()
-        options.onNavigate?.(target)
+        if (target === undefined) notify.info(t('editor.footnoteMissing'))
+        else options.onNavigate?.(target)
       }
       dom.addEventListener('click', clickHandler)
 

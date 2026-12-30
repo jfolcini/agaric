@@ -34,16 +34,18 @@ function placeCheckboxes(body: ParentNode): void {
   }
 }
 
-/** Google Docs writes bold, italics and strikethrough as the style of a `<span>`. */
+/** Google Docs writes bold, italics, lines and highlights as the style of a `<span>`. */
 function markStyledSpans(body: ParentNode): void {
   if (body.querySelector('[id^="docs-internal-guid"]') === null) return
   for (const span of body.querySelectorAll<HTMLElement>('span[style]')) {
-    const { fontWeight, fontStyle, textDecoration } = span.style
+    const { fontWeight, fontStyle, textDecoration, backgroundColor } = span.style
     const bold = Number(fontWeight) >= 600 && span.closest('h1, h2, h3, h4, h5, h6') === null
     const tags = [
       bold && 'b',
       fontStyle === 'italic' && 'i',
       textDecoration.includes('line-through') && 's',
+      textDecoration.includes('underline') && 'u',
+      !['', 'transparent', 'rgb(255, 255, 255)'].includes(backgroundColor) && 'mark',
     ]
     for (const tag of tags) {
       if (tag === false) continue
@@ -51,6 +53,31 @@ function markStyledSpans(body: ParentNode): void {
       mark.append(...span.childNodes)
       span.append(mark)
     }
+  }
+}
+
+/** Word writes a highlight as the style of a `<span>`. */
+function markWordHighlights(body: ParentNode): void {
+  for (const span of body.querySelectorAll('span[style*="mso-highlight"]')) {
+    const mark = span.ownerDocument.createElement('mark')
+    mark.append(...span.childNodes)
+    span.append(mark)
+  }
+}
+
+/**
+ * KaTeX draws a formula twice, for the eye and for a screen reader, which can hold its LaTeX. That is
+ * kept where the copy has it (`data-latex`, which `createInlineTurndown` writes), else the second.
+ */
+function keepFormulasOnce(body: ParentNode): void {
+  for (const formula of body.querySelectorAll('.katex')) {
+    const latex = formula.querySelector('annotation[encoding="application/x-tex"]')?.textContent
+    formula.querySelector('.katex-html')?.remove()
+    if (!latex?.trim()) continue
+    const source = formula.ownerDocument.createElement('span')
+    source.dataset['latex'] = formula.closest('.katex-display') === null ? 'inline' : 'display'
+    source.textContent = latex.trim()
+    formula.replaceWith(source)
   }
 }
 
@@ -156,10 +183,44 @@ function unwrapOnlyCell(body: ParentNode): void {
 export function normalizeClipboardHtml(body: ParentNode): void {
   listWordParagraphs(body)
   markStyledSpans(body)
+  markWordHighlights(body)
+  keepFormulasOnce(body)
   placeCheckboxes(body)
   giveCodeBlocks(body)
   breakCodeLines(body)
   unwrapOneLine(body)
   giveEmoji(body)
   unwrapOnlyCell(body)
+}
+
+/**
+ * Parse a clipboard HTML string and return its `body` iff it is "usable" —
+ * after stripping tags it carries some visible text AND it actually contains
+ * at least one HTML tag (a `text/html` that is really just escaped plain
+ * text has no element children and is better handled by the plain-text
+ * path). Browsers commonly wrap a copied fragment in
+ * `<html><body><!--StartFragment-->…<!--EndFragment--></body></html>`, so the
+ * wrapper alone (no inner text) is correctly rejected. Returns `null` when
+ * unusable or unavailable (no `DOMParser`).
+ *
+ * The single parse point for the whole paste path: `handlePaste`
+ * calls this ONCE to both decide usability and obtain the `body` it threads
+ * into `convertAndInsert`, so the identical clipboard string is DOM-parsed
+ * once, and the blocking half happens on the main thread only once before
+ * `handlePaste` can return.
+ *
+ * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
+ * false and the paste falls through to the plain-text path — so the usability
+ * assertions belong here and nowhere else. A host with no
+ * `DOMParser` gets `null` too, so the browser's default paste runs there;
+ * every environment this app ships to has one.
+ *
+ * @internal Exported for testing.
+ */
+export function parseUsableHtmlBody(html: string): HTMLElement | null {
+  if (html === '' || typeof DOMParser === 'undefined') return null
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  if (body.querySelector('*') === null) return null
+  if (body.textContent.trim().length === 0) return null
+  return body
 }

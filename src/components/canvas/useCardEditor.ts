@@ -45,6 +45,7 @@ import type { TextPoint } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import { pasteFiles } from '@/editor/pasted-input'
 import { closesFence, documentFenceOpener } from '@/editor/source-buffer-document'
 import type { InlineNode } from '@/editor/types'
 import {
@@ -115,7 +116,9 @@ function asLines(text: string): InlineNode[] {
     if (at > 0) nodes.push({ type: 'hardBreak' })
     const inner = unquoted(line)
     if (verbatim === null) {
-      nodes.push(...parseLine(unmarked(inner)))
+      // A backslash before the next line is the mark of the break between them.
+      const words = at < lines.length - 1 ? inner.replace(/(?<!\\)\\$/, '') : inner
+      nodes.push(...parseLine(unmarked(words)))
       const ends = verbatimEnd(inner)
       if (ends !== null) verbatim = { ends, quoted: inner !== line }
       continue
@@ -219,8 +222,9 @@ export function useCardEditor(
       () => (getActiveEditor() === editor ? handle.current.activeBlockId : null),
       {
         PASTE_BLOCKS: (_blockId, detail) => {
-          const { input } = detail as PasteBlocksDetail
+          const { input, pictures = [] } = detail as PasteBlocksDetail
           editor.commands.insertContent(asLines(input.text))
+          pasteFiles(editor.view.dom, pictures)
         },
       },
     )

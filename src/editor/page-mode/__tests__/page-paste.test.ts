@@ -109,15 +109,6 @@ describe('pastedBlocks', () => {
     ])
   })
 
-  it('reads each line that holds no Markdown as a paragraph', () => {
-    const blocks = pastedBlocks('from\n\n\toutside\nC:\\path\\x')
-    expect(blocks.map((b) => [b.depth, b.plain, b.content[0]?.content?.[0]?.text])).toEqual([
-      [0, true, 'from'],
-      [0, true, '\toutside'],
-      [0, true, 'C:\\path\\x'],
-    ])
-  })
-
   it('reads each list kind as block mode does (#6190): `-` and `*` bullets, `1.` numbered, `+` and a task plain', () => {
     const blocks = pastedBlocks('- a\n* b\n1. c\n   + d\n- [ ] t')
     expect(blocks.map((b) => [b.depth, b.listStyle])).toEqual([
@@ -219,15 +210,11 @@ describe('pasting Markdown text in page mode', () => {
 
     paste(ed, '+1\n+34 600 11 22 33\n2 + 2\n+')
 
-    expect([...Array(4).keys()].map((i) => ed.state.doc.child(i).textContent)).toEqual([
-      '+1',
-      '+34 600 11 22 33',
-      '2 + 2',
-      '+',
-    ])
+    expect(ed.state.doc.childCount).toBe(1)
+    expect(linesOf(ed, 0)).toEqual(['+1', '+34 600 11 22 33', '2 + 2', '+'])
   })
 
-  it('keeps a dash with a no-break space beside it as text, a block a line, as it is no marker', () => {
+  it('keeps a dash with a no-break space beside it as text, as it is no marker', () => {
     const ed = open([[A, 0, 'ab']])
     caret(ed, 0, 1)
     paste(ed, '\u00A0- x')
@@ -236,8 +223,14 @@ describe('pasting Markdown text in page mode', () => {
 
     caret(ed, 0, 'a\u00A0- xb'.length)
     paste(ed, '-\u00A0c\n-\u00A0d')
-    expect([1, 2].map((i) => ed.state.doc.child(i).textContent)).toEqual(['-\u00A0c', '-\u00A0d'])
+    expect(linesOf(ed, 0)).toEqual(['a\u00A0- xb-\u00A0c', '-\u00A0d'])
   })
+
+  /** The lines of the paragraph block `index` holds. */
+  const linesOf = (ed: Editor, index: number): string[] => {
+    const { content } = ed.state.doc.child(index)
+    return content.textBetween(0, content.size, '\n\n', '\n').split('\n')
+  }
 
   /** The text of the block the caret is in, up to it. */
   const beforeCaret = (ed: Editor): string => {
@@ -290,7 +283,7 @@ describe('pasting Markdown text in page mode', () => {
     paste(ed, '**a**\n\nb')
     expect(beforeCaret(ed)).toBe('b')
     caret(ed, 2, 4)
-    paste(ed, 'one\ntwo')
+    paste(ed, 'one\n\ntwo')
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'before**a**'],
@@ -378,14 +371,13 @@ describe('pasting Markdown text in page mode', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'axb']])
   })
 
-  it('reads one line as block mode does, its escapes off', () => {
+  it('reads one line as block mode does, the signs of a name or a path in it kept', () => {
     const ed = open([[A, 0, 'ab']])
     caret(ed, 0, 1)
 
-    paste(ed, '\\*one\\*')
+    paste(ed, '__init__ in C:\\.x')
 
-    expect(ed.state.doc.textContent).toBe('a*one*b')
-    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a\\*one\\*b']])
+    expect(ed.state.doc.textContent).toBe('a__init__ in C:\\.xb')
   })
 
   it('reads one line’s marks: `**x**` lands bold, and a bare URL as a link', () => {
@@ -625,16 +617,13 @@ describe('pasting Markdown text in page mode', () => {
     expect(lists.styleOf(N1)).toBe('ordered')
   })
 
-  it('makes each line with no Markdown a block', () => {
+  it('keeps lines with no Markdown one block, as block mode does', () => {
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
 
     paste(ed, 'from\noutside')
 
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'from'],
-      [N1, 0, 'outside'],
-    ])
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'from\noutside']])
   })
 
   it('leaves a plain-text paste (Shift) as its lines', () => {
@@ -643,10 +632,7 @@ describe('pasting Markdown text in page mode', () => {
 
     ed.view.pasteText('- a\n- b')
 
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, '\\- a'],
-      [N1, 0, '\\- b'],
-    ])
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '\\- a\n\\- b']])
   })
 
   it('gives each pasted list item its style, the block pasted into the first’s (#6190)', () => {
@@ -677,6 +663,67 @@ describe('pasting Markdown text in page mode', () => {
       'none',
     ])
     expect(setStyle).toHaveBeenCalledTimes(3)
+  })
+
+  it('makes each plain line pasted into an empty list block one more of its list', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, '']])
+    lists.want(A, 'ordered')
+    caret(ed, 0, 0)
+
+    paste(ed, 'Alpha\nBeta')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'Alpha'],
+      [N1, 0, 'Beta'],
+    ])
+    expect(lists.styleOf(N1)).toBe('ordered')
+  })
+
+  it('reads a line after `•` as a list item, and code as one block with its lines', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    paste(ed, '• a\n• b')
+    expect(rowsOf(ed.state.doc).map(([id]) => lists.styleOf(id))).toEqual(['bullet', 'bullet'])
+
+    const code = open([[B, 0, 'x ']])
+    caret(code, 0, 2)
+    paste(code, 'if a:\n  b\n\n  c')
+    expect(code.state.doc.childCount).toBe(1)
+    expect(linesOf(code, 0)).toEqual(['x if a:', '  b', '', '  c'])
+  })
+
+  it('attaches the pictures a page holds in itself where its text ends', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    const files: string[] = []
+    ed.view.dom.addEventListener('paste', (event) => {
+      for (const file of (event as ClipboardEvent).clipboardData?.files ?? []) {
+        files.push(`${ed.state.doc.textContent} ${file.name} ${file.type} ${file.size}`)
+      }
+    })
+
+    pasteHtml(ed, `<p>mail</p><img src="data:image/png;base64,${'AAAA'.repeat(60)}">`, 'mail')
+
+    expect(files).toEqual(['mail image.png image/png 180'])
+  })
+
+  it.each([
+    ['in a line', '<p>before <img alt="x" src="SRC"></p>', 'before x', 'before'],
+    ['alone, with what describes it', '<img alt="logo" src="SRC">', 'logo', ''],
+  ])('leaves no bytes of a picture %s in the text', (_, html, plain, text) => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    const files: string[] = []
+    ed.view.dom.addEventListener('paste', (event) => {
+      for (const file of (event as ClipboardEvent).clipboardData?.files ?? []) files.push(file.name)
+    })
+
+    pasteHtml(ed, html.replace('SRC', `data:image/png;base64,${'AAAA'.repeat(60)}`), plain)
+
+    expect(files).toEqual(['image.png'])
+    expect(JSON.stringify(ed.getJSON())).not.toContain('base64')
+    expect(ed.state.doc.textContent.trim()).toBe(text)
   })
 
   it('reads one numbered line as its numbered block, as block mode does (#6190)', () => {
@@ -1294,13 +1341,13 @@ describe('a nested list pasted again in page mode (#7964)', () => {
 
 describe('text dropped in page mode', () => {
   /** Drop `text` at `pos` as a drag from outside the editor does. */
-  function drop(ed: Editor, text: string, pos: number): void {
+  function drop(ed: Editor, text: string, pos: number, html = ''): void {
     ed.view.posAtCoords = () => ({ pos, inside: -1 })
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/plain', text)
+    if (html !== '') dataTransfer.setData('text/html', html)
     const event = new Event('drop', { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'dataTransfer', {
-      value: { getData: (type: string) => (type === 'text/plain' ? text : ''), files: [] },
-    })
-    ed.view.dom.dispatchEvent(event)
+    ed.view.dom.dispatchEvent(Object.defineProperty(event, 'dataTransfer', { value: dataTransfer }))
   }
   const shown = (ed: Editor) => rowsOf(ed.state.doc).map(([, depth, markdown]) => [depth, markdown])
 
@@ -1318,7 +1365,13 @@ describe('text dropped in page mode', () => {
     ])
   })
 
-  it('between two blocks, comes in as blocks of the page', () => {
+  it('comes in with what its HTML marks, as pasted', () => {
+    const ed = open([[A, 0, 'one']])
+    drop(ed, 'x', posIn(ed, 0, 3), '<ul><li><b>x</b></li></ul>')
+    expect(shown(ed)).toEqual([[0, 'one**x**']])
+  })
+
+  it('between two blocks, comes in above the one after it', () => {
     const ed = open([
       [A, 0, 'one'],
       [B, 1, 'two'],
@@ -1327,16 +1380,16 @@ describe('text dropped in page mode', () => {
     drop(ed, '- a\n  - b', ed.state.doc.child(0).nodeSize)
     expect(shown(ed)).toEqual([
       [0, 'one'],
-      [0, 'a'],
-      [1, 'b'],
+      [1, 'a'],
+      [2, 'b'],
       [1, 'two'],
     ])
   })
 
-  it('one line goes in the text as it is', () => {
+  it('one line goes in the text, as pasted', () => {
     const ed = open([[A, 0, 'ab']])
-    drop(ed, '- x', posIn(ed, 0, 1))
-    expect(ed.state.doc.textContent).toBe('a- xb')
+    drop(ed, 'x **y**', posIn(ed, 0, 1))
+    expect(shown(ed)).toEqual([[0, 'ax **y**b']])
   })
 
   it('that reads as no block, a file’s front matter, goes in as its lines', () => {

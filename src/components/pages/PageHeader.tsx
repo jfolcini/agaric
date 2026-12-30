@@ -9,6 +9,7 @@ import type React from 'react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { shareBlocks } from '@/components/block-tree/share-blocks'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import {
@@ -41,6 +42,7 @@ import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { saveBlob } from '@/lib/attachment-utils'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
@@ -63,6 +65,7 @@ import { closePalette } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { openPageFolder } from '@/stores/open-page-folder'
+import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
@@ -93,7 +96,7 @@ export interface PageHeaderProps {
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
   /** Puts the caret in the page's text, at its start; false where there is none to write in. */
-  onWriteInText?: (() => boolean) | undefined
+  onWriteInText?: (() => boolean | Promise<boolean>) | undefined
 }
 
 /** A title typed in the header, for the page and space it was typed in. */
@@ -270,6 +273,15 @@ export function PageHeader({
       notify.error(t('pageHeader.markdownFileSaveFailed'))
     }
   }, [pageId, title, t])
+
+  const pageStore = usePageBlockStoreApi()
+  const handleShare = useCallback(async () => {
+    setKebabOpen(false)
+    await flushActiveDraft()
+    const { blocks } = pageStore.getState()
+    const roots = blocks.filter((block) => block.parent_id === pageId).map((block) => block.id)
+    await shareBlocks([roots], title)
+  }, [pageId, pageStore, title])
 
   const openPageId = useRef<string | null>(null)
   useEffect(() => {
@@ -635,8 +647,8 @@ export function PageHeader({
     // Whoever goes on writing does not wait for the save.
     const typeAhead = startTypeAhead()
     typeAhead.handOver()
-    void saveTitle('entered').then((saved) => {
-      if (!saved || !focusIsFree() || !onWriteInText?.()) typeAhead.drop()
+    void saveTitle('entered').then(async (saved) => {
+      if (!saved || !focusIsFree() || !(await onWriteInText?.())) typeAhead.drop()
     })
   }, [saveTitle, onWriteInText])
 
@@ -731,8 +743,10 @@ export function PageHeader({
         onToggleCanvas={handleToggleCanvas}
         onExport={() => void handleExport()}
         onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
-        // Not on Android: printing there is out of scope.
-        onPrint={isAndroid() ? undefined : () => void handlePrint()}
+        // Android gives text to another app; printing there is out of scope.
+        {...(isAndroid()
+          ? { onShare: () => void handleShare() }
+          : { onPrint: () => void handlePrint() })}
         onCopyAppLink={() => void handleCopyAppLink()}
         onEditSource={handleEditSource}
         editMode={editMode}

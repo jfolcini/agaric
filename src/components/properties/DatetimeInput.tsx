@@ -7,11 +7,11 @@
  */
 
 import type React from 'react'
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
 import { Input } from '@/components/ui/input'
+import { useSavedDraft } from '@/hooks/useSavedDraft'
 import { datetimeToLocalParts, localPartsToDatetime } from '@/lib/datetime-value'
 
 const localTimeNow = (): string => new Date().toTimeString().slice(0, 5)
@@ -38,25 +38,23 @@ export function DatetimeInput({
 }: DatetimeInputProps): React.ReactElement {
   const { t } = useTranslation()
   const parts = value === null ? { date: '', time: '' } : datetimeToLocalParts(value)
-  const [day, setDay] = useState(parts.date)
-  const [time, setTime] = useState(parts.time)
-  // One effect per part: saving a picked day must not reset the time being typed.
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- resyncs the draft to a new saved value; a plain derive would discard the user's edit; see #4407
-    setDay(parts.date)
-  }, [parts.date])
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- as the day's
-    setTime(parts.time)
-  }, [parts.time])
+  const day = useSavedDraft(parts.date)
+  const time = useSavedDraft(parts.time)
 
   const commit = (onDay: string, at: string): void => {
+    day.send(onDay)
+    time.send(at)
     const canonical = localPartsToDatetime(onDay, at)
-    if (canonical === null || canonical === value) return
+    if (canonical === null) return
+    if (canonical === value) {
+      day.drop()
+      time.drop()
+      return
+    }
     void onCommit(canonical)?.then((written) => {
       if (!written) return
-      setDay('')
-      setTime('')
+      day.drop()
+      time.drop()
     })
   }
 
@@ -64,29 +62,26 @@ export function DatetimeInput({
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <DateField
         className="w-auto min-w-24 flex-1"
-        value={day}
+        value={day.value}
         ariaLabel={t('property.datetimeDateLabel', { label: ariaLabel })}
-        onPick={(picked) => {
-          const at = time === '' && dayAlone ? localTimeNow() : time
-          setDay(picked)
-          setTime(at)
-          commit(picked, at)
-        }}
+        onPick={(picked) =>
+          commit(picked, time.value === '' && dayAlone ? localTimeNow() : time.value)
+        }
       />
       <Input
         size="sm"
         className="w-auto shrink-0"
         type="time"
-        value={time}
+        value={time.value}
         readOnly={busy}
-        onChange={(e) => setTime(e.target.value)}
-        onBlur={() => commit(day, time)}
-        data-unsaved={time !== parts.time || undefined}
+        onChange={(e) => time.type(e.target.value)}
+        onBlur={() => commit(day.value, time.value)}
+        data-unsaved={time.value !== parts.time || undefined}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') setTime(parts.time)
+          if (e.key === 'Escape') time.drop()
           if (e.key !== 'Enter') return
           e.preventDefault()
-          commit(day, time)
+          commit(day.value, time.value)
         }}
         aria-label={t('property.datetimeTimeLabel', { label: ariaLabel })}
       />

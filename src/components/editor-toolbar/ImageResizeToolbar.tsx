@@ -5,9 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import { useRecordImageProperty } from '@/hooks/useRecordImageProperty'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -68,7 +66,7 @@ export function ImageResizeToolbar({
   onAlignmentChange: (alignment: ImageAlignment) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const recordSaved = useRecordImageProperty(blockId)
+  const saveProperty = useSaveImageProperty(blockId)
 
   // Inside the picture where it fits, clear of the line's words. A finger opens the bar with the
   // arrows in the picture's corner, which it would cover there. The place is chosen once: a smaller
@@ -82,47 +80,27 @@ export function ImageResizeToolbar({
   const handleWidth = useCallback(
     (value: string) => {
       onWidthChange(value)
-      commands
-        .setProperty(blockId, 'image_width', {
-          value_text: value,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .then(unwrap)
-        .then(recordSaved)
-        .catch((err) => {
-          logger.warn('ImageResizeToolbar', 'property save failed', { blockId, value }, err)
-          // Revert on failure — restore previous width
-          onWidthChange(currentWidth)
-          notify.error(t('imageResize.saveFailed'))
-        })
+      saveProperty('image_width', value).catch((err) => {
+        logger.warn('ImageResizeToolbar', 'property save failed', { blockId, value }, err)
+        // Revert on failure — restore previous width
+        onWidthChange(currentWidth)
+        notify.error(t('imageResize.saveFailed'))
+      })
     },
-    [recordSaved, blockId, currentWidth, onWidthChange, t],
+    [saveProperty, blockId, currentWidth, onWidthChange, t],
   )
 
   const handleAlign = useCallback(
     (value: ImageAlignment) => {
       onAlignmentChange(value)
-      commands
-        .setProperty(blockId, 'image_alignment', {
-          value_text: value,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .then(unwrap)
-        .then(recordSaved)
-        .catch((err) => {
-          logger.warn('ImageResizeToolbar', 'alignment save failed', { blockId, value }, err)
-          // Revert on failure — restore previous alignment
-          onAlignmentChange(currentAlignment)
-          notify.error(t('imageAlign.saveFailed'))
-        })
+      saveProperty('image_alignment', value).catch((err) => {
+        logger.warn('ImageResizeToolbar', 'alignment save failed', { blockId, value }, err)
+        // Revert on failure — restore previous alignment
+        onAlignmentChange(currentAlignment)
+        notify.error(t('imageAlign.saveFailed'))
+      })
     },
-    [recordSaved, blockId, currentAlignment, onAlignmentChange, t],
+    [saveProperty, blockId, currentAlignment, onAlignmentChange, t],
   )
 
   return (

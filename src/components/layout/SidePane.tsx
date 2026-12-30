@@ -1,19 +1,21 @@
 /**
- * SidePane — one page, read-only, to the right of the view.
+ * SidePane — one page, read-only, or what a tag is on, to the right of the view.
  *
  * Desktop only. Everything a pane owns is its own here: its scroller, its
  * error boundary and its page store (`PageReader`), so nothing in it reads
  * the view's `#main-content`, header outlet or focus.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { PageReader } from '@/components/pages/PageReader'
+import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -21,8 +23,18 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSidePane } from '@/hooks/useSidePane'
+import { unwrap } from '@/lib/app-error'
+import { commands } from '@/lib/bindings'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
+import { queryClient } from '@/lib/query-client'
 import { useResolveStore } from '@/stores/resolve'
+import { useTabsStore } from '@/stores/tabs'
+
+// Lazy: the shell holds this pane, and the tag view comes with the query table.
+const TaggedItemsSection = lazy(() =>
+  import('@/components/pages/TaggedItemsSection').then((m) => ({ default: m.TaggedItemsSection })),
+)
 
 /** The pane's share of the row it splits with the view, in percent. */
 const MIN_SHARE = 20
@@ -105,10 +117,29 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
           nameKey="errorBoundary.section.sidePane"
           resetKey={pageId}
         >
-          <PageReader key={pageId} pageId={pageId} />
+          <PaneContent key={pageId} pageId={pageId} name={title} />
         </FeatureErrorBoundary>
       </ScrollArea>
     </aside>
+  )
+}
+
+/** A page's blocks, or what a tag is on, since a tag has no blocks of its own. */
+function PaneContent({ pageId, name }: { pageId: string; name: string }): React.ReactElement {
+  const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openHere: NavigateToPageFn = (id, title = '', blockId) => navigateToPage(id, title, blockId)
+  const { data: block } = useQuery(
+    {
+      queryKey: ['side-pane-block', pageId],
+      queryFn: async () => unwrap(await commands.getBlock(pageId)),
+    },
+    queryClient,
+  )
+  if (block?.block_type !== 'tag') return <PageReader pageId={pageId} />
+  return (
+    <Suspense fallback={<LoadingSkeleton count={3} height="h-10" />}>
+      <TaggedItemsSection tagId={pageId} tagName={name} onNavigateToPage={openHere} />
+    </Suspense>
   )
 }
 

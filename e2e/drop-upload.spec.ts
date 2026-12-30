@@ -187,6 +187,8 @@ test.describe('A file dropped beside or below the lines @attachments @editor', (
     test(`goes to the nearest line in ${mode} mode, which shows it, and nowhere from the title`, async ({
       page,
     }, testInfo) => {
+      // Tall enough for empty view under the references.
+      await page.setViewportSize({ width: 1280, height: 800 })
       await waitForBoot(page)
       const source = await seedPage(page, 'Shown elsewhere', [[0, 'the source']])
       const { pageId, ids } = await seedPage(page, 'Dropped beside', [

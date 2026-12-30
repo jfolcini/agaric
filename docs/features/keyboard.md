@@ -134,7 +134,7 @@ With the cursor inside a word and nothing selected, a mark's key and `Ctrl+\` ac
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it, what you type or paste replaces it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
-| `Ctrl+V` | Paste below the selected blocks; a cut and pasted block is the same block, moved ([details](editor.md#pitfalls-to-know)) |
+| `Ctrl+V` | Paste below the selected blocks, or at the end of the page when none is; a cut and pasted block is the same block, moved ([details](editor.md#pitfalls-to-know)) |
 
 ## Edit as Markdown
 
