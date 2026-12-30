@@ -771,6 +771,29 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith(`[[${view.pageId}]]`))
   })
 
+  it('a copy that ends late leaves the menu opened since, on another block', async () => {
+    let copied = () => {}
+    mockedWriteCopy.mockReturnValueOnce(new Promise<void>((resolve) => (copied = resolve)))
+    const view = await open([
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await rightClick(view, view.ids[0] as string)
+    fireEvent.click(copyRow())
+    // The press closes the first menu, once the frame that opened it is over.
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    fireEvent.pointerDown(blockText(view, view.ids[1] as string), { button: 2 })
+    expect(screen.queryByRole('menu')).toBeNull()
+    await rightClick(view, view.ids[1] as string)
+
+    await act(async () => copied())
+
+    fireEvent.click(row(t('contextMenu.copyAs')))
+    fireEvent.click(row(t('contextMenu.copyBlockRef')))
+    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[1]}))`))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  })
+
   it('Cut takes the block with what is under it', async () => {
     const view = await open([
       [0, 'parent'],
