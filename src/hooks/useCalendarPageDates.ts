@@ -22,7 +22,7 @@
  * bounded by {@link PAGE_DATES_TTL_MS}.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -63,8 +63,6 @@ export interface UseCalendarPageDatesOptions {
 export interface UseCalendarPageDatesResult {
   /** Map from `YYYY-MM-DD` to the page block ULID. */
   pageMap: Map<string, string>
-  /** `Date` objects derived from `pageMap` keys, used by react-day-picker. */
-  highlightedDays: Date[]
   /** True until the initial fetch settles. */
   loading: boolean
   /**
@@ -203,20 +201,8 @@ export function useCalendarPageDates(
     [currentSpaceId],
   )
 
-  const highlightedDays = useMemo(() => {
-    const days: Date[] = []
-    for (const dateStr of pageMap.keys()) {
-      const parts = dateStr.split('-')
-      if (parts.length === 3) {
-        days.push(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])))
-      }
-    }
-    return days
-  }, [pageMap])
-
   return {
     pageMap,
-    highlightedDays,
     loading,
     fetchedThisMount: fetchedKey === rangeKey,
     failed,

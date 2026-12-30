@@ -374,7 +374,7 @@
       "returns": ["B7#recording_block_id=B10#link_block_id=B6"]
     },
     {
-      "code": null,
+      "code": "DuplicatePageTitle",
       "error": "validation",
       "name": "a_taken_title_is_refused",
       "returns": []
@@ -538,6 +538,7 @@
       },
       "command": "add_meeting",
       "comment": "The title is taken in the space, so nothing is written.",
+      "expect_code": "DuplicatePageTitle",
       "expect_error": "validation",
       "name": "a_taken_title_is_refused",
       "via": "command"

@@ -2,14 +2,15 @@
  * MeetingDialog — the `/meeting` dialog.
  *
  * Makes a meeting page through `add_meeting`: the title and date, a template
- * of the space, and the recording's audio, transcript and summary, each
- * optional, the summary written as page content or attached as a file. The
+ * of the space, and under *Add a recording* its audio, transcript and summary,
+ * each optional, the summary written as page content or attached as a file. The
  * page is linked from the block the command ran in, in one transaction, so
  * the success toast's Undo reverts the whole meeting. On a phone
  * (`usePhoneLayout`) it is a bottom sheet.
  */
 
 import { format } from 'date-fns'
+import { Plus } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +20,7 @@ import { meetingLinkPage } from '@/components/attachments/meeting-link'
 import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -34,7 +36,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
-import { unwrap } from '@/lib/app-error'
+import { unwrap, validationCode } from '@/lib/app-error'
 import type {
   AddMeetingInput,
   BlockRow,
@@ -47,6 +49,7 @@ import { blobToBase64 } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
@@ -85,9 +88,9 @@ async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
   return { filename: file.name, bytes: await blobToBase64(file) }
 }
 
-/** The new page's title and its first empty line; null when it cannot be read, the meeting being made all the same. */
+/** The new page's title and its first empty line, or else its first; null when it cannot be read, the meeting being made all the same. */
 async function openedMeeting(
-  { page_id, recording_block_id }: MeetingResult,
+  { page_id }: MeetingResult,
   spaceId: string,
 ): Promise<{ title: string; freeLine: string } | null> {
   try {
@@ -95,10 +98,27 @@ async function openedMeeting(
       commands.getBlock(page_id).then(unwrap),
       commands.loadPageSubtree(page_id, requireActiveScope(spaceId)).then(unwrap),
     ])
-    const free = buildFlatTree(blocks, page_id).find((block) => !block.content?.trim())
-    return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
+    const lines = buildFlatTree(blocks, page_id)
+    const line = lines.find((block) => !block.content?.trim()) ?? lines[0]
+    return { title: page.content ?? '', freeLine: line?.id ?? page_id }
   } catch (err) {
     logger.warn('MeetingDialog', 'could not read the new meeting', { page_id }, err)
+    return null
+  }
+}
+
+/** The page that `err` refused a meeting `title` for, if it did and it can be found. */
+async function meetingThere(
+  err: unknown,
+  title: string,
+  spaceId: string,
+): Promise<{ id: string; title: string } | null> {
+  if (validationCode(err) !== ValidationCode.DuplicatePageTitle) return null
+  try {
+    const held = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
+    return held.page_id === null ? null : { id: held.page_id, title: held.title }
+  } catch (reason) {
+    logger.warn('MeetingDialog', 'could not find the meeting that is there', undefined, reason)
     return null
   }
 }
@@ -136,6 +156,9 @@ export function MeetingDialog({
   const [summaryMode, setSummaryMode] = useState<SummaryMode>('text')
   const [summaryText, setSummaryText] = useState('')
   const [summaryFile, setSummaryFile] = useState<File | null>(null)
+  const [hasRecording, setHasRecording] = useState(false)
+  // The page of this title and day the space has already.
+  const [taken, setTaken] = useState<{ id: string; title: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -166,10 +189,11 @@ export function MeetingDialog({
   const create = async () => {
     if (spaceId === null) return
     setSaving(true)
+    const name = title.trim() || t('meeting.defaultTitle')
     try {
       const input: AddMeetingInput = {
         space_id: spaceId,
-        title: title.trim(),
+        title: name,
         date,
         template_id: templateId === NO_TEMPLATE ? null : templateId,
         link_block_id: linkBlockId ?? null,
@@ -187,7 +211,7 @@ export function MeetingDialog({
       const pages = linkPage === null ? [] : [linkPage]
       recordOffPage(pages, created.op_refs)
       offerUndo(
-        t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
+        t('meeting.created', { title: `${name} ${date}` }),
         created.op_refs,
         () => void undoMeeting(created, pages).then(() => onCreated(created)),
         { kind: 'success' },
@@ -195,7 +219,10 @@ export function MeetingDialog({
       if (page) onOpenPage(created.page_id, page.title, page.freeLine)
       onClose()
     } catch (err) {
-      reportIpcErrorWithReason('MeetingDialog', 'meeting.createFailed', err, t, { linkBlockId })
+      const holder = await meetingThere(err, `${name} ${date}`, spaceId)
+      if (holder) setTaken(holder)
+      else
+        reportIpcErrorWithReason('MeetingDialog', 'meeting.createFailed', err, t, { linkBlockId })
       setSaving(false)
     }
   }
@@ -231,8 +258,29 @@ export function MeetingDialog({
                   id={field('title')}
                   value={title}
                   placeholder={t('meeting.defaultTitle')}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setTaken(null)
+                  }}
+                  aria-invalid={taken !== null || undefined}
+                  aria-describedby={taken ? field('taken') : undefined}
                 />
+                {taken && (
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    <FieldError id={field('taken')}>{t('meeting.titleTaken')}</FieldError>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => {
+                        onClose()
+                        useTabsStore.getState().navigateToPage(taken.id, taken.title)
+                      }}
+                    >
+                      {t('meeting.openTaken')}
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor={field('date')}>{t('meeting.dateLabel')}</Label>
@@ -244,6 +292,7 @@ export function MeetingDialog({
                   onPick={(day) => {
                     dateTouched.current = true
                     setDate(day)
+                    setTaken(null)
                   }}
                   ariaLabel={t('meeting.dateLabel')}
                 />
@@ -264,58 +313,74 @@ export function MeetingDialog({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex flex-col gap-1">
-                <Label htmlFor={field('audio')}>{t('meeting.audioLabel')}</Label>
-                <FileField
-                  id={field('audio')}
-                  label={t('meeting.audioLabel')}
-                  choose={t('meeting.chooseAudio')}
-                  accept="audio/*,.opus,.oga,.m4a"
-                  file={audio}
-                  onChange={setAudio}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label htmlFor={field('transcript')}>{t('meeting.transcriptLabel')}</Label>
-                <FileField
-                  id={field('transcript')}
-                  label={t('meeting.transcriptLabel')}
-                  choose={t('meeting.chooseTranscript')}
-                  accept=".md,.markdown,.txt,text/markdown,text/plain"
-                  file={transcript}
-                  onChange={setTranscript}
-                />
-              </div>
-              <fieldset className="flex flex-col gap-1">
-                <legend className="text-sm font-medium">{t('meeting.summaryLabel')}</legend>
-                <ToggleGroup
-                  type="single"
-                  aria-label={t('meeting.summaryLabel')}
-                  value={summaryMode}
-                  onValueChange={(value) => {
-                    if (value === 'text' || value === 'file') setSummaryMode(value)
-                  }}
+              {hasRecording ? (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={field('audio')}>{t('meeting.audioLabel')}</Label>
+                    <FileField
+                      id={field('audio')}
+                      // oxlint-disable-next-line jsx-a11y/no-autofocus -- shown on demand, by the button it stands in for
+                      autoFocus
+                      label={t('meeting.audioLabel')}
+                      choose={t('meeting.chooseAudio')}
+                      accept="audio/*,.opus,.oga,.m4a"
+                      file={audio}
+                      onChange={setAudio}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={field('transcript')}>{t('meeting.transcriptLabel')}</Label>
+                    <FileField
+                      id={field('transcript')}
+                      label={t('meeting.transcriptLabel')}
+                      choose={t('meeting.chooseTranscript')}
+                      accept=".md,.markdown,.txt,text/markdown,text/plain"
+                      file={transcript}
+                      onChange={setTranscript}
+                    />
+                  </div>
+                  <fieldset className="flex flex-col gap-1">
+                    <legend className="text-sm font-medium">{t('meeting.summaryLabel')}</legend>
+                    <ToggleGroup
+                      type="single"
+                      aria-label={t('meeting.summaryLabel')}
+                      value={summaryMode}
+                      onValueChange={(value) => {
+                        if (value === 'text' || value === 'file') setSummaryMode(value)
+                      }}
+                    >
+                      <ToggleGroupItem value="text">{t('meeting.summaryAsText')}</ToggleGroupItem>
+                      <ToggleGroupItem value="file">{t('meeting.summaryAsFile')}</ToggleGroupItem>
+                    </ToggleGroup>
+                    {summaryMode === 'text' ? (
+                      <Textarea
+                        aria-label={t('meeting.summaryTextLabel')}
+                        value={summaryText}
+                        onChange={(e) => setSummaryText(e.target.value)}
+                      />
+                    ) : (
+                      <FileField
+                        id={field('summary-file')}
+                        label={t('meeting.summaryFileLabel')}
+                        choose={t('meeting.chooseSummary')}
+                        accept=".md,.markdown,.txt,text/markdown,text/plain"
+                        file={summaryFile}
+                        onChange={setSummaryFile}
+                      />
+                    )}
+                  </fieldset>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  onClick={() => setHasRecording(true)}
                 >
-                  <ToggleGroupItem value="text">{t('meeting.summaryAsText')}</ToggleGroupItem>
-                  <ToggleGroupItem value="file">{t('meeting.summaryAsFile')}</ToggleGroupItem>
-                </ToggleGroup>
-                {summaryMode === 'text' ? (
-                  <Textarea
-                    aria-label={t('meeting.summaryTextLabel')}
-                    value={summaryText}
-                    onChange={(e) => setSummaryText(e.target.value)}
-                  />
-                ) : (
-                  <FileField
-                    id={field('summary-file')}
-                    label={t('meeting.summaryFileLabel')}
-                    choose={t('meeting.chooseSummary')}
-                    accept=".md,.markdown,.txt,text/markdown,text/plain"
-                    file={summaryFile}
-                    onChange={setSummaryFile}
-                  />
-                )}
-              </fieldset>
+                  <Plus />
+                  {t('meeting.addRecording')}
+                </Button>
+              )}
             </div>
           </Body>
           <Footer>

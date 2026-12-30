@@ -538,7 +538,7 @@ function EditableBlockInner({
     (e: React.DragEvent) => {
       const taken = carriesPage(e.dataTransfer)
         ? takesPageLink(content)
-        : carriesText(e.dataTransfer) && rovingEditorRef.current.editor !== null
+        : carriesText(e.dataTransfer)
       if (taken) e.preventDefault()
       if (taken && carriesPage(e.dataTransfer)) setIsPageOver(true)
     },
@@ -547,20 +547,33 @@ function EditableBlockInner({
   const handleStaticDragLeave = useCallback((e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPageOver(false)
   }, [])
-  // Text or an address dropped on the block at rest opens it there and is pasted.
+  const landEarlyDrop = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (rovingEditor.editor === null || landEarlyDrop.current === null) return
+    // `flushSync` does nothing inside an effect.
+    queueMicrotask(landEarlyDrop.current)
+    landEarlyDrop.current = null
+  }, [rovingEditor.editor])
+  // Text or an address dropped on the block at rest opens it there and is pasted, once the editor
+  // has loaded.
   const dropText = useCallback(
     (e: React.DragEvent<HTMLElement>) => {
-      const { editor } = rovingEditorRef.current
       const dropped = droppedText(e.dataTransfer)
-      if (dropped === null || editor === null) return
+      if (dropped === null) return
       e.preventDefault()
       const caret = textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
       const data = draggedWords(e) ?? dropped
-      flushSync(() => handleFocus(blockId, caret ?? undefined))
-      // A divider or a formula opens selected, and a paste would replace it.
-      if (!editor.state.selection.empty) editor.commands.createParagraphNear()
-      editor.view.focus()
-      pasteData(editor.view.dom, data)
+      const land = (): void => {
+        const { editor } = rovingEditorRef.current
+        if (editor === null) return
+        flushSync(() => handleFocus(blockId, caret ?? undefined))
+        // A divider or a formula opens selected, and a paste would replace it.
+        if (!editor.state.selection.empty) editor.commands.createParagraphNear()
+        editor.view.focus()
+        pasteData(editor.view.dom, data)
+      }
+      if (rovingEditorRef.current.editor === null) landEarlyDrop.current = land
+      else land()
     },
     [blockId, content, handleFocus],
   )

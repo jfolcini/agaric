@@ -90,4 +90,43 @@ describe('quick_capture_block', () => {
     expect(line.content).toBe(`Call Ana about #[${tag.id}] and [[${SEED_IDS.PAGE_QUICK_NOTES}]]`)
     expect(op_refs).toHaveLength(2)
   })
+  it('goes above a blank last line, and below one that something is on', () => {
+    const line = (content: string, parentId: string) =>
+      (
+        dispatch('create_block', {
+          blockType: 'content',
+          content,
+          parentId,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        }) as Row & { id: string }
+      ).id
+    const lastTwo = () =>
+      (
+        dispatch('list_blocks', {
+          parentId: SEED_IDS.PAGE_DAILY,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+          limit: 100,
+        }) as { items: Row[] }
+      ).items
+        .slice(-2)
+        .map((row) => row.content)
+
+    const blank = line('', SEED_IDS.PAGE_DAILY)
+    capture('one')
+    expect(lastTwo()).toEqual(['one', ''])
+    line('under it', blank)
+    capture('two')
+    expect(lastTwo()).toEqual(['', 'two'])
+    capture('[ ]')
+    capture('three')
+    expect(lastTwo()).toEqual(['', 'three'])
+    dispatch('add_attachment_with_bytes', {
+      blockId: line('', SEED_IDS.PAGE_DAILY),
+      filename: 'a.txt',
+      mimeType: 'text/plain',
+      bytes: 'aGk=',
+    })
+    capture('four')
+    expect(lastTwo()).toEqual(['', 'four'])
+  })
 })

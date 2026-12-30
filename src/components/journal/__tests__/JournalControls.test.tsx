@@ -20,7 +20,7 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { useDropDay } from '@/hooks/useDropDay'
-import { formatWeekRange } from '@/lib/date-utils'
+import { formatWeekRange, MIN_JOURNAL_DATE } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { useJournalStore } from '@/stores/journal'
@@ -95,6 +95,42 @@ describe('a task dragged to the header (#7616)', () => {
     expect(screen.getByRole('button', { name: 'Previous week' })).not.toHaveAttribute(
       'data-drop-date',
     )
+  })
+
+  it('turns the week or the month from the arrows, as far as the journal goes', async () => {
+    useJournalStore.setState({ mode: 'weekly' })
+    render(<JournalControls />)
+    const shown = () => format(useJournalStore.getState().currentDate, 'yyyy-MM-dd')
+    await hold(screen.getByRole('button', { name: 'Next week' }))
+    expect(shown()).toBe('2025-06-22')
+    await hold(screen.getByRole('button', { name: 'Previous week' }))
+    await hold(screen.getByRole('button', { name: 'Previous week' }))
+    expect(shown()).toBe('2025-06-08')
+    act(() => {
+      useJournalStore.setState({ mode: 'monthly' })
+    })
+    await hold(screen.getByRole('button', { name: 'Next month' }))
+    expect(shown()).toBe('2025-07-08')
+
+    act(() => {
+      useJournalStore.setState({ currentDate: MIN_JOURNAL_DATE })
+    })
+    await hold(screen.getByRole('button', { name: 'Previous month' }))
+    expect(useJournalStore.getState().currentDate).toEqual(MIN_JOURNAL_DATE)
+  })
+
+  it('turns no page in Day, nor under what is dragged from the notes', async () => {
+    render(<JournalControls />)
+    await hold(screen.getByRole('button', { name: 'Next day' }))
+    act(() => {
+      useJournalStore.setState({ mode: 'weekly' })
+    })
+    const held = document.createElement('div')
+    held.className = 'block-held'
+    document.body.append(held)
+    await hold(screen.getByRole('button', { name: 'Next week' }))
+    held.remove()
+    expect(useJournalStore.getState().currentDate).toEqual(new Date(2025, 5, 15))
   })
 
   it.each(['daily', 'agenda'] as const)(
@@ -452,8 +488,9 @@ describe('JournalControls', () => {
 
     const today = screen.getByRole('button', { name: /go to today/i })
     expect(today.className).not.toMatch(/(?:^|\s)max-sm:hidden/)
-    expect(today.querySelector('svg.md\\:hidden')).not.toBeNull()
-    expect(today.querySelector('span.max-md\\:hidden')?.textContent).toBe('Today')
+    // The word from 640 px of a window with a mouse, by touch from 768 px; else the house.
+    expect(today.querySelector('svg')).toHaveClass('sm:hidden', 'coarse:max-md:block')
+    expect(within(today).getByText('Today')).toHaveClass('max-sm:hidden', 'coarse:max-md:hidden')
 
     await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
     const dialog = await screen.findByRole('dialog', { name: /date picker/i })

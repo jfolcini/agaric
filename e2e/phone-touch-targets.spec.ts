@@ -247,7 +247,7 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
 
     await chooseMode(page, /^Week/)
     const today = page.locator('section[id="journal-2026-10-21"]')
-    const heading = today.getByRole('button', { name: /^Go to daily view for/ })
+    const heading = today.getByRole('heading', { level: 2 }).getByRole('button')
     const refs = today.getByRole('button', { name: /references?, click to view$/ })
     for (const [el, name] of [
       [heading, 'week heading'],
@@ -259,7 +259,11 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
     await expect44(today.getByRole('button', { name: /^Actions for/ }), 'day menu')
 
     await chooseMode(page, /^Stream/)
-    const streamHeading = page.getByRole('button', { name: /^Go to daily view for/ }).first()
+    const streamHeading = page
+      .getByTestId('journal-stream')
+      .getByRole('heading', { level: 2 })
+      .getByRole('button')
+      .first()
     await expect44(streamHeading, 'stream heading')
     await expectSmallBox(streamHeading, 'stream heading')
 

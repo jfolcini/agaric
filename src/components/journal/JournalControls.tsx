@@ -95,6 +95,13 @@ export function JournalControls(): React.ReactElement {
   /** The day an arrow goes to, where a task can be dropped. */
   const dayAtStep = (days: number) =>
     mode === 'daily' ? formatDate(addDays(currentDate, days)) : undefined
+
+  // A held task turns the week or the month; in Day the arrows are days themselves. A drag from
+  // the notes would end as its week leaves the screen.
+  const turnsPage = () => mode !== 'daily' && document.querySelector('.block-held') === null
+  const holdPrev = useDropHold(() => turnsPage() && step(-1))
+  const holdNext = useDropHold(() => turnsPage() && step(1))
+
   function getFullDate(): string {
     if (mode === 'daily') return formatDateDisplay(currentDate)
     if (mode === 'weekly') return formatWeekRange(currentDate)
@@ -283,7 +290,7 @@ export function JournalControls(): React.ReactElement {
         onSelect={openMode}
       />
 
-      <div className="hidden sm:block flex-1" />
+      <div className="flex-1 max-[440px]:hidden coarse:max-sm:hidden" />
 
       {/* Date navigation — prev/next/date-display hidden in agenda mode (no
           date context), but Today + calendar stay visible so the user can
@@ -301,6 +308,7 @@ export function JournalControls(): React.ReactElement {
           {!hidesDateNav && (
             <>
               <IconButton
+                ref={holdPrev}
                 variant="ghost"
                 size="icon-xs"
                 ariaLabel={navLabels.prev}
@@ -345,6 +353,7 @@ export function JournalControls(): React.ReactElement {
                 </Button>
               </PopoverTrigger>
               <IconButton
+                ref={holdNext}
                 variant="ghost"
                 size="icon-xs"
                 ariaLabel={navLabels.next}
@@ -362,8 +371,8 @@ export function JournalControls(): React.ReactElement {
           )}
           {/* Always shown, on every mode and date: today's page is where most
             writing happens, so the way back to it never moves or vanishes.
-            Below `md` it is a ghost icon: the word squeezes the date chip to
-            one letter on a 360px phone. `!` because the outline variant's own
+            Below `sm`, by touch below `md`, it is a ghost icon: the word squeezes
+            the date chip to one letter on a 360px phone. `!` because the outline variant's own
             classes otherwise win on source order. */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -371,7 +380,9 @@ export function JournalControls(): React.ReactElement {
                 variant="outline"
                 size="xs"
                 className={cn(
-                  'md:max-lg:px-2! max-[420px]:px-1! max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'sm:max-lg:px-2! max-[420px]:px-1! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'max-sm:border-transparent! max-sm:bg-transparent! max-sm:shadow-none! max-sm:active:bg-accent/80!',
+                  'coarse:max-md:border-transparent! coarse:max-md:bg-transparent! coarse:max-md:shadow-none! coarse:max-md:active:bg-accent/80!',
                   onToday && 'text-muted-foreground',
                 )}
                 aria-current={onToday ? 'date' : undefined}
@@ -379,8 +390,8 @@ export function JournalControls(): React.ReactElement {
                 aria-label={t('journal.goToToday')}
                 aria-keyshortcuts={toAriaKeyshortcuts(todayShortcut)}
               >
-                <House className="size-4 md:hidden" aria-hidden="true" />
-                <span className="max-md:hidden">{t('journal.today')}</span>
+                <House className="size-4 sm:hidden coarse:max-md:block" aria-hidden="true" />
+                <span className="max-sm:hidden coarse:max-md:hidden">{t('journal.today')}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
