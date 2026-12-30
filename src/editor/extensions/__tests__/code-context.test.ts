@@ -20,6 +20,7 @@ import {
   rowsOf,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { searchSlashCommands } from '@/lib/slash-commands'
 
 let editor: Editor
 
@@ -113,7 +114,13 @@ describe('the pickers', () => {
   it('leaves a typed / in code alone, but opens the menu a chord asks for', () => {
     editor = new Editor({
       element: document.createElement('div'),
-      extensions: [Document, Paragraph, Text, CodeBlock, SlashCommand],
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        CodeBlock,
+        SlashCommand.configure({ items: (query) => searchSlashCommands(query, []) }),
+      ],
       content: '<pre><code></code></pre>',
     })
     type(editor, '/')

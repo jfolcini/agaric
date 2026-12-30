@@ -128,8 +128,12 @@ function setStoredContent(ctx: SlashCommandContext, content: string | null): voi
   }))
 }
 
-export function openDatePicker(ctx: SlashCommandContext, mode: DatePickerMode): void {
+export function openDatePicker(
+  ctx: SlashCommandContext,
+  mode: DatePickerMode,
+  word?: string,
+): void {
   ctx.datePickerCursorPos.current = ctx.rovingEditor.editor?.state.selection.$anchor.pos
   ctx.setDatePickerMode(mode)
-  ctx.setDatePickerOpen(true)
+  ctx.setDatePickerOpen(true, word)
 }

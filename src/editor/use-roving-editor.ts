@@ -751,7 +751,7 @@ export interface RovingEditorOptions {
   onNavigate?: (id: string) => void
   /** Called when user clicks an #[ULID] tag chip to navigate. */
   onTagClick?: (id: string) => void
-  /** Return slash commands matching query (for / picker). */
+  /** Return slash commands matching query (for / picker). Without it `/` opens none (a canvas card). */
   searchSlashCommands?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** Execute a selected slash command. */
   onSlashCommand?: (item: PickerItem) => void
@@ -766,7 +766,7 @@ export interface RovingEditorOptions {
    * list style or task state to give the block (a canvas card). Read when the editor is made.
    */
   listInputRules?: boolean
-  /** Return property keys matching query (for :: picker). */
+  /** Return property keys matching query (for :: picker). Without it `::` opens none. */
   searchPropertyKeys?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** Called when a property is selected from the :: picker. */
   onPropertySelect?: (item: PickerItem) => void
@@ -996,7 +996,9 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // `view.updateState` on EVERY BlockTree render. This file is plain `.ts`, so
   // the React Compiler does NOT auto-memoize it. Every configured option reads
   // from a ref (`*.current`), so the instances have no reactive inputs.
-  // `listInputRules` is the one dep, and a caller never changes it.
+  // The deps, what the surface has to offer, are the ones a caller never changes.
+  const hasCommands = options.searchSlashCommands !== undefined
+  const hasPropertyKeys = options.searchPropertyKeys !== undefined
   const extensions = useMemo(() => {
     // oxlint-disable-next-line react/refs -- every ref here is read inside a closure TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — the resolvers, click handlers, pickers' searches and their creates; see #4406
     const content = contentExtensions({
@@ -1052,16 +1054,24 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
       ...content.chips,
-      // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchSlashCommandsRef` powers the `/`-menu's query and `onSlashCommandRef` fires on selection; see #4406
-      SlashCommand.configure({
-        items: (query: string) => searchSlashCommandsRef.current(query),
-        onCommand: (item: PickerItem) => onSlashCommandRef.current?.(item),
-      }),
-      // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchPropertyKeysRef` powers the property-key picker's query and `onPropertySelectRef` fires on selection; see #4406
-      PropertyPicker.configure({
-        items: (query: string) => searchPropertyKeysRef.current(query),
-        onSelect: (item: PickerItem) => onPropertySelectRef.current?.(item),
-      }),
+      ...(hasCommands
+        ? [
+            // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchSlashCommandsRef` powers the `/`-menu's query and `onSlashCommandRef` fires on selection; see #4406
+            SlashCommand.configure({
+              items: (query: string) => searchSlashCommandsRef.current(query),
+              onCommand: (item: PickerItem) => onSlashCommandRef.current?.(item),
+            }),
+          ]
+        : []),
+      ...(hasPropertyKeys
+        ? [
+            // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `searchPropertyKeysRef` powers the property-key picker's query and `onPropertySelectRef` fires on selection; see #4406
+            PropertyPicker.configure({
+              items: (query: string) => searchPropertyKeysRef.current(query),
+              onSelect: (item: PickerItem) => onPropertySelectRef.current?.(item),
+            }),
+          ]
+        : []),
       // Inline `:` emoji picker. Self-contained (static emoji data +
       // internal insert), so no options to wire.
       EmojiPicker,
@@ -1101,7 +1111,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // empty selection; every other paste falls through to default handling.
       TaskPaste,
     ]
-  }, [listInputRules])
+  }, [listInputRules, hasCommands, hasPropertyKeys])
 
   // `immediatelyRender: false` is load-bearing, not a perf tweak. With TipTap's
   // default, `EditorInstanceManager` constructs the `Editor` during render and

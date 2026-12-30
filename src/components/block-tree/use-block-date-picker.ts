@@ -47,11 +47,14 @@ export interface UseBlockDatePickerReturn {
   datePickerOpen: boolean
   datePickerMode: DatePickerMode
   datePickerCursorPos: RefObject<number | undefined>
-  setDatePickerOpen: (open: boolean) => void
+  /** `word`: the day its field opens on, `today`. */
+  setDatePickerOpen: (open: boolean, word?: string) => void
   setDatePickerMode: (mode: DatePickerMode) => void
   /** Open the picker for `blockId` instead of the focused block (a date chip, page mode's `/due`). */
-  openDatePickerFor: (blockId: string, mode: DatePickerMode) => void
+  openDatePickerFor: (blockId: string, mode: DatePickerMode, word?: string) => void
   handleDatePick: (d: Date) => Promise<void>
+  /** The day the picker opens on, as its command was typed. */
+  datePickerWord: string | undefined
   /** The due or scheduled date the open picker edits, if the block has one. */
   datePickerValue: string | null
   /** Remove the date the open picker edits, and close it. */
@@ -298,14 +301,18 @@ export function useBlockDatePicker({
   const [chipBlockId, setChipBlockId] = useState<string | null>(null)
   const datePickerCursorPos = useRef<number | undefined>(undefined)
 
-  const setDatePickerOpen = useCallback((open: boolean) => {
+  const [datePickerWord, setWord] = useState<string>()
+
+  const setDatePickerOpen = useCallback((open: boolean, word?: string) => {
     setChipBlockId(null)
+    setWord(word)
     setOpen(open)
   }, [])
 
-  const openDatePickerFor = useCallback((blockId: string, mode: DatePickerMode) => {
+  const openDatePickerFor = useCallback((blockId: string, mode: DatePickerMode, word?: string) => {
     setChipBlockId(blockId)
     setDatePickerMode(mode)
+    setWord(word)
     setOpen(true)
   }, [])
 
@@ -376,6 +383,7 @@ export function useBlockDatePicker({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     clearPickerDate,
   }

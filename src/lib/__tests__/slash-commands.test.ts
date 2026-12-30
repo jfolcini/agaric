@@ -230,7 +230,22 @@ describe('searchSlashCommands runs the command a word means', () => {
     ['move', 'move'],
     ['delete', undefined],
     ['timer', undefined],
-    ['now', undefined],
+    ['now', 'doing'],
+    ['later', 'todo'],
+    ['calendar', 'date'],
+    ['video', 'attach'],
+    ['page', 'link'],
+    ['mention', 'link'],
+    ['turn quo', 'turn-quote'],
+    ['turn code', 'turn-code'],
+    ['turn h2', 'turn-h2'],
+    ['turn numbered', 'turn-numbered-list'],
+    // A preset is found by its command's name; alone its value may end a path.
+    ['location home', 'location-home'],
+    ['home', undefined],
+    ['office', undefined],
+    ['15m', undefined],
+    ['me', 'meeting'],
     ['time', undefined],
     ['there', undefined],
     // Abbreviations of a command's first word.
@@ -261,6 +276,17 @@ describe('searchSlashCommands runs the command a word means', () => {
     },
   )
 
+  it.each([
+    ['tod', 'today'],
+    ['tomorrow', 'tomorrow'],
+    ['date', undefined],
+    ['cal', undefined],
+  ])('/%s hands /date the day %s to open on', (query, word) => {
+    const date = searchSlashCommands(query, []).find((c) => c.id === 'date')
+    expect(date).toHaveProperty('label')
+    expect(date?.word).toBe(word)
+  })
+
   it('ranks the name over an alias, and an alias over the description', () => {
     // LINE starts CODE's description word, DIVIDER's alias; CODE names one row and describes another.
     expect(searchSlashCommands('line', []).map((c) => c.id)).toEqual(['divider', 'code-mark'])
@@ -289,9 +315,12 @@ describe('searchSlashCommands runs the command a word means', () => {
 
   // Picking a parent only opens the menu on its own name.
   it.each(['repeat', 'effort', 'turn'])('/%s does not list the parent of its rows', (parent) => {
-    const ids = searchSlashCommands(parent, []).map((c) => c.id)
-    expect(ids).not.toContain(parent)
-    expect(ids.length).toBeGreaterThan(1)
+    // With a space after it too, as `openSlashPicker` writes it to be typed on.
+    for (const typed of [parent, `${parent} `]) {
+      const ids = searchSlashCommands(typed, []).map((c) => c.id)
+      expect(ids).not.toContain(parent)
+      expect(ids.length).toBeGreaterThan(1)
+    }
   })
 
   it('keeps ASSIGNEE and LOCATION, which act by themselves, above their presets', () => {

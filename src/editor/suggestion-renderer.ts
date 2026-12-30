@@ -152,6 +152,12 @@ function placePopup(el: HTMLElement, anchor: SuggestionAnchor, side: SuggestionS
   })
 }
 
+/** Whether the lines `anchor` spans show in the area `el` scrolls in. */
+function isInView(el: HTMLElement, anchor: SuggestionAnchor): boolean {
+  const area = el.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect()
+  return !area || (anchor.bottom > area.top && anchor.top < area.bottom)
+}
+
 /**
  * Remove all orphaned `.suggestion-popup` elements from `document.body`.
  * Called as a safety net during mount/unmount to prevent DOM accumulation
@@ -389,6 +395,8 @@ export function createSuggestionRenderer(
       applySafePosition(popup, null)
       document.body.append(popup)
       popup.append(renderer.element)
+      // A press beside a row, on a heading or a hint, leaves the caret in its line.
+      popup.addEventListener('mousedown', (e) => e.preventDefault())
       latest = props
       shownItems = props.items
       showChoice()
@@ -396,7 +404,15 @@ export function createSuggestionRenderer(
       reposition()
       const editorDom = props.editor?.view?.dom
       if (editorDom instanceof HTMLElement) {
-        stopAutoUpdate = autoUpdate(editorDom, popup, reposition)
+        let seen = false
+        stopAutoUpdate = autoUpdate(editorDom, popup, () => {
+          const anchor = latest && anchorFor(latest)
+          const inView = !anchor || isInView(editorDom, anchor)
+          // Scrolled away with its line, the list would still take Enter.
+          if (seen && !inView) closePopup({ dispatchExit: true })
+          else reposition()
+          seen ||= inView
+        })
       }
 
       // Dismiss popup on outside click (capture phase, like BlockContextMenu).

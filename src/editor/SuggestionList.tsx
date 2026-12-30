@@ -48,6 +48,8 @@ export interface PickerItem {
   aliasText?: string
   /** Other words that find a slash command, beside its label. */
   aliases?: string[]
+  /** The day the query named, for `/date` to open its picker on. */
+  word?: string
   /** A block, not a page: the `[[` picker's heading rows, which insert a block reference. */
   isBlock?: boolean
   /** Category for grouping in the slash command menu (e.g. "Tasks", "Dates"). */

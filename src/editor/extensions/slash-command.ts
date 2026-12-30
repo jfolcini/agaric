@@ -32,14 +32,15 @@ const openedByCommand = new WeakSet<Editor>()
  * Open the slash picker on `query` without the user typing it (the
  * `turnIntoBlock` chord). The picker opens only for a `/` at a
  * textblock start or after whitespace (see `allowedPrefixes`), so the trigger
- * goes at the start of the caret's textblock, not at the caret, followed by a
- * space: glued to the block's first word, a caret moved into that word would
+ * goes at the start of the caret's textblock, not at the caret. The caret goes
+ * between two spaces after it: what is typed there narrows the list, `/turn quo`,
+ * and glued to the block's first word, a caret moved into that word would
  * stretch the picker's range over it. When the picker closes, whatever is left
- * of the inserted text is deleted (after a pick, only the space) and the caret
+ * of the inserted text is deleted (after a pick, only the last space) and the caret
  * goes back, so the block text is left as it was.
  */
 export function openSlashPicker(editor: Editor, query: string): void {
-  const trigger = `/${query} `
+  const trigger = `/${query}  `
   const { from: caretBefore, $from } = editor.state.selection
   let from = $from.start()
   let to = from + trigger.length
@@ -113,15 +114,20 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         allowedPrefixes: [' ', '\u00A0', '\n'],
         allowInCode: () => openedByCommand.has(editor),
         allowSpaces: true,
-        // A name is typed as the menu shows it, `/heading 2`; other text goes on past its space
-        // (`/ or`, `/date night`) or its second slash (`/usr/bin`) without the menu.
+        // A name is typed as the menu shows it, `/heading 2`, or as its alias, `/turn quote`; other
+        // text goes on past its space (`/ or`, `/date night`) or its second slash (`/usr/bin`)
+        // without the menu.
         allow: ({ state, range }) => {
           const typed = plainSpaces(state.doc.textBetween(range.from + 1, range.to)).toLowerCase()
           if (!/[\s/]/.test(typed)) return true
           const items = extensionOptions.items(typed)
           return (
             Array.isArray(items) &&
-            items.some((item) => commandName(item).toLowerCase().startsWith(typed))
+            items.some((item) =>
+              [commandName(item), ...(item.aliases ?? [])].some((name) =>
+                name.toLowerCase().startsWith(typed),
+              ),
+            )
           )
         },
         editor,

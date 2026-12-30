@@ -16,7 +16,7 @@ export function useSlashCommandDate(): SlashHandlerTables {
   return useMemo<SlashHandlerTables>(
     () => ({
       exact: {
-        date: (ctx) => openDatePicker(ctx, 'date'),
+        date: (ctx, { word }) => openDatePicker(ctx, 'date', word),
         due: (ctx) => openDatePicker(ctx, 'due'),
         schedule: (ctx) => openDatePicker(ctx, 'schedule'),
         'repeat-until': (ctx) => openDatePicker(ctx, 'repeat-until'),

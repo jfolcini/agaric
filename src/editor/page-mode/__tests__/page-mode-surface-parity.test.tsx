@@ -251,7 +251,9 @@ function pageModeEditor(): Editor {
 
 describe('the editor’s extensions', () => {
   it('has every one of the roving editor’s, or names why not, and only its own besides', async () => {
-    const roving = renderHook(() => useRovingEditor())
+    const roving = renderHook(() =>
+      useRovingEditor({ searchSlashCommands: () => [], searchPropertyKeys: () => [] }),
+    )
     await waitFor(() => expect(roving.result.current.editor).not.toBeNull())
     const blockMode = namesOf(roving.result.current.editor as Editor)
     editors.push(roving.result.current.editor as Editor)

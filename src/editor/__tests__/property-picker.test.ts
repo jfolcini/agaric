@@ -54,7 +54,7 @@ describe('PropertyPicker', () => {
 // a real editor.
 
 describe('PropertyPicker suggestion plugin configuration', () => {
-  it('uses :: as trigger character with allowedPrefixes null', async () => {
+  it('uses :: as trigger character at a start or after a space, never inside a word', async () => {
     let capturedOptions: Record<string, unknown> | undefined
     vi.resetModules()
     vi.doMock('@tiptap/suggestion', () => ({
@@ -72,9 +72,7 @@ describe('PropertyPicker suggestion plugin configuration', () => {
 
     expect(capturedOptions).toBeDefined()
     expect(capturedOptions?.['char']).toBe('::')
-    // allowedPrefixes: null means the trigger fires regardless of the
-    // preceding character (e.g. mid-word `foo::` opens the picker).
-    expect(capturedOptions?.['allowedPrefixes']).toBeNull()
+    expect(capturedOptions?.['allowedPrefixes']).toEqual([' ', '\u00A0', '\n'])
 
     vi.doUnmock('@tiptap/suggestion')
     vi.resetModules()

@@ -46,7 +46,8 @@ export const PropertyPicker = Extension.create<PropertyPickerOptions>({
         displayName: t('editor.suggestion.properties'),
         pluginKey: propertyPickerPluginKey,
         char: '::',
-        allowedPrefixes: null,
+        // A name typed before its colons, `Status::`, is the property's own.
+        allowedPrefixes: [' ', '\u00A0', '\n'],
         editor: this.editor,
         items: (query) => extensionOptions.items(query),
         command: ({ editor, range, props }) => {

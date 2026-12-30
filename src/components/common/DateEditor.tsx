@@ -39,16 +39,23 @@ function dropSecondClick(e: React.MouseEvent): void {
 export interface DateEditorProps {
   /** The date it edits (YYYY-MM-DD), selected and in view in the calendar. */
   value: string | null
+  /** What the field opens on, selected. */
+  word?: string | undefined
   onPick: (date: string) => void
   /** Offers *Clear*. */
   onClear?: (() => void) | undefined
 }
 
-export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.ReactElement {
+export function DateEditor({
+  value,
+  word = '',
+  onPick,
+  onClear,
+}: DateEditorProps): React.ReactElement {
   const { t } = useTranslation()
   const { weekStartsOn } = useWeekStart()
   const errorId = useId()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(word)
   /** The text as it stood when the typing paused: "tomo" on its way to "tomorrow" is no error. */
   const [paused, setPaused] = useState<string>()
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
@@ -56,7 +63,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   const typedDay = parseISODate(typed ?? '')
   const unreadable = typed === null && text.trim() !== '' && paused === text
   const ownDay = parseISODate(value ?? '')
-  const [month, setMonth] = useState(() => ownDay ?? new Date())
+  const [month, setMonth] = useState(() => typedDay ?? ownDay ?? new Date())
   // A phone's keyboard would cover the last weeks of the month, so there the
   // sheet it opened in takes the focus, and the keyboard comes with a tap.
   const isTouch = useIsTouch()
@@ -82,6 +89,7 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
         type="text"
         placeholder={t('dateChip.placeholder')}
         value={text}
+        onFocus={(e) => e.target.select()}
         onChange={(e) => {
           const day = e.target.value === '' ? value : readDateField(e.target.value)
           setMonth(parseISODate(day ?? '') ?? month)

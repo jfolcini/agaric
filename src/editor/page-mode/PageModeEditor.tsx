@@ -795,6 +795,7 @@ function PageModeDocument({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     clearPickerDate,
   } = datePicker
@@ -1579,6 +1580,7 @@ function PageModeDocument({
           <BlockDatePicker
             mode={datePickerMode}
             value={datePickerValue}
+            word={datePickerWord}
             onSelect={(day) => {
               if (day === undefined) return
               // Closes now: the pick waits its turn behind the saves, and

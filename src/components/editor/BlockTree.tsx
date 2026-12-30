@@ -700,6 +700,7 @@ export function BlockTree({
     setDatePickerMode,
     openDatePickerFor,
     handleDatePick,
+    datePickerWord,
     datePickerValue,
     clearPickerDate,
   } = useBlockDatePicker({
@@ -1953,6 +1954,7 @@ export function BlockTree({
                 <BlockDatePicker
                   mode={datePickerMode}
                   value={datePickerValue}
+                  word={datePickerWord}
                   onSelect={(day) => {
                     if (day) void handleDatePick(day)
                   }}

@@ -275,6 +275,46 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
     })
   }
 
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`/tomorrow, Enter, Enter links tomorrow, and /h2 mid-line keeps the caret there (${mode})`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-03-11T12:00:00'))
+      const seeded = mode === 'Page' ? inPage : inBlocks
+      await openPageByTitle(page, mode === 'Page' ? 'Slash in page' : 'Slash in blocks')
+      if (mode === 'Page') {
+        await modeSwitch(page, 'Page').click()
+        await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(2)
+        await caret(page, 0, 'end')
+      } else {
+        await focusBlockById(page, seeded.ids[0] as string)
+      }
+      await typeSlashCommand(page, 'tomorrow')
+      await page.keyboard.press('Enter')
+      const picker = page.getByTestId('date-picker-popup')
+      await expect(picker.getByRole('textbox')).toHaveValue('tomorrow')
+      await page.keyboard.press('Enter')
+      await expect(picker).toHaveCount(0)
+      const line =
+        mode === 'Page'
+          ? page.locator(`${PAGE_EDITOR} [data-page-block-id="${seeded.ids[0]}"]`)
+          : page.getByTestId('block-editor')
+      await expect(line.getByTestId('block-link-chip')).toHaveText(/2026-03-12|March 12/)
+
+      await page.keyboard.press('Home')
+      for (const _ of 'buy ') await page.keyboard.press('ArrowRight')
+      await page.keyboard.type('/h2', { delay: 30 })
+      await expect(activeSuggestionPopup(page).locator('[id="suggestion-h2"]')).toBeVisible()
+      await page.keyboard.press('Enter')
+      await expect(line.locator('h2')).toBeVisible()
+      await page.keyboard.type('oat ')
+      await page.keyboard.press('Escape')
+      await expect
+        .poll(async () => (await storedRows(page, seeded.pageId))[0]?.[0])
+        .toMatch(/^## buy oat milk \[\[[0-9A-Z]{26}\]\]/)
+    })
+  }
+
   test('/table’s grid puts the table in the caret’s block, which keeps it', async ({ page }) => {
     await openPageByTitle(page, 'Slash in page')
     await modeSwitch(page, 'Page').click()

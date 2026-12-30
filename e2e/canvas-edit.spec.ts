@@ -168,6 +168,12 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await expect(editor(page)).toHaveCount(1)
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
 
+    // A card has no commands or properties to offer: `/` and `::` open no empty list over it.
+    await page.keyboard.type(' /t ::p', { delay: 30 })
+    await expect(editor(page)).toHaveText('Alpha card /t ::p')
+    await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
+    for (const _ of ' /t ::p') await page.keyboard.press('Backspace')
+
     await page.keyboard.type(' edited')
     await page.keyboard.press('Escape')
 

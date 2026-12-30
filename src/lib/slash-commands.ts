@@ -109,12 +109,13 @@ const TASK_SLASH_COMMAND_METADATA = {
   TODO: {
     order: 0,
     label: 'TODO — Mark as to-do',
-    aliases: ['task', 'checkbox', 'checklist'],
+    aliases: ['task', 'checkbox', 'checklist', 'later'],
     icon: Square,
   },
   DOING: {
     order: 1,
     label: 'DOING — Mark as in progress',
+    aliases: ['now'],
     icon: SquareDot,
   },
   DONE: {
@@ -135,12 +136,15 @@ const TASK_SLASH_COMMANDS: PickerItem[] = Object.entries(TASK_SLASH_COMMAND_META
     Object.assign({ id: state.toLowerCase(), category: 'slashCommand.categories.tasks' }, row),
   )
 
+/** The names of `/date` that are a day too, which its picker opens on. */
+const DATE_WORDS = ['today', 'tomorrow']
+
 export const SLASH_COMMANDS: PickerItem[] = [
   ...TASK_SLASH_COMMANDS,
   {
     id: 'date',
     label: 'DATE — Link to a date page',
-    aliases: ['today', 'tomorrow'],
+    aliases: [...DATE_WORDS, 'calendar'],
     category: 'slashCommand.categories.dates',
     icon: Calendar,
   },
@@ -181,6 +185,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'link',
     label: 'LINK — Insert page link',
+    aliases: ['page', 'mention'],
     category: 'slashCommand.categories.references',
     icon: Link2,
   },
@@ -365,7 +370,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'attach',
     label: 'ATTACH — Attach file to block',
-    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'upload'],
+    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'video', 'upload'],
     category: 'slashCommand.categories.references',
     icon: Paperclip,
   },
@@ -724,6 +729,7 @@ export function turnIntoTypeKey(blockType: string): string {
 export const TURN_INTO_COMMANDS: PickerItem[] = TURN_INTO_OPTIONS.map((o) => ({
   id: o.id,
   label: `TURN INTO ${o.label}`,
+  aliases: [`turn ${o.label.toLowerCase()}`, `turn ${o.blockType}`],
   category: 'slashCommand.categories.structure',
   icon: o.icon,
 }))
@@ -734,16 +740,21 @@ const SLASH_COMMAND_FAMILIES: readonly (readonly PickerItem[])[] = [
   HEADING_COMMANDS,
   REPEAT_COMMANDS,
   REPEAT_END_COMMANDS,
-  EFFORT_COMMANDS,
-  ASSIGNEE_COMMANDS,
-  LOCATION_COMMANDS,
   CALLOUT_COMMANDS,
+]
+
+/** Found by their command's own name alone: `/home` at the end of a line is a path. */
+const VALUE_COMMANDS: readonly PickerItem[] = [
+  ...EFFORT_COMMANDS,
+  ...ASSIGNEE_COMMANDS,
+  ...LOCATION_COMMANDS,
 ]
 
 /** Every command the menu can offer: the reference drawer lists these. */
 export const ALL_SLASH_COMMANDS: readonly PickerItem[] = [
   ...SLASH_COMMANDS,
   ...SLASH_COMMAND_FAMILIES.flat(),
+  ...VALUE_COMMANDS,
   ...TURN_INTO_COMMANDS,
 ]
 
@@ -757,6 +768,10 @@ export function commandName(command: PickerItem): string {
 
 /** A name without its spaces, as it can be typed too: `/heading2`. */
 const typedName = (command: PickerItem) => commandName(command).replaceAll(' ', '')
+
+/** Whether `q`, in lower case, begins `command`'s name, typed either way. */
+const beginsName = (command: PickerItem, q: string) =>
+  [commandName(command), typedName(command)].some((name) => name.toLowerCase().startsWith(q))
 
 /** The parents that do nothing but open the menu on their own rows (`openFamily`). */
 const OPENS_FAMILY = new Set(['turn', 'effort', 'repeat'])
@@ -778,6 +793,7 @@ export function searchSlashCommands(
   const searched = [
     ...SLASH_COMMANDS,
     ...SLASH_COMMAND_FAMILIES.flat(),
+    ...VALUE_COMMANDS.filter((c) => beginsName(c, q)),
     // The option labels embed their target-type name ("TURN INTO Heading 1",
     // "TURN INTO Quote", …), so searching them for any other query would
     // duplicate the type commands in `/heading`, `/quote` or `/code`.
@@ -802,11 +818,15 @@ export function searchSlashCommands(
     // label is left out: a long one holds the letters of almost any word in order.
     return matchSorter(searched, q, { baseSort, keys: [(c) => commandName(c).replace(/ .*/, '')] })
   }
-  // A parent's own name lists its rows, so the parent would only list them again.
-  return hits.filter(
-    ({ id }) =>
-      !OPENS_FAMILY.has(id) ||
-      !hits.some((c) => c.id.startsWith(`${id}-`) && typedName(c).toLowerCase().startsWith(q)),
+  const word = DATE_WORDS.find((day) => day.startsWith(q))
+  return (
+    hits
+      // A parent's own name lists its rows, so the parent would only list them again.
+      .filter(
+        ({ id }) =>
+          !OPENS_FAMILY.has(id) || !hits.some((c) => c.id.startsWith(`${id}-`) && beginsName(c, q)),
+      )
+      .map((c) => (c.id === 'date' && word !== undefined ? Object.assign({}, c, { word }) : c))
   )
 }
 
