@@ -31,7 +31,6 @@
     /* What is there to press or fill in, and what other pages say of this one. */
     .attachment-badge,
     [data-testid='image-caption-input']:placeholder-shown,
-    [data-testid='image-resize-wrapper'] > button,
     [data-testid^='image-resize-h'],
     .filter-pill > button:last-child,
     .page-references
