@@ -1069,6 +1069,28 @@ describe('BlockContextMenu', () => {
   })
 
   it.each([
+    ['a page link', '[[TARGET_01|the harbour]]', true],
+    ['a block reference', '((TARGET_01))', false],
+  ])('on %s, "Copy page link" is there only for a page', async (_chip, content, offered) => {
+    const store = createPageBlockStore('PAGE_1')
+    store.setState({ blocks: [makeBlock({ id: 'BLOCK_01', content: `See ${content}` })] })
+    renderMenu({ pageLinkId: 'TARGET_01' }, (children) => (
+      <PageBlockContext.Provider value={store}>{children}</PageBlockContext.Provider>
+    ))
+
+    const pageLink = screen.queryByRole('menuitem', { name: t('palette.actionCopyPageLink') })
+    expect(pageLink !== null).toBe(offered)
+    expect(
+      screen.getByRole('menuitem', {
+        name: t(offered ? 'palette.actionCopyBlockLink' : 'pageBrowser.rowMenu.copyLink'),
+      }),
+    ).toBeInTheDocument()
+    if (pageLink === null) return
+    fireEvent.click(pageLink)
+    await waitFor(() => expect(mockedWriteText.mock.calls).toEqual([['[[TARGET_01]]']]))
+  })
+
+  it.each([
     ['opened off a chip', { pageLinkId: undefined, onOpenLinkInNewTab: vi.fn() }],
     ['no tab can open (mobile)', { pageLinkId: 'TARGET_01', onOpenLinkInNewTab: undefined }],
   ])('has no "Open in new tab" when %s', (_case, overrides) => {

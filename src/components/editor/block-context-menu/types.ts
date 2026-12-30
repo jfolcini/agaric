@@ -20,6 +20,7 @@ export const BLOCK_MENU_ACTION_IDS = [
   'cut',
   'copy',
   'paste',
+  'copyPageLink',
   'copyLink',
   'copyAs',
   'copyBlockRef',

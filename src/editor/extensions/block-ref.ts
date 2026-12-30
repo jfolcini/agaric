@@ -22,13 +22,14 @@
 import { mergeAttributes, Node } from '@tiptap/core'
 
 import { unresolvedBlockRefLabel } from '@/lib/block-title'
+import { useResolveStore } from '@/stores/resolve'
 
 export interface BlockRefOptions {
   /** Resolve a block ULID to the first line of its content. Falls back to truncated ULID. */
   resolveContent: (id: string) => string
   /** Called when the user clicks a block ref chip. Navigates to the target block. */
   onNavigate?: ((id: string) => void) | undefined
-  /** No-op; kept for test backward compat. */
+  /** A `'deleted'` reference looks and reads as one, as the static block's chip does. */
   resolveStatus?: ((id: string) => 'active' | 'deleted') | undefined
 }
 
@@ -103,16 +104,26 @@ export const BlockRef = Node.create<BlockRefOptions>({
       const label = document.createElement('span')
       label.className = 'block-ref-chip-label'
       dom.append(label)
+      const gone = document.createElement('span')
+      gone.className = 'sr-only'
+      gone.textContent = ' (deleted)'
       // Its own direction, so its text does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
+      let currentLook = ''
+      const look = () =>
+        `${options.resolveStatus?.(currentId) ?? 'active'} ${options.resolveContent(currentId)}`
 
       function render(blockId: string) {
         currentId = blockId
-        const content = options.resolveContent(blockId)
+        currentLook = look()
+        const deleted = options.resolveStatus?.(blockId) === 'deleted'
 
-        label.textContent = content
+        label.textContent = options.resolveContent(blockId)
         dom.className = 'block-ref-chip cursor-pointer'
+        dom.classList.toggle('block-ref-deleted', deleted)
+        if (deleted) dom.append(gone)
+        else gone.remove()
         dom.setAttribute('data-type', 'block-ref')
         dom.setAttribute('data-id', blockId)
         dom.setAttribute('data-testid', 'block-ref-chip')
@@ -120,6 +131,11 @@ export const BlockRef = Node.create<BlockRefOptions>({
       }
 
       render(currentId)
+
+      // The block can be open while the one it refers to is edited or deleted.
+      const unwatch = useResolveStore.subscribe(() => {
+        if (look() !== currentLook) render(currentId)
+      })
 
       const clickHandler = (e: MouseEvent) => {
         e.preventDefault()
@@ -137,6 +153,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
         },
         destroy() {
           dom.removeEventListener('click', clickHandler)
+          unwatch()
         },
       }
     }

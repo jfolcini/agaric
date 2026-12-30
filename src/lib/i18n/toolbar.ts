@@ -157,6 +157,9 @@ export const toolbar: Record<string, string> = {
   'toolbar.tableMoveColumnRight': 'Move column right',
   'toolbar.tableSortAscending': 'Sort ascending',
   'toolbar.tableSortDescending': 'Sort descending',
+  'toolbar.tableAlignLeft': 'Align left',
+  'toolbar.tableAlignCenter': 'Align center',
+  'toolbar.tableAlignRight': 'Align right',
 
   // Translators: FormattingToolbar button that opens a grid for picking a new table's size.
   // "Drag to size" is the caption under the grid until a size is hovered (then it shows

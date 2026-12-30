@@ -34,9 +34,11 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { BacklinkGroupRenderer } from '@/components/backlinks/BacklinkGroupRenderer'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@/components/pages/PageLink', () => ({
   PageLink: ({
@@ -106,6 +108,67 @@ describe('BacklinkGroupRenderer', () => {
     await waitFor(() => expect(read().todo_state).toBe('DONE'))
     expect(handleBlockClick).not.toHaveBeenCalled()
     expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('opens in a tab behind with Ctrl held, and in the side pane with Shift', async () => {
+    const handleBlockClick = vi.fn()
+    const row = makeBlock({ id: 'B1', content: 'a note', page_id: 'P1' })
+    function Pane() {
+      return <output>pane: {useSidePane()?.pageId}</output>
+    }
+    render(
+      <SidePaneProvider>
+        <Pane />
+        <BacklinkGroupRenderer
+          groups={[makeGroup('P1', 'My Page', [row])]}
+          expandedGroups={{ P1: true }}
+          onToggleGroup={vi.fn()}
+          handleBlockClick={handleBlockClick}
+          handleBlockKeyDown={vi.fn()}
+          blockChildren={{
+            expanded: new Set(['B1']),
+            onToggle: vi.fn(),
+            render: () => <p>a child</p>,
+          }}
+          {...defaultResolvers}
+        />
+      </SidePaneProvider>,
+    )
+    // A child's text is no part of the row: Shift+click there stretches the selection.
+    fireEvent.click(screen.getByText('a child'), { shiftKey: true })
+    expect(screen.queryByText('pane: P1')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('a note'), { ctrlKey: true })
+    expect(useTabsStore.getState().tabs.at(-1)?.pageStack).toMatchObject([{ pageId: 'P1' }])
+    fireEvent.click(screen.getByText('a note'), { shiftKey: true })
+    expect(screen.getByText('pane: P1')).toBeInTheDocument()
+    expect(handleBlockClick).not.toHaveBeenCalled()
+  })
+
+  it('shows a row that is a whole embed by its target, without the braces', () => {
+    const target = '01HAAAAAAAAAAAAAAAAAAAAAAA'
+    render(
+      <BacklinkGroupRenderer
+        groups={[
+          makeGroup('P1', 'My Page', [
+            makeBlock({ id: 'B1', content: `{{embed [[${target}]]}}` }),
+            makeBlock({ id: 'B2', content: `{{embed ((${target}))}}` }),
+            makeBlock({ id: 'B3', content: `see {{embed [[${target}]]}}` }),
+          ]),
+        ]}
+        expandedGroups={{ P1: true }}
+        onToggleGroup={vi.fn()}
+        handleBlockClick={vi.fn()}
+        handleBlockKeyDown={vi.fn()}
+        {...defaultResolvers}
+      />,
+    )
+    const rows = [...document.querySelectorAll('.linked-reference-item-text')]
+    expect(rows.map((row) => row.textContent)).toEqual([
+      `[[${target}]]`,
+      `((${target}))`,
+      `see {{embed [[${target}]]}}`,
+    ])
+    expect(rows.map((row) => row.querySelectorAll('svg').length)).toEqual([1, 1, 0])
   })
 
   it('steps a task’s priority and opens its date there, without opening the row', async () => {

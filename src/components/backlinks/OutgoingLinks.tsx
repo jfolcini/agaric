@@ -21,6 +21,7 @@ import {
   REFERENCE_CONTENT_CLASS,
   REFERENCE_CONTROLS_CLASS,
 } from '@/components/backlinks/LinkedReferences'
+import { renderReferenceText } from '@/components/backlinks/reference-text'
 import {
   CollapsibleGroupList,
   GROUP_HEADER_CLASS,
@@ -31,7 +32,6 @@ import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHead
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
-import { renderRichContent } from '@/components/RichContentRenderer'
 import { SectionCount } from '@/components/ui/section-count'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useLoadMore } from '@/hooks/useLoadMore'
@@ -206,7 +206,7 @@ export function OutgoingLinks({
                       >
                         <span className={REFERENCE_TEXT_CLASS}>
                           {link.source_content
-                            ? renderRichContent(link.source_content, {
+                            ? renderReferenceText(link.source_content, {
                                 interactive: false,
                                 inline: true,
                                 anchorRefId: link.target_id,

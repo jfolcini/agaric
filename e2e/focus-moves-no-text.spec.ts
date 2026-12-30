@@ -7,7 +7,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlockById, saveBlock, test, waitForBoot } from './helpers'
+import { expect, focusBlockById, ipc, saveBlock, test, waitForBoot } from './helpers'
 import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
 
 const LINK = `[[${SEED_IDS.PAGE_QUICK_NOTES}]]`
@@ -80,6 +80,72 @@ test.describe('focus moves no text sideways @editor @pages', () => {
       expect(await chipXs(block.locator('.page-block-content')), `${name}, page mode`).toEqual(
         atRest[i],
       )
+    }
+  })
+
+  test('an embed’s row keeps its text where it is once unlocked, each line under the first', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 700, height: 800 })
+    const long = 'Walk the harbour at low tide and note each mooring that has moved. '
+      .repeat(4)
+      .trim()
+    const { pageId, ids } = await seedPage(page, 'Survey', [
+      [0, long],
+      [0, `In a list: ${long}`],
+      [0, 'שלום עולם'],
+    ])
+    await ipc(page, 'set_property', {
+      blockId: ids[1],
+      key: 'listStyle',
+      value: {
+        value_text: 'bullet',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await seedPage(page, 'Embeds it', [[0, `{{embed [[${pageId}]]}}`]])
+    await openPageByTitle(page, 'Embeds it')
+    const embed = page.getByTestId('embed-container')
+    const embedded = (id: string) => embed.locator(`[data-embed-block-id="${id}"]`)
+    /** Where the row's mark and each line of its text stand, from the row's corner, and the row's height. */
+    const places = (id: string) =>
+      embedded(id).evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const mark = el.querySelector('.embed-row-marker, .list-marker')?.getBoundingClientRect()
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        while (walker.nextNode() && walker.currentNode.parentElement?.closest('.list-marker'));
+        const range = document.createRange()
+        range.selectNodeContents(walker.currentNode)
+        // By line: the editor has a box of its own for the space a line ends with.
+        const starts: Record<number, number> = {}
+        for (const { top, left } of range.getClientRects()) {
+          const line = Math.round(top - box.top)
+          starts[line] = Math.min(starts[line] ?? Infinity, Math.round(left - box.left))
+        }
+        return {
+          starts,
+          height: Math.round(box.height),
+          mark: mark && [Math.round(mark.left - box.left), Math.round(mark.top - box.top)],
+        }
+      })
+    await expect(embedded(ids[1] as string).locator('.list-marker')).toBeVisible()
+    const locked = await Promise.all(ids.map(places))
+    for (const { starts } of locked.slice(0, 2)) {
+      expect(Object.keys(starts).length).toBeGreaterThan(1)
+      expect(new Set(Object.values(starts)).size, 'each line under the first').toBe(1)
+    }
+    await embed.getByRole('button', { name: 'Edit this embed in place' }).click()
+    for (const [i, id] of ids.entries()) {
+      if (i > 0)
+        await embedded(id)
+          .getByText(i === 1 ? 'In a list' : 'שלום')
+          .click()
+      await expect(embedded(id).locator('.ProseMirror')).toBeVisible()
+      expect(locked[i]?.mark).toBeDefined()
+      expect(await places(id)).toEqual(locked[i])
     }
   })
 

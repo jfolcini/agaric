@@ -154,17 +154,12 @@ export function renderBlockLink(
   // The name opens with the shown label, not the title: voice control matches
   // on what the user sees (WCAG 2.5.3); the full path stays in `title`.
   const deletedProps = status === 'deleted' ? { 'aria-label': `${label} (deleted)` } : {}
-  // Unified chip interactivity policy (matches tagRef / blockRef):
-  // - clickable (handler AND interactive) → full affordances: role=link,
-  //   tabIndex=0, key/click handlers, cursor-pointer.
-  // - interactive but no handler → inert focus parity: tabIndex=0 only.
-  // - not interactive → fully inert: no role, no tabIndex, no handlers, no
-  //   cursor-pointer.
+  // A chip that does something on a click is a link the Tab key stops at (as
+  // tagRef / blockRef); any other is plain text to both.
   const clickable = ctx.onNavigate !== undefined && ctx.interactive === true
-  const inertProps: Record<string, unknown> = ctx.interactive === true ? { tabIndex: 0 } : {}
   const interactiveProps = clickable
     ? blockLinkProps(linkId, ctx.onNavigate as (id: string) => void)
-    : inertProps
+    : {}
   return (
     <LinkChip
       key={key}

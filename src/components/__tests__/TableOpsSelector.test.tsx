@@ -110,10 +110,10 @@ describe('TableOpsSelector', () => {
     })
   }
 
-  it('renders all thirteen operations with a menu role', () => {
+  it('renders all sixteen operations with a menu role', () => {
     render(<TableOpsSelector editor={editor} onClose={vi.fn()} />)
     expect(screen.getByRole('menu', { name: 'Table' })).toBeInTheDocument()
-    expect(screen.getAllByRole('menuitem')).toHaveLength(13)
+    expect(screen.getAllByRole('menuitem')).toHaveLength(16)
   })
 
   it("a handle's menu shows its row's or its column's operations", () => {
@@ -139,6 +139,9 @@ describe('TableOpsSelector', () => {
       'table-op-move-column-right',
       'table-op-sort-ascending',
       'table-op-sort-descending',
+      'table-op-align-left',
+      'table-op-align-center',
+      'table-op-align-right',
       'table-op-delete-column',
     ])
   })
@@ -170,11 +173,19 @@ describe('TableOpsSelector', () => {
   })
 
   it.each([
-    ['h1', ['table-op-move-row-up', 'table-op-move-row-down', 'table-op-move-column-left']],
+    [
+      'h1',
+      [
+        'table-op-insert-row-above',
+        'table-op-move-row-up',
+        'table-op-move-row-down',
+        'table-op-move-column-left',
+      ],
+    ],
     ['b', ['table-op-move-row-up', 'table-op-move-column-left']],
     ['1', ['table-op-move-row-down', 'table-op-move-column-right']],
   ])(
-    'turns off a move with nowhere to go, and every row move on the header (caret in %s)',
+    'turns off a move with nowhere to go, and on the header every row move and a row above (caret in %s)',
     (text, off) => {
       const ed = liveEditor(text)
       live.push(ed)
