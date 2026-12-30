@@ -211,6 +211,7 @@ export function HistoryListView({
               const entry = entries[virtualRow.index]
               if (!entry) return null
               const key = entryKey(entry)
+              const group = groups.get(key)
               const blockId = changedBlockId(entry)
               const block = blockId === null ? undefined : blocks.get(blockId)
               return (
@@ -228,13 +229,13 @@ export function HistoryListView({
                   entry={entry}
                   deletedName={entry.op_type === 'delete_block' ? nameOf(block) : undefined}
                   page={showPages && block ? pageOf(entry, block, blocks) : null}
-                  group={groups.get(key)}
+                  group={group}
                   onToggleGroup={onToggleGroup}
                   index={virtualRow.index}
                   isSelected={selectedIds.has(key)}
                   isFocused={focusedIndex === virtualRow.index}
                   isNonReversible={!isRevertible(entry)}
-                  isExpanded={expandedKeys.has(key)}
+                  isExpanded={expandedKeys.has(key) && group?.open !== false}
                   isLoadingDiff={loadingDiffs.has(key)}
                   diffSpans={diffCache.get(key)}
                   onRowClick={onRowClick}

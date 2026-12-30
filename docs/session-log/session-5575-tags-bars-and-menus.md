@@ -53,3 +53,11 @@ Asked: a saved view of the Pages list can be updated the way one of Advanced Que
 - A view saved from inside a folder was taken for the source of the space's own list, so *Save changes to …* could overwrite the folder's view with that list's filters. Fixed, with a test.
 - Nothing held that the view is remembered over a restart. A test does now.
 - Not changed: a view with a deleted tag opens without that tag's chip and so counts as changed at once. Saving that asks for a press and has an Undo.
+
+## Review of the four parts together
+
+- A slash command or *Turn into* on several lines in page mode needed an undo per line. It is one step again, and the typing just before a command still its own. "Turn into on several lines is one step to undo" in `page-mode-toolbar.spec.ts` covers it; it was not among the specs run before the push.
+- An undo that joined two lines put the caret after a link the second one starts with. It stands before it.
+- A closed row of several edits in History no longer shows the changes of its newest edit, and an open one stays open when *Load more* brings older edits.
+- Trash showed "0 items found" above the full list while the first search was under way.
+- Not changed: the bound of 100 on the walk to a found line's deleted row, which every walk over `blocks` has.

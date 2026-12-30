@@ -1828,6 +1828,36 @@ describe('TrashView', () => {
     })
   })
 
+  it('counts nothing while the first search is under way', async () => {
+    const user = userEvent.setup()
+    const page = mockListAndResolve([makeBlock({ id: 'B1', content: 'apple pie', deleted_at: 1 })])
+    const answer = deferred<void>()
+    stubInvoke({
+      list_trash: () => page,
+      search_trash: async () => {
+        await answer.promise
+        return {
+          ...page,
+          items: page.items.map((b) => Object.assign(b, { inside: null })),
+          total_count: 1,
+        }
+      },
+      batch_resolve: () => [],
+      trash_descendant_counts: () => ({}),
+    })
+    render(<TrashView />)
+    await screen.findByText('apple pie')
+
+    await user.type(screen.getByTestId('trash-filter-input'), 'apple')
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('search_trash', expect.anything()),
+    )
+    expect(screen.queryByTestId('trash-filter-count')).toBeNull()
+
+    await act(async () => answer.resolve())
+    expect(await screen.findByTestId('trash-filter-count')).toHaveTextContent('1 item found')
+  })
+
   it('filter is case-insensitive', async () => {
     const user = userEvent.setup()
     mockListAndResolve([

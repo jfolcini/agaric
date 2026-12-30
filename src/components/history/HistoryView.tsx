@@ -190,7 +190,7 @@ export function HistoryView(): React.ReactElement {
 
   // ── Edit groups ──────────────────────────────────────────────────
   // A closed group is one row, its newest edit; an open one lists them all. By the key of the
-  // oldest edit, which stays while newer ones join.
+  // oldest edit at the press: newer edits, and older ones from a Load more, join it.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
   const { entries, groups } = useMemo(() => {
     const rows: HistoryEntry[] = []
@@ -198,7 +198,7 @@ export function HistoryView(): React.ReactElement {
     for (const parts of groupEdits(loaded)) {
       const [newest, oldest] = [parts[0], parts.at(-1)]
       if (!newest || !oldest) continue
-      const open = openGroups.has(entryKey(oldest))
+      const open = parts.some((part) => openGroups.has(entryKey(part)))
       rows.push(...(open ? parts : [newest]))
       if (parts.length > 1) byRow.set(entryKey(newest), { parts, open })
     }
@@ -271,17 +271,18 @@ export function HistoryView(): React.ReactElement {
   const handleToggleGroup = useCallback(
     (entry: HistoryEntry) => {
       const key = entryKey(entry)
-      const oldest = groups.get(key)?.parts.at(-1)
-      if (!oldest) return
+      const keys = groups.get(key)?.parts.map(entryKey)
+      const oldest = keys?.at(-1)
+      if (!keys || oldest === undefined) return
       const index = entries.indexOf(entry)
       // The tick stood for other edits than it would now.
       if (selectedIds.has(key)) toggleSelectedIndex(index)
       newestBefore.current = null
       setFocusedIndex(index)
-      const id = entryKey(oldest)
-      setOpenGroups((open) =>
-        open.has(id) ? new Set([...open].filter((other) => other !== id)) : new Set([...open, id]),
-      )
+      setOpenGroups((open) => {
+        const others = new Set([...open].filter((other) => !keys.includes(other)))
+        return others.size < open.size ? others : others.add(oldest)
+      })
     },
     [entries, groups, selectedIds, toggleSelectedIndex, setFocusedIndex],
   )

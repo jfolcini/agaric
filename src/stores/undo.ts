@@ -228,9 +228,10 @@ interface UndoStore {
    * no-op and is ignored. `coalesceKey` groups same-key actions, and
    * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
    * never joins the top entry, so a paste's toast Undo does not take the typing
-   * flushed just before it. `opens` starts an entry too, which the rest of its
-   * `holdUndoWhile` action joins. `offPage` marks a write from outside the page, and `name`
-   * is what the messages of its undo and redo call it (`undo.op.*`, `redo.op.*`).
+   * flushed just before it. `opens` joins only an entry that another `opens` of
+   * its `holdUndoWhile` action started, as a command's on several blocks do. `offPage` marks a
+   * write from outside the page, and `name` is what the messages of its undo and redo call it
+   * (`undo.op.*`, `redo.op.*`).
    */
   onNewAction: (
     pageId: string,
@@ -791,11 +792,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       const now = Date.now()
       // What follows a change at once joins it, unless one of them was made outside the page.
       const inTime = (top: UndoStackEntry) =>
-        !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
-      const mayJoin = merge && !opens
+        !opens && !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
+      const joinable = opens && !action?.opened ? undefined : joined
       set((state) => {
         let pages = setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
@@ -808,7 +809,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           const sameKeyGroup =
             growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
           const withinWindow = growable && inTime(top)
-          const sameAction = !topIsInFlightUndo && action?.entry === top
+          const sameAction = !topIsInFlightUndo && joinable === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
             top === undefined ||
@@ -818,7 +819,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
               (sameAction ? MAX_REVERT_OPS : MAX_COALESCED_UNDO_REFS)
           let undoStack: UndoStackEntry[]
           if (
-            mayJoin &&
+            merge &&
             top !== undefined &&
             (sameKeyGroup || sameAction || withinWindow) &&
             withinCoalesceCap
@@ -838,7 +839,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage, name }
             undoStack = [pushed, ...base.undoStack].slice(0, MAX_UNDO_STACK)
           }
-          if (action) action.entry = undoStack[0]
+          if (action) Object.assign(action, { entry: undoStack[0] }, opens && { opened: true })
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
         })
         const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []

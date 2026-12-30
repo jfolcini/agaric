@@ -2157,6 +2157,46 @@ describe('HistoryView — edits in a row', () => {
     expect(rows()).toEqual(['text 4', 'text 1'])
   })
 
+  it('show no diff once closed', async () => {
+    const user = userEvent.setup()
+    stubHistory({
+      list_page_history: () => page,
+      compute_edit_diff: () => [{ tag: 'Insert', value: 'added' }],
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 4')
+
+    await user.click(edits())
+    const [newest] = screen.getAllByRole('button', { name: t('history.diffButton') })
+    await user.click(newest as HTMLElement)
+    expect(await screen.findByText('added')).toBeInTheDocument()
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 1'])
+    expect(screen.queryByText('added')).toBeNull()
+  })
+
+  it('stay open, and ticked, when a Load more brings older ones', async () => {
+    const user = userEvent.setup()
+    stubHistory({
+      list_page_history: ({ cursor }) =>
+        cursor == null
+          ? { ...page, items: page.items.slice(0, 2), next_cursor: 'more', has_more: true }
+          : { ...page, items: page.items.slice(2) },
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 4')
+
+    await user.click(screen.getByRole('button', { name: t('history.editGroup', { count: 2 }) }))
+    await user.click(within(screen.getByTestId('history-item-1')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /Load more/ }))
+    await waitFor(() => expect(rows()).toEqual(['text 4', 'text 3', 'text 2', 'text 1']))
+    expect(screen.getByText(t('batch.selectedCount', { count: 1 }))).toBeInTheDocument()
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 1'])
+  })
+
   it('go back together when their row is ticked', async () => {
     const user = userEvent.setup()
     const asked: unknown[] = []

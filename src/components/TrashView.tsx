@@ -666,7 +666,7 @@ export function TrashView(): React.ReactElement {
       )}
 
       {/* Filtered count */}
-      {searching && blocks.length > 0 && (
+      {searching && matchCount > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="trash-filter-count">
           {t('trash.matchCount', { count: matchCount })}
         </p>

@@ -456,6 +456,19 @@ it('a paste made while a command runs stays an entry of its own', async () => {
   expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[3, 4], [2], [1]])
 })
 
+it('a command run on several blocks is one entry, apart from the typing just before it', async () => {
+  const write = (seq: number, opens: boolean) =>
+    useUndoStore.getState().onNewAction(PAGE, [{ device_id: 'D', seq }], undefined, { opens })
+  await holdUndoWhile(PAGE, async () => {
+    write(1, false)
+    write(2, true)
+    write(3, true)
+    write(4, true)
+  })
+  write(5, true)
+  expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[5], [2, 3, 4], [1]])
+})
+
 it('one action on two pages is one entry of the first, and later work on the other its own', async () => {
   const clock = vi.spyOn(Date, 'now')
   onTestFinished(() => clock.mockRestore())
