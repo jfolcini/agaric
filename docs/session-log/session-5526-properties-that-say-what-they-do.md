@@ -13,4 +13,6 @@ Traps for whoever comes next:
 
 - `Intl.DateTimeFormat` keeps the time zone it was made in. `nearDateWords` formats the full date from noon, so a zone changed under it does not move the day.
 - WebKit marks the Enter that ends an input-method word only by `keyCode` 229, after `compositionend`; `isComposingKey` is the one test of it.
-- The branch takes two commits of `claude/sweep-30-dec-rest` over unchanged (the type names of the app's language, the drawer's property names), because the new words need them.
+- The branch takes from `claude/sweep-30-dec-rest` one commit unchanged (the drawer's property names) and the property part of another (the type names of the app's language, without the keyboard keys), because the new words need them.
+- A `datetime` just added takes the time it is now with its day, so a day picked alone is kept; beside a value that does not fit, it still waits for a time.
+- Backspace in a list's field leaves the only item: without it the property goes, and the field with it.

@@ -11,6 +11,7 @@ import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { pageLinkIdAt } from '@/lib/link-chip'
 import { logger } from '@/lib/logger'
@@ -106,7 +107,7 @@ describe('InlinePropertyChip', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Meeting: Saturday 09:30, Saturday, November 14, 2026 09:30',
+          name: `Meeting: Saturday 09:30, ${formatFullDate(new Date(2026, 10, 14, 12))} 09:30`,
         }),
       )
 

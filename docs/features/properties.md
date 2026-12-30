@@ -30,6 +30,7 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, a
 - **Editing.**
   The Block properties drawer, the page's Properties table, a list's add control and the inline chip take a date and a time.
   A time is to the minute.
+  A day picked first for a property just added takes the time it is now, until you set another; an item of a list needs both.
 - **Typing it.**
   `start:: 2026-11-14T09:30` (or with a space instead of `T`) under a key declared Date & time is read in your device's time zone; a time with an offset (`+01:00`) or `Z` is read as written.
   A day alone, `2026-11-14`, is not a date and time: the line stays text.
@@ -52,7 +53,7 @@ A key with no definition takes a single value or a list.
 The app's own keys take no list, except a tag's suggested properties ([tags-and-links.md](tags-and-links.md#tags)).
 
 - **Editing.**
-  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box or a number (Enter or leaving the field adds what is typed, each part of a text between commas as an item of its own; an item the list already holds is not added twice, Escape drops what is typed, and Backspace in the empty field takes the last item away), a date, the select's options not yet in the list, or the page picker.
+  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box or a number (Enter or leaving the field adds what is typed, each part of a text between commas as an item of its own; an item the list already holds is not added twice, Escape drops what is typed, and Backspace in the empty field takes the last item away while another is left), a date, the select's options not yet in the list, or the page picker.
   Removing the last item removes the property.
   The inline chip shows the items, separated by commas, a ref's by their pages' titles.
 - **Typing it.**

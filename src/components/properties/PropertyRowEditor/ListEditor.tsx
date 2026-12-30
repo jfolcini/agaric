@@ -124,7 +124,8 @@ export function ListEditor({
             return more.length === 0 ? list : [...list, ...more]
           })
         }
-        onRemoveLast={() => void write((list) => (list.length === 0 ? list : list.slice(0, -1)))}
+        // The only item stays: without it the property goes, and this field with it.
+        onRemoveLast={() => void write((list) => (list.length > 1 ? list.slice(0, -1) : list))}
       />
     </fieldset>
   )

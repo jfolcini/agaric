@@ -31,6 +31,7 @@ import type {
   WithOps,
 } from '@/lib/bindings'
 import { dayFromToday, formatCompactDate } from '@/lib/date-utils'
+import { localPartsToDatetime } from '@/lib/datetime-value'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -423,6 +424,24 @@ describe('PropertyRowEditor datetime input', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onSave).toHaveBeenCalledWith('2026-11-14T08:30Z')
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('saves a day picked for a value just added with the time it is now', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makeProp('meeting')}
+        def={makeDef('meeting', 'datetime')}
+        onSave={onSave}
+        onDelete={vi.fn()}
+      />,
+    )
+    await typeDate(user, dateInput(), '2026-11-14')
+    const { value } = timeInput() as HTMLInputElement
+    expect(value).toMatch(/^\d\d:\d\d$/)
+    expect(onSave.mock.calls).toEqual([[localPartsToDatetime('2026-11-14', value)]])
   })
 
   it('starts empty on a day that does not fit, never reading it as a time', () => {

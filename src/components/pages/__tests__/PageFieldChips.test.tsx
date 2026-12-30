@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { answerInvokeFromMock } from '@/__tests__/helpers/invoke'
 import { PageFieldChips } from '@/components/pages/PageFieldChips'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { queryClient } from '@/lib/query-client'
@@ -25,7 +26,7 @@ beforeEach(async () => {
   queryClient.clear()
   seedBlocks()
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
-  vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
+  await answerInvokeFromMock(vi.mocked(invoke))
   await set(WORK.id, 'tag_properties', { value_list: ['context', 'project'] })
 })
 

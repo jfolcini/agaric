@@ -326,6 +326,16 @@ describe('ListEditor', () => {
     await waitFor(() => expect(writtenList()).toEqual(['alpha']))
   })
 
+  it('Backspace leaves the only item, with which the property and the field would go', async () => {
+    const user = userEvent.setup()
+    stubInvoke({ set_property: () => written })
+    renderList(listDef('text'), ['alpha'])
+
+    await user.type(addInput(), '{Backspace}beta{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['alpha', 'beta']))
+    expect(vi.mocked(invoke).mock.calls.map(([cmd]) => cmd)).toEqual(['set_property'])
+  })
+
   it('adds nothing on the Enter that ends an input-method word', async () => {
     stubInvoke({ set_property: () => written })
     renderList(listDef('text'), ['alpha'])
