@@ -158,8 +158,9 @@ const PROPERTY_CHANGES: Readonly<Record<string, string>> = {
 function historyStep(results: UndoResult[], changeType: string): HistoryStep {
   const [first] = results as [UndoResult]
   const propertyChange = (r: UndoResult) => PROPERTY_CHANGES[r.property_key ?? '']
+  // A reopened task's completion time goes with its state, and is a delete.
   const changes = new Set(
-    results.map((r) => `${propertyChange(r) ?? r.reversed_op_type}:${r.block_id}`),
+    results.map((r) => `${propertyChange(r) ? 'set_property' : r.reversed_op_type}:${r.block_id}`),
   )
   const blockIds = [...new Set(results.flatMap((r) => r.block_id ?? []))]
   return {

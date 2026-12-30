@@ -22,4 +22,5 @@ The mock logs `set_due_date`, `set_scheduled_date` and `set_priority` as ops of 
 ## Checks
 
 - Every new test was red with its part of the change taken out. The fixtures are what holds `next_date` and `property_key` on the Rust side: 24 of them name one.
-- The new and changed browser tests of the mock lane ran 20 times each with four workers on four cores: 80 of 80. Those on the real backend are in `task-rows-undo`, `undo-redo-blocks` and `agenda-filter-builder`.
+- The new and changed browser tests of the mock lane ran 20 times each with four workers on four cores: 80 of 80. Those on the real backend are in `task-rows-undo`, `undo-redo-blocks` and `agenda-filter-builder`; the new ones ran 20 times each there, 100 of 100.
+- The review found that a Ctrl+click or Shift+click in a row's date popover counted as one on the row (React hands a portal's clicks to the row), and that undoing one tick of a repeating task counted five changes. Both are fixed and have a test.

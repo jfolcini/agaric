@@ -131,7 +131,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
   })
 
   test('priority alone, then clearing restores the full list', async ({ page }) => {
-    await addFilter(page, 'Priority', check('1'))
+    await addFilter(page, 'Priority', check('P1'))
     await expectListed(page, [
       'Buy groceries',
       'Ship v2.0 release',
@@ -155,7 +155,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
     page,
   }) => {
     await addFilter(page, 'State', check('TODO'))
-    await addFilter(page, 'Priority', check('1'))
+    await addFilter(page, 'Priority', check('P1'))
     await expectListed(page, ['Buy groceries', 'Ship v2.0 release', 'Submit report'])
 
     await addFilter(page, 'Tag', pickErrand)
@@ -401,7 +401,7 @@ test('the filter survives opening a task and coming back, and stays in its space
 }) => {
   await waitForBoot(page)
   await page.getByRole('tab', { name: 'Agenda view' }).click()
-  await addFilter(page, 'Priority', check('1'))
+  await addFilter(page, 'Priority', check('P1'))
   const listed = ['Buy groceries', 'Ship v2.0 release', 'Fix login bug', 'Submit report']
   await expectListed(page, listed)
 
