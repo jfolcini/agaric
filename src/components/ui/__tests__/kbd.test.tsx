@@ -5,11 +5,12 @@
  * selected row.
  */
 
-import { render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { Kbd } from '@/components/ui/kbd'
+import { setLocale } from '@/lib/i18n/set-locale'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { acceleratorToKeys } from '@/lib/quick-capture-shortcut'
 
@@ -47,6 +48,21 @@ describe('a saved quick-capture accelerator, drawn', () => {
 })
 
 describe('Kbd', () => {
+  it('draws the keys by their names on a keyboard of the app’s language', async () => {
+    onTestFinished(() => act(() => setLocale('en')))
+    const { container } = render(
+      <>
+        <Kbd keys="Ctrl + Shift + Page Up / Delete" />
+        <Kbd keys="Ctrl + Alt + K" />
+        <Kbd keys="Arrow Up" />
+      </>,
+    )
+    await act(() => setLocale('de'))
+    expect(keycaps(container)).toEqual(['Strg+Umschalt+Bild auf', 'Entf', 'Strg+Alt+K', '↑'])
+    await act(() => setLocale('fr'))
+    expect(keycaps(container)).toEqual(['Ctrl+Maj+Page préc.', 'Suppr', 'Ctrl+Alt+K', '↑'])
+  })
+
   it('draws a chord as one keycap, modifiers as words joined by +', () => {
     const { container } = render(<Kbd keys="Ctrl + Shift + F" />)
     expect(keycaps(container)).toEqual(['Ctrl+Shift+F'])

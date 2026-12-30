@@ -62,6 +62,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atEnd': 'Down on the last line, Right at the end',
   'keyboard.condition.onEmptyBlock': 'on empty block',
   'keyboard.condition.atStartOfBlock': 'at start of block',
+  'keyboard.condition.atEndOfBlock': 'at end of block',
   'keyboard.condition.inEditor': 'in editor',
   'keyboard.condition.inTable': 'in a table',
   'keyboard.condition.notEditing': 'not editing',
@@ -89,6 +90,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.leaveBlockAndSelect': 'Save block, close editor and select the block',
   'keyboard.deleteBlock': 'Delete block',
   'keyboard.mergeWithPrevious': 'Merge with previous',
+  'keyboard.mergeWithNext': 'Merge with next',
   'keyboard.indentBlock': 'Indent block',
   'keyboard.dedentBlock': 'Outdent block',
   'keyboard.cycleTaskState': 'Cycle task state (TODO → DOING → DONE → CANCELLED → none)',
@@ -132,6 +134,11 @@ export const shortcuts: Record<string, string> = {
   'keyboard.previousDayWeekMonth': 'Previous day / week / month',
   'keyboard.nextDayWeekMonth': 'Next day / week / month',
   'keyboard.goToToday': 'Go to today',
+  'keyboard.journalDay': 'Open Day in the journal',
+  'keyboard.journalWeek': 'Open Week in the journal',
+  'keyboard.journalMonth': 'Open Month in the journal',
+  'keyboard.journalStream': 'Open Stream in the journal',
+  'keyboard.journalAgenda': 'Open Agenda in the journal',
   'keyboard.goToMessage': 'Go to the message on the screen',
   'keyboard.createJournalBlock': 'Create block in daily journal',
   'keyboard.condition.emptyDaily': 'On a day with no page yet',
@@ -281,6 +288,28 @@ export const shortcuts: Record<string, string> = {
   'keyboard.syntax.properties': 'Block properties',
   'keyboard.syntax.underline': 'Underline',
 
+  // Translators: The keys of a keyboard as printed on one for this language, drawn in every shortcut
+  // ("Strg+Umschalt+F" in German). esc = Escape where there is little room. click = a press of the
+  // mouse button in "Ctrl+Click". In Settings › Keyboard the user types these names.
+  'keyName.ctrl': 'Ctrl',
+  'keyName.shift': 'Shift',
+  'keyName.enter': 'Enter',
+  'keyName.escape': 'Escape',
+  'keyName.esc': 'Esc',
+  'keyName.space': 'Space',
+  'keyName.backspace': 'Backspace',
+  'keyName.delete': 'Delete',
+  'keyName.insert': 'Insert',
+  'keyName.home': 'Home',
+  'keyName.end': 'End',
+  'keyName.pageUp': 'Page Up',
+  'keyName.pageDown': 'Page Down',
+  'keyName.arrowUp': 'Arrow Up',
+  'keyName.arrowDown': 'Arrow Down',
+  'keyName.arrowLeft': 'Arrow Left',
+  'keyName.arrowRight': 'Arrow Right',
+  'keyName.click': 'Click',
+
   // Translators: Settings › Keyboard tab: intro text at the top, and the pencil button on each row
   // (tooltip and screen-reader label); {{action}} = an action label from this file,
   // e.g. "Toggle bold".
@@ -312,8 +341,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.noKey': 'No key',
 
   // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
-  // Key names (Ctrl, Shift, E, F1-F24, Escape, Enter, Tab, Page Up, Arrow Up…) are what the user
-  // types, so keep them in English. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
+  // Key names (Ctrl, Shift, Escape, Page Up, Arrow Up…) are what the user types: write each as its
+  // `keyName.*` text above. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
   'keyboard.settings.typeNewBinding': 'Type new key binding...',
   'keyboard.settings.formatHint': 'Format: Ctrl + Shift + E',
   'keyboard.settings.emptyBinding': 'Key binding cannot be empty',

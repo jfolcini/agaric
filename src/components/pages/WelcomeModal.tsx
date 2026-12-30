@@ -286,8 +286,10 @@ export function WelcomeModal() {
     if (!shown || isOverlayOpen()) {
       // *Start writing* is still finding today's line, or the journal still making its first
       // one, which takes the caret itself.
-      const inJournal = useNavigationStore.getState().currentView === 'journal'
-      const lineToCome = startsWriting.current || (inJournal && !hasLines)
+      const inDay =
+        useNavigationStore.getState().currentView === 'journal' &&
+        useJournalStore.getState().mode === 'daily'
+      const lineToCome = startsWriting.current || (inDay && !hasLines)
       if (!lineToCome || isOverlayOpen()) typeAhead.current?.drop()
       return
     }

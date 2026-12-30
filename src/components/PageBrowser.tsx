@@ -60,6 +60,7 @@ import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { pathParts } from '@/lib/page-tree'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
   dropOtherSpacesTagChips,
@@ -317,7 +318,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // (keeps its dependency surface tight and lets oxlint's
   // react-hooks/exhaustive-deps trace stay clean).
   const hasAnyNamespacedPage = useMemo(
-    () => pages.some((p) => (p.content ?? '').includes('/')),
+    () => pages.some((p) => pathParts(p.content ?? '').length > 1),
     [pages],
   )
   const isSinglePageVault = pages.length <= 1 && !hasAnyNamespacedPage
@@ -330,10 +331,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // apart (free-text narrows the loaded set; chips narrow server-side), so
   // expose both booleans separately rather than the combined `isFiltering`.
   const hasTextQuery = filterText.trim().length > 0
-  const hasChipFilters = filters.length > 0
-  // The default journal chip alone does not count: an empty space
-  // still gets the create-first state, and namespace folders still collapse.
-  const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
+  // The default journal chip alone does not count: the space reads as unfiltered, an empty
+  // one still gets the create-first state, and namespace folders still collapse.
+  const hasChipFilters = !filters.every(isExcludeJournalPagesFilter)
+  const isFiltering = hasTextQuery || hasChipFilters
 
   const { folders, toggleFolder, folderCounts } = usePageBrowserFolders({
     spaceId: currentSpaceId,
@@ -521,6 +522,12 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   usePageBrowserKeyboard({
     navHandleKeyDown,
     listRef,
+    toggleCursorPage: () => {
+      const row = groupedRows[pageIndexToRowIndex[focusedIndex] ?? -1]
+      if (row?.kind !== 'page') return false
+      toggleSelection(row.page.id, pageBrowserRowId(row))
+      return true
+    },
     selectAllPages,
     clearMultiSelection,
     multiSelectedSize: multiSelected.size,
@@ -597,6 +604,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const showNoMatch = isFiltering && allLoaded && filteredPages.length === 0
 
   const createName = newPageName(filterText, pages, aliasMatchId)
+  // After what was found, as in the tag picker and the palette.
+  const createRow = <PageBrowserCreateRow name={createName} />
+  const [createFirst, createLast] =
+    filteredPages.length === 0 ? [createRow, null] : [null, createRow]
 
   // The search box's keys: they move the list's cursor and open its row while
   // the focus stays in the box. Home, End and Space are the text's own.
@@ -693,7 +704,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
       <PageFilters place="body" {...filterProps} />
 
-      <PageBrowserCreateRow name={createName} />
+      {createFirst}
 
       {batchToolbar}
 
@@ -711,13 +722,14 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         <PageBrowserSettledEmptyState
           isError={isError}
           isFiltering={isFiltering}
-          journalPagesHidden={hasChipFilters}
+          journalPagesHidden={filters.length > 0}
           onRetry={reload}
         />
       )}
 
       <ViewListScrollArea
         hasRows={pages.length > 0}
+        after={createLast}
         viewportRef={listRef}
         className={cn('page-browser-list', !showNoMatch && pages.length > 0 && listCardVariants())}
         viewportProps={{
@@ -776,6 +788,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
                     sectionLabelId={sectionLabelId}
                     filterText={filterText}
                     isFiltering={isFiltering}
+                    sortedByCreation={sortOption === 'created'}
                     aliasMatchId={aliasMatchId}
                     folderCounts={folderCounts}
                     onToggleFolder={toggleFolder}

@@ -37,6 +37,7 @@
  * card says so and offers no folder picker, which would only fail there.
  */
 
+import type { TFunction } from 'i18next'
 import { FileCheck, FolderOpen, FolderX } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -64,6 +65,7 @@ import {
   type MirrorPending,
   type MirrorPendingKind,
   type MirrorStatus,
+  type Pause,
 } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { logger } from '@/lib/logger'
@@ -80,6 +82,26 @@ const PENDING_GROUPS = [
   ['new', 'data.mirrorPendingNew'],
   ['gone', 'data.mirrorPendingGone'],
 ] as const satisfies ReadonlyArray<readonly [MirrorPendingKind, string]>
+
+/** Why the mirror is paused, and the way out; a folder opened in place has its own way out. */
+const PAUSED_BY = {
+  folder_missing: ['data.mirrorPausedByFolderMissing'],
+  other_device: ['data.mirrorPausedByOtherDevice'],
+  marker_missing: ['data.mirrorPausedByMarkerMissing'],
+  marker_unreadable: ['data.mirrorPausedByMarkerUnreadable'],
+  emptied: ['data.mirrorPausedByEmptied', 'data.mirrorPausedByEmptiedAdopted'],
+  restored: ['data.mirrorPausedByRestored', 'data.mirrorPausedByRestoredAdopted'],
+  behind: ['data.mirrorPausedByBehind', 'data.mirrorPausedByBehindAdopted'],
+  not_started: ['data.mirrorPausedByNotStarted'],
+} as const satisfies Record<Pause['kind'], readonly [string, string?]>
+
+function pauseReason(t: TFunction, pause: Pause, { folder, adopted_space }: MirrorStatus): string {
+  const [own, adopted = own] = PAUSED_BY[pause.kind]
+  return t(adopted_space === null ? own : adopted, {
+    folder,
+    error: 'error' in pause ? pause.error : '',
+  })
+}
 
 export function MirrorSection(): React.ReactElement | null {
   const { t } = useTranslation()
@@ -423,7 +445,7 @@ export function MirrorSection(): React.ReactElement | null {
 
         {status.paused !== null && (
           <output className="block text-sm text-status-pending-foreground">
-            {t('data.mirrorPaused', { reason: status.paused })}
+            {t('data.mirrorPaused', { reason: pauseReason(t, status.paused, status) })}
           </output>
         )}
 
