@@ -14,7 +14,8 @@ import { staticViewport } from '@/__tests__/helpers/viewport-observer-mocks'
 import { formatRelativeShort, PageRow } from '@/components/PageBrowser/PageRow'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import { i18n } from '@/lib/i18n'
+import { formatTimestamp } from '@/lib/format'
+import { i18n, t } from '@/lib/i18n'
 import { PAGE_PREFETCH_DWELL_MS, prefetchPageSubtree } from '@/lib/prefetch-page-subtree'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -52,6 +53,7 @@ function baseProps(overrides: Partial<RequiredProps> = {}): RequiredProps {
     lastModifiedAt: Date.now() - 3 * 24 * 60 * 60 * 1000, // 3 days ago (epoch-ms)
     inboundLinkCount: 5,
     childBlockCount: 12,
+    sortedByCreation: false,
     multiSelected: false,
     selectionActive: false,
     onToggleMultiSelect: vi.fn(),
@@ -328,6 +330,19 @@ describe('PageRow', () => {
     })
   })
 
+  it('sorted by creation, its age is since the page was made, and says so', () => {
+    const pageId = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+    const made = Date.UTC(2016, 6, 30, 23, 54, 10, 259)
+    const { container, rerender } = render(
+      <PageRow {...baseProps({ pageId, sortedByCreation: true })} />,
+    )
+    const age = () => container.querySelector('[data-metadata-relative]')
+    expect(age()).toHaveTextContent(formatRelativeShort(made))
+    expect(age()).toHaveTextContent(t('metadata.created', { date: formatTimestamp(made, 'date') }))
+    rerender(<PageRow {...baseProps({ pageId })} />)
+    expect(age()).toHaveTextContent(formatRelativeShort(Date.now() - 3 * 86_400_000))
+  })
+
   describe('on a touch phone (#5932)', () => {
     beforeEach(() => {
       vi.mocked(useIsMobile).mockReturnValue(true)
@@ -419,7 +434,11 @@ describe('PageRow', () => {
       expect(onToggleMultiSelect).not.toHaveBeenCalled()
     })
 
-    it('while a selection is on, a tap toggles the row instead of opening it', () => {
+    it.each([
+      ['phone', true],
+      ['tablet', false],
+    ])('while a selection is on, a tap on a %s toggles the row, not opens it', (_, phone) => {
+      vi.mocked(useIsMobile).mockReturnValue(phone)
       const onToggleMultiSelect = vi.fn()
       const onSelect = vi.fn()
       render(
