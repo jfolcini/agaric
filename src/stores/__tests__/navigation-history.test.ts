@@ -11,7 +11,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useJournalStore } from '@/stores/journal'
 import { MAX_NAV_HISTORY, selectNavHistory, useNavigationStore } from '@/stores/navigation'
-import { navigateBack, navigateForward, steppedBackTo } from '@/stores/navigation-history'
+import {
+  canNavigateBack,
+  navigateBack,
+  navigateForward,
+  steppedBackTo,
+} from '@/stores/navigation-history'
 import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
@@ -248,6 +253,47 @@ describe('navigation history', () => {
     const { tabs, activeTabIndex } = useTabsStore.getState()
     expect(tabs[activeTabIndex]?.pageStack.map((e) => e.pageId)).toEqual(['P1'])
     expect(useRecentPagesStore.getState().recentPages.map((p) => p.pageId)).toEqual(recents)
+  })
+
+  it('steps over the pages of a closed tab, and back to them once it is reopened', async () => {
+    const { navigateToPage, openInNewTab, closeTab, reopenClosedTab } = useTabsStore.getState()
+    navigateToPage('P1', 'One')
+    await settle()
+    openInNewTab('P2', 'Two')
+    await settle()
+    closeTab(1)
+    await settle()
+    expect(topPageId()).toBe('P1')
+
+    // Not into the tab with One, nor to One, which is on the screen.
+    navigateBack()
+    await settle()
+    expect(view()).toBe('journal')
+    navigateForward()
+    await settle()
+    expect(topPageId()).toBe('P1')
+    expect(canNavigateBack()).toBe(true)
+
+    reopenClosedTab()
+    await settle()
+    useNavigationStore.getState().setView('settings')
+    await settle()
+    navigateBack()
+    await settle()
+    expect(topPageId()).toBe('P2')
+    expect(useTabsStore.getState().tabs).toHaveLength(2)
+  })
+
+  it('opens the page of the last tab closed in the empty one it left', async () => {
+    useTabsStore.getState().navigateToPage('P1', 'One')
+    await settle()
+    useTabsStore.getState().closeTab(0)
+    await settle()
+    expect(view()).toBe('pages')
+
+    navigateBack()
+    await settle()
+    expect(topPageId()).toBe('P1')
   })
 
   it('reopens a page whose tab was closed without losing the Forward half', async () => {

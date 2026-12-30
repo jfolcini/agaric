@@ -32,7 +32,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { cva } from 'class-variance-authority'
 import { ChevronDown, X } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PageIcon } from '@/components/common/PageIcon'
@@ -119,6 +119,8 @@ interface SortableTabProps {
   fullPath: string
   label: string
   buttonRef: (el: HTMLButtonElement | null) => void
+  /** The width it keeps while the pointer is on the strip, or its name's. */
+  heldWidth: number | undefined
   onClick: (e: React.MouseEvent) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onClose: () => void
@@ -136,6 +138,7 @@ function SortableTab({
   fullPath,
   label,
   buttonRef,
+  heldWidth,
   onClick,
   onKeyDown,
   onClose,
@@ -166,8 +169,12 @@ function SortableTab({
       aria-selected={isActive}
       data-elsewhere={state === 'elsewhere' ? '' : undefined}
       // Along the strip only: it clips anything above or below it.
-      style={{ transform: CSS.Translate.toString(transform && { ...transform, y: 0 }), transition }}
-      className={cn(tabVariants({ state }), isDragging && 'z-10')}
+      style={{
+        transform: CSS.Translate.toString(transform && { ...transform, y: 0 }),
+        transition,
+        width: heldWidth,
+      }}
+      className={cn(tabVariants({ state }), isDragging && 'z-10', heldWidth && 'shrink-0')}
       {...listeners}
       {...delegatedMiddleClickProps(() => onClose)}
       onClick={onClick}
@@ -177,10 +184,12 @@ function SortableTab({
       }}
     >
       {pageId && <PageIcon pageId={pageId} />}
-      <TruncatedText text={fullPath}>{label}</TruncatedText>
+      <TruncatedText className="mr-1" text={fullPath}>
+        {label}
+      </TruncatedText>
       <span
         data-tab-close=""
-        className="ml-1 rounded-sm hover:bg-destructive/20 p-0.5 inline-flex coarse:-me-2 coarse:p-2.5"
+        className="ml-auto rounded-sm hover:bg-destructive/20 p-0.5 inline-flex coarse:-me-2 coarse:p-2.5"
         aria-hidden="true"
       >
         <X className="size-3" />
@@ -212,6 +221,8 @@ export function TabBar(): React.ReactElement | null {
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const keyNavRef = useRef(false)
+  const [heldWidths, setHeldWidths] = useState<Record<string, number>>({})
+  const [strip, setStrip] = useState<HTMLElement | null>(null)
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
 
@@ -230,6 +241,17 @@ export function TabBar(): React.ReactElement | null {
     }
   }, [activeTabIndex])
 
+  // A narrower strip can leave the active tab outside.
+  const showActiveTab = useEffectEvent(() =>
+    tabRefs.current[activeTabIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+  )
+  useEffect(() => {
+    if (strip === null) return
+    const resized = new ResizeObserver(() => showActiveTab())
+    resized.observe(strip)
+    return () => resized.disconnect()
+  }, [strip])
+
   // A touch phone has no tab bar: it navigates through the sidebar and
   // breadcrumbs, and every opener of a new tab is withheld there
   // (`useOpenInBackgroundTab`). A narrow mouse window keeps its tabs.
@@ -239,12 +261,20 @@ export function TabBar(): React.ReactElement | null {
   // in session 461.
   if (tabs.length <= 1) return null
 
+  /** Close a tab with the mouse: the next one takes its width, so its × is where this one's was. */
+  function closeUnderPointer(i: number) {
+    const width = tabRefs.current[i]?.getBoundingClientRect().width
+    const next = tabs[i + 1]
+    if (next && width && !isTouch) setHeldWidths((held) => ({ ...held, [next.id]: width }))
+    closeTab(i)
+  }
+
   function handleTabClick(i: number, e: React.MouseEvent) {
     // Check if the click was on the close icon (data-close attribute)
     const target = e.target as HTMLElement
     if (target.closest('[data-tab-close]')) {
       e.stopPropagation()
-      closeTab(i)
+      closeUnderPointer(i)
       return
     }
     switchTab(i)
@@ -308,6 +338,8 @@ export function TabBar(): React.ReactElement | null {
         orientation="horizontal"
         className="min-w-0 flex-1"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
+        viewportRef={setStrip}
+        onPointerLeave={() => setHeldWidths({})}
       >
         <DndContext
           sensors={sensors}
@@ -344,7 +376,8 @@ export function TabBar(): React.ReactElement | null {
                     }}
                     onClick={(e) => handleTabClick(i, e)}
                     onKeyDown={(e) => handleTabKeyDown(i, e)}
-                    onClose={() => closeTab(i)}
+                    heldWidth={heldWidths[tab.id]}
+                    onClose={() => closeUnderPointer(i)}
                   />
                 )
               })}

@@ -74,6 +74,30 @@ test.describe('Tab strip: middle click and reorder (#5691) @pages', () => {
     await expect(pageTitle(page)).toHaveText('Getting Started')
   })
 
+  test('a second click in the same place closes the next tab', async ({ page }) => {
+    const width = async (tab: Locator) => (await tab.boundingBox())?.width ?? 0
+    const [wide, narrow] = [await width(tabs(page).nth(1)), await width(tabs(page).nth(2))]
+    expect(narrow).toBeLessThan(wide)
+    const x = await tabs(page).nth(1).locator('[data-tab-close]').boundingBox()
+    if (!x) throw new Error('the x has no layout box')
+    await page.mouse.click(x.x + x.width / 2, x.y + x.height / 2)
+    await expect(tabs(page)).toHaveText(['Getting Started', 'Projects'])
+
+    // Its own width again once the pointer has left the strip.
+    await page.mouse.move(x.x, x.y + 300)
+    await expect.poll(() => width(tabs(page).nth(1))).toBe(narrow)
+    await page.keyboard.press('Control+Shift+T')
+    await expect(tabs(page)).toHaveText(['Getting Started', 'Quick Notes', 'Projects'])
+
+    await page.mouse.move(x.x + x.width / 2, x.y + x.height / 2)
+    for (const _ of [1, 2]) {
+      await page.mouse.down()
+      await page.mouse.up()
+    }
+    await expect(page.getByRole('tablist', { name: 'Editor tabs' })).toHaveCount(0)
+    await expect(pageTitle(page)).toHaveText('Getting Started')
+  })
+
   test('a drag moves a tab, and the order holds across views and a reload', async ({ page }) => {
     await dragAlongStrip(page, tabs(page).nth(0), tabs(page).nth(2))
 
