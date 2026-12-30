@@ -128,7 +128,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings, lists and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
-| `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
+| `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it, what you type or paste replaces it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
 | `Ctrl+V` | Paste below the selected blocks; a cut and pasted block is the same block, moved ([details](editor.md#pitfalls-to-know)) |
 
 ## Edit as Markdown
@@ -167,6 +167,7 @@ The global shortcuts follow Obsidian's.
 | `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
 | `Escape` | Close all overlays; clear selection. In Focus mode, the last press leaves it: from a block, the first leaves the block, the second clears its selection, the third leaves Focus mode |
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
+| `F6` / `Shift+F6` | Next / previous part of the window: the sidebar, the page and the side pane, each back to where the focus was; on a canvas `F6` is its toolbar's |
 | `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |

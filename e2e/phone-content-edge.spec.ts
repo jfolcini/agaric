@@ -244,6 +244,8 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
 
   // Its 44 px box is taller than the line, and once hung below it.
   test("a task's checkbox centres on its first text line", async ({ page }) => {
+    // In Literata it stands on its letters, below the line's middle (`gutter-alignment`).
+    await page.evaluate(() => document.documentElement.setAttribute('data-note-font', 'inter'))
     await expect(block(page, 'Buy groceries')).toBeVisible()
     expect(await checkboxDrop(page, 'Buy groceries'), 'journal task').toBe(0)
     await openPageMobile(page, 'Projects')

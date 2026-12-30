@@ -68,14 +68,13 @@ export async function adoptFolder(): Promise<void> {
       updateImportRun({ spaceId })
       await useSpaceStore.getState().refreshAvailableSpaces()
       const entries = listed.map((file) => diskEntry(folder, name, file))
-      const { spaceId: target, ...group } = await folderGroup(entries, spaceId)
+      const { spaceId: target, ...group } = await folderGroup(entries, spaceId, true)
       const outcome = await runImport({
         activeSpaceId: target,
         ...group,
-        notes: false,
         loggerFailLabel: 'adopt import failed',
       })
-      const importedNothing = outcome.navTitle === null && outcome.failedFiles.length === 0
+      const importedNothing = outcome.nothing && outcome.failedFiles.length === 0
       // Of a folder without notes there is only the question to say.
       if (outcome.cancelled || !importedNothing) announceRun(outcome, { spaceId, notes: false })
       if (outcome.cancelled) return null

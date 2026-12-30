@@ -2699,9 +2699,8 @@ mod tests {
             // Each literal appears at least once: in the STABLE_MESSAGES
             // array. A genuine call site means it appears at least TWICE.
             let needle = format!("\"{msg}\"");
-            let count = all_src.matches(&needle).count();
-            if count < 2 {
-                missing.push((*msg, count));
+            if all_src.matches(&needle).nth(1).is_none() {
+                missing.push(*msg);
             }
         }
 

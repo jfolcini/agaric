@@ -721,7 +721,7 @@
   height: var(--bullet-size);
   border-radius: 9999px;
   background-color: var(--muted-foreground);
-  translate: 0 -50%;
+  translate: 0 calc(-50% + var(--marker-drop));
 }
 @media (forced-colors: active) {
   .list-marker[data-list-style='bullet']::before {
@@ -951,4 +951,8 @@ mark[data-highlight-color='purple'] {
    intercepts Enter. Muted + non-interactive; Tab accepts it. */
 .ProseMirror .query-hint {
   @apply text-muted-foreground/60 pointer-events-none select-none;
+}
+
+.drop-mark {
+  background: var(--ring);
 }

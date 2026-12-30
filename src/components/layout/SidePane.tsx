@@ -8,7 +8,7 @@
 
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
@@ -21,12 +21,12 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSidePane } from '@/hooks/useSidePane'
+import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { useResolveStore } from '@/stores/resolve'
 
 /** The pane's share of the row it splits with the view, in percent. */
 const MIN_SHARE = 20
 const MAX_SHARE = 60
-const DEFAULT_SHARE = 35
 const KEYBOARD_STEP = 2
 
 function clampShare(share: number): number {
@@ -44,7 +44,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
   const phoneLayout = usePhoneLayout()
   const pageId = pane?.pageId ?? null
   const title = useResolveStore((s) => (pageId === null ? '' : s.resolveTitle(pageId)))
-  const [share, setShare] = useState(DEFAULT_SHARE)
+  const [share, setShare] = usePreference(PREFERENCES.sidePaneShare)
   const openPage = useOpenPageOnClick()
 
   if (pane === undefined || pageId === null || phoneLayout) return null
