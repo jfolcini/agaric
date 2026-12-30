@@ -15,7 +15,8 @@ export const sidebar: Record<string, string> = {
   // Translators: button at the top of the Sidebar that creates a new page.
   'sidebar.newPage': 'New page',
   // Translators: screen-reader label of the Sidebar footer icon button that syncs now with the
-  // user's other paired devices (an action).
+  // user's other paired devices (an action). It is also the row's label, with the sync state beside
+  // it: keep it to about 5 letters, or the state is cut off.
   'sidebar.sync': 'Sync',
   'sidebar.search': 'Search',
   'sidebar.tags': 'Tags',
@@ -59,6 +60,9 @@ export const sidebar: Record<string, string> = {
   // Translators: The sidebar's Sync row names the sync state beside its "Sync" label; this word
   // is the state after a sync failed ("Failed", past participle). Keep it to a word or two.
   'sidebar.syncStateFailed': 'Failed',
+  // Translators: the same row's word while a device is paired and no sync has finished yet
+  // ("Never", as in "Never synced"). Keep it to a word or two.
+  'sidebar.syncStateNever': 'Never',
 
   // Translators: Sidebar "Bookmarks" section, listing the pages the user bookmarked: its heading
   // and the hint shown while it is empty.

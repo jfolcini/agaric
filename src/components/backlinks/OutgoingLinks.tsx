@@ -25,6 +25,7 @@ import {
   CollapsibleGroupList,
   GROUP_HEADER_CLASS,
   GROUP_LIST_CLASS,
+  REFERENCE_TEXT_CLASS,
 } from '@/components/common/CollapsibleGroupList'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -203,7 +204,7 @@ export function OutgoingLinks({
                         className="flex w-full min-w-0 items-center px-2 py-1.5 text-left text-block-sm hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)"
                         onClick={() => onNavigateToPage?.(pageId, pageTitle, link.source_id)}
                       >
-                        <span className="truncate bidi-plaintext">
+                        <span className={REFERENCE_TEXT_CLASS}>
                           {link.source_content
                             ? renderRichContent(link.source_content, {
                                 interactive: false,

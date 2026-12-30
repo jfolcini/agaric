@@ -14,7 +14,7 @@
 
 import { Copy, FileOutput, Scissors, X } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { reportCopyFailed } from '@/components/block-tree/copy-blocks'
@@ -29,6 +29,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { TagCacheRow } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { marksTextBar } from '@/lib/mark-above'
 import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
@@ -37,10 +38,10 @@ import { cn } from '@/lib/utils'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
 
 // Lazy: the calendar and the tag search (cmdk) load when they are opened.
-const BlockDatePicker = lazy(() =>
+const BlockDatePicker = lazyPart(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
 )
-const TagSearchList = lazy(() =>
+const TagSearchList = lazyPart(() =>
   import('@/components/filters/forms/TagSearchList').then((m) => ({ default: m.TagSearchList })),
 )
 
