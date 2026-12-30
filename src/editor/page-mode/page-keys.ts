@@ -4,7 +4,8 @@
  * those; past the end of a quote or a code block it leaves for a block of its
  * own. Backspace at a block's start joins it to the block before, and
  * Delete at its end joins the next one's, both past the blocks a collapsed
- * block hides, which they leave alone; at a divider, an equation or an image
+ * block hides, which they leave alone; the first Backspace at the start of code or a
+ * quote makes it plain text where it is. At a divider, an equation or an image
  * they select it, and at a table they go into it (`edgeOf`). A selected divider
  * or image is not typed over: Enter, or a letter, starts a line under it
  * (`underSelected`). Down at a table, divider, equation or code block that ends
@@ -20,14 +21,18 @@
  * document is that control's, as the keys act at the caret, which is
  * elsewhere; Escape on a chip still leaves the text. Alt+Enter at a page link
  * or block ref follows it, as block mode's does. Block mode's heading chords
- * make each block the selection touches that heading (`headingBlocks`).
+ * make each block the selection touches that heading (`headingBlocks`), and its list chords
+ * turn them into list items as the toolbar's Turn into does.
  */
 
 import { Extension } from '@tiptap/core'
 import {
+  chainCommands,
   joinBackward as baseJoinBackward,
   joinTextblockBackward,
   joinTextblockForward,
+  lift,
+  setBlockType,
 } from '@tiptap/pm/commands'
 import { Fragment, type Node as PMNode, type NodeType, type ResolvedPos } from '@tiptap/pm/model'
 import {
@@ -82,11 +87,12 @@ import {
 import { type BlockTypeToken, convertBlockContent } from '@/lib/block-type-convert'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { t } from '@/lib/i18n'
-import { headingChordLevel, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { matchesShortcutBinding, turnIntoChord } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
 import { focusTitleAbove } from '@/lib/page-title-focus'
 import { isMac } from '@/lib/platform'
 import { computeSelectionRoots, type TreeItem } from '@/lib/tree-utils'
+import { dispatchBlockCommand } from '@/stores/block-command-bus'
 
 const pickerKeys = [
   atTagPickerPluginKey,
@@ -154,8 +160,10 @@ function leftBehind({ selection }: EditorState): { from: number; to: number } | 
   if ($from.depth === 2) {
     // Only code holds line breaks as text.
     const atEnd = $from.parentOffset === parent.content.size
-    if (!atEnd || !parent.textContent.endsWith('\n\n')) return null
-    return { from: $from.pos - 2, to: $from.pos }
+    // The last of them may hold the indent of the line above.
+    const blank = /\n\n[ \t]*$/.exec(parent.textContent)
+    if (!atEnd || blank === null) return null
+    return { from: $from.pos - blank[0].length, to: $from.pos }
   }
   // Of what holds paragraphs, only a quote holds them as its own.
   if ($from.depth !== 3 || parent.content.size > 0) return null
@@ -417,6 +425,16 @@ export const joinBackward: Command = (state, dispatch, view) => {
   )
 }
 
+/** Backspace at the start of a block that opens with code or a quote: plain text in its place, as at a heading's. */
+const leaveCodeOrQuote: Command = (state, dispatch, view) => {
+  const { $from, empty } = state.selection
+  if (!empty || $from.pos !== firstTokenPos($from.node(1), $from.before(1))) return false
+  if ($from.parent.type.spec.code === true) {
+    return setBlockType(state.schema.nodes['paragraph'] as NodeType)(state, dispatch)
+  }
+  return $from.node(2).type.name === 'blockquote' && lift(state, dispatch, view)
+}
+
 /** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
 function joinedByDelete(state: EditorState): number | null {
   const { $from, empty } = state.selection
@@ -634,7 +652,7 @@ export const PageKeys = Extension.create<PageKeysOptions>({
         undefined,
         picking,
       ),
-      ...onBackspaces(run(joinBackward)),
+      ...onBackspaces(run(chainCommands(leaveCodeOrQuote, joinBackward))),
       ...onDeletes(run(joinForward)),
       ArrowDown: run(leavePageEnd),
       Tab: run(indentBlocks, tabIndents, picking),
@@ -673,9 +691,10 @@ export const PageKeys = Extension.create<PageKeysOptions>({
               openSlashPicker(editor, 'turn')
               return true
             }
-            const level = headingChordLevel(event)
-            if (level !== null) {
-              headingBlocks(view, level)
+            const type = turnIntoChord(event)
+            if (type !== null) {
+              if (type.startsWith('h')) headingBlocks(view, Number(type.slice(1)))
+              else dispatchBlockCommand('TURN_INTO_BLOCK', { type })
               return true
             }
             const link = matchesShortcutBinding(event, 'followLink')

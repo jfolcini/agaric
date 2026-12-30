@@ -119,18 +119,16 @@ function cursor(page: Page, selector: string): Promise<{ text: string; offset: n
 
 /**
  * The construct syntax drawn, as the user reads it, in document order: the
- * widgets' text, and the lines a code block or display math draws above and
- * below itself as generated content.
+ * widgets' text, and the opening line a code block or display math draws in
+ * its corner as generated content.
  */
 function shownSyntax(page: Page): Promise<string[]> {
   return page.locator('.md-reveal-syntax-marker, .md-reveal-block-syntax').evaluateAll((els) =>
-    els.flatMap((el) => {
-      if (!el.classList.contains('md-reveal-block-syntax')) return [el.textContent ?? '']
+    els.map((el) => {
+      if (!el.classList.contains('md-reveal-block-syntax')) return el.textContent ?? ''
       // The computed `content` is `"```ts" / ""`: the drawn string, then its empty alt text.
-      return (['::before', '::after'] as const).map((pseudo) => {
-        const drawn = /^"((?:[^"\\]|\\.)*)"/.exec(getComputedStyle(el, pseudo).content)
-        return drawn?.[1]?.replace(/\\(.)/g, '$1') ?? ''
-      })
+      const drawn = /^"((?:[^"\\]|\\.)*)"/.exec(getComputedStyle(el, '::before').content)
+      return drawn?.[1]?.replace(/\\(.)/g, '$1') ?? ''
     }),
   )
 }
@@ -174,28 +172,27 @@ function caretBox(page: Page): Promise<{ x: number; y: number }> {
 }
 
 /**
- * `pre` draws its fences on lines of their own, right above and right below
- * its box, in the room its margins leave, and `block`, the block holding it,
- * reads as the code alone: a WebDriver read-back of the editor sees no fence.
+ * `pre` draws its opening fence small in the padding over its text, which makes no room for it,
+ * and `block`, the block holding it, reads as the code alone: a WebDriver read-back of the
+ * editor sees no fence.
  */
-async function expectFencesAround(pre: Locator, block: Locator, code: string): Promise<void> {
-  const layout = await pre.evaluate((el) => {
-    const box = el.getBoundingClientRect()
+async function expectFenceInCorner(pre: Locator, block: Locator, code: string): Promise<void> {
+  const fence = await pre.evaluate((el) => {
     const own = getComputedStyle(el)
-    const line = (pseudo: '::before' | '::after') => {
-      const style = getComputedStyle(el, pseudo)
-      return { position: style.position, height: Number.parseFloat(style.lineHeight) }
-    }
+    const drawn = getComputedStyle(el, '::before')
     return {
-      before: line('::before'),
-      after: line('::after'),
-      margins: [own.marginTop, own.marginBottom].map(Number.parseFloat),
-      height: box.height,
+      position: drawn.position,
+      bottom: Number.parseFloat(drawn.top) + Number.parseFloat(drawn.lineHeight),
+      // The padding, and what a line leaves over its letters.
+      room:
+        Number.parseFloat(own.paddingTop) +
+        (Number.parseFloat(own.lineHeight) - Number.parseFloat(own.fontSize)) / 2,
+      margins: [own.marginTop, own.marginBottom],
     }
   })
-  expect(layout.before.position).toBe('absolute')
-  expect(layout.after.position).toBe('absolute')
-  expect(layout.margins).toEqual([layout.before.height, layout.after.height])
+  expect(fence.position).toBe('absolute')
+  expect(fence.bottom).toBeLessThanOrEqual(fence.room)
+  expect(fence.margins).toEqual(['0px', '0px'])
   await expect(block).toHaveText(code, { useInnerText: true })
 }
 
@@ -246,9 +243,9 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     expect(await shownSyntax(page)).toEqual(['> '])
 
     await caretAt(page, PAGE_EDITOR, 'let a', 2)
-    expect(await shownSyntax(page)).toEqual(['```ts', '```'])
+    expect(await shownSyntax(page)).toEqual(['```ts'])
     const preFirst = page.locator(`${PAGE_EDITOR} pre`).first()
-    await expectFencesAround(
+    await expectFenceInCorner(
       preFirst,
       preFirst.locator('xpath=ancestor::*[@data-page-block][1]'),
       'let a = 1',
@@ -257,14 +254,14 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     // ArrowRight off the code's end selects the display math after it.
     await caretAt(page, PAGE_EDITOR, '= 1', 3)
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => shownSyntax(page)).toEqual(['$$', '$$'])
+    await expect.poll(() => shownSyntax(page)).toEqual(['$$'])
 
     await caretAt(page, PAGE_EDITOR, 'plain end', 2)
     expect(await shownSyntax(page)).toEqual([])
 
     for (const [text, drawn] of [
       ['tip', ['> [!NOTE] ']],
-      ['let', ['```ts', '```']],
+      ['let', ['```ts']],
     ] as const) {
       await caretAt(page, PAGE_EDITOR, text, 1)
       expect(await shownSyntax(page)).toEqual(drawn)
@@ -274,7 +271,40 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     }
   })
 
-  test('the caret stays where it was as the syntax comes and goes, and the arrows cross the fence lines', async ({
+  test('the page holds still as the cursor goes into code or a callout without a title', async ({
+    page,
+  }) => {
+    const callout = ids[1] ?? ''
+    await openPage(page, 'Getting Started')
+    await ipc(page, 'edit_block', { blockId: callout, toText: '> [!faq]\n> body' })
+    await openInPageMode(page)
+    const tops = () =>
+      page
+        .locator(`${PAGE_EDITOR} [data-page-block]`)
+        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)))
+    await caretAt(page, PAGE_EDITOR, 'plain start', 2)
+    const atRest = await tops()
+    for (const text of ['let a', 'body']) {
+      await caretAt(page, PAGE_EDITOR, text, 1)
+      expect(await tops()).toEqual(atRest)
+    }
+    // The card's word is the type's own, and the line above its text opens for a title.
+    await expect(page.locator(`${PAGE_EDITOR} blockquote`).first()).toHaveAttribute(
+      'data-callout-label',
+      'Faq',
+    )
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.type('Why?')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(
+        async () =>
+          (await ipc<{ content: string }>(page, 'get_block', { blockId: callout })).content,
+      )
+      .toBe('> [!FAQ] Why?\n> \n> body')
+  })
+
+  test('the caret stays where it was as the syntax comes and goes, and the arrows cross the code’s edges', async ({
     page,
   }) => {
     // A click on the `u` of `quoted` before its `> ` is drawn: the caret stays before the `u`.
@@ -290,30 +320,30 @@ test.describe('block syntax revealed around the cursor in page mode (#5691) @edi
     if (!marker) throw new Error('the `> ` run has no layout box')
     expect((await caretBox(page)).x).toBeGreaterThanOrEqual(marker.x + marker.width - 1)
 
-    // From the code's first line, ArrowUp leaves the code over its opening fence.
+    // From the code's first line, ArrowUp leaves the code.
     await caretAt(page, PAGE_EDITOR, 'let a', 0)
     await page.keyboard.press('ArrowUp')
     await expect.poll(async () => (await cursor(page, PAGE_EDITOR)).text).toBe('quoted')
-    // And back down, into the code below its opening fence.
+    // And back down, into the code.
     await page.keyboard.press('ArrowDown')
     await expect.poll(async () => (await cursor(page, PAGE_EDITOR)).text).toBe('let a = 1')
-    expect(await shownSyntax(page)).toEqual(['```ts', '```'])
+    expect(await shownSyntax(page)).toEqual(['```ts'])
   })
 
-  test('a code block typed with ``` shows its fences around it, and what is typed in it, highlighted as it goes, is code in order', async ({
+  test('a code block typed with ``` shows its fence in its corner, and what is typed in it, highlighted as it goes, is code in order', async ({
     page,
   }) => {
     await caretAt(page, PAGE_EDITOR, 'plain end', 9)
     await page.keyboard.press('Enter')
     await page.keyboard.type('```js ')
-    expect(await shownSyntax(page)).toEqual(['```js', '```'])
+    expect(await shownSyntax(page)).toEqual(['```js'])
     // `const` turns into a highlighted keyword under the caret, and the typing goes on after it.
     await page.keyboard.type('const x = 42')
     await page.keyboard.press('Enter')
     await page.keyboard.type('d')
     expect(await cursor(page, PAGE_EDITOR)).toEqual({ text: 'const x = 42\nd', offset: 14 })
     const preLast = page.locator(`${PAGE_EDITOR} pre`).last()
-    await expectFencesAround(
+    await expectFenceInCorner(
       preLast,
       preLast.locator('xpath=ancestor::*[@data-page-block][1]'),
       'const x = 42\nd',
@@ -390,8 +420,8 @@ test.describe('block syntax revealed around the cursor in block mode (#5691) @ed
 
     await focusBlockById(page, code)
     await caretAt(page, BLOCK_EDITOR, 'let a', 3)
-    expect(await shownSyntax(page)).toEqual(['```ts', '```'])
-    await expectFencesAround(
+    expect(await shownSyntax(page)).toEqual(['```ts'])
+    await expectFenceInCorner(
       page.locator(`${BLOCK_EDITOR} pre`),
       page.locator(BLOCK_EDITOR),
       'let a = 1',
@@ -399,7 +429,7 @@ test.describe('block syntax revealed around the cursor in block mode (#5691) @ed
     await page.keyboard.type('Y')
 
     await focusBlockById(page, math)
-    await expect.poll(() => shownSyntax(page)).toEqual(['$$', '$$'])
+    await expect.poll(() => shownSyntax(page)).toEqual(['$$'])
 
     await focusBlockById(page, plain)
     await expect.poll(() => shownSyntax(page)).toEqual([])

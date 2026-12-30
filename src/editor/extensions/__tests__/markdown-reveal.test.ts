@@ -537,6 +537,10 @@ describe('MarkdownReveal with the preference on', () => {
 
   it('orders markers sharing a position as the serializer writes them', () => {
     // Opens outermost first, closes innermost first.
+    const longer = createEditor('~~**one** two~~')
+    longer.commands.setTextSelection(2)
+    expect(longer.view.dom.textContent).toBe('~~**one** two~~')
+    longer.destroy()
     const nested = createEditor('***both***')
     nested.commands.setTextSelection(3)
     expect(markers(nested)).toEqual(['**', '*', '*', '**'])
@@ -1657,13 +1661,13 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
   const QUOTES = 'before\n\n> [!NOTE] first\n>\n> second\n\n> > deep\n\n> # Title\n\nafter'
   const CODE = '```ts\nlet a = 1\n```\n\nafter'
 
-  /** The construct syntax drawn, in document order, as the user reads it: widgets, and a block's lines above and below it. */
+  /** The construct syntax drawn, in document order, as the user reads it: widgets, and a block's opening line. */
   function syntax(ed: Editor): string[] {
     return [
       ...ed.view.dom.querySelectorAll('.md-reveal-syntax-marker, .md-reveal-block-syntax'),
     ].flatMap((el) =>
       el.classList.contains('md-reveal-block-syntax')
-        ? [el.getAttribute('data-reveal-open') ?? '', el.getAttribute('data-reveal-close') ?? '']
+        ? [el.getAttribute('data-reveal-open') ?? '']
         : [el.textContent ?? ''],
     )
   }
@@ -1741,7 +1745,7 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
     ed.commands.setTextSelection(at(ed, 'deep') + 1)
     expect(syntax(ed)).toEqual(['> > '])
     ed.commands.setTextSelection(at(ed, 'a = 1'))
-    expect(syntax(ed)).toEqual(['```ts', '```'])
+    expect(syntax(ed)).toEqual(['```ts'])
   })
 
   it('draws a quote’s `>` run before the # run of the heading inside it', () => {
@@ -1773,17 +1777,16 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
     expect(markdown(ed)).not.toContain('> > Xsecond')
   })
 
-  it('shows a code block’s fences while the caret is in it, as no text in the editor, and hides them once it leaves', () => {
+  it('shows a code block’s opening fence while the caret is in it, as no text in the editor, and hides it once it leaves', () => {
     const ed = createEditor(CODE, constructs)
     const stored = markdown(ed)
     ed.commands.setTextSelection(at(ed, 'a = 1'))
-    expect(syntax(ed)).toEqual(['```ts', '```'])
-    // The `<pre>` draws them as generated content (index.css): a text node there is
+    expect(syntax(ed)).toEqual(['```ts'])
+    // The `<pre>` draws it as generated content (editor.css): a text node there is
     // the editor's text to a browser, which reads it back and can put the caret in it.
     expect(ed.view.dom.textContent).toBe('let a = 1after')
     const pre = ed.view.dom.querySelector('pre')
     expect(pre?.getAttribute('data-reveal-open')).toBe('```ts')
-    expect(pre?.getAttribute('data-reveal-close')).toBe('```')
     ed.commands.setTextSelection(at(ed, 'after') + 1)
     expect(syntax(ed)).toEqual([])
     expect(markdown(ed)).toBe(stored)
@@ -1792,19 +1795,19 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
   it('draws the fence the code block is stored with, longer than a run of backticks in it', () => {
     const ed = createEditor('````\na ``` b\n````', constructs)
     ed.commands.setTextSelection(2)
-    expect(syntax(ed)).toEqual(['````', '````'])
+    expect(syntax(ed)).toEqual(['````'])
   })
 
   it('draws tildes for an info string holding a backtick, as the block is stored (#6277 C3)', () => {
     const ed = createEditor('~~~a`b\nx\n~~~', constructs)
     ed.commands.setTextSelection(2)
-    expect(syntax(ed)).toEqual(['~~~a`b', '~~~'])
+    expect(syntax(ed)).toEqual(['~~~a`b'])
   })
 
   it('draws a space before an info string that starts with a tilde, as the block is stored', () => {
     const ed = createEditor('~~~ ~`b\nx\n~~~', constructs)
     ed.commands.setTextSelection(2)
-    expect(syntax(ed)).toEqual(['~~~ ~`b', '~~~'])
+    expect(syntax(ed)).toEqual(['~~~ ~`b'])
   })
 
   it('keeps the caret in the code, at its start and at its end, and typing there is code', () => {
@@ -1838,7 +1841,7 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
     expect(display.type.name).toBe('math_block')
     const pos = ed.state.doc.child(0).nodeSize
     ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, pos)))
-    expect(syntax(ed)).toEqual(['$$', '$$'])
+    expect(syntax(ed)).toEqual(['$$'])
     expect(ed.state.selection.from).toBe(pos)
     ed.commands.setTextSelection(at(ed, 'after'))
     expect(syntax(ed)).toEqual([])

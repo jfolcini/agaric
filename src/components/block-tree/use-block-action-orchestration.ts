@@ -578,25 +578,6 @@ export function useBlockActionOrchestration({
     [collapsedVisible, focusedBlockId, focusNeighbour, handleFlush],
   )
 
-  const handleFocusNext = useCallback(
-    (caretX?: number) => {
-      const idx = collapsedVisible.findIndex((b) => b.id === focusedBlockId)
-      if (idx < 0) return
-      // At the last mounted row, reveal the row past the mount cap and step onto
-      // it; the reveal and the focus batch into one render, so the row mounts
-      // already focused.
-      const nextBlock: FlatBlock | null | undefined =
-        idx < collapsedVisible.length - 1 ? collapsedVisible[idx + 1] : revealNextMounted?.()
-      if (nextBlock) {
-        focusNeighbour(nextBlock, caretX, 'first')
-        return
-      }
-      const editor = rovingEditorRef.current.editor
-      if (editor) stepToNextDay(editor.view.dom, 1, caretX, handleFlush)
-    },
-    [collapsedVisible, focusedBlockId, revealNextMounted, focusNeighbour, handleFlush],
-  )
-
   const firstLine = collapsedVisible[0]
   const lastLine = collapsedVisible.at(-1)
   useEffect(() => {
@@ -1609,6 +1590,38 @@ export function useBlockActionOrchestration({
     remountUnsaved,
     saveUnmounted,
   ])
+
+  const handleFocusNext = useCallback(
+    (caretX?: number) => {
+      const idx = collapsedVisible.findIndex((b) => b.id === focusedBlockId)
+      if (idx < 0) return
+      // At the last mounted row, reveal the row past the mount cap and step onto
+      // it; the reveal and the focus batch into one render, so the row mounts
+      // already focused.
+      const nextBlock: FlatBlock | null | undefined =
+        idx < collapsedVisible.length - 1 ? collapsedVisible[idx + 1] : revealNextMounted?.()
+      if (nextBlock) {
+        focusNeighbour(nextBlock, caretX, 'first')
+        return
+      }
+      // Down, not Right: under a table or code that ends the page is a new line, as in page
+      // mode. Enter there would stay inside it.
+      const { editor } = rovingEditorRef.current
+      if (caretX !== undefined && endsInVerbatimBlock(parse(captureEditor().content))) {
+        editor?.commands.focus('end')
+        void handleEnterSave()
+      } else if (editor) stepToNextDay(editor.view.dom, 1, caretX, handleFlush)
+    },
+    [
+      collapsedVisible,
+      focusedBlockId,
+      revealNextMounted,
+      focusNeighbour,
+      captureEditor,
+      handleEnterSave,
+      handleFlush,
+    ],
+  )
 
   useLayoutEffect(() => {
     keys.current = {

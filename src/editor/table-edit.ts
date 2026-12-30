@@ -27,6 +27,7 @@ import {
   cellAround,
   type CellSelection,
   handlePaste as pasteCells,
+  nextCell,
   TableMap,
 } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
@@ -202,6 +203,17 @@ function leaveSelectedText(view: EditorView, at: TableCaret, step: number): bool
 }
 
 /**
+ * Shift+arrow with cells selected as far as the table goes that way: the selection stays.
+ * prosemirror-tables leaves the key there, and the browser starts anew at the first heading.
+ */
+function isSelectedToEdge({ selection }: EditorState, key: string): boolean {
+  if (!('$headCell' in selection)) return false
+  const axis = key === 'ArrowUp' || key === 'ArrowDown' ? 'vert' : 'horiz'
+  const dir = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1
+  return nextCell((selection as CellSelection).$headCell, axis, dir) === null
+}
+
+/**
  * The rows of `text` in columns split by tabs, as a spreadsheet copies cells; null for other
  * text, indented lines among it.
  */
@@ -290,6 +302,11 @@ export const TableMoveKeys = Extension.create({
             const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
             const plain = !(event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
             if (step !== undefined && plain) return leaveSelectedText(view, at, step)
+            const extending =
+              event.shiftKey &&
+              !(event.ctrlKey || event.metaKey || event.altKey) &&
+              event.key.startsWith('Arrow')
+            if (extending) return isSelectedToEdge(view.state, event.key)
             const rtl = () => isRtlAt(view, view.state.selection.from)
             // macOS extends the selection by word and paragraph with Option+Shift+arrows.
             if (isMac() && event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey) {

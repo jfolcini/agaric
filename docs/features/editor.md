@@ -31,7 +31,8 @@ When you select text inside a block, a formatting bubble appears above the selec
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
 *Highlight colour* offers the theme's default and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
-On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks and colours.
+On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
+A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
 With *Tab indents blocks* off, Tab moves into the bubble, `←` / `→` move between its buttons, and `Enter` or `Space` presses one.
 
 ## Markdown surface
@@ -51,19 +52,21 @@ Type, paste, or use the toolbar:
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
 | Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
-| Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
+| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
 | Footnote | `[^label]` |
 | Table | `/table` |
 
-Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+A sign typed over selected words in one block formats them instead of replacing them: `*` or `_` once for italic, twice for bold, three times for both, `` ` ``, `~` and `=` for code, strikethrough and highlight, and `[[` to look the words up as a page.
+`Ctrl+Z` gives the words back as they were, still selected.
 Misspelt words are underlined.
 On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
-  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
+  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the look of the nearest of the five styles under their own name (`[!faq]` is an orange *Faq*), any other type in that of a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
@@ -75,10 +78,12 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   The checkbox works the same wherever a task is listed: the *Tasks* and *Completed* panels, the week, the Agenda, a tag's page, *Incoming links*, query results and board cards.
   There a toast names the task and its new state, and its *Undo* puts the state back and takes away the next occurrence of a repeating task; so does `Ctrl+Z`, there or in any other list or table, as long as it is your newest change.
 - **Footnotes**: `[^label]` converts on its `]` (one `Ctrl+Z` gives the text back), and a block starting `[^label]:` and a space defines it.
-  A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition; a reference nothing defines is muted and underlined with dots.
+  A reference shows as a superscript number in the order the page first references it, and clicking it focuses its definition, whose own number leads back to the block that refers to it first; a reference nothing defines is muted and underlined with dots.
   In block mode a reference typed into the block being edited shows its label until you leave the block.
-- **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
-  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
+- **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts); on touch it puts in three rows and three columns at once.
+  A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box and fades out on the side where it goes on.
+  On a phone one of three columns or more keeps them wide enough to read a sentence in, and scrolls.
+  `↑` in its first row and `↓` in its last leave it, from any column.
   A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
   Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
   With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
@@ -94,7 +99,7 @@ Nothing shows during a range selection, so the selected text holds still, or whi
 
 - **A page, tag or block-ref chip** is outlined when the arrow keys select it, and the next letter replaces it.
   It shows its `[[ ]]`, `#` or `(( ))` beside it while the caret touches it; the chip stays one unit, which Backspace and Delete take whole.
-- **A quote, callout, code block, math and footnote reference** show their syntax the same way, to read only: a quote line's `>`, a callout's `> [!NOTE]`, a code block's fences and language, math's `$` or `$$`.
+- **A quote, callout, code block, math and footnote reference** show their syntax the same way, to read only: a quote line's `>`, a callout's `> [!NOTE]`, a code block's opening fence and language, small in its corner, math's `$` or `$$`.
 - **A marker is one unit.**
   Backspace right after it, or Delete right before it, removes that formatting (or lowers the heading a level) in one undo step, and the arrows cross it in one press: left of a closing marker you type formatted, right of it plain.
 - A link's URL is edited in the link popover (`Ctrl+K`), not in its `](url)`.
@@ -260,12 +265,13 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
   Enter at the end of a block whose sub-lines show starts the first of them.
   In a quote or callout, Enter on an empty last line starts a block after it, and so does a third Enter at the end of a code block.
+  Backspace at the start of a quote or a code block makes it plain text first; the next one joins it.
   With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
   Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
-  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does under a table or code.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
@@ -460,10 +466,11 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it right after the opening backticks; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
-A line longer than the column wraps, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
+A line longer than the column wraps, `Enter` keeps the indent of the line, and `Tab` puts in two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
+Where its source has a mistake, a message names the line, with what the diagram language says about it.
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
 A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.

@@ -267,6 +267,13 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
   return typeof state.doc.resolve === 'function'
 }
 
+/** `$head` is in the first (`'up'`) or last (`'down'`) row of a table that starts / ends the doc. */
+function isInEdgeRow($head: ProseMirrorState['selection']['$head'], dir: 'up' | 'down'): boolean {
+  if ($head.depth < 3 || $head.node(2).type.name !== 'tableRow') return false
+  const count = (depth: number) => (dir === 'up' ? 0 : $head.node(depth).childCount - 1)
+  return $head.index(0) === count(0) && $head.index(1) === count(1)
+}
+
 /** What is selected is no text but a block of its own, a display equation or a rule. */
 function onBlockAtom(state: EditorState): boolean {
   return (
@@ -279,7 +286,7 @@ function onBlockAtom(state: EditorState): boolean {
 /**
  * The caret is on the block's first (`'up'`) or last (`'down'`) visual line, so
  * that arrow leaves the block: ProseMirror's `endOfTextblock` for the
- * line, in the doc's first / last textblock. Without a view, the doc's start / end.
+ * line, in the doc's first / last textblock or table row. Without a view, the doc's start / end.
  */
 function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   const { state, view } = editor
@@ -292,7 +299,9 @@ function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   if (!view || !probe || !isProseMirrorState(state) || !state.selection.empty) return false
   const { doc, selection }: ProseMirrorState = state
   const edge = dir === 'up' ? probe.atStartFrom(doc) : probe.atEndTo(doc)
-  return doc.resolve(edge).parent === selection.$head.parent && view.endOfTextblock(dir)
+  const { $head } = selection
+  const onEdge = doc.resolve(edge).parent === $head.parent || isInEdgeRow($head, dir)
+  return onEdge && view.endOfTextblock(dir)
 }
 
 /** The selection's moving end is at the doc's start (`'up'`) or end (`'down'`). */
