@@ -14,7 +14,6 @@
  * parent re-renders.
  */
 
-import { parseISO } from 'date-fns'
 import { CalendarDays, CalendarX, Signal, SquareX } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type React from 'react'
@@ -298,7 +297,6 @@ export function RowMenu({
   const { t } = useTranslation()
   // A list can stay on screen past midnight.
   const day = useToday()
-  const today = parseISO(day)
   const DateIcon = movesDue ? DATE_ICONS.due : DATE_ICONS.scheduled
   const dayItem = (label: string, date: string): TargetMenuItem => ({
     icon: <DateIcon />,
@@ -309,8 +307,8 @@ export function RowMenu({
   const items: TargetMenuItem[] = task
     ? [
         dayItem(movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'), day),
-        dayItem(t('dateChip.tomorrow'), dayFromToday(1, today)),
-        dayItem(t('dateChip.nextWeek'), nextWeekDay(today)),
+        dayItem(t('dateChip.tomorrow'), dayFromToday(1)),
+        dayItem(t('dateChip.nextWeek'), nextWeekDay()),
         { icon: <CalendarDays />, label: t('taskRow.menuPickDate'), onSelect: onPickDate },
         ...(clearDates
           ? [{ icon: <CalendarX />, label: t('agenda.noDate'), onSelect: () => void clearDates() }]
