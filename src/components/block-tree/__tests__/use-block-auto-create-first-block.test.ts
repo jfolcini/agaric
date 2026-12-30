@@ -123,6 +123,7 @@ describe('useBlockAutoCreateFirstBlock', () => {
     ['a title given the focus by a closing dialog does not', [], 'NEW_1'],
     ['a title pressed before another place does not', ['title', 'elsewhere'], 'NEW_1'],
     ['the menu of a button pressed since the page came up stays open', ['button'], null],
+    ['a button of the welcome does not', ['button', 'start'], 'NEW_1'],
   ])('%s', async (_name, pressed, focused) => {
     const answer = deferred<CommandReturns['create_block']>()
     stubInvoke(mockedInvoke, { create_block: () => answer.promise })
@@ -132,10 +133,14 @@ describe('useBlockAutoCreateFirstBlock', () => {
     field.addEventListener('pointerdown', (e) => e.stopPropagation())
     title.append(field)
     const button = document.createElement('button')
-    document.body.append(title, button)
+    const welcome = document.createElement('div')
+    welcome.dataset['testid'] = 'welcome-modal'
+    const start = document.createElement('button')
+    welcome.append(start)
+    document.body.append(title, button, welcome)
     renderHook(() => useBlockAutoCreateFirstBlock(makeParams()))
     for (const place of pressed) {
-      fireEvent.pointerDown({ title: field, button }[place] ?? document.body)
+      fireEvent.pointerDown({ title: field, button, start }[place] ?? document.body)
     }
     field.focus()
 
@@ -145,6 +150,7 @@ describe('useBlockAutoCreateFirstBlock', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(focused)
     title.remove()
     button.remove()
+    welcome.remove()
   })
 
   it('creates the first block, stores it (blocks + blocksById) and focuses it', async () => {
