@@ -189,6 +189,9 @@ function isInClosedTab(loc: NavLocation): boolean {
   )
 }
 
+/** How many steps the menu of Back or Forward lists. */
+const MAX_LISTED_STEPS = 10
+
 /** The index Back (-1) or Forward (1) lands on, or `-1` when there is none. */
 function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
   const here = entries[index]
@@ -201,17 +204,32 @@ function stepTarget({ entries, index }: NavHistory, delta: -1 | 1): number {
   return entries[target] === undefined ? -1 : target
 }
 
-function step(delta: -1 | 1): void {
+/** The steps Back (-1) or Forward (1) leads through, the nearest first, as places in `history`. */
+export function stepsAhead(history: NavHistory, delta: -1 | 1): number[] {
+  const steps: number[] = []
+  let at = stepTarget(history, delta)
+  while (at !== -1 && steps.length < MAX_LISTED_STEPS) {
+    steps.push(at)
+    at = stepTarget({ entries: history.entries, index: at }, delta)
+  }
+  return steps
+}
+
+/** Goes to one entry of the active space's history, as so many presses of Back or Forward would. */
+export function goToStep(target: number): void {
   const space = activeSpaceKey()
   const nav = useNavigationStore.getState()
   const history = selectNavHistory(nav, space)
-  const target = stepTarget(history, delta)
   const loc = history.entries[target]
   if (loc === undefined) return
   replaying = true
   steppedTo = loc
   nav.setNavHistory(space, { entries: history.entries, index: target })
   replay(loc)
+}
+
+function step(delta: -1 | 1): void {
+  goToStep(stepTarget(selectNavHistory(useNavigationStore.getState(), activeSpaceKey()), delta))
 }
 
 export function navigateBack(): void {

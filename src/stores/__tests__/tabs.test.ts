@@ -551,6 +551,29 @@ describe('reopenClosedTab', () => {
     expect(labels()).toEqual(['A', 'B', 'C'])
   })
 
+  it('puts each of the tabs closed at once in its old place', () => {
+    seed([tab('0', 'A'), tab('1', 'B'), tab('2', 'C'), tab('3', 'D')], 0)
+    useTabsStore.getState().closeOtherTabs(2)
+    expect(labels()).toEqual(['C'])
+    expect(useTabsStore.getState().activeTabIndex).toBe(0)
+
+    for (let n = 0; n < 3; n++) useTabsStore.getState().reopenClosedTab()
+    expect(labels()).toEqual(['A', 'B', 'C', 'D'])
+  })
+
+  it('closes those to the right alone, the open one with them only if it is there', () => {
+    const { closeOtherTabs } = useTabsStore.getState()
+    seed([tab('0', 'A'), tab('1', 'B'), tab('2', 'C'), tab('3', 'D')], 0)
+    closeOtherTabs(1, 'right')
+    expect(labels()).toEqual(['A', 'B'])
+    expect(useTabsStore.getState().activeTabIndex).toBe(0)
+
+    seed([tab('0', 'A'), tab('1', 'B'), tab('2', 'C')], 2)
+    closeOtherTabs(1, 'right')
+    expect(labels()).toEqual(['A', 'B'])
+    expect(useTabsStore.getState().activeTabIndex).toBe(1)
+  })
+
   it('replaces the empty tab closing the last tab leaves, and is the tab it was', () => {
     seed([tab('0', 'A')])
     useTabsStore.getState().closeTab(0)
@@ -643,12 +666,12 @@ describe('a tab shown counts its page as opened', () => {
     expect(stamped()).toEqual([])
     expect(recents()).toEqual([])
 
-    useTabsStore.getState().switchTab(2)
-    useTabsStore.getState().switchTab(2)
+    useTabsStore.getState().switchTab(1)
+    useTabsStore.getState().switchTab(1)
     expect(stamped()).toEqual(['C'])
     expect(recents()).toEqual(['C'])
 
-    useTabsStore.getState().switchTab(1)
+    useTabsStore.getState().switchTab(2)
     expect(stamped()).toEqual(['C', 'B'])
     expect(recents()).toEqual(['B', 'C'])
   })
@@ -808,5 +831,23 @@ describe('zoom on a page entry (#7455)', () => {
     useTabsStore.getState().closeTab(0)
     useTabsStore.getState().reopenClosedTab()
     expect(top()).toEqual({ pageId: 'P2', title: 'Renamed', zoomedBlockId: 'B1' })
+  })
+})
+
+describe('a tab opened in the background', () => {
+  it('stands after the active one and those it opened, not at the end', () => {
+    const page = (id: string): Tab => ({ id, pageStack: [{ pageId: id, title: id }], label: id })
+    useTabsStore.setState({ tabs: [page('A'), page('B')], activeTabIndex: 0 })
+    const { openInBackgroundTab, renamePage, switchTab } = useTabsStore.getState()
+    const order = () => useTabsStore.getState().tabs.map((tab) => tab.label)
+
+    openInBackgroundTab('A1', 'A1')
+    renamePage('A1', 'A1 renamed')
+    openInBackgroundTab('A2', 'A2')
+    expect(order()).toEqual(['A', 'A1 renamed', 'A2', 'B'])
+
+    switchTab(3)
+    openInBackgroundTab('B1', 'B1')
+    expect(order()).toEqual(['A', 'A1 renamed', 'A2', 'B', 'B1'])
   })
 })

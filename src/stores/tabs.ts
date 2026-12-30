@@ -51,6 +51,8 @@ export interface Tab {
    * store's one-shot `selectedBlockId` and takes it off the tab.
    */
   blockId?: string | undefined
+  /** The tab it was opened behind, so that the next one opened from there stands after it. */
+  openerId?: string | undefined
 }
 
 // Module-scoped: the renderer is single-threaded, and keeping it in state
@@ -127,10 +129,12 @@ interface TabsStore {
   /** Open a page in a new tab and switch to it. */
   openInNewTab: (pageId: string, title: string, blockId?: string) => void
   /**
-   * Open a page in a new tab behind the active one, leaving the view and active tab as they
+   * Open a page in a new tab behind the active one, next to it and those it opened, leaving the view and active tab as they
    * are; `blockId` takes the cursor once the tab is brought to the front.
    */
   openInBackgroundTab: (pageId: string, title: string, blockId?: string) => void
+  /** Close every tab but this one, or every one to its right. */
+  closeOtherTabs: (tabIndex: number, which?: 'all' | 'right') => void
   /** Close a tab by index. If last tab closed, switch to 'pages' view. */
   closeTab: (tabIndex: number) => void
   /** Reopen the active space's last closed tab at its old place, and switch to it. */
@@ -559,6 +563,7 @@ export const useTabsStore = create<TabsStore>()(
           const renamed: Tab = { id: tab.id, pageStack: newStack, label: tabLabel(newStack) }
           if (tab.enteredFrom !== undefined) renamed.enteredFrom = tab.enteredFrom
           if (tab.blockId !== undefined) renamed.blockId = tab.blockId
+          if (tab.openerId !== undefined) renamed.openerId = tab.openerId
           return renamed
         }
         const newTabs = tabs.map(retitle)
@@ -646,8 +651,11 @@ export const useTabsStore = create<TabsStore>()(
           pageStack: [{ pageId, title }],
           label: title,
           blockId,
+          openerId: tabs[activeTabIndex]?.id,
         }
-        set(spliceTabs(state, [...tabs, newTab], activeTabIndex))
+        let at = activeTabIndex + 1
+        while (tabs[at]?.openerId === newTab.openerId && at < tabs.length) at++
+        set(spliceTabs(state, tabs.toSpliced(at, 0, newTab), activeTabIndex))
       },
 
       closeTab: (tabIndex: number) => {
@@ -685,6 +693,29 @@ export const useTabsStore = create<TabsStore>()(
           newIndex = activeTabIndex
         }
         set({ ...spliceTabs(state, enterTab(newTabs, newIndex), newIndex), closedTabs })
+      },
+
+      closeOtherTabs: (tabIndex, which = 'all') => {
+        const state = get()
+        const { tabs, activeTabIndex } = readActiveSlice(state)
+        const kept = tabs.filter((_, i) => i === tabIndex || (which === 'right' && i < tabIndex))
+        if (tabs[tabIndex] === undefined || kept.length === tabs.length) return
+        const spaceKey = activeSpaceKey()
+        // The leftmost last, so that reopening them one by one puts each in its old place.
+        const closed = tabs
+          .map((tab, index) => ({ tab, index, spaceKey }))
+          .filter(({ tab }) => !kept.includes(tab) && tab.pageStack.length > 0)
+          .toReversed()
+        const active = tabs[activeTabIndex]
+        const stays = active !== undefined && kept.includes(active)
+        const index = kept.indexOf(stays ? active : tabs[tabIndex])
+        if (!stays && useNavigationStore.getState().currentView === 'page-editor') {
+          recordTabShown(kept[index])
+        }
+        set({
+          ...spliceTabs(state, stays ? kept : enterTab(kept, index), index),
+          closedTabs: [...state.closedTabs, ...closed].slice(-MAX_CLOSED_TABS),
+        })
       },
 
       reopenClosedTab: () => {
