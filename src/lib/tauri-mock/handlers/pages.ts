@@ -2357,7 +2357,7 @@ export const pagesHandlers = {
     // can render a determinate bar from the very first event).
     // The mock stamps no property on a block, so a task line's Tasks fields stay
     // its text.
-    const parsed = parseMarkdownFile(lines.join('\n'))
+    const parsed = parseMarkdownFile(lines.join('\n'), propertyNamesOf(spaceId ?? null))
     const parsedLines = parsed.map((block) => block.contentAsWritten)
     const blocksTotal = parsedLines.length
 
