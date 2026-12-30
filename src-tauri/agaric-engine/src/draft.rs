@@ -134,6 +134,31 @@ pub async fn delete_draft(pool: &SqlitePool, block_id: &str) -> Result<(), AppEr
     Ok(())
 }
 
+/// Whether a sync can bring this device a block: it has a peer.
+async fn has_peer(conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
+    let has_peer =
+        sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM peer_refs) AS "has_peer!: bool""#)
+            .fetch_one(conn)
+            .await?;
+    Ok(has_peer)
+}
+
+/// Delete `block_id`'s draft as the editor does when it leaves the block,
+/// typed in or not. A draft that waits for its block ([`DraftWrite::Waits`])
+/// is kept.
+pub async fn discard_draft(
+    pool: &SqlitePool,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_id: &BlockId,
+) -> Result<(), AppError> {
+    let held = crate::apply::loro_apply::engine_block_content(state, device_id, block_id)?;
+    if held.is_none() && has_peer(&mut *pool.acquire().await?).await? {
+        return Ok(());
+    }
+    delete_draft(pool, block_id.as_str()).await
+}
+
 /// Delete a draft row within an existing transaction.
 ///
 /// The caller is responsible for committing the transaction.
@@ -326,10 +351,7 @@ pub async fn write_draft_in_tx(
 
     let engine_text =
         crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
-    let waits = engine_text.is_none()
-        && sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM peer_refs) AS "has_peer!: bool""#)
-            .fetch_one(&mut **tx)
-            .await?;
+    let waits = engine_text.is_none() && has_peer(tx).await?;
     let current = match engine_text {
         Some(text) => text,
         None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
@@ -355,9 +377,14 @@ pub async fn write_draft_in_tx(
         return Ok(DraftWrite::Waits);
     }
     let record = append_edit_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
-    // Or the op just written would supersede the draft.
+    // The draft is now the change from the text it was merged onto to the text
+    // written, or the next write-back would make the change again; and it is
+    // anchored at the op just written, which would otherwise supersede it.
     sqlx::query!(
-        "UPDATE block_drafts SET draft_anchor_seq = ?, draft_anchor_device = ? WHERE block_id = ?",
+        "UPDATE block_drafts SET content = ?, base_text = ?, \
+         draft_anchor_seq = ?, draft_anchor_device = ? WHERE block_id = ?",
+        to_text,
+        current,
         record.seq,
         device_id,
         block_id,

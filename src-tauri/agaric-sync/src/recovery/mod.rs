@@ -23,8 +23,8 @@
 //!    `edit_block` or `create_block` op already exists in `op_log` after the
 //!    draft's `updated_at` timestamp. If not, the draft was never flushed and a
 //!    synthetic `edit_block` op is created to recover it.
-//! 3. All draft rows are deleted regardless of whether they were recovered or
-//!    already flushed.
+//! 3. A draft row is deleted once it is recovered, already flushed or an
+//!    orphan. One that waits for its block is kept (`DraftWrite::Waits`).
 //!
 //! # No pending-snapshot cleanup
 //!

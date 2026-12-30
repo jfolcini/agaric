@@ -939,7 +939,7 @@ export const commands = {
 	 * comment for the skip-the-offender failure contract.
 	 */
 	flushAllDrafts: (options?: InvokeOptions) => typedError<FlushAllDraftsResult, AppError>(__TAURI_INVOKE("flush_all_drafts", undefined, options)),
-	/** Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`]. */
+	/** Tauri command: delete a draft for a block. Delegates to [`draft::discard_draft`]. */
 	deleteDraft: (blockId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_draft", { blockId }, options)),
 	/** Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`]. */
 	listDrafts: (options?: InvokeOptions) => typedError<Draft[], AppError>(__TAURI_INVOKE("list_drafts", undefined, options)),
@@ -2641,9 +2641,9 @@ export type FilterPrimitive =
  */
 export type FlushAllDraftsResult = {
 	/**
-	 *  Number of drafts processed and removed from `block_drafts`.
-	 *  Includes drafts that were dropped as orphans (target block missing
-	 *  or soft-deleted) — anything that consumed a draft row counts.
+	 *  Number of drafts written back or dropped: an orphan (target block
+	 *  missing or soft-deleted) and a stale draft count, and so does one
+	 *  written and kept because it waits for its block.
 	 */
 	flushed: number,
 };

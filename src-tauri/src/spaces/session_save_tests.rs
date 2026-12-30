@@ -1243,6 +1243,13 @@ async fn type_on_b(b: &Device, block: &BlockId) {
     .unwrap();
 }
 
+/// B's editor leaves the block, which discards its draft.
+async fn leave_the_block(b: &Device, block: &BlockId) {
+    agaric_engine::draft::discard_draft(&b.pool, b.mat.loro_state(), DEV_B, block)
+        .await
+        .unwrap();
+}
+
 /// B is killed and boots by replaying, so its engine no longer holds the
 /// block A made, and its row does.
 async fn replay_boot_that_loses_the_block(b: &mut Device, space: &SpaceId, block: &BlockId) {
@@ -1370,8 +1377,98 @@ async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_again_once_
     b.shutdown();
 }
 
-/// On a device with no peer nothing can bring the block, and the draft is
-/// done once its words are in the row.
+/// A's edit reached B's row while B typed, so the draft is merged with it when
+/// the replay boot writes it. The flush every start runs, and the next boot,
+/// find that text in the row and write nothing more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_draft_merged_with_a_peers_edit_is_written_once() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    type_on_b(&b, &block).await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "From A".into())
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+    let merged_and_kept = (None, "From A, typed on B".to_owned(), 1);
+
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    let flushed = crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+    assert_eq!(flushed.flushed, 0, "nothing left to write");
+    assert_eq!(text_and_drafts(&b, &space, &block).await, merged_and_kept);
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, merged_and_kept);
+    assert_eq!(edits_written(&b, &block).await, 1, "one edit for it all");
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("From A, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// A draft that names no text it was typed from is written whole. Once it
+/// has waited it is the change from the row it was written over, so what A
+/// wrote since is kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_draft_with_no_base_keeps_what_the_peer_wrote_since() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, block.as_str(), "from A, typed on B", None)
+        .await
+        .unwrap();
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+    let a_went_on = "from A, and A went on";
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), a_went_on.into())
+        .await
+        .unwrap();
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A, and A went on, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The editor discards the draft of every block it leaves. One that waits
+/// for its block is kept, and one whose block the engine holds is not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_that_waits_for_its_block_outlives_the_editor_leaving_the_block() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    type_on_b(&b, &block).await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+
+    leave_the_block(&b, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    type_on_b(&b, &block).await;
+    leave_the_block(&b, &block).await;
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        (Some("from A".into()), "from A".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// On a device with no peer nothing can bring the block: the draft is done
+/// once its words are in the row, and one typed later is discarded when the
+/// editor leaves the block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_draft_does_not_wait_for_its_block_on_a_device_with_no_peer() {
     let (a, mut b, space, block) = a_block_a_peer_made().await;
@@ -1382,10 +1479,11 @@ async fn a_draft_does_not_wait_for_its_block_on_a_device_with_no_peer() {
 
     replay_boot_that_loses_the_block(&mut b, &space, &block).await;
 
-    assert_eq!(
-        text_and_drafts(&b, &space, &block).await,
-        (None, "from A, typed on B".into(), 0)
-    );
+    let done = (None, "from A, typed on B".to_owned(), 0);
+    assert_eq!(text_and_drafts(&b, &space, &block).await, done);
+    type_on_b(&b, &block).await;
+    leave_the_block(&b, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, done);
     a.shutdown();
     b.shutdown();
 }

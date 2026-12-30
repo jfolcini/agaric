@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE block_drafts SET content = ?, base_text = ?, draft_anchor_seq = ?, draft_anchor_device = ? WHERE block_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "d473eb7860ca173ce0ee89c0cde29324805a4c38a3a077c7ec2b0cd847b38ec1"
+}
