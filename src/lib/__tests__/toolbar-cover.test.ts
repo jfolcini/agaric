@@ -92,22 +92,27 @@ describe('viewToolbarCover', () => {
 })
 
 describe('caretRoom', () => {
+  /** With a toolbar that covers `bar` px at the foot. */
+  const room = (threshold: number, margin: number, bar = 0) => ({
+    threshold: { top: threshold, bottom: bar + threshold },
+    margin: { top: margin, bottom: bar + margin },
+  })
   afterEach(() => document.documentElement.removeAttribute('data-pointer'))
 
   it('is kept while keys are pressed, and not from a press, which would move the line pressed', () => {
-    expect(caretRoom()).toEqual({ threshold: 24, margin: 48 })
+    expect(caretRoom()).toEqual(room(24, 48))
     document.documentElement.setAttribute('data-pointer', '')
-    expect(caretRoom()).toEqual({ threshold: 0, margin: 5 })
+    expect(caretRoom()).toEqual(room(0, 5))
   })
   it.each([
-    [600, { threshold: 24, margin: 48 }],
-    [118, { threshold: 22.5, margin: 22.5 }],
-    [40, { threshold: 0, margin: 0 }],
-  ])('fits a scroller of %i px with the toolbar at its foot', (height, room) => {
+    [600, 24, 48],
+    [118, 22.5, 22.5],
+    [40, 0, 0],
+  ])('fits a scroller of %i px with the toolbar at its foot', (height, threshold, margin) => {
     layOut(`<div style="overflow-y: auto">${BAR}</div>`)
     window.getSelection()?.removeAllRanges()
     vi.stubGlobal('innerHeight', height)
-    expect(caretRoom()).toEqual(room)
+    expect(caretRoom()).toEqual(room(threshold, margin, 45))
     vi.unstubAllGlobals()
   })
 })

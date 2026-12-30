@@ -17,7 +17,7 @@ import { TurnIntoMenu } from '@/components/editor-toolbar/TurnIntoMenu'
 import {
   type RenderMode,
   toolbarMenuClose,
-  toolbarMenuOpen,
+  toolbarMenuFocus,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
 import { TableOpsSelector } from '@/components/TableOpsSelector'
@@ -94,7 +94,7 @@ export function renderFormatButton({
         className="w-auto p-1"
         aria-label={t('toolbar.format')}
         data-editor-portal
-        onOpenAutoFocus={toolbarMenuOpen(editor)}
+        onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         {menu ?? <FormatMenu editor={editor} />}
@@ -179,7 +179,7 @@ export function renderTurnIntoButton({
         className="w-auto p-1"
         aria-label={t('toolbar.turnInto')}
         data-editor-portal
-        onOpenAutoFocus={toolbarMenuOpen(editor)}
+        onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         {menu ?? (
@@ -260,7 +260,7 @@ export function renderTableOpsButton({
         className="w-auto p-1"
         aria-label={t('toolbar.tableOps')}
         data-editor-portal
-        onOpenAutoFocus={toolbarMenuOpen(editor)}
+        onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         <TableOpsSelector
@@ -336,7 +336,7 @@ export function renderTablePickerButton({
         className="w-auto p-1"
         aria-label={t('toolbar.insertTable')}
         data-editor-portal
-        onOpenAutoFocus={toolbarMenuOpen(editor)}
+        onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         <TablePicker

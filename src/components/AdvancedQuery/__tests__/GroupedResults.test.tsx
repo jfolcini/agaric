@@ -150,10 +150,22 @@ describe('GroupedResults header labels (#1447)', () => {
     expect(groupKeyText()).toBe('P1')
   })
 
+  it('names a date property bucket by its date', () => {
+    render(
+      <GroupedResults
+        query={QUERY}
+        groups={[makeGroup({ key: '2020-01-06' })]}
+        groupBy={{ key: { type: 'Property', key: 'lent' } } satisfies GroupSpec}
+        pageTitles={new Map()}
+      />,
+    )
+    expect(groupKeyText()).toBe('Jan 6, 2020')
+  })
+
   it.each([
     ['week', '2020-01-06', 'Jan 6 – 12, 2020'],
-    ['month', '2020-01', '2020-01'],
-    ['day', '2020-01-06', '2020-01-06'],
+    ['month', '2020-01', 'January 2020'],
+    ['day', '2020-01-06', 'Jan 6, 2020'],
   ] as const)('names a %s bucket keyed %s "%s"', (unit, key, name) => {
     render(
       <GroupedResults

@@ -74,7 +74,7 @@ async function leaveLinkAt(
 }
 
 /** Undo the move if it is still the page's latest undo entry. */
-async function takeBack(pageId: string, entry: UndoStackEntry): Promise<void> {
+async function undoMove(pageId: string, entry: UndoStackEntry): Promise<void> {
   if (latestUndoEntry(pageId) === entry) await performPageUndo(pageId)
   else notify(t('moveToPage.undoStale'))
 }
@@ -121,7 +121,7 @@ export async function moveToPage({
     onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
   }
   if (entry === undefined) notify(message, { cancel })
-  else offerUndo(message, refs, () => void takeBack(rootParentId, entry), { cancel })
+  else offerUndo(message, refs, () => void undoMove(rootParentId, entry), { cancel })
   return true
 }
 

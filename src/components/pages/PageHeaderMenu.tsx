@@ -44,7 +44,6 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
-import { rowByLetter } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { EditMode } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -58,7 +57,8 @@ export interface MoveTargetSpace {
 const SHORTCUT_HINT_CLASS = 'ml-auto shrink-0'
 
 /** A row that opens rows of its own, by its id. */
-type Section = 'moveTo' | 'exportMenu'
+const SECTIONS = ['moveTo', 'exportMenu'] as const
+type Section = (typeof SECTIONS)[number]
 
 export interface PageHeaderMenuProps {
   canRedo: boolean
@@ -130,70 +130,7 @@ export interface PageHeaderMenuProps {
   onMoveToSpace?: ((targetSpaceId: string) => void) | undefined
 }
 
-interface MenuFlags {
-  hasIcon: boolean
-  offersNewTab: boolean
-  hasFindInPage: boolean
-  canRedo: boolean
-  hasHistory: boolean
-  hasSaveMarkdownFile: boolean
-  hasPrint: boolean
-  hasCanvasToggle: boolean
-  canvasView: PageHeaderMenuProps['canvasView']
-  hasEditMode: boolean
-  hasEditSource: boolean
-  /** The rows of *Move to space*; without any it is not offered. */
-  moveIds: readonly string[]
-  openSections: readonly Section[]
-  phoneLayout: boolean
-}
-
 const moveId = (space: MoveTargetSpace): string => `moveTo:${space.id}`
-
-function sectionIds(section: Section, f: MenuFlags): readonly string[] {
-  if (section === 'moveTo') return f.moveIds
-  return [
-    'copyAppLink',
-    'export',
-    ...(f.hasSaveMarkdownFile ? ['saveMarkdownFile'] : []),
-    ...(f.hasPrint ? ['print'] : []),
-  ]
-}
-
-/**
- * Ordered menuitem ids — mirrors the conditional render order: the Add, View,
- * Template and Edit sections, Export, Delete, and below *Move to space* and
- * Export their open rows. On a phone an open one is all the sheet shows. A disabled Redo cannot take focus, so it
- * leaves the roving set.
- */
-function menuIds(f: MenuFlags): string[] {
-  const drilled = f.phoneLayout ? f.openSections[0] : undefined
-  if (drilled) return ['back', ...sectionIds(drilled, f)]
-  const section = (id: Section) => [id, ...(f.openSections.includes(id) ? sectionIds(id, f) : [])]
-  return [
-    'addAlias',
-    'addTag',
-    'properties',
-    'setIcon',
-    ...(f.hasIcon ? ['removeIcon'] : []),
-    ...(f.hasFindInPage ? ['findInPage'] : []),
-    'openOutline',
-    ...(f.hasHistory ? ['pageHistory'] : []),
-    'showInGraph',
-    ...(f.offersNewTab ? ['openInNewTab'] : []),
-    'toggleTemplate',
-    'toggleJournalTemplate',
-    ...(f.hasCanvasToggle ? ['toggleCanvas'] : []),
-    'undo',
-    ...(f.canRedo ? ['redo'] : []),
-    ...(f.hasEditMode && f.canvasView?.shown === false ? ['showCanvas'] : []),
-    ...(f.hasEditMode ? ['editMode'] : []),
-    ...(f.hasEditSource ? ['editSource'] : []),
-    ...(f.moveIds.length > 0 ? section('moveTo') : []),
-    ...section('exportMenu'),
-    'delete',
-  ]
-}
 
 interface ExportRowsProps extends Pick<
   PageHeaderMenuProps,
@@ -494,32 +431,14 @@ export function PageHeaderMenu({
   const drilled = phoneLayout ? openSections[0] : undefined
   const moveGroupId = useId()
   const exportGroupId = useId()
+  const sectionRows = {
+    moveTo: { groupId: moveGroupId, firstRow: targets.map(moveId)[0] },
+    exportMenu: { groupId: exportGroupId, firstRow: 'copyAppLink' },
+  }
 
-  // CR-A11Y — roving-tabindex over the menuitems. Items render
-  // conditionally (open-in-new-tab, the rows of an open section) and are
-  // interleaved with separators, so we build the ordered id list
-  // declaratively below in render order (which is DOM order) rather than
-  // measuring the live DOM. Each <button> registers its node via
-  // `registerItem`, keyed by a stable id.
+  // The menu's one tab stop is the row that last had the focus.
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const [activeId, setActiveId] = useState<string | null>(null)
-
-  const flags: MenuFlags = {
-    hasIcon,
-    offersNewTab,
-    hasFindInPage: onFindInPage != null,
-    canRedo,
-    hasHistory: onOpenHistory != null,
-    hasSaveMarkdownFile: onSaveMarkdownFile != null,
-    hasPrint: onPrint != null,
-    hasCanvasToggle: onToggleCanvas != null,
-    canvasView,
-    hasEditMode: onEditModeChange != null,
-    hasEditSource: onEditSource != null,
-    moveIds: targets.map(moveId),
-    openSections,
-    phoneLayout,
-  }
 
   const registerItem = useCallback((id: string, node: HTMLButtonElement | null) => {
     if (node) itemRefs.current.set(id, node)
@@ -554,7 +473,7 @@ export function PageHeaderMenu({
     focusItem(id)
   }, [openSections, focusItem])
   const openSection = (section: Section, goIn = phoneLayout) => {
-    if (goIn) nextFocus.current = sectionIds(section, flags)[0] ?? null
+    if (goIn) nextFocus.current = sectionRows[section].firstRow ?? null
     setOpenSections((open) => [...open.filter((other) => other !== section), section])
   }
   const closeSection = (section: Section) => {
@@ -565,57 +484,21 @@ export function PageHeaderMenu({
     openSections.includes(section) ? closeSection(section) : openSection(section)
 
   /** Right goes into the section whose row has the focus, Left closes the one the focus is in. */
-  const sectionKey = (key: string, id: string | undefined): boolean => {
-    if (key === 'ArrowRight' && (id === 'moveTo' || id === 'exportMenu')) {
-      openSection(id, true)
-      return true
-    }
-    const around = openSections.find(
-      (section) =>
-        id === section || id === 'back' || (id && sectionIds(section, flags).includes(id)),
-    )
-    if (key !== 'ArrowLeft' || around === undefined) return false
-    closeSection(around)
-    return true
-  }
-
   const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const ids = menuIds(flags)
-    // Only the roving set responds to the keys.
     const target = event.target as HTMLElement
-    const focused = ids.find((id) => itemRefs.current.get(id) === target)
-    if (focused === undefined) return
-    if (sectionKey(event.key, focused)) {
-      event.preventDefault()
-      return
-    }
-    const idx = ids.indexOf(focused)
-    switch (event.key) {
-      case 'ArrowDown': {
-        event.preventDefault()
-        focusItem(ids[(idx + 1 + ids.length) % ids.length] ?? null)
-        break
-      }
-      case 'ArrowUp': {
-        event.preventDefault()
-        focusItem(ids[(idx - 1 + ids.length) % ids.length] ?? null)
-        break
-      }
-      case 'Home': {
-        event.preventDefault()
-        focusItem(ids[0] ?? null)
-        break
-      }
-      case 'End': {
-        event.preventDefault()
-        focusItem(ids.at(-1) ?? null)
-        break
-      }
-      default: {
-        const rows = ids.flatMap((id) => itemRefs.current.get(id) ?? [])
-        rowByLetter(event, rows, rows.indexOf(event.target as HTMLButtonElement))?.focus()
-      }
-    }
+    const onRowOf = (section: Section) => itemRefs.current.get(section) === target
+    const inside = (section: Section) =>
+      drilled !== undefined || target.closest(`[id="${sectionRows[section].groupId}"]`) !== null
+    if (event.key === 'ArrowRight') {
+      const section = SECTIONS.find(onRowOf)
+      if (section === undefined) return
+      openSection(section, true)
+    } else if (event.key === 'ArrowLeft') {
+      const section = openSections.find((open) => onRowOf(open) || inside(open))
+      if (section === undefined) return
+      closeSection(section)
+    } else return
+    event.preventDefault()
   }
 
   /** Shared props for every roving menuitem button. */

@@ -49,9 +49,9 @@ export const settings: Record<string, string> = {
   'settings.editor.emojiPickerHelp': 'Tippe : und einen Namen, etwa :joy, um ein Emoji einzufügen.',
   'settings.editor.tabIndentLabel': 'Tab rückt Blöcke ein',
   'settings.editor.tabIndentHelp':
-    'Tab und Shift+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
+    'Tab und Umschalt+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
   'settings.editor.tabIndentInfo':
-    'Ist dies aus, rückst du über das Menü des Blocks ein oder gibst „Block einrücken“ unter Einstellungen › Tastatur eine Taste. In beiden Fällen verlässt Escape den Editor.',
+    'Ist dies aus, rückst du über das Menü des Blocks ein oder gibst „Block einrücken“ unter Einstellungen › Tastatur eine Taste. In beiden Fällen verlässt Esc den Editor.',
   'settings.editor.revealMarkdownLabel': 'Markdown-Syntax um den Cursor anzeigen',
   'settings.editor.revealMarkdownHelp':
     'Zeigt die Markdown-Zeichen von formatiertem Text, einer Überschrift oder einem Link, solange der Cursor darin steht.',
@@ -197,7 +197,7 @@ export const settings: Record<string, string> = {
   'bugReport.description':
     'Dein Bericht wird nie automatisch gesendet. Prüfe, was geteilt wird, hänge optional Protokolle an und öffne dann ein vorausgefülltes GitHub-Issue.',
   'bugReport.fieldTitleLabel': 'Kurzer Titel',
-  'bugReport.fieldTitlePlaceholder': 'z. B. Der Editor stürzt ab, wenn ich Ctrl+Z drücke',
+  'bugReport.fieldTitlePlaceholder': 'z. B. Der Editor stürzt ab, wenn ich Strg+Z drücke',
   'bugReport.fieldDescriptionLabel': 'Was ist schiefgelaufen?',
   'bugReport.fieldDescriptionPlaceholder':
     'Was hast du gemacht? Was hast du erwartet? Was ist stattdessen passiert?',

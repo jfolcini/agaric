@@ -16,7 +16,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { Editor } from '@tiptap/react'
 import type React from 'react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -82,7 +82,7 @@ vi.mock('@/components/ui/tooltip', () => ({
 }))
 
 const editor = {
-  view: { focus: vi.fn(), hasFocus: () => document.activeElement?.tagName === 'INPUT' },
+  view: { focus: vi.fn(), hasFocus: () => document.activeElement?.tagName !== 'BUTTON' },
 } as unknown as Editor
 
 type Renderer = (props: {
@@ -152,9 +152,6 @@ describe('RefsAndBlocksGroup popover triggers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
-  afterEach(() => {
-    delete document.documentElement.dataset['pointer']
-  })
 
   describe.each(surfaces)(
     '$name trigger activation',
@@ -212,7 +209,6 @@ describe('RefsAndBlocksGroup popover triggers', () => {
     '$name focus preservation (#1958 guards)',
     ({ renderButton, triggerLabel, contentTestId }) => {
       it('does not steal DOM focus from the editor when a press opens it', async () => {
-        document.documentElement.dataset['pointer'] = ''
         render(<Harness renderButton={renderButton} />)
         const editorStandIn = screen.getByTestId('editor-stand-in')
         act(() => {
@@ -230,15 +226,16 @@ describe('RefsAndBlocksGroup popover triggers', () => {
         expect(screen.getByTestId(contentTestId)).toHaveFocus()
       })
 
-      it('takes the focus when a key opens it', async () => {
+      it('takes the focus from the trigger a key opened it with', async () => {
         render(<Harness renderButton={renderButton} />)
-        act(() => screen.getByTestId('editor-stand-in').focus())
-        fireEvent.click(screen.getByRole('button', { name: t(triggerLabel) }), { detail: 0 })
-        await waitFor(() => expect(screen.getByTestId(contentTestId)).toHaveFocus())
+        const trigger = screen.getByRole('button', { name: t(triggerLabel) })
+        act(() => trigger.focus())
+        fireEvent.click(trigger, { detail: 0 })
+        const content = await screen.findByTestId(contentTestId)
+        await waitFor(() => expect(content).toHaveFocus())
       })
 
       it('does not strand focus on <body> after Escape-dismiss', async () => {
-        document.documentElement.dataset['pointer'] = ''
         render(<Harness renderButton={renderButton} />)
         const editorStandIn = screen.getByTestId('editor-stand-in')
         act(() => {
