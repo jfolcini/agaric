@@ -16,12 +16,13 @@ function linesIn(text: string): string {
 
 describe('outsideText', () => {
   it('reads lines after a bullet as list items, a nested one under its own', () => {
-    const text = outsideText('Buy:\n• milk\n\t◦ whole\n•\tbread')
+    const text = outsideText('Buy:\n• milk\n\t◦ whole\n\t◦ raw\n•\tbread')
 
     expect(parsePastedText(text).map((b) => [b.depth, b.content, b.listStyle])).toEqual([
       [0, 'Buy:', null],
       [0, 'milk', 'bullet'],
       [1, 'whole', 'bullet'],
+      [1, 'raw', 'bullet'],
       [0, 'bread', 'bullet'],
     ])
   })
@@ -29,6 +30,7 @@ describe('outsideText', () => {
   it.each([
     ['Python', 'def f(a):\n    # sum\n    b = a * 2 * a\n\n    return __b__[0]'],
     ['JavaScript', 'if (x) {\n\tlog(`$' + '{x}`)\n\n\t<b>x</b>\n\ty_z_w()\n}'],
+    ['a comment', '/**\n * Adds.\n * - [a](https://a.b)\n */\nfunction f() {\n  return 1\n}'],
     ['a config', 'server:\n  port: 80\n  hosts:\n    \\d+.example'],
   ])('keeps %s one block with its lines and indentation', (_, code) => {
     const blocks = parsePastedText(outsideText(`${code}\n`))
@@ -44,6 +46,10 @@ describe('outsideText', () => {
     'Step\n    1. a\n    2. b',
     '```\n• a\n```',
     'note\n  a:: b\n  c:: d',
+    '# Setup\n    npm i\n    npm start\n\n## Next',
+    'Dear Ann,\n  thanks for the [link](https://a.b).\n  See you.',
+    'Links:\n  https://a.b/c\n  https://a.b/d',
+    'Note:\n  this **matters**\n  a lot',
   ])('leaves %j as it is', (text) => {
     expect(outsideText(text)).toBe(text)
   })

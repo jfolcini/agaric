@@ -32,7 +32,7 @@
  *
  * Security: the HTML is UNTRUSTED and there is no sanitizer in the paste path,
  * so the Turndown instance must be built via {@link createInlineTurndown},
- * which strips `script`/`style`/`noscript` and clamps link hrefs to http(s).
+ * which strips `script`/`style`/`noscript` and clamps link hrefs to addresses that are safe to open.
  * Image `src` is clamped here via the SAME {@link isValidHttpUrl} — a
  * `javascript:`/`data:` image src is dropped rather than emitted.
  */
@@ -152,6 +152,8 @@ function walkTable(
 ): void {
   const rows = Array.from(table.querySelectorAll('tr'))
   const matrix: string[][] = []
+  // A column no cell begins in is there for a merged one alone, as `colspan="100%"` makes them.
+  let columnCount = 0
   // A column's alignment is its first cell's that has one, as `serializeTable` reads it.
   const aligns: (TableCellAlign | null)[] = []
   // For how many more rows a merged cell above covers each column.
@@ -170,6 +172,7 @@ function walkTable(
       skipCovered()
       const { colSpan, rowSpan } = cell as HTMLTableCellElement
       aligns[line.length] ??= cellAlign(cell)
+      columnCount = Math.max(columnCount, line.length + 1)
       for (let i = 0; i < colSpan; i++) {
         covered[line.length] = rowSpan - 1
         line.push(i === 0 ? escapeTableCell(inline(cell)) : '')
@@ -180,7 +183,6 @@ function walkTable(
   }
   if (matrix.length === 0) return
 
-  const columnCount = matrix.reduce((max, r) => Math.max(max, r.length), 0)
   const toRow = (cells: string[]): string => {
     const padded = Array.from({ length: columnCount }, (_, i) => cells[i] ?? '')
     return `| ${padded.join(' | ')} |`

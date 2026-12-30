@@ -9,15 +9,24 @@ import { TASK_STATE_TO_MARKER, type TodoState } from '@/lib/task-states'
 /** The sign a list copied as text has where Markdown has `-`. */
 const BULLET_RE = /^([ \t]*)[•◦▪‣][ \t]+(?=\S)/gm
 
-/** What code has no line of: a list item, a quote, a table's row, a fence or a property. */
-const MARKDOWN_LINE_RE = /^[ \t]*(?:[-*+>|][ \t]|\d{1,9}[.)][ \t]|```|~~~|[\w-]+::(?:[ \t]|$))/
+/**
+ * What code has no line of: a list item, a quote, a table's row, a fence, a property, a heading but
+ * the first (`# ` is a comment too), an address alone, a link or words in bold.
+ */
+const MARKDOWN_LINE_RE =
+  /^[ \t]*(?:[-*+>|•◦▪‣][ \t]|\d{1,9}[.)][ \t]|```|~~~|[\w-]+::(?:[ \t]|$)|#{2,6} |https?:\/\/\S+$)|\]\((?:https?:|mailto:)|(?<![\w)])\*\*[^\s*][^*]*[^\s*]\*\*/
+
+/** A comment of several lines, whose own begin with `*` as a list item does. */
+const COMMENT_RE = /^[ \t]*\/\*(?:(?!\*\/)[\s\S])*\n(?:(?!\*\/)[\s\S])*\*\//gm
 
 const linesOf = (text: string): string[] => text.replace(/\r\n?/g, '\n').split('\n')
 
-/** Whether the lines of `text` are indented as code is: under a line that is not, two or more. */
-function isIndentedAsCode(text: string): boolean {
-  const lines = linesOf(text)
+/** Whether `text` is code: a long comment in it, or lines indented under one that is not, two or more. */
+function isCode(text: string): boolean {
+  const code = text.replace(COMMENT_RE, '')
+  const lines = linesOf(code)
   if (lines.some((line) => MARKDOWN_LINE_RE.test(line))) return false
+  if (code !== text) return true
   const isIndented = (line: string | undefined): boolean => /^(?: {2}|\t)\s*\S/.test(line ?? '')
   return (
     lines.filter(isIndented).length > 1 &&
@@ -30,7 +39,7 @@ function isIndentedAsCode(text: string): boolean {
  * code is one block with its lines, the empty ones and their indentation too.
  */
 export function outsideText(text: string): string {
-  if (isIndentedAsCode(text)) {
+  if (isCode(text)) {
     const lines = text.replace(/\s+$/, '').split(/\r\n?|\n/)
     const content: InlineNode[] = []
     for (const [i, line] of lines.entries()) {
@@ -49,7 +58,7 @@ export function outsideText(text: string): string {
  * it is one line, code, or has any other block in it.
  */
 export function asLinesOf(text: string, todoState: TodoState | null, style: ListStyle): string {
-  if ((todoState === null && style === 'none') || isIndentedAsCode(text)) return text
+  if ((todoState === null && style === 'none') || isCode(text)) return text
   const lines = linesOf(text).filter((line) => line.trim() !== '')
   const isPlain = parsePastedText(text).every(
     (block) =>

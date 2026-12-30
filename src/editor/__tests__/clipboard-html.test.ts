@@ -94,6 +94,12 @@ describe('HTML another app copied', () => {
     expect(await pastedInput(table, '')).toEqual({ kind: 'text', text })
   })
 
+  it('gives a row over the whole table no columns of its own', async () => {
+    const table = '<table><tr><td colspan="100">T</td></tr><tr><td>a</td><td>b</td></tr></table>'
+    const text = '| T |  |\n| --- | --- |\n| a | b |\n'
+    expect(await pastedInput(table, '')).toEqual({ kind: 'text', text })
+  })
+
   it('keeps the table and the code of a list item as blocks under it', async () => {
     const html =
       '<ul><li>Rota<div><table><tr><td>a</td><td>b</td></tr></table></div><pre>x\n  y</pre></li><li>End</li></ul>'
