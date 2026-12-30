@@ -271,11 +271,9 @@ function apply(revealing: Editor, plain: Editor, op: Op): void {
   const before = revealing.state.doc
   pressKey(revealing, op.key)
   // An edit is the editor's own (a bare URL's exit at the block end), which the plain editor makes too.
-  if (!revealing.state.doc.eq(before)) {
-    pressKey(plain, op.key)
-    return
-  }
-  // Otherwise the arrow moved only the caret, or its side of a marker: copy that.
+  if (!revealing.state.doc.eq(before) && pressKey(plain, op.key)) return
+  // Otherwise the arrow moved only the caret, or its side of a marker: copy that. The move can take
+  // the link off words that are no longer an address, in both editors.
   copyCaret(revealing, plain)
 }
 
