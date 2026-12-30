@@ -1,0 +1,12 @@
+# Session 5551 — The pickers find more by what you type
+
+Fifth of five PRs for #8044, the second half of its heading "Slash menu and pickers".
+
+`#` and `@` start with the tags used most and draw 50 at most. An emoji is found by every name GitHub and Slack give it and by the start of its keywords, no longer by letters scattered in them; `:x:` converts, and `:30` opens nothing. `[[nov 20` offers last November's page too when it exists. `::` offers *Create* for a new name, and a property with fixed choices offers them in a list once its key is in, in both modes. Block references have an icon of their own.
+
+Decisions and traps:
+
+- The emoji data comes from emojibase, which already holds emoji of a Unicode version no font draws: the generator leaves those out by `NEWEST_DRAWN`.
+- The value list opens only once the space's definitions are loaded, because the editor asks without waiting. Searching the keys loads them.
+- `PropertyPicker` registers its value list before its key list: the tests read the last one registered.
+- Not done: the letter case and the hints of the menus' labels (E9-23, E9-24, E9-27), which the issue ties to #6902.

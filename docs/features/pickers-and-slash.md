@@ -15,8 +15,8 @@ The trigger characters are **not user-rebindable**; [Keyboard](keyboard.md#whats
 | `((` | Block references | A *block reference*: a one-line chip carrying the target block's title. A link with a nicer label: no children, no live content. For the block's actual content, use `/embed`. | Point at a definition or a decision |
 | `{{` | Queries & embeds | *Insert query…* (opens the visual query builder) and *Insert embed…*. Typing `{{embed` searches blocks and pages and writes the embed; anything else after `{{` is hand-written `{{query …}}` syntax, with ghost-text completion. | Embedded queries and embeds without the slash menu |
 | `/` | Slash commands | Tasks, dates, structure, formatting, properties, queries, repeat rules: see the catalog below. | Insert structure or quickly set metadata |
-| `::` | Properties | The property keys used in the space, most used first; inserts `key::` for you to type the value. Opens only at the start of the text or after a space, so a name typed before its colons (`Status::`) stays as typed ([properties.md](properties.md#inline-syntax-)). | Set a property in flow |
-| `:` | Emoji | The matching emoji, replacing the `:shortcode`. Needs at least two letters or digits after the colon, and a space or the start of the block before it, so `3:30`, `http://` and `::` stay plain text. Typing the closing colon of an exact name (`:joy:`) converts it without the popup. Can be turned off in Settings → Editor. | `:tada` → 🎉 |
+| `::` | Properties | The property keys used in the space, most used first, and *Create* for a name no key has; inserts `key::` for you to type the value, or to pick it from a list where the property has fixed choices. Opens only at the start of the text or after a space, so a name typed before its colons (`Status::`) stays as typed ([properties.md](properties.md#inline-syntax-)). | Set a property in flow |
+| `:` | Emoji | The matching emoji, replacing the `:shortcode`. Needs a letter and one more character after the colon, or `+1` / `-1`, and a space or the start of the block before it, so `3:30`, `:30`, `http://` and `::` stay plain text. Typing the closing colon of a whole name (`:joy:`, `:x:`), GitHub's names among them (`:tada:`), converts it without the popup. Can be turned off in Settings → Editor. | `:tada` → 🎉 |
 
 The popups share the same look and keys: `↑ ↓` to move, `Enter` or `Tab` (or a click) to pick, `Esc` to close; `Space` types into the query, so `[[multi word page` works.
 The first row is chosen until you move; a mouse left lying over the list chooses nothing until it moves.
@@ -26,12 +26,13 @@ The popup sits near the trigger and flips to stay on screen; scrolling its line 
 ## How pickers match
 
 - The query is what you type *after* the trigger.
-- Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
+- Matching is forgiving: case and accents are ignored, and the tag and page lists match characters in order even when they are not adjacent; an emoji is found by the start of a word of its names and keywords; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Before you type, `[[` lists the pages you used last (without the one you are on), then the named pages, then journal days from the newest.
+- Before you type, `#` and `@` list the tags used most. They show 50 at a time: typing finds the others.
 - As you type, `[[` puts the pages whose name starts with the text first, then those with a word that does, then those that hold it anywhere. From three letters on, those that only hold its letters in order come last, below *Create*, so `Enter` makes the page you named.
 - A journal day reads as its date (*Wed, Nov 4, 2026*) in `[[` and `((`.
-- In `[[`, a day in words (`tomorrow`, `fri`, `in 3 days`) offers that journal day first, *Create* below it. Picking a day that has no page yet makes its page.
+- In `[[`, a day in words (`tomorrow`, `fri`, `in 3 days`) offers that journal day first, *Create* below it. A day without its year (`nov 20`) is the next to come; the last one that went by is offered with it when it has a page, the nearer of the two first. Picking a day that has no page yet makes its page.
 - Page, tag, block and property results come from the active space only.
 - In `[[`, typing the start of a page's alias finds the page. A page's whole alias offers no *Create page*: the name is taken.
 
