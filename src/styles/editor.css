@@ -301,9 +301,11 @@
 .page-mode-phone .page-grip {
   display: none;
 }
-/* What a collapsed block hides (`page-collapse.ts`). */
-.page-mode-editor [data-page-block].page-block-hidden {
-  display: none;
+/* What a collapsed block hides (`page-collapse.ts`); a print has it all. */
+@media not print {
+  .page-mode-editor [data-page-block].page-block-hidden {
+    display: none;
+  }
 }
 /* The blocks a drag carries (`page-drag.ts`), faded as block mode's lifted row. */
 .page-mode-editor .page-block-dragging {

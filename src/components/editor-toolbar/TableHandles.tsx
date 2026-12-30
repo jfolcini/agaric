@@ -295,6 +295,7 @@ export function TableHandles({ editor }: { editor: Editor }): React.ReactElement
         <PopoverContent
           align="start"
           className="w-auto p-1"
+          aria-label={label}
           data-editor-portal
           // The operations act on the caret's cell: focus stays in the text.
           onOpenAutoFocus={(e) => e.preventDefault()}
