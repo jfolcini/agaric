@@ -49,10 +49,11 @@ describe('quick_capture_block', () => {
       ],
     ],
     [
-      '\n[ ] pack\n- [ ] socks',
+      '\n[ ] pack\n- [ ] socks\n[x] shoes',
       [
         ['pack', 'TODO', false],
         ['socks', 'TODO', false],
+        ['shoes', 'DONE', false],
       ],
     ],
     ['[ ]', [['', 'TODO', false]]],

@@ -788,9 +788,9 @@ function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: str
   return { planned, warnings: read.warnings }
 }
 
-/** `bullet_opening_tasks` (`commands/journal.rs`): a `- ` before each bare checkbox `text` opens with. */
+/** `bullet_opening_tasks` (`commands/journal.rs`): a `- ` before each bare checkbox of the tasks `text` opens with. */
 const bulletOpeningTasks = (text: string): string =>
-  text.replace(/^(?:[ \t]*(?:\[[ xX/-]\](?: .*)?)?(?:\n|$))+/, (opening) =>
+  text.replace(/^(?:[ \t]*(?:(?:[-*] )?\[[ xX/-]\](?: .*)?)?(?:\n|$))+/, (opening) =>
     opening.replace(/^([ \t]*)\[/gm, '$1- ['),
   )
 

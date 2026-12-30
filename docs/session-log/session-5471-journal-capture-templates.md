@@ -26,3 +26,4 @@ Review:
 - The day heads that stay covered the row the arrow keys go up to. The rows have a scroll margin of the head's height. Fixed, with a red test.
 - The week number of the date picker opened this week at its Monday. It goes through `openMode` now. Fixed, with a red test.
 - A space whose journal was left in Week opens at its top when you switch to it. Left: a switch keeps no place of either space, and the tab or Today is one press away.
+- The bot: a list item among the bare checkboxes a capture opens with ended the run, so the bare one after it was text. Fixed, red in Rust and in the mock.

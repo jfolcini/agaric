@@ -523,8 +523,6 @@ fn expand_tokens(
 /// anywhere, types into a small modal, and the captured text lands at the
 /// bottom of today's journal in the active space — no navigation, no clicks.
 ///
-/// A checkbox that opens the text needs no list marker (`bullet_opening_tasks`).
-///
 /// The day is committed on its own, so an undo of the capture leaves it:
 /// something else can be on it by then.
 ///
@@ -561,14 +559,19 @@ pub async fn quick_capture_block_inner(
     Ok(JournalCapture { page, appended })
 }
 
-/// `text` with a `- ` before each bare checkbox (`[ ] milk`) it opens with,
+/// `text` with a `- ` before each bare checkbox (`[ ] milk`) of the tasks it opens with,
 /// which a paste reads as a task only in a list: nobody types the marker on a phone.
 fn bullet_opening_tasks(text: &str) -> String {
     let mut opening = true;
     let lines = text.lines().map(|line| {
         let item = line.trim_start();
-        opening &= item.is_empty() || split_task_marker(item).is_some();
-        if opening && !item.is_empty() {
+        let bare = split_task_marker(item).is_some();
+        let listed = ["- ", "* "]
+            .iter()
+            .filter_map(|marker| item.strip_prefix(marker))
+            .any(|rest| split_task_marker(rest).is_some());
+        opening &= item.is_empty() || bare || listed;
+        if opening && bare {
             format!("{}- {item}", line.strip_suffix(item).unwrap_or_default())
         } else {
             line.to_owned()
@@ -2260,10 +2263,11 @@ mod tests {
                 ],
             ),
             (
-                "\n[ ] pack\n- [ ] socks",
+                "\n[ ] pack\n- [ ] socks\n[x] shoes",
                 &[
                     ("pack", Some("TODO"), false),
                     ("socks", Some("TODO"), false),
+                    ("shoes", Some("DONE"), false),
                 ],
             ),
             ("[ ]", &[("", Some("TODO"), false)]),
