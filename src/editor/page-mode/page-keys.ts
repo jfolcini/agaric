@@ -36,6 +36,7 @@ import {
   EditorState,
   NodeSelection,
   Plugin,
+  PluginKey,
   Selection,
   TextSelection,
   type Transaction,
@@ -354,22 +355,109 @@ function edgeOf(doc: PMNode, index: number, side: 1 | -1): Selection | null {
   return $head.node(2).type.spec['tableRole'] === undefined ? null : found
 }
 
-/** Backspace or Delete at a neighbour text can not join (`edgeOf`): go to it, taking an empty line along. */
+/** Backspace or Delete at a neighbour text can not join (`edgeOf`): go to it, taking an empty line along unless it `keeps`. */
 function toEdge(
   state: EditorState,
   edge: Selection,
   dispatch: ((tr: Transaction) => void) | undefined,
+  keeps = false,
 ): true {
   const tr = state.tr.setSelection(edge)
   const { $from } = state.selection
   const index = $from.index(0)
-  // Its one paragraph's own two ends are all it holds.
-  const empty = $from.node(1).content.size === 2
-  if (empty && subtreeEnd(state.doc, index) === index + 1) {
+  if (!keeps && isEmptyLine($from.node(1)) && subtreeEnd(state.doc, index) === index + 1) {
     tr.delete($from.before(1), $from.after(1))
   }
   dispatch?.(tr.scrollIntoView())
   return true
+}
+
+const pageKeysKey = new PluginKey('pageKeys')
+
+/**
+ * Whether deleting `block` would lose more than its text: what `PageKeysOptions.carries` counts, or
+ * a link to it on this page.
+ */
+function carriesMore(state: EditorState, block: PMNode, withKind = false): boolean {
+  const id = blockIdOf(block) as string
+  const carries = pageKeysKey.get(state)?.spec['carries'] as PageKeysOptions['carries']
+  if (carries?.(id, withKind) === true) return true
+  let linked = false
+  state.doc.descendants((node) => {
+    linked ||= node.attrs['id'] === id || node.text?.includes(id) === true
+    return !linked
+  })
+  return linked
+}
+
+/**
+ * Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. A
+ * callout shows its title, so it is one only `withCallouts`.
+ */
+function isEmptyLine(block: PMNode, withCallouts = false): boolean {
+  let empty = true
+  block.descendants((node) => {
+    empty &&= node.isText
+      ? node.text?.trim() === ''
+      : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name) &&
+        (withCallouts || !node.attrs['calloutType'])
+    return empty
+  })
+  // An empty code block, too: its own two ends are all it holds.
+  return empty || block.content.size === 2
+}
+
+const isFramed = (line: PMNode): boolean => /^(heading|blockquote)$/.test(line.child(0).type.name)
+
+/**
+ * Whether `line` over `block` is empty and `joinEmptyLine` is to join the two: not where neither
+ * carries anything, and the text is just to be the line's heading or quote.
+ */
+function joinsEmpty(state: EditorState, line: PMNode, block: PMNode): boolean {
+  if (!isFramed(line)) return isEmptyLine(line)
+  if (isEmptyLine(line) && carriesMore(state, block, true)) return true
+  return isEmptyLine(line, true) && carriesMore(state, line, true)
+}
+
+/** `block`'s content as the text of the empty `line`, in its heading or quote if it has one. */
+function contentIn(line: PMNode, block: PMNode): Fragment {
+  const [frame, text] = [line.child(0), block.child(0)]
+  if (!isFramed(line) || text.type.name !== 'paragraph') return block.content
+  const inner = frame.isTextblock ? text.content : Fragment.from(text)
+  return block.content.replaceChild(0, frame.copy(inner))
+}
+
+/**
+ * Join the block at `index` to the empty line at `above`, so that neither loses what it carries.
+ * The line goes where it carries nothing, and the block stays whole; its text goes into the line
+ * where only that carries something, or is a task or list item; where both do, only the caret goes there.
+ */
+function joinEmptyLine(state: EditorState, above: number, index: number): Transaction {
+  const { doc, tr } = state
+  const line = doc.child(above)
+  const block = doc.child(index)
+  const lineStart = startOf(doc, above)
+  // A folded line has blocks between the two, which going it would let out.
+  const keeps = above !== index - 1 || carriesMore(state, line) || !isEmptyLine(line)
+  if (keeps && carriesMore(state, block)) {
+    return tr.setSelection(Selection.near(doc.resolve(lineStart + 2)))
+  }
+  const goes = !keeps && (carriesMore(state, block, true) || !carriesMore(state, line, true))
+  // One under the line comes to its level, and any that joins it; the block's sub-lines follow.
+  const shift = depthOf(line) - depthOf(block)
+  if (!goes || shift < 0) {
+    for (let i = index; i < subtreeEnd(doc, index); i += 1) {
+      tr.setNodeAttribute(startOf(doc, i), 'depth', depthOf(doc.child(i)) + shift)
+    }
+  }
+  if (goes) return tr.delete(lineStart, lineStart + line.nodeSize)
+  const caret = state.selection.from - startOf(doc, index)
+  tr.delete(startOf(doc, index), startOf(doc, index + 1))
+  const content = contentIn(line, block)
+  tr.replaceWith(lineStart + 1, lineStart + 1 + line.content.size, content)
+  // A quote's text is one deeper.
+  const inQuote = content.firstChild?.type.name === 'blockquote' && content !== block.content
+  return tr.setSelection(TextSelection.create(tr.doc, lineStart + caret + (inQuote ? 1 : 0)))
 }
 
 /**
@@ -391,9 +479,8 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
-  // An empty line deeper than the block just goes: joined to it, the block would leave its sub-lines.
-  if (above === index - 1 && line.content.size === 2 && depthOf(line) > depthOf($from.node(1))) {
-    dispatch?.(state.tr.delete(startOf(state.doc, above), startOf(state.doc, index)))
+  if (joinsEmpty(state, line, $from.node(1))) {
+    dispatch?.(joinEmptyLine(state, above, index).scrollIntoView())
     return true
   }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
@@ -422,7 +509,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
 /** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
 function joinedByDelete(state: EditorState): number | null {
   const { $from, empty } = state.selection
-  if (!empty || !inOwnTextblock($from)) return null
+  if (!empty || (!inOwnTextblock($from) && !isEmptyLine($from.node(1), true))) return null
   const atEnd = $from.parentOffset === $from.parent.content.size
   if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
   const index = $from.index(0)
@@ -432,14 +519,18 @@ function joinedByDelete(state: EditorState): number | null {
 
 /**
  * The block Delete at the end of the caret's text would join to it, whose
- * checkbox the first Delete takes off. None from an empty block, which goes and
- * leaves the block below whole, nor where it goes to what text can not join.
+ * checkbox the first Delete takes off. None from an empty block that goes and
+ * leaves the block below whole (`joinEmptyLine`), nor where it goes to what text can not join.
  */
 export function blockDeleteJoins(state: EditorState): string | null {
   const next = joinedByDelete(state)
   if (next === null || next >= state.doc.childCount) return null
-  if (state.selection.$from.node(1).textContent === '' || edgeOf(state.doc, next, 1)) return null
-  return blockIdOf(state.doc.child(next))
+  const block = state.selection.$from.node(1)
+  const below = state.doc.child(next)
+  const keeps = next > state.selection.$from.index(0) + 1 || carriesMore(state, block)
+  const joins = !joinsEmpty(state, block, below) || (keeps && !carriesMore(state, below))
+  if (!joins || edgeOf(state.doc, next, 1)) return null
+  return blockIdOf(below)
 }
 
 /** Whether Backspace at the start of the caret's block goes to a neighbour text can not join (`edgeOf`). */
@@ -457,8 +548,9 @@ const joinForward: Command = (state, dispatch, view) => {
   const next = joinedByDelete(state)
   if (next === null) return false
   const edge = edgeOf(state.doc, next, 1)
-  if (edge !== null) return toEdge(state, edge, dispatch)
-  if (next === state.selection.$from.index(0) + 1)
+  const block = state.selection.$from.node(1)
+  if (edge !== null) return toEdge(state, edge, dispatch, carriesMore(state, block))
+  if (next === state.selection.$from.index(0) + 1 && !isEmptyLine(block, true))
     return joinTextblockForward(state, dispatch, view)
   if (next < state.doc.childCount) {
     const at = startOf(state.doc, next)
@@ -606,6 +698,11 @@ export function onDeletes<T>(command: T): Record<string, T> {
 export interface PageKeysOptions {
   /** Follows a page link or block ref, as a click on it does: Alt+Enter at one calls it. */
   onNavigate: (linkId: string) => void
+  /**
+   * Whether block `id` holds a date, a priority, a property, a tag, a file or a link to it from
+   * another page; `withKind` counts a checkbox and a list style too.
+   */
+  carries?: ((id: string, withKind: boolean) => boolean) | undefined
 }
 
 export const PageKeys = Extension.create<PageKeysOptions>({
@@ -649,6 +746,8 @@ export const PageKeys = Extension.create<PageKeysOptions>({
     const { editor, options } = this
     return [
       new Plugin({
+        key: pageKeysKey,
+        carries: options.carries,
         props: {
           handleDOMEvents: {
             keydown: (view, event) => {

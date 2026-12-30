@@ -29,7 +29,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
@@ -47,6 +47,7 @@ import { displayPageTitle } from '@/lib/date-utils'
 import { marksRecents } from '@/lib/mark-above'
 import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
+import { wheelScrollsSideways } from '@/lib/wheel-scroll'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
@@ -114,14 +115,6 @@ export function QuickAccessBar(): React.ReactElement | null {
     })
   }, [focusedIndex])
 
-  // Vertical wheel deltas → horizontal scroll (recents zone only).
-  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-      e.currentTarget.scrollLeft += e.deltaY
-      e.preventDefault()
-    }
-  }, [])
-
   const rowRef = useRef<HTMLElement>(null)
   const scrollPast = useScrollPast(rowRef)
 
@@ -134,18 +127,21 @@ export function QuickAccessBar(): React.ReactElement | null {
   )
 
   // Right-edge fade when the recents zone overflows.
-  const viewportRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const [hasOverflow, setHasOverflow] = useState(false)
 
   useEffect(() => {
-    const el = viewportRef.current
-    if (!el) return
-    const check = () => setHasOverflow(el.scrollWidth > el.clientWidth)
+    if (!viewport) return
+    const check = () => setHasOverflow(viewport.scrollWidth > viewport.clientWidth)
     check()
     const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+    ro.observe(viewport)
+    const stopWheel = wheelScrollsSideways(viewport)
+    return () => {
+      ro.disconnect()
+      stopWheel()
+    }
+  }, [viewport])
 
   if (hidden) return null
 
@@ -166,10 +162,9 @@ export function QuickAccessBar(): React.ReactElement | null {
         <ScrollArea
           orientation="horizontal"
           className="min-w-0 flex-1"
-          viewportRef={viewportRef}
+          viewportRef={setViewport}
           viewportClassName="overscroll-x-contain"
           viewportProps={{
-            onWheel: handleWheel,
             style: hasOverflow
               ? {
                   ...SCROLL_ONLY_WHEN_WIDER.style,

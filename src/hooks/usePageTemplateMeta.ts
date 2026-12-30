@@ -32,6 +32,8 @@ import { holdUndo } from '@/stores/undo-holds'
 export interface UsePageTemplateMetaReturn {
   isTemplate: boolean
   isJournalTemplate: boolean
+  /** Which kind it is, the journal's before a page's. */
+  template: 'journal' | 'page' | null
   isSpaceBlock: boolean
   /** Toggle `template=true`; flips the local flag + persists. */
   handleToggleTemplate: () => Promise<void>
@@ -150,6 +152,7 @@ export function usePageTemplateMeta(
   return {
     isTemplate,
     isJournalTemplate,
+    template: isJournalTemplate ? 'journal' : isTemplate ? 'page' : null,
     isSpaceBlock,
     handleToggleTemplate,
     handleToggleJournalTemplate,

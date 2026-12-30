@@ -16,7 +16,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, RelayMap, RelayMode, RelayUrl,
+    Endpoint, RelayConfig, RelayMap, RelayMode, RelayUrl,
     endpoint::{BindOpts, Builder, InvalidSocketAddr, presets},
 };
 use iroh_dns::dns::{BoxIter, DnsError, DnsResolver, Resolver, TxtRecordData};
@@ -275,7 +275,7 @@ pub(crate) fn lan_with_relay_with_host_addrs(
     prefix_len: u8,
     resolver: DnsResolver,
     host_addrs: &[IpAddr],
-    relay: RelayUrl,
+    relay: RelayConfig,
 ) -> Result<Builder, LanBindError> {
     confined_builder(
         bind,
@@ -327,7 +327,16 @@ fn confined_builder(
     if !bind_locality_ok(bind, host_addrs) {
         return Err(LanBindError::BindAddressNotPrivate { bind });
     }
-    Endpoint::builder(presets::Minimal)
+    let builder = Endpoint::builder(presets::Minimal);
+    // An endpoint that closes after a dial nobody answered waits out its goodbye
+    // by the round trip it assumes, a third of a second until it measures one.
+    #[cfg(any(test, feature = "test-util"))]
+    let builder = builder.transport_config(
+        iroh::endpoint::QuicTransportConfig::builder()
+            .initial_rtt(std::time::Duration::from_millis(10))
+            .build(),
+    );
+    builder
         .relay_mode(relay)
         .clear_address_lookup()
         .clear_ip_transports()
@@ -625,8 +634,9 @@ mod tests {
     const LAN_PREFIX: u8 = 8;
 
     /// How long a guard waits before concluding "nothing was resolved". Proving
-    /// absence means giving the endpoint time to act, so this one must be a fixed wait.
-    const SETTLE: Duration = Duration::from_secs(3);
+    /// absence means giving the endpoint time to act, so this one must be a fixed wait:
+    /// several times what the controls' endpoints take to make their first query.
+    const SETTLE: Duration = Duration::from_secs(1);
 
     /// How long a *control* waits for the leak it expects. Controls poll rather than
     /// sleep, so a loaded machine reports slowly instead of reporting "NEGATIVE
@@ -808,7 +818,7 @@ mod tests {
             LAN_PREFIX,
             DnsResolver::custom(recorder.clone()),
             &[],
-            internet_relay_url(),
+            internet_relay_url().into(),
         )
         .expect("loopback /8 is a valid LAN bind")
     }
