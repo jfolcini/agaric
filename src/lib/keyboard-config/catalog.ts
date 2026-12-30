@@ -106,6 +106,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.atStartOfBlock',
     rebindable: false,
   },
+  {
+    id: 'mergeWithNext',
+    keys: 'Delete',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.mergeWithNext',
+    condition: 'keyboard.condition.atEndOfBlock',
+    rebindable: false,
+  },
   // No default key: `Ctrl+Shift+←/→` selects a word, as in any text field, and
   // Tab indents (below). A key set in Settings > Keyboard works in both modes.
   {
@@ -753,6 +761,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + N',
     category: 'keyboard.category.global',
     description: 'keyboard.createNewPage',
+  },
+  {
+    id: 'openSettings',
+    keys: 'Ctrl + ,',
+    category: 'keyboard.category.global',
+    description: 'keyboard.openSettings',
   },
   {
     id: 'showShortcuts',

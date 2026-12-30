@@ -20,15 +20,17 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { queryClient } from '@/lib/query-client'
+import { loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 
 // The row imports `registerGlobalShortcut`/`unregisterGlobalShortcut`
 // from `@/lib/platform/global-shortcut`; stub them so nothing reaches the
@@ -128,8 +130,7 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
   it('shows the chord as one key chip and names the edit input by the row label', () => {
     render(<QuickCaptureRow />)
     const binding = screen.getByTestId('quick-capture-shortcut-binding')
-    expect(binding.tagName).toBe('KBD')
-    expect(binding).toHaveTextContent('Ctrl+Alt+N')
+    expect(binding.querySelector('kbd')).toHaveTextContent('Ctrl+Alt+N')
 
     fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
     const input = screen.getByLabelText(t('settings.quickCapture.label'))
@@ -149,6 +150,110 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     expect(screen.getByLabelText('Quick capture')).toHaveAccessibleDescription(
       t('settings.quickCapture.descriptionWayland'),
     )
+  })
+
+  it('takes the chord by pressing it, and Enter saves it', async () => {
+    const reached = vi.fn()
+    window.addEventListener('keydown', reached)
+    onTestFinished(() => window.removeEventListener('keydown', reached))
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    expect(input).toHaveFocus()
+    expect(screen.getByText(/^Press the keys, or type them as in Ctrl\+Alt\+N/)).toBeVisible()
+
+    expect(
+      fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }),
+    ).toBe(false)
+    expect(input).toHaveValue('Ctrl+Shift+J')
+    expect(reached).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('quick-capture-shortcut-binding')).toHaveTextContent(
+      'Ctrl+Shift+J',
+    )
+    expect(registerGlobalShortcut).toHaveBeenCalledExactlyOnceWith(
+      'Ctrl+Shift+J',
+      expect.any(Function),
+    )
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Shift+J')
+  })
+
+  it('Escape leaves the chord as it was', () => {
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('Ctrl+Alt+N')
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+N')
+  })
+
+  it('an emptied chord is no key, for the next start too', async () => {
+    const { unmount } = render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('quick-capture-shortcut-binding')).toHaveTextContent('No key')
+    expect(registerGlobalShortcut).not.toHaveBeenCalled()
+    unmount()
+    render(<QuickCaptureRow />)
+    expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('No key')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Quick capture to default' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('Ctrl+Alt+N'),
+    )
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+N')
+    expect(screen.queryByRole('button', { name: 'Reset Quick capture to default' })).toBeNull()
+  })
+
+  const LINUX = DESKTOP_UA
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML)'
+  it.each([
+    ['a Russian comma', LINUX, { key: ',', code: 'Slash', shiftKey: true }, null],
+    ['a German Ö', LINUX, { key: 'ö', code: 'Semicolon' }, null],
+    ['a plus', LINUX, { key: '+', code: 'Equal', shiftKey: true }, null],
+    ['a numpad digit', LINUX, { key: '7', code: 'Numpad7' }, null],
+    ['a French digit', LINUX, { key: '2', code: 'Digit2', shiftKey: true }, 'Ctrl+Shift+2'],
+    ['a German Z', LINUX, { key: 'Z', code: 'KeyY', shiftKey: true }, 'Ctrl+Shift+Z'],
+    ['an arrow', LINUX, { key: 'ArrowUp', code: 'ArrowUp', altKey: true }, 'Ctrl+Alt+Arrow Up'],
+    ['a German Z on a Mac', MAC, { key: 'Z', code: 'KeyY', shiftKey: true }, null],
+    ['an O on a Mac', MAC, { key: 'O', code: 'KeyO', shiftKey: true }, 'Ctrl+Shift+O'],
+  ])('%s: only keys the system hands over as pressed', (_, ua, press, chord) => {
+    setUserAgent(ua)
+    __resetPlatformCacheForTests()
+    onTestFinished(() => __resetPlatformCacheForTests())
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId<HTMLInputElement>('quick-capture-shortcut-input')
+    const before = input.value
+
+    // Kept from the app either way.
+    expect(fireEvent.keyDown(input, { ...press, ctrlKey: true })).toBe(false)
+    expect(input).toHaveValue(chord ?? before)
+    const why = screen.queryByText(/^That key works only inside Agaric/)
+    if (chord === null) expect(input).toHaveAccessibleDescription(why?.textContent ?? 'none')
+    else expect(why).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
+    expect(screen.queryByText(/^That key works only inside Agaric/)).toBeNull()
+  })
+
+  it('a pressed arrow is stored as the system takes it, without the space its name shows', async () => {
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    fireEvent.keyDown(screen.getByTestId('quick-capture-shortcut-input'), {
+      key: 'ArrowUp',
+      code: 'ArrowUp',
+      ctrlKey: true,
+      altKey: true,
+    })
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-save'))
+    await waitFor(() => expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+ArrowUp'))
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

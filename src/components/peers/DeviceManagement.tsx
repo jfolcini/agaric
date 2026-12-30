@@ -168,13 +168,11 @@ export function DeviceManagement(): React.ReactElement {
     module: 'DeviceManagement',
     errorLogMessage: 'Failed to unpair device',
     onSuccess: (_result, { peerId }) => {
-      setPeers((prev) => {
-        const next = prev.filter((p) => p.peer_id !== peerId)
-        // Mirror the removal into the shared store so the sidebar
-        // dot flips back to "no peers" the moment the last device unpairs.
-        useSyncStore.getState().setPeers(next.map(mapPeerRefToInfo))
-        return next
-      })
+      setPeers((prev) => prev.filter((p) => p.peer_id !== peerId))
+      // Mirror the removal into the shared store so the sidebar
+      // dot flips back to "no peers" the moment the last device unpairs.
+      const shared = useSyncStore.getState()
+      shared.setPeers(shared.peers.filter((p) => p.peerId !== peerId))
       setUnpairPeerId(null)
     },
     onError: () => {
@@ -301,7 +299,7 @@ export function DeviceManagement(): React.ReactElement {
             <>
               {/* #2506 — mDNS-disabled banner. Only rendered once the daemon
                   has actually reported a failed init (live event or
-                  mount-time backfill); the always-on hint below covers the
+                  mount-time backfill); the hint below covers the
                   general "mDNS might be unavailable" case. */}
               {mdnsStatus.disabled && (
                 <output
@@ -343,11 +341,12 @@ export function DeviceManagement(): React.ReactElement {
                 </Alert>
               )}
 
-              {/* Manual IP hint */}
-              <p className="manual-ip-hint text-xs text-muted-foreground mb-4">
-                <Globe className="inline h-3 w-3 mr-1 align-text-bottom" />
-                {t('status.manualIpHint')}
-              </p>
+              {peers.length > 0 && (
+                <p className="manual-ip-hint text-xs text-muted-foreground mb-4">
+                  <Globe className="inline h-3 w-3 mr-1 align-text-bottom" />
+                  {t('status.manualIpHint')}
+                </p>
+              )}
 
               {/* Pair New Device button */}
               <Button

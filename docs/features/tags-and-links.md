@@ -132,7 +132,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `Ctrl+O` and `[[` while you edit a block do the same from the quick switcher: `Enter` puts the link where the caret was, or at the end of the block when leaving it took that text out (a second paragraph, a `key:: value` line).
 - **Drag a page in**: on desktop, drag a bookmark or a recent page from the sidebar into the editor to link it: in page mode and *Edit as Markdown* where it is dropped, in block mode at the end of the block.
 - **Page chip**: a link renders as a chip with the target's title; click it to open the page in the active tab.
-  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.
+  `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label; a selected tag or block reference has none, and the key does nothing there.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or beside a page link or block reference follows it (rebind it in Settings → Keyboard).
   On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](moving-around.md#side-pane).
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
@@ -199,7 +199,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 
 ### Current limitations
 
-- **No restructuring in place**: only a row's text is editable inside an embed; use **Open source** for anything else.
+- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else.
 - **Arrow keys do not enter an embed**: Down from the row above lands on the row below it.
   The edit toggle gets you in, and a click moves between rows.
 - **Collapse applies to the whole container**, not to branches inside it, and never touches the source page's own collapsed state.
@@ -272,7 +272,7 @@ Numbers go by size, dates by time, options in the order of the property, a page 
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
 A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
-A text *is* another, or *is not*, whatever the case of the letters a to z, as *contains* reads them: `dune` finds *Dune*, but `école` does not find *École*; the options of a select are told apart by case.
+A text *is* another, or *is not*, whatever the case of its letters, as *contains* reads them: `école` finds *École*, but `ecole` does not; the options of a select are told apart by case.
 *None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
 Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.
 The sort and the filters are saved in the block, as its columns are.

@@ -62,6 +62,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atEnd': 'Down on the last line, Right at the end',
   'keyboard.condition.onEmptyBlock': 'on empty block',
   'keyboard.condition.atStartOfBlock': 'at start of block',
+  'keyboard.condition.atEndOfBlock': 'at end of block',
   'keyboard.condition.inEditor': 'in editor',
   'keyboard.condition.inTable': 'in a table',
   'keyboard.condition.notEditing': 'not editing',
@@ -89,6 +90,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.leaveBlockAndSelect': 'Save block, close editor and select the block',
   'keyboard.deleteBlock': 'Delete block',
   'keyboard.mergeWithPrevious': 'Merge with previous',
+  'keyboard.mergeWithNext': 'Merge with next',
   'keyboard.indentBlock': 'Indent block',
   'keyboard.dedentBlock': 'Dedent block',
   'keyboard.cycleTaskState': 'Cycle task state (TODO → DOING → DONE → CANCELLED → none)',
@@ -203,6 +205,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Focus mode on or off',
   'keyboard.createNewPage': 'Create new page',
   'keyboard.showKeyboardShortcuts': 'Show keyboard shortcuts',
+  'keyboard.openSettings': 'Open Settings',
 
   // Translators: Page editor section, while a page is open: save it as a Markdown file, show it
   // in the Graph view (map of linked pages), and switch its edit mode: "as blocks" (one block
@@ -286,6 +289,28 @@ export const shortcuts: Record<string, string> = {
   'keyboard.syntax.properties': 'Block properties',
   'keyboard.syntax.underline': 'Underline',
 
+  // Translators: The keys of a keyboard as printed on one for this language, drawn in every shortcut
+  // ("Strg+Umschalt+F" in German). esc = Escape where there is little room. click = a press of the
+  // mouse button in "Ctrl+Click". In Settings › Keyboard the user types these names.
+  'keyName.ctrl': 'Ctrl',
+  'keyName.shift': 'Shift',
+  'keyName.enter': 'Enter',
+  'keyName.escape': 'Escape',
+  'keyName.esc': 'Esc',
+  'keyName.space': 'Space',
+  'keyName.backspace': 'Backspace',
+  'keyName.delete': 'Delete',
+  'keyName.insert': 'Insert',
+  'keyName.home': 'Home',
+  'keyName.end': 'End',
+  'keyName.pageUp': 'Page Up',
+  'keyName.pageDown': 'Page Down',
+  'keyName.arrowUp': 'Arrow Up',
+  'keyName.arrowDown': 'Arrow Down',
+  'keyName.arrowLeft': 'Arrow Left',
+  'keyName.arrowRight': 'Arrow Right',
+  'keyName.click': 'Click',
+
   // Translators: Settings › Keyboard tab: intro text at the top, and the pencil button on each row
   // (tooltip and screen-reader label); {{action}} = an action label from this file,
   // e.g. "Toggle bold".
@@ -316,12 +341,14 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.customized': 'Customized',
   'keyboard.settings.noKey': 'No key',
 
-  // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
-  // Key names (Ctrl, Shift, E, F1-F24, Escape, Enter, Tab, Page Up, Arrow Up…) are what the user
-  // types, so keep them in English. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
-  'keyboard.settings.typeNewBinding': 'Type new key binding...',
-  'keyboard.settings.formatHint': 'Format: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'Key binding cannot be empty',
+  // Translators: Inline key-combination editor: input placeholder, hint and error messages.
+  // The keys can be pressed or typed; {{keys}} = an example. An empty field
+  // leaves the action without a shortcut.
+  // Key names (Ctrl, Shift, Escape, Page Up, Arrow Up…) are what the user types: write each as its
+  // `keyName.*` text above. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
+  'keyboard.settings.typeNewBinding': 'Press the new keys',
+  'keyboard.settings.formatHint':
+    'Press the keys, or type them as in {{keys}}. Leave empty for no key.',
   'keyboard.settings.validationModifierOnly': 'Binding must include at least one non-modifier key',
   'keyboard.settings.validationUnknownKey':
     'Unrecognized key name. Use a single character, F1-F24, or a key name like Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space, or Arrow Up',

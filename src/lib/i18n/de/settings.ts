@@ -42,6 +42,8 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Editor',
   'settings.editor.editModeLabel': 'Seiten bearbeiten als',
   'settings.editor.editModeHelp':
+    'Bearbeite jeweils einen Block oder die ganze Seite als einen Text.',
+  'settings.editor.editModeHelpKeys':
     'Bearbeite jeweils einen Block oder die ganze Seite als einen Text; {{keys}} schaltet die angezeigte Seite um.',
   'settings.editor.editModeBlocks': 'Blöcke',
   'settings.editor.editModePage': 'Seite',
@@ -49,9 +51,9 @@ export const settings: Record<string, string> = {
   'settings.editor.emojiPickerHelp': 'Tippe : und einen Namen, etwa :joy, um ein Emoji einzufügen.',
   'settings.editor.tabIndentLabel': 'Tab rückt Blöcke ein',
   'settings.editor.tabIndentHelp':
-    'Tab und Shift+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
+    'Tab und Umschalt+Tab rücken Blöcke ein und aus, statt den Fokus zu verschieben.',
   'settings.editor.tabIndentInfo':
-    'Ist dies aus, rückst du über das Menü des Blocks ein oder gibst „Block einrücken“ unter Einstellungen › Tastatur eine Taste. In beiden Fällen verlässt Escape den Editor.',
+    'Ist dies aus, rückst du über das Menü des Blocks ein oder gibst „Block einrücken“ unter Einstellungen › Tastatur eine Taste. In beiden Fällen verlässt Esc den Editor.',
   'settings.editor.revealMarkdownLabel': 'Markdown-Syntax um den Cursor anzeigen',
   'settings.editor.revealMarkdownHelp':
     'Zeigt die Markdown-Zeichen von formatiertem Text, einer Überschrift oder einem Link, solange der Cursor darin steht.',
@@ -127,6 +129,8 @@ export const settings: Record<string, string> = {
   'settings.customCssDocs': 'Token-Referenz',
   'settings.zoomLabel': 'Zoom',
   'settings.zoomHelp': 'Skaliert die gesamte Oberfläche: Seitenleiste, Menüs, Dialoge und Notizen.',
+  'settings.zoomLevel': 'Zoom {{level}}',
+  'settings.zoomReset': 'Zurücksetzen',
   'settings.motionLabel': 'Animationen',
   'settings.motionHelp':
     '"Systemstandard" folgt der Einstellung deines Geräts für weniger Bewegung, "Schnell" ist flotter, und "Aus" beendet Animationen.',
@@ -149,12 +153,15 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.editButton': 'Tastenkürzel bearbeiten',
   'settings.quickCapture.saveFailed':
     'Das Tastenkürzel konnte nicht registriert werden. Es kollidiert möglicherweise mit einer anderen App.',
+  'settings.quickCapture.keyRefused':
+    'Diese Taste funktioniert nur in Agaric. Nimm einen Buchstaben, eine Ziffer oder eine F-Taste.',
   'quickCapture.dialogTitle': 'Schnellerfassung',
   'quickCapture.landsInJournal': 'Landet im heutigen Journal.',
   'quickCapture.landsInSpaceJournal': 'Landet im heutigen Journal im Bereich {{space}}.',
   'quickCapture.saveKey': '<keys/> speichert.',
   'quickCapture.captureInputLabel': 'Inhalt der Schnellerfassung',
   'quickCapture.placeholder': 'Was geht dir durch den Kopf?',
+  'quickCapture.task': 'Aufgabe',
   'quickCapture.saveButton': 'Erfassen',
   'quickCapture.successToast': 'Im heutigen Journal erfasst',
   'quickCapture.failureToast': 'Schnellerfassung konnte nicht gespeichert werden',
@@ -197,7 +204,7 @@ export const settings: Record<string, string> = {
   'bugReport.description':
     'Dein Bericht wird nie automatisch gesendet. Prüfe, was geteilt wird, hänge optional Protokolle an und öffne dann ein vorausgefülltes GitHub-Issue.',
   'bugReport.fieldTitleLabel': 'Kurzer Titel',
-  'bugReport.fieldTitlePlaceholder': 'z. B. Der Editor stürzt ab, wenn ich Ctrl+Z drücke',
+  'bugReport.fieldTitlePlaceholder': 'z. B. Der Editor stürzt ab, wenn ich Strg+Z drücke',
   'bugReport.fieldDescriptionLabel': 'Was ist schiefgelaufen?',
   'bugReport.fieldDescriptionPlaceholder':
     'Was hast du gemacht? Was hast du erwartet? Was ist stattdessen passiert?',
@@ -378,7 +385,7 @@ export const settings: Record<string, string> = {
   'settings.groupData': 'Daten & Synchronisierung',
   'settings.groupHelp': 'Hilfe',
   'settings.backToSections': 'Zurück zu allen Einstellungen',
-  'settings.startupViewLabel': 'Beim Start öffnen',
+  'settings.startupViewLabel': 'Ansicht beim Start',
   'settings.startupViewHelp': 'Was Agaric auf diesem Gerät beim Start zeigt.',
   'settings.journalHeading': 'Journal',
   'settings.moreAbout': 'Mehr über „{{setting}}“',
@@ -411,28 +418,31 @@ export const settings: Record<string, string> = {
   'settings.search.empty': 'Keine Einstellung namens “{{query}}”.',
   'settings.search.language': 'Übersetzung Locale',
   'settings.search.startup': 'Start Autostart Anmeldung hochfahren',
+  'settings.search.keepRunning': 'Tray Infobereich beenden Hintergrund',
   'settings.search.weekStart': 'Kalender erster Tag Sonntag Montag Wochenbeginn Wochenanfang',
   'settings.search.theme':
-    'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles',
-  'settings.search.fontSize': 'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart',
-  'settings.search.look': 'Pilz Creme Papier Bild Stil Look Rot Grün Wald',
+    'dunkel hell Nacht Modus Farben Dark Mode Theme Dunkelmodus Nachtmodus Hellmodus dunkles helles Hintergrund Aussehen Design',
+  'settings.search.fontSize':
+    'Schrift Schriftgröße Größe Buchstaben größer kleiner Schriftart Zoom Barrierefreiheit Bedienungshilfen',
+  'settings.search.look': 'Pilz Creme Papier Bild Stil Look Rot Grün Wald Aussehen',
   'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
-  'settings.search.zoom': 'Größe Skalierung größer kleiner',
-  'settings.search.motion': 'Bewegung Effekte Übergänge',
+  'settings.search.zoom': 'Größe Skalierung größer kleiner Barrierefreiheit Bedienungshilfen',
+  'settings.search.motion':
+    'Bewegung Effekte Übergänge Animation reduzieren reduzierte Barrierefreiheit Bedienungshilfen',
   'settings.search.tooltipDelay': 'Hinweise Mauszeiger',
   'settings.search.customCss': 'Stil Aussehen Stylesheet',
   'settings.search.editMode': 'Seitenmodus Dokument',
   'settings.search.revealMarkdown': 'Formatierung Zeichen Quelltext',
   'settings.search.externalImage': 'Fotos Datenschutz',
   'settings.search.keyboard':
-    'Tastenkürzel Kürzel Shortcuts Tasten Tastenkombination Tastaturkürzel',
+    'Tastenkürzel Kürzel Shortcuts Tasten Tastenkombination Tastaturkürzel zurücksetzen Standard Tastatur',
   'settings.search.notifications': 'Benachrichtigungen Hinweise Berechtigung',
   'settings.search.spaces': 'Arbeitsbereiche',
-  'settings.search.properties': 'Felder Metadaten',
+  'settings.search.properties': 'Felder Metadaten Eigenschaft',
   'settings.search.agent': 'KI Assistent Claude MCP',
-  'settings.search.integrations': 'Token Issues Pull Requests',
-  'settings.search.sync': 'koppeln Handy Computer WLAN',
+  'settings.search.integrations': 'Token Issues Pull Requests Passwort Kennwort Schlüssel API',
+  'settings.search.sync': 'koppeln Handy Computer WLAN Cloud offline QR Gerät',
   'settings.search.internetRelay': 'Relay unterwegs online',
   'settings.search.localAddress': 'IP Port Netzwerk',
   'settings.search.import': 'Import importieren',
@@ -440,7 +450,8 @@ export const settings: Record<string, string> = {
   'settings.search.mirror': 'Spiegel Markdown Dateien',
   'settings.search.mirrorFolder':
     'Spiegel Markdown Dateien Änderungen zurücklesen einlesen fragen Anhänge kopieren',
-  'settings.search.snapshot': 'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen',
+  'settings.search.snapshot':
+    'Backup Sicherung Sicherungskopie Datensicherung wiederherstellen Speicher Speicherplatz Daten Datenbank',
   'settings.search.reference':
     'Hilfe Tasten Tastatur Markdown Formatierung Anleitung Handbuch Spickzettel',
   'settings.search.howTo': 'Hilfe Tutorial lernen Handbuch Dokumentation Beispiele Guides',

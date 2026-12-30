@@ -57,7 +57,7 @@ Block text shown in lists (the agenda, search results, references, history, tras
 The rest of the interface, page names in the sidebar, tabs and breadcrumbs included, keeps its size: use *Zoom* for that.
 
 *Zoom* (desktop only, 50% to 250%) scales the whole interface, sidebar, menus and dialogs included, and the layout reflows rather than magnifies.
-`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable).
+`Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable), and a message says the new level, with *Reset* back to 100%.
 Note text size applies on top of it.
 Android has no Zoom; whether the app follows the system font size there is not yet checked.
 
@@ -73,8 +73,9 @@ The arrow keys move the way they point: in a right-to-left block `←` moves tow
 ## Printing
 
 *Print…* in the page menu's *Export* submenu prints the open page alone: no sidebar, side pane, header, toolbars or gutter controls, on as many sheets as it needs (not on Android).
-It prints on the light palette in the Plain look, whatever the theme and look, and prints the whole page in either editing mode: also what is folded, and the rows past a very long page's *Show more*.
+It prints on the light palette in the Plain look, whatever the theme and look, diagrams too, and prints the whole page in either editing mode: also what is folded, and the rows past a very long page's *Show more*.
 What is there to press stays off the paper, and so do the references below the page.
+A print started any other way keeps a diagram's colours as they are on screen.
 The print dialog opens once what you have not scrolled to has loaded: pictures, text files, queries, diagrams, formulas and embeds. A message says so meanwhile, after ten seconds the dialog opens without what is still missing, and leaving the page calls the print off.
 Bullets, ticked boxes, priorities, highlights, code and callouts keep their colours whether or not the print dialog prints backgrounds.
 A heading stays on the sheet with what follows it, and an external link prints its address after its text.
@@ -83,7 +84,7 @@ Printing is checked on Linux only so far: on macOS and Windows the print dialog 
 ## Custom CSS
 
 Settings › Appearance › *Custom CSS* takes a stylesheet of your own, applied after the app's own as you type, so your rule wins a tie.
-The switch beside it turns it off without losing it, and its *Token reference* button opens this page.
+The switch beside it turns it off without losing it, and the *Token reference* button under the field opens this page.
 If a stylesheet hides the app, open `agaric://settings/safe-mode`: it turns the switch off and opens Settings › Appearance, with the stylesheet kept for you to fix.
 That link does not work on Android yet ([agent-access.md](agent-access.md#agaric-deep-links)).
 A remote `@import` or web font does not load (the app's content security policy blocks both); a font installed on the device, or embedded as a `data:` URL, does.

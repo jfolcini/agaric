@@ -19,8 +19,16 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
-The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
-Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
+Keys have the names printed on a keyboard of the app's language, here and in every hint: `Shift` is `Umschalt` in German.
+Both fields take those names and the English ones.
+The search field finds a shortcut by its action, its section, its keys however you write them (`ctrl k`, `Cmd+K`, `⌘K`), or the word *Customized*, and `Escape` empties it, as it does any search field of a view.
+Each row shows the action, then its current keys, or *No key*, then an edit button that opens a field for the new ones: press them, or type them (`Ctrl + Alt + K`).
+A press does nothing but fill the field.
+Type the keys the field itself needs: `Ctrl+A`, `C`, `V`, `X` and `Z`, and a key without `Ctrl`, `Alt` or `⌘` that is not an F-key.
+`Enter` saves and `Escape` leaves it as it was.
+Leave the field empty and save, and the action has no key; its button, menu entry or palette command still works.
+The Quick capture row, the first, works the same way.
+The system holds that shortcut, so a press sets it only with a letter, a digit, an F-key or a named key like `Space`, and on a Mac only with a letter that is where a US keyboard has it.
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
@@ -66,10 +74,11 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
 | `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
-| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last, and their text only |
+| `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
 | `Backspace` (on empty block) | Delete the block |
+| `Backspace` (at the start) / `Delete` (at the end) | Join the block to the one above / the next one to it; a task's checkbox goes first |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 | `Alt+↓` (on a focused block reference) | Open its peek |
 
@@ -111,7 +120,7 @@ With nothing focused on a page, as when it was opened from the keyboard, `Enter`
 | `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
-| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal; there *Turn into* opens one menu, for the blocks of one day |
+| The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the text highlighted over blocks (`Delete` and `Backspace` remove it) or the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
@@ -166,7 +175,8 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
+| `Ctrl+,` | Open Settings, on the section you left it at; also while typing |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; a message says the level, with *Reset*; it is kept per device and shown in Settings → Appearance → Zoom). In the PDF reader they zoom the PDF |
 | `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
 | `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard). On Linux under Wayland it works only while Agaric is in front |
 

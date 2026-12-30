@@ -5,7 +5,9 @@
  * tokens joined by ` + ` (`Ctrl + Shift + Arrow Up`), alternatives by ` / `.
  * Each alternative is one keycap. On macOS the modifiers are glyphs and touch
  * (`⌘⇧↑`, the catalog's `Ctrl` being the platform's mod key); elsewhere they
- * are words joined by `+` (`Ctrl+Shift+↑`). Arrow keys are glyphs everywhere.
+ * are words joined by `+` (`Ctrl+Shift+↑`). Arrow keys are glyphs everywhere,
+ * and the other keys' names are the app's language's (`key-names.ts`).
+ * An action without a key (`''`) draws nothing.
  *
  * The keycap carries its own background and foreground (`bg-background
  * text-foreground border-border`) so it stays legible on a selected
@@ -18,6 +20,7 @@
 
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { formatChord } from '@/lib/keyboard-config/format'
 import { cn } from '@/lib/utils'
@@ -45,8 +48,16 @@ export type KbdProps = Omit<React.ComponentProps<'kbd'>, 'children' | 'ref'> &
     keys: string
   }
 
-export function Kbd({ keys, size, tone, className, ...props }: KbdProps): React.ReactElement {
-  const alternatives = keys.split(' / ').map(formatChord)
+export function Kbd({
+  keys,
+  size,
+  tone,
+  className,
+  ...props
+}: KbdProps): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (keys === '') return null
+  const alternatives = keys.split(' / ').map((chord) => formatChord(chord, t))
   if (alternatives.length === 1) {
     return (
       <kbd className={cn(kbdVariants({ size, tone }), className)} {...props}>

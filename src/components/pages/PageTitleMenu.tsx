@@ -59,6 +59,13 @@ function pointAt(el: HTMLElement, offset: number): [Node, number] {
 
 /** Type `text` over the title's selection, or delete it, as a key would: it fires `input` and Ctrl+Z undoes it. */
 function edit(text: string): void {
+  const selection = getSelection()
+  if (selection?.rangeCount) {
+    // WebKit undoes it with the words typed before, unless the selection was set anew.
+    const range = selection.getRangeAt(0)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
   // oxlint-disable-next-line typescript/no-deprecated -- the only way to edit a contentEditable that keeps the webview's own undo
   document.execCommand(text === '' ? 'delete' : 'insertText', false, text)
 }

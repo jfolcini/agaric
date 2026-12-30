@@ -170,6 +170,7 @@ fn req(filter: FilterExpr) -> AdvancedQueryRequest {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     }
 }
 
@@ -383,8 +384,8 @@ async fn has_property_on_a_column_backed_key_reads_its_blocks_column() {
 }
 
 /// `Contains` and `StartsWith` on a column-backed key match the text the
-/// `blocks` column holds, as `LIKE` does for a property row's text: ASCII case
-/// folded, the substring anywhere for one and only at the start for the other.
+/// `blocks` column holds, as they do a property row's text: case ignored, the
+/// substring anywhere for one and only at the start for the other.
 #[tokio::test]
 async fn has_property_substring_on_a_column_backed_key_reads_its_blocks_column() {
     use crate::filters::primitive::{PropertyPredicate, PropertyValue};
@@ -514,6 +515,7 @@ async fn sort_by_position_ascending_with_cursor_resume() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
 
     let p1 = compile_and_run(&pool, make(None)).await.unwrap();
@@ -593,6 +595,7 @@ async fn sort_by_last_edited_desc() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
     let resp = compile_and_run(&pool, request).await.unwrap();
     let order: Vec<String> = resp
@@ -681,6 +684,7 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
 
     // Page 1: the two lowest titles, in order — Apple then Banana.
@@ -870,6 +874,7 @@ async fn cursor_sort_mismatch_is_rejected() {
             group_by: None,
             aggregates: Vec::new(),
             in_groups: Vec::new(),
+            week_starts_sunday: false,
         },
     )
     .await
@@ -900,6 +905,7 @@ async fn cursor_sort_mismatch_is_rejected() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
     assert!(matches!(
         compile_and_run(&pool, resumed).await.unwrap_err(),
@@ -977,6 +983,7 @@ fn ft_req(fulltext: &str) -> AdvancedQueryRequest {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     }
 }
 
@@ -1191,6 +1198,7 @@ async fn relevance_sort_rejected_without_fulltext() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
     assert!(matches!(
         compile_and_run(&pool, request).await.unwrap_err(),
@@ -1433,6 +1441,7 @@ fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
         }),
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     }
 }
 
@@ -1603,10 +1612,12 @@ async fn group_by_date_bucket_due_month_labels() {
     );
 }
 
-/// A week is one group, keyed by its Monday, whatever the date comes from: over
-/// New Year and at both edges of a week.
+/// A week is one group, keyed by its first day, a Monday or a Sunday, whatever
+/// the date comes from: over New Year and at both edges of a week. A creation or
+/// an edit counts for the device's day, which only a machine outside UTC
+/// tells from the stored one (CI sets `TZ=Pacific/Chatham`).
 #[tokio::test]
-async fn group_by_date_bucket_week_is_keyed_by_its_monday() {
+async fn group_by_date_bucket_week_is_keyed_by_its_first_day() {
     let (pool, _d) = test_pool().await;
     insert_spaces(&pool).await;
     for day in [
@@ -1617,22 +1628,29 @@ async fn group_by_date_bucket_week_is_keyed_by_its_monday() {
         "2027-01-03",
         "2027-01-04",
     ] {
-        let last_second: chrono::DateTime<chrono::Utc> =
-            format!("{day}T23:59:59Z").parse().unwrap();
-        let created = u64::try_from(last_second.timestamp_millis()).unwrap();
+        let midnight: chrono::NaiveDateTime = format!("{day}T00:00:00").parse().unwrap();
+        let midnight = midnight.and_local_timezone(chrono::Local).unwrap();
+        let created = u64::try_from(midnight.timestamp_millis()).unwrap();
         let id = ulid::Ulid::from_parts(created, 0).to_string();
         insert_block(&pool, &id, Some(SPACE), "content", None, Some(day), None).await;
     }
     for source in [DateField::Due, DateField::Created, DateField::LastEdited] {
         let unit = DateBucketUnit::Week;
         let key = GroupKey::DateBucket { source, unit };
-        let resp = compile_and_run(&pool, group_req(default_filter(), key))
-            .await
-            .unwrap();
+        let mut request = group_req(default_filter(), key);
+        let resp = compile_and_run(&pool, request.clone()).await.unwrap();
         let weeks = [("2026-12-21", 1), ("2026-12-28", 4), ("2027-01-04", 1)];
         assert_eq!(
             group_counts(&resp),
             weeks.map(|(monday, n)| (monday.to_string(), n)).into(),
+            "{source:?}"
+        );
+        request.week_starts_sunday = true;
+        let resp = compile_and_run(&pool, request).await.unwrap();
+        let weeks = [("2026-12-27", 4), ("2027-01-03", 2)];
+        assert_eq!(
+            group_counts(&resp),
+            weeks.map(|(sunday, n)| (sunday.to_string(), n)).into(),
             "{source:?}"
         );
     }
@@ -3368,6 +3386,7 @@ async fn relational_predicate_paginates_correctly() {
         group_by: None,
         aggregates: Vec::new(),
         in_groups: Vec::new(),
+        week_starts_sunday: false,
     };
 
     // One big page = ground truth order.

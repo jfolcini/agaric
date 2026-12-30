@@ -36,7 +36,7 @@ export const sidebar: Record<string, string> = {
   'bookmarks.writeFailed':
     'Deine Lesezeichen konnten nicht gespeichert werden. Die Liste wurde wiederhergestellt.',
   'bookmarks.reorderInstructions':
-    'Um ein Lesezeichen neu anzuordnen, drücke die Leertaste, um es aufzunehmen, verschiebe es mit den Pfeiltasten nach oben und unten und drücke erneut die Leertaste, um es abzulegen. Drücke Escape zum Abbrechen. Drücke Enter, um die Seite zu öffnen.',
+    'Um ein Lesezeichen neu anzuordnen, drücke die Leertaste, um es aufzunehmen, verschiebe es mit den Pfeiltasten nach oben und unten und drücke erneut die Leertaste, um es abzulegen. Drücke Esc zum Abbrechen. Drücke die Eingabetaste, um die Seite zu öffnen.',
   'sidebar.properties': 'Eigenschaften',
   'sidebar.label': 'Seitenleiste',
   'sidebar.mobileDescription': 'Zeigt die mobile Seitenleiste an.',

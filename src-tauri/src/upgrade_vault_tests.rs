@@ -8,7 +8,8 @@
 //! rows and snapshots head did not produce.
 //!
 //! `tests/fixtures/spaces-vault/` is the vault 1.1.0 wrote, the last release
-//! with a document for each space. It stays as long as head converts one (#7901).
+//! with a document for each space, and what 1.1.1 made of it. It stays as long
+//! as head converts one (#7901) and deletes what the conversion kept (#7967).
 //!
 //! Not covered: the tag's UI.
 
@@ -73,8 +74,13 @@ fn unpack_database(packed: &std::path::Path, dir: &std::path::Path) {
 /// and `attachments/`. Answers the device its ops belong to.
 pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
     unpack_database(&fixture("notes.db.gz"), dir);
+    copy_attachments(&fixture("attachments"), dir);
+    read_device_id(&fixture("device-id"))
+}
+
+fn copy_attachments(from: &std::path::Path, dir: &std::path::Path) {
     std::fs::create_dir(dir.join("attachments")).expect("create attachments/");
-    for file in std::fs::read_dir(fixture("attachments")).expect("the vault's attachments") {
+    for file in std::fs::read_dir(from).expect("the vault's attachments") {
         let file = file.expect("an attachment").path();
         std::fs::copy(
             &file,
@@ -83,15 +89,27 @@ pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
         )
         .expect("copy the attachment");
     }
-    read_device_id(&fixture("device-id"))
+}
+
+/// A file of `tests/fixtures/spaces-vault/`.
+fn spaces_fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/spaces-vault")
+        .join(name)
 }
 
 /// Unpack the vault with a document for each space into `dir`. Answers the
 /// device its ops belong to.
 fn unpack_spaces_vault(dir: &std::path::Path) -> String {
-    let vault = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spaces-vault");
-    unpack_database(&vault.join("notes.db.gz"), dir);
-    read_device_id(&vault.join("device-id"))
+    unpack_spaces_database("notes.db.gz", dir)
+}
+
+/// Unpack one of that vault's databases into `dir`, with its attachment.
+/// Answers the device the ops of `notes.db.gz` belong to.
+fn unpack_spaces_database(packed: &str, dir: &std::path::Path) -> String {
+    unpack_database(&spaces_fixture(packed), dir);
+    copy_attachments(&spaces_fixture("attachments"), dir);
+    read_device_id(&spaces_fixture("device-id"))
 }
 
 fn read_device_id(file: &std::path::Path) -> String {
@@ -494,6 +512,24 @@ fn the_released_vault_replays_on_its_first_boot_and_not_on_its_second_6521() {
     second.shutdown();
 }
 
+/// The app killed: no engine is saved. Answers the folder and the device for
+/// the next start.
+fn kill(vault: Booted) -> (tempfile::TempDir, String) {
+    vault.materializer.shutdown();
+    tauri::async_runtime::block_on(async {
+        vault.pools.read.close().await;
+        vault.pools.write.close().await;
+    });
+    // Recovery runs once per process, and each start stands for its own.
+    agaric_sync::recovery::reset_recovery_guard();
+    (vault.dir, vault.device_id)
+}
+
+fn start_again(vault: Booted) -> Booted {
+    let (dir, device_id) = kill(vault);
+    boot(dir, device_id)
+}
+
 /// One session in which `to` calls `from` and takes what it lacks.
 async fn pull(to: &Booted, from: &Booted) {
     use agaric_sync::sync_protocol::{SyncOrchestrator, SyncState};
@@ -526,6 +562,11 @@ async fn pull(to: &Booted, from: &Booted) {
 /// What a user sees of every block: its text, place, dates, properties and
 /// files, and whether it is in the Trash.
 async fn all_blocks(vault: &Booted) -> Vec<String> {
+    let mut conn = vault.pools.read.acquire().await.unwrap();
+    all_blocks_in(&mut conn).await
+}
+
+async fn all_blocks_in(conn: &mut sqlx::SqliteConnection) -> Vec<String> {
     sqlx::query_scalar(
         "SELECT json_array(b.id, b.content, b.parent_id, b.position, b.space_id, b.due_date, \
                 b.todo_state, b.priority, b.scheduled_date, b.deleted_at IS NOT NULL, \
@@ -536,7 +577,7 @@ async fn all_blocks(vault: &Booted) -> Vec<String> {
                    FROM attachments a WHERE a.block_id = b.id)) \
            FROM blocks b ORDER BY b.id",
     )
-    .fetch_all(&vault.pools.read)
+    .fetch_all(conn)
     .await
     .unwrap()
 }
@@ -553,67 +594,63 @@ fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
         let dir = tempfile::tempdir().expect("throwaway app-data dir");
         unpack_database(&fixture(packed), dir.path());
         agaric_sync::recovery::reset_recovery_guard();
-        let first = boot(dir, device_id);
-        // Killed: no engine is saved.
-        first.materializer.shutdown();
-        tauri::async_runtime::block_on(async {
-            first.pools.read.close().await;
-            first.pools.write.close().await;
-        });
-        agaric_sync::recovery::reset_recovery_guard();
-        boot(first.dir, first.device_id)
+        start_again(boot(dir, device_id))
     };
     let here = boot_twice("late/notes.db.gz", read_device_id(&fixture("device-id")));
-    let there = boot_twice(
-        "late/peer.db.gz",
-        "0f6b2c1e-8d43-4a57-9c1e-2b7a5d9e4f10".to_owned(),
-    );
+    let there = boot_twice("late/peer.db.gz", LATE_PEER.to_owned());
 
-    tauri::async_runtime::block_on(async {
-        pull(&there, &here).await;
-        pull(&here, &there).await;
+    tauri::async_runtime::block_on(both_hold_the_late_work(&here, &there));
+}
 
-        assert_eq!(all_blocks(&here).await, all_blocks(&there).await);
-        for vault in [&here, &there] {
-            assert_no_divergences(vault, "after the sync").await;
-            let pool = &vault.pools.read;
-            let mut shared: Vec<(String, Option<String>)> = sqlx::query_as(
-                "SELECT content, due_date FROM blocks WHERE parent_id = \
-                 (SELECT id FROM blocks WHERE content = 'Shared')",
-            )
-            .fetch_all(pool)
-            .await
-            .unwrap();
-            shared.sort();
-            assert_eq!(
-                shared,
-                [
-                    ("a task", Some("2031-05-06")),
-                    ("being typed when the app was killed", None),
-                    ("new here", None),
-                    ("new there", None),
-                    ("there, typed on both, here", None),
-                ]
-                .map(|(text, due)| (text.to_owned(), due.map(str::to_owned)))
-            );
-            let both = block_id(pool, "there, typed on both, here").await;
-            let author = get_properties_inner(pool, both.clone()).await.unwrap();
-            assert_eq!(
-                author
-                    .iter()
-                    .map(|p| (p.key.as_str(), p.value_text.as_deref()))
-                    .collect::<Vec<_>>(),
-                [("author", Some("here"))]
-            );
-            let files = list_attachments_inner(pool, both).await.unwrap();
-            assert_eq!(files[0].filename, "late.txt");
-            assert_eq!(
-                count_trash_inner(pool, SPACE_PERSONAL_ULID).await.unwrap(),
-                2,
-                "the page the release trashed last, beside the older one"
-            );
-        }
-    });
+/// The device `late/peer.db.gz` is the vault of.
+const LATE_PEER: &str = "0f6b2c1e-8d43-4a57-9c1e-2b7a5d9e4f10";
+
+/// The two devices of `late/` sync, and both hold what each had not saved or
+/// synced when it was killed.
+async fn both_hold_the_late_work(here: &Booted, there: &Booted) {
+    pull(there, here).await;
+    pull(here, there).await;
+
+    assert_eq!(all_blocks(here).await, all_blocks(there).await);
+    for vault in [here, there] {
+        assert_no_divergences(vault, "after the sync").await;
+        let pool = &vault.pools.read;
+        let mut shared: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT content, due_date FROM blocks WHERE parent_id = \
+             (SELECT id FROM blocks WHERE content = 'Shared')",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        shared.sort();
+        assert_eq!(
+            shared,
+            [
+                ("a task", Some("2031-05-06")),
+                ("being typed when the app was killed", None),
+                ("new here", None),
+                ("new there", None),
+                ("there, typed on both, here", None),
+            ]
+            .map(|(text, due)| (text.to_owned(), due.map(str::to_owned)))
+        );
+        let both = block_id(pool, "there, typed on both, here").await;
+        let author = get_properties_inner(pool, both.clone()).await.unwrap();
+        assert_eq!(
+            author
+                .iter()
+                .map(|p| (p.key.as_str(), p.value_text.as_deref()))
+                .collect::<Vec<_>>(),
+            [("author", Some("here"))]
+        );
+        let files = list_attachments_inner(pool, both).await.unwrap();
+        assert_eq!(files[0].filename, "late.txt");
+        assert_eq!(
+            count_trash_inner(pool, SPACE_PERSONAL_ULID).await.unwrap(),
+            2,
+            "the page the release trashed last, beside the older one"
+        );
+    }
 }
 
 /// At its first boot the vault's spaces become one document (#7901), and each
@@ -711,4 +748,409 @@ async fn a_released_vault_that_lost_its_blocks_opens_with_them_7901() {
         .await
         .unwrap();
     assert_eq!(after, before);
+}
+
+const VAULT: &str = "VAULT";
+
+/// The documents a converted vault has saved until a later start deletes those
+/// of its spaces.
+const WITH_SPACES: [&str; 3] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, VAULT];
+
+async fn saved_docs_in(conn: &mut sqlx::SqliteConnection) -> Vec<String> {
+    sqlx::query_scalar("SELECT space_id FROM loro_doc_state ORDER BY space_id")
+        .fetch_all(conn)
+        .await
+        .unwrap()
+}
+
+/// The keys of the documents the vault has saved.
+async fn saved_docs(vault: &Booted) -> Vec<String> {
+    let mut conn = vault.pools.read.acquire().await.unwrap();
+    saved_docs_in(&mut conn).await
+}
+
+/// The database in `dir`, which no start has open.
+async fn closed_database(dir: &std::path::Path) -> sqlx::SqliteConnection {
+    use sqlx::Connection as _;
+    let path = dir.join("notes.db");
+    sqlx::SqliteConnection::connect(path.to_str().unwrap())
+        .await
+        .unwrap()
+}
+
+/// Every row of the tables that hold the user's notes, their files and their
+/// history.
+async fn notes(vault: &Booted) -> crate::upgrade_walk_tests::Rows {
+    use crate::upgrade_walk_tests::{USER_TABLES, columns, user_rows};
+    let mut conn = vault.pools.read.acquire().await.unwrap();
+    let mut listed = std::collections::BTreeMap::new();
+    for table in USER_TABLES.into_iter().chain(["property_definitions"]) {
+        listed.insert(table.to_owned(), columns(&mut conn, "main", table).await);
+    }
+    user_rows(&mut conn, &listed).await
+}
+
+/// An edit that must take the engine path, not the SQL-only fallback.
+async fn edit_through_the_engine(vault: &Booted, from: &str, to: &str) {
+    let fallbacks = crate::materializer::sql_only_fallback_count();
+    edit_block_inner(
+        &vault.pools.write,
+        &vault.device_id,
+        &vault.materializer,
+        block_id(&vault.pools.read, from).await,
+        to.into(),
+    )
+    .await
+    .unwrap();
+    vault.materializer.flush().await.unwrap();
+    assert_eq!(crate::materializer::sql_only_fallback_count(), fallbacks);
+}
+
+/// A vault 1.1.0 wrote goes straight to head. The start that converts it keeps
+/// the documents of its spaces. The next one deletes them, and the vault holds
+/// what it held: what 1.1.1 made of the same vault.
+///
+/// Needs a process of its own (nextest): it runs boot recovery, and reads the
+/// process-global `sql_only_fallback_count` delta.
+#[test]
+fn a_vault_of_1_1_0_loses_the_documents_of_its_spaces_at_its_second_start_7967() {
+    let by_1_1_1 = tauri::async_runtime::block_on(async {
+        use sqlx::Connection as _;
+        let dir = tempfile::tempdir().unwrap();
+        unpack_spaces_database("converted-by-1.1.1/notes.db.gz", dir.path());
+        let mut conn = closed_database(dir.path()).await;
+        let blocks = all_blocks_in(&mut conn).await;
+        conn.close().await.unwrap();
+        blocks
+    });
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_spaces_vault(dir.path());
+
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(async {
+        assert_eq!(
+            saved_docs(&first).await,
+            WITH_SPACES,
+            "the start that converts keeps them"
+        );
+        notes(&first).await
+    });
+
+    let second = start_again(first);
+    let edited = tauri::async_runtime::block_on(async {
+        let pool = &second.pools.read;
+        assert_eq!(saved_docs(&second).await, [VAULT]);
+        assert_eq!(notes(&second).await, held);
+        assert_eq!(all_blocks(&second).await, by_1_1_1);
+        assert_no_divergences(&second, "after the delete").await;
+        let files = list_attachments_inner(pool, block_id(pool, "The Dispossessed").await)
+            .await
+            .unwrap();
+        assert_eq!(
+            read_attachment_inner(pool, second.dir.path(), files[0].id.clone())
+                .await
+                .unwrap(),
+            b"Bytes the release wrote to disk.\n"
+        );
+        edit_through_the_engine(&second, "Water the plants", "Water the ferns").await;
+        assert_no_divergences(&second, "after a write").await;
+        notes(&second).await
+    });
+
+    let third = start_again(second);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&third).await, [VAULT]);
+        assert_eq!(notes(&third).await, edited, "with the edit, from its row");
+        assert_no_divergences(&third, "after a third start").await;
+    });
+}
+
+/// The same vault as 1.1.1 converted and closed it: converted already, so its
+/// first start with head deletes the documents of its spaces.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_vault_1_1_1_converted_loses_the_documents_of_its_spaces_at_its_first_start_7967() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_spaces_database("converted-by-1.1.1/notes.db.gz", dir.path());
+    let before = tauri::async_runtime::block_on(async {
+        use sqlx::Connection as _;
+        let mut conn = closed_database(dir.path()).await;
+        assert_eq!(
+            saved_docs_in(&mut conn).await,
+            WITH_SPACES,
+            "1.1.1 kept them"
+        );
+        let blocks = all_blocks_in(&mut conn).await;
+        conn.close().await.unwrap();
+        blocks
+    });
+
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&first).await, [VAULT]);
+        assert_eq!(all_blocks(&first).await, before, "as 1.1.1 left it");
+        assert_no_divergences(&first, "after the delete").await;
+        edit_through_the_engine(&first, "Water the plants", "Water the ferns").await;
+        notes(&first).await
+    });
+
+    let second = start_again(first);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(notes(&second).await, held);
+        assert_no_divergences(&second, "after a second start").await;
+    });
+}
+
+/// The newest release's vault was one document from its first start. Its own
+/// document is all it has saved, and it stays.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_vault_that_never_had_a_document_for_each_space_keeps_its_own_7967() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_released_vault(dir.path());
+    tauri::async_runtime::block_on(async {
+        use sqlx::Connection as _;
+        let mut conn = closed_database(dir.path()).await;
+        assert_eq!(saved_docs_in(&mut conn).await, [VAULT]);
+        conn.close().await.unwrap();
+    });
+
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&first).await, [VAULT]);
+        notes(&first).await
+    });
+
+    let second = start_again(first);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&second).await, [VAULT]);
+        assert_eq!(notes(&second).await, held);
+        assert_no_divergences(&second, "after a second start").await;
+    });
+}
+
+/// 1.1.0's vault with work it had not saved, killed again right after the
+/// conversion's commit: the start that converted it never opened it. The next
+/// start opens it from its one document, whole, and deletes the others.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_start_killed_after_the_conversion_leaves_the_delete_to_the_next_7967() {
+    let unpacked = || {
+        let dir = tempfile::tempdir().expect("throwaway app-data dir");
+        let device_id = unpack_spaces_database("late/notes.db.gz", dir.path());
+        (dir, device_id)
+    };
+    let (dir, device_id) = unpacked();
+    let never_killed = boot(dir, device_id);
+    let whole = tauri::async_runtime::block_on(all_blocks(&never_killed));
+    kill(never_killed);
+
+    let (dir, device_id) = unpacked();
+    let pools = tauri::async_runtime::block_on(crate::db::init_pools(&dir.path().join("notes.db")))
+        .expect("head opens and migrates the vault");
+    let (_lifecycle, materializer) = super::build_materializer(&pools, dir.path());
+    let converted =
+        tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::convert_saved_docs(
+            &pools.write,
+            &materializer.loro_state().registry,
+            &device_id,
+        ));
+    assert!(converted.unwrap(), "converted, and killed");
+    let (dir, device_id) = kill(Booted {
+        dir,
+        pools,
+        materializer,
+        device_id,
+    });
+
+    let next = boot(dir, device_id);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&next).await, [VAULT]);
+        assert_eq!(all_blocks(&next).await, whole);
+        assert_no_divergences(&next, "after the delete").await;
+    });
+}
+
+/// The delete breaks off at the second document, as in a kill: both are still
+/// there, the vault opens, and the next start deletes them.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_delete_broken_off_leaves_every_document_to_the_next_start_7967() {
+    let run = |dir: &std::path::Path, sql: &'static str| {
+        tauri::async_runtime::block_on(async {
+            use sqlx::Connection as _;
+            let mut conn = closed_database(dir).await;
+            sqlx::query(sql).execute(&mut conn).await.unwrap();
+            conn.close().await.unwrap();
+        });
+    };
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_spaces_database("late/notes.db.gz", dir.path());
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(notes(&first));
+    let (dir, device_id) = kill(first);
+    run(
+        dir.path(),
+        "CREATE TRIGGER broken BEFORE DELETE ON loro_doc_state \
+         WHEN (SELECT COUNT(*) FROM loro_doc_state) = 2 \
+         BEGIN SELECT RAISE(ABORT, 'broken off'); END",
+    );
+
+    let second = boot(dir, device_id);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&second).await, WITH_SPACES);
+        assert_eq!(notes(&second).await, held);
+    });
+    let (dir, device_id) = kill(second);
+    run(dir.path(), "DROP TRIGGER broken");
+
+    let third = boot(dir, device_id);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&third).await, [VAULT]);
+        assert_eq!(notes(&third).await, held);
+        assert_no_divergences(&third, "after the delete").await;
+    });
+}
+
+/// Two devices of 1.1.0, each killed with work it had not saved or synced. Each
+/// converts at its first start with head and deletes the documents of its
+/// spaces at its second, before they meet. They sync, and go on syncing.
+///
+/// Needs a process of its own (nextest): it resets boot recovery's
+/// once-per-process guard.
+#[test]
+fn two_devices_of_1_1_0_sync_without_the_documents_of_their_spaces_7967() {
+    // What 1.1.0 had saved since its snapshots: rows of a space's document.
+    let since = "SELECT COUNT(*) FROM loro_doc_delta WHERE space_id != 'VAULT'";
+    let start_twice = |packed: &str, device_id: String, rows: i64| {
+        let dir = tempfile::tempdir().expect("throwaway app-data dir");
+        unpack_database(&spaces_fixture(packed), dir.path());
+        tauri::async_runtime::block_on(async {
+            use sqlx::Connection as _;
+            let mut conn = closed_database(dir.path()).await;
+            let saved: i64 = sqlx::query_scalar(since)
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(saved, rows, "{packed}, as 1.1.0 left it");
+            conn.close().await.unwrap();
+        });
+        agaric_sync::recovery::reset_recovery_guard();
+        let first = boot(dir, device_id);
+        tauri::async_runtime::block_on(async {
+            let saved = saved_docs(&first).await;
+            assert_eq!(saved, WITH_SPACES, "{packed}, at its first start");
+            let left = count(&first.pools.read, since).await;
+            assert_eq!(left, 0, "{packed}: each folded into its document");
+        });
+        start_again(first)
+    };
+    let here = start_twice(
+        "late/notes.db.gz",
+        read_device_id(&spaces_fixture("device-id")),
+        13,
+    );
+    let there = start_twice("late/peer.db.gz", LATE_PEER.to_owned(), 7);
+
+    tauri::async_runtime::block_on(async {
+        for vault in [&here, &there] {
+            assert_eq!(saved_docs(vault).await, [VAULT]);
+        }
+        both_hold_the_late_work(&here, &there).await;
+
+        edit_through_the_engine(&there, "new here", "new here, read there").await;
+        pull(&here, &there).await;
+        assert_eq!(all_blocks(&here).await, all_blocks(&there).await);
+        block_id(&here.pools.read, "new here, read there").await;
+        assert_no_divergences(&here, "after a second sync").await;
+    });
+}
+
+/// The day of the daily snapshot these tests restore.
+fn snapshot_day() -> chrono::NaiveDate {
+    chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
+}
+
+/// Kill the app and start it again on that day's snapshot.
+fn restore(vault: Booted) -> Booted {
+    let (dir, device_id) = kill(vault);
+    let db = dir.path().join("notes.db");
+    crate::db::snapshot_restore::request_restore(&db, snapshot_day()).unwrap();
+    let given_up =
+        tauri::async_runtime::block_on(crate::db::snapshot_restore::restore_pending(&db)).unwrap();
+    assert!(given_up.is_none(), "the snapshot is the vault now");
+    boot(dir, device_id)
+}
+
+/// A daily snapshot taken after the conversion and before the delete holds the
+/// documents of the spaces. Restored over a vault that has deleted them, it is
+/// a converted vault: its first start deletes them again, and the notes are
+/// those of the day of the snapshot.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_snapshot_from_before_the_delete_is_restored_without_them_7967() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let db = dir.path().join("notes.db");
+    let device_id = unpack_spaces_vault(dir.path());
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(async {
+        // What the app's daily job runs before it copies the vault.
+        agaric_engine::loro::snapshot::compact_when_due(&first.pools.write, &first.materializer)
+            .await;
+        let taken = crate::db::daily_snapshot::take_daily_snapshot(&db, snapshot_day()).await;
+        assert!(taken.unwrap(), "the snapshot is taken");
+        all_blocks(&first).await
+    });
+    let second = start_again(first);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&second).await, [VAULT]);
+        edit_through_the_engine(&second, "Water the plants", "Written after the snapshot").await;
+    });
+
+    let restored = restore(second);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&restored).await, [VAULT]);
+        assert_eq!(all_blocks(&restored).await, held);
+        assert_no_divergences(&restored, "after the restore").await;
+    });
+}
+
+/// A daily snapshot 1.1.0 took is a vault that is not converted. Restored over
+/// one that has deleted the documents of its spaces, it is converted at that
+/// start, which keeps them, and the next start deletes them.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_snapshot_1_1_0_took_is_converted_when_it_is_restored_7967() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_spaces_vault(dir.path());
+    // 1.1.0's own file, under the name its daily job gives a snapshot.
+    let snapshot = dir
+        .path()
+        .join(format!("notes.db.daily-{}", snapshot_day()));
+    std::fs::copy(dir.path().join("notes.db"), snapshot).unwrap();
+    let first = boot(dir, device_id);
+    let held = tauri::async_runtime::block_on(all_blocks(&first));
+    let second = start_again(first);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&second).await, [VAULT]);
+        edit_through_the_engine(&second, "Water the plants", "Written after the snapshot").await;
+    });
+
+    let restored = restore(second);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&restored).await, WITH_SPACES);
+        assert_eq!(all_blocks(&restored).await, held);
+    });
+    let next = start_again(restored);
+    tauri::async_runtime::block_on(async {
+        assert_eq!(saved_docs(&next).await, [VAULT]);
+        assert_eq!(all_blocks(&next).await, held);
+        assert_no_divergences(&next, "after the delete").await;
+    });
 }
