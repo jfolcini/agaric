@@ -426,7 +426,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         {isTouchDevice ? (
           <BlockGutterControls
             blockId={blockId}
-            textId={textId}
+            content={content}
             isSelected={isSelected}
             onSelect={onSelect}
           />
@@ -434,7 +434,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
             <BlockGutterControls
               blockId={blockId}
-              textId={textId}
+              content={content}
               dragAttributes={attributes}
               dragListeners={listeners}
               isSelected={isSelected}

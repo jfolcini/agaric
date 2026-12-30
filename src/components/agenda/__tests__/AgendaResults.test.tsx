@@ -1154,6 +1154,30 @@ describe('AgendaResults', () => {
     expect(rows.filter((row) => row.tabIndex === 0)).toEqual([rows[1]])
   })
 
+  it('has the keys as it opens: an arrow goes to its first row, and Enter opens none', async () => {
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    const blocks = ['B1', 'B2', 'B3'].map((id) => makeBlock({ id, content: `Task ${id}` }))
+    const props = { ...defaultProps({ blocks: [] }), onNavigateToPage }
+    const { rerender } = render(<AgendaResults {...props} />)
+    expect(document.body).toHaveFocus()
+    rerender(<AgendaResults {...props} blocks={blocks} />)
+    expect(screen.getByText('Task B1').closest('.agenda-results')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onNavigateToPage).not.toHaveBeenCalled()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getAllByTestId('agenda-results-item')[0]).toHaveFocus()
+  })
+
+  it('takes the focus from no field', () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    onTestFinished(() => field.remove())
+    field.focus()
+    render(<AgendaResults {...defaultProps({ blocks: [makeBlock({ id: 'B1' })] })} />)
+    expect(field).toHaveFocus()
+  })
+
   it('starts over in another space, whose filters can be the same', async () => {
     const user = userEvent.setup()
     const blocks = ['B1', 'B2', 'B3'].map((id) => makeBlock({ id, content: `Task ${id}` }))

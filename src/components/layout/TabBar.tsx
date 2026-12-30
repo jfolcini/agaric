@@ -222,13 +222,13 @@ export function TabBar(): React.ReactElement | null {
     wrap: true,
   })
 
-  // Focus the active tab button after a keyboard-triggered tab switch
+  // Focus the active tab button after a key switched tabs or closed one
   useEffect(() => {
     if (keyNavRef.current) {
       tabRefs.current[activeTabIndex]?.focus()
       keyNavRef.current = false
     }
-  }, [activeTabIndex])
+  }, [activeTabIndex, tabs.length])
 
   // A touch phone has no tab bar: it navigates through the sidebar and
   // breadcrumbs, and every opener of a new tab is withheld there
@@ -257,6 +257,7 @@ export function TabBar(): React.ReactElement | null {
       .map((k) => k.trim().toLowerCase())
     if (closeKeys.includes(e.key.toLowerCase())) {
       e.preventDefault()
+      keyNavRef.current = true
       closeTab(i)
       return
     }

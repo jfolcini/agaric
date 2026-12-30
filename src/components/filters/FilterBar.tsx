@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { cn } from '@/lib/utils'
 
 export interface FilterBarProps {
@@ -45,6 +46,7 @@ export function FilterBar({
   'data-testid': testId,
 }: FilterBarProps): React.ReactElement | null {
   const { t } = useTranslation()
+  const barRef = useFocusNear<HTMLDivElement>('[data-slot="filter-pill"]')
   if (line) {
     if (!hasChips) return null
     return (
@@ -59,6 +61,7 @@ export function FilterBar({
   }
   return (
     <div
+      ref={barRef}
       className={cn('flex min-w-0 flex-col gap-1.5 coarse:gap-4', className)}
       data-testid={testId}
     >

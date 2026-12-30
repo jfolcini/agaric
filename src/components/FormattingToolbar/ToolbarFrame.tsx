@@ -13,7 +13,7 @@
 import type { Editor } from '@tiptap/react'
 import { MoreHorizontal } from 'lucide-react'
 import type React from 'react'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -36,6 +36,7 @@ import {
   type ToolbarItem,
   useToolbarOverflow,
 } from '@/hooks/useToolbarOverflow'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { marksTextBar } from '@/lib/mark-above'
 import { cn } from '@/lib/utils'
 
@@ -101,6 +102,29 @@ export function ToolbarFrame({
     // The bar's `gap-1` on touch, `gap-0.5` beside its editor.
     isTouch ? 4 : 2,
   )
+
+  // Tab indents, so the bar has a key of its own; Escape goes back to the text. At the document:
+  // the bubble over a selection is a bar apart, and it comes first.
+  const steer = useEffectEvent((e: KeyboardEvent) => {
+    const bubble = document.querySelector('.selection-bubble-menu')
+    const target = e.target as Node
+    if (editor.view.dom.contains(target)) {
+      if (!matchesShortcutBinding(e, 'focusToolbar')) return
+      const shown = bubble ?? containerRef.current
+      shown?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus()
+    } else if (
+      e.key === 'Escape' &&
+      (containerRef.current?.contains(target) || bubble?.contains(target))
+    ) {
+      editor.commands.focus()
+    } else return
+    e.preventDefault()
+    e.stopPropagation()
+  })
+  useEffect(() => {
+    document.addEventListener('keydown', steer, true)
+    return () => document.removeEventListener('keydown', steer, true)
+  }, [])
 
   const closeOverflow = () => setOverflowPopoverOpen(false)
 

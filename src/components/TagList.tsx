@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { useTagColors } from '@/hooks/useTagColors'
 import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
@@ -144,6 +145,7 @@ interface TagListProps {
 
 export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const { t } = useTranslation()
+  const rowsRef = useFocusNear<HTMLUListElement>('li')
   const [tags, setTags] = useState<TagCacheRow[]>([])
   const [loading, setLoading] = useState(false)
   // A settled load failure must be distinguishable from an empty
@@ -443,7 +445,11 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         {() =>
           rows.length > 0 && (
             <ViewListScrollArea className={listCardVariants()} viewportRef={listRef}>
-              <ul className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+              <ul
+                ref={rowsRef}
+                className="relative w-full"
+                style={{ height: `${virtualizer.getTotalSize()}px` }}
+              >
                 {virtualizer.getVirtualItems().map((virtualRow) => {
                   const { tag, depth, label } = rowAt(rows, virtualRow.index)
                   const rowProps = {

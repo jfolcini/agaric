@@ -91,6 +91,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
+    // Tab indents. F6 too, as in a canvas (`canvasFocusToolbar`).
+    id: 'focusToolbar',
+    keys: 'Alt + F10 / F6',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.focusToolbar',
+    condition: 'keyboard.condition.inEditor',
+  },
+  {
     id: 'deleteBlock',
     keys: 'Backspace',
     category: 'keyboard.category.editing',

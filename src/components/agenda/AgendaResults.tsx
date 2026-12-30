@@ -12,7 +12,7 @@
 
 import { CalendarCheck, FilterX } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
@@ -55,6 +55,7 @@ import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useSpaceStore } from '@/stores/space'
 
 export interface AgendaResultsProps {
@@ -219,11 +220,26 @@ export function AgendaResults({
     },
   })
 
-  useReturnToRow('agenda', rowKeys, (index) => {
+  // The arrow keys work as soon as the view opens. Not through `useRegisterPrimaryFocus`: from
+  // another journal view this is no new view to the app, and the list comes after its data.
+  const hasRows = flatItems.length > 0
+  useEffect(() => {
+    const list = listRef.current
+    const focused = document.activeElement
+    const isFree = focused?.contains(list) || focused?.closest('[data-slot="sidebar"]')
+    if (hasRows && isFree && !isOverlayOpen()) {
+      list?.focus({ preventScroll: true, focusVisible: false })
+    }
+  }, [hasRows])
+
+  const focusRow = (index: number): boolean => {
     const row = listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
-    if (!row) return false
+    row?.focus({ preventScroll: true })
+    return row != null
+  }
+  useReturnToRow('agenda', rowKeys, (index) => {
+    if (!focusRow(index)) return false
     setFocusedIndex(index)
-    row.focus({ preventScroll: true })
     return true
   })
 
@@ -477,14 +493,21 @@ export function AgendaResults({
       <div
         // The virtualizer keeps the view in place as it measures the rows above it. The browser's own
         // anchoring did so too, and moved a button away under the pointer.
-        className="agenda-results space-y-2 [overflow-anchor:none]"
+        className="agenda-results space-y-2 outline-hidden [overflow-anchor:none]"
         ref={listRef}
+        tabIndex={-1}
         onKeyDown={(e) => {
           // Enter or Space on a row: the row has opened itself.
           if (e.defaultPrevented && e.target instanceof HTMLElement) {
             rememberOpenedRow('agenda', rowKeys[Number(e.target.dataset['rowIndex'])])
           }
-          if (navHandleKeyDown(e)) e.preventDefault()
+          // On the list itself, as the view opens: no row is marked yet, so Enter has none to open
+          // and an arrow goes to the first.
+          if (e.target === e.currentTarget) {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+            e.preventDefault()
+            focusRow(focusedIndex)
+          } else if (navHandleKeyDown(e)) e.preventDefault()
         }}
       >
         {emptyState}

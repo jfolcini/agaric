@@ -53,6 +53,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.atLink': 'Auf einem Seitenlink oder Blockverweis',
   'keyboard.saveBlockAndClose': 'Block speichern und darunter einen neuen Block hinzufügen',
   'keyboard.leaveBlockAndSelect': 'Block speichern, Editor schließen und Block auswählen',
+  'keyboard.focusToolbar':
+    'Zur Symbolleiste über der Auswahl wechseln, sonst zur Formatierungsleiste',
   'keyboard.deleteBlock': 'Block löschen',
   'keyboard.mergeWithPrevious': 'Mit vorherigem Block zusammenführen',
   'keyboard.indentBlock': 'Block einrücken',

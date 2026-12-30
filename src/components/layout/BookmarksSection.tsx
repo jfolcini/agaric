@@ -44,6 +44,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
@@ -133,6 +134,7 @@ export interface BookmarksSectionProps {
 
 export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactElement {
   const { t } = useTranslation()
+  const listRef = useFocusNear<HTMLUListElement>('li')
   const [collapsed, setCollapsed] = usePreference(PREFERENCES.bookmarksCollapsed)
 
   const { starredIds, loaded, toggle, move } = useStarredPages()
@@ -311,7 +313,7 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
                 items={bookmarks.map((b) => b.pageId)}
                 strategy={verticalListSortingStrategy}
               >
-                <SidebarMenu aria-label={t('bookmarks.title')}>
+                <SidebarMenu ref={listRef} aria-label={t('bookmarks.title')}>
                   {bookmarks.map((page) => (
                     <SortableBookmark
                       key={page.pageId}

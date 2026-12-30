@@ -73,7 +73,7 @@ beforeEach(async () => {
 })
 
 function deleteButtons(): HTMLElement[] {
-  return screen.getAllByRole('button', { name: t('space.deleteSpaceLabel') })
+  return screen.getAllByRole('button', { name: /^Delete space / })
 }
 
 function renameInputs(): HTMLInputElement[] {
@@ -87,9 +87,7 @@ function row(name: string): HTMLElement {
 
 async function settleProbes(): Promise<void> {
   await waitFor(() => {
-    expect(
-      within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-    ).toBeEnabled()
+    expect(within(row('Work')).getByRole('button', { name: 'Delete space Work' })).toBeEnabled()
   })
 }
 
@@ -108,7 +106,7 @@ describe('SpacesTab', () => {
     render(<SpacesTab />)
     await settleProbes()
 
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     await user.click(await screen.findByRole('button', { name: t('space.deleteSpaceLabel') }))
 
     await waitFor(() => expect(readPreference(PREFERENCES.defaultSpace)).toBeNull())
@@ -243,9 +241,7 @@ describe('SpacesTab', () => {
       await settleProbes()
 
       const personal = row('Personal')
-      expect(
-        within(personal).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-      ).toBeDisabled()
+      expect(within(personal).getByRole('button', { name: 'Delete space Personal' })).toBeDisabled()
       expect(within(personal).getByTestId('space-delete-blocked-hint')).toHaveTextContent(
         t('space.deleteSpaceInlineHint'),
       )
@@ -265,7 +261,7 @@ describe('SpacesTab', () => {
       await act(async () => {
         await Promise.all(mockedInvoke.mock.results.map((result) => result.value))
       })
-      expect(screen.getByRole('button', { name: t('space.deleteSpaceLabel') })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Delete space Work' })).toBeDisabled()
     })
 
     it('removes an empty space after confirmation, as the re-queried list shows', async () => {
@@ -274,9 +270,7 @@ describe('SpacesTab', () => {
       render(<SpacesTab />)
       await settleProbes()
 
-      await user.click(
-        within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }),
-      )
+      await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
       expect(
         await screen.findByText(t('space.deleteConfirmTitle', { name: 'Work' })),
       ).toBeInTheDocument()
@@ -301,7 +295,7 @@ describe('SpacesTab', () => {
     render(<SpacesTab />)
     await settleProbes()
 
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       t('space.deleteConfirmTrashDescription', { count: 1 }),
     )
@@ -448,7 +442,7 @@ describe('SpacesTab', () => {
     const user = userEvent.setup()
     const { container } = render(<SpacesTab />)
     await settleProbes()
-    await user.click(within(row('Work')).getByRole('button', { name: t('space.deleteSpaceLabel') }))
+    await user.click(within(row('Work')).getByRole('button', { name: 'Delete space Work' }))
     await screen.findByText(t('space.deleteConfirmTitle', { name: 'Work' }))
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()

@@ -42,6 +42,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
 | `Escape` | Leave the block, keeping what you typed, and select it |
 | `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
+| `Alt+F10` / `F6` | Go to the bubble over the selected text, else to the formatting bar; `Escape` goes back to the text |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
 | `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
@@ -204,6 +205,7 @@ The global shortcuts follow Obsidian's.
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
 | `Space` | Toggle selection on the focused row (multi-select lists) |
+| `Shift+F10` or the Menu key | Open the menu of the row the arrow keys are on (Pages view) |
 | `Enter` | Revert the selected entries, asking first (History view) |
 | `Shift+Click` | Range-select |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |

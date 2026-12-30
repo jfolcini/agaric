@@ -526,7 +526,7 @@ describe('SortableBlock', () => {
     )
 
     const handle = screen.getByRole('button', {
-      name: 'Move EditableBlock',
+      name: 'Move hello',
     })
     expect(handle).toBeInTheDocument()
     expect(handle.tagName.toLowerCase()).toBe('button')

@@ -635,7 +635,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     hasTextQuery && typeof displayTotalCount === 'number' ? pages.length : displayTotalCount
 
   const filterProps = {
-    hasPages: pages.length > 0,
+    // While the list reloads too: the row would leave with the button that was pressed in it.
+    hasPages: pages.length > 0 || loading,
     filters,
     onAddFilter: handleAddFilter,
     onRemoveFilter: handleRemoveFilter,
@@ -739,6 +740,22 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
           ...viewportGridAttrs({ showNoMatch, hasStarred, activeDescendantId, t }),
           id: listId,
           tabIndex: 0,
+          // The Menu key, pressed with the focus on the list: the menu is the cursor's row's.
+          onContextMenu: (e) => {
+            const row = document.getElementById(activeDescendantId ?? '')
+            const byKey = !document.documentElement.hasAttribute('data-pointer')
+            if (e.target !== e.currentTarget || !byKey || !isListCursorShown() || !row) return
+            e.preventDefault()
+            const { left, bottom } = row.getBoundingClientRect()
+            row.dispatchEvent(
+              new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                clientX: left + 16,
+                clientY: bottom,
+              }),
+            )
+          },
           onFocus: (e) => {
             const row = (e.target as HTMLElement).closest('[data-index]')
             focusedRowKeyRef.current =

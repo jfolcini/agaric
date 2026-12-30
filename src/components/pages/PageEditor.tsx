@@ -33,6 +33,7 @@ import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import { TagNotesSection } from '@/components/pages/TagNotesSection'
 import { TagPageLink } from '@/components/pages/TagPageLink'
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
+import { useCaretOnReturn } from '@/components/pages/useCaretOnReturn'
 import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
@@ -366,6 +367,9 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   }, [pageId, setFocused, afterFlush, pageModeRef])
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
+  useCaretOnReturn(pageId, ![sourceMode, pageMode.wanted, canvasShown].some(Boolean), (blockId) =>
+    blocksById.has(blockId),
+  )
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
   // A card's *Open in Blocks view* and *+N nested*: Blocks for this visit, then the outline goes to
   // the block.

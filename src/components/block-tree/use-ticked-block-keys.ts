@@ -84,6 +84,28 @@ export function focusCursorRow(options?: FocusOptions): void {
   })
 }
 
+/**
+ * Runs `remove` on the blocks `ids`, then puts the cursor, unless it is on another block, alone on
+ * the block before them: the keys go on from there.
+ */
+export async function removeKeepingPlace<T>(
+  pageStore: StoreApi<PageBlockState>,
+  visibleIds: MountedIds,
+  ids: readonly string[],
+  remove: () => Promise<T>,
+): Promise<T> {
+  const cursorId = selectCursorBlockId(useBlockStore.getState())
+  const at = visibleIds.findIndex((id) => ids.includes(id))
+  const beside = at < 0 ? [] : [...visibleIds.slice(0, at).toReversed(), ...visibleIds.slice(at)]
+  const answer = await remove()
+  const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
+  const onAnother = cursorId !== null && !ids.includes(cursorId)
+  if (focusedBlockId !== null || selectedBlockIds.length > 0 || onAnother) return answer
+  const { blocksById } = pageStore.getState()
+  useBlockStore.setState({ selectionFocusId: beside.find((id) => blocksById.has(id)) ?? null })
+  return answer
+}
+
 export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
   const { pageStore, visibleIds, inTurn } = params
 
@@ -122,22 +144,10 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
     return true
   }
 
-  /** Delete, then the cursor alone on the block before: the keys go on from there. */
-  const remove = async (ids: readonly string[], cursorId: string | null) => {
-    const at = visibleIds.findIndex((id) => ids.includes(id))
-    const beside = at < 0 ? [] : [...visibleIds.slice(0, at).toReversed(), ...visibleIds.slice(at)]
-    await params.onDelete()
-    const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
-    if (focusedBlockId !== null || selectedBlockIds.length > 0 || !ids.includes(cursorId ?? ''))
-      return
-    const { blocksById } = pageStore.getState()
-    useBlockStore.setState({ selectionFocusId: beside.find((id) => blocksById.has(id)) ?? null })
-  }
-
   /** What `e` does to the ticked blocks `ids`; `null` for a key that is not theirs. */
   const actionOf = (e: KeyboardEvent, ids: string[], cursorId: string | null) => {
     if (isPlain(e) && (e.key === 'Delete' || e.key === 'Backspace')) {
-      return () => run(() => remove(ids, cursorId))
+      return () => run(() => removeKeepingPlace(pageStore, visibleIds, ids, params.onDelete))
     }
     const kind = moveKind(e)
     if (kind !== null) return () => run(() => inTurn(() => params.onMove(ids, kind)))

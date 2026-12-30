@@ -375,7 +375,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     const workRow = rows.nth(1)
     await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
 
-    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await workRow.getByRole('button', { name: 'Delete space Work', exact: true }).click()
     const dialog = activeAlertDialog(page)
     await expect(dialog).toContainText('1 item in its Trash goes with it.')
     await dialog.getByRole('button', { name: 'Delete space', exact: true }).click()
@@ -416,7 +416,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
 
     const panel = await openSpacesSettings(page)
     const rows = panel.locator('[data-slot="space-manage-row"]')
-    await rows.nth(1).getByRole('button', { name: 'Delete space', exact: true }).click()
+    await rows.nth(1).getByRole('button', { name: 'Delete space Work', exact: true }).click()
     const dialog = activeAlertDialog(page)
     await expect(dialog).toContainText(
       "It has no pages. Its 2 saved views are deleted with it. You can't undo this.",
@@ -436,11 +436,11 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
     // Personal holds the seeded pages, so the emptiness probe blocks it.
     await expect(
-      personalRow.getByRole('button', { name: 'Delete space', exact: true }),
+      personalRow.getByRole('button', { name: 'Delete space Personal', exact: true }),
     ).toBeDisabled()
     await expect(personalRow.getByTestId('space-delete-blocked-hint')).toBeVisible()
 
-    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await workRow.getByRole('button', { name: 'Delete space Work', exact: true }).click()
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Delete space', exact: true })
@@ -450,7 +450,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     // Sole space: the last-space guard disables Delete and wins over the
     // emptiness probe, so Personal's pages-held hint goes away.
     await expect(
-      personalRow.getByRole('button', { name: 'Delete space', exact: true }),
+      personalRow.getByRole('button', { name: 'Delete space Personal', exact: true }),
     ).toBeDisabled()
     await expect(personalRow.getByTestId('space-delete-blocked-hint')).toHaveCount(0)
 
@@ -530,7 +530,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
     const workRow = rows.nth(1)
     await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
 
-    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await workRow.getByRole('button', { name: 'Delete space Work', exact: true }).click()
     await activeAlertDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await navigateToView(page, 'Journal')
@@ -540,7 +540,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
     await page.keyboard.press('Escape')
 
     await openSpacesSettings(page)
-    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await workRow.getByRole('button', { name: 'Delete space Work', exact: true }).click()
     await activeAlertDialog(page).getByRole('button', { name: 'Delete space', exact: true }).click()
     await expect(rows).toHaveCount(1)
 

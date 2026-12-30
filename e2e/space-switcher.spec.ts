@@ -93,7 +93,7 @@ test.describe('Space switcher on a phone shows each space colour (#7040) @spaces
     // Rows sort by name: Personal, then the seeded empty Work.
     const workRow = panel.locator('[data-slot="space-manage-row"]').nth(1)
     await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
-    await workRow.getByRole('button', { name: 'Delete space', exact: true }).tap()
+    await workRow.getByRole('button', { name: 'Delete space Work', exact: true }).tap()
     await page
       .getByRole('dialog', { name: 'Delete the space “Work”?' })
       .getByRole('button', { name: 'Delete space', exact: true })

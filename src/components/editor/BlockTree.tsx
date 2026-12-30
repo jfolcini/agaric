@@ -76,7 +76,11 @@ import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block
 import { type HeldZoom, useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useFindReveal } from '@/components/block-tree/use-find-reveal'
-import { useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import {
+  focusCursorRow,
+  removeKeepingPlace,
+  useTickedBlockKeys,
+} from '@/components/block-tree/use-ticked-block-keys'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
@@ -1725,17 +1729,31 @@ export function BlockTree({
   )
   // Bulk-delete the active multi-selection from the long-press / right-click
   // context menu (batch delete + undo toast).
-  const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
+  const deleteSelection = useCallback(async () => {
+    const ids = useBlockStore.getState().selectedBlockIds
+    await removeKeepingPlace(pageStore, visibleIdsRef.current, ids, handleBatchDelete)
+    focusCursorRow({ preventScroll: true })
+  }, [pageStore, handleBatchDelete])
+  const handleBatchDeleteAction = useCallback(() => void deleteSelection(), [deleteSelection])
   // A row's own delete, by swipe or menu. A deleted block left in the selection would keep the page
   // in selection mode, where a tap ticks a row, with no bar to end it.
   const handleDeleteRow = useCallback(
     async (blockId: string) => {
       const before = pageStore.getState().blocksById
-      const refs = await remove(blockId)
-      const after = pageStore.getState().blocksById
-      const selected = useBlockStore.getState().selectedBlockIds
-      const left = selected.filter((id) => after.has(id) || !before.has(id))
-      if (left.length < selected.length) setSelected(left)
+      const refs = await removeKeepingPlace(
+        pageStore,
+        visibleIdsRef.current,
+        [blockId],
+        async () => {
+          const removed = await remove(blockId)
+          const after = pageStore.getState().blocksById
+          const selected = useBlockStore.getState().selectedBlockIds
+          const left = selected.filter((id) => after.has(id) || !before.has(id))
+          if (left.length < selected.length) setSelected(left)
+          return removed
+        },
+      )
+      focusCursorRow({ preventScroll: true })
       return refs
     },
     [remove, pageStore, setSelected],
@@ -1855,7 +1873,7 @@ export function BlockTree({
       onMoveToPage={() => openMoveToPage(selectedBlockIds)}
       onMoveTo={(pick, leaveLink) => moveOwnBlocks(selectedBlockIds, pick, leaveLink)}
       onCopy={(cut) => handleCopy(selectedBlockIds, cut)}
-      onBatchDelete={handleBatchDelete}
+      onBatchDelete={deleteSelection}
       onSetBatchDeleteConfirm={setBatchDeleteConfirm}
       onClearSelection={clearSelected}
     />

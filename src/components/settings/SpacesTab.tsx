@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Input } from '@/components/ui/input'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -143,6 +144,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
 
 export function SpacesTab(): React.ReactElement {
   const { t } = useTranslation()
+  const listRef = useFocusNear<HTMLDivElement>('[data-slot="space-manage-row"]')
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const refreshAvailableSpaces = useSpaceStore((s) => s.refreshAvailableSpaces)
 
@@ -215,7 +217,7 @@ export function SpacesTab(): React.ReactElement {
       <CardContent className="space-y-6">
         <p className="text-sm text-muted-foreground">{t('settings.spaces.description')}</p>
         <div>
-          <div data-slot="space-manage-list">
+          <div ref={listRef} data-slot="space-manage-list">
             {availableSpaces.map((space) => (
               <SpaceRowEditor
                 key={space.id}

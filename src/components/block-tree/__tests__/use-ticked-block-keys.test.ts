@@ -4,7 +4,11 @@ import { fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
-import { focusCursorRow, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import {
+  focusCursorRow,
+  removeKeepingPlace,
+  useTickedBlockKeys,
+} from '@/components/block-tree/use-ticked-block-keys'
 import { TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -277,6 +281,24 @@ it('the Menu key on a focused row opens its block’s menu', () => {
   // What is inside the row hears its own.
   fireEvent.contextMenu(row('A').querySelector('button') as HTMLElement)
   expect(asked).toHaveBeenCalledTimes(2)
+})
+
+describe('removeKeepingPlace', () => {
+  it('puts a cursor that was nowhere before the deleted blocks, and leaves one on another block', async () => {
+    const { params, blocksById } = mountTree(['A', 'B', 'C', 'D'])
+    const remove = (id: string) =>
+      removeKeepingPlace(params.pageStore, params.visibleIds, [id], async () => {
+        blocksById.delete(id)
+        return `deleted ${id}`
+      })
+    useBlockStore.setState({ selectionFocusId: 'D' })
+    expect(await remove('C')).toBe('deleted C')
+    expect(useBlockStore.getState().selectionFocusId).toBe('D')
+
+    useBlockStore.setState({ selectionFocusId: null })
+    await remove('B')
+    expect(useBlockStore.getState().selectionFocusId).toBe('A')
+  })
 })
 
 describe('focusCursorRow', () => {

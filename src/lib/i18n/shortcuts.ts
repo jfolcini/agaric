@@ -87,6 +87,7 @@ export const shortcuts: Record<string, string> = {
   // nested under it. TODO, DOING, DONE and CANCELLED are task-state keywords; keep them.
   'keyboard.saveBlockAndClose': 'Save block and add a new block below',
   'keyboard.leaveBlockAndSelect': 'Save block, close editor and select the block',
+  'keyboard.focusToolbar': 'Go to the toolbar over the selection, else to the formatting bar',
   'keyboard.deleteBlock': 'Delete block',
   'keyboard.mergeWithPrevious': 'Merge with previous',
   'keyboard.indentBlock': 'Indent block',
