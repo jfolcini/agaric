@@ -21,6 +21,7 @@ vi.mock('@/lib/attachment-utils', () => ({ openAttachmentLink: mockOpenAttachmen
 vi.mock('@/lib/open-url', () => ({ openUrl: mockOpenUrl }))
 
 import type { RenderContext } from '@/components/RichContentRenderer/context'
+import { renderInlineContent } from '@/components/RichContentRenderer/marks/inline'
 import { renderTextInline } from '@/components/RichContentRenderer/marks/text'
 import type { PMMark, TextNode } from '@/editor/types'
 
@@ -200,5 +201,37 @@ describe('highlight colours (#6759)', () => {
       <>{renderTextInline(textNode('x', [{ type: 'highlight' }]), 'k', ctx)}</>,
     )
     expect(container.querySelector('mark')).not.toHaveAttribute('data-highlight-color')
+  })
+})
+
+describe('the arrow of a link of several runs', () => {
+  const run = (text: string, href: string, ...marks: PMMark[]) =>
+    textNode(text, [{ type: 'link', attrs: { href } }, ...marks])
+
+  it('is drawn once, after the last of them, and after each of two links', () => {
+    const map = 'https://example.com/map'
+    const { container } = render(
+      <>
+        {renderInlineContent(
+          [
+            run('the ', map),
+            run('old', map, { type: 'bold' }),
+            run(' map', map),
+            run('two', 'https://example.com/2'),
+            textNode(' end'),
+          ],
+          'k',
+          ctx,
+        )}
+      </>,
+    )
+    const links = [...container.querySelectorAll('.external-link')]
+    const drawn = links.map((link) => [link.textContent, link.querySelector('svg') !== null])
+    expect(drawn).toEqual([
+      ['the ', false],
+      ['old', false],
+      [' map', true],
+      ['two', true],
+    ])
   })
 })

@@ -22,6 +22,7 @@ import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
+import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { useBlockStore } from '@/stores/blocks'
 
 // Only used by the findings-2/48 integration tests (real useDraftAutosave
@@ -153,6 +154,7 @@ describe('useEditorBlur', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     // Clean up any portal elements left in the DOM
     for (const el of document.querySelectorAll(EDITOR_PORTAL_SELECTOR)) {
       el.remove()
@@ -241,6 +243,52 @@ describe('useEditorBlur', () => {
       expect(mockEdit).not.toHaveBeenCalled()
       expect(mockDiscardDraft).toHaveBeenCalledOnce()
       expect(mockSetFocused).toHaveBeenCalledWith(null)
+    })
+  })
+
+  describe('the window losing the focus', () => {
+    /** Blur `roving`'s block B1 as another window takes the focus. */
+    function leaveWindow(roving: ReturnType<typeof makeRovingEditor>) {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+      const edit = vi.fn(() => Promise.resolve(true))
+      const flush = vi.fn(() => Promise.resolve())
+      const setFocused = vi.fn()
+      const unregister = registerActiveDraftFlush('B1', flush)
+      const { result } = renderHook(() =>
+        useEditorBlur({
+          rovingEditor: roving,
+          blockId: 'B1',
+          edit,
+          splitBlock: vi.fn(),
+          setFocused,
+          discardDraft: vi.fn(),
+        }),
+      )
+      act(() => {
+        result.current.handleBlur(makeFocusEvent())
+      })
+      unregister()
+      return { edit, flush, setFocused }
+    }
+
+    it('saves the text and keeps the block edited', () => {
+      const roving = makeRovingEditor({ activeBlockId: 'B1' })
+      const { flush, setFocused } = leaveWindow(roving)
+      expect(flush).toHaveBeenCalledOnce()
+      expect(roving.unmount).not.toHaveBeenCalled()
+      expect(setFocused).not.toHaveBeenCalled()
+    })
+
+    it('saves a new block once', () => {
+      const roving = makeRovingEditor({
+        activeBlockId: 'B1',
+        originalMarkdown: '',
+        getMarkdown: () => 'typed',
+      })
+      const { edit, flush } = leaveWindow(roving)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed', { baseText: '' })
+      expect(flush).not.toHaveBeenCalled()
+      expect(roving.unmount).not.toHaveBeenCalled()
     })
   })
 
