@@ -101,8 +101,6 @@ export function ToolbarFrame({
     sentinelRef,
     items,
     isTouch ? TOUCH_OVERFLOW_TRIGGER_WIDTH_PX : OVERFLOW_TRIGGER_WIDTH_PX,
-    // The bar's `gap-1` on touch, `gap-0.5` beside its editor.
-    isTouch ? 4 : 2,
   )
 
   const closeOverflow = () => setOverflowPopoverOpen(false)

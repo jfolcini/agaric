@@ -32,6 +32,7 @@ import {
   isInlinePropertyKey,
 } from '@/lib/inline-property-parse'
 import { nameKey, normalizeTagName } from '@/lib/name-tokens'
+import { cleanPath } from '@/lib/page-tree'
 import { joinListItems, RUST_F64, splitListItems } from '@/lib/property-list'
 import { compareNocase, compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { RUST_TRIM } from '@/lib/tauri-mock/coerce'
@@ -1496,13 +1497,7 @@ const PAGES_PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
  * empty segments dropped, else "Imported Page".
  */
 function importTitle(filename: string | null): string {
-  const namespaceTitle = (filename ?? '')
-    .replace(/\.md$/i, '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .map((seg) => seg.trim())
-    .filter((seg) => seg.length > 0)
-    .join('/')
+  const namespaceTitle = cleanPath((filename ?? '').replace(/\.md$/i, '').replace(/\\/g, '/'))
   return namespaceTitle.length > 0 ? namespaceTitle : 'Imported Page'
 }
 

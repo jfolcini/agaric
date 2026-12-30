@@ -11,7 +11,7 @@ export const pageSource: Record<string, string> = {
   'pageSource.hintTouch':
     'Eine Leerzeile trennt Blöcke; Listeneinträge brauchen keine. „Neue Zeile“ in der Symbolleiste beginnt eine neue Zeile im selben Block. Löschst du die Zeilen eines Blocks, wird er gelöscht, und beim Zusammenführen zweier Blöcke wird der zweite gelöscht.',
   'pageSource.hint':
-    'Eine Leerzeile trennt Blöcke; Listeneinträge brauchen keine. Enter beginnt einen neuen Block und Shift+Enter eine neue Zeile im selben Block. Jeder Block behält beim Bearbeiten seine ID, und ein Block, den du ausschneidest und wieder einfügst, wird verschoben. Löschst du die Zeilen eines Blocks, wird er gelöscht, und beim Zusammenführen zweier Blöcke wird der zweite gelöscht. Escape verlässt den Editor und fragt vorher nach, wenn du etwas geändert hast.',
+    'Eine Leerzeile trennt Blöcke; Listeneinträge brauchen keine. Die Eingabetaste beginnt einen neuen Block und Umschalt+Eingabe eine neue Zeile im selben Block. Jeder Block behält beim Bearbeiten seine ID, und ein Block, den du ausschneidest und wieder einfügst, wird verschoben. Löschst du die Zeilen eines Blocks, wird er gelöscht, und beim Zusammenführen zweier Blöcke wird der zweite gelöscht. Esc verlässt den Editor und fragt vorher nach, wenn du etwas geändert hast.',
   'pageSource.draftRestored': 'Deine nicht gespeicherten Änderungen wurden wiederhergestellt.',
   'pageSource.ulidHint': 'Verweist auf {{title}}',
   'pageSource.ulidHintDeleted': 'Verweist auf {{title}}, gelöscht oder nicht vorhanden',
@@ -68,7 +68,7 @@ export const pageSource: Record<string, string> = {
   'pageMode.saveFailedCopyNow':
     'Einige Änderungen an dieser Seite konnten nicht gespeichert werden, und es konnte keine Sicherheitskopie deines Textes angelegt werden. Kopiere ihn jetzt.',
   'pageMode.placeholder':
-    'Tippe [[ zum Verknüpfen, @ zum Taggen, (( für einen Blockverweis · Shift+Enter für einen Zeilenumbruch',
+    'Tippe [[ zum Verknüpfen, @ zum Taggen, (( für einen Blockverweis · Umschalt+Eingabe für einen Zeilenumbruch',
   'pageMode.footerHint.markdown': 'Unterstützt Markdown',
   'pageMode.footerHint.commands': 'Tippe / für Befehle',
   'referenceSheet.markdown.title': 'Markdown',

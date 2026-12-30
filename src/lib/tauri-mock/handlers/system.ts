@@ -39,7 +39,6 @@ function mirrorStatus(): MirrorStatus {
     supported: true,
     folder: appSettings.get(MIRROR_FOLDER_KEY) ?? null,
     paused: null,
-    folder_missing: false,
     diverged: [],
     failed: [],
     last_pass_ms: null,

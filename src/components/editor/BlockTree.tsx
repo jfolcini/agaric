@@ -45,7 +45,7 @@ import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { sharesBeside } from '@/components/block-tree/selection-shares'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
-import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
+import { type BlockActions, BlockActionsProvider } from '@/components/block-tree/use-block-actions'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import { useBlockCollapse } from '@/components/block-tree/use-block-collapse'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
@@ -76,7 +76,7 @@ import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block
 import { type HeldZoom, useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useFindReveal } from '@/components/block-tree/use-find-reveal'
-import { useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import { onTickedBlocks, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
@@ -178,6 +178,27 @@ const SELECTION_MOVED_KEYS: Record<SelectionMoveKind, string> = {
   dedent: 'announce.blockDedented',
   up: 'announce.blockMovedUp',
   down: 'announce.blockMovedDown',
+}
+
+/** The block menu's rows on a selection: each tree of a journal view acts on its own ticked blocks. */
+const ON_SELECTION: Pick<
+  BlockActions,
+  | 'onBatchDelete'
+  | 'onBatchMove'
+  | 'onBatchCyclePriority'
+  | 'onBatchCycleTodo'
+  | 'onBatchTurnInto'
+  | 'onBatchToggleCollapse'
+> = {
+  onBatchDelete: () => onTickedBlocks((tree) => tree.onDelete()),
+  onBatchMove: (_, kind) =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onMove(ids, kind))),
+  onBatchCyclePriority: () =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onCyclePriority(ids))),
+  onBatchCycleTodo: () => onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onCycleTodo(ids))),
+  onBatchTurnInto: (_, ...into) =>
+    onTickedBlocks((tree, ids) => tree.inTurn(() => tree.onTurnInto(ids, ...into))),
+  onBatchToggleCollapse: (_, fold) => onTickedBlocks((tree, ids) => tree.onFold(ids, fold)),
 }
 
 /**
@@ -812,7 +833,7 @@ export function BlockTree({
   // Zoom-in does not require children, so a zoomed leaf would show a blank pane.
   // Insert a child under the zoom root via a non-wholesale splice (the page
   // outside the zoom root is preserved).
-  useBlockZoomEmptySeed({
+  const removeLeftEmpty = useBlockZoomEmptySeed({
     enabled: autoCreateFirstBlock,
     loading,
     zoomedBlockId,
@@ -1051,12 +1072,11 @@ export function BlockTree({
   const rovingBlockIsForeign =
     useSyncExternalStore(subscribeActiveEmbed, getActiveEmbed) != null && focusedBlockId == null
   const ownsRovingBlock = !rovingBlockIsForeign
-  // The three content handlers write through the host page store, so on a
-  // foreign block the IPC commits while the optimistic update no-ops (a write
-  // with no UI trace until reload) and the undo entry is filed under the wrong
-  // page. `/todo`, `/priority`, `/due`, `/date` and the `[] ` checkbox and
-  // `- ` / `1. ` list syntaxes all route through here, so they register a
-  // no-op, as the inert keymap below does.
+  // The slash commands write through the host page store, so on a foreign block
+  // the IPC commits while the optimistic update no-ops (a write with no UI
+  // trace until reload) and the undo entry is filed under the wrong page: they
+  // register a no-op, as the inert keymap below does. A typed checkbox or list
+  // marker writes through the block's own store (`typedBlock`).
   const whenOwned = <A extends unknown[]>(fn: (...args: A) => void): ((...args: A) => void) =>
     ownsRovingBlock ? fn : () => {}
   dispatch.on('flush', handleFlush)
@@ -1064,8 +1084,8 @@ export function BlockTree({
     'slashCommand',
     whenOwned((item) => void handleSlashCommand(item)),
   )
-  dispatch.on('checkbox', whenOwned(handleCheckboxSyntax))
-  dispatch.on('listStyle', whenOwned(handleListStyleSyntax))
+  dispatch.on('checkbox', handleCheckboxSyntax)
+  dispatch.on('listStyle', handleListStyleSyntax)
   // No `propertySelect` handler is registered: the `::` picker inserts the
   // `key:: ` inline text, and the save-time parser in `useBlockFlush` commits
   // the `key:: value` line to the property system when the block flushes. The
@@ -1566,7 +1586,7 @@ export function BlockTree({
         blockId: prevId,
         zoomedBlockId,
         spaceId,
-        remove,
+        remove: removeLeftEmpty,
         readBlocks: () => pageStore.getState().blocks,
         isPageTruncated: () => pageStore.getState().truncatedTotal !== null,
         // A click away and straight back during the metadata probe must not
@@ -1574,7 +1594,7 @@ export function BlockTree({
         isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
       }),
     )
-  }, [focusedBlockId, remove, pageStore, zoomedBlockId, load])
+  }, [focusedBlockId, removeLeftEmpty, pageStore, zoomedBlockId, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─
   useBlockTreeKeyboardShortcuts({
@@ -1610,6 +1630,7 @@ export function BlockTree({
     onMove: moveSelection,
     onCycleTodo: cycleSelectionTodo,
     onSetPriority: handleBatchSetPriority,
+    onCyclePriority: cycleSelectionPriority,
     onTurnInto: turnBlocksInto,
     onFold: foldSelection,
     onDelete: handleBatchDelete,
@@ -1735,9 +1756,6 @@ export function BlockTree({
     (blockId: string) => void handleDuplicate(blockId),
     [handleDuplicate],
   )
-  // Bulk-delete the active multi-selection from the long-press / right-click
-  // context menu (batch delete + undo toast).
-  const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
   // A row's own delete, by swipe or menu. A deleted block left in the selection would keep the page
   // in selection mode, where a tap ticks a row, with no bar to end it.
   const handleDeleteRow = useCallback(
@@ -1774,15 +1792,10 @@ export function BlockTree({
     onSelect: handleSelect,
     onTurnInto: handleTurnInto,
     onDuplicate: handleDuplicateAction,
-    onBatchDelete: handleBatchDeleteAction,
-    onBatchMove: moveSelection,
+    ...ON_SELECTION,
     onMoveToPage: openMoveToPage,
     onCopy: handleCopy,
     onPaste: pasteFromClipboard,
-    onBatchCyclePriority: cycleSelectionPriority,
-    onBatchCycleTodo: cycleSelectionTodo,
-    onBatchTurnInto: turnBlocksInto,
-    onBatchToggleCollapse: foldSelection,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
     resolveBlockStatus: resolve.resolveBlockStatus,

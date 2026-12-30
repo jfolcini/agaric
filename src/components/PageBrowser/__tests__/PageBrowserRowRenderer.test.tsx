@@ -95,6 +95,7 @@ function baseProps(
     sectionLabelId: 'section-label',
     filterText: '',
     isFiltering: false,
+    sortedByCreation: false,
     aliasMatchId: null,
     isStarred: () => false,
     toggleStar: vi.fn(),
