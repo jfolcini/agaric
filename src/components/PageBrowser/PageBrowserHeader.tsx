@@ -48,8 +48,8 @@ import { useNavigationStore } from '@/stores/navigation'
 /** Registered on touch so the view falls back to its container, not the search input. */
 const NO_PRIMARY_FOCUS: RefObject<HTMLElement | null> = { current: null }
 
-/** The pane, in px, whose full row fits: 640 px and the gutters. */
-const FULL_ROW_MIN_PANE_WIDTH = 688
+/** The pane, in px, whose full row fits; German and French need a little more. */
+const FULL_ROW_MIN_PANE_WIDTH = 800
 
 const VIEW_BUTTONS = (['templates', 'query'] as const).flatMap((view) =>
   NAV_ITEMS.filter((item) => item.id === view),
