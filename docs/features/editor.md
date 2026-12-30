@@ -500,9 +500,10 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
 - **Block shortcuts work only at the start of a block.**
   `#`, `-` or `>` and a space, or a code fence, turn the block into a heading, list, quote or code at its start; typed mid-paragraph they stay text (a `#` there opens the tag picker instead).
 - **`Ctrl+Z` undoes typing first, then the page.**
-  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret kept in place.
+  In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret put where the text changed, else kept in place.
   A redo ends at the words you had: one `Ctrl+Z` too many costs none.
   A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
+  A slash command that changes the block (`/p1`, `/todo`, `/h2`) is taken back alone too, and in the block editor the typed command does not come back.
   A line you emptied and left comes back, with its text, in one press.
 - **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
   That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, a meeting, an attached file, and a picture's size or caption.
@@ -510,6 +511,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   With no such change it undoes the open page's last operation, or in the journal that of the day you last worked in.
   It never reaches back to what you did on an earlier screen.
   `Ctrl+Y` / `Ctrl+Shift+Z` redo, in the order you undid.
+  When nothing of what an undo or redo changed is on the screen, the page scrolls to it.
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.

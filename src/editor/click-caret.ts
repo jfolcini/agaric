@@ -55,6 +55,17 @@ function textRuns(node: DocJson, runs: string[] = []): string[] {
   return runs
 }
 
+/** Where the text that makes `after` of `before` ends; null when their text is the same. */
+export function endOfChange(before: string, after: string): TextPoint | null {
+  const [was, is] = [before, after].map((content) => textRuns(parse(content) as DocJson).join(''))
+  if (was === undefined || is === undefined || was === is) return null
+  const shorter = Math.min(was.length, is.length)
+  let kept = 0
+  while (kept < shorter && was.at(-1 - kept) === is.at(-1 - kept)) kept += 1
+  const textOffset = is.length - kept
+  return { textOffset, bias: textOffset === 0 ? 'after' : 'before' }
+}
+
 /** The DOM point under `x, y`: Chromium and Firefox name it a position, WebKit a range. */
 export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   const position = document.caretPositionFromPoint?.(x, y)

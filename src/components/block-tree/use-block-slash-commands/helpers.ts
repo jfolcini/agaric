@@ -9,11 +9,13 @@ import type {
   DatePickerMode,
   SlashCommandContext,
 } from '@/components/block-tree/use-block-slash-commands/types'
+import { clearHistory } from '@/editor/clear-history'
 import { holdEditorSelection } from '@/editor/held-selection'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import type { PickerItem } from '@/editor/SuggestionList'
 import type { DocNode } from '@/editor/types'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import type { OpRef } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -22,15 +24,24 @@ import { holdUndo } from '@/stores/undo-holds'
 
 /**
  * `opRefs` threads a command's `op_refs` (the exact op-log refs it appended)
- * into the undo store so Ctrl+Z is ref-addressed. Handlers whose command
- * returns none (`setPriority`) omit it — the undo store records a
- * positional-fallback entry.
+ * into the undo store so Ctrl+Z is ref-addressed. `opens` keeps the command from
+ * joining what was typed just before it.
  */
-export function notifyUndo(rootParentId: string | null, opRefs?: OpRef[]): void {
+export function notifyUndo(rootParentId: string | null, opRefs: OpRef[], opens = false): void {
   if (!rootParentId) return
-  const { onNewAction } = useUndoStore.getState()
-  if (opRefs) onNewAction(rootParentId, opRefs)
-  else onNewAction(rootParentId)
+  useUndoStore.getState().onNewAction(rootParentId, opRefs, undefined, { opens })
+}
+
+/**
+ * Save what was typed before a command that writes a value: the command is a step of the page,
+ * and the editor's own steps, the typed `/word` among them, would come before it at Ctrl+Z. Text
+ * that could not be saved keeps them.
+ */
+export async function saveTyping(ctx: SlashCommandContext): Promise<void> {
+  await flushActiveDraft()
+  const { editor, activeBlockId, storedMarkdown } = ctx.rovingEditor
+  if (ctx.blockText || !editor || activeBlockId !== ctx.blockId) return
+  if (readCurrentContent(ctx) === storedMarkdown) clearHistory(editor)
 }
 
 /** A family's parent row (`/turn`, `/effort`, `/repeat`) does nothing itself: it opens the menu on its family. */
@@ -95,7 +106,7 @@ export async function applyContentEdit(
     // resurrect the wrong content. Mirror the `pageStore.edit()`
     // contract (`edit` in `src/stores/page-blocks-reducers.ts`) by calling `notifyUndo` here.
     // Thread the edit's op ref(s) for ref-addressed undo.
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     return true
   } catch {
     notify.error(ctx.t(failKey))

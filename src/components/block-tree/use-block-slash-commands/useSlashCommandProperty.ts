@@ -2,12 +2,11 @@
  * Property-related slash commands: TODO state, priority, assignee, location,
  * effort, repeat, repeat-limit, attach, voice.
  *
- * All handlers mutate `block_properties` (or, for the four hot-path columns
- * `todo_state` / `priority`, the column directly via `setTodoStateCmd` /
- * `setPriorityCmd`) and notify the undo store. Pure ctx-driven — empty
- * `useMemo` dep array, no `oxlint-disable react-hooks/exhaustive-deps`.
+ * All handlers mutate `block_properties` or a column of the block, and notify
+ * the undo store. Pure ctx-driven — empty `useMemo` dep array, no
+ * `oxlint-disable react-hooks/exhaustive-deps`.
  *
- * Every mutating handler below opens with `await flushActiveDraft()`;
+ * Every mutating handler below opens with `await saveTyping(ctx)`;
  * `useSlashCommandStructural.handleListStyle`'s docblock is why. The handlers
  * that write nothing need no flush: `handleAssigneeOrLocation`, the `custom`
  * assignee/location presets, `handleAttach` and `/voice` open a drawer, a file
@@ -16,12 +15,15 @@
 
 import { useMemo } from 'react'
 
-import { notifyUndo, openFamily } from '@/components/block-tree/use-block-slash-commands/helpers'
+import {
+  notifyUndo,
+  openFamily,
+  saveTyping,
+} from '@/components/block-tree/use-block-slash-commands/helpers'
 import type {
   SlashCommandContext,
   SlashHandlerTables,
 } from '@/components/block-tree/use-block-slash-commands/types'
-import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
@@ -44,7 +46,7 @@ import { attachFile } from '@/stores/attach-file'
  */
 async function handleTodoState(ctx: SlashCommandContext, state: string): Promise<void> {
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const wasTask =
       (ctx.pageStore.getState().blocksById.get(ctx.blockId)?.todo_state ?? null) !== null
     const release = ctx.pageStore.getState().holdLoads()
@@ -56,7 +58,7 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
       if (ctx.clearListStyle) ctx.clearListStyle()
       else refs = [...refs, ...(await clearListStyles([ctx.blockId]))]
     }
-    notifyUndo(ctx.rootParentId, refs)
+    notifyUndo(ctx.rootParentId, refs, true)
     await reloadIfRepeating(ctx.blockId, state, ctx.pageStore)
   } catch (err) {
     if (err instanceof TaskStateKept) return
@@ -66,10 +68,21 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
 
 async function handlePriority(ctx: SlashCommandContext, priority: string): Promise<void> {
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const release = ctx.pageStore.getState().holdLoads()
-    unwrap(await commands.setPriority(ctx.blockId, priority).finally(release))
-    notifyUndo(ctx.rootParentId)
+    // Not `setPriority`, which names no op: the undo would then take the typing before it too.
+    const { op_refs } = unwrap(
+      await commands
+        .setProperty(ctx.blockId, 'priority', {
+          value_text: priority,
+          value_num: null,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+        })
+        .finally(release),
+    )
+    notifyUndo(ctx.rootParentId, op_refs, true)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, priority } : b)),
     }))
@@ -100,7 +113,7 @@ async function handleAssigneePreset(
   }
   const value = label.split(' — ')[0]?.replace('ASSIGNEE ', '')
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const resp = unwrap(
       await commands.setProperty(ctx.blockId, 'assignee', {
         value_text: value ?? null,
@@ -110,7 +123,7 @@ async function handleAssigneePreset(
         value_bool: null,
       }),
     )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     notify.success(ctx.t('blockTree.setAssigneeMessage', { value }))
   } catch {
     notify.error(ctx.t('blockTree.setAssigneeFailed'))
@@ -128,7 +141,7 @@ async function handleLocationPreset(
   }
   const value = label.split(' — ')[0]?.replace('LOCATION ', '')
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const resp = unwrap(
       await commands.setProperty(ctx.blockId, 'location', {
         value_text: value ?? null,
@@ -138,7 +151,7 @@ async function handleLocationPreset(
         value_bool: null,
       }),
     )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     notify.success(ctx.t('blockTree.setLocationMessage', { value }))
   } catch {
     notify.error(ctx.t('blockTree.setLocationFailed'))
@@ -153,7 +166,7 @@ async function handleEffort(ctx: SlashCommandContext, value: string): Promise<vo
   // can never produce a valid value, so EFFORT_COMMANDS offers no "Custom…"
   // entry and only the fixed buckets reach here.
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const resp = unwrap(
       await commands.setProperty(ctx.blockId, 'effort', {
         value_text: value,
@@ -163,7 +176,7 @@ async function handleEffort(ctx: SlashCommandContext, value: string): Promise<vo
         value_bool: null,
       }),
     )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     notify.success(ctx.t('slash.effortSet', { value }))
   } catch {
     notify.error(ctx.t('slash.effortFailed'))
@@ -173,7 +186,7 @@ async function handleEffort(ctx: SlashCommandContext, value: string): Promise<vo
 async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise<void> {
   if (sub === 'remove') {
     try {
-      await flushActiveDraft()
+      await saveTyping(ctx)
       const countResp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat-count'))
       const untilResp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat-until'))
       // `delete_property` now surfaces `op_refs` (was a `null`
@@ -182,7 +195,7 @@ async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise
       // their refs into a single notification (they coalesce into one undo
       // entry). Skip when both were idempotent no-ops (nothing appended).
       const opRefs = [...countResp.op_refs, ...untilResp.op_refs]
-      if (opRefs.length > 0) notifyUndo(ctx.rootParentId, opRefs)
+      if (opRefs.length > 0) notifyUndo(ctx.rootParentId, opRefs, true)
       notify.success(ctx.t('blockTree.repeatEndConditionRemoved'))
     } catch {
       notify.error(ctx.t('blockTree.removeEndConditionFailed'))
@@ -192,7 +205,7 @@ async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise
   const count = Number.parseInt(sub, 10)
   if (Number.isNaN(count)) return
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const resp = unwrap(
       await commands.setProperty(ctx.blockId, 'repeat-count', {
         value_text: null,
@@ -202,7 +215,7 @@ async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise
         value_bool: null,
       }),
     )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     notify.success(ctx.t('blockTree.repeatLimitedMessage', { count }))
   } catch {
     notify.error(ctx.t('blockTree.setRepeatLimitFailed'))
@@ -212,11 +225,11 @@ async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise
 async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<void> {
   if (value === 'remove') {
     try {
-      await flushActiveDraft()
+      await saveTyping(ctx)
       const resp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat'))
       // See handleRepeatLimit: delete_property is now undoable by
       // ref; skip the undo push on an idempotent no-op (empty `op_refs`).
-      if (resp.op_refs.length > 0) notifyUndo(ctx.rootParentId, resp.op_refs)
+      if (resp.op_refs.length > 0) notifyUndo(ctx.rootParentId, resp.op_refs, true)
       notify.success(ctx.t('slash.repeatRemoved'))
     } catch {
       notify.error(ctx.t('slash.repeatRemoveFailed'))
@@ -224,7 +237,7 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
     return
   }
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     const resp = unwrap(
       await commands.setProperty(ctx.blockId, 'repeat', {
         value_text: value,
@@ -234,7 +247,7 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
         value_bool: null,
       }),
     )
-    notifyUndo(ctx.rootParentId, resp.op_refs)
+    notifyUndo(ctx.rootParentId, resp.op_refs, true)
     // ctx.t is typed as the file-local loose `TFn` to keep the dispatcher
     // generic; formatRepeatLabel takes the strict i18next `TFunction`. The
     // cast is safe because ctx.t IS the i18next translator at runtime —
@@ -261,7 +274,7 @@ async function attachPicked(ctx: SlashCommandContext, file: File): Promise<void>
     ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
     : undefined
   try {
-    await flushActiveDraft()
+    await saveTyping(ctx)
     await attachFile(ctx.rootParentId, ctx.blockId, { filename, mimeType, blob: file })
     if (progressToastId !== undefined) notify.dismiss(progressToastId)
     notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))

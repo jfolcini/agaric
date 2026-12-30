@@ -27,6 +27,7 @@ import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lastInteractedTree } from '@/lib/last-interacted-tree'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { scrollParentY } from '@/lib/scroll-parent'
 import { clampText } from '@/lib/text-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
@@ -213,6 +214,26 @@ export function shownText(content: string): string {
   return clampText(lines.find((line) => line !== '') ?? '', 40)
 }
 
+/** Scroll to what a step changed when none of it is on the screen. */
+function revealChange(blockIds: readonly string[]): void {
+  const reveal = () => {
+    const rows = blockIds.flatMap(
+      (id) =>
+        document.querySelector<HTMLElement>(
+          `li[data-block-id="${id}"], [data-page-block-id="${id}"]`,
+        ) ?? [],
+    )
+    const seen = rows.some((row) => {
+      const view = scrollParentY(row)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight }
+      const { top, bottom } = row.getBoundingClientRect()
+      return bottom > view.top && top < view.bottom
+    })
+    if (!seen) rows[0]?.scrollIntoView({ block: 'center' })
+  }
+  // Past the frame in which an editor put back on its block scrolls to its caret.
+  requestAnimationFrame(() => requestAnimationFrame(reveal))
+}
+
 /**
  * Run one page undo or redo, reload what it changed, and say what it did with a
  * button for the way back. The message goes once that button would do something
@@ -256,6 +277,7 @@ async function runStep(pageId: string, direction: Direction): Promise<boolean> {
       : ''
   const text =
     title || textIn(blocksOf(pageId)) || textIn(before) || (await textElsewhere(elsewhere))
+  revealChange(step.blockIds)
   const stands = () => buttonTarget(pageId, direction) === target
   if (target === undefined || press < nothingLeftPress || !stands()) return true
 

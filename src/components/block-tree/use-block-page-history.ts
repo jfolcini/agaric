@@ -7,13 +7,16 @@
  * the undo because a reload keeps the focused block's old text, then the
  * editor goes back on the same block with its reloaded text, or, when the
  * undo removed that block, on the nearest row above it still there (the one
- * Enter came from, or a paste was made in).
+ * Enter came from, or a paste was made in). The caret goes where the text
+ * changed, or stays where it was.
  * The page is the tree's own, so in the journal it is the block's day.
  */
 
 import type { RefObject } from 'react'
 import { useCallback } from 'react'
 
+import { endOfChange } from '@/editor/click-caret'
+import { holdSelection } from '@/editor/held-selection'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { performPageRedo, performPageUndo, runBlockPageHistory } from '@/hooks/useUndoShortcuts'
 import { useBlockStore } from '@/stores/blocks'
@@ -53,6 +56,8 @@ export function useBlockPageHistory({
       if (!redo) while (handle.editor?.commands.redo());
       const loaded = handle.originalMarkdown
       const base = handle.storedMarkdown
+      const { doc, selection } = handle.editor?.state ?? {}
+      const held = doc && selection ? holdSelection(doc, selection) : null
       const changed = handle.unmount()
       // Leaving the block for the undo is not leaving it empty: an Enter stub stays.
       preserveEmptyBlockIdsRef.current.add(blockId)
@@ -76,12 +81,20 @@ export function useBlockPageHistory({
           return
         }
       }
+      const before = pageStore.getState().blocksById
       await (redo ? performPageRedo(pageId) : performPageUndo(pageId))
       const { blocksById } = pageStore.getState()
       const target = blocksById.get([blockId, ...upward].find((id) => blocksById.has(id)) ?? '')
       if (!target || useBlockStore.getState().focusedBlockId !== null) return
       useBlockStore.getState().setFocused(target.id)
-      handle.mount(target.id, target.content ?? '')
+      const text = target.content ?? ''
+      const old = before.get(target.id)?.content ?? ''
+      // The row above the block that went took back the text an Enter had split off it: the caret
+      // is where the two meet, the end of the old text.
+      const joined = target.id !== blockId && text.startsWith(old)
+      const caret = joined ? endOfChange('', old) : endOfChange(old, text)
+      const kept = target.id === blockId ? held : null
+      handle.mount(target.id, text, { cursorPlacement: caret ?? kept ?? 'end' })
     },
     [visibleIdsRef, preserveEmptyBlockIdsRef, edit, splitBlock, pageStore],
   )

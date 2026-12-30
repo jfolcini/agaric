@@ -18,6 +18,7 @@ import {
   notifyUndo,
   openFamily,
   readCurrentContent,
+  saveTyping,
 } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type {
   SlashCommandContext,
@@ -154,8 +155,8 @@ async function handleListStyle(
     // Before the flush answers: an Enter pressed meanwhile continues the list.
     const settle = showListStyle(ctx.blockId, style)
     try {
-      await flushActiveDraft()
-      notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
+      await saveTyping(ctx)
+      notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style), true)
       settle(true)
     } catch (err) {
       settle(false)

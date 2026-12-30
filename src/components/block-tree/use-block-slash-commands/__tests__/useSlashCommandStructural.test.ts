@@ -150,7 +150,9 @@ describe('useSlashCommandStructural — headings', () => {
     const { ctx } = makeSyntheticCtx()
     await result.current.exact['h1']?.(ctx, { id: 'h1', label: 'Heading 1' })
     // The edit's captured op_refs ride along for ref-addressed undo.
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }], undefined, {
+      opens: true,
+    })
   })
 })
 

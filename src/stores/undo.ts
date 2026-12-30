@@ -228,14 +228,15 @@ interface UndoStore {
    * no-op and is ignored. `coalesceKey` groups same-key actions, and
    * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
    * never joins the top entry, so a paste's toast Undo does not take the typing
-   * flushed just before it. `offPage` marks a write from outside the page, and `name`
+   * flushed just before it. `opens` starts an entry too, which the rest of its
+   * `holdUndoWhile` action joins. `offPage` marks a write from outside the page, and `name`
    * is what the messages of its undo and redo call it (`undo.op.*`, `redo.op.*`).
    */
   onNewAction: (
     pageId: string,
     opRefs?: OpRef[],
     coalesceKey?: string,
-    opts?: { merge?: boolean; offPage?: boolean; name?: string },
+    opts?: { merge?: boolean; opens?: boolean; offPage?: boolean; name?: string },
   ) => void
 
   /**
@@ -778,7 +779,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true, offPage, name } = {}) => {
+    onNewAction: (
+      writtenPageId,
+      opRefs,
+      coalesceKey,
+      { merge = true, opens, offPage, name } = {},
+    ) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
@@ -812,6 +818,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           let undoStack: UndoStackEntry[]
           if (
             merge &&
+            !opens &&
             top !== undefined &&
             (sameKeyGroup || sameAction || withinWindow) &&
             withinCoalesceCap

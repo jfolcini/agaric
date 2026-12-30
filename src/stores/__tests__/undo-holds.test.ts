@@ -377,7 +377,7 @@ it.each(KIND_CHANGES)(
   },
 )
 
-it('one undo takes back /h2 and the typing it saved, however late the answer', async () => {
+it('one undo takes back /h2 alone, and the next the typing it saved, however late the answer', async () => {
   const written = '## typed'
   const page = await loadedPage()
   const before = await storedRows()
@@ -389,6 +389,8 @@ it('one undo takes back /h2 and the typing it saved, however late the answer', a
   await Promise.all(undoHolds(PAGE))
   expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
 
+  await useUndoStore.getState().undo(PAGE)
+  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe('typed')
   await useUndoStore.getState().undo(PAGE)
   expect(await storedRows()).toEqual(before)
 })
