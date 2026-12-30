@@ -94,6 +94,18 @@ pub async fn with_lowered_cap<F: Future>(cap: usize, f: F) -> F::Output {
     LOWERED_CAP.scope(cap, f).await
 }
 
+/// `f` with the cap this task runs under, for a test to spawn.
+#[cfg(any(test, feature = "test-util"))]
+pub fn keep_lowered_cap<F: Future>(f: F) -> impl Future<Output = F::Output> {
+    let cap = LOWERED_CAP.try_with(|cap| *cap);
+    async move {
+        match cap {
+            Ok(cap) => with_lowered_cap(cap, f).await,
+            Err(_) => f.await,
+        }
+    }
+}
+
 /// `cap`, or the one a test lowered it to (`with_lowered_cap`).
 pub fn or_lowered(cap: usize) -> usize {
     #[cfg(any(test, feature = "test-util"))]
