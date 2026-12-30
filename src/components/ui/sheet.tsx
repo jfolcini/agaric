@@ -85,36 +85,36 @@ const SheetOverlay = ({
 SheetOverlay.displayName = 'SheetOverlay'
 
 // A count, not a flag: one sheet stacked on another must not clear the other's mark.
-let openBottomSheets = 0
-const bottomSheetListeners = new Set<() => void>()
+let openSheets = 0
+const sheetListeners = new Set<() => void>()
 
-function subscribeBottomSheets(listener: () => void): () => void {
-  bottomSheetListeners.add(listener)
-  return () => bottomSheetListeners.delete(listener)
+function subscribeSheets(listener: () => void): () => void {
+  sheetListeners.add(listener)
+  return () => sheetListeners.delete(listener)
 }
 
-function changeOpenBottomSheets(delta: number): void {
-  openBottomSheets += delta
-  for (const listener of bottomSheetListeners) listener()
+function changeOpenSheets(delta: number): void {
+  openSheets += delta
+  for (const listener of sheetListeners) listener()
 }
 
 /**
- * Whether a bottom sheet is open. Not while one plays its exit: its scrim takes
- * no taps then, and a toast raised over the header would take the tap meant
- * for it.
+ * Whether a sheet is open, a phone's drawer included. Not while one plays its
+ * exit: its scrim takes no taps then, and a toast raised over the header would
+ * take the tap meant for it.
  */
-function useBottomSheetOpen(): boolean {
-  return useSyncExternalStore(subscribeBottomSheets, () => openBottomSheets > 0)
+function useSheetOpen(): boolean {
+  return useSyncExternalStore(subscribeSheets, () => openSheets > 0)
 }
 
 // Rendered inside the Content, which Radix keeps mounted through its exit, so it
 // marks the sheet while it is open, not for its whole time on screen.
-function BottomSheetMark(): null {
+function SheetMark(): null {
   const open = use(ModalOpenContext)
   useEffect(() => {
     if (!open) return
-    changeOpenBottomSheets(1)
-    return () => changeOpenBottomSheets(-1)
+    changeOpenSheets(1)
+    return () => changeOpenSheets(-1)
   }, [open])
   return null
 }
@@ -183,7 +183,7 @@ const SheetContent = ({
         {...pull}
         {...props}
       >
-        {side === 'bottom' && <BottomSheetMark />}
+        <SheetMark />
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close
@@ -311,5 +311,5 @@ export {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-  useBottomSheetOpen,
+  useSheetOpen,
 }

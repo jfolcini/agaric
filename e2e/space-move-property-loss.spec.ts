@@ -43,7 +43,10 @@ test('a batch move lists the properties it drops and their blocks, and drops the
   await page.getByTestId(`page-select-${PAGE_MEETINGS}`).click()
   const toolbar = page.getByRole('toolbar', { name: '1 selected', exact: true })
   await toolbar.getByTestId('page-batch-move-btn').click()
-  await chooseSelectOption(page, 'Choose a space…', 'Work')
+  await page.getByRole('combobox', { name: 'Choose a space…', exact: true }).click()
+  const work = page.getByRole('option', { name: 'Work', exact: true })
+  await expect(work.locator('[style*="background-color"]')).toBeVisible()
+  await work.click()
   await toolbar.getByTestId('page-batch-space-confirm').click()
 
   const dialog = activeAlertDialog(page)
