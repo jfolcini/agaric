@@ -80,6 +80,4 @@ export const errors: Record<string, string> = {
     'Ein Block kann nicht auf eine Seite verschoben werden, die unter ihm liegt.',
   'errorCode.moveTooDeep': 'Die Blöcke wären zu tief verschachtelt, daher wurde nichts verschoben.',
   'errorCode.alreadyReversed': 'Das ist bereits rückgängig gemacht.',
-  'errorCode.invalidPropertyName':
-    'Ein Eigenschaftsname kann die Buchstaben a bis z, Ziffern, - und _ enthalten und ist höchstens 64 Zeichen lang.',
 }

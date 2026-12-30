@@ -223,7 +223,6 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     sortOption,
     wireFilters,
     wireFiltersKey,
-    searching: filterText.trim() !== '',
   })
 
   const { starredIds, isStarred, toggle: toggleStar } = useStarredPages()
@@ -694,7 +693,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
       <PageFilters place="body" {...filterProps} />
 
-      <PageBrowserCreateRow name={createName} hidden={!allLoaded} />
+      <PageBrowserCreateRow name={createName} hidden={!showNoMatch} />
 
       {batchToolbar}
 
@@ -824,8 +823,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         )}
       </ViewListScrollArea>
 
-      {/* A page of that name may be among those still to be read. */}
-      <PageBrowserCreateRow name={createName} hidden={allLoaded} />
+      {/* Under what was found, which it would push down once the last page is read. */}
+      <PageBrowserCreateRow name={createName} hidden={showNoMatch} />
 
       <output className="sr-only" aria-live="polite">
         {loadMoreAnnouncement}

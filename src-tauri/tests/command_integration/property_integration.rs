@@ -1,5 +1,4 @@
 use super::common::*;
-use agaric_core::error::ValidationCode;
 use agaric_store::op_log;
 
 // ======================================================================
@@ -214,13 +213,7 @@ async fn set_property_inner_with_empty_key_returns_validation() {
     .await;
 
     assert!(
-        matches!(
-            result,
-            Err(AppError::Validation {
-                code: Some(ValidationCode::InvalidPropertyName),
-                ..
-            })
-        ),
+        matches!(result, Err(AppError::Validation { .. })),
         "empty property key must return AppError::Validation, got: {result:?}"
     );
 }
@@ -1203,13 +1196,7 @@ async fn create_property_def_empty_key_returns_validation() {
     let (pool, _dir) = test_pool().await;
     let result = create_test_property_def(&pool, String::new(), "text".into(), None).await;
     assert!(
-        matches!(
-            result,
-            Err(AppError::Validation {
-                code: Some(ValidationCode::InvalidPropertyName),
-                ..
-            })
-        ),
+        matches!(result, Err(AppError::Validation { .. })),
         "empty key must return Validation error"
     );
 }
@@ -1220,13 +1207,7 @@ async fn create_property_def_key_too_long_returns_validation() {
     let long_key = "a".repeat(65);
     let result = create_test_property_def(&pool, long_key, "text".into(), None).await;
     assert!(
-        matches!(
-            result,
-            Err(AppError::Validation {
-                code: Some(ValidationCode::InvalidPropertyName),
-                ..
-            })
-        ),
+        matches!(result, Err(AppError::Validation { .. })),
         "65-char key must return Validation error"
     );
 }
@@ -1236,13 +1217,7 @@ async fn create_property_def_invalid_chars_returns_validation() {
     let (pool, _dir) = test_pool().await;
     let result = create_test_property_def(&pool, "has spaces".into(), "text".into(), None).await;
     assert!(
-        matches!(
-            result,
-            Err(AppError::Validation {
-                code: Some(ValidationCode::InvalidPropertyName),
-                ..
-            })
-        ),
+        matches!(result, Err(AppError::Validation { .. })),
         "key with spaces must return Validation error"
     );
 }

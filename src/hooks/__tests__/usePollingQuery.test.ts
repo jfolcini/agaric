@@ -2,9 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { usePollingQuery } from '@/hooks/usePollingQuery'
-import type { UiCopy } from '@/lib/i18n'
-
-const LOAD_FAILED = 'Load failed' as UiCopy
+import { t } from '@/lib/i18n'
 
 describe('usePollingQuery', () => {
   beforeEach(() => {
@@ -95,31 +93,27 @@ describe('usePollingQuery', () => {
 
   // ── Error handling ─────────────────────────────────────────────
 
-  it('sets error state with errorMessage on failure', async () => {
+  it('sets error state on failure', async () => {
     const queryFn = vi.fn().mockRejectedValue(new Error('fail'))
-    const { result } = renderHook(() =>
-      usePollingQuery(queryFn, { intervalMs: 5000, errorMessage: LOAD_FAILED }),
-    )
+    const { result } = renderHook(() => usePollingQuery(queryFn, { intervalMs: 5000 }))
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
 
-    expect(result.current.error).toBe('Load failed')
+    expect(result.current.error).toBe(t('error.loadFailed'))
     expect(result.current.data).toBeNull()
   })
 
   it('clears error on successful poll', async () => {
     const queryFn = vi.fn().mockRejectedValueOnce(new Error('fail')).mockResolvedValueOnce('ok')
-    const { result } = renderHook(() =>
-      usePollingQuery(queryFn, { intervalMs: 5000, errorMessage: LOAD_FAILED }),
-    )
+    const { result } = renderHook(() => usePollingQuery(queryFn, { intervalMs: 5000 }))
 
     // First call fails
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(result.current.error).toBe('Load failed')
+    expect(result.current.error).toBe(t('error.loadFailed'))
 
     // Second call (at 5s) succeeds
     await act(async () => {
@@ -261,8 +255,7 @@ describe('usePollingQuery', () => {
       const qf2 = vi.fn().mockResolvedValue('fresh')
 
       const { result, rerender } = renderHook(
-        ({ qf }: { qf: () => Promise<string> }) =>
-          usePollingQuery(qf, { intervalMs: 5000, errorMessage: LOAD_FAILED }),
+        ({ qf }: { qf: () => Promise<string> }) => usePollingQuery(qf, { intervalMs: 5000 }),
         { initialProps: { qf: qf1 } },
       )
 

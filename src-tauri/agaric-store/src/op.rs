@@ -15,7 +15,6 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use agaric_core::error::ValidationCode;
 use agaric_core::ulid::{AttachmentId, BlockId};
 
 // ---------------------------------------------------------------------------
@@ -1038,22 +1037,16 @@ pub fn is_valid_property_key(key: &str) -> bool {
 pub fn validate_set_property(p: &SetPropertyPayload) -> Result<(), agaric_core::error::AppError> {
     // Validate key format: alphanumeric + hyphens + underscores, 1-64 chars
     if p.key.is_empty() || p.key.len() > 64 {
-        return Err(agaric_core::error::AppError::validation_coded(
-            ValidationCode::InvalidPropertyName,
-            format!(
-                "property key must be 1-64 characters, got {} characters",
-                p.key.len()
-            ),
-        ));
+        return Err(agaric_core::error::AppError::validation(format!(
+            "property key must be 1-64 characters, got {} characters",
+            p.key.len()
+        )));
     }
     if !is_valid_property_key(&p.key) {
-        return Err(agaric_core::error::AppError::validation_coded(
-            ValidationCode::InvalidPropertyName,
-            format!(
-                "property key must contain only alphanumeric characters, hyphens, and underscores, got '{}'",
-                p.key
-            ),
-        ));
+        return Err(agaric_core::error::AppError::validation(format!(
+            "property key must contain only alphanumeric characters, hyphens, and underscores, got '{}'",
+            p.key
+        )));
     }
 
     // Reject NaN / Infinity — these are not valid domain values and would
@@ -2576,9 +2569,8 @@ mod tests {
             value_list: None,
         };
         let err = validate_set_property(&p).unwrap_err();
-        assert_eq!(
-            err.validation_code(),
-            Some(ValidationCode::InvalidPropertyName),
+        assert!(
+            matches!(err, agaric_core::error::AppError::Validation { .. }),
             "empty key should be rejected"
         );
         assert!(err.to_string().contains("1-64 characters"));
@@ -2598,9 +2590,8 @@ mod tests {
             value_list: None,
         };
         let err = validate_set_property(&p).unwrap_err();
-        assert_eq!(
-            err.validation_code(),
-            Some(ValidationCode::InvalidPropertyName),
+        assert!(
+            matches!(err, agaric_core::error::AppError::Validation { .. }),
             "65-char key should be rejected"
         );
         assert!(err.to_string().contains("1-64 characters"));
@@ -2621,9 +2612,8 @@ mod tests {
                 value_list: None,
             };
             let err = validate_set_property(&p).unwrap_err();
-            assert_eq!(
-                err.validation_code(),
-                Some(ValidationCode::InvalidPropertyName),
+            assert!(
+                matches!(err, agaric_core::error::AppError::Validation { .. }),
                 "key '{key}' should be rejected"
             );
             assert!(

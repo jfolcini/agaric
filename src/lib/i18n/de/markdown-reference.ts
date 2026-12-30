@@ -65,7 +65,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.divider.description': 'Zeichnet eine waagerechte Linie.',
   'markdownReference.query.title': 'Abfrage',
   'markdownReference.query.description':
-    'Listet die Blöcke mit dem Tag project oder einem Tag, das mit project beginnt. Die Abfrage muss der einzige Text in ihrem Block sein.',
+    'Listet die Blöcke mit dem Tag project oder einem Tag darunter. Die Abfrage muss der einzige Text in ihrem Block sein.',
 
   'markdownReference.link.title': 'Link',
   'markdownReference.link.description': 'Verknüpft den Text mit einer Webadresse.',

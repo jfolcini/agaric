@@ -139,11 +139,6 @@ pub enum ValidationCode {
     /// Undoing an op that is undone already (`undo_op`, `undo_ops`). Coded so a
     /// message's *Undo* can take it for done, not for a failure.
     AlreadyReversed,
-    /// A property name that is empty, longer than 64 characters, or holds
-    /// anything but ASCII letters, digits, `-` and `_`
-    /// (`validate_property_def_shape`, `validate_set_property`). Coded so the
-    /// person who typed it reads what a name can hold, in their language.
-    InvalidPropertyName,
 }
 
 /// Helper struct matching the `{ kind, message, code? }` JSON shape that
@@ -926,7 +921,7 @@ mod tests {
         // The exact strings the old `"<Code>: …"` message prefixes spelled —
         // and the strings the TS `ValidationCode` union in bindings.ts (and
         // its runtime mirror in validation-codes.ts) discriminates on.
-        let cases: [(ValidationCode, &str); 20] = [
+        let cases: [(ValidationCode, &str); 19] = [
             (ValidationCode::InvalidGlob, "InvalidGlob"),
             (ValidationCode::InvalidRegex, "InvalidRegex"),
             (ValidationCode::InvalidDateFilter, "InvalidDateFilter"),
@@ -952,7 +947,6 @@ mod tests {
             (ValidationCode::MoveUnderItself, "MoveUnderItself"),
             (ValidationCode::MoveTooDeep, "MoveTooDeep"),
             (ValidationCode::AlreadyReversed, "AlreadyReversed"),
-            (ValidationCode::InvalidPropertyName, "InvalidPropertyName"),
         ];
         for (code, expected) in cases {
             assert_eq!(
@@ -1002,7 +996,6 @@ mod tests {
                 ValidationCode::MoveUnderItself => "MoveUnderItself",
                 ValidationCode::MoveTooDeep => "MoveTooDeep",
                 ValidationCode::AlreadyReversed => "AlreadyReversed",
-                ValidationCode::InvalidPropertyName => "InvalidPropertyName",
             }
         }
         for code in [
@@ -1025,7 +1018,6 @@ mod tests {
             ValidationCode::MoveUnderItself,
             ValidationCode::MoveTooDeep,
             ValidationCode::AlreadyReversed,
-            ValidationCode::InvalidPropertyName,
         ] {
             assert_eq!(
                 serde_json::to_value(code).expect("code serializes"),

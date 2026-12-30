@@ -90,7 +90,7 @@ export const markdownReference: Record<string, string> = {
   // name in the example {{query tag:#project}}: keep it as written.
   'markdownReference.query.title': 'Query',
   'markdownReference.query.description':
-    'Lists the blocks tagged project, or with a tag that starts with it. It must be the only text in its block.',
+    'Lists the blocks tagged project, or with a tag nested under it. It must be the only text in its block.',
 
   // Translators: Markdown reference, "Links, tags and embeds" section: name (.title) and
   // one-line description beside an untranslated syntax example. Symbols stay as written.

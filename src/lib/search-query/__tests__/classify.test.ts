@@ -177,7 +177,6 @@ describe('classify / parse', () => {
     const tok = ast.filters[0]
     if (tok && tok.kind === 'invalid') {
       expect(tok.error).toBe('unbalanced bracket')
-      expect(tok.error).toContain('unbalanced bracket')
     } else {
       throw new Error('expected invalid token')
     }
@@ -450,14 +449,14 @@ describe('classify / parse', () => {
     // guards. These two have in-range month AND day, so the ONLY thing that
     // rejects them is the `Date.UTC` calendar roundtrip (Feb has no 30th;
     // April has no 31st). Pins that branch, which was otherwise uncovered.
-    for (const query of ['due:2026-02-30', 'scheduled:>=2026-04-31']) {
+    const errorOf = (query: string) => {
       const tok = parse(query).filters[0]
-      if (tok && tok.kind === 'invalid') {
-        expect(tok.error).not.toContain('InvalidDateFilter')
-      } else {
-        throw new Error(`expected invalid token for '${query}'`)
-      }
+      return tok?.kind === 'invalid' ? tok.error : undefined
     }
+    expect(errorOf('due:2026-02-30')).toBe(t('searchQuery.unknownDate', { value: '2026-02-30' }))
+    expect(errorOf('scheduled:>=2026-04-31')).toBe(
+      t('searchQuery.dateExpectedAfterOperator', { op: '>=', rest: '2026-04-31' }),
+    )
   })
 
   it.each([

@@ -37,11 +37,3 @@ test('the list cursor and scroll position survive a load-more @pages', async ({ 
   await page.keyboard.press('ArrowDown')
   await expect(grid).toHaveAttribute('aria-activedescendant', rowIds[6] ?? '')
 })
-
-test('a search finds a page far beyond the rows already loaded @pages', async ({ page }) => {
-  await waitForBoot(page)
-  await seedBulkPages(page, 220)
-  await navigateToView(page, 'Pages')
-  await page.getByPlaceholder('Search pages...').fill('Bulk Page 220')
-  await expect(page.locator('[data-page-item]').getByText('Bulk Page 220')).toBeVisible()
-})

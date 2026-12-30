@@ -150,6 +150,4 @@ export const errors: Record<string, string> = {
   'errorCode.moveUnderItself': "A block can't move into a page that lies under it.",
   'errorCode.moveTooDeep': 'That would nest the blocks too deep, so nothing moved.',
   'errorCode.alreadyReversed': 'That is undone already.',
-  'errorCode.invalidPropertyName':
-    'A property name can hold the letters a to z, digits, - and _, and is at most 64 characters long.',
 }
