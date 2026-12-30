@@ -76,6 +76,20 @@ function renderWithTooltip(ui: React.ReactElement) {
   return render(<TooltipProvider>{ui}</TooltipProvider>)
 }
 
+it('names the handle by an ordinary line whole, and by the start of a long one', () => {
+  const alike = 'Ask the landlord about the heating in the flat on the second floor'
+  const long = 'word '.repeat(40)
+  renderWithTooltip(
+    <>
+      <BlockGutterControls blockId="B1" content={`${alike}\nand the rest`} />
+      <BlockGutterControls blockId="B2" content={long} />
+    </>,
+  )
+  const [first, second] = screen.getAllByTestId('drag-handle')
+  expect(first).toHaveAccessibleName(`Move ${alike}`)
+  expect(second).toHaveAccessibleName(`Move ${long.slice(0, 99)}…`)
+})
+
 it('names the handle by the title a linked page has now', () => {
   const PORTO = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
   act(() => useResolveStore.getState().set(PORTO, 'Porto', false))

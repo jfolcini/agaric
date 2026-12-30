@@ -106,7 +106,7 @@ const MOVE_BLOCK_SHORTCUTS = ['moveBlockUp', 'moveBlockDown']
 
 interface BlockGutterControlsProps {
   blockId: string
-  /** The block's text: its first words tell its handle from the others. */
+  /** The block's text: its first line tells its handle from the others. */
   content?: string | undefined
   /** dnd-kit sortable `attributes` — spread onto the drag handle button. */
   dragAttributes?: DraggableAttributes
@@ -129,7 +129,8 @@ export const BlockGutterControls = React.memo(
   }: BlockGutterControlsProps): React.ReactElement => {
     const { t } = useTranslation()
     const isTouch = useIsTouch()
-    const handleText = useResolveStore(() => shownText(content))
+    // An ordinary line whole, so that two which start alike are told apart.
+    const handleText = useResolveStore(() => shownText(content, 100))
     // Whether a multi-selection is currently in progress anywhere. Multi-select
     // is a rarely-used feature, so the checkbox shouldn't add chrome to the
     // common hover state — it only earns a place once you're actually selecting.
