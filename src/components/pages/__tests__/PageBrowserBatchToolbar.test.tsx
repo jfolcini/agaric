@@ -408,6 +408,7 @@ describe('PageBrowserBatchToolbar', () => {
           reversed_op: ref,
           reversed_op_type: 'add_tag',
           block_id: 'P1',
+          property_key: null,
           new_op_ref: { device_id: 'D', seq: ref.seq + 10 },
           new_op_type: 'remove_tag',
           is_redo: false,
