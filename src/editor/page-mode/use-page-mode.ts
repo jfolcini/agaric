@@ -117,6 +117,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
 
   /** Open page mode on block mode's caret and place, the block committing as it loses focus. */
   const takeCursor = useCallback(() => {
+    if (!isShown()) return
     const focused = useBlockStore.getState().focusedBlockId
     setOpening({
       pageId,
@@ -126,7 +127,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     // The shortcut leaves the block focused: its blur commits it to the store page mode opens on.
     getActiveEditor()?.view.dom.blur()
     setFocused(null)
-  }, [pageId, setFocused])
+  }, [pageId, isShown, setFocused])
 
   // Page mode back by itself, the page fitting again (blocks deleted in block mode): that opening
   // takes the cursor too, or it opens on the block the switch last named, perhaps gone.
@@ -156,12 +157,12 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             .getState()
             .load()
             .finally(() => {
-              if (isShown()) takeCursor()
+              takeCursor()
               then()
             })
         })
     },
-    [saved, pageStore, isShown, takeCursor],
+    [saved, pageStore, takeCursor],
   )
 
   const onBlocked = useCallback(

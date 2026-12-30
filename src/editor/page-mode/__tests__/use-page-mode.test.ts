@@ -48,9 +48,15 @@ describe('usePageMode, while it waits for a save and a read', () => {
     for (const wait of ['changeMode', 'afterFlush'] as const) {
       const view = pageMode()
       const then = vi.fn()
+      const { changeMode, afterFlush } = view.result.current
       await act(async () => {
-        if (wait === 'changeMode') view.result.current.changeMode('blocks')
-        else view.result.current.afterFlush(then)
+        if (wait === 'changeMode') changeMode('blocks')
+        else
+          afterFlush(() => {
+            then()
+            // As a canvas left for page mode does.
+            changeMode('page')
+          })
       })
       leave(view)
       useBlockStore.setState({ focusedBlockId: 'ON_THE_NEXT_PAGE' })
