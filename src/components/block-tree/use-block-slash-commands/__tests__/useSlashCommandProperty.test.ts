@@ -70,8 +70,6 @@ function stubPropertySlashInvoke(overrides: TypedInvokeHandlers = {}): void {
         todo_state: args['state'] as string | null,
       }),
     }),
-    set_priority: (args) =>
-      makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
     // The `blocked_by` probe /done fires; "no such property" by default.
     get_property: () => null,
     get_batch_properties: () => ({}),
@@ -98,7 +96,9 @@ describe('useSlashCommandProperty — TODO state', () => {
       state: 'TODO',
       skipOccurrence: false,
     })
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }], undefined, {
+      opens: true,
+    })
     expect(pageStore.getState().blocks[0]?.todo_state).toBe('TODO')
   })
 
@@ -221,16 +221,28 @@ describe('useSlashCommandProperty — priority', () => {
     ['priority-high', '1'],
     ['priority-medium', '2'],
     ['priority-low', '3'],
-  ] as const)('%s sends level %s', async (id, level) => {
+  ] as const)('%s sets level %s and notifies undo', async (id, level) => {
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact[id]?.(ctx, { id, label: id })
-    expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'BLOCK_1', level })
+    expect(mockedInvoke).toHaveBeenCalledWith(
+      'set_property',
+      expect.objectContaining({
+        blockId: 'BLOCK_1',
+        key: 'priority',
+        value: expect.objectContaining({ value_text: level }),
+      }),
+    )
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 1 }], undefined, {
+      opens: true,
+    })
   })
 
   it('toasts on priority failure', async () => {
     stubPropertySlashInvoke({
-      set_priority: () => {
+      set_property: () => {
         throw new Error('fail')
       },
     })
@@ -494,7 +506,9 @@ describe('useSlashCommandProperty — repeat / repeat-limit', () => {
     await handler?.(ctx, { id: 'repeat-daily', label: 'daily' })
 
     // Refs from the beforeEach `set_property` envelope.
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 1 }])
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 1 }], undefined, {
+      opens: true,
+    })
   })
 
   it('repeat-remove forwards the delete_property op_refs to onNewAction (#2468)', async () => {
@@ -507,7 +521,9 @@ describe('useSlashCommandProperty — repeat / repeat-limit', () => {
     await handler?.(ctx, { id: 'repeat-remove', label: 'REPEAT REMOVE' })
 
     // `delete_property` is now undoable by ref (was a `null` response).
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 2 }])
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 2 }], undefined, {
+      opens: true,
+    })
   })
 
   it('repeat-remove of an ABSENT property (empty op_refs) pushes no undo entry (#2468)', async () => {
@@ -555,10 +571,15 @@ describe('useSlashCommandProperty — repeat / repeat-limit', () => {
     // Both deletes belong to one user action → ONE notification carrying both
     // refs (they land as one coalesced undo entry).
     expect(onNewAction).toHaveBeenCalledTimes(1)
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [
-      { device_id: 'dev1', seq: 21 },
-      { device_id: 'dev1', seq: 22 },
-    ])
+    expect(onNewAction).toHaveBeenCalledWith(
+      'PAGE_1',
+      [
+        { device_id: 'dev1', seq: 21 },
+        { device_id: 'dev1', seq: 22 },
+      ],
+      undefined,
+      { opens: true },
+    )
   })
 })
 

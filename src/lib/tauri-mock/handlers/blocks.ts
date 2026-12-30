@@ -12,6 +12,7 @@
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
+import { matchesSearchFolded, matchesWordsFolded } from '@/lib/fold-for-search'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
@@ -360,6 +361,39 @@ export function holdsSomething(b: Record<string, unknown>): boolean {
     (properties.get(id)?.size ?? 0) > 0 ||
     (blockTags.get(id)?.size ?? 0) > 0
   )
+}
+
+/**
+ * A row of the Trash: deleted itself, not along with its parent. Mirrors the
+ * condition `pagination::list_trash` and `count_trash_inner` share.
+ */
+function isTrashRoot(b: Record<string, unknown>): boolean {
+  if (!b['deleted_at']) return false
+  const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
+  return parent == null || parent['deleted_at'] !== b['deleted_at']
+}
+
+/** The blocks deleted along with `row`, below it. */
+function deletedWith(row: Record<string, unknown>): Record<string, unknown>[] {
+  const children = [...blocks.values()].filter(
+    (b) => b['parent_id'] === row['id'] && b['deleted_at'] === row['deleted_at'],
+  )
+  return children.concat(children.flatMap(deletedWith))
+}
+
+/** What `search_trash` adds to a row it finds; `null` where neither it nor what went with it matches. */
+function trashMatch(row: Record<string, unknown>, query: string): { inside: string | null } | null {
+  const wordsIn = (line: string) =>
+    query.split(/\s+/).filter((word) => matchesSearchFolded(line, word)).length
+  const lineWithQuery = (b: Record<string, unknown>): string | undefined => {
+    const text = (b['content'] as string | null) ?? ''
+    if (!matchesWordsFolded(text, query)) return undefined
+    return text.split('\n').toSorted((x, y) => wordsIn(y) - wordsIn(x))[0]
+  }
+  if (lineWithQuery(row) !== undefined) return { inside: null }
+  const below = deletedWith(row).toSorted((x, y) => compareSortKeys(idKey(x), idKey(y)))
+  const inside = below.map(lineWithQuery).find((line) => line !== undefined)
+  return inside === undefined ? null : { inside }
 }
 
 /** `ORDER BY deleted_at DESC, id ASC` — `list_trash` (`pagination::list_trash`). */
@@ -1567,13 +1601,10 @@ export const blocksHandlers = {
     const a = (args ?? {}) as Record<string, unknown>
     const spaceId = readActiveSpaceScope('list_trash', a)
     const limit = listBlocksLimit(a['limit'])
-    const roots = [...blocks.values()].filter((b) => {
-      if (!b['deleted_at']) return false
-      if (ownerSpaceOf(b) !== spaceId) return false
-      if (!a['includeEmpty'] && !holdsSomething(b)) return false
-      const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
-      return parent == null || parent['deleted_at'] !== b['deleted_at']
-    })
+    const roots = [...blocks.values()].filter(
+      (b) =>
+        isTrashRoot(b) && ownerSpaceOf(b) === spaceId && (a['includeEmpty'] || holdsSomething(b)),
+    )
     return paginateKeyset(
       roots,
       // The backend's `Cursor.deleted_at` is a String holding the epoch ms; at
@@ -1582,6 +1613,28 @@ export const blocksHandlers = {
       limit,
       a['cursor'],
       null,
+      ['deleted_at'],
+      compareTrashKeys,
+    )
+  },
+
+  // Mirrors `pagination::search_trash`: `list_trash`'s order and keyset.
+  search_trash: (args) => {
+    const a = args as Record<string, unknown>
+    const spaceId = readActiveSpaceScope('search_trash', a)
+    const limit = listBlocksLimit(a['limit'])
+    const query = (a['query'] as string).trim()
+    const found = [...blocks.values()].flatMap((b) => {
+      if (!isTrashRoot(b) || ownerSpaceOf(b) !== spaceId) return []
+      const match = trashMatch(b, query)
+      return match === null ? [] : [{ ...b, ...match }]
+    })
+    return paginateKeyset(
+      found,
+      (b) => [String(b['deleted_at']), String(b['id'])],
+      limit,
+      a['cursor'],
+      found.length,
       ['deleted_at'],
       compareTrashKeys,
     )
@@ -2231,6 +2284,7 @@ export const blocksHandlers = {
         title: (b?.['content'] as string | null) ?? null,
         block_type: b?.['block_type'] as string,
         deleted: b?.['deleted_at'] !== null,
+        page_id: (b?.['page_id'] as string | null) ?? undefined,
       }))
   },
 
@@ -2431,15 +2485,14 @@ export const blocksHandlers = {
   count_trash: (args) => {
     // Dedicated count IPC backing the
     // `useTrashCount` badge.  Mirrors the backend's
-    // `count_trash_inner`: count soft-deleted blocks whose owning
-    // page carries `space = <space_id>`.  The page-owner resolution
-    // is the same `COALESCE(page_id, id)` lookup as
-    // `count_backlinks_batch` above.
+    // `count_trash_inner`: count the rows `list_trash` lists. The
+    // page-owner resolution is the same `COALESCE(page_id, id)` lookup
+    // as `count_backlinks_batch` above.
     const a = args as Record<string, unknown>
     const spaceId = readActiveSpaceScope('count_trash', a)
     let count = 0
     for (const b of blocks.values()) {
-      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId && holdsSomething(b)) count++
+      if (isTrashRoot(b) && ownerSpaceOf(b) === spaceId && holdsSomething(b)) count++
     }
     return count
   },
@@ -2560,6 +2613,7 @@ export const blocksHandlers = {
   TypedHandlers,
   | 'list_blocks'
   | 'list_trash'
+  | 'search_trash'
   | 'create_block'
   | 'create_blocks_batch'
   | 'duplicate_block'

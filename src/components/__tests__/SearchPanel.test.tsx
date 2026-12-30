@@ -460,14 +460,14 @@ describe('SearchPanel', () => {
     typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), '"red roses" june')
     fireEvent.click(await screen.findByRole('button', { name: 'Look in the Trash' }))
     expect(useNavigationStore.getState().currentView).toBe('trash')
-    const visit = renderHook(() => useTrashFilter({ blocks: [] }))
+    const visit = renderHook(() => useTrashFilter())
     expect(visit.result.current).toMatchObject({
       filterText: 'red roses june',
       debouncedFilter: 'red roses june',
     })
     // For one visit: later it would hide what was deleted since.
     visit.unmount()
-    expect(renderHook(() => useTrashFilter({ blocks: [] })).result.current.filterText).toBe('')
+    expect(renderHook(() => useTrashFilter()).result.current.filterText).toBe('')
   })
 
   it('shows skeleton loaders while loading', () => {

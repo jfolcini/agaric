@@ -45,11 +45,33 @@ function makeProps(overrides: Partial<Props> = {}): Props {
     onApply: vi.fn(),
     onDelete: vi.fn(),
     onSaveCurrentView: vi.fn(async () => null),
+    changedView: null,
+    onSaveChanges: vi.fn(),
     ...overrides,
   }
 }
 
 describe('SavedViewsDropdown', () => {
+  it('offers to save the changes in the view they were made to, unless the list has nothing to save', async () => {
+    const user = userEvent.setup()
+    const view = makeView({ name: 'My view' })
+    const onSaveChanges = vi.fn()
+    const props = makeProps({ views: [view], changedView: view, onSaveChanges })
+    const name = t('pageBrowser.savedViews.saveChanges', { name: 'My view' })
+    const { rerender } = render(<SavedViewsDropdown {...props} />)
+
+    await user.click(screen.getByTestId('saved-views-trigger'))
+    const menu = await screen.findByTestId('saved-views-menu')
+    expect(within(menu).getAllByRole('button')[0]).toHaveAccessibleName(name)
+    await user.click(within(menu).getByRole('button', { name }))
+    expect(onSaveChanges).toHaveBeenCalledWith(view)
+
+    rerender(<SavedViewsDropdown {...props} canSaveCurrentView={false} />)
+    await user.click(screen.getByTestId('saved-views-trigger'))
+    await screen.findByTestId('saved-views-menu')
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  })
+
   it('renders a trigger button showing the generic label when no view is active', () => {
     render(<SavedViewsDropdown {...makeProps()} />)
     expect(screen.getByTestId('saved-views-trigger')).toHaveTextContent('Saved views')

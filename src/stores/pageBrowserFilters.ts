@@ -18,13 +18,17 @@ import { LEGACY_SPACE_KEY } from '@/stores/space'
 interface PageBrowserFiltersState {
   /** Per-space active chip lists, keyed by space id (`__legacy__` for no-space). */
   filtersBySpace: Record<string, PageFilterWithKey[]>
+  /** Per-space id of the saved view last opened or saved, which the list's changes can go back into. */
+  viewBySpace: Record<string, string>
   /** Monotonic source of the React-key-only `_addId`, so chip keys stay unique across mounts. */
   nextAddId: number
   /** Append a chip to the space's list, de-duping structurally-identical chips. */
   addFilter: (spaceKey: string, filter: FilterPrimitive) => void
   /** Remove the chip at `index` from the space's list. */
   removeFilter: (spaceKey: string, index: number) => void
-  /** Clear every chip for the space (no-op when already empty). */
+  /** Say which saved view the list on screen comes from. */
+  setLoadedView: (spaceKey: string, viewId: string) => void
+  /** Clear every chip for the space, which then comes from no view (no-op when already empty). */
   clearFilters: (spaceKey: string) => void
   /**
    * The chips of a folder opened from a page's path, shown in place of the space's own and not
@@ -91,13 +95,15 @@ function coerceNextAddId(raw: unknown): number {
  */
 function coercePersistedPageBrowserFilters(
   persisted: unknown,
-): Pick<PageBrowserFiltersState, 'filtersBySpace' | 'nextAddId'> {
+): Pick<PageBrowserFiltersState, 'filtersBySpace' | 'viewBySpace' | 'nextAddId'> {
   const blob = (persisted != null && typeof persisted === 'object' ? persisted : {}) as Record<
     string,
     unknown
   >
   return {
     filtersBySpace: coerceFiltersBySpace(blob['filtersBySpace']),
+    // Only ever looked up and compared with a view's id, so its values need no check.
+    viewBySpace: { ...(blob['viewBySpace'] as Record<string, string> | undefined) },
     nextAddId: coerceNextAddId(blob['nextAddId']),
   }
 }
@@ -121,6 +127,15 @@ function withFilters(
   return { folder: shown ? { ...folder, filters } : null }
 }
 
+/** The id of the saved view the space's chips come from; a folder's come from none. */
+export function selectLoadedView(
+  state: PageBrowserFiltersState,
+  spaceId: string | null,
+): string | undefined {
+  const spaceKey = spaceId ?? LEGACY_SPACE_KEY
+  return state.folder?.spaceKey === spaceKey ? undefined : state.viewBySpace[spaceKey]
+}
+
 /** Per-space chips; a null space maps to `__legacy__`, an absent slice to the stable default. */
 export function selectPageFiltersForSpace(
   state: PageBrowserFiltersState,
@@ -133,6 +148,7 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
   persist(
     (set) => ({
       filtersBySpace: {},
+      viewBySpace: {},
       folder: null,
       nextAddId: 0,
       addFilter: (spaceKey, filter) =>
@@ -162,8 +178,17 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
         set((state) => {
           const current = filtersForKey(state, spaceKey)
           if (current.length === 0) return state
-          return withFilters(state, spaceKey, [])
+          if (state.folder?.spaceKey === spaceKey) return withFilters(state, spaceKey, [])
+          const { [spaceKey]: _cleared, ...viewBySpace } = state.viewBySpace
+          return { viewBySpace, ...withFilters(state, spaceKey, []) }
         }),
+      setLoadedView: (spaceKey, viewId) =>
+        set((state) =>
+          // The space's own chips, back once the folder is left, do not come from its view.
+          state.folder?.spaceKey === spaceKey
+            ? state
+            : { viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } },
+        ),
       showFolder: (spaceKey, pattern) =>
         set((state) => {
           const nextAddId = state.nextAddId + 1
@@ -188,6 +213,7 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
       // The counter persists too: restarting from 0 would collide with rehydrated chips.
       partialize: (state) => ({
         filtersBySpace: state.filtersBySpace,
+        viewBySpace: state.viewBySpace,
         nextAddId: state.nextAddId,
       }),
       // A corrupt blob must not crash PageBrowser on a non-array slice or turn

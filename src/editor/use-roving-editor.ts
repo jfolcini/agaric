@@ -28,6 +28,7 @@ import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tipta
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { CARET_PROPS } from '@/editor/caret-props'
+import { clearHistory } from '@/editor/clear-history'
 import {
   equationAt,
   posAtTextPoint,
@@ -1290,23 +1291,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       picturesEntered(blockId, pictures)
       mountCountRef.current += 1
       // Clear undo history so previous block's edits don't leak into this one.
-      // We reset the History plugin's internal state directly via setMeta,
-      // which avoids state.reconfigure() — reconfigure creates a new plugins
-      // array reference that causes ProseMirror's updatePluginViews to destroy
-      // and recreate ALL plugin views (including Suggestion views), breaking
-      // suggestion popups (slash commands, tag picker, etc.) and adding
-      // unnecessary overhead on every block switch.
-      // Plugin.key is @internal in ProseMirror's types but always present at runtime
-      const histPlugin = editor.state.plugins.find((p) =>
-        (p as unknown as { key: string }).key.startsWith('history$'),
-      )
-      if (histPlugin?.spec.state?.init) {
-        const freshHistory = histPlugin.spec.state.init({}, editor.state)
-        const { tr } = editor.state
-        tr.setMeta(histPlugin, { historyState: freshHistory })
-        tr.setMeta('addToHistory', false)
-        editor.view.dispatch(tr)
-      }
+      clearHistory(editor)
       // Honour the caller's cursor-placement hint.
       const placement = opts?.cursorPlacement ?? null
       let equation: number | null = null

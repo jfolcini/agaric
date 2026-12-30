@@ -157,6 +157,7 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
           <PopoverContent align="start" className="w-64 p-1" aria-label={t('blockContext.addTag')}>
             <Suspense fallback={null}>
               <TagSearchList
+                canCreate
                 onSelect={(tag) => {
                   setTagOpen(false)
                   void actOnShares(shares, (share) => share.onBatchAddTag(tag))

@@ -65,8 +65,8 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { withoutStep } from '@/stores/undo'
 
-/** Under a desktop `ListItem` row (45 px measured); `measureElement` corrects it. */
-const estimateTagRowHeight = (): number => 40
+/** A row's `min-h-11`; `measureElement` corrects it where the text is larger. */
+const estimateTagRowHeight = (): number => 44
 
 /**
  * A row of the name tree: a tag under the name it is nested in, or a name
@@ -473,7 +473,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                     'aria-setsize': rows.length,
                     'aria-posinset': virtualRow.index + 1,
                     'aria-level': depth + 1,
-                    className: 'absolute top-0 left-0 w-full',
+                    className: 'absolute top-0 left-0 min-h-11 w-full',
                     style: { transform: `translateY(${virtualRow.start}px)` },
                   }
                   const indent = depth > 0 && (

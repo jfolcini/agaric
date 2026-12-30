@@ -123,6 +123,11 @@ test('Ctrl+Z on the list brings a deleted page back, and Ctrl+Y deletes it again
   await page.keyboard.press('Control+y')
   await expect(row).toHaveCount(0)
   await expect.poll(() => trashed(page)).toEqual([TITLE])
+
+  // The delete closed the page, so the message's button opens it.
+  await page.keyboard.press('Control+z')
+  await toast(page, 'Undid delete').getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
 })
 
 test('“Link it” comes back alone, by the key and by its message @pages @editor', async ({

@@ -158,6 +158,12 @@ beforeEach(() => {
       op_refs: [],
     }),
     set_priority: ({ blockId, level }) => lands(blockId as string, { priority: level as string }),
+    set_property: async ({ blockId, key, value }) => ({
+      ...(await lands(blockId as string, {
+        [key as string]: (value as { value_text: string }).value_text,
+      })),
+      op_refs: [],
+    }),
     set_due_date: ({ blockId, date }) => lands(blockId as string, { due_date: date as string }),
     set_scheduled_date: ({ blockId, date }) =>
       lands(blockId as string, { scheduled_date: date as string }),

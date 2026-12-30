@@ -54,7 +54,7 @@
       "error": null,
       "has_more": false,
       "name": "history_purge_filter_lists_the_purge",
-      "rows": ["purge_block#is_replicated=false#agent=null"],
+      "rows": ["purge_block#is_replicated=false#is_undo=false#agent=null"],
       "total_count": null
     },
     {
@@ -63,9 +63,9 @@
       "has_more": false,
       "name": "history_keeps_the_purged_blocks_earlier_ops",
       "rows": [
-        "purge_block#is_replicated=false#agent=null",
-        "delete_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "purge_block#is_replicated=false#is_undo=false#agent=null",
+        "delete_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -75,9 +75,9 @@
       "has_more": false,
       "name": "page_history_lists_the_blocks_purged_from_it",
       "rows": [
-        "purge_block#is_replicated=false#agent=null",
-        "delete_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "purge_block#is_replicated=false#is_undo=false#agent=null",
+        "delete_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     }

@@ -22,6 +22,18 @@ const LARGE_DIFF_THRESHOLD = 500
 /** Number of spans shown when the diff is collapsed. */
 const COLLAPSED_SPAN_COUNT = 100
 
+/** Neighbours of one kind as one piece: the backend sends a span per word and per space. */
+function joinSpans(spans: DiffSpan[]): DiffSpan[] {
+  const joined: DiffSpan[] = []
+  for (const span of spans) {
+    const last = joined.at(-1)
+    if (last?.tag === span.tag)
+      joined[joined.length - 1] = { ...last, value: last.value + span.value }
+    else joined.push(span)
+  }
+  return joined
+}
+
 /**
  * Renders a word-level diff as inline colored spans.
  * Deletions are red with strikethrough, insertions green.
@@ -52,8 +64,9 @@ const COLLAPSED_SPAN_COUNT = 100
  * single-hunk diffs (nothing to navigate); the counter sits to the left of
  * the buttons so it reads as a label rather than a trailing footnote.
  */
-export function DiffDisplay({ spans }: DiffDisplayProps): React.ReactElement {
+export function DiffDisplay({ spans: pieces }: DiffDisplayProps): React.ReactElement {
   const { t } = useTranslation()
+  const spans = useMemo(() => joinSpans(pieces), [pieces])
   const richCallbacks = useRichContentCallbacks()
   const isLarge = spans.length > LARGE_DIFF_THRESHOLD
   const [expanded, setExpanded] = useState(false)

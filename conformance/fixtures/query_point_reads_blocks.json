@@ -127,8 +127,8 @@
       "has_more": null,
       "name": "batch_resolve_flags_tombstone",
       "rows": [
-        "B2#title=one#block_type=content#deleted=true",
-        "B3#title=two#block_type=content#deleted=false"
+        "B2#title=one#block_type=content#deleted=true#page_id=B1",
+        "B3#title=two#block_type=content#deleted=false#page_id=B1"
       ],
       "total_count": null
     },

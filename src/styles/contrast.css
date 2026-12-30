@@ -125,7 +125,7 @@
     --alert-info-foreground: oklch(0.3 0.28 266);
     --alert-info-border: oklch(0.6 0.2 254);
     --alert-warning: oklch(0.94 0.16 102);
-    --alert-warning-foreground: oklch(0.4 0.22 66);
+    --alert-warning-foreground: oklch(0.4 0.09 66);
     --alert-warning-border: oklch(0.65 0.2 102);
     --alert-tip: oklch(0.93 0.13 142);
     --alert-tip-foreground: oklch(0.3 0.24 152);

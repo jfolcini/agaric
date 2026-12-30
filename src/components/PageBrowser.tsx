@@ -56,7 +56,7 @@ import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRes
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
 import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
-import { useDeleteSavedView } from '@/hooks/useSavedViews'
+import { useDeleteSavedView, useUpdateSavedView } from '@/hooks/useSavedViews'
 import { useSelectAll } from '@/hooks/useSelectAll'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { leaveFieldOnDrag } from '@/hooks/useTyping'
@@ -245,6 +245,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const {
     views: savedViews,
     activeView: activeSavedView,
+    changedView: changedSavedView,
+    keepLoadedView,
     saveView,
   } = useSavedPagesViews(currentViewTuple)
 
@@ -255,9 +257,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         usePageBrowserFiltersStore.getState().leaveFolder()
         handleClearAllFilters()
         for (const filter of viewFilters) handleAddFilter(filter)
+        keepLoadedView(view.id)
       })
     },
-    [currentSpaceId, setSortOption, handleClearAllFilters, handleAddFilter],
+    [currentSpaceId, setSortOption, handleClearAllFilters, handleAddFilter, keepLoadedView],
   )
 
   const handleSaveCurrentView = useCallback(
@@ -278,6 +281,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [saveView, currentViewTuple, t],
   )
 
+  const updateSavedView = useUpdateSavedView()
   const handleDeleteSavedView = useDeleteSavedView()
 
   const [loadMoreAnnouncement, setLoadMoreAnnouncement] = useState('')
@@ -403,7 +407,11 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [handleMultiSelectRowClick, toggleSelection],
   )
 
-  const { menuItems, dialogs: rowMenuDialogs } = usePageRowMenu({
+  const {
+    menuItems,
+    folderMenuItems,
+    dialogs: rowMenuDialogs,
+  } = usePageRowMenu({
     onToggleStar: toggleStar,
     onCreateUnder: createUnder,
     onDeleteRequest: setDeleteTarget,
@@ -706,6 +714,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             hasChipFilters={hasChipFilters}
             savedViews={savedViews}
             activeSavedView={activeSavedView}
+            changedSavedView={changedSavedView}
+            onSaveViewChanges={(view) =>
+              updateSavedView(view, { kind: 'pages', ...currentViewTuple })
+            }
             onApplySavedView={handleApplySavedView}
             onDeleteSavedView={handleDeleteSavedView}
             onSaveCurrentView={handleSaveCurrentView}
@@ -825,6 +837,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
                     onPageSelect={onPageSelect}
                     onCreateUnder={createUnder}
                     menuItems={menuItems}
+                    folderMenuItems={folderMenuItems}
                     selectedIds={multiSelected}
                     onToggleMultiSelect={toggleMultiSelect}
                     viewport={viewport}

@@ -3,7 +3,7 @@
  * `saved_view` property (`src/lib/saved-views.ts`).
  *
  * One TanStack query per space behind both lists (the Pages view's and
- * Advanced Query's), each taking its own kind, and the delete both offer.
+ * Advanced Query's), each taking its own kind, and the save and delete both offer.
  */
 import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
@@ -17,7 +17,9 @@ import {
   deleteSavedView,
   loadSavedViews,
   type SavedView,
+  type SavedViewPayload,
   savedViewsQueryKey,
+  updateSavedView,
 } from '@/lib/saved-views'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndo } from '@/stores/undo-holds'
@@ -49,6 +51,32 @@ export function useSavedViews(): UseSavedViewsReturn {
     queryClient,
   )
   return { spaceId, views: data ?? EMPTY }
+}
+
+/**
+ * Puts what is on screen in a view that is there. It asks nothing and what the view held is
+ * nowhere else, so the toast offers it back.
+ */
+export function useUpdateSavedView(): (
+  view: { id: string; name: string },
+  payload: SavedViewPayload,
+) => void {
+  const { t } = useTranslation()
+  return useCallback(
+    ({ id, name }, payload) => {
+      updateSavedView(id, payload)
+        .then((refs) => {
+          recordOffPage([id], refs)
+          const message = t('pageBrowser.savedViews.changesSaved', { name })
+          offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
+        })
+        .catch((err: unknown) => {
+          reportIpcError('useSavedViews', 'pageBrowser.savedViews.saveFailed', err, t, { id })
+        })
+        .finally(holdUndo(null))
+    },
+    [t],
+  )
 }
 
 /** Moves a view to the Trash. It asks nothing, so the toast offers an Undo besides the Trash. */

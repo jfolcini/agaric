@@ -9,12 +9,13 @@ import type { RefObject } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import { useTrashListShortcuts } from '@/hooks/useTrashListShortcuts'
 import type { BlockRow } from '@/lib/bindings'
 
 interface Opts {
   listRef: RefObject<HTMLElement | null>
-  filteredBlocks: BlockRow[]
+  blocks: BlockRow[]
   focusedIndex: number
   selectedSize: number
   navHandleKeyDown: (e: KeyboardEvent) => boolean
@@ -22,6 +23,7 @@ interface Opts {
   selectAll: () => void
   clearSelection: () => void
   requestBatchRestore: () => void
+  restoreRow: (block: BlockRow) => void
   requestBatchPurge: () => void
 }
 
@@ -30,7 +32,7 @@ const blocks: BlockRow[] = [makeBlock({ id: 'A' }), makeBlock({ id: 'B' }), make
 function makeOpts(overrides: Partial<Opts> = {}): Opts {
   return {
     listRef: { current: null },
-    filteredBlocks: blocks,
+    blocks,
     focusedIndex: 0,
     selectedSize: 0,
     navHandleKeyDown: vi.fn(() => false),
@@ -38,30 +40,40 @@ function makeOpts(overrides: Partial<Opts> = {}): Opts {
     selectAll: vi.fn(),
     clearSelection: vi.fn(),
     requestBatchRestore: vi.fn(),
+    restoreRow: vi.fn(),
     requestBatchPurge: vi.fn(),
     ...overrides,
   }
 }
 
 beforeEach(() => {
+  document.documentElement.removeAttribute('data-list-cursor')
   vi.clearAllMocks()
 })
 
 describe('useTrashListShortcuts', () => {
-  it('Shift+R fires requestBatchRestore only when selectedSize > 0', () => {
-    const noSel = makeOpts({ selectedSize: 0 })
+  it('Shift+R restores the row under the cursor, or the selection when there is one', () => {
+    const noSel = makeOpts({ selectedSize: 0, focusedIndex: 1 })
     const { rerender } = renderHook((p: Opts) => useTrashListShortcuts(p), {
       initialProps: noSel,
     })
 
+    // Until a key moves it the cursor is not painted, and nobody knows which row it is on.
     fireEvent.keyDown(document, { key: 'R', shiftKey: true })
+    expect(noSel.restoreRow).not.toHaveBeenCalled()
+    showListCursor()
+    // Held, the key would restore the rows that move up in its place.
+    fireEvent.keyDown(document, { key: 'R', shiftKey: true })
+    fireEvent.keyDown(document, { key: 'R', shiftKey: true, repeat: true })
     expect(noSel.requestBatchRestore).not.toHaveBeenCalled()
+    expect(noSel.restoreRow).toHaveBeenCalledExactlyOnceWith(blocks[1])
 
     const withSel = makeOpts({ selectedSize: 2 })
     rerender(withSel)
 
     fireEvent.keyDown(document, { key: 'R', shiftKey: true })
     expect(withSel.requestBatchRestore).toHaveBeenCalledTimes(1)
+    expect(withSel.restoreRow).not.toHaveBeenCalled()
   })
 
   it('Shift with the R key of a Russian keyboard restores', () => {

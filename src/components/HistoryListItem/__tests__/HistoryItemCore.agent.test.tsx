@@ -30,6 +30,7 @@ function editEntry(agent: string | null = null): HistoryEntry {
     payload: JSON.stringify({ to_text: 'hi' }),
     created_at: 1736942400000,
     is_replicated: false,
+    is_undo: false,
     agent,
   }
 }

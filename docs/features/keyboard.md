@@ -238,7 +238,8 @@ The global shortcuts follow Obsidian's.
 | `Shift+Click` | Select from the row picked last to this one, in place of what was selected |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
-| `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |
+| `Shift+R` | Restore the selected items or, with none selected, the one under the cursor (Trash; more than five ask first) |
+| `Shift+Delete` or `Shift+Backspace` | Permanently delete the selected items, asking first (Trash) |
 
 ## Picker popups (when visible)
 
