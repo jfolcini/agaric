@@ -1,4 +1,4 @@
-# Session 5481 — The notes of two days
+# Session 5486 — The notes of two days
 
 The maintainer asked for every finding, blocking or not, left on the pull requests merged in the last 48 hours, fixed in one pull request.
 Three sessions shared them: this one took what lies outside the editor's writing and the sync (R1 to R63), sessions 5482 and 5483 the rest, and this one joined the three.
@@ -7,8 +7,8 @@ Three sessions shared them: this one took what lies outside the editor's writing
 
 - The palette stops loading when its space goes away, and `#` answers with no tags in place of waiting (R2 to R4).
 - The journal's stream opens each space with the days that space has loaded, not those of the last one (R10).
-- A page titled with an address is one row, not a folder named `https:` (R58).
-- A block cut, pasted and then copied pastes as a copy (R25).
+- A page titled with an address is one row, not a folder named `https:`, and one file in an export and in the mirror (R58).
+- A block cut, pasted and then copied, as Markdown too, pastes as a copy (R25).
 - A read that never ends holds up one print, not each later one (R42).
 - Files pasted over a page title on Linux say nothing about a block (R22), and the spaces around a pasted address stay outside its link (R57).
 
@@ -21,5 +21,9 @@ Three sessions shared them: this one took what lies outside the editor's writing
 - R33 asked to drop the `undoGroup` of a highlight's save: without it two trims of one block become one undo step, and `highlight-remove.test.ts` says so.
 - R46: a page that was there already opens with no caret, so handing the letters over would only hold the keys for five seconds.
 - R39: the release-vault generator also runs against older tags, which save one snapshot for each space, so the count cannot be exactly one.
+- R11: the row's own handler prevents the default for Enter and Space alone, so the list remembers a row for no other key.
+- R52 is the maintainer's to decide: a late task dated between a past week and today is in no list of that week.
+- R58: a title is split into its folders by `pathParts` in the frontend and `title_parts` in the backend.
+  A plain split on `/` anywhere between them loses an exported title on the way back in, for the import cleans the recorded title again.
 - R27, R29, R37, R43, R47, R50 and R55 stay as they are; the pull request gives each reason.
-- Eighteen findings were fixed already, most in the pull request they were found on.
+- Fourteen findings were fixed already, most in the pull request they were found on.
