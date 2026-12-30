@@ -42,6 +42,10 @@ test('Week in columns opens at its top, and Today goes back there @journal', asy
   await openWeek(page)
   await expect(page.locator('[data-week-columns]')).toBeVisible()
   const top = () => page.locator('#main-content').evaluate((el) => el.scrollTop)
+  // Until the notes are in there is nothing to scroll.
+  await expect
+    .poll(() => page.locator('#main-content').evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(100)
   await page.locator('[data-week-columns]').hover()
   await page.mouse.wheel(0, 400)
   await expect.poll(top).toBeGreaterThan(100)

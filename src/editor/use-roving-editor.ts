@@ -1234,6 +1234,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // dispatch and the doc replace above) has passed: use-block-flush trusts
       // `handle.activeBlockId`, so an aborted mount must leave the prior block's
       // identity intact.
+      const sameBlock = activeBlockIdRef.current === blockId
       activeBlockIdRef.current = blockId
       originalMarkdownRef.current = markdown
       storedMarkdownRef.current = markdown
@@ -1290,10 +1291,13 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       }
       // Reset the list marker to `none` so the freshly-mounted block does not
       // inherit the previous block's marker; the focused `EditableBlock`
-      // re-sets it via `updateListMarker` after this mount completes.
-      const markerTr = setListMarkerMeta(editor.state.tr, { style: 'none', ordinal: undefined })
-      markerTr.setMeta('addToHistory', false)
-      editor.view.dispatch(markerTr)
+      // re-sets it via `updateListMarker` after this mount completes. For the
+      // block's own new text it would not: its style is the one already set.
+      if (!sameBlock) {
+        const markerTr = setListMarkerMeta(editor.state.tr, { style: 'none', ordinal: undefined })
+        markerTr.setMeta('addToHistory', false)
+        editor.view.dispatch(markerTr)
+      }
       editor.on('update', handleEditorUpdate)
     },
     [editor, handleEditorUpdate],

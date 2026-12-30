@@ -1,4 +1,12 @@
-import { expect, focusBlock, test, typeSlashCommand, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  focusBlock,
+  holdAnswer,
+  test,
+  typeSlashCommand,
+  waitForBoot,
+} from './helpers'
 
 /**
  * A date page created from a block's `/date` picker reaches the open journal:
@@ -27,9 +35,15 @@ test('a date page created from the block date picker shows in Day mode @editor @
   await page.keyboard.press('Enter')
   const popup = page.getByTestId('date-picker-popup')
   await expect(popup).toBeVisible()
+  await holdAnswer(page, 'create_page_in_space')
   await popup.locator(`[role="gridcell"][data-day="${TARGET}"] button`).click()
   await expect(popup).toBeHidden()
+  // Left before the page is made, the block still gets the link.
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('block-editor')).toHaveCount(0)
+  await answerHeld(page)
+  const link = page.getByTestId('block-static').getByTestId('block-link-chip')
+  await expect(link.filter({ hasText: TARGET })).toBeVisible()
 
   await page.getByRole('button', { name: 'Next day' }).click()
   await page.getByRole('button', { name: 'Next day' }).click()

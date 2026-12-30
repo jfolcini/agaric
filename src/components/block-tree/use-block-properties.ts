@@ -4,7 +4,7 @@
  * Manages:
  * - getTodoState callback (reads from block store)
  * - handleToggleTodo callback (cycles through TODO/DOING/DONE/CANCELLED/none)
- * - handleTogglePriority callback (cycles through 1/2/3/none)
+ * - handleTogglePriority callback (cycles through 1/2/3/none, or takes the step it is given)
  *
  * Uses thin commands (set_todo_state / set_priority) instead of the generic
  * set_property / delete_property, and reads state from the block store
@@ -22,7 +22,7 @@ import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { nextPriority } from '@/lib/priority-levels'
+import { nextPriority, type PriorityStep } from '@/lib/priority-levels'
 import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
@@ -42,7 +42,7 @@ export interface UseBlockPropertiesReturn {
   handleToggleTodo: (blockId: string) => Promise<void>
   /** Set the task state, as the checkbox and its menu do, and Enter in a task. */
   handleSetTodo: (blockId: string, state: TodoState | null) => Promise<void>
-  handleTogglePriority: (blockId: string) => Promise<void>
+  handleTogglePriority: (blockId: string, next?: PriorityStep) => Promise<void>
 }
 
 /**
@@ -230,11 +230,11 @@ export function useBlockProperties(
     [writeTodoState],
   )
 
-  /** Cycle through the priority levels: `PRIORITY_CYCLE`. */
+  /** Step to the next priority of `PRIORITY_CYCLE`, or to what `next` makes of the current one. */
   const handleTogglePriority = useCallback(
-    (blockId: string) =>
+    (blockId: string, next: PriorityStep = nextPriority) =>
       pageStore.getState().optimisticWrite(blockId, (state) => {
-        const nextState = nextPriority(state.blocksById.get(blockId)?.priority ?? null)
+        const nextState = next(state.blocksById.get(blockId)?.priority ?? null)
         return {
           patch: { priority: nextState },
           send: async () => {

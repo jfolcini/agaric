@@ -48,6 +48,37 @@ describe('DateEditor', () => {
     expect(onPick.mock.calls).toEqual([['2026-05-20']])
   })
 
+  it('takes no press while it may be the second of the double click that opened it', () => {
+    vi.useFakeTimers()
+    render(<DateEditor value={null} onPick={onPick} />)
+    expect(screen.getByTestId('date-editor')).toHaveClass('pointer-events-none')
+    act(() => {
+      vi.advanceTimersByTime(349)
+    })
+    expect(screen.getByTestId('date-editor')).toHaveClass('pointer-events-none')
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByTestId('date-editor')).not.toHaveClass('pointer-events-none')
+  })
+
+  it('takes no day, quick pick or Clear from a second click, which still turns the month', () => {
+    const { container } = render(
+      <DateEditor value="2026-05-12" onPick={onPick} onClear={onClear} />,
+    )
+    const day = container.querySelector('[data-day="2026-05-20"] button') as HTMLElement
+    const today = screen.getByRole('button', { name: t('dateChip.today') })
+    const clear = screen.getByRole('button', { name: t('dateChip.clear') })
+    for (const control of [day, today, clear]) fireEvent.click(control, { detail: 2 })
+    expect(onPick).not.toHaveBeenCalled()
+    expect(onClear).not.toHaveBeenCalled()
+
+    const next = screen.getByRole('button', { name: /next month/i })
+    fireEvent.click(next, { detail: 1 })
+    fireEvent.click(next, { detail: 2 })
+    expect(container.querySelector('[data-day="2026-07-15"]')).toBeInTheDocument()
+  })
+
   it('offers Clear only to a caller that takes it', async () => {
     const user = userEvent.setup()
     const { rerender } = render(<DateEditor value="2026-05-12" onPick={onPick} />)

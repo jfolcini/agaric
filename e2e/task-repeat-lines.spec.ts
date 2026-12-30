@@ -36,6 +36,30 @@ function isoDay(offset: number): string {
   return day.toLocaleDateString('en-CA')
 }
 
+test('the next occurrence comes right after the completed task @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedSearchBlocks(
+    page,
+    ['Water the ferns', 'Water the moss', 'Water the ivy'].map((content) => ({
+      content,
+      todo: 'TODO' as const,
+      due: 0,
+      props: { repeat: 'daily' },
+    })),
+  )
+  await openPage(page, 'Projects')
+  const rows = page.getByTestId('sortable-block').filter({ hasText: 'Water the' })
+  await rows.first().getByTestId('task-marker').click()
+  const kept = [/ferns/, /ferns/, /moss/, /ivy/]
+  await expect(rows).toHaveText(kept)
+  await reopenPage(page, 'Projects')
+  await expect(rows).toHaveText(kept)
+  await expect(rows.nth(0).getByTestId('task-checkbox-done')).toHaveCount(1)
+  await expect(rows.nth(1).getByTestId('task-checkbox-todo')).toHaveCount(1)
+})
+
 test('the next occurrence has the steps, open and moved, and one undo takes them back @editor @journal', async ({
   page,
 }) => {

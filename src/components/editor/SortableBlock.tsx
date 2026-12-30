@@ -78,6 +78,7 @@ import { shownText } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { FILE_DROP_RING } from '@/lib/file-drag'
+import type { PriorityStep } from '@/lib/priority-levels'
 import { isClosedTaskState, type TodoState } from '@/lib/task-states'
 import { isInsideEditableText, takesSidewaysDrag } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
@@ -293,7 +294,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   onToggleCollapse?: ((blockId: string) => void) | undefined
   onSetTodo?: ((blockId: string, state: TodoState) => void | Promise<void>) | undefined
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
-  onTogglePriority?: ((blockId: string) => void | Promise<void>) | undefined
+  onTogglePriority?: ((blockId: string, next?: PriorityStep) => void | Promise<void>) | undefined
   onShowProperties?: ((blockId: string) => void) | undefined
   onNavigate?: ((id: string) => void) | undefined
   onToggleAttachments: () => void

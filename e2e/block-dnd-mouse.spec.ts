@@ -9,6 +9,7 @@ import {
   getInvokeCalls,
   installIpcRecorder,
   openPage,
+  renderedFrame,
   reopenPage,
   test,
   waitForBoot,
@@ -155,17 +156,24 @@ test.describe('Block drag-and-drop (mouse) @editor', () => {
       .toEqual([[second, '1'], [third, '1'], [first, '2'], ...rest.map((id) => [id, '1'])])
   })
 
-  test('dragging a block onto itself with no offset does not move it', async ({ page }) => {
+  test('a block carried away and back onto its own row does not move', async ({ page }) => {
     await openSeededPage(page)
     const before = await blockIds(page)
+    const from = await centerOf(await handleFor(page, 1), 'the grip')
 
     await clearInvokeCalls(page)
-    const handle = await handleFor(page, 1) // GS_2
-    const ownRow = page.locator('[data-testid="sortable-block"]').nth(1)
-    await dragBlock(page, handle, ownRow)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, from.y + 80, { steps: 10 })
+    const overlay = page.getByTestId('sortable-block-overlay')
+    await expect(overlay).toBeVisible()
+    await page.mouse.move(from.x, from.y, { steps: 10 })
+    await renderedFrame(page)
+    await page.mouse.up()
 
-    // An absence check: give an erroneous reorder a beat to land.
-    await page.waitForTimeout(200)
+    // The drop sends its move as it takes the overlay away.
+    await expect(overlay).toHaveCount(0)
+    expect(await moveCalls(page)).toEqual([])
     expect(await blockIds(page)).toEqual(before)
   })
 
@@ -249,8 +257,6 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     // Overlay torn down, no move emitted, order preserved — the Esc-abort
     // contract.
     await expect(page.locator('[data-testid="sortable-block-overlay"]')).toHaveCount(0)
-    // An absence check: give an erroneous move a beat to fire.
-    await page.waitForTimeout(200)
     expect((await getInvokeCalls(page, 'move_block')).length).toBe(0)
     expect(await blockIds(page)).toEqual(before)
   })

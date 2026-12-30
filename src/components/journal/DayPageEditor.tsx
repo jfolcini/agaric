@@ -56,6 +56,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
+import { isFirstLoad, usePageBlockStore } from '@/stores/page-blocks'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const LONG_DATE = { day: 'numeric', month: 'long', year: 'numeric' } as const
@@ -216,6 +217,8 @@ export function DayPageEditor({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const onPhone = isTouch && phoneLayout
+  // Its rows would push down what stands under them.
+  const notesLoading = usePageBlockStore(isFirstLoad)
   const [menuOpen, setMenuOpen] = useState(false)
   const [propertiesOpen, setPropertiesOpen] = useState(false)
   // Mounted once first opened: the table reads the page's properties as it mounts, and
@@ -399,7 +402,10 @@ export function DayPageEditor({
               zoomOnMount={zoomOnMount}
               onZoomChange={handleZoomChange}
             />
-            <WriteBelow className="mt-1" onWrite={zoomed ? null : onAddBlock}>
+            <WriteBelow
+              className={cn('mt-1', notesLoading && 'invisible')}
+              onWrite={zoomed || notesLoading ? null : onAddBlock}
+            >
               <AddBlockButton onClick={onAddBlock} />
             </WriteBelow>
           </>

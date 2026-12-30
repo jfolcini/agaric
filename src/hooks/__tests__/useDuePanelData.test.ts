@@ -162,6 +162,19 @@ describe('useDuePanelData', () => {
     expect(mockedListBlocks).not.toHaveBeenCalled()
   })
 
+  it('is unread until the rows of its own day are in, a refused read included', async () => {
+    const { result, rerender } = renderHook(({ date }) => useDuePanelData({ date }), {
+      initialProps: { date: '2025-06-15' },
+    })
+    expect(result.current.unread).toBe(true)
+    await waitFor(() => expect(result.current.unread).toBe(false))
+
+    mockedListBlocks.mockRejectedValue(new Error('refused'))
+    rerender({ date: '2025-06-16' })
+    expect(result.current.unread).toBe(true)
+    await waitFor(() => expect(result.current.unread).toBe(false))
+  })
+
   it('returns loading=true during fetch', async () => {
     let resolveBlocks!: (v: unknown) => void
     const pendingBlocks = new Promise((r) => {

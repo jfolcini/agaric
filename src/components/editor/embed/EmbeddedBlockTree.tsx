@@ -49,6 +49,7 @@ import { ListMarker } from '@/components/editor/ListMarker'
 import { ListMarkerProvider, type ListMarkerValue } from '@/components/editor/ListMarkerContext'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { useRichContent } from '@/components/editor/useRichContent'
+import { isRowClick } from '@/components/ui/list-item'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { type InlineProperty, useExtraBlockProperties } from '@/hooks/useExtraBlockProperties'
@@ -241,7 +242,12 @@ function EmbeddedRow({
   // Only the FOCUSED row swaps to the editable row. Every other row keeps the
   // read-only rendering, so unlocking changes one row's DOM, not the whole
   // subtree's.
-  const handleRowClick = useCallback(() => setFocused(row.id), [setFocused, row.id])
+  const handleRowClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (isRowClick(e)) setFocused(row.id)
+    },
+    [setFocused, row.id],
+  )
 
   const richContent = useRichContent(renderNested ? '' : content, {
     onNavigate,

@@ -142,6 +142,7 @@ const baseProps = {
   onImageAlignmentChange: vi.fn(),
   onImageCaptionChange: vi.fn(),
   onLightboxOpen: vi.fn(),
+  onImageUrlChange: vi.fn(),
   onPdfOpen: vi.fn(),
 }
 
@@ -320,32 +321,22 @@ describe('AttachmentRenderer', () => {
     expect(screen.queryByTestId('image-resize-hint')).not.toBeInTheDocument()
   })
 
-  it('image click triggers onLightboxOpen with the blob URL and the image set', async () => {
+  it('image click opens the lightbox at that image, whose blob URL was reported', async () => {
     const onLightboxOpen = vi.fn()
+    const onImageUrlChange = vi.fn()
     render(
       <AttachmentRenderer
         {...baseProps}
         attachments={[makeAttachment()]}
         onLightboxOpen={onLightboxOpen}
+        onImageUrlChange={onImageUrlChange}
       />,
     )
     const img = await screen.findByRole('img')
     expect(img.closest('button')).toHaveClass('focus-ring-visible')
+    expect(onImageUrlChange.mock.calls).toEqual([['att-1', img.getAttribute('src')]])
     fireEvent.click(img)
-    expect(onLightboxOpen).toHaveBeenCalledWith(
-      {
-        src: expect.stringMatching(/^blob:/),
-        alt: 'photo.png',
-        fsPath: 'attachments/att-1',
-      },
-      [
-        {
-          src: expect.stringMatching(/^blob:/),
-          alt: 'photo.png',
-          fsPath: 'attachments/att-1',
-        },
-      ],
-    )
+    expect(onLightboxOpen.mock.calls).toEqual([['att-1']])
   })
 
   it('caps inline image height at min(400px, 60vh) with auto width (#212 item 1)', async () => {
@@ -357,31 +348,6 @@ describe('AttachmentRenderer', () => {
     expect(style).toContain('max-height: min(400px, 60vh)')
     expect(style).toContain('width: auto')
     expect(style).toContain('max-width: 100%')
-  })
-
-  it('opens the lightbox with the full ordered image set, clicked image first (#212 item 2)', async () => {
-    const onLightboxOpen = vi.fn()
-    const atts = [
-      makeAttachment({ id: 'a', filename: 'a.png', fs_path: 'attachments/a' }),
-      makeAttachment({ id: 'b', filename: 'b.png', fs_path: 'attachments/b' }),
-      makeAttachment({ id: 'c', filename: 'c.png', fs_path: 'attachments/c' }),
-    ]
-    render(<AttachmentRenderer {...baseProps} attachments={atts} onLightboxOpen={onLightboxOpen} />)
-
-    // All three images must load (and register their blob URLs) first.
-    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(3))
-
-    const buttons = screen.getAllByRole('button', { name: /Open image .* in full screen/ })
-    const secondButton = buttons[1]
-    if (!secondButton) throw new Error('expected three image buttons')
-    await userEvent.click(secondButton)
-
-    expect(onLightboxOpen).toHaveBeenCalledOnce()
-    const call = onLightboxOpen.mock.calls[0]
-    if (!call) throw new Error('expected onLightboxOpen to have been called')
-    const [clicked, images] = call
-    expect(clicked.alt).toBe('b.png')
-    expect((images as { alt: string }[]).map((i) => i.alt)).toEqual(['a.png', 'b.png', 'c.png'])
   })
 
   it('renders non-image attachments as file chips (no IPC read)', () => {
@@ -1213,25 +1179,6 @@ describe('AttachmentRenderer', () => {
     const caption = screen.getByTestId('image-caption-input') as HTMLInputElement
     fireEvent.blur(caption)
     expect(mockedSetProperty).not.toHaveBeenCalled()
-  })
-
-  it('forwards the caption into the lightbox image set (#212 item 3)', async () => {
-    const onLightboxOpen = vi.fn()
-    render(
-      <AttachmentRenderer
-        {...baseProps}
-        imageCaption="A caption"
-        onLightboxOpen={onLightboxOpen}
-        attachments={[makeAttachment()]}
-      />,
-    )
-    const img = await screen.findByRole('img')
-    fireEvent.click(img)
-    const call = onLightboxOpen.mock.calls[0]
-    if (!call) throw new Error('expected onLightboxOpen to have been called')
-    const [clicked, images] = call
-    expect(clicked.caption).toBe('A caption')
-    expect((images as { caption?: string }[])[0]?.caption).toBe('A caption')
   })
 
   // ---- #2214: caption input must not clobber a stored caption with '' ----

@@ -17,6 +17,7 @@
  */
 
 import { act, fireEvent, renderHook } from '@testing-library/react'
+import { flushSync } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
@@ -502,6 +503,56 @@ describe('useListKeyboardNavigation', () => {
   // With a `resetKey` (the logical-list identity, e.g. the search
   // query), a plain `itemCount` change must CLAMP focus into the new range
   // rather than snapping it back to 0. Only a `resetKey` change resets to 0.
+  describe('rowKeys: the cursor stays on its row', () => {
+    it.each([
+      ['as rows above it leave', 'ABCDE', 'CDE', 'C'],
+      ['as rows come above it', 'CDE', 'ABCDE', 'E'],
+      ['as the list moves it', 'ABCDE', 'CABDE', 'C'],
+      ['or goes to the next that stays when it leaves too', 'ABCDE', 'DE', 'D'],
+      ['or to the one before when none after it stays', 'ABCDE', 'AB', 'B'],
+      ['or to the first of a list with none of them', 'ABCDE', 'XYZ', 'X'],
+      ['or to the start of an empty list', 'ABCDE', '', undefined],
+    ])('%s', (_when, before, now, expected) => {
+      const { result, rerender } = renderHook(
+        ({ rows }) =>
+          useListKeyboardNavigation({
+            itemCount: rows.length,
+            rowKeys: rows.split(''),
+            resetKey: 'q',
+          }),
+        { initialProps: { rows: before } },
+      )
+      act(() => result.current.setFocusedIndex(2))
+      rerender({ rows: now })
+      expect(now[result.current.focusedIndex]).toBe(expected)
+    })
+
+    it('through two reads that come one right after the other', () => {
+      const { result, rerender } = renderHook(
+        ({ rowKeys }) =>
+          useListKeyboardNavigation({ itemCount: rowKeys.length, rowKeys, resetKey: 'q' }),
+        { initialProps: { rowKeys: ['A', 'B', 'C', 'D'] } },
+      )
+      act(() => result.current.setFocusedIndex(2))
+      act(() => {
+        flushSync(() => rerender({ rowKeys: ['B', 'C', 'D'] }))
+        flushSync(() => rerender({ rowKeys: ['C', 'D'] }))
+      })
+      expect(result.current.focusedIndex).toBe(0)
+    })
+
+    it('but one not moved yet stays on the first row, where Tab enters the list', () => {
+      const { result, rerender } = renderHook(
+        ({ rowKeys }) => useListKeyboardNavigation({ itemCount: rowKeys.length, rowKeys }),
+        { initialProps: { rowKeys: ['C', 'D'] } },
+      )
+      rerender({ rowKeys: ['A', 'C', 'D'] })
+      expect(result.current.focusedIndex).toBe(0)
+      rerender({ rowKeys: ['D', 'A', 'C'] })
+      expect(result.current.focusedIndex).toBe(0)
+    })
+  })
+
   describe('resetKey: query-change reset vs itemCount clamp', () => {
     it('clamps (does NOT reset) focusedIndex when itemCount shrinks — group collapse', () => {
       const { result, rerender } = renderHook(
@@ -1059,6 +1110,12 @@ describe('useKeepListFocus', () => {
   /** What `focusout` puts off has run. */
   const settled = () => act(async () => {})
   afterEach(() => document.body.replaceChildren())
+
+  it('gives the focus to the next row when one above it leaves too', () => {
+    const week = mountWeek('#task-2')
+    document.querySelector('#task-1')?.remove()
+    expect(week.afterRemoving('#task-2')).toBe('task-3')
+  })
 
   it('gives the focus on in a list that sits in a note’s block, as a query’s results do', () => {
     document.body.innerHTML = `

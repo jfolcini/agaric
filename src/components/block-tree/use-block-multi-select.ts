@@ -185,15 +185,16 @@ export function useBlockMultiSelect({
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false)
 
   // A click elsewhere in the view ends the selection: not on a block, which edits or selects
-  // it. The bar, menus, dialogs and toasts are outside the view. In the bubble phase:
-  // dnd-kit stops the click a drag ends in at the document's capture phase.
+  // it, nor on a control in another list's row. The bar, menus, dialogs and toasts are outside
+  // the view. In the bubble phase: dnd-kit stops the click a drag ends in at the document's
+  // capture phase.
   const hasSelection = selectedBlockIds.length > 0
   useEffect(() => {
     if (!hasSelection) return
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element
       if (target.closest('#main-content') === null) return
-      if (target.closest('li[data-block-id]') === null) clearSelected()
+      if (target.closest('li[data-block-id], :is(li, tr) button') === null) clearSelected()
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)

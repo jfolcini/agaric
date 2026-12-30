@@ -40,9 +40,10 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockDatePic
     focusedBlockId: 'BLOCK_1' as string | null,
     rootParentId: 'PAGE_1' as string | null,
     pageStore,
-    rovingEditor: {
-      editor: null,
-    } as { editor: null },
+    rovingEditor: { editor: null, activeBlockId: 'BLOCK_1' } as {
+      editor: null
+      activeBlockId: string
+    },
     // The hook is handed `useBlockResolve().registerCreatedPage`,
     // not `pagesListRef`. It has no way to reach the picker cache except
     // through this callback, which is where the generation bump and the
@@ -633,6 +634,108 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
 
 // A page titled in the pre-ISO `DD/MM/YYYY` form is still the day's
 // page, looked up by title only when the day has no journal page.
+describe('useBlockDatePicker handleDatePick — the block left before its date page is there', () => {
+  // The one editor of the tree, on BLOCK_1 with the caret after "Call Ann".
+  function pickOn(
+    content: string,
+    split: { before: string; after: string } | null,
+    selected = false,
+  ) {
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', content })] })
+    const page = deferred<string>()
+    stubDatePickerInvoke({
+      create_page_in_space: () => page.promise,
+      edit_block: (args) => ({
+        op_refs: [],
+        ...makeBlockRow({ id: args['blockId'] as string, content: args['toText'] as string }),
+      }),
+    })
+    const insertBlockLink = vi.fn()
+    const chain = { focus: () => chain, insertBlockLink, run: () => true } as Record<
+      string,
+      unknown
+    >
+    insertBlockLink.mockReturnValue(chain)
+    const selection = { empty: !selected }
+    const rovingEditor = {
+      editor: { chain: () => chain, state: { selection } },
+      activeBlockId: 'BLOCK_1' as string | null,
+      splitAtCaret: vi.fn(() => split && { ...split, atStart: false }),
+    }
+    const { result } = renderHook(
+      () =>
+        useBlockDatePicker(
+          makeDefaultParams({ rovingEditor: rovingEditor as never }) as Parameters<
+            typeof useBlockDatePicker
+          >[0],
+        ),
+      { wrapper },
+    )
+    const picked = result.current.handleDatePick(new Date(2025, 0, 15))
+    return {
+      rovingEditor,
+      insertBlockLink,
+      arrive: () =>
+        act(async () => {
+          page.resolve('DATE_PAGE_1')
+          await picked
+        }),
+      stored: () => pageStore.getState().blocksById.get('BLOCK_1')?.content,
+    }
+  }
+
+  it.each([
+    ['no block', null],
+    ['the next block', 'BLOCK_2'],
+  ])('writes the link at the caret of its block when the editor is on %s', async (_, on) => {
+    const { rovingEditor, insertBlockLink, arrive, stored } = pickOn('Call Ann about it', {
+      before: 'Call Ann ',
+      after: 'about it',
+    })
+    rovingEditor.activeBlockId = on
+    await arrive()
+    expect(stored()).toBe('Call Ann [[DATE_PAGE_1]]about it')
+    expect(insertBlockLink).not.toHaveBeenCalled()
+  })
+
+  it('writes it after the text when that has changed since', async () => {
+    const { rovingEditor, arrive, stored } = pickOn('Call Ann about the car ', {
+      before: 'Call Ann ',
+      after: 'about it',
+    })
+    rovingEditor.activeBlockId = null
+    await arrive()
+    expect(stored()).toBe('Call Ann about the car [[DATE_PAGE_1]]')
+  })
+
+  it('leaves selected words alone until the link replaces them', async () => {
+    const { rovingEditor, arrive, stored } = pickOn('Call Ann', { before: '', after: ' Ann' }, true)
+    // The split deletes what is selected, and a page that cannot be made puts nothing there.
+    expect(rovingEditor.splitAtCaret).not.toHaveBeenCalled()
+    rovingEditor.activeBlockId = null
+    await arrive()
+    expect(stored()).toBe('Call Ann [[DATE_PAGE_1]]')
+  })
+
+  it('says so when the block is gone', async () => {
+    const { rovingEditor, arrive } = pickOn('', { before: '', after: '' })
+    rovingEditor.activeBlockId = null
+    pageStore.setState({ blocks: [] })
+    await arrive()
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.insertDateLinkFailed')
+  })
+
+  it('inserts it in the editor that is still on the block', async () => {
+    const { insertBlockLink, arrive, stored } = pickOn('Call Ann ', {
+      before: 'Call Ann ',
+      after: '',
+    })
+    await arrive()
+    expect(insertBlockLink).toHaveBeenCalledExactlyOnceWith('DATE_PAGE_1')
+    expect(stored()).toBe('Call Ann ')
+  })
+})
+
 describe('useBlockDatePicker handleDatePick — legacy date title', () => {
   const legacyPage = (args: Record<string, unknown>) => ({
     title: args['title'] as string,

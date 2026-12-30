@@ -353,7 +353,23 @@ async fn remaining_repeat_bounds(
     }))
 }
 
-/// Create the next occurrence as a sibling of `original` and write every
+/// The slot right after `block` among its live siblings.
+async fn slot_after(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    block: &BlockRow,
+) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!: i64" FROM blocks
+           WHERE parent_id IS ?1 AND deleted_at IS NULL AND (position, id) <= (?2, ?3)"#,
+        block.parent_id,
+        block.position,
+        block.id,
+    )
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+/// Create the next occurrence right after `original` and write every
 /// recurrence property onto it, returning its id and the ops for the caller to
 /// dispatch.
 #[allow(clippy::too_many_arguments)]
@@ -373,12 +389,7 @@ async fn create_recurrence_sibling(
     // All writes below happen in the same IMMEDIATE tx the caller opened.
     let mut op_records: Vec<op_log::OpRecord> = Vec::new();
 
-    // Append the next occurrence after the last living sibling. Under the
-    // fractional-index scheme a bare append (`index = None`) is the engine's
-    // "after last sibling" placement and carries no collision/overflow concern.
-    let new_index = None;
-
-    // Create next occurrence as a sibling
+    let slot = slot_after(&mut *tx, &original).await?;
     let (new_block, op) = create_block_in_tx(
         &mut *tx,
         state,
@@ -386,7 +397,7 @@ async fn create_recurrence_sibling(
         original.block_type.clone(),
         original.content.unwrap_or_default(),
         original.parent_id.clone().map(BlockId::into_string),
-        new_index,
+        Some(slot),
         // Recurrence siblings mint server ids.
         None,
     )

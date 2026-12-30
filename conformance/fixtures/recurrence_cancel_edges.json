@@ -37,7 +37,7 @@
         "id": "B3",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 2,
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "DOING"
@@ -50,7 +50,7 @@
         "id": "B4",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 3,
+        "position": 4,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -63,7 +63,7 @@
         "id": "B5",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 4,
+        "position": 6,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -76,7 +76,7 @@
         "id": "B6",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 5,
+        "position": 9,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -89,7 +89,7 @@
         "id": "B7",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 6,
+        "position": 12,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -102,7 +102,7 @@
         "id": "B8",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 7,
+        "position": 14,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -115,7 +115,7 @@
         "id": "B9",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 8,
+        "position": 17,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -128,7 +128,7 @@
         "id": "B10",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 9,
+        "position": 20,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -141,7 +141,7 @@
         "id": "B11",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 10,
+        "position": 22,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -154,7 +154,7 @@
         "id": "B12",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 11,
+        "position": 23,
         "priority": "1",
         "scheduled_date": null,
         "todo_state": "DOING"
@@ -167,7 +167,7 @@
         "id": "B13",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 12,
+        "position": 24,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "DONE"
@@ -193,7 +193,7 @@
         "id": "B15",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 13,
+        "position": 27,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -206,7 +206,7 @@
         "id": "B16",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 14,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -219,7 +219,7 @@
         "id": "B17",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 15,
+        "position": 5,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "DOING"
@@ -232,7 +232,7 @@
         "id": "B18",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 28,
+        "position": 8,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -245,7 +245,7 @@
         "id": "B19",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 27,
+        "position": 7,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -258,7 +258,7 @@
         "id": "B20",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 16,
+        "position": 11,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -271,7 +271,7 @@
         "id": "B21",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 17,
+        "position": 10,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -284,7 +284,7 @@
         "id": "B22",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 18,
+        "position": 13,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -297,7 +297,7 @@
         "id": "B23",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 19,
+        "position": 15,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "DONE"
@@ -310,7 +310,7 @@
         "id": "B24",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 20,
+        "position": 16,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -323,7 +323,7 @@
         "id": "B25",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 21,
+        "position": 18,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -336,7 +336,7 @@
         "id": "B26",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 22,
+        "position": 19,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -349,7 +349,7 @@
         "id": "B27",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 23,
+        "position": 25,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "CANCELLED"
@@ -375,7 +375,7 @@
         "id": "B29",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 25,
+        "position": 21,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
@@ -401,7 +401,7 @@
         "id": "B31",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 24,
+        "position": 28,
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
