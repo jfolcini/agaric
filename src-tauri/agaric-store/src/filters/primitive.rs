@@ -993,7 +993,7 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
 }
 
 /// The text `held` is the text `operand`, whatever the case of its letters,
-/// as [`like_test`] reads them: what *is* finds, *contains* finds too. The
+/// as `like_test` reads them: what *is* finds, *contains* finds too. The
 /// options of a select, `key` in the space `space`, are told apart by case.
 /// `operand` appears twice, so a bare `?` takes the value twice.
 #[must_use]

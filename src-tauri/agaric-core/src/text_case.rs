@@ -3,7 +3,7 @@
 //! SQLite's `NOCASE` and `LIKE` fold `A` to `Z` only. [`cmp_ignoring_case`]
 //! (the `IGNORE_CASE` collation) folds every letter, and [`spellings`] names
 //! the letters it holds equal, for a `GLOB` pattern to spell out. The
-//! tauri-mock mirrors [`fold`] in `foldCase` (`src/lib/sqlite-collation.ts`);
+//! tauri-mock mirrors `fold` in `foldCase` (`src/lib/sqlite-collation.ts`);
 //! change both together.
 
 use std::cmp::Ordering;
