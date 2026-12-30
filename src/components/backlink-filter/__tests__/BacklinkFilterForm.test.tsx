@@ -15,6 +15,7 @@ import {
 import type { BacklinkFilter } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
+import { formatPropertyName } from '@/lib/property-utils'
 import { TASK_STATES } from '@/lib/task-states'
 import { useSpaceStore } from '@/stores/space'
 
@@ -116,7 +117,7 @@ describe('BacklinkFilterForm', () => {
     ['note', 'NotExists', '', { type: 'PropertyIsEmpty', key: 'note' }],
   ])('property: %s %s %s', async (key, op, value, filter) => {
     const { user, added } = setup('property')
-    await screen.findByRole('option', { name: key })
+    await screen.findByRole('option', { name: formatPropertyName(key, t) })
     await user.selectOptions(screen.getByLabelText('Property key'), key)
     await user.selectOptions(screen.getByLabelText('Comparison'), op)
     if (value) {
@@ -129,7 +130,7 @@ describe('BacklinkFilterForm', () => {
 
   it('property: one that holds a page is only set or not set', async () => {
     const { user } = setup('property')
-    await screen.findByRole('option', { name: 'owner' })
+    await screen.findByRole('option', { name: 'Owner' })
     await user.selectOptions(screen.getByLabelText('Property key'), 'owner')
     const ops = within(screen.getByLabelText('Comparison')).getAllByRole('option')
     expect(ops.map((op) => (op as HTMLOptionElement).value)).toEqual(['Exists', 'NotExists'])

@@ -12,6 +12,7 @@ import { validateGlob } from '@/lib/search-query'
 export function PathForm({
   errorOf,
   excludeLabel,
+  initial,
   onAdd,
   'data-testid': testId,
 }: {
@@ -19,12 +20,13 @@ export function PathForm({
   errorOf?: (pattern: string) => string | null
   /** With it, a row that turns the filter round. */
   excludeLabel?: string
+  initial?: { pattern: string; exclude: boolean } | undefined
   onAdd: (pattern: string, exclude: boolean) => void
   'data-testid'?: string
 }): React.ReactElement {
   const { t } = useTranslation()
-  const [text, setText] = useState('')
-  const [exclude, setExclude] = useState(false)
+  const [text, setText] = useState(initial?.pattern ?? '')
+  const [exclude, setExclude] = useState(initial?.exclude ?? false)
   const errorId = useId()
   const pattern = text.trim()
   const error =
@@ -35,6 +37,7 @@ export function PathForm({
     <FilterForm
       canAdd={pattern !== '' && error === null}
       onAdd={() => onAdd(pattern, exclude)}
+      saves={initial !== undefined}
       data-testid={testId}
     >
       <div>

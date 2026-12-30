@@ -15,6 +15,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
+
+/** The row up to its arrows ticks its column. */
+const NAME_CLASS = 'flex min-w-0 flex-1 items-center gap-1 py-0.5 text-sm'
 
 export interface QueryColumnPickerProps {
   /** The columns shown after Content, in order. */
@@ -62,12 +66,14 @@ export function QueryColumnPicker({
         <ul className="space-y-0.5">
           {columns.map((col, index) => (
             <li key={col.key} className="flex items-center gap-1 px-2">
-              <Checkbox
-                checked
-                aria-label={col.label}
-                onCheckedChange={() => onChange(shown.filter((key) => key !== columnKey(col)))}
-              />
-              <span className="flex-1 truncate text-sm">{col.label}</span>
+              <label className={NAME_CLASS}>
+                <Checkbox
+                  checked
+                  aria-label={col.label}
+                  onCheckedChange={() => onChange(shown.filter((key) => key !== columnKey(col)))}
+                />
+                <span className="truncate">{col.label}</span>
+              </label>
               <IconButton
                 variant="ghost"
                 size="icon-xs"
@@ -92,12 +98,14 @@ export function QueryColumnPicker({
           ))}
           {hidden.map((col) => (
             <li key={col.key} className="flex items-center gap-1 px-2">
-              <Checkbox
-                checked={false}
-                aria-label={col.label}
-                onCheckedChange={() => onChange([...shown, columnKey(col)])}
-              />
-              <span className="flex-1 truncate text-sm text-muted-foreground">{col.label}</span>
+              <label className={cn(NAME_CLASS, 'text-muted-foreground')}>
+                <Checkbox
+                  checked={false}
+                  aria-label={col.label}
+                  onCheckedChange={() => onChange([...shown, columnKey(col)])}
+                />
+                <span className="truncate">{col.label}</span>
+              </label>
             </li>
           ))}
         </ul>

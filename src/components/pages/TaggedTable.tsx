@@ -11,12 +11,15 @@
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Trash2, X } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import type { TargetMenuItem } from '@/components/common/NewTabTarget'
+import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { PaneWideBox } from '@/components/pages/PaneWideBox'
@@ -31,12 +34,15 @@ import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { untagBlock } from '@/hooks/block-value-write'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
+import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
+import { displayPageTitle } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
@@ -146,6 +152,30 @@ export function TaggedTable({
     setMadeIds((ids) => [...ids.filter((id) => id !== pageId), ...(tagged ? [pageId] : [])])
   }, [])
 
+  const { requestDelete, confirmDialogProps } = usePageDeleteAction()
+  const reread = () => void queryClient.invalidateQueries({ queryKey: TAGGED_ITEMS_KEY })
+  const removeTag = async (row: BlockRow, title: string) => {
+    const done = t('taggedItems.tagRemoved', { name: tagName, title })
+    if (await untagBlock(row, tagId, tagName, done)) onTagged(row.id, false)
+  }
+  const pageItems = (row: BlockRow): TargetMenuItem[] => {
+    if (row.block_type !== 'page') return []
+    const name = row.content || untitled
+    const remove = {
+      icon: <X />,
+      label: t('taggedItems.removeTag', { name: tagName }),
+      onSelect: () => void removeTag(row, displayPageTitle(name)),
+    }
+    const trash = {
+      icon: <Trash2 />,
+      destructive: true,
+      label: t('action.delete'),
+      onSelect: () => requestDelete(row.id, name, { onDeleted: reread, onRestored: reread }),
+    }
+    // Among what nested tags are on, a page may not have this one.
+    return nested ? [trash] : [remove, trash]
+  }
+
   // The switch comes with the table, not above it once it is there.
   if (query.isPending || hasNested === undefined) return <LoadingSkeleton count={3} height="h-10" />
   const failed = query.isError && !query.isFetching
@@ -193,6 +223,7 @@ export function TaggedTable({
           }}
           customProps={customProps}
           propertyRows={properties}
+          rowItems={pageItems}
           onEditing={setEditing}
           headEnd={
             <div className="flex items-center">
@@ -206,7 +237,16 @@ export function TaggedTable({
               />
             </div>
           }
-          lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
+          lastRow={
+            <>
+              {filters.length > 0 && shown.length === 0 && !query.isPlaceholderData && (
+                <p className="px-3 py-2 text-sm text-muted-foreground">
+                  {t('taggedItems.noneMatch')}
+                </p>
+              )}
+              <NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />
+            </>
+          }
         />
       </PaneWideBox>
       <LoadMoreButton
@@ -214,7 +254,10 @@ export function TaggedTable({
         loading={query.isFetchingNextPage}
         onLoadMore={query.loadMore}
         className="mx-3 mt-2"
+        loadedCount={query.rows.length}
+        totalCount={query.total}
       />
+      <ConfirmDialog {...confirmDialogProps} />
     </div>
   )
 }

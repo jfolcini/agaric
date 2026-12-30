@@ -302,7 +302,7 @@ export function ensureRegistered(): void {
  * - range, both days included: `2026-01-01..2026-01-31`
  *
  * Validation is strict: an unknown bucket keyword or an unparseable
- * date yields an `invalid` chip.
+ * date yields an `invalid` chip whose error text says what was expected.
  */
 function parseDateToken(
   value: string,

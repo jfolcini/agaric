@@ -22,11 +22,19 @@ import { usePropertyRowEditor } from '@/components/properties/PropertyRowEditor/
 import { useRefTitles } from '@/components/properties/useRefTitle'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { recordBlockWrite, writeBlockValue } from '@/hooks/block-value-write'
+import {
+  delegatedMiddleClickProps,
+  modifiedClickProps,
+  useOpenInBackgroundTab,
+} from '@/hooks/useOpenInBackgroundTab'
 import { usePropertySave } from '@/hooks/usePropertySave'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import type { BlockRow, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { lazyPart } from '@/lib/lazy-with-preload'
+import { openUrl } from '@/lib/open-url'
 import { isUnfit, valueForm } from '@/lib/property-fit'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
+import { isLinkablePropertyUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
 
 // Lazy: react-day-picker loads when a date cell first opens, not with every query table.
@@ -38,7 +46,7 @@ const DateEditor = lazyPart(() =>
  * A value keeps its column wide enough for it, so a date stays on one line
  * beside a long text, up to the width at which a long value wraps instead.
  */
-export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px]'
+export const QUERY_VALUE_CLASS = 'block w-max min-w-full max-w-[300px] tabular-nums'
 
 /** A control that takes a press anywhere in its cell (`relative` on the `td`). */
 export const QUERY_CELL_PRESS_CLASS = "before:absolute before:inset-0 before:content-['']"
@@ -235,6 +243,33 @@ function CellEditor({
   )
 }
 
+/**
+ * What a middle or a Ctrl/Cmd+click on the cell follows, and a Shift+click for
+ * a page, as on a link: the web address or the one page it holds. A plain click edits.
+ */
+function useFollowClicks(address: string | null, page: { id: string; title: string } | null) {
+  const openInTab = useOpenInBackgroundTab()
+  const openInPane = useOpenInSidePane()
+  const follow = page
+    ? openInTab && (() => openInTab(page.id, page.title))
+    : address === null
+      ? undefined
+      : () => void openUrl(address)
+  const modified = modifiedClickProps(
+    follow,
+    page && openInPane ? () => openInPane(page.id, page.title) : undefined,
+  )
+  const middle = delegatedMiddleClickProps(() => follow)
+  return {
+    ...modified,
+    ...middle,
+    onMouseDown: (e: React.MouseEvent) => {
+      modified.onMouseDown(e)
+      middle.onMouseDown?.(e)
+    },
+  }
+}
+
 export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
   const { label, prop, def, onEditing } = props
   const { t } = useTranslation()
@@ -251,6 +286,12 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
   const listDef = listDefinition(prop, def)
   const isDate = listDef === null && def?.value_type === 'date'
   const inCell = listDef === null && !isDate && def?.value_type !== 'datetime'
+
+  const [page] = refItems
+  const followClicks = useFollowClicks(
+    listDef === null && isLinkablePropertyUrl(display) ? display : null,
+    listDef === null && page !== undefined ? { id: page, title: display } : null,
+  )
 
   useEffect(() => {
     if (open || !refocus.current) return
@@ -301,6 +342,7 @@ export function QueryTableCell(props: QueryTableCellProps): React.ReactElement {
           : t('queryResult.cell.edit', { column: label, value: display })
       }
       onClick={() => setOpen(true)}
+      {...followClicks}
     >
       {shown}
     </button>

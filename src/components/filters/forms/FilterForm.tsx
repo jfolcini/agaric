@@ -11,15 +11,17 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 
-/** A filter's fields and *Add*, which Enter in a field presses too, once it is on. */
+/** A filter's fields and *Add*, or *Save* for one there is already, which Enter in a field presses too, once it is on. */
 export function FilterForm({
   canAdd,
   onAdd,
+  saves = false,
   children,
   'data-testid': testId,
 }: {
   canAdd: boolean
   onAdd: () => void
+  saves?: boolean
   children: React.ReactNode
   'data-testid'?: string | undefined
 }): React.ReactElement {
@@ -35,7 +37,7 @@ export function FilterForm({
     >
       {children}
       <Button type="submit" size="sm" className="self-end" disabled={!canAdd}>
-        {t('filters.add')}
+        {t(saves ? 'action.save' : 'filters.add')}
       </Button>
     </form>
   )
@@ -92,17 +94,23 @@ export function ValuesForm({
   legend,
   choices,
   excludeLabel,
+  initial,
   onAdd,
 }: {
   legend: string
   choices: readonly FilterChoice[]
   excludeLabel?: string
+  initial?: { values: string[]; exclude: boolean } | undefined
   onAdd: (values: string[], exclude: boolean) => void
 }): React.ReactElement {
-  const [values, setValues] = useState<string[]>([])
-  const [exclude, setExclude] = useState(false)
+  const [values, setValues] = useState(initial?.values ?? [])
+  const [exclude, setExclude] = useState(initial?.exclude ?? false)
   return (
-    <FilterForm canAdd={values.length > 0} onAdd={() => onAdd(values, exclude)}>
+    <FilterForm
+      canAdd={values.length > 0}
+      onAdd={() => onAdd(values, exclude)}
+      saves={initial !== undefined}
+    >
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0 coarse:gap-0">
         <legend className="sr-only">{legend}</legend>
         {choices.map(({ value, label }) => (

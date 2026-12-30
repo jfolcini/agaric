@@ -34,7 +34,7 @@ export interface LoadMoreButtonProps {
   /** Number of items already loaded. Renders "Loaded X of Y" when paired with `totalCount`. */
   loadedCount?: number | undefined
   /** Total number of items available. Renders "Loaded X of Y" when paired with `loadedCount`. */
-  totalCount?: number | undefined
+  totalCount?: number | null | undefined
 }
 
 export function LoadMoreButton({

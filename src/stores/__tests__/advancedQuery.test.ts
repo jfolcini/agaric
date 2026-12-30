@@ -303,6 +303,15 @@ describe('advancedQuery store — nested builder', () => {
     expect(useAdvancedQueryStore.getState().buildersBySpace).toBe(before)
   })
 
+  it('setLeaf puts a condition in the place of another, whose NOT stays', () => {
+    useAdvancedQueryStore.getState().addLeaf(SPACE, [], { type: 'Tag', tag: 'A' })
+    useAdvancedQueryStore.getState().toggleNegate(SPACE, [0])
+    useAdvancedQueryStore.getState().setLeaf(SPACE, [0], { type: 'Tag', tag: 'B' })
+    expect(useAdvancedQueryStore.getState().buildersBySpace[SPACE]?.children).toEqual([
+      expect.objectContaining({ primitive: { type: 'Tag', tag: 'B' }, negated: true }),
+    ])
+  })
+
   it('toggleNegate flips the negated flag of a leaf and the root group', () => {
     useAdvancedQueryStore.getState().addLeaf(SPACE, [], TAG('a'))
     useAdvancedQueryStore.getState().toggleNegate(SPACE, [0])

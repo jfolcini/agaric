@@ -25,6 +25,7 @@ import {
   type SavedQuerySpec,
   selectAdvancedQueryBuilderForSpace,
   selectAdvancedQueryControlsForSpace,
+  parseQuerySpec,
   useAdvancedQueryStore,
 } from '@/stores/advancedQuery'
 import { useSpaceStore } from '@/stores/space'
@@ -209,6 +210,25 @@ describe('SavedViews', () => {
     expect(trigger()).toHaveTextContent(t('pageBrowser.savedViews.trigger'))
   })
 
+  it('starts a new query, with nothing of the one on screen', async () => {
+    const user = userEvent.setup()
+    const onNew = vi.fn()
+    const store = useAdvancedQueryStore.getState()
+    store.loadView(SPACE_ID, parseQuerySpec(TODO_SPEC))
+    store.setFulltext(SPACE_ID, 'budget')
+    store.setLoadedView(SPACE_ID, 'VIEW')
+    render(<SavedViews spaceKey={SPACE_ID} spec={TODO_SPEC} onNew={onNew} />)
+    const menu = await openMenu(user)
+
+    await user.click(within(menu).getByRole('button', { name: t('advancedQuery.savedViews.new') }))
+
+    const { buildersBySpace, controlsBySpace, viewBySpace } = useAdvancedQueryStore.getState()
+    expect(buildersBySpace[SPACE_ID]).toBeUndefined()
+    expect(controlsBySpace[SPACE_ID]).toBeUndefined()
+    expect(viewBySpace[SPACE_ID]).toBeUndefined()
+    expect(onNew).toHaveBeenCalledOnce()
+  })
+
   it('saves the changes to an opened view in it, and offers that for no other query', async () => {
     const user = userEvent.setup()
     const { rerender } = renderPicker()
@@ -227,7 +247,7 @@ describe('SavedViews', () => {
 
     rerender(<SavedViews spaceKey={SPACE_ID} spec={TODO_SPEC} />)
     menu = await openMenu(user)
-    expect(within(menu).getAllByRole('button')[0]).toHaveAccessibleName(saveChanges)
+    expect(within(menu).getAllByRole('button')[1]).toHaveAccessibleName(saveChanges)
     expect(await axe(menu)).toHaveNoViolations()
     await user.click(within(menu).getByRole('button', { name: saveChanges }))
     await waitFor(() => expect(trigger()).toHaveTextContent('My view'))

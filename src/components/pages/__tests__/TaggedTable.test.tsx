@@ -39,6 +39,8 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
+const device = vi.hoisted(() => ({ phone: false }))
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
@@ -269,6 +271,17 @@ describe('a tag with fields', () => {
     show()
     expect(await toggle()).toBeChecked()
     expect(titles()).toHaveLength(2)
+
+    // One of them may have the nested tag alone.
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('button', { name: 'Atlas' }),
+    })
+    expect(await screen.findByRole('menuitem', { name: t('action.delete') })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: t('taggedItems.removeTag', { name: 'book' }) }),
+    ).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
     await user.click(await toggle())
     await waitFor(() => expect(titles()).toEqual(['Atlas']))
@@ -523,6 +536,73 @@ describe('a tag with fields', () => {
     await waitFor(() => expect(titles()).toHaveLength(3))
     // Nothing is left to keep, so the property goes too.
     expect(await storedTable()).toBeNull()
+  })
+
+  it('says so when no row matches its filters, above the row that makes a page', async () => {
+    await createBook('Dune', '1h')
+    await dispatch('set_property', {
+      blockId: book,
+      key: 'tag_table',
+      value: {
+        value_text: JSON.stringify({
+          filters: [{ column: 'effort', op: 'any', values: ['2h'] }],
+        }),
+      },
+    })
+    show()
+    expect(await screen.findByText(t('taggedItems.noneMatch'))).toBeInTheDocument()
+    expect(await findField()).toBeInTheDocument()
+  })
+
+  it('takes the tag off a page from its row, and Undo puts it back', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    await createBook('Emma')
+    show()
+    const openMenu = async (title: string) => {
+      const button = await screen.findByRole('button', { name: title })
+      await user.pointer({ keys: '[MouseRight]', target: button })
+    }
+    await openMenu('Dune')
+    await user.click(
+      await screen.findByRole('menuitem', { name: t('taggedItems.removeTag', { name: 'book' }) }),
+    )
+    await waitFor(() => expect(titles()).toEqual(['Emma']))
+
+    const [message, options] = vi.mocked(toast).mock.calls.at(-1) as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ]
+    expect(message).toBe(t('taggedItems.tagRemoved', { name: 'book', title: 'Dune' }))
+    options.action.onClick()
+    await waitFor(() => expect(titles()).toHaveLength(2))
+  })
+
+  it('moves a page to the Trash from its row, once that is confirmed', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune')
+    await createBook('Emma')
+    show()
+    const button = await screen.findByRole('button', { name: 'Dune' })
+    await user.pointer({ keys: '[MouseRight]', target: button })
+    await user.click(await screen.findByRole('menuitem', { name: t('action.delete') }))
+    await user.click(await screen.findByRole('button', { name: t('action.moveToTrash') }))
+    await waitFor(() => expect(titles()).toEqual(['Emma']))
+  })
+
+  it('names the page above what its menu offers on a phone', async () => {
+    device.phone = true
+    try {
+      const user = userEvent.setup()
+      await createBook('Dune')
+      show()
+      const button = await screen.findByRole('button', { name: 'Dune' })
+      await user.pointer({ keys: '[MouseRight]', target: button })
+      const sheet = await screen.findByRole('dialog', { name: t('contextMenu.blockActions') })
+      expect(within(sheet).getByText('Dune')).toBeInTheDocument()
+    } finally {
+      device.phone = false
+    }
   })
 
   it('keeps its sort on the tag, and asks for it when it is opened again', async () => {

@@ -48,6 +48,7 @@ export const common: Record<string, string> = {
     'Pour saisir un bloc, appuyez sur la barre d’espace ou sur Entrée. Pendant le glissement, utilisez les flèches pour déplacer le bloc vers le haut, vers le bas ou modifier son niveau de retrait. Appuyez de nouveau sur la barre d’espace ou sur Entrée pour déposer le bloc à sa nouvelle position, ou appuyez sur Échap pour annuler.',
 
   'filters.addFilter': 'Ajouter un filtre',
+  'filters.thisPage': 'Cette page',
   'filters.add': 'Ajouter',
   'filters.back': 'Retour à tous les filtres',
   'filters.pickProperty': 'Choisir une propriété',

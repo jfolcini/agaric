@@ -11,6 +11,7 @@ import type React from 'react'
 import { Suspense, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { TargetMenuItem } from '@/components/common/NewTabTarget'
 import { RescheduleEditor, RowMenu } from '@/components/editor/BlockListItem'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { setRowTaskDates } from '@/hooks/block-value-write'
@@ -23,6 +24,8 @@ export interface QueryResultTargetProps {
   block: BlockRow
   /** The title of the block's page. */
   pageTitle: string
+  /** What the list offers for this result in its menu. */
+  items?: readonly TargetMenuItem[] | undefined
   /** The element that opens the result; it takes a ref and event props. */
   children: React.ReactElement
 }
@@ -30,6 +33,7 @@ export interface QueryResultTargetProps {
 export function QueryResultTarget({
   block,
   pageTitle,
+  items,
   children,
 }: QueryResultTargetProps): React.ReactElement {
   const { t } = useTranslation()
@@ -58,6 +62,7 @@ export function QueryResultTarget({
         movesDue={first === 'due_date'}
         moveTo={moveTo}
         onPickDate={() => setPicking(true)}
+        more={items}
       >
         <Slot.Root
           ref={ref}
