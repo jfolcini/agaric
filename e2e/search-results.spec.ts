@@ -401,9 +401,9 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
       const summary = page.getByTestId('search-result-count-summary')
       const loadMore = page.locator('.search-load-more').getByRole('button')
       await submitSearch(page, 'pagedword')
-      await expect(summary).toHaveText(/^50 matches/)
+      await expect(summary).toHaveText('First 50 matches')
       await loadMore.click()
-      await expect(summary).toHaveText(/^100 matches/)
+      await expect(summary).toHaveText('First 100 matches')
       await loadMore.click()
       await expect(loadMore).toHaveCount(0)
 

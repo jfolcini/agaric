@@ -96,6 +96,7 @@ import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOp
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useStarredPages } from '@/hooks/useStarredPages'
+import { leaveFieldOnDrag } from '@/hooks/useTyping'
 import { isCancellation, unwrap } from '@/lib/app-error'
 import { commands, type SearchBlockRow, type TagCacheRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
@@ -590,7 +591,8 @@ export function PaletteBody({
   }, [phoneLayout])
 
   // Record a run term so it shows up next time. Called on escalation (the user
-  // committed to this query) and when tapping a recent term re-runs it.
+  // committed to this query), when a block it found is opened, and when tapping
+  // a recent term re-runs it.
   function rememberSearch(term: string): void {
     const trimmed = term.trim()
     if (trimmed.length === 0) return
@@ -617,6 +619,8 @@ export function PaletteBody({
 
   function openPage(pageId: string, pageTitle: string, where: OpenIn, blockId?: string): void {
     addRecentPage(pageId, pageTitle)
+    // A page's name is among the recent pages; the words of a text are nowhere else.
+    if (blockId !== undefined) rememberSearch(query)
     if (where !== 'behind') keepCaret()
     // Mobile shows no tabs, so there a page opens in place.
     if (where === 'behind' && openInBackgroundTab !== undefined) {
@@ -1188,6 +1192,7 @@ export function PaletteBody({
       <CommandList
         ref={listRef}
         className="max-h-[60dvh]"
+        onTouchMove={leaveFieldOnDrag}
         onPointerMove={() => {
           arrowedRef.current = false
         }}

@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} Treffer liegt in einem Link, Tag oder Blockverweis und bleibt unverändert',
   'findInPage.unreplaceable_other':
     '{{count}} Treffer liegen in einem Link, Tag oder Blockverweis und bleiben unverändert',
-  'findInPage.replaced_one': '{{count}} Treffer ersetzt',
-  'findInPage.replaced_other': '{{count}} Treffer ersetzt',
+  'findInPage.replaced_one': '{{count}} ersetzt',
+  'findInPage.replaced_other': '{{count}} ersetzt',
   'findInPage.replaceSkipped_one': '{{count}} in einem Link, Tag oder Verweis unverändert gelassen',
   'findInPage.replaceSkipped_other': '{{count}} in Links, Tags oder Verweisen unverändert gelassen',
   'findInPage.replaceFailed_one':
@@ -66,8 +66,6 @@ export const search: Record<string, string> = {
     'Freitext wird als regulärer Ausdruck abgeglichen. Filter wie tag: und path: gelten weiterhin.',
   'search.recentTitle': 'Zuletzt verwendet',
   'search.noResultsHeadline': 'Keine Ergebnisse',
-  'search.noResultsFound':
-    'Keine Ergebnisse gefunden. Versuche andere Suchbegriffe oder prüfe die Schreibweise.',
   'search.noResultsRegexScope':
     'Keine Treffer in den durchsuchten Blöcken. Die Regex-Suche durchsucht nur deine neuesten Blöcke, ältere Treffer werden also nicht berücksichtigt — füge einen Filter mit tag: oder path: hinzu, um die Suche einzugrenzen.',
   'search.regexScopeNotice':
@@ -167,6 +165,8 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Suchergebnisse',
   'search.matchCount_one': '{{count}} Treffer auf {{pages}}',
   'search.matchCount_other': '{{count}} Treffer auf {{pages}}',
+  'search.firstMatches_one': 'Erster {{count}} Treffer',
+  'search.firstMatches_other': 'Erste {{count}} Treffer',
   'search.pageCount_one': '{{count}} Seite',
   'search.pageCount_other': '{{count}} Seiten',
   'search.matchCountInGroupSingular': '1 Treffer',

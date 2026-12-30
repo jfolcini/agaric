@@ -10,7 +10,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   `Tab` / `Shift+Tab` indent / dedent by default; users can restore browser focus navigation in Settings → Editor, and give indent and dedent keys of their own.
   A chord every text field knows (`Ctrl+Shift+←` / `→`) stays the text's: no action takes it by default.
 - **Formatting** — bold / italic / strike / code / highlight + heading levels + code block.
-- **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
+- **Search and navigation** — `Ctrl+F` finds within the current page and goes to the search box of a view that has one, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; empty the search field the focus is in; leave the block (it stays selected), or the page title, taking back what was typed; clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).

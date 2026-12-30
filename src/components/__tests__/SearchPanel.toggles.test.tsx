@@ -577,7 +577,7 @@ describe('SearchPanel history dropdown aria parity', () => {
     expect(await screen.findByText(t('search.noResultsRegexScope'))).toBeInTheDocument()
     // The generic copy — which asserts the text is not in the vault — must not
     // be what a regex user is shown.
-    expect(screen.queryByText(t('search.noResultsFound'))).toBeNull()
+    expect(screen.queryByText(/^No matches for/)).toBeNull()
   })
 
   it('#3315 item 1: the scan-scope notice is suppressed while the pattern is invalid', async () => {

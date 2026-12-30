@@ -55,6 +55,7 @@ import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView } from '@/hooks/useSavedViews'
 import { useSelectAll } from '@/hooks/useSelectAll'
 import { useStarredPages } from '@/hooks/useStarredPages'
+import { leaveFieldOnDrag } from '@/hooks/useTyping'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
@@ -721,6 +722,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         viewportRef={listRef}
         className={cn('page-browser-list', !showNoMatch && pages.length > 0 && listCardVariants())}
         viewportProps={{
+          onTouchMove: leaveFieldOnDrag,
           // ARIA grid pattern for the page list. The
           // viewport mixes page rows, section headers and
           // folder rows under one container; `role="grid"`

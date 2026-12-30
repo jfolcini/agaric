@@ -282,6 +282,23 @@ function tokenEndForCaret(input: string, caret: number): number {
 }
 
 /**
+ * `input` without the word whose value starts at `at`, an anchor's column, and without an operator
+ * that waits for it; as it is with `null`.
+ */
+export function withoutWordAt(input: string, at: number | null): string {
+  if (at === null || at > input.length) return input
+  let start = at
+  while (start > 0 && !isWhitespace(input[start - 1]) && input[start - 1] !== '(') start--
+  // An older `input` may hold no filter there yet.
+  if (!input.slice(start, at).includes(':')) return input
+  // A group does not read with a side missing.
+  if (input.slice(0, start).split('(').length > input.slice(0, start).split(')').length)
+    return input
+  const before = input.slice(0, start).replace(/(?<![^\s(])(?:(?:OR|NOT)\s+)+$/, '')
+  return before + input.slice(tokenEndForCaret(input, at))
+}
+
+/**
  * Replace the active autocomplete slice with `replacement`.
  *
  * Returns `{nextValue, nextCaret}` — the new input string and the

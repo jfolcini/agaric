@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} resultado está em um link, etiqueta ou referência de bloco e será mantido como está',
   'findInPage.unreplaceable_other':
     '{{count}} resultados estão em um link, etiqueta ou referência de bloco e serão mantidos como estão',
-  'findInPage.replaced_one': '{{count}} resultado substituído',
-  'findInPage.replaced_other': '{{count}} resultados substituídos',
+  'findInPage.replaced_one': '{{count}} substituído',
+  'findInPage.replaced_other': '{{count}} substituídos',
   'findInPage.replaceSkipped_one': '{{count}} em um link, etiqueta ou referência mantido como está',
   'findInPage.replaceSkipped_other':
     '{{count}} em links, etiquetas ou referências mantidos como estão',
@@ -65,8 +65,6 @@ export const search: Record<string, string> = {
     'O texto livre é tratado como uma expressão regular. Filtros como tag: e path: continuam valendo.',
   'search.recentTitle': 'Recentes',
   'search.noResultsHeadline': 'Nenhum resultado',
-  'search.noResultsFound':
-    'Nenhum resultado encontrado. Tente outras palavras-chave ou verifique a ortografia.',
   'search.noResultsRegexScope':
     'Nenhuma ocorrência no intervalo verificado. A pesquisa por regex verifica apenas seus blocos mais recentes, então ocorrências mais antigas não são consideradas — adicione um filtro tag: ou path: para restringir a verificação.',
   'search.regexScopeNotice':
@@ -164,6 +162,8 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Resultados da pesquisa',
   'search.matchCount_one': '{{count}} ocorrência em {{pages}}',
   'search.matchCount_other': '{{count}} ocorrências em {{pages}}',
+  'search.firstMatches_one': 'Primeira {{count}} ocorrência',
+  'search.firstMatches_other': 'Primeiras {{count}} ocorrências',
   'search.pageCount_one': '{{count}} página',
   'search.pageCount_other': '{{count}} páginas',
   'search.matchCountInGroupSingular': '1 ocorrência',

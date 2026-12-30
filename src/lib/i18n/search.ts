@@ -44,14 +44,14 @@ export const search: Record<string, string> = {
   'findInPage.replacing': 'Replacing',
 
   // Translators: status text of the Replace row (also in the Search view's replace bar);
-  // {{count}} = number of matches. "Replaced …" and "… left as it is" are joined with " · ".
+  // {{count}} = number of matches. "… replaced" and "… left as it is" are joined with " · ".
   'findInPage.replaceUnavailable': 'Replace is not available in this view',
   'findInPage.unreplaceable_one':
     '{{count}} match is in a link, tag or block reference and will be left as it is',
   'findInPage.unreplaceable_other':
     '{{count}} matches are in a link, tag or block reference and will be left as they are',
-  'findInPage.replaced_one': 'Replaced {{count}} match',
-  'findInPage.replaced_other': 'Replaced {{count}} matches',
+  'findInPage.replaced_one': '{{count}} replaced',
+  'findInPage.replaced_other': '{{count}} replaced',
   'findInPage.replaceSkipped_one': '{{count}} in a link, tag or reference left as it is',
   'findInPage.replaceSkipped_other': '{{count}} in links, tags or references left as they are',
   'findInPage.replaceFailed_one': 'A save failed: stopped after {{count}} replaced',
@@ -129,9 +129,9 @@ export const search: Record<string, string> = {
   // empty.
   'search.recentTitle': 'Recent',
 
-  // Translators: Search view: empty state headline and description when nothing matches.
+  // Translators: Search view: empty state headline when nothing matches a search by filters alone
+  // (words get palette.noResults).
   'search.noResultsHeadline': 'No results',
-  'search.noResultsFound': 'No results found. Try different keywords or check your spelling.',
 
   // Regex mode scans only a bounded window of the newest blocks,
   // so an empty regex result set does NOT mean the pattern is absent from the
@@ -311,10 +311,13 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Search results',
 
   // Translators: Search view: summary line above the results; {{count}} = matching blocks;
-  // {{pages}} = the search.pageCount text (e.g. "3 pages"). The *InGroup* keys are the small count
+  // {{pages}} = the search.pageCount text (e.g. "3 pages"). firstMatches stands there while more
+  // can be loaded. The *InGroup* keys are the small count
   // beside each page group heading.
   'search.matchCount_one': '{{count}} match in {{pages}}',
   'search.matchCount_other': '{{count}} matches in {{pages}}',
+  'search.firstMatches_one': 'First {{count}} match',
+  'search.firstMatches_other': 'First {{count}} matches',
   'search.pageCount_one': '{{count}} page',
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 match',

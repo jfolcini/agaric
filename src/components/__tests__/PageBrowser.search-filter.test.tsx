@@ -136,6 +136,18 @@ describe('PageBrowser', () => {
       expect(pageTitleSpan('Shopping list')).not.toBeInTheDocument()
     })
 
+    it('a finger that scrolls the list takes the focus off the search field', async () => {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () => pageList([makePage({ id: 'A', content: 'Alpha' })]),
+      })
+      render(<PageBrowser />)
+      const row = await screen.findByText('Alpha')
+      const search = screen.getByPlaceholderText('Search pages...')
+      act(() => search.focus())
+      fireEvent.touchMove(row)
+      expect(search).not.toHaveFocus()
+    })
+
     it('finds a match past the first loaded pages, and says "none" only once all are loaded', async () => {
       const user = userEvent.setup()
       const page2 = deferred<PageList>()

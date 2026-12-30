@@ -19,7 +19,7 @@
  * filters apply too.
  */
 import type React from 'react'
-import { useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -37,6 +37,8 @@ import {
 export interface SearchAutocompleteState {
   open: boolean
   ariaIds: AutocompleteAriaIds | null
+  /** Where an unfinished value starts in the query, while the list for it is open. */
+  at: number | null
 }
 
 export interface SearchAutocompleteHandle {
@@ -51,6 +53,8 @@ export interface SearchAutocompleteHandle {
    * for `fill()`-style updates that fire no `keyup`.
    */
   syncCaret: (pos: number) => void
+  /** Close the list until the query changes: the query is searched for as it is. */
+  dismiss: () => void
 }
 
 interface SearchAutocompleteProps {
@@ -157,10 +161,15 @@ export function SearchAutocomplete({
     setRect(getCaretRect(input, anchor.anchor))
   }, [open, anchor, inputRef])
 
-  // Report open / aria changes up (infrequent — never per-caret).
-  useEffect(() => {
-    onStateChange({ open, ariaIds })
-  }, [open, ariaIds, onStateChange])
+  // Report open / aria changes up (infrequent — never per-caret). Before the paint, which would
+  // show the word being completed as an error.
+  const at =
+    open && !items.some(({ value }) => value.toLowerCase() === anchor.query.toLowerCase())
+      ? anchor.anchor
+      : null
+  useLayoutEffect(() => {
+    onStateChange({ open, ariaIds, at })
+  }, [open, ariaIds, at, onStateChange])
 
   const applySelection = (value: string) => {
     if (anchor == null) return
@@ -181,6 +190,7 @@ export function SearchAutocomplete({
 
   useImperativeHandle(ref, () => ({
     syncCaret: (pos: number) => setCaretPos(pos),
+    dismiss: () => setDismissed(true),
     handleKeyDown: (e) => {
       if (!open || items.length === 0) return false
       if (e.key === 'ArrowDown') {

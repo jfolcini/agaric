@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} occurrence se trouve dans un lien, une étiquette ou une référence de bloc et sera laissée telle quelle',
   'findInPage.unreplaceable_other':
     '{{count}} occurrences se trouvent dans un lien, une étiquette ou une référence de bloc et seront laissées telles quelles',
-  'findInPage.replaced_one': '{{count}} occurrence remplacée',
-  'findInPage.replaced_other': '{{count}} occurrences remplacées',
+  'findInPage.replaced_one': '{{count}} remplacée',
+  'findInPage.replaced_other': '{{count}} remplacées',
   'findInPage.replaceSkipped_one':
     '{{count}} dans un lien, une étiquette ou une référence, laissée telle quelle',
   'findInPage.replaceSkipped_other':
@@ -70,7 +70,6 @@ export const search: Record<string, string> = {
     'Le texte libre est interprété comme une expression régulière. Les filtres comme tag: et path: s’appliquent toujours.',
   'search.recentTitle': 'Récents',
   'search.noResultsHeadline': 'Aucun résultat',
-  'search.noResultsFound': 'Aucun résultat. Essayez d’autres mots-clés ou vérifiez l’orthographe.',
   'search.noResultsRegexScope':
     'Aucune correspondance dans la plage analysée. La recherche par regex n’analyse que vos blocs les plus récents, les correspondances plus anciennes ne sont donc pas examinées — ajoutez un filtre tag: ou path: pour restreindre l’analyse.',
   'search.regexScopeNotice':
@@ -169,6 +168,8 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Résultats de recherche',
   'search.matchCount_one': '{{count}} correspondance dans {{pages}}',
   'search.matchCount_other': '{{count}} correspondances dans {{pages}}',
+  'search.firstMatches_one': '{{count}} première correspondance',
+  'search.firstMatches_other': '{{count}} premières correspondances',
   'search.pageCount_one': '{{count}} page',
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 correspondance',

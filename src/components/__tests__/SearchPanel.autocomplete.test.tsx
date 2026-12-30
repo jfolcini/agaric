@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -104,6 +104,73 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
     // The dead `WAITING` option (never settable by the locked TASK_CYCLE) is
     // no longer offered.
     expect(screen.queryByTestId('autocomplete-item-WAITING')).not.toBeInTheDocument()
+  })
+
+  it('neither judges nor searches for the word it completes, until it closes', async () => {
+    recordPathHistory('SPACE_TEST', 'Journal/*')
+    const searched = vi.fn()
+    stubInvoke({
+      search_blocks: (args) => {
+        searched(args)
+        return {
+          ...emptyPage,
+          items: [
+            {
+              id: 'B1',
+              block_type: 'content',
+              content: 'the plan',
+              parent_id: null,
+              page_id: null,
+              position: 1,
+              deleted_at: null,
+              todo_state: null,
+              priority: null,
+              due_date: null,
+              scheduled_date: null,
+            },
+          ],
+        }
+      },
+    })
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'budget')
+    await screen.findByTestId('search-result-group-B1')
+    expect(searched).toHaveBeenCalledTimes(1)
+
+    typeFull(input, 'budget path:Jou')
+    await screen.findByTestId('autocomplete-popover')
+    expect(screen.queryByText('path:Jou')).not.toBeInTheDocument()
+    // Longer than the pause after which typed words are searched for.
+    await act(() => new Promise((r) => setTimeout(r, 350)))
+    expect(screen.getByTestId('search-result-group-B1')).toBeInTheDocument()
+    expect(searched).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(await screen.findByText('path:Jou')).toBeInTheDocument()
+    await waitFor(() => expect(searched).toHaveBeenCalledTimes(2))
+  })
+
+  it('a chip after the word it completes goes when it is removed, not the word', async () => {
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'state: priority:1')
+    input.setSelectionRange(6, 6)
+    fireEvent.keyUp(input, { key: 'ArrowLeft' })
+    await screen.findByTestId('autocomplete-item-TODO')
+    fireEvent.click(screen.getByRole('button', { name: /^Remove/ }))
+    await waitFor(() => expect(input.value).toBe('state:'))
+  })
+
+  it('judges and searches for a word that is a whole value, with the list still open', async () => {
+    render(<SearchPanel />)
+    const input = getInput()
+    input.focus()
+    typeFull(input, 'state:TODO')
+    await screen.findByTestId('autocomplete-item-TODO')
+    expect(await screen.findByText('state:TODO')).toBeInTheDocument()
   })
 
   it('filters values by what the user typed after the prefix', async () => {

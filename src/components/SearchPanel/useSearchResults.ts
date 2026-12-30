@@ -60,6 +60,7 @@ import {
 } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { resolveTitles } from '@/stores/resolve-titles'
+import { useSearchHistoryStore } from '@/stores/search-history'
 import { useTabsStore } from '@/stores/tabs'
 
 /** The accumulated-results ceiling. See the capped derive below. */
@@ -117,6 +118,7 @@ export function useSearchResults({
 }: UseSearchResultsOptions): UseSearchResultsValue {
   const { t } = useTranslation()
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const pushHistory = useSearchHistoryStore((s) => s.push)
   const openTag = useTagClickHandler()
   // Recent pages now come from the reactive zustand store (single
   // source of truth, shared with QuickAccessBar/CommandPalette). The
@@ -454,6 +456,7 @@ export function useSearchResults({
     async (block: BlockRow | SearchBlockRow) => {
       const gen = ++navGenerationRef.current
       setLoadingResultId(block.id)
+      pushHistory(currentSpaceId, debouncedQuery)
       try {
         if (block.block_type === 'tag') {
           openTag(block.id)
@@ -494,7 +497,7 @@ export function useSearchResults({
         if (navGenerationRef.current === gen) setLoadingResultId(null)
       }
     },
-    [addRecentPage, navigateToPage, openTag, t],
+    [addRecentPage, currentSpaceId, debouncedQuery, navigateToPage, openTag, pushHistory, t],
   )
 
   // Page-group results. Groups are derived from the flat

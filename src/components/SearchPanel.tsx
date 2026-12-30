@@ -21,7 +21,7 @@
  *  - The result listbox lives in `./search/SearchResultGroups.tsx`.
  */
 
-import { FilterX, RefreshCw, Search } from 'lucide-react'
+import { FilterX, Plus, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -68,9 +68,11 @@ import { useRetainedText } from '@/hooks/useRetainedText'
 import { displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
+import { openNewPageDialog } from '@/lib/overlay-events'
 import { recordPathHistory } from '@/lib/path-history'
 import type { FilterToken } from '@/lib/search-query'
 import { addFilter, parse, removeFilterAt, serialize } from '@/lib/search-query'
+import { withoutWordAt } from '@/lib/search-query/autocomplete'
 import { steppedBackTo } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
@@ -172,18 +174,6 @@ function comboboxControlAttrs(args: {
 }
 
 /**
- * Regex mode scans a BOUNDED window: `regex_mode_query`
- * post-filters only the newest `REGEX_PRE_FILTER_CAP` structurally-filtered
- * rows (`agaric-store/src/fts/toggle_filter.rs`). "No results found" therefore
- * is not the statement it is in FTS mode — the pattern may well occur in older
- * blocks that were never looked at — so the empty state must not tell the user
- * the text is absent from their vault.
- */
-function noResultsDescriptionKey(regexMode: boolean): string {
-  return regexMode ? 'search.noResultsRegexScope' : 'search.noResultsFound'
-}
-
-/**
  * Regex mode is the one search path whose result set is bounded
  * by an INVISIBLE scan window: `regex_mode_query` post-filters only the newest
  * `REGEX_PRE_FILTER_CAP` structurally-filtered rows and then reports
@@ -212,6 +202,57 @@ function RegexScopeNotice({
     <Alert tone="info" data-testid="search-regex-scope-notice">
       {t('search.regexScopeNotice')}
     </Alert>
+  )
+}
+
+/**
+ * What no match leaves to do: take the filters away, or make the page looked for. Regex mode scans
+ * only the newest `REGEX_PRE_FILTER_CAP` rows, so there the text may well occur in older blocks and
+ * the state says that instead of naming the text as absent.
+ */
+function NoResults({
+  query,
+  regexMode,
+  onClearFilters,
+}: {
+  query: string
+  regexMode: boolean
+  onClearFilters: (() => void) | undefined
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const named = query !== '' && !regexMode
+  return (
+    <EmptyState
+      icon={Search}
+      message={named ? t('palette.noResults', { query }) : t('search.noResultsHeadline')}
+      {...(regexMode ? { description: t('search.noResultsRegexScope') } : {})}
+      action={
+        onClearFilters ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClearFilters}
+            data-testid="search-no-results-clear-filters"
+          >
+            <FilterX />
+            {t('search.clearFilters')}
+          </Button>
+        ) : (
+          named && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-w-full"
+              onClick={() => openNewPageDialog(query)}
+              data-testid="search-no-results-create-page"
+            >
+              <Plus />
+              <span className="truncate">{t('pageBrowser.createPageNamed', { name: query })}</span>
+            </Button>
+          )
+        )
+      }
+    />
   )
 }
 
@@ -261,6 +302,7 @@ export function SearchPanel(): React.ReactElement {
   const [autocomplete, setAutocomplete] = useState<SearchAutocompleteState>({
     open: false,
     ariaIds: null,
+    at: null,
   })
   const autocompleteRef = useRef<SearchAutocompleteHandle>(null)
   const pendingCaretRef = useRef<number | null>(null)
@@ -286,7 +328,14 @@ export function SearchPanel(): React.ReactElement {
   // derived state recomputed on every keystroke. The debounced query is also
   // parsed so the IPC sees the filters that match the rendered chips.
   const ast = useMemo(() => parse(query), [query])
-  const debouncedAst = useMemo(() => parse(debouncedQuery), [debouncedQuery])
+  // A word the suggestion list has still to complete is neither judged nor searched for.
+  const shownAst = useMemo(
+    () => (autocomplete.at === null ? ast : parse(withoutWordAt(query, autocomplete.at))),
+    [ast, query, autocomplete.at],
+  )
+  const searchedQuery = withoutWordAt(debouncedQuery, autocomplete.at).trim()
+  const debouncedAst = useMemo(() => parse(searchedQuery), [searchedQuery])
+  const answers = searched && searchedQuery !== ''
 
   const debounced = useDebouncedCallback((value: string) => {
     setTyping(false)
@@ -336,7 +385,7 @@ export function SearchPanel(): React.ReactElement {
     handleRecentClick,
   } = useSearchResults({
     debouncedAst: replaceMode.searchAst,
-    debouncedQuery,
+    debouncedQuery: searchedQuery,
     currentSpaceId,
     spaceIsReady,
     toggles: replaceMode.searchToggles,
@@ -520,6 +569,7 @@ export function SearchPanel(): React.ReactElement {
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     debounced.cancel()
+    autocompleteRef.current?.dismiss()
     setTyping(false)
     const trimmed = query.trim()
     if (trimmed) {
@@ -629,7 +679,10 @@ export function SearchPanel(): React.ReactElement {
     setSearched(nextValue !== '')
   }
   function handleRemoveFilter(index: number) {
-    patchQuery((a) => removeFilterAt(a, index))
+    const { at } = autocomplete
+    const typed =
+      at === null ? -1 : ast.filters.findIndex(({ span }) => span[0] < at && at <= span[1])
+    patchQuery((a) => removeFilterAt(a, typed === -1 || index < typed ? index : index + 1))
   }
   function handleClearAllFilters() {
     // Keeps the LIVE free text (not the debounced/last-committed AST) so
@@ -666,8 +719,8 @@ export function SearchPanel(): React.ReactElement {
   }
 
   const chipProps = {
-    filters: ast.filters,
-    expr: ast.expr,
+    filters: shownAst.filters,
+    expr: shownAst.expr,
     onRemove: handleRemoveFilter,
     onClearAll: handleClearAllFilters,
   }
@@ -713,7 +766,9 @@ export function SearchPanel(): React.ReactElement {
           <>
             {onPhone ? (
               <FiltersSheet
-                count={ast.filters.length + SEARCH_TOGGLES.filter(({ key }) => toggles[key]).length}
+                count={
+                  shownAst.filters.length + SEARCH_TOGGLES.filter(({ key }) => toggles[key]).length
+                }
               >
                 {SEARCH_TOGGLES.map(({ key, labelKey }) => (
                   <ToggleRow
@@ -832,7 +887,7 @@ export function SearchPanel(): React.ReactElement {
 
       {/* Status region lifted into `SearchStatusRegion`. */}
       <SearchStatusRegion
-        searched={searched}
+        searched={answers}
         searchLoading={searchLoading}
         error={error}
         // Let the status region suppress the generic "Search failed"
@@ -841,38 +896,21 @@ export function SearchPanel(): React.ReactElement {
         regexError={regexError}
         cleared={cleared}
         resultCount={results.length}
+        hasMore={hasMore}
       />
 
-      {searched && !searchLoading && results.length === 0 && !error && !aliasMatch && (
-        <EmptyState
-          icon={Search}
-          message={t('search.noResultsHeadline')}
-          description={t(noResultsDescriptionKey(toggles.isRegex))}
-          // When filter chips over-constrain to zero, offer a one-click
-          // recovery instead of forcing a scroll back up to the chip row. No
-          // active filters → no action (behavior identical to before).
-          {...(ast.filters.length > 0
-            ? {
-                action: (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleClearAllFilters}
-                    data-testid="search-no-results-clear-filters"
-                  >
-                    <FilterX />
-                    {t('search.clearFilters')}
-                  </Button>
-                ),
-              }
-            : {})}
+      {answers && !searchLoading && results.length === 0 && !error && !aliasMatch && (
+        <NoResults
+          query={debouncedAst.freeText}
+          regexMode={toggles.isRegex}
+          onClearFilters={ast.filters.length > 0 ? handleClearAllFilters : undefined}
         />
       )}
 
       {/* a generic (non-regex) failure previously left the panel blank.
           Regex errors already render inline in the header (`regexError`);
           everything else gets a visible error state. */}
-      {searched && !searchLoading && error && !regexError && (
+      {answers && !searchLoading && error && !regexError && (
         <Alert
           tone="error"
           data-testid="search-error-state"
@@ -928,6 +966,7 @@ export function SearchPanel(): React.ReactElement {
           roving model. */}
       <SearchResultGroups
         groups={groups}
+        hasMore={hasMore}
         flatRows={visibleRows}
         focusedIndex={focusedIndex}
         expandedGroups={expandedGroups}

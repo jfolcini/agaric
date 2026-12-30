@@ -59,6 +59,7 @@ export interface SearchResultGroup {
 
 export interface SearchResultGroupsProps {
   groups: SearchResultGroup[]
+  hasMore: boolean
   /** Flat block list in render order — used to resolve `focusedIndex`. */
   flatRows: SearchBlockRow[]
   /** Index into `flatRows` of the currently roving-focused row. */
@@ -75,6 +76,7 @@ export interface SearchResultGroupsProps {
 
 export function SearchResultGroups({
   groups,
+  hasMore,
   flatRows,
   focusedIndex,
   expandedGroups,
@@ -134,7 +136,7 @@ export function SearchResultGroups({
       data-testid="search-result-region"
       className="search-result-region space-y-2"
     >
-      <ResultCountSummary matchCount={totalMatches} pageCount={pageCount} />
+      <ResultCountSummary matchCount={totalMatches} pageCount={pageCount} hasMore={hasMore} />
       <CollapsibleGroupList<SearchResultGroup>
         groups={groups}
         expandedGroups={expandedGroups}

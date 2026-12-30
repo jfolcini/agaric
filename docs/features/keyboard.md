@@ -139,7 +139,7 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+F` | Find within the current page (in-page find bar), or in the open PDF |
+| `Ctrl+F` | Find within the current page (in-page find bar), or in the open PDF; in a view with a search box, go to that box |
 | `Ctrl+H` | Find and replace within the current page (the find bar with its replace row; the Control key on macOS). With the focus in the Search view, it opens that view's replace row instead, with the cursor in *Replace with* |
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
