@@ -298,6 +298,9 @@ function apply(tr: Transaction, schema: Schema, c: Change, mint: () => string): 
   }
 }
 
+/** Of 100, drawn by two tests: each run is an editor, and a test stays under a second. */
+const HALF_THE_RUNS = 50
+
 /** What `lists` holds of `doc`'s blocks: its outline, and each block's marker. */
 function laidOut(lists: PageLists, doc: PMNode) {
   const markers: string[] = []
@@ -307,7 +310,7 @@ function laidOut(lists: PageLists, doc: PMNode) {
 }
 
 describe('layout', () => {
-  it('holds what a full walk of the document holds, change after random change', async () => {
+  it.each([1, 2])('holds what a full walk of the document holds (%i of 2)', async () => {
     await fc.assert(
       fc.property(
         fc.array(row, { minLength: 1, maxLength: 8 }),
@@ -342,6 +345,7 @@ describe('layout', () => {
           }
         },
       ),
+      { numRuns: HALF_THE_RUNS },
     )
   })
 })
@@ -362,7 +366,7 @@ function leftByFullWalk(before: PMNode, doc: PMNode, styled: ReadonlySet<string>
 const BULLET = { depth: 0, content: 'plain text', style: 'bullet' as const }
 
 describe('a list block leaving its list', () => {
-  it('is found as a full walk of the document finds it, change after random change', async () => {
+  it.each([1, 2])('is found as a full walk of the document finds it (%i of 2)', async () => {
     let left = 0
     await fc.assert(
       fc.property(
@@ -414,6 +418,7 @@ describe('a list block leaving its list', () => {
           }
         },
       ),
+      { numRuns: HALF_THE_RUNS },
     )
     // The runs reach the case under test: some block leaves its list.
     expect(left).toBeGreaterThan(0)
