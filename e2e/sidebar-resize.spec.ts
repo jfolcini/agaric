@@ -14,7 +14,7 @@ import { expect, test, waitForBoot } from './helpers'
  * never remounts, so no change to the width code could redden one.
  */
 
-const DRAG_PX = 120
+const DRAG_PX = 240
 
 const sidebarWidth = async (page: Page) =>
   (await page.locator('[data-slot="sidebar-container"]').boundingBox())?.width
@@ -39,6 +39,12 @@ test('a dragged sidebar width is the width the next launch opens at @settings', 
 
   const nextLaunch = await page.context().newPage()
   await waitForBoot(nextLaunch)
+  await expect.poll(() => sidebarWidth(nextLaunch)).toBe(widened)
+
+  // A small window keeps half for the page, and the big one the width.
+  await nextLaunch.setViewportSize({ width: 800, height: 700 })
+  await expect.poll(() => sidebarWidth(nextLaunch)).toBe(400)
+  await nextLaunch.setViewportSize({ width: 1280, height: 700 })
   await expect.poll(() => sidebarWidth(nextLaunch)).toBe(widened)
 })
 
