@@ -1991,56 +1991,88 @@ async fn two_blocks_dragged_under_each_other_beside_a_move_are_kept_7775() {
 
 /// Both devices moved the page to one space, B changed a block of it and A
 /// changed that again: what A made of it stays, whichever moved first.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_a_made_of_what_b_wrote_after_both_moved_stays_7775() {
+async fn what_a_made_of_it_stays(what: &str) {
     let mut wrong = Vec::new();
     for a_first in [true, false] {
-        for what in ["task", "text", "tag", "place", "trash", "restore", "unset"] {
-            let (a, b, page, [one, two]) = plan().await;
-            let tag = a.tag_block("Tag", PERSONAL).await;
-            met(&a, &b).await;
-            let movers = if a_first { [&a, &b] } else { [&b, &a] };
-            for device in movers {
-                device.move_page(&page, PERSONAL).await;
+        let (a, b, page, [one, two]) = plan().await;
+        let tag = a.tag_block("Tag", PERSONAL).await;
+        met(&a, &b).await;
+        let movers = if a_first { [&a, &b] } else { [&b, &a] };
+        for device in movers {
+            device.move_page(&page, PERSONAL).await;
+        }
+        match what {
+            "task" => b.task(&one, "TODO").await,
+            "text" => b.edit(&one, "from B").await,
+            "tag" => b.add_tag(&one, &tag).await,
+            "place" => b.drag(&one, &two, 0).await,
+            "trash" => b.trash(&one).await,
+            "restore" => {
+                b.trash(&one).await;
+                b.restore(&one, b.trash_times().await["1"]).await;
             }
-            match what {
-                "task" => b.task(&one, "TODO").await,
-                "text" => b.edit(&one, "from B").await,
-                "tag" => b.add_tag(&one, &tag).await,
-                "place" => b.drag(&one, &two, 0).await,
-                "trash" => b.trash(&one).await,
-                "restore" => {
-                    b.trash(&one).await;
-                    b.restore(&one, b.trash_times().await["1"]).await;
-                }
-                _ => b.set(&one, "kind", "from B").await,
+            _ => b.set(&one, "kind", "from B").await,
+        }
+        a.pull(&b).await;
+        match what {
+            "task" => a.task(&one, "DONE").await,
+            "text" => a.edit(&one, "from A").await,
+            "tag" => a.untag(&one, &tag).await,
+            "place" => a.drag(&one, &page, 1).await,
+            "trash" => {
+                a.restore(&one, a.trash_times().await["1"]).await;
             }
-            a.pull(&b).await;
-            match what {
-                "task" => a.task(&one, "DONE").await,
-                "text" => a.edit(&one, "from A").await,
-                "tag" => a.untag(&one, &tag).await,
-                "place" => a.drag(&one, &page, 1).await,
-                "trash" => {
-                    a.restore(&one, a.trash_times().await["1"]).await;
-                }
-                "restore" => a.trash(&one).await,
-                _ => a.unset(&one, "kind").await,
-            }
-            let shown = a.outline(&page).await;
-            settle(&a, &b).await;
-            for device in [&a, &b] {
-                let now = device.outline(&page).await;
-                if now != shown {
-                    wrong.push(format!(
-                        "{what} {a_first} {}: {now:?}, not {shown:?}",
-                        device.id
-                    ));
-                }
+            "restore" => a.trash(&one).await,
+            _ => a.unset(&one, "kind").await,
+        }
+        let shown = a.outline(&page).await;
+        settle(&a, &b).await;
+        for device in [&a, &b] {
+            let now = device.outline(&page).await;
+            if now != shown {
+                wrong.push(format!(
+                    "{what} {a_first} {}: {now:?}, not {shown:?}",
+                    device.id
+                ));
             }
         }
     }
     assert_eq!(wrong, [""; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_state_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("task").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_text_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("text").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_tag_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("tag").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_place_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("place").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_trashing_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("trash").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_restore_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("restore").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_made_of_a_property_b_wrote_after_both_moved_stays_7775() {
+    what_a_made_of_it_stays("unset").await;
 }
 
 /// A and B both moved the page to one space and A moved it back, where C took a

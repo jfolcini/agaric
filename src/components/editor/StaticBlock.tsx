@@ -25,6 +25,7 @@ import { pressForRange } from '@/components/editor/range-press'
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
 import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
+import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { parseEmbedToken } from '@/lib/embed-token'
 
 export interface StaticBlockProps {
@@ -48,11 +49,21 @@ export interface StaticBlockProps {
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
   onMouseDown?: React.MouseEventHandler<HTMLDivElement> | undefined
   onDragOver?: React.DragEventHandler<HTMLDivElement> | undefined
+  onDragLeave?: React.DragEventHandler<HTMLDivElement> | undefined
   onDrop?: ((e: React.DragEvent<HTMLDivElement>) => void | Promise<void>) | undefined
   /** Write a query block's expression from the query builder; the page store's `edit` when absent. */
   onSaveQuery?: ((blockId: string, expression: string) => Promise<boolean>) | undefined
   /** Called with the content without a broken-link chip the user clicked. */
   onRemoveBrokenLink?: ((contentWithoutLink: string) => void | Promise<void>) | undefined
+}
+
+/** The hint of an empty block; none for one that holds a picture or a file. */
+function EmptyHint({ blockId }: { blockId: string }): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (useBatchAttachments()?.get(blockId)?.length) return null
+  return (
+    <span className="block-placeholder text-muted-foreground">{t('block.emptyPlaceholder')}</span>
+  )
 }
 
 function StaticBlockInner({
@@ -68,12 +79,11 @@ function StaticBlockInner({
   onSelect,
   onMouseDown,
   onDragOver,
+  onDragLeave,
   onDrop,
   onSaveQuery,
   onRemoveBrokenLink,
 }: StaticBlockProps): React.ReactElement {
-  const { t } = useTranslation()
-
   // The block's same-line list marker (bullet / computed ordinal),
   // resolved from ListMarkerContext by id. `'none'` renders nothing.
   const { style: listStyle, ordinal: listOrdinal } = useListMarker(blockId)
@@ -172,14 +182,11 @@ function StaticBlockInner({
       }}
       onClick={handleOuterClick}
       onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
       onDrop={onDrop === undefined ? undefined : (e) => void onDrop(e)}
     >
       <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
-      {richContent ?? (
-        <span className="block-placeholder text-muted-foreground">
-          {t('block.emptyPlaceholder')}
-        </span>
-      )}
+      {richContent ?? <EmptyHint blockId={blockId} />}
     </div>
   )
 }

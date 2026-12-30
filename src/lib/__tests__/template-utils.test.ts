@@ -634,25 +634,11 @@ describe('loadTemplatePagesWithPreview', () => {
     expect(result[0]?.preview).toBeNull()
   })
 
-  it('truncates long preview text at 60 chars', async () => {
-    const longContent = 'A'.repeat(80)
+  it('keeps a long first line whole, so no link or bold text is cut inside', async () => {
+    const content = `${'A'.repeat(55)} [the notes of last week](https://example.com/notes) **bold**`
     stubTemplates({
       query_by_property: () =>
         propertyPage([makeBlockRow({ id: 'T1', block_type: 'page', content: 'Long Template' })]),
-      first_child_for_blocks: () => ({
-        T1: makeBlockRow({ id: 'C1', content: longContent, parent_id: 'T1', position: 0 }),
-      }),
-    })
-
-    const result = await loadTemplatePagesWithPreview('SPACE_1')
-    expect(result[0]?.preview).toBe(`${'A'.repeat(60)}\u2026`)
-  })
-
-  it('keeps a preview of exactly 60 chars whole', async () => {
-    const content = 'B'.repeat(60)
-    stubTemplates({
-      query_by_property: () =>
-        propertyPage([makeBlockRow({ id: 'T1', block_type: 'page', content: 'Template' })]),
       first_child_for_blocks: () => ({
         T1: makeBlockRow({ id: 'C1', content, parent_id: 'T1', position: 0 }),
       }),

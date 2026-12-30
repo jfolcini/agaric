@@ -1359,11 +1359,12 @@ describe('folder picks of other note formats (#6032)', () => {
       folderFile(['x'], 'paper.pdf', 'Vault/paper.pdf', 'application/pdf'),
       folderFile(['x'], 'data.bin', 'Vault/data.bin', ''),
       folderFile(['x'], 'sheet.csv', 'Vault/sheet.csv', 'text/csv'),
+      folderFile(['x'], 'Part-1.ZIP', 'Vault/Part-1.ZIP', 'application/zip'),
       folderFile(['{}'], 'app.json', 'Vault/.obsidian/app.json', 'application/json'),
       folderFile(['x'], '.DS_Store', 'Vault/.DS_Store', ''),
     ]
 
-    expect(skippedFiles(files, false, new Set())).toEqual({ other: 2, databases: 0 })
+    expect(skippedFiles(files, false, new Set())).toEqual({ other: 2, databases: 0, zips: 1 })
   })
 
   it('does not count as skipped a file a note embedded, whatever its type', () => {
@@ -1373,30 +1374,38 @@ describe('folder picks of other note formats (#6032)', () => {
       folderFile(['{}'], 'raw.json', 'Vault/sub/raw.json', 'application/json'),
     ]
 
-    expect(skippedFiles(files, false, new Set(['data.csv']))).toEqual({ other: 1, databases: 0 })
+    expect(skippedFiles(files, false, new Set(['data.csv']))).toEqual({
+      other: 1,
+      databases: 0,
+      zips: 0,
+    })
   })
 
   it('takes a `.jpg` as an image, and counts a file whose image extension is not its last', () => {
     const jpg = folderFile(['x'], 'photo.jpg', 'Vault/photo.jpg', 'image/jpeg')
     const bak = folderFile(['x'], 'pic.png.bak', 'Vault/pic.png.bak', '')
 
-    expect(skippedFiles([jpg], false, new Set())).toEqual({ other: 0, databases: 0 })
-    expect(skippedFiles([bak], false, new Set())).toEqual({ other: 1, databases: 0 })
+    expect(skippedFiles([jpg], false, new Set())).toEqual({ other: 0, databases: 0, zips: 0 })
+    expect(skippedFiles([bak], false, new Set())).toEqual({ other: 1, databases: 0, zips: 0 })
   })
 
   it("does not count a Logseq graph's config.edn, which the import reads for titles", () => {
     const config = folderFile(['{}'], 'config.edn', 'Graph/logseq/config.edn', 'text/plain')
     const other = folderFile(['{}'], 'config.edn', 'Graph/other/config.edn', 'text/plain')
 
-    expect(skippedFiles([config, other], false, new Set())).toEqual({ other: 1, databases: 0 })
+    expect(skippedFiles([config, other], false, new Set())).toEqual({
+      other: 1,
+      databases: 0,
+      zips: 0,
+    })
   })
 
   it('does not count a hidden file of a plain pick, which has no folder path', () => {
     const hidden = new File(['x'], '.DS_Store')
     const shown = new File(['x'], 'data.bin')
 
-    expect(skippedFiles([hidden], false, new Set())).toEqual({ other: 0, databases: 0 })
-    expect(skippedFiles([shown], false, new Set())).toEqual({ other: 1, databases: 0 })
+    expect(skippedFiles([hidden], false, new Set())).toEqual({ other: 0, databases: 0, zips: 0 })
+    expect(skippedFiles([shown], false, new Set())).toEqual({ other: 1, databases: 0, zips: 0 })
   })
 })
 
@@ -1475,16 +1484,17 @@ describe('Notion export (#6032)', () => {
     expect(other?.content).toBe('Body')
   })
 
-  it('keeps a heading that is not the title, after the properties, and prose that is not all properties', async () => {
+  it('keeps a heading that is no longer form of the file name, after the properties, and prose that is not all properties', async () => {
     const page = folderFile(
-      ['# Plan: Q3\n\nOwner: Ann\n\nNote: this line\nis prose\n'],
+      ['# Goals\n\nOwner: Ann\n\nNote: this line\nis prose\n'],
       `Plan ${PLAN}.md`,
       `Export/Plan ${PLAN}.md`,
     )
 
     const [loaded] = await loadAll([page])
 
-    expect(loaded?.content).toBe('owner:: Ann\n\n# Plan: Q3\n\nNote: this line\nis prose\n')
+    expect(loaded?.path).toBe('Plan.md')
+    expect(loaded?.content).toBe('owner:: Ann\n\n# Goals\n\nNote: this line\nis prose\n')
   })
 
   it('leaves a code block as written: no callout and no link made of what it shows', async () => {
@@ -1547,7 +1557,9 @@ describe('Notion export (#6032)', () => {
         'Body',
       ].join('\n'),
     )
-    expect(plan.dateKeys).toEqual(['due-date', 'met-on', 'call'])
+    expect(plan.typedKeys).toEqual(
+      ['due-date', 'met-on', 'call'].map((key) => ({ key, type: 'date' })),
+    )
     expect(plan.warnings).toEqual([
       'Plan.md: “Met on: March 5, 2026 2:30 PM” was read as a day, without its time.',
       'Plan.md: “Call: April 1, 2026 14:30 (GMT+2)” was read as a day, without its time.',
@@ -1596,13 +1608,13 @@ describe('Notion export (#6032)', () => {
     const files = notionFiles()
 
     expect(isNotionPick(files)).toBe(true)
-    expect(skippedFiles(files, true, new Set())).toEqual({ other: 0, databases: 1 })
+    expect(skippedFiles(files, true, new Set())).toEqual({ other: 0, databases: 1, zips: 0 })
   })
 
   it('counts a file of the export that is neither a page nor a table as other', () => {
     const files = [...notionFiles(), folderFile(['x'], 'data.bin', 'Export/data.bin', '')]
 
-    expect(skippedFiles(files, true, new Set())).toEqual({ other: 1, databases: 1 })
+    expect(skippedFiles(files, true, new Set())).toEqual({ other: 1, databases: 1, zips: 0 })
   })
 
   it('takes `_all` off only the end of a table name, so a table named like a file stays one', () => {
@@ -1616,7 +1628,7 @@ describe('Notion export (#6032)', () => {
       ),
     ]
 
-    expect(skippedFiles(files, true, new Set())).toEqual({ other: 0, databases: 1 })
+    expect(skippedFiles(files, true, new Set())).toEqual({ other: 0, databases: 1, zips: 0 })
   })
 
   it('reads a pick as Notion by its Markdown names alone, however many images its pages hold', async () => {
@@ -1656,7 +1668,11 @@ describe('Notion export (#6032)', () => {
 
     expect(loaded.map((l) => l.path)).toEqual(['a.md', 'b.md', `Odd ${PLAN}.md`])
     expect(loaded[0]?.content).toBe(aside)
-    expect(skippedFiles(files, isNotionPick(files), new Set())).toEqual({ other: 1, databases: 0 })
+    expect(skippedFiles(files, isNotionPick(files), new Set())).toEqual({
+      other: 1,
+      databases: 0,
+      zips: 0,
+    })
   })
 })
 
@@ -2118,7 +2134,7 @@ describe('the encoding of a picked note', () => {
     expect(await mdFilesToUnits([entry], null, false)[0]?.load()).toMatchObject({
       content: 'Café',
       warnings: [],
-      dateKeys: [],
+      typedKeys: [],
     })
   })
 
@@ -2379,4 +2395,49 @@ describe('jexNotesToUnits', () => {
     await units[1]?.load()
     expect(accessed).toEqual(['a.png', 'b.png'])
   })
+})
+
+describe('a heading that repeats the file name', () => {
+  const heading = async (path: string, text: string, extra: File[] = [], inPlace = false) => {
+    const files = [
+      folderFile([text], path.slice(path.lastIndexOf('/') + 1), `Vault/${path}`),
+      ...extra,
+    ]
+    const units = mdFilesToUnits(
+      files,
+      indexVaultFiles(files),
+      false,
+      new Map(),
+      undefined,
+      inPlace,
+    )
+    return (await units[0]?.load())?.content
+  }
+
+  it('is written as the whole title in a subfolder, which the import leaves out', async () => {
+    expect(await heading('Ideas/Ideas.md', '# Ideas\n\nbody')).toBe('# Ideas/Ideas\n\nbody')
+    expect(await heading('a/b/Note.md', '---\nx: 1\n---\n\n# Note \r\nbody')).toBe(
+      '---\nx: 1\n---\n\n# a/b/Note\r\nbody',
+    )
+  })
+
+  it('stays beside another name, further down, in our own export and in a folder kept in place', async () => {
+    expect(await heading('Ideas/Ideas.md', '# Other\n\nbody')).toBe('# Other\n\nbody')
+    expect(await heading('Ideas/Ideas.md', 'body\n\n# Ideas')).toBe('body\n\n# Ideas')
+    const spaceFile = folderFile(['{}'], 'space.json', 'Vault/.agaric/space.json')
+    expect(await heading('Ideas/Ideas.md', '# Ideas', [spaceFile])).toBe('# Ideas')
+    expect(await heading('Ideas/Ideas.md', '# Ideas', [], true)).toBe('# Ideas')
+  })
+})
+
+it('ships the pages a Logseq property names, one the graph has and one it only names', async () => {
+  const files = [
+    folderFile([''], 'config.edn', 'Graph/logseq/config.edn', ''),
+    folderFile(['- task\n  owner:: [[marta vidal]], [[Rui]]'], 'Work.md', 'Graph/pages/Work.md'),
+    folderFile(['- x'], 'Marta Vidal.md', 'Graph/pages/Marta Vidal.md'),
+  ]
+  const note = await mdFilesToUnits(files, indexVaultFiles(files), false)[0]?.load()
+
+  expect(note?.typedKeys).toEqual([{ key: 'owner', type: 'ref' }])
+  expect(note?.vaultNotes).toEqual(['Marta Vidal.md', 'Rui.md'])
 })

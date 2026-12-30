@@ -182,6 +182,14 @@ describe('Button', () => {
     }
   })
 
+  it.each(['default', 'destructive', 'secondary'] as const)(
+    'gives the filled %s variant a border in the system’s own colours, which paint no fill',
+    (variant) => {
+      render(<Button variant={variant}>Go</Button>)
+      expect(screen.getByRole('button')).toHaveClass('forced-colors:border')
+    },
+  )
+
   it('lets a text-* class on the icon win over text-icon', () => {
     render(
       <Button variant="ghost">

@@ -21,7 +21,12 @@ import {
   rowsOf,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
-import { listSource, mountNodeViews } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import {
+  FakeTasks,
+  listSource,
+  mountNodeViews,
+} from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { canMerge } from '@/editor/page-mode/page-block-actions'
 import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import {
@@ -39,7 +44,7 @@ import {
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import { announce } from '@/lib/announcer'
-import type { PropertyRow } from '@/lib/bindings'
+import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
@@ -1158,6 +1163,219 @@ describe('Backspace and Delete at what holds no text', () => {
     caret(ed, 0, 3)
     press(ed, 'Delete')
     expect([nodeSelected(ed), ed.state.selection.$from.index(0)]).toEqual(['horizontalRule', 2])
+  })
+})
+
+const FILE: AttachmentRow = {
+  id: 'FILE',
+  block_id: '',
+  filename: 'rent.pdf',
+  mime_type: 'application/pdf',
+  size_bytes: 1,
+  fs_path: 'attachments/FILE',
+  created_at: 0,
+}
+
+/** What a line can carry besides its text, each put on block `id`. */
+const CARRIED: [string, (tasks: FakeTasks, id: string) => void][] = [
+  ['a due date', (tasks, id) => tasks.setBlock(id, { due_date: '2027-01-15' })],
+  ['a scheduled date', (tasks, id) => tasks.setBlock(id, { scheduled_date: '2027-01-15' })],
+  ['a priority', (tasks, id) => tasks.setBlock(id, { priority: '1' })],
+  ['a property', (tasks, id) => tasks.setProperties(id, [{ key: 'who', value: 'Ann' }])],
+  ['a tag', (tasks, id) => tasks.tags.set(id, ['TAG'])],
+  [
+    'a file',
+    (tasks, id) => {
+      const file = { ...FILE, block_id: id }
+      const held = [B, C].map((other) => [other, tasks.attachments.of(other)])
+      tasks.attachments.take({ ...Object.fromEntries(held), [id]: [file] })
+    },
+  ],
+  ['a link from another page', (tasks, id) => tasks.refCounts.set(id, 1)],
+]
+
+describe('Backspace and Delete between an empty line and the one under it', () => {
+  const tasks = () => new FakeTasks()
+  function buildWith(rows: Row[], held: FakeTasks) {
+    const lists = new PageLists(
+      {},
+      rows.map(([id, depth]) => ({ id, depth })),
+      (id) => held.blocks.get(id)?.todo_state != null,
+    )
+    const source = listSource(lists)
+    editor = openPage(rows, idMinter(), undefined, source, held)
+    return Object.assign(editor, { setStyle: source.setStyle })
+  }
+  /** The two ways to join the line at `index` to the empty one above it. */
+  const WAYS = [
+    ['Backspace', (ed: Editor, index: number) => caret(ed, index, 0)],
+    ['Delete', (ed: Editor, index: number) => caret(ed, index - 1, 0)],
+  ] as const
+  const ROWS: Row[] = [
+    [A, 0, 'a'],
+    [B, 0, ''],
+    [C, 0, 'c'],
+    [D, 1, 'd'],
+  ]
+  const EACH = WAYS.flatMap(([key, put]) =>
+    CARRIED.map(([what, give]) => ({ key, put, what, give })),
+  )
+
+  it.each(EACH)('$key keeps the line that has $what', ({ key, put, give }) => {
+    const held = tasks()
+    give(held, B)
+    const ed = buildWith(ROWS, held)
+    put(ed, 2)
+    press(ed, key)
+    type(ed, '!')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, '!c'],
+      [D, 1, 'd'],
+    ])
+  })
+
+  it.each(EACH)('$key keeps both where each has $what', ({ key, put, give }) => {
+    const held = tasks()
+    give(held, B)
+    give(held, C)
+    const ed = buildWith(ROWS, held)
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)).toEqual(ROWS)
+    // The caret is in the empty line.
+    expect(ed.state.selection.$from.index(0)).toBe(1)
+    expect(canMerge(ed.state, C)).toBe(false)
+  })
+
+  it.each(WAYS)('%s takes away the line that has nothing, whole sub-tree kept', (key, put) => {
+    const held = tasks()
+    held.setBlock(C, { due_date: '2027-01-15' })
+    // What is left of a checkbox taken off.
+    held.setProperties(B, [{ key: 'created_at', value: '2027-01-01', kind: 'date' }])
+    const ed = buildWith(
+      [
+        [A, 0, 'a'],
+        [B, 0, ''],
+        [C, 1, 'c'],
+        [D, 2, 'd'],
+        [E, 2, 'e'],
+        [F, 1, 'f'],
+      ],
+      held,
+    )
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+      [D, 1, 'd'],
+      [E, 1, 'e'],
+      [F, 1, 'f'],
+    ])
+    expect(ed.state.selection.from).toBe(posIn(ed, 1, 0))
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual([A, B, C, D, E, F])
+  })
+
+  it.each(WAYS)('%s keeps a line this page links to', (key, put) => {
+    const ed = buildWith([...ROWS, [E, 0, `see ((${B}))`]], tasks())
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc).slice(1, 3)).toEqual([
+      [B, 0, 'c'],
+      [D, 1, 'd'],
+    ])
+  })
+
+  it.each(WAYS)('%s under an empty task joins its text to the checkbox', (key, put) => {
+    const held = tasks()
+    held.setBlock(B, { todo_state: 'TODO' })
+    const ed = buildWith(ROWS, held)
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'c'])
+  })
+
+  it.each(WAYS)('%s under an empty list line joins its text to the marker', (key, put) => {
+    const ed = buildWith(ROWS, tasks())
+    ed.setStyle(B, 'bullet')
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'c'])
+  })
+
+  it.each(WAYS)('%s under an empty task leaves a dated line as it is', (key, put) => {
+    const held = tasks()
+    held.setBlock(B, { todo_state: 'TODO' })
+    held.setBlock(C, { due_date: '2027-01-15' })
+    const ed = buildWith(ROWS, held)
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([C, 0, 'c'])
+  })
+
+  it('Delete on an empty task keeps a done one under it', () => {
+    const held = tasks()
+    held.setBlock(B, { todo_state: 'TODO' })
+    held.setBlock(C, { todo_state: 'DONE' })
+    const ed = buildWith(ROWS, held)
+    caret(ed, 1, 0)
+    press(ed, 'Delete')
+    expect(rowsOf(ed.state.doc)[1]).toEqual([C, 0, 'c'])
+    expect(held.setTask).not.toHaveBeenCalled()
+  })
+
+  it('Delete on an empty dated line takes the checkbox off the task under it, then joins it', () => {
+    const held = tasks()
+    held.setBlock(B, { due_date: '2027-01-15' })
+    held.setBlock(C, { todo_state: 'TODO' })
+    const ed = buildWith(ROWS, held)
+    caret(ed, 1, 0)
+    press(ed, 'Delete')
+    expect(held.setTask).toHaveBeenCalledWith(C, null)
+    expect(rowsOf(ed.state.doc)).toEqual(ROWS)
+    press(ed, 'Delete')
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'c'])
+  })
+
+  it('Delete on an empty dated line goes to a divider and leaves the line', () => {
+    const held = tasks()
+    held.setBlock(B, { due_date: '2027-01-15' })
+    const rows: Row[] = [
+      [A, 0, 'a'],
+      [B, 0, ''],
+      [C, 0, '---'],
+    ]
+    const ed = buildWith(rows, held)
+    caret(ed, 1, 0)
+    press(ed, 'Delete')
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+    expect(ed.state.selection.$from.index(0)).toBe(2)
+  })
+
+  it('Backspace after what a folded empty line hides keeps a dated line', () => {
+    const held = tasks()
+    held.setBlock(D, { due_date: '2027-01-15' })
+    const rows: Row[] = [
+      [A, 0, 'a'],
+      [B, 0, ''],
+      [C, 1, 'hidden'],
+      [D, 0, 'd'],
+    ]
+    const ed = buildWith(rows, held)
+    toggleFold(B)(ed.state, ed.view.dispatch)
+    caret(ed, 3, 0)
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+    held.setBlock(D, { due_date: null })
+    caret(ed, 3, 0)
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, 'd'],
+      [C, 1, 'hidden'],
+    ])
   })
 })
 

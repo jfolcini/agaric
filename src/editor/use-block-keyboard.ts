@@ -706,7 +706,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onEscapeSave()
     },
   },
-  // `toggleBlockSelectionKbd` (default Ctrl/Cmd+Space): leave the block as
+  // `toggleBlockSelectionKbd` (default Ctrl+Space, ⌘⇧Enter on a Mac): leave the block as
   // Escape does, selected and with the block-select cursor on it. An
   // open picker keeps the chord.
   {
