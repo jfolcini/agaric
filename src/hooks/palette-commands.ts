@@ -61,7 +61,6 @@ import {
 import { readOpenPageAloud } from '@/hooks/useReadAloud'
 import { setPageBookmarked } from '@/hooks/useStarredPages'
 import { cycleThemePreference } from '@/hooks/useTheme'
-import { announce } from '@/lib/announcer'
 import { writeText } from '@/lib/clipboard'
 import { pageMarkdownForCopy } from '@/lib/export-graph'
 import { t } from '@/lib/i18n'
@@ -172,6 +171,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdGoAgenda',
     category: 'navigate',
     icon: CheckSquare,
+    shortcutId: 'journalAgenda',
     run: ({ onClose }) => {
       useJournalStore.getState().setMode('agenda')
       useNavigationStore.getState().setView('journal')
@@ -183,6 +183,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdGoWeek',
     category: 'navigate',
     icon: CalendarDays,
+    shortcutId: 'journalWeek',
     run: ({ onClose }) => {
       useJournalStore.getState().openMode('weekly')
       useNavigationStore.getState().setView('journal')
@@ -195,6 +196,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     keywordsKey: 'palette.keywords.month',
     category: 'navigate',
     icon: CalendarRange,
+    shortcutId: 'journalMonth',
     run: ({ onClose }) => {
       useJournalStore.getState().setMode('monthly')
       useNavigationStore.getState().setView('journal')
@@ -206,6 +208,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdGoStream',
     category: 'navigate',
     icon: ScrollText,
+    shortcutId: 'journalStream',
     run: ({ onClose }) => {
       useJournalStore.getState().setMode('stream')
       useNavigationStore.getState().setView('journal')
@@ -393,26 +396,11 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdGoToToday',
     category: 'action',
     icon: CalendarCheck,
-    // Mirrors the `goToToday` journal shortcut (Alt+T by default), plus
-    // switching to the journal view first so the command works from any
-    // view (the keyboard chord only fires while already in journal).
-    //
-    // Announce guard: only announce `jumpedToToday` ourselves when
-    // we're already on the journal view, i.e. `setView` is a same-value
-    // no-op that `useViewChangeAnnouncer`'s effect won't react to. When
-    // invoked from another view, `setView('journal')` DOES change
-    // `currentView`, so the central announcer already announces "Navigated
-    // to Journal" — skipping our own announce here avoids a double
-    // announcement for that path.
     shortcutId: 'goToToday',
     run: ({ onClose }) => {
       onClose()
-      const wasAlreadyOnJournal = useNavigationStore.getState().currentView === 'journal'
       useNavigationStore.getState().setView('journal')
       useJournalStore.getState().goToToday()
-      if (wasAlreadyOnJournal) {
-        announce(t('announce.jumpedToToday'))
-      }
     },
   },
   {

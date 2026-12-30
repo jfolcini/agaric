@@ -916,6 +916,48 @@ const SIDEBAR_WIDTH_PREFERENCE: PreferenceDefinition<number> = {
   serialize: (value) => String(value),
 }
 
+/** Where the open view was when the app was last hidden (`src/hooks/useScrollRestore.ts`). */
+export interface LastPlace {
+  viewKey: string
+  place: {
+    blockId: string | null
+    top: number
+    day?: { id: string; top: number }
+  } | null
+  top: number
+}
+
+function isPlaceIn(value: unknown, idKey: 'blockId' | 'id'): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const { top, [idKey]: id } = value as Record<string, unknown>
+  return typeof top === 'number' && (typeof id === 'string' || (idKey === 'blockId' && id === null))
+}
+
+function isLastPlace(value: unknown): value is LastPlace {
+  if (typeof value !== 'object' || value === null) return false
+  const { viewKey, place, top } = value as Record<string, unknown>
+  return (
+    typeof viewKey === 'string' &&
+    typeof top === 'number' &&
+    (place === null ||
+      (isPlaceIn(place, 'blockId') &&
+        (place['day'] === undefined || isPlaceIn(place['day'], 'id'))))
+  )
+}
+
+const LAST_PLACE_PREFERENCE: PreferenceDefinition<LastPlace | null> = {
+  key: 'agaric:lastPlace',
+  scope: 'device',
+  version: 1,
+  defaultValue: null,
+  parse: (raw) => {
+    const last: unknown = JSON.parse(raw)
+    if (!isLastPlace(last)) throw new Error('no place')
+    return last
+  },
+  serialize: jsonSerialize<LastPlace | null>,
+}
+
 /**
  * `agaric:sidebarOpen` — whether the desktop sidebar is expanded rather than
  * folded to its icon rail (`src/components/ui/sidebar/use-sidebar-state.ts`).
@@ -1837,6 +1879,7 @@ export const PREFERENCES = {
   quickCaptureShortcut: QUICK_CAPTURE_SHORTCUT_PREFERENCE,
   sidebarWidth: SIDEBAR_WIDTH_PREFERENCE,
   sidebarOpen: SIDEBAR_OPEN_PREFERENCE,
+  lastPlace: LAST_PLACE_PREFERENCE,
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
