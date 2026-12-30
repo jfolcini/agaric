@@ -4,17 +4,20 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  answerHeld,
   attachFile,
   centerOf,
   childIds,
   expect,
   focusBlockById,
   getInvokeCalls,
+  holdAnswer,
   installIpcRecorder,
   ipc,
   navigateToView,
   outlastUndoGroup,
   readClipboard,
+  saveBlock,
   selectedCheckboxes,
   selectEditorRange,
   settleBackend,
@@ -1295,6 +1298,40 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       })
     }
 
+    test('Ctrl+Z before the save of a paste has answered brings the text back too', async ({
+      page,
+    }) => {
+      const { pageId, before, after } = await over(page)
+      await holdAnswer(page, 'edit_block', 'alpha now three')
+      await paste(page, 'now')
+      await expect.poll(() => stored(page, pageId)).toEqual(after('alpha now three'))
+      await page.keyboard.press('Control+z')
+      await answerHeld(page)
+      await expectPage(page, pageId, before)
+    })
+
+    test('a pasted #name is a tag once the block is left', async ({ page }) => {
+      const { pageId } = await over(page)
+      await paste(page, 'see #project now')
+      await expect
+        .poll(() => stored(page, pageId))
+        .toContainEqual([expect.any(String), 0, 'alpha see #project now three'])
+      await settleBackend(page)
+      await saveBlock(page, 'Escape')
+      await expect
+        .poll(async () => (await stored(page, pageId))[0]?.[2])
+        .toMatch(/^alpha see #\[\w{26}\] now three$/)
+    })
+
+    test('one Ctrl+Z takes back a pasted #name', async ({ page }) => {
+      const { pageId, before, after } = await over(page)
+      await paste(page, 'see #project')
+      await expect.poll(() => stored(page, pageId)).toEqual(after('alpha see #project three'))
+      await settleBackend(page)
+      await page.keyboard.press('Control+z')
+      await expectPage(page, pageId, before)
+    })
+
     test('a word typed fast is all there', async ({ page }) => {
       const { pageId, after } = await over(page)
       await page.keyboard.type('some *new* words, ')
@@ -1634,10 +1671,12 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect.poll(both).toEqual(lines('upper ', 'keeps this'))
       await settleBackend(page)
       await outlastUndoGroup(page)
+      await holdAnswer(page, 'edit_block', 'upper NEW')
       await page.keyboard.type('NEW')
       await focusBlockById(page, last)
       await expect.poll(both).toEqual(lines('upper NEW', 'keeps this'))
       await page.keyboard.press('Control+z')
+      await answerHeld(page)
       await expect(page.getByText('Undo the newer change on the other page first')).toBeVisible()
       expect(await both()).toEqual(lines('upper NEW', 'keeps this'))
 
@@ -1646,11 +1685,13 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
       await focusBlockById(page, last)
       await page.keyboard.press('End')
+      await holdAnswer(page, 'edit_block', 'lower keeps this LATER')
       await page.keyboard.type(' LATER')
       await focusBlockById(page, first)
       const later = before.with(2, [last, 0, 'lower keeps this LATER'])
       await expect.poll(both).toEqual(later)
       await page.keyboard.press('Control+Shift+z')
+      await answerHeld(page)
       await settleBackend(page)
       expect(await both()).toEqual(later)
     })

@@ -62,7 +62,8 @@ export function useBlockPageHistory({
       // Leaving the block for the undo is not leaving it empty: an Enter stub stays.
       preserveEmptyBlockIdsRef.current.add(blockId)
       useBlockStore.getState().setFocused(null)
-      if (changed !== null) {
+      // Text already saved waits only to be read for tags and properties, which the undo takes back.
+      if (changed !== null && changed !== base) {
         const flushed = runUnmountFlush({
           blockId,
           loaded,
