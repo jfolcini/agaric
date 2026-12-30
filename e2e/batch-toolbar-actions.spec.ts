@@ -14,10 +14,10 @@ import {
   navigateToView,
   openPage,
   reopenPage,
-  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
+import { seedPage } from './page-mode'
 
 /**
  * Multi-select batch actions other than TODO: the batch toolbar's
@@ -150,88 +150,94 @@ test.describe('Batch actions beyond TODO @editor @pages', () => {
 })
 
 test.describe('Batch actions on more blocks than one batch command takes @editor', () => {
-  // The undo writes one op per block on an unoptimised build, over a minute on a slow runner.
-  const BULK_WRITE_MS = 180_000
+  // The app and `refuseLongLists` take a cap this low for `MAX_BATCH_BLOCK_IDS` and
+  // `MAX_REVERT_OPS`; `backend-caps.test.ts` holds those to the backend's own. As those are, it is
+  // over `MAX_COALESCED_UNDO_REFS`, up to which writes this close together share one undo.
+  const CAP = 250
+  const OVER = CAP + 1
 
-  test('Select All on 5,001 blocks sets TODO and deletes every one, and Undo brings them back', async ({
-    page,
-  }) => {
-    // Seeding and each bulk step write every block, one op at a time on the bridge.
-    test.setTimeout(480_000)
+  const TITLE = 'Over one batch'
+
+  /** A page of `OVER` blocks, open and all selected; returns its id. */
+  async function openAllSelected(page: Page): Promise<string> {
+    await page.addInitScript((cap) => Object.assign(window, { __backendListCap: cap }), CAP)
     await waitForBoot(page)
-    const title = 'Over one batch'
-    const pageId = await seedBlocks(page, title, 5001)
-    await openPage(page, title)
-    const toolbar = page.getByTestId('batch-toolbar')
+    const { pageId } = await seedPage(
+      page,
+      TITLE,
+      Array.from({ length: OVER }, (_, i) => [0, `block ${i}`] as const),
+    )
+    await refuseLongLists(page, CAP)
+    await openPage(page, TITLE)
+    await selectAll(page, OVER)
+    return pageId
+  }
 
-    await selectAll(page)
+  test('Select All on one block more than the cap sets TODO on every one', async ({ page }) => {
+    const pageId = await openAllSelected(page)
     await chooseForSelection(page, 'State', 'TODO')
     // *Delete* is off while the batch is written.
-    await expect(toolbar.getByRole('button', { name: 'Delete' })).toBeEnabled({
-      timeout: BULK_WRITE_MS,
-    })
-    await reopenPage(page, title)
+    await expect(
+      page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }),
+    ).toBeEnabled()
+    await reopenPage(page, TITLE)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
-    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 5001, todo: 5001 })
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: OVER, todo: OVER })
+  })
 
-    await selectAll(page)
-    await toolbar.getByRole('button', { name: 'Delete' }).click()
+  test('Select All on one block more than the cap deletes every one, and Undo brings them back', async ({
+    page,
+  }) => {
+    const pageId = await openAllSelected(page)
+    await page.getByTestId('batch-toolbar').getByRole('button', { name: 'Delete' }).click()
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()
-    const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 5,?001 blocks/)
-    await expect(deleted).toBeVisible({ timeout: BULK_WRITE_MS })
+    const deleted = `Deleted ${OVER} blocks`
+    await expect(page.getByLabel('Notifications alt+T').getByText(deleted)).toBeVisible()
     // The emptied page offers one blank block to type in.
     await expect(page.getByText('block 0', { exact: true })).toHaveCount(0)
     await expect.poll(() => childStates(page, pageId)).toEqual({ count: 0, todo: 0 })
 
     await page
-      .locator('[data-sonner-toast]', { hasText: /Deleted 5,?001 blocks/ })
+      .locator('[data-sonner-toast]', { hasText: deleted })
       .getByRole('button', { name: 'Undo' })
       .click()
     await expect(
       page.getByLabel('Notifications alt+T').getByText('Undone', { exact: true }),
-    ).toBeVisible({ timeout: BULK_WRITE_MS })
-    await reopenPage(page, title)
+    ).toBeVisible()
+    await reopenPage(page, TITLE)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
-    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 5001, todo: 5001 })
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: OVER, todo: 0 })
   })
 })
 
-/** A Personal page `title` holding `count` blocks, written in batches the backend takes. */
-async function seedBlocks(page: Page, title: string, count: number): Promise<string> {
-  const pageId = await ipc<string>(page, 'create_page_in_space', {
-    parentId: null,
-    content: title,
-    spaceId: SEED_IDS.SPACE_PERSONAL,
-  })
-  for (let from = 0; from < count; from += 1000) {
-    const specs = Array.from({ length: Math.min(1000, count - from) }, (_, i) => ({
-      blockType: 'content',
-      content: `block ${from + i}`,
-      parentId: pageId,
-      position: null,
-    }))
-    await ipc(page, 'create_blocks_batch', { specs })
-    // Each batch queues rebuilds of the whole page; one settle after all of them outlasts the
-    // bridge's settle limit.
-    await settleBackend(page)
-  }
-  return pageId
+/** Refuse a command given a list longer than `cap`, as the backend does at its own. */
+async function refuseLongLists(page: Page, cap: number): Promise<void> {
+  await page.evaluate((most) => {
+    const { __TAURI_INTERNALS__: internals } = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> }
+    }
+    const { invoke } = internals
+    internals.invoke = (cmd, args) =>
+      Object.values(args ?? {}).some((arg) => Array.isArray(arg) && arg.length > most)
+        ? Promise.reject({ kind: 'validation', message: `${cmd}: a list longer than ${most}` })
+        : invoke(cmd, args)
+  }, cap)
 }
 
 /** Ctrl+A with no block in edit mode, once the tree has taken a click. */
-async function selectAll(page: Page): Promise<void> {
+async function selectAll(page: Page, count: number): Promise<void> {
   await page
     .locator('[data-testid="block-static"]')
     .first()
     .click({ position: { x: 6, y: 6 } })
   await blurEditors(page)
   await page.keyboard.press('Control+a')
-  await expect(page.getByTestId('batch-toolbar')).toContainText(/5,?001 selected/)
+  await expect(page.getByTestId('batch-toolbar')).toContainText(`${count} selected`)
 }
 
-/** How many of `seedBlocks`' blocks page `pageId` holds live, and how many of them are TODO. */
+/** How many `block n`s page `pageId` holds live, and how many of them are TODO. */
 async function childStates(page: Page, pageId: string): Promise<{ count: number; todo: number }> {
   const { blocks } = await ipc<{ blocks: BlockRow[] }>(page, 'load_page_subtree', {
     rootBlockId: pageId,

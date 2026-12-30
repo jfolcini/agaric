@@ -25,6 +25,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 
 import { isAppError, unwrap } from '@/lib/app-error'
+import { orLowered } from '@/lib/backend-cap'
 import { commands } from '@/lib/bindings'
 import type {
   AppError,
@@ -119,7 +120,7 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * of this size. Exported so tests size their fixtures off it
  * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
-export const MAX_BATCH_BLOCK_IDS = 5000
+export const MAX_BATCH_BLOCK_IDS = orLowered(5000)
 
 /** `list` in runs of at most `size`, in order. */
 export function inChunks<T>(list: readonly T[], size: number): T[][] {
