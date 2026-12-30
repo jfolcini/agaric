@@ -816,6 +816,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       { type: 'hardBreak' },
       { type: 'text', text: 'and' },
       { type: 'hardBreak' },
+      { type: 'text', text: '  ' },
       link(TWO),
     ])
 

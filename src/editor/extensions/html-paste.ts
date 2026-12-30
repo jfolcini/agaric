@@ -307,9 +307,13 @@ function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   lines.forEach((line, index) => {
     if (index > 0 && hardBreak) nodes.push(hardBreak.create())
-    const href = link && isOneAddress(line) ? line.trim() : null
-    const marks = href === null ? null : schema.marks['link']?.create({ href })
-    if (line.length > 0) nodes.push(schema.text(href ?? line, marks ? [marks] : []))
+    const href = link && isOneAddress(line) ? line.trim() : ''
+    const mark = href === '' ? undefined : schema.marks['link']?.create({ href })
+    const at = line.indexOf(href)
+    const around = [line.slice(0, at), line.slice(at + href.length)] as const
+    if (around[0] !== '') nodes.push(schema.text(around[0]))
+    if (href !== '') nodes.push(schema.text(href, mark ? [mark] : []))
+    if (around[1] !== '') nodes.push(schema.text(around[1]))
   })
   return new Slice(Fragment.from(nodes), 0, 0)
 }
