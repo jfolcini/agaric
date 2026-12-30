@@ -3457,7 +3457,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     await user.click(screen.getByRole('button', { name: /page actions/i }))
     await user.click(await screen.findByText(/Move to space/i))
 
-    const submenu = await screen.findByRole('menu', { name: /Move to space/i })
+    const submenu = await screen.findByRole('group', { name: /Move to space/i })
     const targets = within(submenu).getAllByRole('menuitem')
     expect(targets.map((item) => item.textContent)).toEqual(['Work'])
   })
@@ -3650,7 +3650,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
     await user.click(await screen.findByText(/Move to space/i))
-    await screen.findByRole('menu', { name: /Move to space/i })
+    await screen.findByRole('group', { name: /Move to space/i })
 
     await waitFor(
       async () => {

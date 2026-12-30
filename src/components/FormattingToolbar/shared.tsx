@@ -102,6 +102,38 @@ export function toolbarPressHandlers(
 }
 
 /**
+ * While `menu` is open and the text has the focus, Down and Up go to the menu's
+ * first and last row instead of moving the caret.
+ */
+function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
+  const listen = (e: KeyboardEvent): void => {
+    if (!menu.isConnected || menu.dataset['state'] !== 'open') {
+      document.removeEventListener('keydown', listen, true)
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !editor.view.hasFocus()) return
+    const stops = [...menu.querySelectorAll('button')].filter((b) => !b.disabled && b.tabIndex >= 0)
+    e.preventDefault()
+    e.stopPropagation()
+    stops.at(e.key === 'ArrowDown' ? 0 : -1)?.focus()
+  }
+  document.addEventListener('keydown', listen, true)
+}
+
+/**
+ * `onOpenAutoFocus` of a menu whose rows act on the text. Opened by a press it
+ * leaves the focus there, so a mark set at an empty caret stays, and the arrow
+ * keys go from the text to the rows; opened by a key it takes the focus.
+ */
+export function toolbarMenuOpen(editor: Editor): (e: Event) => void {
+  return (e) => {
+    if ('pointer' in document.documentElement.dataset) e.preventDefault()
+    arrowsGoTo(e.currentTarget as HTMLElement, editor)
+  }
+}
+
+/**
  * What closing a toolbar menu does, on the menu's content: the caret stays in
  * the text. No menu has a Radix trigger, so a closed one leaves the focus it
  * held nowhere, and the editor takes it unless the row pressed gave it to a

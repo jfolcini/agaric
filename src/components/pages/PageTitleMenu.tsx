@@ -4,6 +4,7 @@
  * webview's stays, since a hold there selects a word.
  */
 
+import { ClipboardPaste, Copy, Scissors, Smile } from 'lucide-react'
 import type React from 'react'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -23,6 +24,13 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
 type Row = 'cut' | 'copy' | 'paste' | 'insertEmoji'
+
+const ICONS: Record<Row, React.ReactNode> = {
+  cut: <Scissors />,
+  copy: <Copy />,
+  paste: <ClipboardPaste />,
+  insertEmoji: <Smile />,
+}
 
 /** Offsets into the title's text. */
 interface Selected {
@@ -147,6 +155,7 @@ export function PageTitleMenu({
                 picked.current = row
               }}
             >
+              {ICONS[row]}
               {labels[row]}
             </ContextMenuItem>
           ))}

@@ -27,7 +27,7 @@ function StartingText() {
     return () => clearTimeout(id)
   }, [])
   return (
-    <p className="max-w-sm px-4 text-center text-sm text-muted-foreground">
+    <p className="appear-late max-w-sm px-4 text-center text-sm text-muted-foreground">
       {t(slow ? 'boot.preparingNotes' : 'boot.starting')}
     </p>
   )
@@ -76,7 +76,7 @@ export function BootGate({ children }: { children: React.ReactNode }) {
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps a <p>
         role="status"
       >
-        <Spinner size="xl" className="text-muted-foreground" aria-hidden="true" />
+        <Spinner size="xl" className="appear-late text-muted-foreground" aria-hidden="true" />
         <StartingText />
       </div>
     )

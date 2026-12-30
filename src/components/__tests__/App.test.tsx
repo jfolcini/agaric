@@ -1787,17 +1787,25 @@ describe('App', () => {
       }
     })
 
-    it('Escape announces "Overlays closed"', async () => {
+    it('an Escape something else has used, or a held one, does not dispatch the event', async () => {
       render(<App />)
       await waitFor(() => {
         expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
       })
 
-      fireEvent.keyDown(window, { key: 'Escape' })
-
-      await waitFor(() => {
-        expect(announce).toHaveBeenCalledWith(t('announce.overlaysClosed'))
-      })
+      const spy = vi.fn()
+      window.addEventListener(CLOSE_ALL_OVERLAYS_EVENT, spy)
+      const use = (e: Event) => e.preventDefault()
+      document.addEventListener('keydown', use)
+      try {
+        fireEvent.keyDown(document.body, { key: 'Escape' })
+        document.removeEventListener('keydown', use)
+        fireEvent.keyDown(document.body, { key: 'Escape', repeat: true })
+        expect(spy).not.toHaveBeenCalled()
+      } finally {
+        document.removeEventListener('keydown', use)
+        window.removeEventListener(CLOSE_ALL_OVERLAYS_EVENT, spy)
+      }
     })
 
     it('Escape inside an <input> does NOT dispatch the event', async () => {

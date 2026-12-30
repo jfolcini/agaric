@@ -6,7 +6,8 @@
  * Triggered by the user-configured global hotkey (registered at app
  * startup via `registerGlobalShortcut`). On submit, dispatches
  * `commands.quickCaptureBlock(content)`, which reads the text as a paste does,
- * against today's journal page and closes with a success toast — failure
+ * against today's journal page and closes with a success toast, whose *Open*
+ * goes to the first line written — failure
  * surfaces a `notify.error` plus a `logger.error` capture.
  *
  * UX choices:
@@ -63,6 +64,7 @@ import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 import { announceCreatedNames } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 interface QuickCaptureDialogProps {
   open: boolean
@@ -143,7 +145,18 @@ export function QuickCaptureDialog({
       recordOffPage(pageIds, op_refs)
       announceCreatedNames(blocks, spaceId)
       const undo = () => void takeBack(pageIds, op_refs)
-      offerUndo(t('quickCapture.successToast'), op_refs, undo, { kind: 'success' })
+      // The pages and tags the text names come in `blocks` too.
+      const first = blocks.find(({ block_type }) => block_type === 'content')
+      offerUndo(t('quickCapture.successToast'), op_refs, undo, {
+        kind: 'success',
+        ...(first && {
+          cancel: {
+            label: t('refPeek.open'),
+            onClick: () =>
+              useTabsStore.getState().navigateToPage(page.id, page.content ?? '', first.id),
+          },
+        }),
+      })
       if (warnings.length > 0) {
         notify.warning(t('quickCapture.keptAsText'), { description: warnings.join('\n') })
       }

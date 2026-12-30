@@ -26,10 +26,9 @@ export const announce: Record<string, string> = {
   'announce.navigatedTo': 'Navigated to {{view}}',
 
   // Translators: Announcer (spoken) after the "repeat last command" shortcut re-runs the last
-  // command-palette command, and after Escape closes every open popup and dialog.
+  // command-palette command.
   // runLastCommand global shortcut announcement.
   'announce.ranLastCommand': 'Re-ran last command',
-  'announce.overlaysClosed': 'Overlays closed',
 
   // Translators: Announcer (spoken) when a block enters editing; {{preview}} = the first 50
   // characters of its text, or "empty block" when it has none (inserted mid-sentence: lowercase).

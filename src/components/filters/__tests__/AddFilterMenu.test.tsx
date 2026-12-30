@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Tag, Unlink } from 'lucide-react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { type AddFilterItem, AddFilterMenu } from '@/components/filters/AddFilterMenu'
@@ -91,6 +91,22 @@ describe('AddFilterMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
     expect(screen.getByRole('button', { name: /^Tag/ })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'No links' })).toBeInTheDocument()
+  })
+
+  it('on a phone Back leaves the form for the rows, then the menu', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    onTestFinished(() => {
+      window.innerWidth = width
+    })
+    const { user } = await openMenu()
+    await user.click(screen.getByRole('button', { name: /^Tag/ }))
+    expect(await screen.findByRole('button', { name: 'Use it' })).toBeInTheDocument()
+    // A phone's Back is an Escape (`useAndroidBack`).
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Tag/ })).toHaveFocus())
+    await user.keyboard('{Escape}')
+    await gone()
   })
 
   it('opens on the rows again after a form was dismissed', async () => {

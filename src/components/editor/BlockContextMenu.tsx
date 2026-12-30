@@ -76,6 +76,7 @@ import { rowByLetter, useListKeyboardNavigation } from '@/hooks/useListKeyboardN
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { noteOpener, rememberFocus, useGiveBackOnClose } from '@/hooks/useReturnFocus'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
@@ -1388,6 +1389,9 @@ export function BlockContextMenu({
           if (!open) onClose()
         }}
         title={t('contextMenu.blockActions')}
+        subject={
+          isBulk ? undefined : shownText(blocks.find(({ id }) => id === blockId)?.content ?? '')
+        }
         data-editor-portal=""
       >
         {menu}

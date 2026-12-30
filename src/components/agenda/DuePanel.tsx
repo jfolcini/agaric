@@ -51,6 +51,7 @@ import { DROP_DAY_CLASS, NO_DATE } from '@/hooks/useDropDay'
 import { useDuePanelData } from '@/hooks/useDuePanelData'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListScroller } from '@/hooks/useListScroller'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { useWeekStart } from '@/hooks/useWeekStart'
@@ -120,6 +121,7 @@ export function DuePanel({
   // virtualizer's stable identity, so the rows never followed a scroll.
   'use no memo'
   const { t } = useTranslation()
+  const phoneLayout = usePhoneLayout()
   const [collapsed, setCollapsed] = useState(false)
   const [tab, setTab] = useState<Tab>('all')
   const [groupOpen, setGroupOpen] = useState(false)
@@ -512,6 +514,7 @@ export function DuePanel({
             <MenuPopoverContent align="end" className="w-40" aria-label={t('agenda.groupBy')}>
               <ChoiceList
                 label={t('agenda.groupBy')}
+                labelHidden={phoneLayout}
                 value={groupBy}
                 options={GROUP_CHOICES}
                 onChange={(value) => {

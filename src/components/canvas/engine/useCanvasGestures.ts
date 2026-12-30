@@ -68,6 +68,7 @@ import {
   useConnectSession,
   worldAt,
 } from '@/components/canvas/engine/useConnectSession'
+import type { ToolbarHandle } from '@/components/canvas/SelectionToolbar'
 import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import type { NewCard, NewConnectedCard } from '@/components/canvas/useNewCard'
 import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
@@ -170,7 +171,7 @@ export function useCanvasGestures(
   /** Open connector `edge`'s label field. */
   editLabel: (edge: EdgeEnds) => void,
   /** Open the selected cards' menu (`SelectionToolbar`). */
-  openMenu: (caret?: TextPoint | null) => void,
+  openMenu: ToolbarHandle['openMenu'],
   /** On a touch phone, where a finger pans and selects cards and does no more. */
   viewOnly: boolean,
 ): CanvasGestures {
@@ -616,14 +617,21 @@ export function useCanvasGestures(
       const target = e.target as Element
       const cardId = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
       // The open editor keeps the webview's own menu, with its Paste.
-      if (cardId === undefined || inCardEditor(target)) return
+      if (inCardEditor(target)) return
+      if (cardId === undefined) {
+        // A connector has no menu: the click selects it, which shows its toolbar.
+        const onCanvas = target === viewportRef.current
+        const edge = labelUnder(target) ?? (onCanvas ? connectorAt(e.clientX, e.clientY) : null)
+        if (edge !== null) announcer.selectEdge(edge)
+        return
+      }
       e.preventDefault()
       // A Mac's Ctrl+click is a press too, whose release would take the card out of the selection.
       press.current = null
       const caret = textPointIn(cardId, target, e)
       // The menu is the toolbar's, which shows only once a card is selected.
       if (!store.selection.has(cardId)) flushSync(() => announcer.select([cardId]))
-      openMenu(caret)
+      openMenu(caret, e)
     },
     onTouchEnd: (e) => {
       // A release the browser takes for a tap is followed by mouse events, whose `mousedown` takes

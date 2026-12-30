@@ -17,6 +17,7 @@ import { TurnIntoMenu } from '@/components/editor-toolbar/TurnIntoMenu'
 import {
   type RenderMode,
   toolbarMenuClose,
+  toolbarMenuOpen,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
 import { TableOpsSelector } from '@/components/TableOpsSelector'
@@ -93,13 +94,7 @@ export function renderFormatButton({
         className="w-auto p-1"
         aria-label={t('toolbar.format')}
         data-editor-portal
-        // Keep focus in the editor while the Format popover is open. The mark
-        // toggles run `editor.chain().focus().toggle…()`, which set a STORED
-        // mark at an empty caret; if Radix pulled focus into the popover, the
-        // editor would blur and drop that stored mark before the user could
-        // type. This mirrors the selection bubble, which never steals focus
-        // from the editor.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={toolbarMenuOpen(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         {menu ?? <FormatMenu editor={editor} />}
@@ -184,9 +179,7 @@ export function renderTurnIntoButton({
         className="w-auto p-1"
         aria-label={t('toolbar.turnInto')}
         data-editor-portal
-        // Same guard as the Format popover: don't pull DOM focus out of the
-        // editor on open.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={toolbarMenuOpen(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         {menu ?? (
@@ -267,8 +260,7 @@ export function renderTableOpsButton({
         className="w-auto p-1"
         aria-label={t('toolbar.tableOps')}
         data-editor-portal
-        // Focus guard — see the Format popover above.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={toolbarMenuOpen(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         <TableOpsSelector
@@ -344,8 +336,7 @@ export function renderTablePickerButton({
         className="w-auto p-1"
         aria-label={t('toolbar.insertTable')}
         data-editor-portal
-        // Focus guard — see the Format popover above.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={toolbarMenuOpen(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         <TablePicker

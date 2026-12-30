@@ -11,7 +11,6 @@ export const announce: Record<string, string> = {
   'announce.newPageCreated': 'Nouvelle page créée',
   'announce.navigatedTo': 'Navigation vers {{view}}',
   'announce.ranLastCommand': 'Dernière commande réexécutée',
-  'announce.overlaysClosed': 'Fenêtres superposées fermées',
   'announce.editingBlock': 'Modification du bloc\u00A0: {{preview}}',
   'announce.emptyBlock': 'bloc vide',
   'announce.blockDeleted': 'Bloc supprimé',

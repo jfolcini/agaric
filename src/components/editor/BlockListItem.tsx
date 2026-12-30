@@ -14,7 +14,7 @@
  * parent re-renders.
  */
 
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Signal, SquareX } from 'lucide-react'
 import type React from 'react'
 import { memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +52,9 @@ import {
 } from '@/hooks/useOpenInBackgroundTab'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { DATE_ICONS } from '@/lib/date-icons'
 import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { lazyPart } from '@/lib/lazy-with-preload'
@@ -277,22 +279,34 @@ export function RowMenu({
   children: React.ReactElement
 }): React.ReactElement {
   const { t } = useTranslation()
+  const DateIcon = movesDue ? DATE_ICONS.due : DATE_ICONS.scheduled
   const items: TargetMenuItem[] = task
     ? [
         {
+          icon: <DateIcon />,
           label: movesDue ? t('taskRow.menuDueToday') : t('dateChip.today'),
           onSelect: () => void moveTo(dayFromToday(0)),
         },
-        { label: t('dateChip.tomorrow'), onSelect: () => void moveTo(dayFromToday(1)) },
-        { label: t('dateChip.nextWeek'), onSelect: () => void moveTo(dayFromToday(7)) },
-        { label: t('taskRow.menuPickDate'), onSelect: onPickDate },
         {
+          icon: <DateIcon />,
+          label: t('dateChip.tomorrow'),
+          onSelect: () => void moveTo(dayFromToday(1)),
+        },
+        {
+          icon: <DateIcon />,
+          label: t('dateChip.nextWeek'),
+          onSelect: () => void moveTo(dayFromToday(7)),
+        },
+        { icon: <CalendarDays />, label: t('taskRow.menuPickDate'), onSelect: onPickDate },
+        {
+          icon: <Signal />,
           label: getPriorityLabel(priority, t),
           onSelect: () => void setRowTaskPriority(task, nextPriority(priority ?? null)),
         },
         ...(priority && nextPriority(priority) !== null
           ? [
               {
+                icon: <Signal />,
                 label: t('blockContext.noPriority'),
                 onSelect: () => void setRowTaskPriority(task, null),
               },
@@ -302,12 +316,18 @@ export function RowMenu({
     : []
   if (task?.todo_state && !isClosedTaskState(task.todo_state)) {
     items.push({
+      icon: <SquareX />,
       label: t('taskRow.menuCancel'),
       onSelect: () => void setRowTaskState(task, 'CANCELLED'),
     })
   }
   return (
-    <NewTabTarget pageId={pageId} title={pageTitle} items={items}>
+    <NewTabTarget
+      pageId={pageId}
+      title={pageTitle}
+      items={items}
+      menuSubject={shownText(task?.content ?? '')}
+    >
       {children}
     </NewTabTarget>
   )

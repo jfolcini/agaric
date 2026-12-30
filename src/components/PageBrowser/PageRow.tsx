@@ -17,7 +17,7 @@
  * across parent re-renders. Mirrors the pattern in `BlockListItem`.
  */
 
-import { Bookmark, Link2, List } from 'lucide-react'
+import { Bookmark, Link2, List, SquareDashedMousePointer } from 'lucide-react'
 import type React from 'react'
 import { memo, useCallback, useEffect, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -291,6 +291,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
   const items = menuItems({ id: pageId, title: rawTitle ?? '', starred, holdsPages: isFolder })
   if (touchSelect && !multiSelected) {
     items.unshift({
+      icon: <SquareDashedMousePointer />,
       label: t('pageBrowser.rowMenu.select'),
       onSelect: () => onToggleMultiSelect(pageId, rowId),
     })

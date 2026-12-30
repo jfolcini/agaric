@@ -360,7 +360,7 @@ describe('PageRow', () => {
     it('a hold opens the menu, whose first row selects the page', async () => {
       const onToggleMultiSelect = vi.fn()
       const user = userEvent.setup()
-      const bookmark = { label: 'Bookmark', onSelect: vi.fn() }
+      const bookmark = { icon: null, label: 'Bookmark', onSelect: vi.fn() }
       const { rerender } = render(
         <PageRow
           {...baseProps({ pageId: 'p', onToggleMultiSelect, menuItems: () => [bookmark] })}
@@ -391,7 +391,7 @@ describe('PageRow', () => {
     it('opens its menu from the star and the checkbox too', async () => {
       vi.mocked(useIsMobile).mockReturnValue(false)
       vi.mocked(useIsTouch).mockReturnValue(false)
-      const menuItems = () => [{ label: 'Bookmark', onSelect: vi.fn() }]
+      const menuItems = () => [{ icon: null, label: 'Bookmark', onSelect: vi.fn() }]
       for (const role of ['checkbox', 'button'] as const) {
         const { unmount } = render(<PageRow {...baseProps({ pageId: 'p', menuItems })} />)
         fireEvent.contextMenu(screen.getAllByRole(role).at(-1) as HTMLElement)
