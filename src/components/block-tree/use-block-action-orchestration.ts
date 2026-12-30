@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
 import type { RefObject } from 'react'
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
+import { stepToNextDay, treeHasLines } from '@/components/block-tree/day-edges'
 import { scrollPage } from '@/components/block-tree/page-step'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
 import { onLineOfText, textPointAtLine } from '@/editor/click-caret'
@@ -606,14 +607,26 @@ export function useBlockActionOrchestration({
       if (idx > 0) {
         const prevBlock = collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]
         focusNeighbour(prevBlock, caretX, 'last')
-      } else if (idx === 0 && caretX !== undefined) {
-        // Up, not Left: the title is the line above.
-        const editor = rovingEditorRef.current.editor
-        if (editor) focusTitleAbove(editor.view.dom)
+        return
       }
+      const editor = rovingEditorRef.current.editor
+      if (idx < 0 || !editor) return
+      // Up, not Left: the title is the line above.
+      if (caretX !== undefined && focusTitleAbove(editor.view.dom)) return
+      stepToNextDay(editor.view.dom, -1, caretX, handleFlush)
     },
-    [collapsedVisible, focusedBlockId, focusNeighbour],
+    [collapsedVisible, focusedBlockId, focusNeighbour, handleFlush],
   )
+
+  const firstLine = collapsedVisible[0]
+  const lastLine = collapsedVisible.at(-1)
+  useEffect(() => {
+    const { rootParentId } = pageStore.getState()
+    if (!rootParentId || !firstLine || !lastLine) return
+    return treeHasLines(rootParentId, (line, caretX) =>
+      focusNeighbour(line === 'first' ? firstLine : lastLine, caretX, line),
+    )
+  }, [pageStore, firstLine, lastLine, focusNeighbour])
 
   const handleFocusEdge = useCallback(
     (edge: 'first' | 'last') => {
@@ -1810,9 +1823,11 @@ export function useBlockActionOrchestration({
       }
       // Down, not Right: under a table or code that ends the page is a new line, as in page
       // mode. Enter there would stay inside it.
-      if (caretX === undefined || !endsInVerbatimBlock(parse(captureEditor().content))) return
-      rovingEditorRef.current.editor?.commands.focus('end')
-      void handleEnterSave()
+      const { editor } = rovingEditorRef.current
+      if (caretX !== undefined && endsInVerbatimBlock(parse(captureEditor().content))) {
+        editor?.commands.focus('end')
+        void handleEnterSave()
+      } else if (editor) stepToNextDay(editor.view.dom, 1, caretX, handleFlush)
     },
     [
       collapsedVisible,
@@ -1821,6 +1836,7 @@ export function useBlockActionOrchestration({
       focusNeighbour,
       captureEditor,
       handleEnterSave,
+      handleFlush,
     ],
   )
 

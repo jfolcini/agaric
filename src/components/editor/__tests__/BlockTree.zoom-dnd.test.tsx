@@ -14,17 +14,25 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
+import { t } from '@/lib/i18n'
+import { notify } from '@/lib/notify'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { undoHolds } from '@/stores/undo-holds'
 
 // ── Capture useBlockDnD params (stable return identities — BlockTree's
 // effects list them as deps, fresh fns each render would loop) ────────────
-let capturedDnDParams: { rootParentId: string | null; collapsedVisible: FlatBlock[] } | undefined
+interface DnDParams {
+  rootParentId: string | null
+  collapsedVisible: FlatBlock[]
+  moveToDay: (ids: string[], day: string) => void
+}
+let capturedDnDParams: DnDParams | undefined
 
 const stableDnDReturn = {
   activeId: null,
@@ -41,7 +49,7 @@ const stableDnDReturn = {
 }
 
 vi.mock('@/components/block-tree/use-block-dnd', () => ({
-  useBlockDnD: (params: { rootParentId: string | null; collapsedVisible: FlatBlock[] }) => {
+  useBlockDnD: (params: DnDParams) => {
     capturedDnDParams = params
     return { ...stableDnDReturn, visibleItems: params.collapsedVisible }
   },
@@ -103,6 +111,7 @@ vi.mock('@/components/editor/SortableBlock', () => ({
 }))
 
 import { emptyPage } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { BlockTree } from '@/components/editor/BlockTree'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -115,6 +124,11 @@ function renderBlockTree() {
       <BlockTree autoCreateFirstBlock={false} />
     </PageBlockContext.Provider>,
   )
+}
+
+/** `read` answers for the day a line is dropped on. */
+function onDayRead(read: () => Promise<never>): void {
+  mockedInvoke.mockImplementation(mockInvokeCommands({ get_journal_page_by_date: read }))
 }
 
 beforeEach(() => {
@@ -148,6 +162,30 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
     // Pre-#712 this was the page root ('PAGE_1'), which made getProjection
     // resolve every depth-0 drop inside the zoom to the page root → ejection.
     expect(capturedDnDParams?.rootParentId).toBe('ZOOMED_BLOCK')
+  })
+
+  it('says so when a line dropped on another day could not be moved', async () => {
+    const said = vi.spyOn(notify, 'error')
+    renderBlockTree()
+    onDayRead(() => Promise.reject(new Error('the day could not be read')))
+    capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
+    await waitFor(() => expect(said).toHaveBeenCalledWith(t('error.moveBlockFailed')))
+    said.mockRestore()
+  })
+
+  it('holds Ctrl+Z from the drop on another day until the line is there', async () => {
+    renderBlockTree()
+    let fail = (_why: Error): void => {}
+    onDayRead(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject
+        }),
+    )
+    capturedDnDParams?.moveToDay(['LINE'], '2026-09-24')
+    expect(undoHolds('PAGE_1')).toHaveLength(1)
+    fail(new Error('over'))
+    await waitFor(() => expect(undoHolds('PAGE_1')).toHaveLength(0))
   })
 
   // No axe assertion here — this suite stubs SortableBlock to empty

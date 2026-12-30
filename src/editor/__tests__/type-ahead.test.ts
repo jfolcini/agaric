@@ -11,6 +11,7 @@ import {
   onOneLine,
   startTypeAhead,
   type TypeAhead,
+  typeAheadOf,
 } from '@/editor/type-ahead'
 
 let field: HTMLInputElement
@@ -124,6 +125,34 @@ describe('startTypeAhead', () => {
     expect(fireEvent.keyDown(field, { key: 'k', ctrlKey: true })).toBe(true)
   })
 
+  it('keeps a letter typed with AltGr, which Windows names Ctrl and Alt', async () => {
+    typeAhead.handOver()
+    press('5')
+    fireEvent.keyDown(field, { key: '€', ctrlKey: true, altKey: true, modifierAltGraph: true })
+    await focusEditor()
+    expect(editor.getText()).toBe('5€')
+  })
+
+  it('hands back what no editor took, once, and goes on after a press', async () => {
+    typeAhead.drop()
+    const onLeft = vi.fn()
+    typeAhead = startTypeAhead('', onLeft)
+    typeAhead.handOver()
+    press('P')
+    fireEvent.pointerDown(document.body)
+    press('a')
+    typeAhead.drop()
+    typeAhead.drop()
+    expect(onLeft.mock.calls).toEqual([['Pa']])
+
+    typeAhead = startTypeAhead('x', onLeft)
+    typeAhead.handOver()
+    await focusEditor()
+    typeAhead.drop()
+    expect(editor.getText()).toBe('x')
+    expect(onLeft).toHaveBeenCalledTimes(1)
+  })
+
   it('gives nothing to an editor that has the focus before the page opens', async () => {
     press('P')
     await focusEditor()
@@ -142,6 +171,32 @@ describe('startTypeAhead', () => {
     expect(press('a')).toEqual(['a'])
     await focusEditor()
     expect(editor.getText()).toBe('')
+  })
+})
+
+describe('typeAheadOf', () => {
+  it('keeps what is typed while a line is added for that line, and stops when none is', async () => {
+    typeAhead.drop()
+    const adding = typeAheadOf(async () => true)
+    press('P')
+    expect(await adding).toBe(true)
+    press('a')
+    await focusEditor()
+    expect(editor.getText()).toBe('Pa')
+
+    field.focus()
+    expect(await typeAheadOf(async () => false)).toBe(false)
+    expect(press('x')).toEqual(['x'])
+  })
+
+  it('keeps it through the second press of a double click, which adds nothing', async () => {
+    typeAhead.drop()
+    void typeAheadOf(async () => true)
+    fireEvent.pointerDown(document.body)
+    await typeAheadOf(async () => false)
+    press('P', 'a')
+    await focusEditor()
+    expect(editor.getText()).toBe('Pa')
   })
 })
 
