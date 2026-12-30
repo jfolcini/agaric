@@ -59,7 +59,8 @@ const toggleGroupVariants = cva('', {
       segmented:
         'inline-flex items-center rounded-md border border-input bg-background p-0.5 coarse:p-px',
       // By the room the group has, not the window's: a settings panel is narrower.
-      cards: 'grid grid-cols-2 gap-3 @md:grid-cols-4',
+      // The margin hangs each card's ring outside, so the pictures line up with their label.
+      cards: '-mx-1 grid grid-cols-2 gap-3 @md:grid-cols-4',
     },
     size: {
       // 32 px on a fine pointer.

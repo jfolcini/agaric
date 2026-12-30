@@ -36,12 +36,12 @@ export interface UsePropertySaveOptions {
   }
   /** i18n key announced to screen readers after a successful save. */
   announceOnSave?: string
-  /** i18n key announced to screen readers after a successful delete. */
-  announceOnDelete?: string
   /** When provided, errors are logged via logger.error(logTag, ...). */
   logTag?: string
   /** Hears the ops a save or delete appended, to record them for undo, which waits meanwhile. */
   onWritten?: (refs: OpRef[]) => void
+  /** Hears, after `onWritten`, which key a delete took off. */
+  onDeleted?: (key: string, refs: OpRef[]) => void
 }
 
 export interface UsePropertySaveReturn {
@@ -54,9 +54,9 @@ export function usePropertySave({
   setProperties,
   toasts: { invalidNumber, saveFailed, deleteFailed } = {},
   announceOnSave,
-  announceOnDelete,
   logTag,
   onWritten,
+  onDeleted,
 }: UsePropertySaveOptions): UsePropertySaveReturn {
   const { t } = useTranslation()
 
@@ -76,11 +76,11 @@ export function usePropertySave({
               ),
             )
           },
-          onWritten,
+          (refs) => {
+            onWritten?.(refs)
+            onDeleted?.(key, refs)
+          },
         )
-        if (announceOnDelete) {
-          announce(t(announceOnDelete))
-        }
       } catch (err) {
         if (logTag) {
           logger.error(
@@ -98,7 +98,7 @@ export function usePropertySave({
         recorded()
       }
     },
-    [blockId, t, setProperties, deleteFailed, announceOnDelete, logTag, onWritten],
+    [blockId, t, setProperties, deleteFailed, logTag, onWritten, onDeleted],
   )
 
   const handleSave = useCallback(

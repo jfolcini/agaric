@@ -10,7 +10,7 @@
  *  - handleSave logs errors when logTag is set
  *  - handleDelete calls handleDeleteProperty and removes from list
  *  - handleDelete shows deleteFailed toast on error
- *  - handleDelete announces on success when announceOnDelete is set
+ *  - handleDelete says which key it took off
  *  - No-ops when blockId is null
  *  - Supports custom toast keys
  */
@@ -343,38 +343,21 @@ describe('usePropertySave handleDelete', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to delete property')
   })
 
-  it('announces on delete when announceOnDelete is set', async () => {
-    const { announce } = await import('@/lib/announcer')
-    stubInvoke({ delete_property: () => withOps({ block_id: 'BLOCK_1', key: 'status' }) })
-
-    const setProperties = vi.fn()
+  it('hears which key a delete, or an emptied value, took off', async () => {
+    const heard: string[] = []
+    stubInvoke({ delete_property: () => withOps({ block_id: 'BLOCK_1', key: '' }) })
     const { result } = renderHook(() =>
       usePropertySave({
         blockId: 'BLOCK_1',
-        setProperties,
-        announceOnDelete: 'property.deleted',
+        onWritten: () => heard.push('written'),
+        onDeleted: (key) => heard.push(key),
       }),
     )
 
-    await act(async () => {
-      await result.current.handleDelete('status')
-    })
+    await act(() => result.current.handleDelete('status'))
+    await act(() => result.current.handleSave('client', '', 'text'))
 
-    expect(vi.mocked(announce)).toHaveBeenCalledWith('Property deleted')
-  })
-
-  it('does not announce when announceOnDelete is not set', async () => {
-    const { announce } = await import('@/lib/announcer')
-    stubInvoke({ delete_property: () => withOps({ block_id: 'BLOCK_1', key: 'status' }) })
-
-    const setProperties = vi.fn()
-    const { result } = renderHook(() => usePropertySave({ blockId: 'BLOCK_1', setProperties }))
-
-    await act(async () => {
-      await result.current.handleDelete('status')
-    })
-
-    expect(vi.mocked(announce)).not.toHaveBeenCalled()
+    expect(heard).toEqual(['written', 'status', 'written', 'client'])
   })
 
   it('is a no-op when blockId is null', async () => {

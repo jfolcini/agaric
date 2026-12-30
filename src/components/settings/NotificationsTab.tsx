@@ -21,6 +21,8 @@
  *    the OS path, not the reminder job; first ensures the permission, then
  *    fires a sample notification via {@link commands.notifyTask}.
  *
+ * Settings that could not be read show an error with *Retry*, and the switch stays off limits.
+ *
  * Every IPC / plugin call has an error-path fallback per AGENTS.md
  * §Testing Conventions — log + toast, never throw out of a handler.
  */
@@ -29,10 +31,10 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ListErrorState } from '@/components/common/ListViewState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { SectionHeading } from '@/components/ui/section-heading'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useKeepRunning } from '@/hooks/useKeepRunning'
@@ -52,9 +54,10 @@ const HH_MM = /^\d{2}:\d{2}$/
 
 export function NotificationsTab(): React.ReactElement {
   const { t } = useTranslation()
-  const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_SETTINGS)
-  // A press before the load would save the default time over the stored one.
-  const [loading, setLoading] = useState<boolean>(true)
+  // `null` until read: a press before that would save the default time over the stored one.
+  const [settings, setSettings] = useState<ReminderSettings | null>(null)
+  const [loadFailed, setLoadFailed] = useState<boolean>(false)
+  const [attempt, setAttempt] = useState(0)
   const [requesting, setRequesting] = useState<boolean>(false)
   const [testing, setTesting] = useState<boolean>(false)
   const { enabled: keepRunning, setEnabled: setKeepRunning } = useKeepRunning()
@@ -65,18 +68,18 @@ export function NotificationsTab(): React.ReactElement {
     void (async () => {
       try {
         const loaded = unwrap(await commands.getReminderSettings())
-        if (!cancelled) setSettings(loaded)
+        if (cancelled) return
+        setSettings(loaded)
+        setLoadFailed(false)
       } catch (err) {
         logger.warn('NotificationsTab', 'loading reminder settings failed', undefined, err)
-        notify.error(t('notifications.settingsLoadFailed'))
-      } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoadFailed(true)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [t])
+  }, [attempt])
 
   const save = useCallback(
     async (next: ReminderSettings) => {
@@ -135,7 +138,7 @@ export function NotificationsTab(): React.ReactElement {
     }
   }, [t])
 
-  const { enabled, time } = settings
+  const { enabled, time } = settings ?? DEFAULT_SETTINGS
   // A desktop grants it without asking.
   const asksPermission = isMobilePlatform()
 
@@ -146,6 +149,12 @@ export function NotificationsTab(): React.ReactElement {
           <CardDescription>{t('notifications.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {loadFailed && (
+            <ListErrorState
+              error={t('notifications.settingsLoadFailed')}
+              onRetry={() => setAttempt((n) => n + 1)}
+            />
+          )}
           <div className="space-y-2">
             <ToggleRow
               ref={enabledSwitch}
@@ -159,7 +168,7 @@ export function NotificationsTab(): React.ReactElement {
               info={isAndroid() ? t('notifications.enableInfoAndroid') : undefined}
               checked={enabled}
               onCheckedChange={(checked) => void save({ enabled: checked, time })}
-              disabled={loading}
+              disabled={settings === null}
               data-testid="notifications-enabled-switch"
             />
             {enabled && keepRunning === false && (
@@ -201,15 +210,10 @@ export function NotificationsTab(): React.ReactElement {
           </SettingRow>
 
           {/* Permission + test affordances */}
-          <div className="space-y-2">
-            <SectionHeading level={2} size="sub">
-              {t('notifications.permissionLabel')}
-            </SectionHeading>
-            {asksPermission && (
-              <p className="text-xs text-muted-foreground">
-                {t('notifications.permissionDescription')}
-              </p>
-            )}
+          <SettingRow
+            label={t('notifications.permissionLabel')}
+            description={asksPermission ? t('notifications.permissionDescription') : undefined}
+          >
             <div className="flex flex-wrap gap-2">
               {asksPermission && (
                 <Button
@@ -232,7 +236,7 @@ export function NotificationsTab(): React.ReactElement {
                 {t('notifications.sendTestButton')}
               </Button>
             </div>
-          </div>
+          </SettingRow>
         </CardContent>
       </Card>
     </div>

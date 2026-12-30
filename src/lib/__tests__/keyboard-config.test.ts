@@ -1886,9 +1886,9 @@ describe('keyboard-config', () => {
     })
 
     describe('validateBindingInput (shared with the Settings tab)', () => {
-      it('rejects empty input', () => {
-        expect(validateBindingInput('')).toBe('empty')
-        expect(validateBindingInput('   ')).toBe('empty')
+      it('takes empty input, which is no key', () => {
+        expect(validateBindingInput('')).toBeNull()
+        expect(validateBindingInput('   ')).toBeNull()
       })
 
       it('rejects modifier-only input in any accepted format', () => {

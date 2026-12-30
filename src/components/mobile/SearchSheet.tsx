@@ -14,7 +14,7 @@
  */
 
 import { FileSearch, Pin, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -61,11 +61,6 @@ export function SearchSheet(): React.ReactElement {
   // is registered (Pages list, Trash, Settings, etc.). The body
   // branches on it: empty-state when null, embedded toolbar otherwise.
   const inPageContainer = useInPageFindStore((s) => s.container)
-  // The embedded palette's action menu owns Escape — its keydown
-  // handler closes the menu, not the whole sheet. Bridge the ref
-  // through `<SheetContent onEscapeKeyDown>` (same pattern the
-  // overlay `CommandPalette` uses for its Dialog wrapper).
-  const actionMenuOpenRef = useRef(false)
 
   // The currently-pinned default scope (localStorage), used to
   // badge the matching segment and to toggle on long-press. Tracked in
@@ -148,12 +143,6 @@ export function SearchSheet(): React.ReactElement {
           if (mode !== 'in-page') return
           e.preventDefault()
           document.getElementById('main-content')?.focus({ preventScroll: true })
-        }}
-        // Preserve action-menu Escape semantics for the embedded
-        // palette: when the menu is open, Escape goes to the menu,
-        // not the sheet.
-        onEscapeKeyDown={(e: KeyboardEvent) => {
-          if (actionMenuOpenRef.current) e.preventDefault()
         }}
         // Its × is in the row of the segments.
         showCloseButton={false}
@@ -259,11 +248,7 @@ export function SearchSheet(): React.ReactElement {
             // footer it renders runs `setPendingViewQuery → onClose →
             // setView('search')`; our `handlePaletteClose` closes the
             // sheet too.
-            <PaletteBody
-              onClose={handlePaletteClose}
-              onResultOpened={handleResultOpened}
-              actionMenuOpenRef={actionMenuOpenRef}
-            />
+            <PaletteBody onClose={handlePaletteClose} onResultOpened={handleResultOpened} />
           )}
         </SheetBody>
       </SheetContent>

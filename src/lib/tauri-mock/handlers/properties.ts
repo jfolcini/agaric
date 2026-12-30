@@ -437,7 +437,7 @@ function writeTodoState<R>(
   toState: string | null,
   write: (fromState: string | null) => R,
   skipOccurrence = false,
-): { result: R; repeatNeedsDate: boolean } {
+): { result: R; repeatNeedsDate: boolean; nextDate?: string | undefined } {
   const fromState = (blocks.get(blockId)?.['todo_state'] as string | null | undefined) ?? null
   const skips = toState === 'CANCELLED' && skipOccurrence
   const advances =
@@ -448,7 +448,8 @@ function writeTodoState<R>(
   if (next === NEEDS_DATE) return { result, repeatNeedsDate: true }
   if (next !== null) createOccurrence(next)
   if (toState === 'CANCELLED' && fromState !== toState && !skipOccurrence) endSeries([blockId])
-  return { result, repeatNeedsDate: false }
+  const nextDate = [next?.due, next?.scheduled].filter((day) => day != null).toSorted()[0]
+  return { result, repeatNeedsDate: false, nextDate }
 }
 
 /** What `build_recurrence_sibling_in_tx` reads before it writes the next occurrence. */
@@ -1300,7 +1301,7 @@ export const propertiesHandlers = {
     const state = (a['state'] as string | null) ?? null
     assertValidReservedPropertyValue('todo_state', 'value_text', state)
     const start = opLog.length
-    const { repeatNeedsDate } = writeTodoState(
+    const { repeatNeedsDate, nextDate } = writeTodoState(
       blockId,
       state,
       (fromState) => {
@@ -1320,6 +1321,7 @@ export const propertiesHandlers = {
     return propertiesChanged([blockId], ['todo_state'], {
       ...b,
       ...(repeatNeedsDate && { repeat_needs_date: true }),
+      ...(nextDate !== undefined && { next_date: nextDate }),
       op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
     })
   },

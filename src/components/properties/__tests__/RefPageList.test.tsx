@@ -13,6 +13,7 @@ import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { RefPageList, type RefPageListProps } from '@/components/properties/RefPageList'
+import { displayPageTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -105,6 +106,25 @@ describe('RefPageList', () => {
     renderList({ pages: [{ id: 'P', content: `Zadie Smith #[${WORK}]` }], search: 'smith work' })
     expect(await screen.findByRole('button', { name: 'Zadie Smith work' })).toBeInTheDocument()
     expect(screen.queryByText(/\[/)).not.toBeInTheDocument()
+  })
+
+  // #8050 J6-31 and V2-29.
+  it('lists the journal days last, as the app writes a day, and finds them by both', async () => {
+    const day = { id: 'DAY', content: '2026-11-12' }
+    renderList({ pages: [day, ...PAGES] })
+    const shown = displayPageTitle(day.content)
+    expect(shown).not.toBe(day.content)
+    await screen.findByRole('button', { name: shown })
+    expect(screen.getAllByRole('button').map((row) => row.textContent)).toEqual([
+      'Getting Started',
+      'Quick Notes',
+      shown,
+    ])
+
+    for (const name of [shown, day.content]) {
+      fireEvent.change(searchField(), { target: { value: name } })
+      expect(screen.getAllByRole('button').map((row) => row.textContent)).toEqual([shown])
+    }
   })
 
   it('gives no headings to a key that takes any page', async () => {
