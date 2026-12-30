@@ -104,6 +104,7 @@ import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
 import { i18n, t } from '@/lib/i18n'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useBlockStore } from '@/stores/blocks'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -219,6 +220,53 @@ describe('DayPageEditor', () => {
 
     expect(screen.getByRole('button', { name: t('pageHeader.addBookmark') })).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  describe('after Today is pressed', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 25, 12) })
+      useJournalStore.setState({ mode: 'daily', currentDate: DATE })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      useJournalStore.setState({ caretInBlankToday: false })
+    })
+    /** The day with `count` written lines and a blank one, `asked` for with Today. */
+    async function showDay(count: number, asked = true): Promise<void> {
+      const { blocks } = dayOf(count)
+      const blank = makeBlock({ id: 'BLANK', content: '', parent_id: DAY, position: count })
+      stubInvoke({
+        load_page_subtree: () => ({ blocks: [...blocks, blank], truncated: false, total: 1 }),
+      })
+      renderDay()
+      await loadDay()
+      if (asked) act(() => useJournalStore.getState().goToToday())
+    }
+
+    it("puts the caret in today's blank line, and only then", async () => {
+      await showDay(0)
+      expect(useBlockStore.getState().focusedBlockId).toBe('BLANK')
+      expect(useJournalStore.getState().caretInBlankToday).toBe(false)
+    })
+
+    it('puts it at the end of the text in page mode', async () => {
+      writePreference(PREFERENCES.editMode, 'page')
+      await showDay(0)
+      expect(pageModeWriteAtEnd).toHaveBeenCalledTimes(1)
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    })
+
+    it('puts none where nobody asked, nor in a day with no blank line', async () => {
+      await showDay(0, false)
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+      cleanup()
+      stubInvoke({ load_page_subtree: () => dayOf(2) })
+      renderDay()
+      await loadDay()
+      act(() => useJournalStore.getState().goToToday())
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+      expect(useJournalStore.getState().caretInBlankToday).toBe(false)
+    })
   })
 
   it('with the setting on Page, a day over the cap stays in block mode, an ⓘ saying why', async () => {

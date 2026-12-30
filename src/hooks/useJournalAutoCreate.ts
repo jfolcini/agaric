@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 
+import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { isOverlayOpen } from '@/stores/back-handlers'
 
 interface UseJournalAutoCreateOptions {
   loading: boolean
@@ -36,6 +38,13 @@ interface UseJournalAutoCreateOptions {
   handleAddBlock: (dateStr: string) => Promise<boolean>
 }
 
+/** The letter `e` types, unless it is Space, which scrolls or presses, or `?`, which opens the shortcuts. */
+function typedLetter(e: KeyboardEvent): string | null {
+  if (e.isComposing || e.metaKey || e.key.length !== 1 || e.key === ' ') return null
+  if ((e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph')) return null
+  return matchesShortcutBinding(e, 'showShortcuts') ? null : e.key
+}
+
 /** The journal stays mounted across a space switch, and each space has its own page for a day. */
 const claimKey = (spaceId: string | null, dateStr: string): string => `${spaceId}|${dateStr}`
 
@@ -50,18 +59,47 @@ export function useJournalAutoCreate({
   hasJournalTemplate,
   handleAddBlock,
 }: UseJournalAutoCreateOptions): (dateStr: string) => void {
-  /** The space and date this hook last created, or is creating. */
-  const autoCreatedRef = useRef<string | null>(null)
-  const createPage = useEffectEvent(async (dateStr: string): Promise<void> => {
+  /** The space and date this hook last created, or is creating, and whether that worked. */
+  const autoCreatedRef = useRef<{ claim: string; created: Promise<boolean> } | null>(null)
+  const createPage = useEffectEvent((dateStr: string): Promise<boolean> => {
     const claim = claimKey(spaceId, dateStr)
     // Rapid double presses fire two probes before either resolves; both see
     // "no page" and would each create one. The first resolution claims the
-    // date; the second bails.
-    if (autoCreatedRef.current === claim) return
-    autoCreatedRef.current = claim
-    const created = await handleAddBlock(dateStr)
-    if (!created && autoCreatedRef.current === claim) autoCreatedRef.current = null
+    // date; the second shares it.
+    if (autoCreatedRef.current?.claim === claim) return autoCreatedRef.current.created
+    const created = handleAddBlock(dateStr)
+    autoCreatedRef.current = { claim, created }
+    void created.then((done) => {
+      if (!done && autoCreatedRef.current?.created === created) autoCreatedRef.current = null
+    })
+    return created
   })
+
+  const typeAheadRef = useRef<TypeAhead | null>(null)
+  /**
+   * Creates the day `dateStr` unless `findPage` has it. What is typed from now on, after `typed`,
+   * is its first line: the caret gets there only once the day is made and shown.
+   */
+  const startDay = useEffectEvent(
+    async (dateStr: string, findPage: () => Promise<unknown>, typed?: string): Promise<void> => {
+      // Only Enter starts a day again while the last start still listens, and it has no text then.
+      typeAheadRef.current?.drop()
+      // Text typed into a field, as in the search opened over the journal, is the field's.
+      const typeAhead = isEditableTarget(document.activeElement) ? null : startTypeAhead(typed)
+      typeAhead?.handOver()
+      typeAheadRef.current = typeAhead
+      try {
+        if ((await findPage()) == null && (await createPage(dateStr))) return
+      } catch (err: unknown) {
+        // The day stays without a page: another press, or "Add your first block", tries again.
+        logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
+      }
+      typeAhead?.drop()
+    },
+  )
+  const probe = useEffectEvent((dateStr: string, space: string) =>
+    commands.getJournalPageByDate(dateStr, { kind: 'active', space_id: space }).then(unwrap),
+  )
 
   // Auto-create *today*'s page on mount when the journal opens in daily mode.
   // Follow-up: the prior behaviour fired on every date change, which
@@ -69,14 +107,14 @@ export function useJournalAutoCreate({
   // user merely navigated to. Restricting to today scopes the
   // create-on-arrival affordance to the case users actually want — landing
   // on the journal and finding today's page ready to type into — and leaves
-  // backfilling old dates to the explicit `n`/`Enter` shortcut or the
-  // `Add block` button.
+  // backfilling old dates to the keys below or the `Add block` button.
   //
   // The page state is read, not depended on: re-running whenever the page map
   // changed re-created today's page the moment the user deleted it.
   // It is read again when the probe lands, because the user may have created
   // the page through "Add your first block" while the probe was out.
   const hasCreatedPage = useEffectEvent((dateStr: string) => createdPages.has(dateStr))
+  const hasMappedPage = useEffectEvent((dateStr: string) => pageMap.has(dateStr))
   const freshPageMap = useEffectEvent(() => (pageMapFetchedThisMount ? pageMap : null))
   useEffect(() => {
     if (loading) return
@@ -89,76 +127,52 @@ export function useJournalAutoCreate({
     if (hasCreatedPage(dateStr)) return
     // A map this mount fetched is the probe's answer; skip the round trip.
     const fresh = freshPageMap()
-    if (fresh != null) {
-      if (fresh.has(dateStr)) return
-      void createPage(dateStr)
-      return
-    }
+    if (fresh?.has(dateStr)) return
     let cancelled = false
-    commands
-      .getJournalPageByDate(dateStr, { kind: 'active', space_id: spaceId })
-      .then(unwrap)
-      .then((page) => {
-        if (cancelled) return
-        if (page != null) return
-        if (hasCreatedPage(dateStr)) return
-        void createPage(dateStr)
-      })
-      .catch((err: unknown) => {
-        // Probe failure leaves the page un-auto-created for this render.
-        // The user can still add a block manually, and the next date
-        // change re-runs the effect.
-        logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
-      })
+    void startDay(dateStr, async () => {
+      if (fresh != null) return null
+      const page = await probe(dateStr, spaceId)
+      return page ?? (cancelled || hasCreatedPage(dateStr) || null)
+    })
     return () => {
       cancelled = true
     }
   }, [loading, hasJournalTemplate, mode, currentDate, spaceId])
 
-  // Keyboard shortcut for new block in daily mode.
+  // Writing in an empty day: a letter starts its first line and is in it, Enter starts it blank.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (mode !== 'daily') return
-      // b1 — no active space → the shortcut is a no-op (required-active probe).
+      // b1 — no active space → the keys are a no-op (required-active probe).
       if (spaceId == null) return
       const dateStr = formatDate(currentDate)
       if (createdPages.has(dateStr)) return
-      if (isEditableTarget(e.target)) return
-      // Enter on a focused control is its activation; claiming it swallows the click.
-      // On a block row it edits that block.
-      if (
-        e.key === 'Enter' &&
-        e.target instanceof Element &&
-        e.target.closest('button, a, [role="radio"], li[data-block-id]')
-      ) {
-        return
-      }
-      if (!matchesShortcutBinding(e, 'createJournalBlock')) return
+      if (e.defaultPrevented || isEditableTarget(e.target) || isOverlayOpen()) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('li[data-block-id]')) return
+      const letter = typedLetter(e)
+      if (letter === null) {
+        // Enter on a focused control is its activation; claiming it swallows the click.
+        if (e.key === 'Enter' && target?.closest('button, a, [role="radio"]')) return
+        if (!matchesShortcutBinding(e, 'createJournalBlock')) return
+      } else if (hasMappedPage(dateStr)) return
       e.preventDefault()
-      // Per-keypress probe replaces the in-memory `pageMap.has`
-      // gate. Skips creation when a page already exists for `dateStr`,
-      // matching the previous short-circuit semantics.
-      commands
-        .getJournalPageByDate(dateStr, { kind: 'active', space_id: spaceId })
-        .then(unwrap)
-        .then((page) => {
-          if (page != null) return
-          void createPage(dateStr)
-        })
-        .catch((err: unknown) => {
-          // Probe failure leaves the shortcut as a no-op for this press.
-          logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
-        })
+      // Asked per press: the page map can be older than the day.
+      void startDay(dateStr, () => probe(dateStr, spaceId), letter ?? '')
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [mode, currentDate, spaceId, createdPages])
 
+  // Another day opened before the caret came: what is typed now is not for this one.
+  useEffect(() => () => typeAheadRef.current?.drop(), [mode, currentDate, spaceId])
+
   // Once a claimed date's page is deleted, the claim would leave the create
   // shortcut dead on that empty day for the rest of the session.
   return useCallback(
     (dateStr: string) => {
-      if (autoCreatedRef.current === claimKey(spaceId, dateStr)) autoCreatedRef.current = null
+      if (autoCreatedRef.current?.claim === claimKey(spaceId, dateStr))
+        autoCreatedRef.current = null
     },
     [spaceId],
   )

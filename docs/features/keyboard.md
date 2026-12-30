@@ -177,7 +177,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+←` | Previous day / week / month |
 | `Alt+→` | Next day / week / month |
 | `Alt+T` | Jump to today |
-| `n` / `Enter` (Day view, on a day with no page yet) | Start that day's page |
+| Any letter, or `Enter` (Day view, on a day with no page yet) | Start that day's page; the letter is its first |
 
 ## Canvas (when the canvas has focus)
 

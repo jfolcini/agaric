@@ -23,6 +23,7 @@ beforeEach(() => {
     modeBySpace: {},
     scrollToDate: null,
     scrollToPanel: null,
+    caretInBlankToday: false,
   })
 })
 
@@ -205,6 +206,7 @@ describe('journal store', () => {
       expect(state.mode).toBe('daily')
       expect(state.currentDate).toEqual(today)
       expect(state.scrollToDate).toBeNull()
+      expect(state.caretInBlankToday).toBe(true)
     })
 
     it.each(['weekly', 'monthly'] as const)('%s keeps the mode and scrolls to today', (mode) => {
@@ -215,6 +217,7 @@ describe('journal store', () => {
       expect(state.mode).toBe(mode)
       expect(state.currentDate).toEqual(today)
       expect(state.scrollToDate).toBe('2026-06-10')
+      expect(state.caretInBlankToday).toBe(false)
     })
 
     it('daily only sets the date', () => {
@@ -224,6 +227,7 @@ describe('journal store', () => {
       expect(state.mode).toBe('daily')
       expect(state.currentDate).toEqual(today)
       expect(state.scrollToDate).toBeNull()
+      expect(state.caretInBlankToday).toBe(true)
     })
   })
 

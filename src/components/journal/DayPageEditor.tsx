@@ -15,7 +15,7 @@
 import { differenceInCalendarDays } from 'date-fns'
 import { Bookmark, MoreVertical, Search, Settings2, Trash2 } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
@@ -38,6 +38,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { useEditModeShortcut, usePageMode } from '@/editor/page-mode/use-page-mode'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -55,6 +56,8 @@ import {
 } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
+import { unfocusedBlankTail } from '@/stores/empty-block-cleanup'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { isFirstLoad, usePageBlockStore } from '@/stores/page-blocks'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -193,6 +196,28 @@ function BookmarkMenuRow({
   )
 }
 
+/** Asked for with *Today*, a today left blank takes the caret, as the one made on arrival does. */
+function useCaretInBlankToday(
+  pageId: string,
+  date: Date,
+  { wanted: pageMode, editorRef }: ReturnType<typeof usePageMode>,
+): void {
+  const isToday = useToday() === formatDate(date)
+  const asked = useJournalStore((s) => s.caretInBlankToday) && isToday
+  const loading = usePageBlockStore((s) => s.loading)
+  const blank = usePageBlockStore((s) => unfocusedBlankTail(s.blocks, pageId))
+  useEffect(() => {
+    if (!asked || loading) return
+    useJournalStore.setState({ caretInBlankToday: false })
+    if (blank === null) return
+    startTypeAhead().handOver()
+    const inPageMode = pageMode ? editorRef.current?.writeAtEnd : undefined
+    // A page mode that is still opening takes the caret from the focused block.
+    if (inPageMode) inPageMode()
+    else useBlockStore.getState().setFocused(blank)
+  }, [asked, loading, blank, pageMode, editorRef])
+}
+
 interface DayPageEditorProps {
   pageId: string
   /** The day, its view's heading. */
@@ -240,6 +265,7 @@ export function DayPageEditor({
   }
   const pageMode = usePageMode(pageId, formatDate(date))
   useEditModeShortcut(pageMode.mode, pageMode.changeMode)
+  useCaretInBlankToday(pageId, date, pageMode)
   // Page mode's reference count opens block mode zoomed on its block.
   const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)

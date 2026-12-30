@@ -23,7 +23,7 @@ To add the template:
 
 From now on a new day starts as a copy of that page. Days you have already written stay as they are, today included.
 
-Until you write, today shows the template in grey. Click it and type: the day is saved once you do. On any other empty day, click anywhere in the empty page or press *Add your first block*.
+Until you write, today shows the template in grey. Click it and type: the day is saved once you do. On any other empty day, just type, click anywhere in the empty page or press *Add your first block*.
 
 ## A week with it
 

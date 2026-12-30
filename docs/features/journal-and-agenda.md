@@ -51,8 +51,10 @@ If you are writing as midnight passes, the page stays until you have not typed f
 A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date typed as the title of a *New page*, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
 Without a template, the Day view creates today's page when you arrive.
-With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
+With one, it shows the template, and the day becomes a page once you write in it: click into it, type, or press `Enter`.
 The caret then stands where the template says `{{cursor}}`, or else on the day's first line.
+On any day without a page, just type: the first letter starts it and is in it.
+*Today* puts the caret in today's blank line, if it has one.
 Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation

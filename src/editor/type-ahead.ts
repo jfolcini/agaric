@@ -36,11 +36,11 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made. A soft
- * keyboard names no key, so what it types stays where the focus is.
+ * Keeps what is typed from now on, after `typed`, for the editor of a page that is still being made.
+ * A soft keyboard names no key, so what it types stays where the focus is.
  */
-export function startTypeAhead(): TypeAhead {
-  let text = ''
+export function startTypeAhead(typed = ''): TypeAhead {
+  let text = typed
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
   // The view itself, which takes the focus as it opens, is no tab stop.
@@ -69,9 +69,9 @@ export function startTypeAhead(): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      const typed = text
+      const all = text
       drop()
-      typeInto(editor.view, typed)
+      typeInto(editor.view, all)
     })
   }
   function drop(): void {
