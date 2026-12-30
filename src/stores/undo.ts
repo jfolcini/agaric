@@ -792,6 +792,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       // What follows a change at once joins it, unless one of them was made outside the page.
       const inTime = (top: UndoStackEntry) =>
         !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
+      const mayJoin = merge && !opens
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
@@ -817,8 +818,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
               (sameAction ? MAX_REVERT_OPS : MAX_COALESCED_UNDO_REFS)
           let undoStack: UndoStackEntry[]
           if (
-            merge &&
-            !opens &&
+            mayJoin &&
             top !== undefined &&
             (sameKeyGroup || sameAction || withinWindow) &&
             withinCoalesceCap

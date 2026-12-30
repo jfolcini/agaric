@@ -208,11 +208,12 @@ export function TrashRowItem({
                 </span>
               </>
             )}
-            {pageLabel && (
+            {/* Its page's name comes after the row, which must not grow by it: narrow rows keep a line for it. */}
+            {block.page_id !== null && block.page_id !== block.id && (
               <>
-                {' · '}
-                <span data-testid="trash-item-breadcrumb">
-                  {t('trash.fromPage', { page: pageLabel })}
+                {pageLabel !== null && <span className="max-sm:hidden"> · </span>}
+                <span className="max-sm:block max-sm:truncate" data-testid="trash-item-breadcrumb">
+                  {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
                 </span>
               </>
             )}

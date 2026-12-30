@@ -9,6 +9,7 @@ Asked: the small and medium entries of #8054. This is the second half of "Trash,
 - **The view scrolls to an undone change only when none of its rows is on screen.**
 - **Edits of one block within five minutes are one row in History.** The op log is untouched: the row lists its edits, and ticked while closed it stands for all of them. Opening or closing it unticks it. When *Load more* brings more of its edits, a ticked row takes them too, and shows the new number.
 - **A History row links its page**, except for a change of that page's own title and in the page's own history. `batch_resolve` answers the page of a block for it.
+- **On a phone the page a row in the Trash came from has a line of its own.** Its name comes in after the row, and the row must not grow under a finger (#8166).
 - **V6-11 is met in part.** A row in the Trash shows two lines instead of one. A read-only view of a deleted page is a new screen and the maintainer's to choose.
 
 ## Traps
