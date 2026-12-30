@@ -31,7 +31,6 @@ import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialo
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { startTypeAhead } from '@/editor/type-ahead'
-import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { usePageAliases } from '@/hooks/usePageAliases'
@@ -39,7 +38,7 @@ import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
-import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import { offerMoveBack, spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { saveBlob } from '@/lib/attachment-utils'
 import type { OpRef } from '@/lib/bindings'
@@ -513,9 +512,7 @@ export function PageHeader({
       // necessarily this page, so "following" would not reliably land
       // back on the moved page anyway.)
       useTabsStore.getState().removePages([pageId])
-      offerUndo(t('space.movedToast', { space: targetName }), refs, () => void takeBack([], refs), {
-        kind: 'success',
-      })
+      offerMoveBack(t('space.movedToast', { space: targetName }), refs)
     }
     const onFailed = (err: unknown) => {
       logger.error('PageHeader', 'Failed to move page to space', { pageId, targetSpaceId }, err)

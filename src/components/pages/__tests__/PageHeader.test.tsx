@@ -3508,6 +3508,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
         'Page moved to Work',
       ])
     })
+    expect(mockedToastSuccess.mock.calls[0]?.[1]).toHaveProperty('action.label', t('action.undo'))
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 

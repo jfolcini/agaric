@@ -508,6 +508,7 @@ describe('PageBrowserBatchToolbar', () => {
     expect(mockedToastSuccess.mock.calls.map(([message]) => message)).toEqual([
       t('pageBrowser.batch.moved', { count: 3 }),
     ])
+    expect(mockedToastSuccess.mock.calls[0]?.[1]).toHaveProperty('action.label', t('action.undo'))
   })
 
   it('Set property: choosing todo_state=DONE sets the state, clears + refreshes + notifies, and says which repeats it skipped', async () => {

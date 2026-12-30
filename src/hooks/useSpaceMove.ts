@@ -14,6 +14,7 @@
 
 import { useCallback, useState } from 'react'
 
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { MovedToSpace, OpRef, PropertyLoss, WithOps } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -56,6 +57,11 @@ class AskedAgain extends Error {}
  */
 export function spaceMoveFailureMessage(err: unknown, fallback: UiCopy): UiCopy {
   return isValidation(err) ? formatErrorForDisplay(err) : fallback
+}
+
+/** Says that the pages moved, with an *Undo* of `refs`. */
+export function offerMoveBack(message: UiCopy, refs: readonly OpRef[]): void {
+  offerUndo(message, refs, () => void takeBack([], refs), { kind: 'success' })
 }
 
 /** A move is no step of a page's undo: the page has left. Its message takes it back. */

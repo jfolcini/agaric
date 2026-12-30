@@ -59,7 +59,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import { offerMoveBack, spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
@@ -401,9 +401,7 @@ export function PageBrowserBatchToolbar({
       closePickers()
       onClearSelection()
       onMutated()
-      offerUndo(t('pageBrowser.batch.moved', { count }), refs, () => void takeBack([], refs), {
-        kind: 'success',
-      })
+      offerMoveBack(t('pageBrowser.batch.moved', { count }), refs)
     }
     const onFailed = (err: unknown) => {
       logger.error('PageBrowserBatchToolbar', 'bulk move failed', { count: ids.length }, err)

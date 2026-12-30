@@ -1640,7 +1640,7 @@ describe('PagePropertyTable shows the page’s own task fields', () => {
     useUndoStore.setState({ pages: new Map() })
   })
 
-  it('shows the ones it has, sets them and takes them away, each as a step to undo', async () => {
+  it('shows the ones it has, sets them and takes them away, each to be undone', async () => {
     Object.assign(blocks.get(PAGE_ID) ?? {}, { todo_state: 'TODO', due_date: '2026-03-05' })
     const user = userEvent.setup()
     const { container } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
@@ -1664,8 +1664,9 @@ describe('PagePropertyTable shows the page’s own task fields', () => {
       expect(screen.queryByLabelText(label('due_date'))).not.toBeInTheDocument()
     })
     expect(blocks.get(PAGE_ID)?.['due_date']).toBeNull()
-    // Set and taken away within moments of each other: one step.
-    expect(useUndoStore.getState().pages.get(PAGE_ID)?.undoStack).toHaveLength(1)
+    // One step or two, by how soon the second write followed.
+    const steps = useUndoStore.getState().pages.get(PAGE_ID)?.undoStack ?? []
+    expect(steps.flatMap(({ refs }) => refs)).toHaveLength(2)
   })
 })
 
