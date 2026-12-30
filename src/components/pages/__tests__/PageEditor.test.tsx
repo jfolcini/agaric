@@ -681,6 +681,28 @@ describe('PageEditor', () => {
     expect(stored.map((b) => b.id)).toEqual(['B1'])
   })
 
+  it('Enter on an emptied page writes in the blank line on its way, and makes no second one', async () => {
+    render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    const store = getPageStore('PAGE_1')
+    if (!store) throw new Error('page store not registered')
+    let answer = (_id: string): void => undefined
+    act(() => {
+      store.setState({
+        loading: false,
+        blocks: [],
+        seeding: new Promise((resolve) => {
+          answer = resolve
+        }),
+      })
+    })
+    // Heard once the page is known to be no tag's.
+    await waitFor(() => expect(fireEvent.keyDown(document.body, { key: 'Enter' })).toBe(false))
+    await act(async () => answer('SEEDED'))
+
+    expect(useBlockStore.getState().focusedBlockId).toBe('SEEDED')
+    expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
+  })
+
   // A load that read the page before the create answered must not drop the new block.
   it('Add block on a page still loading keeps its block when the older snapshot lands', async () => {
     const user = userEvent.setup()

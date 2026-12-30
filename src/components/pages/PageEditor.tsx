@@ -94,13 +94,17 @@ function useWriteInText(
   const setFocused = useBlockStore((s) => s.setFocused)
   const hasText = pageModeOffered && !canvasShown
   const writeInText = useCallback((): boolean => {
-    const { loading, loadFailed, blocks: loaded } = pageStore.getState()
+    const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
     const first = scrollPlace()?.blockId
     // No block on the screen is not an empty page: it can be scrolled past its text, or not loaded.
     if (first === undefined && (loading || loadFailed || loaded.length > 0)) return false
     if (wanted) pageModeRef.current?.writeAt?.(first)
-    else if (first === undefined) void handleAddBlock()
-    else setFocused(first, 'start')
+    else if (first === undefined) {
+      // The blank line an empty page gets may be on its way.
+      void Promise.resolve(seeding).then((seeded) =>
+        seeded ? setFocused(seeded, 'start') : handleAddBlock(),
+      )
+    } else setFocused(first, 'start')
     return true
   }, [pageStore, wanted, pageModeRef, handleAddBlock, setFocused])
 
