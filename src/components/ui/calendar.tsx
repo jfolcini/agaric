@@ -10,7 +10,7 @@
 import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type * as React from 'react'
-import { createContext, use, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   type CalendarMonth,
   type CustomComponents,
@@ -276,11 +276,33 @@ function useMonthSwipe() {
 
 const PICKER_BUTTON_CLASS = 'w-full tabular-nums'
 
+const MONTH_COLUMNS = 3
+const YEAR_COLUMNS = 4
+
+/** Moves the focus in a picker of `columns` columns with the arrow keys, Home and End. */
+function movePick(e: React.KeyboardEvent<HTMLButtonElement>, columns: number): void {
+  const picks = [...(e.currentTarget.closest('fieldset')?.querySelectorAll('button') ?? [])]
+  const at = picks.indexOf(e.currentTarget)
+  const to = {
+    ArrowLeft: at - 1,
+    ArrowRight: at + 1,
+    ArrowUp: at - columns,
+    ArrowDown: at + columns,
+    Home: 0,
+    End: picks.length - 1,
+  }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  picks[to]?.focus()
+}
+
 function MonthPicker() {
   const { t } = useTranslation()
   const { goToMonth } = useDayPicker()
   const { closePicker } = use(CalendarViewContext)
   const displayed = useDisplayedMonth()
+  const currentRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => currentRef.current?.focus(), [])
   return (
     <fieldset aria-label={t('journal.chooseMonth')} className="h-full min-w-0">
       <div className="grid h-full grid-cols-3 content-evenly gap-2">
@@ -290,10 +312,14 @@ function MonthPicker() {
           return (
             <Button
               key={index}
+              ref={current ? currentRef : undefined}
+              // One tab stop: the arrow keys go between the months.
+              tabIndex={current ? 0 : -1}
               variant={current ? 'default' : 'ghost'}
               size="sm"
               className={PICKER_BUTTON_CLASS}
               aria-current={current || undefined}
+              onKeyDown={(e) => movePick(e, MONTH_COLUMNS)}
               onClick={() => {
                 goToMonth(month)
                 closePicker()
@@ -330,6 +356,7 @@ function YearPicker() {
     const v = viewport.getBoundingClientRect()
     const c = current.getBoundingClientRect()
     viewport.scrollTop += c.top - v.top - (v.height - c.height) / 2
+    current.focus({ preventScroll: true })
   }, [])
 
   return (
@@ -341,10 +368,12 @@ function YearPicker() {
             <Button
               key={year}
               ref={current ? currentRef : undefined}
+              tabIndex={current ? 0 : -1}
               variant={current ? 'default' : 'ghost'}
               size="sm"
               className={PICKER_BUTTON_CLASS}
               aria-current={current || undefined}
+              onKeyDown={(e) => movePick(e, YEAR_COLUMNS)}
               onClick={() => {
                 goToMonth(new Date(year, displayed.getMonth(), 1))
                 closePicker()
@@ -406,6 +435,19 @@ const Calendar = ({
       toggleRefs,
     }
   }, [picker, onPickerChange])
+  useEffect(() => {
+    if (picker === null) return
+    // Ahead of the popover's or sheet's own listener, a capture one at the document: Escape
+    // goes back to the days, not out of the calendar.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      view.closePicker()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [picker, view])
   // Build the custom-components map once per dependency change so each custom
   // component keeps a stable identity across renders (react-day-picker remounts
   // any component whose reference changes). The interactive WeekNumber is only
