@@ -184,7 +184,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     category: 'navigate',
     icon: CalendarDays,
     run: ({ onClose }) => {
-      useJournalStore.getState().setMode('weekly')
+      useJournalStore.getState().openMode('weekly')
       useNavigationStore.getState().setView('journal')
       onClose()
     },

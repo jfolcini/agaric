@@ -40,7 +40,8 @@ A column has the first words of the day's notes and the open tasks under that da
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
-In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
+The list opens on today in the week that holds it, and at its top in any other week, or when the arrows go to it. Coming back to it with Back, you are where you left it.
+After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.

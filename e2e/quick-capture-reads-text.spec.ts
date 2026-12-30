@@ -48,7 +48,7 @@ test('three captured checkboxes are three tasks, and one line is one block @jour
   await expect(line('Ring the plumber')).toHaveText('Ring the plumber about the old tap')
 })
 
-test('a tag and a page named in a capture are links, the tag a new one @journal @tags', async ({
+test('a tag and a page named in a capture are links, the tag a new one @journal @pages', async ({
   page,
 }) => {
   await waitForBoot(page)
