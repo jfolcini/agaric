@@ -1,4 +1,4 @@
-# Session 5562 — times typed on Linux, Quit in the window, and a window that opens dark and at its size (#8058)
+# Session 5564 — times typed on Linux, Quit in the window, and a window that opens dark and at its size (#8058)
 
 The fifth pull request of #8058: what differs on a Linux desktop.
 
