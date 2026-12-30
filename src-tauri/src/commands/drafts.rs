@@ -22,7 +22,7 @@ use super::*;
 /// - **Target block missing or soft-deleted** — drops the orphan
 ///   draft (same tx), logs a `warn`, returns `Ok(())`. Avoids leaking
 ///   orphan `edit_block` ops into the append-only log.
-/// - **Superseded, oversized or written** — [`draft::write_draft_in_tx`]
+/// - **Superseded, oversized, written or waiting** — [`draft::write_draft_in_tx`]
 ///   decides. An oversized text is an [`AppError::Validation`] and the draft
 ///   row is **kept** (the tx rolls back), never silently truncated; it comes
 ///   after the two checks above, so a draft that is also orphaned or
@@ -77,7 +77,7 @@ pub async fn flush_draft_inner(
     let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id_str).await?;
     let state = materializer.loro_state();
     match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
-        DraftWrite::Superseded => tx.commit_without_dispatch().await?,
+        DraftWrite::Superseded | DraftWrite::Waits => tx.commit_without_dispatch().await?,
         // Dropping `tx` without commit keeps the row: the user can edit it down.
         DraftWrite::Oversized(len) => return Err(draft::oversized_draft(len)),
         DraftWrite::Written { record } => {
@@ -180,7 +180,8 @@ pub struct FlushAllDraftsResult {
 ///
 /// Returns the number of draft rows consumed — flushed, dropped as an
 /// orphan or dropped as stale. A skipped oversized row is not
-/// consumed and does not count.
+/// consumed and does not count, nor is a row that waits for its block with
+/// nothing left to write.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn flush_all_drafts_inner(
     pool: &SqlitePool,
@@ -249,6 +250,8 @@ pub async fn flush_all_drafts_inner(
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
         match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
             DraftWrite::Superseded => {}
+            // Kept for the engine, and not consumed.
+            DraftWrite::Waits => continue,
             // Skip the offender so the rest of the batch still flushes. The
             // row is KEPT, unlike the orphan drop above — not to preserve the
             // text, which nothing reads back, but so a row we failed to

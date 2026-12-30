@@ -73,7 +73,8 @@ pub use boot::reset_recovery_guard;
 pub struct RecoveryReport {
     /// Block IDs whose drafts were recovered as synthetic `edit_block` ops.
     pub drafts_recovered: Vec<String>,
-    /// Number of draft rows that already had a matching op and just needed deletion.
+    /// Number of draft rows with nothing to write: superseded, orphaned, or
+    /// waiting for their block with the text already in its row.
     pub drafts_already_flushed: u64,
     /// Wall-clock duration of the entire recovery pass, in milliseconds.
     pub duration_ms: u64,

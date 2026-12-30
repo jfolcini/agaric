@@ -57,9 +57,13 @@ pub enum DraftWrite {
     /// [`MAX_CONTENT_LENGTH`](crate::block_ops::MAX_CONTENT_LENGTH): nothing
     /// is written and the row is kept.
     Oversized(usize),
-    /// The row is deleted and the text appended as the `edit_block` op
-    /// `record`, which the caller projects.
+    /// The text is appended as the `edit_block` op `record`, which the caller
+    /// projects. The row is deleted, or kept when the op reaches the block's
+    /// row alone ([`write_draft_in_tx`]).
     Written { record: OpRecord },
+    /// The block's row holds the text and the engine does not hold the block:
+    /// nothing is written and the row is kept ([`write_draft_in_tx`]).
+    Waits,
 }
 
 /// The refusal of a draft of `len` bytes ([`DraftWrite::Oversized`]).
@@ -282,6 +286,12 @@ async fn run_sweep_once(pool: &SqlitePool, phase: &'static str) {
 /// which a sync import reaches before the row), and written whole when the
 /// two changed the same text, as a save is (`rebase_edit`).
 ///
+/// An engine that does not hold the block takes no edit: the op reaches the
+/// block's row alone. On a device that has a peer the draft is then kept, with
+/// that op as its anchor, since the next sync can bring the block and writes
+/// its text over the row. The first write-back after it puts the draft's words
+/// into the engine.
+///
 /// `overwrites` is the edit's `prev_edit` and `prior_text`.
 pub async fn write_draft_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -314,32 +324,51 @@ pub async fn write_draft_in_tx(
         return Ok(DraftWrite::Superseded);
     }
 
+    let engine_text =
+        crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
+    let waits = engine_text.is_none()
+        && sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM peer_refs) AS "has_peer!: bool""#)
+            .fetch_one(&mut **tx)
+            .await?;
+    let current = match engine_text {
+        Some(text) => text,
+        None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
+            .fetch_optional(&mut **tx)
+            .await?
+            .flatten()
+            .unwrap_or_default(),
+    };
     let to_text = match draft.base_text.as_deref() {
-        Some(base) => {
-            let engine_text =
-                crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
-            let current = match engine_text {
-                Some(text) => text,
-                None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
-                    .fetch_optional(&mut **tx)
-                    .await?
-                    .flatten()
-                    .unwrap_or_default(),
-            };
-            crate::edit_rebase::rebase_edit(base, &draft.content, &current)
-                .unwrap_or_else(|| draft.content.clone())
-        }
+        Some(base) => crate::edit_rebase::rebase_edit(base, &draft.content, &current)
+            .unwrap_or_else(|| draft.content.clone()),
         None => draft.content.clone(),
     };
     if to_text.len() > crate::block_ops::MAX_CONTENT_LENGTH {
         return Ok(DraftWrite::Oversized(to_text.len()));
     }
-    let record = flush_draft_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
+    if !waits {
+        let record = flush_draft_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
+        return Ok(DraftWrite::Written { record });
+    }
+    // An earlier write-back put the text in the row.
+    if to_text == current {
+        return Ok(DraftWrite::Waits);
+    }
+    let record = append_edit_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
+    // Or the op just written would supersede the draft.
+    sqlx::query!(
+        "UPDATE block_drafts SET draft_anchor_seq = ?, draft_anchor_device = ? WHERE block_id = ?",
+        record.seq,
+        device_id,
+        block_id,
+    )
+    .execute(&mut **tx)
+    .await?;
     Ok(DraftWrite::Written { record })
 }
 
-/// Append `content` as the block's `edit_block` op and delete its draft row.
-async fn flush_draft_in_tx(
+/// Append `content` as the block's `edit_block` op.
+async fn append_edit_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     device_id: &str,
     block_id: &str,
@@ -353,8 +382,18 @@ async fn flush_draft_in_tx(
         prev_edit,
         prior_text,
     });
+    append_local_op_in_tx(tx, device_id, op, now_ms()).await
+}
 
-    let record = append_local_op_in_tx(tx, device_id, op, now_ms()).await?;
+/// Append `content` as the block's `edit_block` op and delete its draft row.
+async fn flush_draft_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    device_id: &str,
+    block_id: &str,
+    content: &str,
+    overwrites: (Option<(String, i64)>, Option<String>),
+) -> Result<OpRecord, AppError> {
+    let record = append_edit_in_tx(tx, device_id, block_id, content, overwrites).await?;
     delete_draft_in_tx(tx, block_id).await?;
     Ok(record)
 }

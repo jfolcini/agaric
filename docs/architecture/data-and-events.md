@@ -613,6 +613,7 @@ Boot replays:
 `recover_at_boot` sets the marker at its end when none of the last group holds.
 The marker speaks for each op's engine writes, its cascade included, not for the one engine write that follows a commit: a kill between a sync import's projection and the tombstones it swept leaves the marker set and those blocks live in the engine until the next export mirrors them.
 A replay boot loses from the engines what a peer sent since the last pass, which since passes run on size can be every import since the last compaction, until the next sync delivers it again, and applies a second time an op that committed between a pass's head read and its export.
+What this device writes to such a block before that sync reaches SQL alone, and the sync's projection writes the peer's text over it: a draft written back in that time is kept and written again afterwards ([crdt-and-recovery.md](crdt-and-recovery.md#crash-recovery), step 3), a save (`edit_block`) is not.
 
 The stamps matter only to the replay boot, which needs every row to hold every local op up to its stamp.
 A boot from saved rows keeps that true by marking dirty each space it built from delta rows, so the next pass writes that space's row before any stamp moves over ops only a delta held.

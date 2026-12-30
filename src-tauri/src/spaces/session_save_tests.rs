@@ -1207,6 +1207,189 @@ async fn a_draft_flushed_between_a_sync_import_and_its_projection_keeps_the_peer
     b.shutdown();
 }
 
+/// A makes a block that reads "from A", and B, which has synced with A
+/// before, pulls it. Returns `(a, b, space, block)`.
+async fn a_block_a_peer_made() -> (Device, Device, SpaceId, BlockId) {
+    let (a, b, space, page, _x) = paired(Boot::Replay).await;
+    agaric_store::peer_refs::upsert_peer_ref(&b.pool, DEV_A)
+        .await
+        .unwrap();
+    let block = create_block_inner(
+        &a.pool,
+        DEV_A,
+        &a.mat,
+        "content".into(),
+        "from A".into(),
+        Some(page),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+    b.pull(&a, &space).await;
+    (a, b, space, block)
+}
+
+/// B's editor on the block autosaves ", typed on B" after A's words.
+async fn type_on_b(b: &Device, block: &BlockId) {
+    agaric_engine::draft::save_draft(
+        &b.pool,
+        DEV_B,
+        block.as_str(),
+        "from A, typed on B",
+        Some("from A"),
+    )
+    .await
+    .unwrap();
+}
+
+/// B is killed and boots by replaying, so its engine no longer holds the
+/// block A made, and its row does.
+async fn replay_boot_that_loses_the_block(b: &mut Device, space: &SpaceId, block: &BlockId) {
+    b.kill_and_boot().await;
+    assert_eq!(b.engine_content(space, block), None, "the fixture");
+}
+
+/// How many edits of `block` B wrote to its op log.
+async fn edits_written(b: &Device, block: &BlockId) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM op_log \
+          WHERE block_id = ? AND op_type = 'edit_block' AND device_id = ?",
+    )
+    .bind(block.as_str())
+    .bind(DEV_B)
+    .fetch_one(&b.pool)
+    .await
+    .unwrap()
+}
+
+/// The typed words in the row, none in the engine, and the draft kept.
+fn shown_and_kept() -> (Option<String>, String, i64) {
+    (None, "from A, typed on B".into(), 1)
+}
+
+/// The typed words in the engine and the row, and no draft left.
+fn written(text: &str) -> (Option<String>, String, i64) {
+    (Some(text.into()), text.into(), 0)
+}
+
+/// B types in A's block and is killed before the save. The replay boot shows
+/// the words and keeps the draft, a second boot writes nothing more, and once
+/// a sync has brought the block the next flush of the drafts, which every
+/// start runs, writes the words where A gets them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_recovered_while_the_engine_lacks_its_block_is_written_again_once_a_sync_brought_it()
+ {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    type_on_b(&b, &block).await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+    assert_eq!(edits_written(&b, &block).await, 1, "one edit for two boots");
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A, typed on B")
+    );
+    assert_eq!(edits_written(&b, &block).await, 2);
+    a.pull(&b, &space).await;
+    a.mat.flush_background().await.unwrap();
+    assert_eq!(a.sql_content(&block).await, "from A, typed on B");
+    a.shutdown();
+    b.shutdown();
+}
+
+/// What A wrote to the block in the meantime is kept beside the draft's
+/// words, and the boot after the sync writes them as the flush does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_that_waited_for_its_block_keeps_what_the_peer_wrote_since() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    type_on_b(&b, &block).await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "From A".into())
+        .await
+        .unwrap();
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    b.save().await;
+    b.kill_and_boot().await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("From A, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// B types in A's block after the replay boot and moves to another block,
+/// which flushes the draft: it is shown and kept in the same way, however
+/// often it is flushed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_again_once_a_sync_brought_it()
+{
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    type_on_b(&b, &block).await;
+
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
+        .await
+        .unwrap();
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+    let flushed = crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+    assert_eq!(flushed.flushed, 0, "nothing left to write");
+    assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+    assert_eq!(
+        edits_written(&b, &block).await,
+        1,
+        "one edit for two flushes"
+    );
+
+    let changed = b.pull(&a, &space).await;
+    b.end_session(complete(changed)).await;
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// On a device with no peer nothing can bring the block, and the draft is
+/// done once its words are in the row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_does_not_wait_for_its_block_on_a_device_with_no_peer() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    agaric_store::peer_refs::delete_peer_ref(&b.pool, DEV_A)
+        .await
+        .unwrap();
+    type_on_b(&b, &block).await;
+
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        (None, "from A, typed on B".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
 /// B's last own op edits X; A then rewrites X and B's session brings
 /// that in. A restart of B must leave A's text alone.
 async fn a_restart_keeps_a_peers_edit_made_after_this_devices_last_op_6521(boot: Boot) {
