@@ -13,7 +13,8 @@
  *  9. Has tabIndex 0 for current month, none for adjacent
  *  10. Marks a day that has a journal page
  *  11. In a wide cell: the first words, two tasks, and the dots of what is not written
- *  12. axe audit
+ *  12. A task ticks and has its row's menu with a mouse, and is a picture on a touch screen
+ *  13. axe audit
  */
 
 import { act, render, screen, waitFor, within } from '@testing-library/react'
@@ -27,6 +28,17 @@ import { MonthlyDayCell, type MonthTask } from '@/components/journal/MonthlyDayC
 import { RescheduleDragSourceProvider } from '@/components/journal/RescheduleDragSourceProvider'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
+
+const device = vi.hoisted(() => ({ touch: false }))
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => device.touch }))
+
+const setRowTaskState = vi.hoisted(() => vi.fn(async () => {}))
+const setRowTaskDates = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
+  setRowTaskState,
+  setRowTaskDates,
+}))
 
 function makeEntry(dateStr: string, pageId: string | null = null): DayEntry {
   const parts = dateStr.split('-')
@@ -56,6 +68,7 @@ describe('MonthlyDayCell', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    device.touch = false
   })
 
   it('renders date number', () => {
@@ -321,13 +334,14 @@ describe('MonthlyDayCell', () => {
     const written = { ...defaultProps, entry: makeEntry('2025-01-15', 'PAGE_15') }
     const note = { id: 'NOTE', text: 'Walked to the lake' }
     const placed = (n: number, state = 'TODO') => ({
-      task: makeBlock({ id: `T${n}`, todo_state: state, due_date: '2025-01-15' }),
+      task: makeBlock({ id: `T${n}`, page_id: 'INBOX', todo_state: state, due_date: '2025-01-15' }),
       fields: ['due_date' as const],
     })
     const task = (n: number, over: Partial<MonthTask> = {}): MonthTask => ({
       placed: placed(n),
       text: `Task ${n}`,
       late: false,
+      pageTitle: 'Inbox',
       ...over,
     })
     const cell = () => screen.getByRole('gridcell')
@@ -478,6 +492,8 @@ describe('MonthlyDayCell', () => {
       expect(liftedTasks()).toEqual(['Task 1'])
       await act(async () => releasePointer())
       expect(liftedTasks()).toEqual([])
+      // dnd-kit swallows clicks until 50 ms after a drop, and the next test's first would be one.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     })
 
     it('does not repeat a listed task as the words, but does one behind "more"', () => {
@@ -526,18 +542,42 @@ describe('MonthlyDayCell', () => {
       expect(screen.getByText('Task 2')).not.toHaveClass('text-alert-error-foreground')
     })
 
-    it("pictures each task's state, with nothing in the cell to focus", () => {
-      render(
-        <MonthlyDayCell
-          {...defaultProps}
-          detail={{
-            firstBlock: undefined,
-            tasks: [task(1), task(2, { placed: placed(2, 'DOING') })],
-            projected: [],
-            otherCounts: {},
-          }}
-        />,
+    const two = {
+      firstBlock: undefined,
+      tasks: [task(1), task(2, { placed: placed(2, 'DOING') })],
+      projected: [],
+      otherCounts: {},
+    }
+
+    it('ticks a task from its checkbox, which is no tab stop and does not open the day', async () => {
+      const user = userEvent.setup()
+      render(<MonthlyDayCell {...defaultProps} detail={two} />)
+      const box = screen.getByRole('button', { name: /^Task 1/ })
+      expect(box).toHaveAttribute('tabindex', '-1')
+      expect(screen.getByTestId('task-checkbox-doing')).toBeInTheDocument()
+
+      await user.click(box)
+      expect(setRowTaskState).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 'T1' }),
+        'DONE',
       )
+      expect(defaultProps.onNavigateToDate).not.toHaveBeenCalled()
+      await user.click(screen.getByText('Task 1'))
+      expect(defaultProps.onNavigateToDate).toHaveBeenCalledExactlyOnceWith('2025-01-15')
+    })
+
+    it('opens the menu of a task’s row on a right click, and leaves the day closed', async () => {
+      const user = userEvent.setup()
+      render(<MonthlyDayCell {...defaultProps} detail={two} />)
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Task 1') })
+      await user.click(await screen.findByRole('menuitem', { name: 'Tomorrow' }))
+      expect(setRowTaskDates).toHaveBeenCalledOnce()
+      expect(defaultProps.onNavigateToDate).not.toHaveBeenCalled()
+    })
+
+    it("pictures each task's state on a touch screen, with nothing in the cell to focus", () => {
+      device.touch = true
+      render(<MonthlyDayCell {...defaultProps} detail={two} />)
       expect(screen.getByTestId('task-checkbox-todo').closest('[aria-hidden]')).not.toBeNull()
       expect(screen.getByTestId('task-checkbox-doing')).toBeInTheDocument()
       expect(cell().querySelector('button, input, a, [tabindex]')).toBeNull()

@@ -8,7 +8,7 @@
 import { format } from 'date-fns'
 import { Plus } from 'lucide-react'
 import type React from 'react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
@@ -21,6 +21,7 @@ import type { PlacedTask } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
+import { useOpenDayOnClick } from '@/hooks/useOpenDayOnClick'
 import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { getDateLocale } from '@/lib/date-locale'
@@ -52,8 +53,31 @@ interface WeekColumnsProps extends TaskListsProps {
   onAddBlock: (dateStr: string) => Promise<boolean>
 }
 
+/** The key on a day's head: to another head, or down into the day's list. */
+function moveFromHead(e: React.KeyboardEvent<HTMLButtonElement>): void {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+  const heads = [
+    ...(e.currentTarget
+      .closest('[data-week-columns]')
+      ?.querySelectorAll<HTMLElement>('[data-day-head]') ?? []),
+  ]
+  const at = heads.indexOf(e.currentTarget)
+  const target = {
+    ArrowLeft: heads[at - 1],
+    ArrowRight: heads[at + 1],
+    Home: heads[0],
+    End: heads.at(-1),
+    ArrowDown: e.currentTarget.closest('section')?.querySelector<HTMLElement>('li[tabindex="0"]'),
+  }[e.key]
+  if (!target) return
+  e.preventDefault()
+  target.focus()
+}
+
 function DayColumn({
-  entry: { date, dateStr, displayDate, pageId },
+  entry,
+  isTabStop,
+  onHeadFocus,
   today,
   words,
   tasks,
@@ -62,6 +86,9 @@ function DayColumn({
   ...lists
 }: TaskListsProps & {
   entry: DayEntry
+  /** The seven heads are one tab stop, the arrow keys between them. */
+  isTabStop: boolean
+  onHeadFocus: () => void
   today: string
   words: string
   tasks: PlacedTask[]
@@ -70,7 +97,9 @@ function DayColumn({
 }): React.ReactElement {
   const { t } = useTranslation()
   const navigateToDate = useJournalStore((s) => s.navigateToDate)
+  const { date, dateStr, displayDate, pageId } = entry
   const openDay = () => navigateToDate(date, 'daily')
+  const openOnClick = useOpenDayOnClick(entry, openDay)
   const isToday = dateStr === today
   return (
     <RescheduleDropZone
@@ -96,7 +125,11 @@ function DayColumn({
             className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
             aria-label={t('journal.goToDailyView', { date: displayDate })}
             aria-current={isToday ? 'date' : undefined}
-            onClick={openDay}
+            data-day-head=""
+            tabIndex={isTabStop ? 0 : -1}
+            onFocus={onHeadFocus}
+            onKeyDown={moveFromHead}
+            {...openOnClick}
           >
             <span className="text-muted-foreground">
               {format(date, 'EEE', { locale: getDateLocale() })}
@@ -119,7 +152,7 @@ function DayColumn({
             // The day's heading above is the tab stop that opens it.
             tabIndex={-1}
             className="-mx-1 line-clamp-3 rounded-md px-1 text-left text-block-sm text-muted-foreground wrap-anywhere hover:text-foreground coarse:min-h-(--touch-target) focus-ring-visible"
-            onClick={openDay}
+            {...openOnClick}
           >
             {words}
           </button>
@@ -201,6 +234,8 @@ export function WeekColumns({
   useResolveStore((s) => s.version)
   const weekRef = useRef<HTMLDivElement>(null)
   useKeepListFocus(weekRef)
+  const [headInUse, setHeadInUse] = useState(today)
+  const tabStop = (entries.find((e) => e.dateStr === headInUse) ?? entries[0])?.dateStr
   return (
     <div ref={weekRef} data-week-columns="" className="flex flex-1 gap-6">
       <div
@@ -219,6 +254,8 @@ export function WeekColumns({
             <DayColumn
               key={entry.dateStr}
               entry={entry}
+              isTabStop={entry.dateStr === tabStop}
+              onHeadFocus={() => setHeadInUse(entry.dateStr)}
               today={today}
               words={words}
               tasks={tasks}

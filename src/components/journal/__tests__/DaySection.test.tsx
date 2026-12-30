@@ -29,7 +29,7 @@ import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { use } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
@@ -381,6 +381,46 @@ describe('DaySection', () => {
   })
 
   // 5. Non-daily mode renders heading as clickable link
+  it.each([
+    ['2024-06-14', 'locale', 'Fri, Jun 14'],
+    ['2023-06-14', 'locale', 'Wed, Jun 14, 2023'],
+    ['2024-06-14', 'dd/MM/yyyy', '14/06/2024'],
+  ])('heads %s, in the format %s, as %s', (dateStr, titles, heading) => {
+    vi.useFakeTimers({ now: new Date(2024, 5, 20) })
+    localStorage.setItem('journal-date-format', titles)
+    onTestFinished(() => {
+      vi.useRealTimers()
+      localStorage.clear()
+    })
+    const displayDate = titles === 'locale' ? 'Wed, Jun 14, 2023' : '14/06/2024'
+    const entry = makeDayEntry({ dateStr, displayDate, date: new Date(`${dateStr}T00:00`) })
+    render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
+    expect(screen.getByRole('heading')).toHaveTextContent(heading)
+    // The year is still said.
+    expect(screen.getByRole('button', { name: /^Go to daily view/ })).toHaveAccessibleName(
+      `Go to daily view for ${displayDate}`,
+    )
+  })
+
+  it.each(['weekly', 'stream'] as const)(
+    'in %s, a written day stands out from an empty one',
+    (mode) => {
+      const { rerender } = render(
+        <DaySection
+          entry={makeDayEntry({ pageId: 'PAGE' })}
+          mode={mode}
+          compact
+          onAddBlock={noop}
+        />,
+      )
+      expect(screen.getByRole('heading')).toHaveClass('text-base', 'font-semibold')
+      rerender(
+        <DaySection entry={makeDayEntry({ pageId: null })} mode={mode} compact onAddBlock={noop} />,
+      )
+      expect(screen.getByRole('heading')).toHaveClass('text-sm', 'text-muted-foreground')
+    },
+  )
+
   it('non-daily mode renders heading as clickable button', () => {
     const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })
 

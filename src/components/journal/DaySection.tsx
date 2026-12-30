@@ -33,11 +33,13 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Separator } from '@/components/ui/separator'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
+import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
+import { useOpenDayOnClick } from '@/hooks/useOpenDayOnClick'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useToday } from '@/hooks/useToday'
 import { getSourceColor, getSourceLabel } from '@/lib/date-property-colors'
-import type { DayEntry } from '@/lib/date-utils'
+import { type DayEntry, dateFormatter } from '@/lib/date-utils'
 import type { JournalTemplatePreviewBlock } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
@@ -217,8 +219,15 @@ function DaySectionInner({
   const goToDateAndPanel = useJournalStore((s) => s.goToDateAndPanel)
   const todayStr = useToday()
   const isToday = entry.dateStr === todayStr
+  const { journalDateFormat } = useJournalDateFormat()
+  // Among many days of this year the year says nothing; a format of the user's own keeps it.
+  const headingDate =
+    journalDateFormat === 'locale' && entry.dateStr.slice(0, 4) === todayStr.slice(0, 4)
+      ? dateFormatter({ weekday: 'short', month: 'short', day: 'numeric' }).format(entry.date)
+      : entry.displayDate
   const Heading = headingLevel === 'h2' ? 'h2' : 'h3'
   const isClickable = mode !== 'daily'
+  const openDay = useOpenDayOnClick(entry, () => navigateToDate(entry.date, 'daily'))
 
   // Part A — page-delete flow (confirm dialog → IPC → success
   // toast with Undo).
@@ -366,9 +375,11 @@ function DaySectionInner({
                 'font-title',
                 dayHeader
                   ? 'text-xl font-semibold tracking-tight'
-                  : headingLevel === 'h2'
-                    ? 'text-base font-medium'
-                    : 'text-sm font-medium text-muted-foreground',
+                  : entry.pageId
+                    ? 'text-base font-semibold'
+                    : headingLevel === 'h2'
+                      ? 'text-base font-medium'
+                      : 'text-sm font-medium text-muted-foreground',
                 isToday && headingLevel === 'h3' && 'text-foreground',
               )}
             >
@@ -376,13 +387,13 @@ function DaySectionInner({
                 <button
                   type="button"
                   className="touch-hit-area hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors focus-ring-visible"
-                  onClick={() => navigateToDate(entry.date, 'daily')}
+                  {...openDay}
                   aria-label={t('journal.goToDailyView', { date: entry.displayDate })}
                 >
-                  {entry.displayDate}
+                  {headingDate}
                 </button>
               ) : (
-                entry.displayDate
+                headingDate
               )}
               {isToday && (
                 <span className="ml-2 text-xs text-muted-foreground font-normal">
@@ -480,13 +491,14 @@ function DaySectionInner({
                 ref={lazyRef}
                 data-testid="day-section-lazy-placeholder"
                 data-date={entry.dateStr}
+                data-day-page={entry.pageId}
                 // oxlint-disable-next-line react/refs -- `measuredHeightRef` holds the last measured height purely to size the lazy placeholder; mirroring it into state would re-render every day section on every measurement, which is exactly what the lazy mount exists to avoid; see #4406
                 style={{ minHeight: measuredHeightRef.current ?? LAZY_PLACEHOLDER_MIN_HEIGHT }}
                 aria-hidden="true"
               />
             ) : (
               // The day is where its notes' tasks are lifted from (`useBlockDnD`).
-              <div ref={contentRef} data-day={entry.dateStr}>
+              <div ref={contentRef} data-day={entry.dateStr} data-day-page={entry.pageId}>
                 <RestingDayContext value={isToday ? entry.dateStr : null}>
                   {/* The trees are keyed: a sync can move the day to another page under an open
                   editor, which must then leave as on any page change, saving what was typed once.

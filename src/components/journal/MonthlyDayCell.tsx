@@ -6,10 +6,16 @@
 
 import { Repeat } from 'lucide-react'
 import type React from 'react'
+import { useId } from 'react'
 
-import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
+import { TaskCheckbox, TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
+import { QueryResultTarget } from '@/components/query/QueryResultTarget'
+import { setRowTaskState } from '@/hooks/block-value-write'
+import { usePressedRow } from '@/hooks/pressed-rows'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { DROP_DAY_CLASS } from '@/hooks/useDropDay'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { useOpenDayOnClick } from '@/hooks/useOpenDayOnClick'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { getSourceColor } from '@/lib/date-property-colors'
 import { type DayEntry, dateFormatter } from '@/lib/date-utils'
@@ -21,6 +27,7 @@ import { cn } from '@/lib/utils'
 export interface MonthTask {
   placed: PlacedTask
   text: string
+  pageTitle: string
   late: boolean
 }
 
@@ -110,9 +117,17 @@ function CountDots({
   )
 }
 
-function TaskLine({ placed, text, late }: MonthTask): React.ReactElement {
+/**
+ * A task: with a mouse its checkbox ticks and a right click opens the menu of a
+ * task's row. A finger has no aim for either in a cell, so there the checkbox is
+ * a picture of the state.
+ */
+function TaskLine({ placed, text, pageTitle, late }: MonthTask): React.ReactElement {
   const { setNodeRef, pickUp, isLifted } = useTaskDragSource(placed)
-  return (
+  const isTouch = useIsTouch()
+  const textId = useId()
+  const task = { ...placed.task, ...usePressedRow(placed.task.id) }
+  const line = (
     <div
       ref={setNodeRef}
       data-lifted={isLifted || undefined}
@@ -120,16 +135,36 @@ function TaskLine({ placed, text, late }: MonthTask): React.ReactElement {
       className="flex items-center gap-1 px-1 text-xs data-lifted:*:opacity-50"
       {...pickUp}
     >
-      <span className="shrink-0" aria-hidden="true">
-        <TaskCheckbox state={placed.task.todo_state} />
+      {isTouch || task.todo_state === null ? (
+        <span className="shrink-0" aria-hidden="true">
+          <TaskCheckbox state={task.todo_state} />
+        </span>
+      ) : (
+        <TaskMarkerButton
+          blockId={task.id}
+          todoState={task.todo_state}
+          textId={textId}
+          // The grid is one tab stop, and its keys move between days.
+          tabIndex={-1}
+          onSetTodo={(_id, state) => setRowTaskState(task, state)}
+        />
+      )}
+      <span id={textId} className={cn('truncate', late && 'text-alert-error-foreground')}>
+        {text}
       </span>
-      <span className={cn('truncate', late && 'text-alert-error-foreground')}>{text}</span>
     </div>
+  )
+  return isTouch ? (
+    line
+  ) : (
+    <QueryResultTarget block={task} pageTitle={pageTitle}>
+      {line}
+    </QueryResultTarget>
   )
 }
 
 /**
- * A line for each of `tasks`, its checkbox a picture of its state, then for each
+ * A line for each of `tasks`, then for each
  * of `projected`, as many as a day has room for, and how many more there are.
  */
 function TaskLines({
@@ -205,7 +240,9 @@ export function MonthlyDayCell({
       ? firstBlock.text.trim()
       : ''
 
+  const openDay = useOpenDayOnClick(entry, () => onNavigateToDate(entry.dateStr))
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return
     if ((e.key === 'Enter' || e.key === ' ') && isCurrentMonth) {
       e.preventDefault()
       onNavigateToDate(entry.dateStr)
@@ -251,7 +288,12 @@ export function MonthlyDayCell({
         // The tint alone would let the gridlines' colour through.
         'data-drop-over:bg-background',
       )}
-      onClick={() => onNavigateToDate(entry.dateStr)}
+      {...openDay}
+      onClick={(e) => {
+        const target = e.target as Element
+        // A menu a task opened is in the cell for React alone.
+        if (e.currentTarget.contains(target) && !target.closest('.task-marker')) openDay.onClick(e)
+      }}
       onKeyDown={handleKeyDown}
       onFocus={onFocus}
     >
