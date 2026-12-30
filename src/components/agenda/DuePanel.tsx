@@ -14,7 +14,7 @@
 import { endOfWeek } from 'date-fns'
 import { ChevronDown } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChoiceList } from '@/components/agenda/AgendaSortGroupControls'
@@ -70,6 +70,8 @@ export interface DuePanelProps {
    * in the note body, once in the Agenda list (UX live-review #7).
    */
   excludePageId?: string | undefined
+  /** Called when the day's tasks are all read. Stable. */
+  onRead?: ((read: true) => void) | undefined
 }
 
 type Tab = 'all' | TaskBucket
@@ -112,6 +114,7 @@ export function DuePanel({
   date,
   onNavigateToPage,
   excludePageId,
+  onRead,
 }: DuePanelProps): React.ReactElement | null {
   // The React Compiler caches `virtualizer.getVirtualItems()` on the
   // virtualizer's stable identity, so the rows never followed a scroll.
@@ -139,8 +142,12 @@ export function DuePanel({
     openTasksLoading,
     readFailed,
     fromToday,
+    unread,
     loadMore,
   } = useDuePanelData({ date, excludePageId })
+  useEffect(() => {
+    if (!unread) onRead?.(true)
+  }, [unread, onRead])
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((prev) => !prev)

@@ -132,6 +132,7 @@ import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
 import {
+  isFirstLoad,
   clearTaskStates,
   saveUnsavedEdits,
   storeOwnsBlock,
@@ -1765,7 +1766,7 @@ export function BlockTree({
 
   // The skeleton covers only the store's first load. A reload (a sync, an MCP
   // write, an undo) keeps every row and the focused editor mounted.
-  const firstLoad = loading && blocks.length === 0
+  const firstLoad = isFirstLoad({ loading, blocks })
   if (firstLoad) {
     return (
       // Keep the headless editor host mounted across load toggles so the roving

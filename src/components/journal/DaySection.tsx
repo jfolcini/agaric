@@ -9,7 +9,7 @@
 
 import { Calendar as CalendarIcon, Plus } from 'lucide-react'
 import type React from 'react'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DonePanel } from '@/components/agenda/DonePanel'
@@ -42,7 +42,7 @@ import type { JournalTemplatePreviewBlock } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
 import { useJournalStore } from '@/stores/journal'
-import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { isFirstLoad, PageBlockStoreProvider, usePageBlockStore } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
 /** The agenda sources the week lists as tasks under each day, so counts none of. */
@@ -114,6 +114,15 @@ const PANEL_CLASS = cn('not-has-[>section]:hidden', COLUMN_FILL_CLASS)
 
 /** A day's ⋮ or "+": its icon, not its box, ends at the column's right edge. */
 const DAY_BUTTON_CLASS = 'shrink-0 -mr-2 coarse:-mr-3'
+
+/** Says once the notes are read, or could not be. Inside their store's provider. */
+function NotesRead({ onRead }: { onRead: (read: true) => void }) {
+  const loading = usePageBlockStore(isFirstLoad)
+  useLayoutEffect(() => {
+    if (!loading) onRead(true)
+  }, [loading, onRead])
+  return null
+}
 
 /** Placeholder min-height while a lazy day waits to enter the viewport. */
 const LAZY_PLACEHOLDER_MIN_HEIGHT = 200
@@ -200,6 +209,10 @@ function DaySectionInner({
   // The daily view's linked references follow the zoomed block, as a page's do: a block's
   // reference count zooms it to list its references.
   const [zoomedBlockId, setZoomedBlockId] = useState<string | null>(null)
+  // What stands under the notes, and Completed under the tasks, would be pushed down by them.
+  // The daily view mounts a section per day, so each is once.
+  const [notesRead, setNotesRead] = useState(!entry.pageId)
+  const [tasksRead, setTasksRead] = useState(false)
   const navigateToDate = useJournalStore((s) => s.navigateToDate)
   const goToDateAndPanel = useJournalStore((s) => s.goToDateAndPanel)
   const todayStr = useToday()
@@ -479,6 +492,7 @@ function DaySectionInner({
                   editor, which must then leave as on any page change, saving what was typed once.
                   Not the day itself, which stays in the mode chosen for it. */}
                   <PageBlockStoreProvider pageId={entry.pageId}>
+                    <NotesRead onRead={setNotesRead} />
                     <PageLoadGate>
                       {mode === 'daily' ? (
                         <DayPageEditor
@@ -582,8 +596,14 @@ function DaySectionInner({
           column, stuck below the formatting toolbar and as tall as the pane, and
           share that height: each its own, up to half when both are long. */}
         {mode === 'daily' && (
-          <div data-slot="below-notes" className="mt-6 flex flex-col gap-4 tasks-beside:contents">
-            <div className="contents tasks-beside:col-start-2 tasks-beside:row-span-2 tasks-beside:row-start-1 tasks-beside:block">
+          <div
+            data-slot="below-notes"
+            className={cn(
+              'mt-6 flex flex-col gap-4 tasks-beside:contents',
+              !notesRead && 'invisible',
+            )}
+          >
+            <div className="contents tasks-beside:visible tasks-beside:col-start-2 tasks-beside:row-span-2 tasks-beside:row-start-1 tasks-beside:block">
               <div
                 data-testid="day-tasks"
                 className="contents tasks-beside:sticky tasks-beside:top-[calc(var(--recents-h)+2.25rem-var(--pane-gutter))] tasks-beside:grid tasks-beside:h-[calc(var(--pane-height)-var(--recents-h)-2.25rem-var(--pane-gutter))] tasks-beside:grid-cols-[minmax(0,1fr)] tasks-beside:grid-rows-[repeat(2,minmax(0,max-content))] tasks-beside:content-start tasks-beside:gap-4 tasks-beside:border-l tasks-beside:border-border tasks-beside:pl-6"
@@ -593,9 +613,10 @@ function DaySectionInner({
                     date={entry.dateStr}
                     onNavigateToPage={onNavigateToPage}
                     excludePageId={entry.pageId ?? undefined}
+                    onRead={setTasksRead}
                   />
                 </div>
-                <div id="journal-done-panel" className={PANEL_CLASS}>
+                <div id="journal-done-panel" className={cn(PANEL_CLASS, !tasksRead && 'invisible')}>
                   <DonePanel
                     date={entry.dateStr}
                     onNavigateToPage={onNavigateToPage}

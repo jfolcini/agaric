@@ -157,6 +157,10 @@ function healStalePageReference(err: unknown, spaceId: string, pageId: string): 
   return true
 }
 
+/** Whether the page's first read is on its way, with nothing to show meanwhile. */
+export const isFirstLoad = (s: Pick<PageBlockState, 'loading' | 'blocks'>): boolean =>
+  s.loading && s.blocks.length === 0
+
 /**
  * The state a failed load leaves, the user told. A page with no blocks to keep
  * says it itself (`PageLoadGate`), a stale reference by being healed.

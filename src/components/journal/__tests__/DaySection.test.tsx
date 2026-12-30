@@ -66,9 +66,12 @@ vi.mock('@/components/editor/BlockTree', () => ({
 
 // ── Mock DuePanel ───────────────────────────────────────────────────
 vi.mock('@/components/agenda/DuePanel', () => ({
-  DuePanel: (props: { date: string }) => (
+  DuePanel: (props: { date: string; onRead: (read: true) => void }) => (
     <div data-testid="due-panel" data-date={props.date}>
       DuePanel
+      <button type="button" onClick={() => props.onRead(true)}>
+        tasks are read
+      </button>
     </div>
   ),
 }))
@@ -177,6 +180,7 @@ import { i18n, t } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
+import { getPageStore } from '@/stores/page-blocks'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -220,6 +224,33 @@ beforeEach(() => {
 })
 
 describe('DaySection', () => {
+  it('shows nothing under the notes before they are read, nor Completed before the tasks', async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+      }),
+    )
+    const shown = (testId: string) => screen.getByTestId(testId).closest('.invisible') === null
+    render(<DaySection entry={makeDayEntry({ pageId: 'P1' })} mode="daily" onAddBlock={noop} />)
+    expect([shown('due-panel'), shown('done-panel'), shown('linked-references')]).toEqual([
+      false,
+      false,
+      false,
+    ])
+
+    await act(async () => {
+      await getPageStore('P1')?.getState().load()
+    })
+    expect([shown('due-panel'), shown('done-panel'), shown('linked-references')]).toEqual([
+      true,
+      false,
+      true,
+    ])
+
+    await userEvent.click(screen.getByRole('button', { name: 'tasks are read' }))
+    expect(shown('done-panel')).toBe(true)
+  })
+
   // 1. Renders day heading with displayDate
   it('renders day heading with displayDate', () => {
     const entry = makeDayEntry({ displayDate: 'Sun, Jun 15, 2025' })
