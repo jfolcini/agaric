@@ -537,7 +537,8 @@ export const editor: Record<string, string> = {
   // Translators: Mermaid diagrams (drawn from text in a "mermaid" code block). label = aria-label
   // of the drawn diagram and the full-screen viewer's title; editSource and showDiagram = the
   // toggle button on a diagram while editing; empty = message in an empty diagram.
-  // Translators: error = heading followed by ": " and a technical message; no colon at the end.
+  // Translators: error and errorOnLine = title of a message, above what the diagram language says;
+  // {{line}} = the line of the diagram's text the mistake is on.
   'mermaid.loading': 'Rendering diagram…',
   'mermaid.error': 'This diagram has a mistake',
   'mermaid.errorOnLine': 'This diagram has a mistake on line {{line}}',

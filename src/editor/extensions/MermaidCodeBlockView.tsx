@@ -75,10 +75,14 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
     // selectionUpdate.
     syncToSelection()
     editor.on('selectionUpdate', syncToSelection)
-    editor.on('focus', syncToSelection)
+    // A press brings the focus before its own selection, which `selectionUpdate` follows.
+    const onFocus = () => {
+      if (!editor.view.dom.matches(':active')) syncToSelection()
+    }
+    editor.on('focus', onFocus)
     return () => {
       editor.off('selectionUpdate', syncToSelection)
-      editor.off('focus', syncToSelection)
+      editor.off('focus', onFocus)
     }
   }, [editor, getPos, language])
 
