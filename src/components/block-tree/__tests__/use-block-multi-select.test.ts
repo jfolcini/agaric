@@ -490,6 +490,27 @@ describe('useBlockMultiSelect click elsewhere', () => {
   })
 })
 
+describe('useBlockMultiSelect countInsideSelection', () => {
+  it('counts each block that goes with the selected ones once, a fold’s section too', () => {
+    const blocks = [
+      makeBlock({ id: 'A', depth: 0 }),
+      makeBlock({ id: 'A1', parent_id: 'A', depth: 1 }),
+      makeBlock({ id: 'A2', parent_id: 'A1', depth: 2 }),
+      makeBlock({ id: 'H', depth: 0 }),
+      makeBlock({ id: 'S', depth: 0 }),
+      makeBlock({ id: 'S1', parent_id: 'S', depth: 1 }),
+      makeBlock({ id: 'Z', depth: 0 }),
+    ]
+    const params = makeDefaultParams({
+      selectedBlockIds: ['A', 'A1', 'H'],
+      foldedSiblings: (id) => (id === 'H' ? ['S'] : []),
+    })
+    pageStore.setState({ blocks })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+    expect(result.current.countInsideSelection()).toBe(3)
+  })
+})
+
 describe('useBlockMultiSelect handleBatchDelete', () => {
   // One `delete_blocks_by_ids` IPC per chunk of selection roots; the
   // backend cascades every root's subtree in one tx.

@@ -17,8 +17,9 @@
  * opens the block's menu (`PageBlockMenu`). It is no tab stop: with no pointer
  * it has no block, and the menu key and Shift+F10 open the menu at the
  * cursor's. A press on either keeps the editor's focus and caret, as block
- * mode's chevron does. A press beside them, left of the text, or between two
- * blocks, is on the nearest line (`pressBeside`).
+ * mode's chevron does. Its tooltip is React's (`PageGripTip`). A press beside
+ * them, left of the text, or between two blocks, is on the nearest line
+ * (`pressBeside`).
  */
 
 import { type EditorState, Selection, TextSelection } from '@tiptap/pm/state'
@@ -172,11 +173,14 @@ export class PageGutter {
   }
 }
 
+/** Fired on the grip's button as it hides, for its tooltip (`PageGripTip`). */
+export const GRIP_HIDDEN = 'griphidden'
+
 /** The editor's one grip, placed on the block under the pointer. */
 export class PageGrip {
   /** Its frame, a sibling of the editor's root, on which a press starts a drag. */
   readonly element = document.createElement('div')
-  private readonly button = document.createElement('button')
+  readonly button = document.createElement('button')
   private readonly view: EditorView
   private block: HTMLElement | null = null
   private pointedAt: EventTarget | null = null
@@ -195,7 +199,10 @@ export class PageGrip {
     element.addEventListener('pointerleave', this.leave)
     button.type = 'button'
     button.tabIndex = -1
-    button.className = cn(GUTTER_BUTTON_LOOK, 'drag-handle cursor-grab hover:text-foreground')
+    button.className = cn(
+      GUTTER_BUTTON_LOOK,
+      'drag-handle relative cursor-grab hover:text-foreground',
+    )
     button.setAttribute('aria-label', t('block.reorder'))
     button.setAttribute('aria-haspopup', 'menu')
     button.setAttribute('data-testid', 'drag-handle')
@@ -368,7 +375,9 @@ export class PageGrip {
     this.frame = 0
     this.block?.removeAttribute(GRIP_ON)
     this.block = null
+    if (this.element.hidden) return
     this.element.hidden = true
+    this.button.dispatchEvent(new Event(GRIP_HIDDEN))
   }
 
   private readonly click = (): void => {

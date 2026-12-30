@@ -290,13 +290,13 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
   return [
     {
       // A line break inside the block, the Shift+Enter action for
-      // virtual keyboards, which have no Shift+Enter. High priority so it
+      // virtual keyboards, which have no Shift+Enter. Above Turn into (94) so it
       // survives the overflow collapse at phone width, where it is the only
       // way to type one.
       icon: CornerDownLeft,
       label: 'toolbar.newLine',
       tip: 'toolbar.newLineTip',
-      priority: 90,
+      priority: 95,
       action: () => editor.chain().focus().setHardBreak().run(),
     },
     {
@@ -313,25 +313,29 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
 /**
  * Indent and Outdent, on touch only: a phone's keyboard has no Tab, and
  * indenting is an outliner's most frequent structural action. Ranked just below
- * the TODO toggle (80), so a bar with room for only some of them keeps TODO.
+ * the TODO toggle (80), so a bar with room for only some of them keeps TODO, but
+ * above it and Turn into (94) beside a Block actions button, whose menu holds
+ * those: a phone 320 px wide then has room for the two, not for one of them.
  */
 export function createIndentButtons(
   onIndent: () => void,
   onOutdent: () => void,
+  hasBlockMenu = false,
 ): ToolbarButtonConfig[] {
+  const priority = hasBlockMenu ? 95 : 78
   return [
     {
       icon: IndentIncrease,
       label: 'toolbar.indent',
       tip: 'toolbar.indentTip',
-      priority: 78,
+      priority,
       action: onIndent,
     },
     {
       icon: IndentDecrease,
       label: 'toolbar.outdent',
       tip: 'toolbar.outdentTip',
-      priority: 78,
+      priority,
       action: onOutdent,
     },
   ]
@@ -371,15 +375,16 @@ export function createDateButtons(): ToolbarButtonConfig[] {
 
 /**
  * The Task group's own buttons: the state toggle leads it, Properties ends it, and
- * `buildToolbarItems` sets the priority cycle and the Date menu between them.
+ * `buildToolbarItems` sets the priority cycle and the Date menu between them. Beside a
+ * Block actions button the toggle ranks just above Turn into (94): one tap against a menu.
  */
-export function createTaskButtons(): ToolbarButtonConfig[] {
+export function createTaskButtons(hasBlockMenu = false): ToolbarButtonConfig[] {
   return [
     {
       icon: CheckSquare,
       label: 'toolbar.todoToggle',
       tip: 'toolbar.todoToggleTip',
-      priority: 80,
+      priority: hasBlockMenu ? 94.5 : 80,
       action: () => dispatchBlockCommand('TOGGLE_TODO_STATE'),
     },
     {
@@ -395,7 +400,7 @@ export function createTaskButtons(): ToolbarButtonConfig[] {
 /**
  * Undo and Redo never leave the bar with a fine pointer. On touch they
  * give way to the TODO toggle, the page link and the tag (60), and to Indent and
- * Outdent: the bar holds a handful of 44 px buttons, and More still has them.
+ * Outdent: the bar holds a handful of 44 px buttons, and More starts with them.
  */
 export function createHistoryButtons(editor: Editor, touch = false): ToolbarButtonConfig[] {
   const priority = touch ? 55 : 100

@@ -30,6 +30,8 @@ export interface SelectionShare {
   /** Copy the whole selection, or `cut` it. Whether there was anything to copy. */
   onCopy: (cut: boolean) => Promise<boolean>
   onBatchDelete: () => void | Promise<void>
+  /** How many blocks go with the selected ones, being inside them. */
+  countInside: () => number
   onSetBatchDeleteConfirm: (open: boolean) => void
   onClearSelection: () => void
 }

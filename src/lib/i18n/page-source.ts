@@ -15,6 +15,8 @@ export const pageSource: Record<string, string> = {
   'pageSource.edit': 'Edit as Markdown',
   'pageSource.editorLabel': 'Markdown source',
   'pageSource.blockMenuTip': 'Actions for the block at the cursor',
+  'pageSource.hintTouch':
+    "A blank line separates blocks; list items need none. New line on the toolbar breaks a line within a block. Deleting a block's lines deletes it, and joining two blocks deletes the second.",
   'pageSource.hint':
     "A blank line separates blocks; list items need none. Enter starts a new block and Shift+Enter a new line in the same one. Each block keeps its id while you edit it, and a block you cut and paste moves. Deleting a block's lines deletes it, and joining two blocks deletes the second. Escape leaves the editor, asking first when you changed it.",
 

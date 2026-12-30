@@ -184,7 +184,7 @@ test.describe('room above headings @editor @pages', () => {
 
     await page.keyboard.press('Control+e')
     await expect(page.getByTestId('page-mode-editor')).toBeVisible()
-    await expect(page.getByTestId('mode-swap-outgoing')).toHaveCount(0)
+    await expect(page.locator('[data-slot="mode-swap-outgoing"]')).toHaveCount(0)
     expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(4)
   })
 

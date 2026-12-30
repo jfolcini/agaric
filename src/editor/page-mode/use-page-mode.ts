@@ -3,7 +3,7 @@
  * page in page mode, and its Blocks | Page switch (on a phone, the page
  * header's or the day's *Page actions* item). Pages open as the device's *Edit pages as* setting
  * says (`PREFERENCES.editMode`); the switch changes the mode of the page on
- * screen only. A page over page mode's cap (`page-mode-fit.ts`)
+ * screen only, until the app closes. A page over page mode's cap (`page-mode-fit.ts`)
  * stays in block mode, the switch saying why, as the page store's rows show
  * it. A switch keeps the caret and the place the page is scrolled to
  * (`page-mode-switch.ts`). No TipTap here: `PageEditor` imports this
@@ -18,9 +18,10 @@ import { blockerIn, blockerMessage, type PageModeBlocker } from '@/editor/page-m
 import {
   type BlockCaret,
   type PageModeOpening,
+  placeForPage,
+  placeToKeep,
   restoreScrollPlace,
   type ScrollPlace,
-  scrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import type { PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
 import { t } from '@/lib/i18n'
@@ -62,6 +63,9 @@ interface ChosenMode {
   mode: EditMode
 }
 
+/** The mode each page or day was last switched to: it opens in that again while the app runs. */
+export const switchedTo = new Map<string, EditMode>()
+
 /** Block mode's caret in block `id`, which it is editing; none when its editor is elsewhere. */
 function blockModeCaret(id: string): BlockCaret | null {
   const editor = getActiveEditor()
@@ -100,7 +104,8 @@ export function useIsShown(pageId: string): () => boolean {
 export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const [setting] = usePreference(PREFERENCES.editMode)
   const [chosen, setChosen] = useState<ChosenMode | null>(null)
-  const mode = chosen?.chosenFor === chosenFor ? chosen.mode : setting
+  const mode =
+    chosen?.chosenFor === chosenFor ? chosen.mode : (switchedTo.get(chosenFor) ?? setting)
   const blockCount = usePageBlockStore((s) => s.blocks.length)
   const total = usePageBlockStore((s) => s.truncatedTotal)
   const blocker = useMemo(() => blockerIn(total ?? blockCount), [blockCount, total])
@@ -123,7 +128,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     setOpening({
       pageId,
       cursor: focused === null ? null : (blockModeCaret(focused) ?? { blockId: focused, pos: 0 }),
-      place: scrollPlace(),
+      place: placeForPage(),
     })
     // The shortcut leaves the block focused: its blur commits it to the store page mode opens on.
     getActiveEditor()?.view.dom.blur()
@@ -191,13 +196,13 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
           return
         }
         takeCursor()
+        switchedTo.set(chosenFor, 'page')
         setChosen({ chosenFor, mode: 'page' })
         return
       }
       if (switching.current) return
       switching.current = true
       const at = editorRef.current?.cursor() ?? null
-      const place = scrollPlace()
       // Page mode's text first, then the store the block tree reads, fresh after it.
       void saved().then((ok) => {
         if (!ok) {
@@ -209,7 +214,10 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
           .load()
           .finally(() => {
             switching.current = false
+            // Read now: the page can be scrolled on during the save.
+            const place = placeToKeep()
             if (place !== null) placeInBlocks.current = { place, read: false }
+            switchedTo.set(chosenFor, 'blocks')
             setChosen({ chosenFor, mode: 'blocks' })
             if (at === null || !isShown()) return
             placeOnFocus(at)

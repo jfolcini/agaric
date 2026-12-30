@@ -382,21 +382,26 @@ describe('a drag', () => {
     expect(rowsOf(ed.state.doc).map(([, , text]) => text)).toEqual(['a', 'tall', 'b', 'c'])
   })
 
-  it('held near the bottom edge scrolls the page down, and near the top back up', async () => {
-    const ed = build(ROWS)
-    const scroller = ed.view.dom.parentElement as HTMLElement
-    scroller.style.overflowY = 'auto'
-    document.body.append(scroller)
-    onTestFinished(() => {
-      scroller.remove()
-    })
-    const at = overBoxes(ed)
+  it.each(['full', 'off'])(
+    'held near the bottom edge scrolls the page down, and near the top back up, with animations %s',
+    async (motion) => {
+      localStorage.setItem('agaric-motion', motion)
+      const ed = build(ROWS)
+      const scroller = ed.view.dom.parentElement as HTMLElement
+      scroller.style.overflowY = 'auto'
+      document.body.append(scroller)
+      onTestFinished(() => {
+        localStorage.removeItem('agaric-motion')
+        scroller.remove()
+      })
+      const at = overBoxes(ed)
 
-    await pressFirst(ed, at)
-    at('pointermove', window, 990)
-    await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(20))
-    at('pointermove', window, 10)
-    await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(20))
-    at('pointerup', window, 10)
-  })
+      await pressFirst(ed, at)
+      at('pointermove', window, 990)
+      await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(20))
+      at('pointermove', window, 10)
+      await vi.waitFor(() => expect(scroller.scrollTop).toBeLessThan(20))
+      at('pointerup', window, 10)
+    },
+  )
 })

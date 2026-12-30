@@ -84,15 +84,26 @@ function rowAtY(rows: readonly HTMLElement[], y: number): HTMLElement | undefine
   return rows[low]
 }
 
-/** The row a press at `y` starts on: the one pressed, or the one beside a press in the margin. */
+/** How far above the first row or below the last a press still starts on it. */
+const NEAR = 40
+
+/**
+ * The row a press at `y` starts on: the one pressed, or the nearest one to a press beside the
+ * rows, or just above or below them.
+ */
 function pressedRow(target: Element, y: number): HTMLElement | null {
   const row = rowOf(target)
   if (row !== null) return row
+  let nearest: Element | null = null
+  let least = NEAR
   for (const list of target.querySelectorAll('ul.block-tree')) {
     const { top, bottom } = list.getBoundingClientRect()
-    if (y >= top && y < bottom) return rowAtY(rowsIn(list), y) ?? null
+    const away = Math.max(top - y, y - bottom, 0)
+    if (away >= least) continue
+    least = away
+    nearest = list
   }
-  return null
+  return nearest === null ? null : (rowAtY(rowsIn(nearest), y) ?? null)
 }
 
 function swallowClick(event: MouseEvent): void {
@@ -127,12 +138,14 @@ interface Drag {
   distance: number
   /** The pointer is at `x, y`, or the area scrolled under it. Whether the drag is over blocks, not within its first one. */
   track: (x: number, y: number) => boolean
+  /** Escape ends the drag, the press still held. */
+  escapes: boolean
   /** The press ended; `within` is whether after a drag that ended in its first block. */
   end: (within: boolean) => void
 }
 
 /** Follow a drag until its press ends. Returns what ends it early. */
-function follow({ press, area, distance, track, end }: Drag): () => void {
+function follow({ press, area, distance, escapes, track, end }: Drag): () => void {
   let pointer = { x: press.clientX, y: press.clientY }
   let dragging = false
   let overBlocks = false
@@ -156,12 +169,21 @@ function follow({ press, area, distance, track, end }: Drag): () => void {
     overBlocks = track(pointer.x, pointer.y)
   }
 
+  /** The key goes on, and clears what the drag selected. */
+  const escape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !dragging) return
+    overBlocks = false
+    stop()
+    window.addEventListener('pointerup', () => takeClick(swallowClick), { once: true })
+  }
+
   const stop = (): void => {
     if (frame !== null) cancelAnimationFrame(frame)
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', stop)
     window.removeEventListener('pointercancel', stop)
     window.removeEventListener('blur', stop)
+    window.removeEventListener('keydown', escape, true)
     end(dragging && !overBlocks)
     dragging = false
     if (!overBlocks) return
@@ -174,6 +196,7 @@ function follow({ press, area, distance, track, end }: Drag): () => void {
   // The browser took the press over (a link's own drag), or the window lost its release.
   window.addEventListener('pointercancel', stop)
   window.addEventListener('blur', stop)
+  if (escapes) window.addEventListener('keydown', escape, true)
   return stop
 }
 
@@ -224,7 +247,15 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
       text.click()
     })
   }
-  return follow({ press, area, distance: MOUSE_DRAG_ACTIVATION_DISTANCE, track, end })
+  // The browser goes on with its own highlight, whatever the key.
+  return follow({
+    press,
+    area,
+    distance: MOUSE_DRAG_ACTIVATION_DISTANCE,
+    escapes: false,
+    track,
+    end,
+  })
 }
 
 /** A drag from beside block `id`: select the blocks from it to the pointer. */
@@ -258,7 +289,7 @@ function blocksDrag(id: string, press: PointerEvent, area: HTMLElement | null): 
     document.removeEventListener('selectionchange', dropHighlight)
   }
   // There is no text to select there, so a few pixels are a drag.
-  return follow({ press, area, distance: 4, track, end })
+  return follow({ press, area, distance: 4, escapes: true, track, end })
 }
 
 /** Highlight text, or select blocks, by a mouse drag that starts on, or beside, one of `pageStore`'s. */
