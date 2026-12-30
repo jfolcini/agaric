@@ -25,7 +25,7 @@ import { useSpaceStore } from '@/stores/space'
 type BootState = 'booting' | 'ready' | 'error'
 
 /**
- * Settings › General › *Open on startup*: anything but `last` replaces the
+ * Settings › General › *View at startup*: anything but `last` replaces the
  * restored view with the journal on today in the chosen mode. Runs before the
  * journal prefetch, so the prefetch reads the view the app will show.
  */

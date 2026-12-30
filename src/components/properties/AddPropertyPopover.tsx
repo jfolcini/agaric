@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -45,6 +46,7 @@ import {
 } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 export interface AddPropertyPopoverProps {
@@ -69,6 +71,10 @@ export interface AddPropertyPopoverProps {
   /** The trigger is a bare plus, without its words. */
   iconOnly?: boolean
 }
+
+/** A row the arrows of the search field mark. */
+const PICKER_ROW_CLASS =
+  'data-highlighted:bg-accent data-highlighted:text-accent-foreground coarse:min-h-(--touch-target)'
 
 /** Why `key` is no name for a new property, or null when it is one. */
 function refusedKey(key: string, t: TFunction): string | null {
@@ -152,13 +158,16 @@ export function AddPropertyPopover({
   // match, and none for one already there.
   const exact = filteredDefs.findIndex((d) => foldForSearch(d.key) === typedKey)
   const isHeld = exact === -1 && heldKeys.some((key) => foldForSearch(key) === typedKey)
+  const offersCreate =
+    newKey !== '' && keyError === null && !searchMatchesExistingDef && !creatingDef
   const { rowProps, fieldProps } = useMatchMark({
     search: defSearch,
-    itemCount: filteredDefs.length,
+    itemCount: filteredDefs.length + Number(offersCreate),
     start: typedKey === '' || isHeld ? -1 : Math.max(exact, 0),
     onTake: (index) => {
       const def = filteredDefs[index]
       if (def) void handleAddFromDef(def)
+      else setCreatingDef(true)
     },
   })
 
@@ -237,19 +246,21 @@ export function AddPropertyPopover({
         aria-invalid={keyError !== null}
         aria-describedby={keyError === null ? undefined : 'property-key-error'}
       />
-      <ScrollArea className="max-h-[min(240px,40vh)]">
+      <ScrollArea className="max-h-[min(240px,40vh)]" viewportClassName="[&>div]:!block">
         {filteredDefs.map((def, index) => (
           <Button
             key={def.key}
             {...rowProps(index)}
             variant="ghost"
             size="sm"
-            className="w-full justify-start gap-2 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+            className={cn('w-full justify-start gap-2', PICKER_ROW_CLASS)}
             onClick={() => void handleAddFromDef(def)}
           >
-            <span className="flex-1 text-left">{formatPropertyName(def.key, t)}</span>
-            <Badge tone="outline" className="font-mono text-xs">
-              {valueTypeLabel(def, t)}
+            <TruncatedText className="flex-1 text-left">
+              {formatPropertyName(def.key, t)}
+            </TruncatedText>
+            <Badge tone="outline" className="max-w-1/2 text-xs">
+              <TruncatedText>{valueTypeLabel(def, t)}</TruncatedText>
             </Badge>
           </Button>
         ))}
@@ -259,11 +270,12 @@ export function AddPropertyPopover({
 
       {/* "Create new definition" prompt —  sub-fix 7: surface the
           default value type so users know what they get when clicking. */}
-      {newKey && keyError === null && !searchMatchesExistingDef && !creatingDef && (
+      {offersCreate && (
         <Button
+          {...rowProps(filteredDefs.length)}
           variant="ghost"
           size="sm"
-          className="w-full text-muted-foreground"
+          className={cn('w-full text-muted-foreground', PICKER_ROW_CLASS)}
           onClick={() => setCreatingDef(true)}
         >
           {t('pageProperty.createButton', { name: newKey })}
@@ -283,6 +295,8 @@ export function AddPropertyPopover({
             <SelectTrigger
               id="new-def-type"
               className="w-full"
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the step Create leads to; its button, which had the focus, is gone
+              autoFocus
               aria-label={t('pageProperty.valueTypeLabel')}
             >
               <SelectValue />
@@ -336,6 +350,7 @@ export function AddPropertyPopover({
     >
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
       <MenuPopoverContent
+        align="start"
         className="space-y-2 p-3"
         aria-label={t('pageProperty.pickerLabel')}
         onCloseAutoFocus={keepFocusThatMovedOn}

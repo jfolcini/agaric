@@ -2,14 +2,18 @@ import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { InlinePropertyChip } from '@/components/properties/InlinePropertyChip'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
+import { unwrap } from '@/lib/app-error'
+import { commands } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
+import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { pageLinkIdAt } from '@/lib/link-chip'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
@@ -32,7 +36,8 @@ function renderChip(
     onEditProp: (prop: { key: string; value: string }) => void
     onNavigate: (id: string) => void
     onShowProperties: (blockId: string) => void
-    refItems: boolean
+    valueType: string
+    onWritten: () => void
   }> = {},
 ) {
   return render(
@@ -43,15 +48,21 @@ function renderChip(
       onEditKey={vi.fn()}
       onNavigate={handlers.onNavigate}
       onShowProperties={handlers.onShowProperties}
-      refItems={handlers.refItems}
+      valueType={handlers.valueType}
+      onWritten={handlers.onWritten}
     />,
   )
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 12, 9) })
   useResolveStore.setState({ cache: new Map(), version: 0 })
   useSpaceStore.setState({ currentSpaceId: null })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('InlinePropertyChip', () => {
@@ -65,6 +76,25 @@ describe('InlinePropertyChip', () => {
     expect(onEditProp).toHaveBeenCalledExactlyOnceWith({ key: 'effort', value: '2h' })
   })
 
+  // #8050 J6-21: said as a due date is, in full for the reader and the tooltip.
+  it('says a date near today in a word, and in full by name', () => {
+    const { rerender } = renderChip({ key: 'deadline', value: '2026-11-13', kind: 'date' })
+    expect(
+      screen.getByRole('button', { name: 'Deadline: Tomorrow, Friday, November 13, 2026' }),
+    ).toHaveTextContent('Tomorrow')
+
+    const items = ['2026-11-12', '2027-03-01']
+    rerender(
+      <InlinePropertyChip
+        blockId="BLOCK_1"
+        property={{ key: 'visits', value: items.join(', '), kind: 'list', items }}
+        onEditProp={vi.fn()}
+        valueType="date"
+      />,
+    )
+    expect(screen.getByRole('group')).toHaveTextContent('Visits:Today, Mar 1, 2027')
+  })
+
   // A datetime's chip shows its local date and time; the editor gets the stored value.
   it('shows a datetime as its local date and time', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
@@ -75,7 +105,11 @@ describe('InlinePropertyChip', () => {
       const onEditProp = vi.fn()
       renderChip({ key: 'meeting', value: '2026-11-14T08:30Z', kind: 'date' }, { onEditProp })
 
-      await user.click(screen.getByRole('button', { name: 'Meeting: 2026-11-14 09:30' }))
+      await user.click(
+        screen.getByRole('button', {
+          name: `Meeting: Saturday 09:30, ${formatFullDate(new Date(2026, 10, 14, 12))} 09:30`,
+        }),
+      )
 
       expect(onEditProp).toHaveBeenCalledExactlyOnceWith({
         key: 'meeting',
@@ -93,12 +127,12 @@ describe('InlinePropertyChip', () => {
       const items = ['2026-11-14T08:30Z', '2026-11-15T23:00Z']
       renderChip(
         { key: 'slots', value: items.join(', '), kind: 'list', items },
-        { onShowProperties: vi.fn() },
+        { onShowProperties: vi.fn(), valueType: 'datetime' },
       )
 
-      expect(
-        screen.getByRole('button', { name: 'Slots: 2026-11-14 09:30, 2026-11-16 00:00' }),
-      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Slots:/ })).toHaveTextContent(
+        'Saturday 09:30, Monday 00:00',
+      )
     } finally {
       vi.unstubAllEnvs()
     }
@@ -133,6 +167,9 @@ describe('InlinePropertyChip', () => {
 
       expect(onNavigate).toHaveBeenCalledExactlyOnceWith(TARGET)
       expect(onEditProp).not.toHaveBeenCalled()
+      // What a Ctrl or middle click, and a link's preview, go by (#8050 J6-18).
+      expect(pageLinkIdAt(screen.getByText('Quick Notes'))).toBe(TARGET)
+      expect(pageLinkIdAt(screen.getByText('Owner:'))).toBeUndefined()
     })
 
     // The boot preload leaves out blocks, other spaces' pages and evicted entries.
@@ -211,21 +248,36 @@ describe('InlinePropertyChip', () => {
       )
     })
 
-    it("opens the block's property drawer on click, not the text editor", async () => {
+    // #8050 J6-33
+    it('is ticked by a click, which opens nothing', async () => {
+      seedBlocks()
+      vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
+        dispatch(cmd, args),
+      )
       const user = userEvent.setup()
       const onShowProperties = vi.fn()
-      const onEditProp = vi.fn()
-      renderChip(
-        { key: 'billable', value: 'true', kind: 'boolean' },
-        { onShowProperties, onEditProp },
+      const onWritten = vi.fn()
+      render(
+        <InlinePropertyChip
+          blockId={SEED_IDS.BLOCK_GS_1}
+          property={{ key: 'billable', value: 'false', kind: 'boolean' }}
+          onEditProp={vi.fn()}
+          onShowProperties={onShowProperties}
+          onWritten={onWritten}
+        />,
       )
 
       await user.click(
-        screen.getByRole('button', { name: `Billable: ${t('property.booleanTrue')}` }),
+        screen.getByRole('checkbox', {
+          name: `Billable: ${t('property.booleanFalse')}`,
+          checked: false,
+        }),
       )
 
-      expect(onShowProperties).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
-      expect(onEditProp).not.toHaveBeenCalled()
+      await waitFor(() => expect(onWritten).toHaveBeenCalledOnce())
+      expect(onShowProperties).not.toHaveBeenCalled()
+      const held = unwrap(await commands.getProperties(SEED_IDS.BLOCK_GS_1))
+      expect(held.find((p) => p.key === 'billable')?.value_bool).toBe(1)
     })
 
     it('has no a11y violations (boolean)', async () => {
@@ -252,7 +304,7 @@ describe('InlinePropertyChip', () => {
       })
       renderChip(
         { key: 'links', value: `${TARGET}, PAGE_B`, kind: 'list', items: [TARGET, 'PAGE_B'] },
-        { refItems: true },
+        { valueType: 'ref' },
       )
       expect(screen.getByRole('group', { name: 'Links: Roadmap, Budget' })).toBeInTheDocument()
     })

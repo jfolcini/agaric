@@ -254,6 +254,42 @@ describe('the message of a page undo or redo (#7599)', () => {
   })
 
   it.each([
+    ['set_todo_state', { state: 'DONE', skipOccurrence: false }, 'task state change'],
+    ['set_due_date', { date: '2099-01-02' }, 'date change'],
+    ['set_priority', { level: '1' }, 'priority change'],
+  ])(
+    'says what %s changed, undone and redone, and undone again (#8049)',
+    async (cmd, args, what) => {
+      const id = idOf('First idea')
+      dispatch('set_todo_state', { blockId: id, state: 'TODO', skipOccurrence: false })
+      nextStep()
+      const { op_refs } = dispatch(cmd, { blockId: id, ...args }) as { op_refs: OpRef[] }
+      act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+
+      await undo()
+      await expectMessage(`Undid ${what}: “First idea”`)
+      await redo()
+      await expectMessage(`Redid ${what}: “First idea”`)
+      await undo()
+      await expectMessage(`Undid ${what}: “First idea”`)
+    },
+  )
+
+  it('says one change for a reopened task, whose completion time goes with it', async () => {
+    const id = idOf('First idea')
+    dispatch('set_todo_state', { blockId: id, state: 'DONE', skipOccurrence: false })
+    const { op_refs } = dispatch('set_todo_state', {
+      blockId: id,
+      state: 'TODO',
+      skipOccurrence: false,
+    }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+
+    await undo()
+    await expectMessage('Undid task state change: “First idea”')
+  })
+
+  it.each([
     ['whose text cannot be read', () => Promise.reject({ kind: 'internal', message: 'no answer' })],
     [
       'without text',
