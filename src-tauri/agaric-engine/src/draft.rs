@@ -145,18 +145,28 @@ async fn has_peer(conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
 
 /// Delete `block_id`'s draft as the editor does when it leaves the block,
 /// typed in or not. A draft that waits for its block ([`DraftWrite::Waits`])
-/// is kept.
+/// is kept: the engine lacks the block, the device has a peer, and the
+/// block's row holds the draft's text. A draft of other text is one the
+/// editor wrote and took back.
 pub async fn discard_draft(
     pool: &SqlitePool,
     state: &crate::loro::shared::LoroState,
     device_id: &str,
     block_id: &BlockId,
 ) -> Result<(), AppError> {
+    let id = block_id.as_str();
     let held = crate::apply::loro_apply::engine_block_content(state, device_id, block_id)?;
-    if held.is_none() && has_peer(&mut *pool.acquire().await?).await? {
-        return Ok(());
+    if held.is_some() || !has_peer(&mut *pool.acquire().await?).await? {
+        return delete_draft(pool, id).await;
     }
-    delete_draft(pool, block_id.as_str()).await
+    sqlx::query!(
+        "DELETE FROM block_drafts WHERE block_id = ?1 \
+         AND content IS NOT (SELECT content FROM blocks WHERE id = ?1)",
+        id,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Delete a draft row within an existing transaction.

@@ -18,7 +18,7 @@ Session 5404's guard kept the draft and wrote nothing. That hides the words unti
 
 `recover_single_draft` now deletes the orphan rows it skips; its caller deleted every row it was done with, the kept one included.
 
-The editor discards the draft of every block it leaves, typed in or not (`useEditorBlur`), so moving the cursor through the block deleted the kept row. The `delete_draft` command now goes through `draft::discard_draft`, which keeps a row while the engine lacks its block and the device has a peer.
+The editor discards the draft of every block it leaves, typed in or not (`useEditorBlur`), so moving the cursor through the block deleted the kept row. The `delete_draft` command now goes through `draft::discard_draft`, which keeps a row while the engine lacks its block, the device has a peer, and the block's row holds the draft's text. Without the last condition a draft of text the user typed and took out again within the autosave's two seconds was kept too, and the next write-back put the text back on both devices (the reviewer's second look).
 
 ## Not fixed
 
@@ -45,8 +45,9 @@ Each part broken once with `just falsify`:
 - the kept row left holding the draft's own text: `a_waiting_draft_merged_with_a_peers_edit_is_written_once` (`left: 1, right: 0` flushed, the words written a second time);
 - the kept row left holding the draft's own base: `a_waiting_draft_with_no_base_keeps_what_the_peer_wrote_since` (`from A, typed on B`, without what A wrote);
 - the editor's discard deleting a waiting row: `a_draft_that_waits_for_its_block_outlives_the_editor_leaving_the_block` (`0` drafts, not `1`);
-- the discard keeping a row whose block the engine holds, or one on a device with no peer: the same test's second half and the no-peer test (`1` draft, not `0`).
+- the discard keeping a row whose block the engine holds, or one on a device with no peer: the same test's second half and the no-peer test (`1` draft, not `0`);
+- the discard keeping a draft of text the row does not hold: `a_draft_of_text_taken_back_is_discarded_though_the_engine_lacks_its_block` (`1` draft, not `0`).
 
 ## What ran
 
-`just check-be` on `main` as of #8126: format, clippy, and the 7,387 tests of the three crates changed and what depends on them, all green. `just gen-sqlx` for the two new queries, and `specta_tests` for two doc comments in `bindings.ts`. No spec in a browser or on the real binary: the failure needs two devices and a kill between a sync and a boot, which only this file's two-device harness has.
+`just check-be` on `main` as of #8126: format, clippy, and the 7,388 tests of the three crates changed and what depends on them, all green. `just gen-sqlx` for the three new queries, and `specta_tests` for two doc comments in `bindings.ts`. No spec in a browser or on the real binary: the failure needs two devices and a kill between a sync and a boot, which only this file's two-device harness has.

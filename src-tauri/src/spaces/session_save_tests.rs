@@ -1444,7 +1444,8 @@ async fn a_waiting_draft_with_no_base_keeps_what_the_peer_wrote_since() {
 }
 
 /// The editor discards the draft of every block it leaves. One that waits
-/// for its block is kept, and one whose block the engine holds is not.
+/// for its block is kept, and one whose block the engine holds is not,
+/// whatever it reads.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_draft_that_waits_for_its_block_outlives_the_editor_leaving_the_block() {
     let (a, mut b, space, block) = a_block_a_peer_made().await;
@@ -1456,11 +1457,40 @@ async fn a_draft_that_waits_for_its_block_outlives_the_editor_leaving_the_block(
 
     let changed = b.pull(&a, &space).await;
     b.end_session(complete(changed)).await;
-    type_on_b(&b, &block).await;
+    agaric_engine::draft::save_draft(&b.pool, DEV_B, block.as_str(), "from A", Some("from A"))
+        .await
+        .unwrap();
     leave_the_block(&b, &block).await;
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
         (Some("from A".into()), "from A".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// Text typed in such a block and taken out again before the editor leaves
+/// is a draft of text the row does not hold: it is discarded, or the next
+/// write-back would put the text back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_of_text_taken_back_is_discarded_though_the_engine_lacks_its_block() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    agaric_engine::draft::save_draft(
+        &b.pool,
+        DEV_B,
+        block.as_str(),
+        "from A #oops",
+        Some("from A"),
+    )
+    .await
+    .unwrap();
+
+    leave_the_block(&b, &block).await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        (None, "from A".into(), 0)
     );
     a.shutdown();
     b.shutdown();
