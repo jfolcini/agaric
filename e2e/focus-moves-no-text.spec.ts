@@ -93,6 +93,7 @@ test.describe('focus moves no text sideways @editor @pages', () => {
     const { pageId, ids } = await seedPage(page, 'Survey', [
       [0, long],
       [0, `In a list: ${long}`],
+      [0, 'שלום עולם'],
     ])
     await ipc(page, 'set_property', {
       blockId: ids[1],
@@ -132,13 +133,16 @@ test.describe('focus moves no text sideways @editor @pages', () => {
       })
     await expect(embedded(ids[1] as string).locator('.list-marker')).toBeVisible()
     const locked = await Promise.all(ids.map(places))
-    for (const { starts } of locked) {
+    for (const { starts } of locked.slice(0, 2)) {
       expect(Object.keys(starts).length).toBeGreaterThan(1)
       expect(new Set(Object.values(starts)).size, 'each line under the first').toBe(1)
     }
     await embed.getByRole('button', { name: 'Edit this embed in place' }).click()
     for (const [i, id] of ids.entries()) {
-      if (i > 0) await embedded(id).getByText('In a list').click()
+      if (i > 0)
+        await embedded(id)
+          .getByText(i === 1 ? 'In a list' : 'שלום')
+          .click()
       await expect(embedded(id).locator('.ProseMirror')).toBeVisible()
       expect(locked[i]?.mark).toBeDefined()
       expect(await places(id)).toEqual(locked[i])

@@ -406,6 +406,10 @@
 .embed-row-editing .ProseMirror {
   @apply text-block-sm;
 }
+/* `dir="auto"` finds no text of its own round the editor, whose lines have theirs. */
+.embed-row-editing:has(.ProseMirror > :first-child:dir(rtl)) {
+  direction: rtl;
+}
 /* A locked heading has no rule under it. */
 .block-tree .embed-row-editing .ProseMirror :is(h1, h2) {
   @apply border-b-0 pb-0;
