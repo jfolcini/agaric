@@ -256,7 +256,10 @@ export function TabBar(): React.ReactElement | null {
     if (strip === null) return
     const resized = new ResizeObserver(() => showActiveTab())
     resized.observe(strip)
-    return () => resized.disconnect()
+    return () => {
+      resized.disconnect()
+      setHeld(NOTHING_HELD)
+    }
   }, [strip])
 
   // A touch phone has no tab bar: it navigates through the sidebar and
@@ -270,13 +273,12 @@ export function TabBar(): React.ReactElement | null {
 
   /**
    * Close a tab with the mouse: the next one takes its width, and the strip keeps its own, which
-   * would scroll it back, so the next × is where this one was. The bar goes with the last tab but one.
+   * would scroll it back, so the next × is where this one was.
    */
   function closeUnderPointer(i: number) {
     const width = tabRefs.current[i]?.getBoundingClientRect().width
     const next = tabs[i + 1]
-    if (tabs.length <= 2) setHeld(NOTHING_HELD)
-    else if (next && width && !isTouch) {
+    if (next && width && !isTouch) {
       setHeld(({ tabs: widths }) => ({
         tabs: { ...widths, [next.id]: width },
         strip: strip?.scrollWidth,

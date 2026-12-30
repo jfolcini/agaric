@@ -100,7 +100,7 @@ test.describe('Tab strip: middle click and reorder (#5691) @pages', () => {
     // The strip went from under the pointer, and the width with it.
     await page.keyboard.press('Control+Shift+T')
     await expect(tabs(page)).toHaveText(['Getting Started', 'Projects'])
-    expect(await width(tabs(page).nth(1))).toBeLessThan(wide)
+    expect(await width(tabs(page).nth(1))).toBeLessThan((narrow + wide) / 2)
   })
 
   test('so it does in a strip scrolled to its end', async ({ page }) => {
