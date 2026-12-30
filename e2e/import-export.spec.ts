@@ -11,6 +11,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   closePageProperties,
   expect,
+  expectViewLoaded,
   getInvokeCalls,
   importFile,
   importFolder,
@@ -607,7 +608,7 @@ test.describe('Import run and result controls @markdown @settings', () => {
     expect(await personalTitles(page)).not.toContain('left-c')
   })
 
-  test('an import that ends in another space says so there, and its View opens the page @spaces', async ({
+  test('an import that ends in another space says so there, and its View opens Pages @spaces', async ({
     page,
   }) => {
     await navigateToDataSettings(page)
@@ -623,8 +624,10 @@ test.describe('Import run and result controls @markdown @settings', () => {
     expect(await personalTitles(page)).toEqual(expect.arrayContaining(['gone-a', 'gone-b']))
 
     await toast.getByRole('button', { name: 'View', exact: true }).click()
-    await expect(page.locator('[aria-label="Page title"]')).toHaveText('gone-b')
-    await expect(rowOf(page, 'gone-b-body')).toBeVisible()
+    await expectViewLoaded(page, 'Pages')
+    for (const title of ['gone-a', 'gone-b']) {
+      await expect(page.getByRole('grid').getByText(title, { exact: true })).toBeVisible()
+    }
 
     await navigateToDataSettings(page)
     await expect(page.getByTestId('import-result')).toContainText('Imported “2 files”')
