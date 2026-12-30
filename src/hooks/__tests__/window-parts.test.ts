@@ -43,6 +43,18 @@ describe('focusPart', () => {
     expect(at()).toBe('pane')
   })
 
+  it('does not go back to a place left behind in the part since', () => {
+    show(SIDEBAR + PAGE)
+    document.getElementById('field')?.focus()
+    focusPart(1)
+    focusPart(1)
+    expect(at()).toBe('field')
+    document.getElementById('header')?.focus()
+    document.getElementById('other')?.focus()
+    focusPart(1)
+    expect(at()).toBe('main-content')
+  })
+
   it('takes the page itself where what had the focus is gone, and nothing where it is alone', () => {
     show(SIDEBAR + PAGE)
     document.getElementById('header')?.focus()

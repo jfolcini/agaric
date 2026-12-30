@@ -1,6 +1,7 @@
 /** F6 and Shift+F6: the focus goes round the sidebar, the page and the side pane, each back to where it was. */
 
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
+import { afterPress } from '@/hooks/useEditorBlur'
 import { giveFocusTo } from '@/hooks/useFocusOnClose'
 import { rememberFocus, type RememberedFocus } from '@/hooks/useReturnFocus'
 import { isOverlayOpen } from '@/stores/back-handlers'
@@ -32,7 +33,9 @@ function leave(part: Part): void {
   const onFocusIn = ({ target }: FocusEvent): void => {
     if (!(target as Element).closest(part.selector)) return
     document.removeEventListener('focusin', onFocusIn)
-    remembered.letGo()
+    // Whoever goes on from here does not go back to where they were.
+    left.delete(part)
+    afterPress(remembered.letGo)
   }
   document.addEventListener('focusin', onFocusIn)
 }
