@@ -82,6 +82,8 @@ export interface NotionPage {
   dateKeys: string[]
   /** Its property lines whose date had a time, which a date does not keep. */
   timesDropped: string[]
+  /** Its property lines whose name no property can have, kept as text. */
+  keptAsText: string[]
 }
 
 /**
@@ -101,6 +103,9 @@ export function notionToMarkdown(content: string, title: string): NotionPage {
   while (body[0]?.trim() === '') body.shift()
 
   const head = properties === null ? [] : [...properties.lines, '']
+  if (properties !== null && properties.keptAsText.length > 0) {
+    head.push(...properties.keptAsText, '')
+  }
   if (heading !== undefined && heading.slice(2).trim() !== title) head.push(heading, '')
   let fence: string | null = null
   const text = [...head, ...htmlBlocksToCallouts(body)]
@@ -118,6 +123,7 @@ export function notionToMarkdown(content: string, title: string): NotionPage {
     content: text,
     dateKeys: properties?.dateKeys ?? [],
     timesDropped: properties?.timesDropped ?? [],
+    keptAsText: properties?.keptAsText ?? [],
   }
 }
 
@@ -125,20 +131,26 @@ export function notionToMarkdown(content: string, title: string): NotionPage {
  * The lines under a page's title as `key:: value` lines, a date as its day, or
  * null when one of them is no property or none has a value: they are prose
  * then, as they are under a first line that ends in its colon and heads the
- * others. A property with no value writes no line, and a name that makes a key
+ * others. A property with no value writes no line, one under a name no property
+ * can have stays text, and a name that makes a key
  * another has taken, as {@link foldPropertyKey} folds them, is `key-2` and on.
  */
 function propertyLines(
   block: readonly string[],
-): { lines: string[]; dateKeys: string[]; timesDropped: string[] } | null {
+): ({ lines: string[] } & Omit<NotionPage, 'content'>) | null {
   const lines: string[] = []
   const dateKeys: string[] = []
   const timesDropped: string[] = []
+  const keptAsText: string[] = []
   const taken = new Set<string>()
   for (const [at, line] of block.entries()) {
     const property = propertyLine(line)
     if (property === null || (at === 0 && line.endsWith(':'))) return null
     if (property.value === '') continue
+    if (property.key === null) {
+      keptAsText.push(line.trim())
+      continue
+    }
     let key = property.key
     for (let n = 2; taken.has(foldPropertyKey(key)); n += 1) key = `${property.key}-${n}`
     taken.add(foldPropertyKey(key))
@@ -147,7 +159,7 @@ function propertyLines(
     if (date?.timed === true) timesDropped.push(line.trim())
     lines.push(`${key}:: ${date?.day ?? property.value}`)
   }
-  return lines.length === 0 ? null : { lines, dateKeys, timesDropped }
+  return lines.length === 0 ? null : { lines, dateKeys, timesDropped, keptAsText }
 }
 
 /** The day a value that is wholly one Notion date names, or null. */
@@ -173,11 +185,11 @@ function fenceAfter(open: string | null, line: string): string | null {
 
 /**
  * `Key: value` as its key, in the alphabet a property key allows (`Due date` is
- * `due-date`), and its value, or null when the line is not one. A key
- * the app reserves (`Space`, `Created at`) makes it none: the import drops such
- * a page property without a word, while prose keeps the line.
+ * `due-date`), and its value, or null when the line is not one. The key is
+ * null when the name has none of its letters (`状态`) or is one the app
+ * reserves (`Space`, `Created at`).
  */
-function propertyLine(line: string): { key: string; value: string } | null {
+function propertyLine(line: string): { key: string | null; value: string } | null {
   const match = PROPERTY_LINE_RE.exec(line.trim())
   if (match === null || MARKDOWN_LINE_RE.test(line.trim())) return null
   const key = (match[1] as string)
@@ -186,8 +198,8 @@ function propertyLine(line: string): { key: string; value: string } | null {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  if (key === '' || FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))) return null
-  return { key, value: (match[2] ?? '').trim() }
+  const none = key === '' || FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))
+  return { key: none ? null : key, value: (match[2] ?? '').trim() }
 }
 
 /** Each `<aside>` and `<details>` block of `lines` as a `> [!note]` callout. */

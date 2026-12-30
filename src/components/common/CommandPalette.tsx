@@ -451,11 +451,12 @@ export function PaletteBody({
     }
     const nothing = { ...NO_ANSWER, query: effectiveQuery, linkMode }
     // `spaceIsReady` can be true with no space, and `searchBlocksPartitioned` rejects that scope.
+    const gen = searchGen.next()
     if (currentSpaceId == null) {
       setAnswer(nothing)
+      setLoading(false)
       return
     }
-    const gen = searchGen.next()
     setLoading(true)
 
     const spaceId = currentSpaceId
@@ -706,8 +707,8 @@ export function PaletteBody({
   // The row Enter runs, `value` of its CommandItem.
   const [choice, setChoice] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
-  // Whether the arrow keys chose that row since the text last changed.
-  const arrowedRef = useRef(false)
+  // Whether the arrow keys or an opened menu chose that row since the text last changed.
+  const chosenRef = useRef(false)
   // Whether Enter waits for the answer to the typed text.
   const enterWaitsRef = useRef(false)
   const [tagsAnsweredFor, setTagsAnsweredFor] = useState<string | null>(null)
@@ -717,13 +718,13 @@ export function PaletteBody({
       : mode === 'tags' && tagsAnsweredFor !== trimmedQuery
 
   useEffect(() => {
-    arrowedRef.current = false
+    chosenRef.current = false
     enterWaitsRef.current = false
   }, [query, mode])
 
   // cmdk scrolls to the row that was lit before this one.
   useEffect(() => {
-    if (arrowedRef.current) rowOf(choice)?.scrollIntoView({ block: 'nearest' })
+    if (chosenRef.current) rowOf(choice)?.scrollIntoView({ block: 'nearest' })
   }, [choice])
 
   function listRows(): HTMLElement[] {
@@ -753,6 +754,7 @@ export function PaletteBody({
     const parsed = parseRowValue(row?.dataset['value'])
     if (row === null || parsed === null) return false
     enterWaitsRef.current = false
+    chosenRef.current = true
     setChoice(row.dataset['value'] ?? '')
     setActionMenu({
       rowType: parsed.type,
@@ -792,7 +794,7 @@ export function PaletteBody({
       const at = rows.findIndex((row) => row.dataset['value'] === choice)
       const to = at + (e.key === 'PageUp' ? -PAGE_ROWS : PAGE_ROWS)
       enterWaitsRef.current = false
-      arrowedRef.current = true
+      chosenRef.current = true
       setChoice(rows.at(Math.min(Math.max(to, 0), rows.length - 1))?.dataset['value'] ?? '')
       return true
     }
@@ -830,7 +832,7 @@ export function PaletteBody({
       // The rows on screen are another text's; `takeAnswer` runs the row this one gets.
       // oxlint-disable-next-line typescript/no-deprecated -- WebKit marks the Enter that confirms an input method's word by keyCode 229 alone
       const composing = e.nativeEvent.isComposing || e.keyCode === 229
-      if (answerPending && !arrowedRef.current && !composing) {
+      if (answerPending && !chosenRef.current && !composing) {
         e.preventDefault()
         enterWaitsRef.current = true
       }
@@ -839,7 +841,7 @@ export function PaletteBody({
     if (tryFieldKey(e)) return
     if (movesChoice(e)) {
       enterWaitsRef.current = false
-      arrowedRef.current = true
+      chosenRef.current = true
     }
     if (e.key === 'Backspace') {
       // Backspace on an empty input in commands mode returns to search mode
@@ -1041,21 +1043,14 @@ export function PaletteBody({
           [pageTitle, alias].some((name) => wordsBegin(trimmedQuery, name)),
         )
       : []
-  // The better match, which the tags can bring in after the answer.
-  const best =
-    exact !== undefined
-      ? `page:${exact.pageId}`
-      : tag !== undefined
-        ? `tag:${tag.tag_id}`
-        : day !== null
-          ? `day:${day}`
-          : null
   // cmdk keeps its choice when rows come in above it, and is left with none when several rows go at
-  // once, so the first row takes it, unless the arrow keys chose one that is still there.
+  // once, so the first row takes it, unless the user chose one that is still there.
   const takeAnswer = useEffectEvent(() => {
     if (answerPending) return
-    const row = (arrowedRef.current ? rowOf(choice) : undefined) ?? listRows()[0]
-    if (row !== undefined) setChoice(row.dataset['value'] ?? '')
+    const chosen = chosenRef.current ? rowOf(choice) : undefined
+    const row = chosen ?? listRows()[0]
+    // A chosen row is lit already, and `choice` can be the one before it here.
+    if (chosen === undefined && row !== undefined) setChoice(row.dataset['value'] ?? '')
     if (!enterWaitsRef.current) return
     enterWaitsRef.current = false
     const ctrlKey = newTabRef.current
@@ -1068,7 +1063,8 @@ export function PaletteBody({
   })
   // Reopened while it still leaves, the palette is the same one with other recent pages.
   const firstRecent = recents[0]?.id
-  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, best, firstRecent, mode])
+  // `tags` can bring in a better match after the answer.
+  useEffect(() => takeAnswer(), [answer, tagsAnsweredFor, tags, firstRecent, mode])
 
   const renderGroups = (shown: typeof groups) => (
     <SearchModeGroups
@@ -1181,7 +1177,7 @@ export function PaletteBody({
         ref={listRef}
         className="max-h-[60dvh]"
         onPointerMove={() => {
-          arrowedRef.current = false
+          chosenRef.current = false
         }}
         onClickCapture={handleListClickCapture}
         {...middleClick}

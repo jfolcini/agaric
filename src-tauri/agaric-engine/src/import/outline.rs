@@ -90,7 +90,11 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     );
 
     let body = strip_leading_properties(&normalized, |_, key, value| {
-        push_page_property(key, value, &mut frontmatter, &mut frontmatter_list_items);
+        if !push_page_property(key, value, &mut frontmatter, &mut frontmatter_list_items) {
+            let (line, warning) = reserved_page_property(key, value);
+            frontmatter_text.push(line);
+            frontmatter_warnings.push(warning);
+        }
     });
 
     let mut warnings = frontmatter_warnings;
@@ -162,6 +166,14 @@ fn push_page_property(
     frontmatter.push((list_key.to_string(), items.join(", ")));
     list_items.insert(list_key.to_string(), items);
     true
+}
+
+/// A Logseq page property under a reserved key as the text an import keeps it
+/// in, and the warning that says so.
+fn reserved_page_property(key: &str, value: &str) -> (String, String) {
+    let line = format!("{key}: {value}");
+    let warning = format!("front matter `{line}` was kept as text: it {RESERVED_NAME}");
+    (line, warning)
 }
 
 /// The page names of a Logseq list value, `a, [[B, Inc]], #c`: split on the
@@ -330,7 +342,8 @@ fn source_outline(
 /// Logseq `key:: value` lines, whose values read as a block's do
 /// ([`read_source_property_value`]). Each key is known by its line, counted
 /// from 1, and the first line no page property is read from is named in
-/// `output.frontmatter_refusal`: a page has no block to keep it in as text.
+/// `output.frontmatter_refusal`: a page has no block to keep it in as text. A
+/// merge makes one, of `output.frontmatter_text`.
 /// Returns the buffer with their lines left blank, so a block after them
 /// names its line in the buffer.
 fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
@@ -340,14 +353,14 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
     if let Some((yaml, split)) = front_matter_fence(normalized)
         .and_then(|(yaml, len)| Some((yaml, normalized.split_at_checked(len)?)))
     {
-        let mut warnings = Vec::new();
         let scan = scan_frontmatter(
             yaml,
             &mut output.frontmatter_list_items,
-            &mut warnings,
+            &mut output.warnings,
             false,
         );
         output.frontmatter = scan.pairs;
+        output.frontmatter_text = scan.text;
         let lines = scan.key_lines.into_iter();
         output.frontmatter_lines = lines.map(|(key, line)| (key, line + 1)).collect();
         refusal = scan.unread.map(|(line, why)| (line + 1, why));
@@ -363,6 +376,9 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
         let fm = &mut output.frontmatter;
         let value = read_source_property_value(value);
         let why = if !push_page_property(key, &value, fm, &mut output.frontmatter_list_items) {
+            let (text, warning) = reserved_page_property(key, &value);
+            output.frontmatter_text.push(text);
+            output.warnings.push(warning);
             format!("`{key}` is kept by the app, not the front matter")
         } else {
             let (stored, _) = fm.last().expect("a page property was pushed");

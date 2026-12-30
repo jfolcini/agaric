@@ -68,7 +68,7 @@ export const history: Record<string, string> = {
   'history.revertingButton': 'Wird zurückgesetzt...',
   'history.revertSelectedButton': 'Ausgewählte zurücksetzen',
   'history.clearSelectionButton': 'Auswahl aufheben',
-  'history.keyboardHint': 'Leertaste zum Umschalten, Enter zum Zurücksetzen',
+  'history.keyboardHint': 'Leertaste zum Umschalten, Eingabetaste zum Zurücksetzen',
   'history.olderNotSelected':
     'Ältere Änderungen sind noch nicht geladen und daher nicht ausgewählt',
   'history.retryButton': 'Erneut versuchen',
@@ -241,7 +241,7 @@ export const history: Record<string, string> = {
   'history.touchNavPrev': 'Vorheriger Eintrag',
   'history.touchNavNext': 'Nächster Eintrag',
   'trash.searchClear': 'Filter löschen',
-  'trash.batchHint': 'Tipp: Shift+Klick, um einen Bereich auszuwählen',
+  'trash.batchHint': 'Tipp: Umschalt+Klick, um einen Bereich auszuwählen',
   'trash.blockRestored': 'Block wiederhergestellt',
   'trash.restoredTo': 'Wiederhergestellt in {{page}}',
   'trash.restoredNamed': '„{{name}}“ wiederhergestellt',

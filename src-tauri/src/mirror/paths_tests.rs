@@ -89,6 +89,14 @@ fn a_namespace_is_a_folder_per_segment() {
 }
 
 #[test]
+fn an_address_in_a_title_is_one_segment() {
+    assert_eq!(
+        title_path("Links/https://example.com/a"),
+        "Links/https___example.com/a"
+    );
+}
+
+#[test]
 fn a_long_cjk_segment_is_cut_on_a_char_boundary() {
     let title = "漢".repeat(100);
     let cut = sanitize_segment(&title);
@@ -309,16 +317,19 @@ fn a_renamed_adopted_page_keeps_its_folder_until_its_namespace_changes() {
         entry("01A", "Bar"),
         entry("01B", "Projects/Roadmap"),
         entry("01C", "Archive/Baz"),
+        entry("01D", "https://example.com"),
     ];
     let pinned = HashMap::from([
         ("01A".to_owned(), pin("pages/Foo.md", "Foo")),
         ("01B".to_owned(), pin("Projects/Plan.md", "Projects/Plan")),
         ("01C".to_owned(), pin("pages/Baz.md", "Baz")),
+        ("01D".to_owned(), pin("pages/Example.md", "Example")),
     ]);
     let layout = adopted_layout(&pages, &pinned);
     // Renamed in place, in the folder the file was adopted in.
     assert_eq!(layout["01A"], "pages/Bar.md");
     assert_eq!(layout["01B"], "Projects/Roadmap.md");
+    assert_eq!(layout["01D"], "pages/https___example.com.md");
     // Its namespace changed: at the path the mirror names.
     assert_eq!(layout["01C"], "Archive/Baz.md");
 }
