@@ -76,7 +76,8 @@ describe('drawSporePrint', () => {
   it('has a colour for each weekday, others in dark', () => {
     const week = [22, 23, 24, 25, 26, 27, 28].map((day) => `2026-11-${day}`)
     const colors = [false, true].flatMap((dark) =>
-      week.map((date) => colorOf(calls({ date, dark }))),
+      // A small print has the colour of a large one in fewer grains.
+      week.map((date) => colorOf(calls({ date, dark, radius: 10 }))),
     )
     expect(new Set(colors).size).toBe(14)
     expect(colors[0]).toBe('oklch(.62 .07 82)')

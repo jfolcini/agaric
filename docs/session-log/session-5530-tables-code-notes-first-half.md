@@ -8,7 +8,7 @@ The first 16 entries under *Tables, code, equations, footnotes* of #8046. One wa
 - **A table may be wider than a phone.** Under 640 px one of three columns or more is as wide as its text asks, 14rem a cell at most; one of two columns still wraps. The fade at its edge is CSS alone: a scroll timeline moves two registered lengths of a mask. An engine without scroll timelines draws the table as before.
 - **The opening fence is a small label in the code's own padding**, and the closing one is not drawn. The two lines around the code took 40 px, which everything below moved by on each click.
 - **`/table` on touch** puts in three by three at once. The size grid stays behind the toolbar's *Table* button, its squares 36 px on touch.
-- **Down in a table or code that ends the page, in Blocks mode,** starts a block under it through Enter's own path, so an equation or a divider there does the same.
+- **Down in a table or code that ends the page, in Blocks mode,** starts a block under it through Enter's own path.
 
 ## Traps
 

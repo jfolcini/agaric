@@ -179,7 +179,7 @@ for (const width of ['phone', 'desktop'] as const) {
   })
 }
 
-test('a tall diagram is capped inline and shows the fade, and its viewer fits it under the buttons @editor @mobile', async ({
+test('a tall diagram is capped inline and shows the fade, and its viewer fits it between the buttons @editor @mobile', async ({
   page,
 }) => {
   await openSeeded(page, 'desktop', [TALL_FLOWCHART])
@@ -198,6 +198,8 @@ test('a tall diagram is capped inline and shows the fade, and its viewer fits it
   const copy = await boxOf(page.getByTestId('diagram-viewer-copy'))
   const surface = await boxOf(page.getByTestId('diagram-viewer-surface'))
   expect(surface.y).toBeGreaterThanOrEqual(copy.y + copy.height)
+  const zoom = await boxOf(page.getByTestId('diagram-viewer-zoom-controls'))
+  expect(surface.y + surface.height).toBeLessThanOrEqual(zoom.y)
 })
 
 /**
@@ -567,7 +569,7 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
     await expect(surface).toBeVisible()
     const fitted = await surfaceTransform(surface)
     // Bottom-right of the screen, well below the fitted diagram.
-    const outside = { x: VIEWPORTS.desktop.width - 100, y: VIEWPORTS.desktop.height - 60 }
+    const outside = { x: VIEWPORTS.desktop.width - 100, y: VIEWPORTS.desktop.height - 100 }
     const { y, height } = await boxOf(surface)
     expect(outside.y).toBeGreaterThan(y + height * 2)
 

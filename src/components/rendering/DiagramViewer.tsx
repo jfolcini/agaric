@@ -94,7 +94,7 @@ export function DiagramViewer({
     },
     [setNode],
   )
-  // The whole screen takes gestures: the fitted diagram can be a thin strip.
+  // All the room between the buttons takes gestures: the fitted diagram can be a thin strip.
   const setGestureArea = useCallback(
     (node: HTMLDivElement | null) => {
       setViewport(node)
@@ -193,7 +193,7 @@ export function DiagramViewer({
           </div>
         </div>
 
-        <div className="absolute bottom-4 left-4 flex flex-col items-start gap-1">
+        <div className="flex shrink-0 items-center gap-2 p-4">
           <span
             className="rounded-md bg-muted px-2 py-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
             aria-live="polite"
@@ -206,6 +206,7 @@ export function DiagramViewer({
             resetLabel={t('diagramViewer.fit')}
             actualSize
             testIdPrefix="diagram-viewer"
+            className="flex-row"
           />
         </div>
       </DialogContent>

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { ownCopy, pastedFiles, pastedInput, rememberCut } from '@/editor/pasted-input'
 import { parsePastedText } from '@/editor/source-buffer-document'
+import { rememberCopy } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 
 const SOURCE = '- [ ] tâche\n  - child\n'
@@ -40,6 +41,19 @@ describe('blocks copied or cut in Agaric', () => {
     expect(ownCopy('', '- other')).toBeNull()
     rememberCut(['B'], '- other\n')
     expect(ownCopy('', SOURCE)).toBeNull()
+  })
+
+  it('carry none once a copy that reads the same was made', () => {
+    const forms = { documentText: SOURCE, html: copyOf(SOURCE), text: 'tâche' }
+    rememberCopy(forms)
+    rememberCut(['A'], SOURCE)
+    // Another text copied since leaves the cut in the system's clipboard history.
+    rememberCopy({ documentText: '- other\n', html: copyOf('- other\n'), text: 'other' })
+    expect(ownCopy(copyOf(SOURCE), 'tâche')).toMatchObject({ cut: ['A'] })
+
+    rememberCopy(forms)
+
+    expect(ownCopy(copyOf(SOURCE), 'tâche')).toEqual({ kind: 'blocks', text: SOURCE, cut: [] })
   })
 
   it('carry none for a word that reads as the block cut, from here or elsewhere (#7964)', () => {

@@ -274,7 +274,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
-  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; `↓` does in blocks too.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does under a table or code.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.

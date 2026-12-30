@@ -22,6 +22,7 @@ import {
 import { CanvasView } from '@/components/canvas/CanvasView'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
+import type { PageSubtree } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -382,17 +383,23 @@ describe('useCanvasData', () => {
   })
 
   it('reads the properties of more cards than one call may name', async () => {
-    const cards = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i): [string] => [`Card ${i}`])
-    const { pageId, ids } = seedCanvas(cards)
-    const last = ids.at(-1) ?? ''
-    setText(last, 'canvas_rect', '[7000,8000,240,120]')
-    // The backend's cap, which the mock does not have.
-    answerWith((cmd, args) =>
-      cmd === 'get_batch_properties' &&
-      (args as { blockIds: string[] }).blockIds.length > MAX_BATCH_BLOCK_IDS
+    const { pageId, ids } = seedCanvas([['Last', '[7000,8000,240,120]']])
+    const last = ids[0] ?? ''
+    answerWith((cmd, args) => {
+      // The one card's row over and over, which costs the mock no write.
+      if (cmd === 'load_page_subtree') {
+        const page = dispatch(cmd, args) as PageSubtree
+        const more = Array.from({ length: MAX_BATCH_BLOCK_IDS }, (_, i) =>
+          page.blocks.map((row) => ({ ...row, id: `CARD_${i}` })),
+        )
+        return { ...page, blocks: [...more.flat(), ...page.blocks] }
+      }
+      // The backend's cap, which the mock does not have.
+      return cmd === 'get_batch_properties' &&
+        (args as { blockIds: string[] }).blockIds.length > MAX_BATCH_BLOCK_IDS
         ? Promise.reject(new Error('too many ids'))
-        : undefined,
-    )
+        : undefined
+    })
     const { canvasStore, hook } = readCanvas(pageId)
 
     await waitFor(() => expect(hook.result.current).toBe(true))
