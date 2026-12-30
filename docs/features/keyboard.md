@@ -153,7 +153,7 @@ The global shortcuts follow Obsidian's.
 | `F3` / `Shift+F3` | Next / previous in-page match |
 | `Ctrl+Shift+F` | Open the **Search** view (find across pages), on the text selected in the page when there is any; in that view, go back to its box |
 | `↓` / `↑` (in the Search view) | From the box to the first result / from the first result back to the box |
-| `Ctrl+K` | Open the command palette (outside the editor); the header's *Go to…* button opens the same palette |
+| `Ctrl+K` | Open the command palette (outside the editor), or close it; the header's *Go to…* button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search with matching pages before commands, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
@@ -166,7 +166,9 @@ The global shortcuts follow Obsidian's.
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
-| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
+| `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` or a middle click on it does |
+| `Tab` (in the command palette) | Open the menu of the highlighted page or block, as a right click on it does |
+| `Page Up` / `Page Down` (in the command palette) | Move ten rows up or down |
 | `1` … `9` (in the palette's commands, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
