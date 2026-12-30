@@ -102,13 +102,12 @@ test.describe('Settings at a desktop width @settings @editor', () => {
     for (const tab of ['Keyboard', 'Tasks & reminders', 'Data', 'App health'] as const) {
       await openSettingsTab(page, tab)
       const panel = page.locator('[role="tabpanel"]')
-      await expect(panel.locator('[data-slot="card-description"]').first()).toBeVisible()
-      const found = await panel.evaluate((root) =>
-        [
-          ...root.querySelectorAll(
-            '[data-slot="card-description"], [data-slot="setting-row"] p[id$="-description"]',
-          ),
-        ].map((el) => `${getComputedStyle(el).fontSize} ${el.textContent?.trim().slice(0, 40)}`),
+      const descriptions = panel.locator(
+        '[data-slot="card-description"], [data-slot="setting-row"] p.text-muted-foreground',
+      )
+      await expect(descriptions.first()).toBeVisible()
+      const found = await descriptions.evaluateAll((all) =>
+        all.map((el) => `${getComputedStyle(el).fontSize} ${el.textContent?.trim().slice(0, 40)}`),
       )
       for (const entry of found) {
         const [size = '', ...text] = entry.split(' ')

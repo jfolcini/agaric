@@ -155,11 +155,10 @@ export function getCustomOverrides(): Record<string, string> {
   }
 }
 
+/** The keys of a shortcut as they are set now, or `''` when it has none. */
 export function getShortcutKeys(id: string): string {
-  const overrides = getCustomOverrides()
-  if (overrides[id]) return overrides[id]
   const def = DEFAULT_SHORTCUTS.find((s) => s.id === id)
-  return def?.keys ?? ''
+  return getCustomOverrides()[id] ?? def?.keys ?? ''
 }
 
 /**

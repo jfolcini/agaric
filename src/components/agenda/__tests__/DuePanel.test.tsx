@@ -61,12 +61,12 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-const mockedMoveToToday = vi.hoisted(() =>
-  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+const mockedMoveLateTasks = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveLateTasks>(async () => true),
 )
 vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
-  moveToToday: mockedMoveToToday,
+  moveLateTasks: mockedMoveLateTasks,
 }))
 
 // jsdom has no scroll geometry, so the virtualizer would lay out no rows: the
@@ -342,7 +342,7 @@ describe('DuePanel', () => {
     const { container } = render(<DuePanel date={date} />)
     await waitFor(() => expect(read).toHaveBeenCalled())
     await act(async () => {})
-    // What the task column's "No tasks here." goes by.
+    // What the task column's "No tasks from other pages." goes by.
     expect(container).not.toBeEmptyDOMElement()
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
@@ -608,6 +608,28 @@ describe('DuePanel', () => {
         expect.anything(),
       )
     })
+  })
+
+  it('loads more, and opens no task, on Enter on the button (#8049)', async () => {
+    const user = userEvent.setup()
+    const onNavigateToPage = vi.fn()
+    mockedListBlocks.mockResolvedValue({
+      items: [makeBlock({ id: 'B1', page_id: 'P1', content: 'first block' })],
+      next_cursor: 'cursor_page2',
+      has_more: true,
+      total_count: null,
+    })
+    render(<DuePanel date="2025-06-15" onNavigateToPage={onNavigateToPage} />)
+
+    ;(await screen.findByRole('button', { name: /load more agenda items/i })).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(mockedListBlocks).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: 'cursor_page2' }),
+        expect.anything(),
+      )
+    })
+    expect(onNavigateToPage).not.toHaveBeenCalled()
   })
 
   // 9b. Hides load more when no more
@@ -1569,9 +1591,9 @@ describe('DuePanel', () => {
         ).toHaveTextContent('Overdue')
 
         await user.dblClick(button)
-        expect(mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((task) => task.id))).toEqual(
-          [['LATE']],
-        )
+        expect(
+          mockedMoveLateTasks.mock.calls.map(([tasks]) => tasks.map((task) => task.id)),
+        ).toEqual([['LATE']])
       },
     )
 
@@ -1581,7 +1603,7 @@ describe('DuePanel', () => {
       await findRows(6)
       screen.getByRole('button', { name: 'Move to today' }).focus()
       await userEvent.setup().keyboard(key)
-      expect(mockedMoveToToday).toHaveBeenCalledOnce()
+      expect(mockedMoveLateTasks).toHaveBeenCalledOnce()
       expect(onNavigateToPage).not.toHaveBeenCalled()
     })
 

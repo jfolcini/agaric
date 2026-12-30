@@ -46,6 +46,8 @@ export interface TargetMenuItem {
 export interface NewTabTargetProps {
   pageId: string
   title: string
+  /** The block of the page the element stands for, which its tab opens on. */
+  blockId?: string | undefined
   /** Dragging the element carries the page (`page-drag.ts`). */
   dragsPage?: boolean
   /** What else the element's menu offers; an element that varies in it passes none as `[]`. */
@@ -125,6 +127,7 @@ function useMenuOnRelease() {
 export function NewTabTarget({
   pageId,
   title,
+  blockId,
   dragsPage = false,
   items: own,
   newTabFirst = false,
@@ -137,7 +140,7 @@ export function NewTabTarget({
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
   const [pick, runPicked] = usePickedItem()
-  const openPage = open && (() => open(pageId, title))
+  const openPage = open && (() => open(pageId, title, blockId))
   const newTab: readonly TargetMenuItem[] = openPage
     ? [{ icon: <ExternalLink />, label: t('tabs.openInNewTab'), onSelect: openPage }]
     : NO_ITEMS

@@ -662,17 +662,26 @@ pub(crate) async fn set_todo_state_in_tx(
         }
         state => prior.is_completed_by(state),
     };
-    let mut repeat_needs_date = false;
+    let mut set = TodoStateSet::from(block);
     if advances {
-        let outcome =
-            crate::recurrence::handle_recurrence_in_tx(tx, materializer, device_id, &block_id)
+        use agaric_engine::recurrence::RecurrenceOutcome;
+        match crate::recurrence::handle_recurrence_in_tx(tx, materializer, device_id, &block_id)
+            .await?
+        {
+            RecurrenceOutcome::Created(next) => {
+                set.next_date = sqlx::query_scalar!(
+                    r#"SELECT MIN(COALESCE(due_date, scheduled_date), COALESCE(scheduled_date, due_date))
+                       AS "day?: String" FROM blocks WHERE id = ?"#,
+                    next
+                )
+                .fetch_one(&mut ***tx)
                 .await?;
-        repeat_needs_date = outcome == agaric_engine::recurrence::RecurrenceOutcome::NeedsDate;
+            }
+            RecurrenceOutcome::NeedsDate => set.repeat_needs_date = true,
+            RecurrenceOutcome::Skipped => {}
+        }
     }
-    Ok(TodoStateSet {
-        block,
-        repeat_needs_date,
-    })
+    Ok(set)
 }
 
 /// Set `block_id`'s task state on the caller's transaction, with the stamps the
