@@ -15,6 +15,7 @@
  * - sensors: PointerSensor (fine) / TouchSensor (coarse) + KeyboardSensor
  */
 
+import { PointerSensor, TouchSensor } from '@dnd-kit/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -25,8 +26,6 @@ vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dnd-kit/core')>()),
   closestCenter: () => [{ id: 'CLOSEST' }],
   pointerWithin: () => underPointer.current,
-  PointerSensor: 'PointerSensor',
-  TouchSensor: 'TouchSensor',
   KeyboardSensor: 'KeyboardSensor',
   useSensor: vi.fn((sensor: unknown, opts?: unknown) => ({ sensor, opts })),
   useSensors: vi.fn((...args: unknown[]) => args),
@@ -1187,7 +1186,7 @@ describe('useBlockDnD', () => {
       expect(sensors).toHaveLength(2)
 
       // First sensor: PointerSensor
-      expect(sensors[0]?.sensor).toBe('PointerSensor')
+      expect(Object.getPrototypeOf(sensors[0]?.sensor)).toBe(PointerSensor)
       expect(sensors[0]?.opts).toEqual({
         activationConstraint: { distance: 8 },
       })
@@ -1210,7 +1209,7 @@ describe('useBlockDnD', () => {
 
       expect(sensors).toHaveLength(2)
 
-      expect(sensors[0]?.sensor).toBe('TouchSensor')
+      expect(Object.getPrototypeOf(sensors[0]?.sensor)).toBe(TouchSensor)
       expect(sensors[0]?.opts).toEqual({
         activationConstraint: { delay: 400, tolerance: 5 },
       })

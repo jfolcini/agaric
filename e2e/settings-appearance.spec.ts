@@ -18,10 +18,11 @@ import {
   navigateToView,
   openPage,
   openSettingsTab,
+  pauseClock,
   seedSearchBlocks,
   switchToSpace,
-  tokenColor,
   test,
+  tokenColor,
   waitForBoot,
 } from './helpers'
 
@@ -95,7 +96,7 @@ function transitionDuration(page: Page): Promise<string> {
 /** Park the pointer off any trigger and outlast Radix's skip-delay window under a paused clock. */
 async function parkPointer(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1 }).hover()
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
 }
 
 const THEMES = [
@@ -651,7 +652,7 @@ test.describe('Settings › Appearance @settings @search', () => {
     // Park the pointer off any tooltip trigger, then freeze time past Radix's
     // skip-delay window, so the next hover waits for the full delay.
     await page.getByRole('heading', { level: 1 }).hover()
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pauseClock(page)
 
     await page.getByTestId('header-search-button').hover()
     const tooltip = page.getByRole('tooltip')

@@ -159,8 +159,6 @@ for (const mode of MODES) {
     test('an equation of several lines keeps them, and Shift+Enter adds one', async ({ page }) => {
       const { id, row } = await open(page, mode, LINES)
       await row.locator('.katex-display').click()
-      if ((await page.getByTestId('math-source-input').count()) === 0)
-        await row.getByTestId('math-rendered').click()
       const source = page.getByTestId('math-source-input')
       await expect(source).toHaveValue('a = \\alpha\nx + 1')
       // The whole source shows.

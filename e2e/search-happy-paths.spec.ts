@@ -17,6 +17,7 @@ import {
   navigateToView,
   openPage,
   openSearchView,
+  pauseClock,
   reopenPage,
   searchResultIds,
   seedSearchBlocks,
@@ -53,7 +54,7 @@ test('Enter runs the search without waiting for the debounce @search', async ({ 
   const input = await openSearchView(page)
   const [id] = await seedSearchBlocks(page, [{ content: `${MARK} on enter` }])
   // Paused, the input's debounce never fires: a result can only come from Enter.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await pauseClock(page)
 
   await input.fill(MARK)
   await input.press('Enter')
