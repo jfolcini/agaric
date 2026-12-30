@@ -153,6 +153,30 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     expect(await titles(page, 'Health', 'Wellness')).toEqual(WELLNESS)
   })
 
+  test('a folder’s menu renames the pages in it, and Undo takes that back', async ({ page }) => {
+    await addPages(page, 'Health/Meal plan', 'Health/Sleep/Naps', 'Healthy')
+    await navigateToView(page, 'Pages')
+    await page.locator('[data-page-folder="Health"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    const field = page.getByRole('dialog').getByRole('textbox')
+    await field.fill('Wellness')
+    await field.press('Enter')
+
+    await expect(toast(page, '2 pages renamed')).toBeVisible()
+    await expect(page.locator('[data-page-title="Wellness/Sleep/Naps"]')).toBeVisible()
+    await expect(page.locator('[data-page-folder="Health"]')).toHaveCount(0)
+    const renamed = ['Wellness/Meal plan', 'Wellness/Sleep/Naps']
+    expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...renamed])
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(page.locator('[data-page-title="Health/Sleep/Naps"]')).toBeVisible()
+    expect(await titles(page, 'Health', 'Wellness')).toEqual([
+      'Health/Meal plan',
+      'Health/Sleep/Naps',
+      'Healthy',
+    ])
+  })
+
   test('typing in Rename in Pages gives the page a new name in its folder', async ({ page }) => {
     await addPages(page, 'Health/Sleep')
     await navigateToView(page, 'Pages')

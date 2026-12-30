@@ -52,6 +52,7 @@ function makeEntry(
     payload: JSON.stringify(payload),
     created_at: createdAt,
     is_replicated: isReplicated,
+    is_undo: false,
     agent: null,
   }
 }
@@ -94,10 +95,24 @@ describe('HistoryItemCore', () => {
     expect(metaRow).toHaveClass('flex', 'flex-wrap', 'items-center', 'gap-x-2', 'gap-y-0.5')
   })
 
-  it('names a local op\'s device "This device", not its id', () => {
+  it('names no device for a change made here', () => {
     renderCore(<HistoryItemCore entry={makeEntry(1, 'edit_block', { to_text: 'hi' })} />)
-    expect(document.querySelector('.history-item-device')).toHaveTextContent(t('device.thisDevice'))
+    expect(document.querySelector('.history-item-device-group')).toBeNull()
     expect(screen.queryByText(/DEVICE01/)).not.toBeInTheDocument()
+  })
+
+  it('links the page the change was made on, and only names a deleted one', () => {
+    const entry = makeEntry(1, 'edit_block', { to_text: 'hi' })
+    const page = { id: 'PAGE_1', title: 'Garden plan', deleted: false }
+    const { unmount } = renderCore(<HistoryItemCore entry={entry} page={page} />)
+    expect(screen.getByRole('link', { name: 'Garden plan' })).toBeInTheDocument()
+    unmount()
+
+    renderCore(<HistoryItemCore entry={entry} page={{ ...page, deleted: true }} />)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(document.querySelector('.history-item-device-group')).toHaveTextContent(
+      t('trash.deletedPageNamed', { page: 'Garden plan' }),
+    )
   })
 
   it("names a synced op's device by its paired-device name", () => {

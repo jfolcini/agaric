@@ -125,8 +125,8 @@ pub use blocks::{
     move_blocks_to_space, move_blocks_to_space_inner, preview_space_move, preview_space_move_inner,
     purge_all_deleted_inner, purge_block, purge_block_inner, purge_blocks_by_ids,
     purge_blocks_by_ids_inner, restore_all_deleted_inner, restore_block, restore_block_inner,
-    restore_blocks_by_ids, restore_blocks_by_ids_inner, split_block, split_block_inner,
-    trash_descendant_counts, trash_descendant_counts_inner,
+    restore_blocks_by_ids, restore_blocks_by_ids_inner, search_trash, search_trash_inner,
+    split_block, split_block_inner, trash_descendant_counts, trash_descendant_counts_inner,
 };
 pub use bug_report::{
     BugReport, LogFileEntry, RetryQueueSummary, collect_bug_report_metadata,
@@ -951,6 +951,11 @@ pub struct ResolvedBlock {
     pub title: Option<String>,
     pub block_type: String,
     pub deleted: bool,
+    /// The page the block is on, a page's own id for a page. Left out when it
+    /// is on none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub page_id: Option<String>,
 }
 
 /// Internal row type for the batch_resolve query (sqlx-compatible).
@@ -960,6 +965,7 @@ struct ResolvedBlockRow {
     title: Option<String>,
     block_type: String,
     deleted: Option<bool>,
+    page_id: Option<String>,
 }
 
 /// List op-log history entries for a specific block, with cursor pagination.

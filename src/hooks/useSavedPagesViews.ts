@@ -12,6 +12,8 @@ import {
   type SavedPagesView,
 } from '@/lib/saved-pages-views'
 import { saveView } from '@/lib/saved-views'
+import { selectLoadedView, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
+import { LEGACY_SPACE_KEY } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 export interface UseSavedPagesViewsReturn {
@@ -23,6 +25,10 @@ export interface UseSavedPagesViewsReturn {
    * doesn't match any saved view. `null` when `currentTuple` was omitted.
    */
   activeView: SavedPagesView | null
+  /** The view last opened or saved, once `currentTuple` no longer matches it or any other. */
+  changedView: SavedPagesView | null
+  /** Say that the list on screen comes from view `id`. */
+  keepLoadedView: (id: string) => void
   /** Save `tuple` as a view named `name`; resolves `false` when the space already holds the name. */
   saveView: (name: string, tuple: PagesViewTuple) => Promise<boolean>
 }
@@ -41,6 +47,14 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
 
   const activeView = currentTuple ? findMatchingSavedPagesView(views, currentTuple) : null
 
+  const loadedId = usePageBrowserFiltersStore((s) => selectLoadedView(s, spaceId))
+  const changedView = activeView ? null : (views.find((view) => view.id === loadedId) ?? null)
+  const keepLoadedView = useCallback(
+    (id: string) =>
+      usePageBrowserFiltersStore.getState().setLoadedView(spaceId ?? LEGACY_SPACE_KEY, id),
+    [spaceId],
+  )
+
   const save = useCallback(
     async (name: string, tuple: PagesViewTuple) => {
       if (spaceId == null) return false
@@ -52,14 +66,17 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
       if (saved === null) return false
       // Its making answers no ops to undo: Ctrl+Z must not take what was done before it instead.
       useUndoStore.getState().passOver()
+      keepLoadedView(saved.id)
       return true
     },
-    [spaceId],
+    [spaceId, keepLoadedView],
   )
 
   return {
     views,
     activeView,
+    changedView,
+    keepLoadedView,
     saveView: save,
   }
 }

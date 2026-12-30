@@ -35,6 +35,8 @@ interface OpenAction {
    * meanwhile joins it too.
    */
   entry?: object | undefined
+  /** An `opens` write started that entry, so it holds none of the typing saved just before. */
+  opened?: boolean | undefined
   /** A paste is part of it; any other keeps an entry of its own. */
   takesPaste?: boolean
 }

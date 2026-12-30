@@ -69,6 +69,9 @@ export { HistoryItemCore, opIcon } from '@/components/HistoryListItem/HistoryIte
 export interface HistoryListItemProps {
   entry: HistoryEntry
   deletedName?: HistoryItemCoreProps['deletedName']
+  page?: HistoryItemCoreProps['page']
+  group?: HistoryItemCoreProps['group']
+  onToggleGroup?: HistoryItemCoreProps['onToggleGroup']
   index: number
   isSelected: boolean
   isFocused: boolean
@@ -101,6 +104,9 @@ export interface HistoryListItemProps {
 function HistoryListItemInner({
   entry,
   deletedName,
+  page,
+  group,
+  onToggleGroup,
   index,
   isSelected,
   isFocused,
@@ -163,9 +169,15 @@ function HistoryListItemInner({
           checked={isSelected}
           disabled={isNonReversible}
           onCheckedChange={() => onToggleSelection(index)}
-          onClick={(e) => e.stopPropagation()}
-          // Keys stay on the checkbox, out of the list's document-level shortcuts.
-          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            // With Shift the row picks the range.
+            if (e.shiftKey) e.preventDefault()
+            else e.stopPropagation()
+          }}
+          // These two press the checkbox; the list hears them too.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+          }}
           aria-label={t('history.selectOperationLabel', {
             opType: opTypeLabel(entry.op_type, t),
             seq: entry.seq,
@@ -177,6 +189,9 @@ function HistoryListItemInner({
         <HistoryItemCore
           entry={entry}
           deletedName={deletedName}
+          page={page}
+          group={group}
+          onToggleGroup={onToggleGroup}
           isExpanded={isExpanded}
           isLoadingDiff={isLoadingDiff}
           onToggleDiff={onToggleDiff}

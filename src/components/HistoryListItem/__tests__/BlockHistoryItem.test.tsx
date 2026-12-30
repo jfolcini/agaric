@@ -6,7 +6,7 @@
  * file is independently audited.
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -55,6 +55,7 @@ function makeEntry(
     payload: JSON.stringify(payload),
     created_at: createdAt,
     is_replicated: isReplicated,
+    is_undo: false,
     agent: null,
   }
 }
@@ -65,6 +66,7 @@ function defaultProps(overrides: Partial<BlockHistoryItemProps> = {}): BlockHist
     entry: makeEntry(1, 'edit_block', { to_text: 'Hello world' }),
     index: 0,
     isExpanded: false,
+    writes: 0,
     isLoadingDiff: false,
     diffSpans: undefined,
     onExpandToggle: vi.fn(),
@@ -109,8 +111,8 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(screen.getByRole('button', { expanded: false })).toBeInTheDocument()
   })
 
-  it('renders a non-restorable row (create_block) without a button affordance', () => {
-    renderInList(defaultProps({ entry: makeEntry(1, 'create_block', { content: 'x' }) }))
+  it('renders a non-restorable row (delete_block) without a button affordance', () => {
+    renderInList(defaultProps({ entry: makeEntry(1, 'delete_block', { block_id: 'BLOCK01' }) }))
     expect(screen.getByTestId('block-history-row-0')).not.toHaveAttribute('role')
   })
 
@@ -124,6 +126,29 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(row.className).not.toContain('focus-visible:ring-ring')
   })
 
+  it('compares again when a restore lands while the comparison is still loading', async () => {
+    let answerFirst: (() => void) | undefined
+    vi.mocked(commands.computeBlockVsCurrentDiff)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerFirst = () => resolve({ status: 'ok', data: [{ tag: 'Equal', value: 'older' }] })
+          }),
+      )
+      .mockResolvedValueOnce({ status: 'ok', data: [{ tag: 'Equal', value: 'restored' }] })
+    const props = defaultProps({ isExpanded: true })
+    const { rerender } = renderInList(props)
+
+    rerender(
+      <ul aria-label="Block history">
+        <BlockHistoryItem {...props} writes={1} />
+      </ul>,
+    )
+    await act(async () => answerFirst?.())
+    expect(await screen.findByText('restored')).toBeInTheDocument()
+    expect(screen.queryByText('older')).not.toBeInTheDocument()
+  })
+
   it('has no a11y violations when collapsed (restorable)', async () => {
     const { container } = renderInList(defaultProps())
     const results = await axe(container)
@@ -132,7 +157,7 @@ describe('BlockHistoryItem (extracted sibling)', () => {
 
   it('has no a11y violations when collapsed (non-restorable)', async () => {
     const { container } = renderInList(
-      defaultProps({ entry: makeEntry(1, 'create_block', { content: 'x' }) }),
+      defaultProps({ entry: makeEntry(1, 'delete_block', { block_id: 'BLOCK01' }) }),
     )
     const results = await axe(container)
     expect(results).toHaveNoViolations()

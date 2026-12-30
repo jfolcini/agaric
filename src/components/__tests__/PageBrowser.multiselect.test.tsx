@@ -18,7 +18,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -193,7 +193,7 @@ describe('PageBrowser multi-select', () => {
     expect(onPageSelect).not.toHaveBeenCalled()
     expect(screen.getByText(t('batch.selectedCount', { count: 4 }))).toBeInTheDocument()
 
-    screen.getByRole('button', { name: t('pageBrowser.select.clear') }).focus()
+    screen.getByRole('button', { name: t('history.clearSelectionButton') }).focus()
     await user.keyboard(' ')
     expect(onPageSelect).not.toHaveBeenCalled()
     await waitFor(() => {
@@ -239,7 +239,7 @@ describe('PageBrowser multi-select', () => {
 
     await user.click(selectCheckbox('P2'))
 
-    // Open the tag picker; the toolbar lazily loads the space tags.
+    // Open the tag picker, which reads the space's tags.
     mockPageList({
       list_all_tags_in_space: () => [
         { tag_id: 'TAG_A', name: 'alpha', usage_count: 1, updated_at: '2025-01-01T00:00:00Z' },
@@ -248,14 +248,7 @@ describe('PageBrowser multi-select', () => {
     })
 
     await user.click(screen.getByTestId('page-batch-add-tag-btn'))
-    const select = await screen.findByRole('combobox', {
-      name: t('pageBrowser.batch.tagPlaceholder'),
-    })
-    await waitFor(() => {
-      expect(within(select).getByRole('option', { name: 'alpha' })).toBeInTheDocument()
-    })
-    await user.selectOptions(select, 'TAG_A')
-    await user.click(screen.getByTestId('page-batch-tag-confirm'))
+    await user.click(await screen.findByRole('option', { name: 'alpha' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('add_tags_by_ids', {

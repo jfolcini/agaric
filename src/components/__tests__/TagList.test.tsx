@@ -1325,8 +1325,8 @@ describe('TagList', () => {
       expect(rows[0]).toHaveAttribute('aria-setsize', '500')
       expect(rows[0]).toHaveAttribute('aria-posinset', '1')
       expect(rows[9]).toHaveAttribute('aria-posinset', '10')
-      // The mock sums the 40 px estimate over all 500 rows.
-      expect(screen.getByRole('list')).toHaveStyle({ height: '20000px' })
+      // The mock sums the 44 px estimate over all 500 rows.
+      expect(screen.getByRole('list')).toHaveStyle({ height: '22000px' })
     })
 
     it('Tab moves from one row into the next and back', async () => {
