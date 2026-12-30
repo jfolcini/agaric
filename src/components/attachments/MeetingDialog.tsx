@@ -32,8 +32,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
-import type { AddMeetingInput, BlockRow, MeetingFileInput, MeetingResult } from '@/lib/bindings'
+import type {
+  AddMeetingInput,
+  BlockRow,
+  MeetingFileInput,
+  MeetingResult,
+  WithOps,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { logger } from '@/lib/logger'
@@ -42,6 +49,7 @@ import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
+import { writesSettled } from '@/lib/unanswered-writes'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -60,6 +68,15 @@ async function defaultMeetingDate(blockId: string | undefined): Promise<string> 
   const page = unwrap(await commands.getBlock(block.page_id ?? block.id))
   const title = String(page.content)
   return JOURNAL_DAY.test(title) ? title : format(new Date(), 'yyyy-MM-dd')
+}
+
+/** Take the meeting back and close its page, once what was typed there is saved: a save after it finds no line. */
+async function undoMeeting(created: WithOps<MeetingResult>, pages: string[]): Promise<void> {
+  await flushActiveDraft()
+  await writesSettled()
+  if (await takeBack(pages, created.op_refs)) {
+    useTabsStore.getState().removePages([created.page_id])
+  }
 }
 
 async function fileInput(file: File | null): Promise<MeetingFileInput | null> {
@@ -170,11 +187,7 @@ export function MeetingDialog({
       offerUndo(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),
         created.op_refs,
-        () =>
-          void takeBack(pages, created.op_refs).then((undone) => {
-            onCreated(created)
-            if (undone) useTabsStore.getState().removePages([created.page_id])
-          }),
+        () => void undoMeeting(created, pages).then(() => onCreated(created)),
         { kind: 'success' },
       )
       if (page) onOpenPage(created.page_id, page.title, page.freeLine)
