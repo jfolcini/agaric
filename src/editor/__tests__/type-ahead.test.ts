@@ -6,7 +6,12 @@ import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { keepTypedDuringPaste, startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
+import {
+  keepTypedDuringPaste,
+  onOneLine,
+  startTypeAhead,
+  type TypeAhead,
+} from '@/editor/type-ahead'
 
 let field: HTMLInputElement
 let editor: Editor
@@ -164,27 +169,31 @@ describe('keepTypedDuringPaste', () => {
   it.each([
     ['an arrow to another line', () => press('ArrowDown')],
     ['Escape', () => press('Escape')],
-    ['an undo', () => [fireEvent.keyDown(editor.view.dom, { key: 'z', ctrlKey: true })]],
-    ['an accent', () => press('Dead')],
-    [
-      'a composed letter',
-      () => [fireEvent.keyDown(editor.view.dom, { key: 'a', isComposing: true })],
-    ],
     ['a press', () => [fireEvent.pointerDown(editor.view.dom)]],
     ['the focus going', () => [field.focus()]],
-  ])('%s puts what was typed where it was typed, and ends it', (_, act) => {
+  ])('%s ends it, and what was typed waits for the paste', (_, act) => {
     press('a', 'b')
     act()
-    expect(editor.getText()).toBe('lineab')
     editor.view.focus()
+    expect(press('c')).toEqual(['c'])
+    expect(editor.getText()).toBe('line')
+    expect(kept()).toBe('ab')
+  })
+
+  it.each([
+    ['an undo', { key: 'z', ctrlKey: true }],
+    ['an accent', { key: 'Dead' }],
+    ['a composed letter', { key: 'a', isComposing: true }],
+  ])('%s puts what was typed where it was typed first', (_, init) => {
+    press('a', 'b')
+    expect(fireEvent.keyDown(editor.view.dom, init)).toBe(true)
+    expect(editor.getText()).toBe('lineab')
     expect(press('c')).toEqual(['c'])
     expect(kept()).toBe('')
   })
 
-  it('a press puts what was typed on one line', () => {
-    press('Enter', 'a', 'Enter', 'b', 'Enter')
-    fireEvent.pointerDown(editor.view.dom)
-    expect(editor.getText()).toBe('line a b')
+  it('is one line where no Enter is heard', () => {
+    expect(onOneLine('\na\n\vb\n')).toBe(' a b')
   })
 
   it('leaves the keys of a field alone', () => {

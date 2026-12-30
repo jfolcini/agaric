@@ -277,7 +277,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
   }
 
   for (const mode of ['blocks', 'page'] as const) {
-    for (const [then, act, [line, below]] of [
+    for (const [then, act, [line, last, below]] of [
       [
         'an Enter and a double click',
         async (page: Page) => {
@@ -287,21 +287,28 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
           await caretSettled(page)
           await page.keyboard.type('new')
         },
-        ['lineabc def', 'new'],
+        ['line', 'Breadabc def', 'new'],
       ],
       [
         'a click',
         (page: Page) => page.getByText('below', { exact: true }).click(),
-        ['lineabc', 'below'],
+        ['line', 'Breadabc', 'below'],
+      ],
+      [
+        'a click in the same line',
+        (page: Page) =>
+          page.getByText('line', { exact: true }).click({ position: { x: 5, y: 10 } }),
+        ['line', 'Breadabc', 'below'],
       ],
       [
         'an arrow',
         async (page: Page) => {
           await page.keyboard.press('ArrowDown')
           await caretSettled(page)
+          await page.keyboard.press('End')
           await page.keyboard.type('X')
         },
-        ['lineabc', 'belowX'],
+        ['line', 'Breadabc', 'belowX'],
       ],
       [
         'a search',
@@ -309,7 +316,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
           await page.keyboard.press('Control+f')
           await page.getByRole('toolbar', { name: /find/i }).getByRole('textbox').fill('low')
         },
-        ['lineabc', 'below'],
+        ['lineabc', 'Bread', 'below'],
       ],
     ] as const) {
       test(`letters typed right after a paste outlive ${then}, in ${mode} mode`, async ({
@@ -336,7 +343,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await answerHeld(page)
         await expect
           .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
-          .toEqual([line, expect.stringContaining('[['), 'Bread', below])
+          .toEqual([line, expect.stringContaining('[['), last, below])
       })
     }
   }
@@ -359,7 +366,7 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
     await answerHeld(page)
     await expect
       .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
-      .toEqual(['lineQabc', expect.stringContaining('[['), 'Bread', 'below'])
+      .toEqual(['lineQ', expect.stringContaining('[['), 'Breadabc', 'below'])
   })
 
   for (const mode of ['blocks', 'page'] as const) {

@@ -78,6 +78,7 @@ import { useTranslation } from 'react-i18next'
 
 import { moveToPickedPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { writeAtJoin } from '@/components/block-tree/paste-into-block'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import {
   collectUncachedLinkIds,
@@ -122,6 +123,7 @@ import {
 import {
   type BlockPathPaste,
   caretAtJoin,
+  type Landed,
   landOnBlockPath,
   mapPaste,
   pasteAsText,
@@ -1319,22 +1321,25 @@ function PageModeDocument({
         // First what another device wrote: this paste's undo is not to take it back.
         readAgain()
         let ran = false
+        let landed: Landed | null = null
         const kept = keepTypedDuringPaste(editor.view)
         void afterSave(paste.blockId, async () => {
           ran = true
-          const landed = await landOnBlockPath(editor.view, paste, pageStore.getState().pasteBlocks)
+          landed = await landOnBlockPath(editor.view, paste, pageStore.getState().pasteBlocks)
           if (landed === null || editor.isDestroyed) return
           // A write: the rows `pasteBlocks` set before its reload, queued for `bringIn`, are stale.
           save.writes += 1
           // The store holds the page as the paste left it (`pasteBlocks` reads it again).
           await bringIn(pageStore.getState().blocks, undefined, { over: paste.over })
-          if (!editor.isDestroyed) caretAtJoin(editor.view, paste, landed)
-        }).then(() => {
+          if (!editor.isDestroyed) caretAtJoin(editor.view, paste, landed, kept())
+        }).then(async () => {
           onBlockPath.delete(paste)
           const typed = kept()
           if (editor.isDestroyed) {
             // The page was closed before the save ahead of the paste had answered.
-            if (!ran) void pageStore.getState().pasteBlocks(paste.blockId, paste.input)
+            const { pasteBlocks } = pageStore.getState()
+            if (!ran) landed = { ids: await pasteBlocks(paste.blockId, paste.input), after: '' }
+            writeAtJoin(pageStore, landed?.ids.at(-1) ?? paste.blockId, landed?.after ?? '', typed)
             return
           }
           // The block was gone, or its save failed: the text goes in here, not lost.

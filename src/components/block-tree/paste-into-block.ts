@@ -15,7 +15,7 @@
  * before they undo and then open the block pasted into again. After the reload
  * the caret goes where a text editor leaves it: at the end of what was pasted.
  * Both mounts replace the document, so what is typed until then is kept, and
- * typed at that caret.
+ * goes there too, also when the editor has moved on (`writeAtJoin`).
  *
  * A paste of several blocks from elsewhere raises a toast: **Undo** reverts the
  * paste, **Paste as text** reverts it and puts the text into the block as
@@ -30,7 +30,7 @@ import type { StoreApi } from 'zustand'
 
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
-import { keepTypedDuringPaste, typeInto } from '@/editor/type-ahead'
+import { keepTypedDuringPaste, onOneLine, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
@@ -109,6 +109,23 @@ function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after
   if (pos !== null) editor.commands.setTextSelection(pos)
 }
 
+/** Write `typed` where a paste ends that landed as `ids`, just before `after`, with no editor there. */
+export function writeAtJoin(
+  pageStore: StoreApi<PageBlockState>,
+  id: string,
+  after: string,
+  typed: string,
+): void {
+  const text = onOneLine(typed)
+  const content = pageStore.getState().blocksById.get(id)?.content
+  if (text === '' || content == null) return
+  const tail = content.endsWith(after) ? after : ''
+  const head = content.slice(0, content.length - tail.length)
+  // Not on the last line of a code block or a table, nor on a divider.
+  const gap = tail === '' && /\n|^[-*_]+$/.test(head) ? '\n' : ''
+  void pageStore.getState().edit(id, head + gap + text + tail, { merge: false })
+}
+
 /**
  * Revert the paste, if it is still the page's latest undo entry, and with
  * `literal` put its text into the block as literal lines: a change of
@@ -152,7 +169,7 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   const editor = target.rovingEditor()
   const baseText = editor.activeBlockId === target.blockId ? editor.getMarkdown() : null
   const view = editor.editor?.view
-  const kept = splice && view ? keepTypedDuringPaste(view) : null
+  const kept = splice && view && baseText !== null ? keepTypedDuringPaste(view) : null
   let pushed: UndoStackEntry | undefined
   let ids: string[] = []
   try {
@@ -167,8 +184,13 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   } finally {
     // Before the caret goes: that takes the focus from the editor for a moment.
     const typed = kept?.() ?? ''
-    if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
-    if (view && typed !== '') typeInto(view, typed)
+    const last = ids.at(-1) ?? target.blockId
+    const joined = ids.length === 0 || ids.includes(target.blockId)
+    const after = splice && joined ? splice.after : ''
+    const here = target.rovingEditor().activeBlockId === target.blockId
+    if (splice) caretAtJoin(target, ids, after)
+    if (view && here) typeInto(view, typed)
+    else writeAtJoin(target.pageStore, last, after, typed)
   }
   if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed

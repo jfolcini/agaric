@@ -100,6 +100,7 @@ import { ownCopy, type PastedBlocksInput, parseUsableHtmlBody } from '@/editor/p
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
+import { onOneLine, typeInto } from '@/editor/type-ahead'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
@@ -463,24 +464,39 @@ export async function landOnBlockPath(
 /**
  * Leave the caret at the end of what was pasted once `landed` is in the document, as block
  * mode's paste does, in view. Only while the caret is still in the block pasted into, or that
- * block is gone: a moved block took the place of an empty one.
+ * block is gone: a moved block took the place of an empty one. `typed`, what was typed since the
+ * paste, goes there in any case.
  */
-export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, after }: Landed): void {
+export function caretAtJoin(
+  view: EditorView,
+  paste: BlockPathPaste,
+  { ids, after }: Landed,
+  typed = '',
+): void {
   const { doc, selection } = view.state
   const { $head } = selection
   const caretIn = $head.depth < 1 ? null : blockIdOf($head.node(1))
-  if (caretIn !== paste.blockId && holdsId(doc, paste.blockId)) return
+  const left = caretIn !== paste.blockId && holdsId(doc, paste.blockId)
+  if (left && typed === '') return
   let at = -1
   doc.forEach((node, pos) => {
     if (blockIdOf(node) === ids.at(-1)) at = pos
   })
   const block = at === -1 ? null : doc.nodeAt(at)
-  if (block === null) return
+  if (block === null) {
+    typeInto(view, typed)
+    return
+  }
   const inBlock = posBeforeTail(block, inlineSize(doc.type.schema.nodeFromJSON(parse(after))))
   const pos = inBlock === null ? at + block.nodeSize - 1 : at + 1 + inBlock
-  view.dispatch(
-    view.state.tr.setSelection(TextSelection.near(doc.resolve(pos), -1)).scrollIntoView(),
-  )
+  const join = TextSelection.near(doc.resolve(pos), -1)
+  if (left) {
+    view.dispatch(view.state.tr.insertText(onOneLine(typed), join.from))
+    return
+  }
+  view.dispatch(view.state.tr.setSelection(join).scrollIntoView())
+  // Without the focus no key acts, so no Enter.
+  typeInto(view, view.hasFocus() ? typed : onOneLine(typed))
 }
 
 /** Clipboard `html` from outside our editors, parsed; null for a copy of ours or HTML holding no text. */

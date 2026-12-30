@@ -22,7 +22,11 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-import { pasteIntoBlock, type PasteIntoBlockTarget } from '@/components/block-tree/paste-into-block'
+import {
+  pasteIntoBlock,
+  type PasteIntoBlockTarget,
+  writeAtJoin,
+} from '@/components/block-tree/paste-into-block'
 import { parse } from '@/editor/markdown-serializer'
 import type { MountOptions, RovingEditorHandle } from '@/editor/use-roving-editor'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -421,6 +425,32 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     await pasteIntoBlock(live, PASTE)
 
     expect(textBeforeCaret(handle)).toBe('elsewhere!')
+  })
+
+  it('writes what was typed at the end of the paste when the editor has gone on by then', async () => {
+    const { target: live, handle } = liveTarget()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'paste_blocks') {
+        fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '!' })
+        handle.mount(NEXT, 'elsewhere', { cursorPlacement: 'end' })
+      }
+      return dispatch(cmd, args)
+    })
+
+    await pasteIntoBlock(live, PASTE)
+
+    expect(textBeforeCaret(handle)).toBe('elsewhere')
+    await vi.waitFor(async () => expect(await topLevel()).toContain('Second!world'))
+  })
+
+  it.each([
+    ['text', 'text and more'],
+    ['---', '---\nand more'],
+    ['```\ncode\n```', '```\ncode\n```\nand more'],
+  ])('writes what was typed after %j as text', async (content, expected) => {
+    await pageStore.getState().edit(ANCHOR, content)
+    writeAtJoin(pageStore, ANCHOR, '', content === 'text' ? ' and\nmore' : 'and\nmore')
+    await vi.waitFor(async () => expect(await topLevel()).toContain(expected))
   })
 
   it('leaves the block and the editor alone when the paste is refused', async () => {

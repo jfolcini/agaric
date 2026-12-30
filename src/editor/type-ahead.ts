@@ -105,17 +105,26 @@ export function startTypeAhead(): TypeAhead {
   }
 }
 
+/** `text` as one line, for where no editor hears its Enter. */
+export function onOneLine(text: string): string {
+  return text.replace(/[\n\v]+$/, '').replace(/[\n\v]+/g, ' ')
+}
+
 /**
- * Keeps what is typed in `view` until the paste just made there has landed, as only then the caret
- * is at its end. Any other key, a press, and the focus going put it where it was typed and end this, so
- * that they act as they do without a paste. The function returned ends it too, with what was kept.
+ * Keeps what is typed in `view` until the paste just made there has landed, as only then it can go
+ * at the end of that. A key that leaves the text, a press and the focus going end the keeping. A
+ * chord, such as an undo, and a letter being composed act on the text, so what was kept is typed
+ * where the caret is first. The function returned ends the keeping too, with what was kept.
  */
 export function keepTypedDuringPaste(view: EditorView): () => string {
   let text = ''
-  const end = (): string => {
+  const stop = (): void => {
     window.removeEventListener('keydown', onKeyDown, true)
-    window.removeEventListener('pointerdown', placeInLine, true)
+    window.removeEventListener('pointerdown', stop, true)
     window.removeEventListener('blur', onBlur, true)
+  }
+  const end = (): string => {
+    stop()
     const typed = text
     text = ''
     return typed
@@ -127,32 +136,25 @@ export function keepTypedDuringPaste(view: EditorView): () => string {
     )
       return
     const chord = (e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph')
-    // A letter still being composed, by an accent or an input method, goes in by itself.
-    const plain = !chord && !e.isComposing
-    if (plain && e.key.length === 1) text += e.key
-    else if (plain && e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
-    else if (plain && e.key === 'Backspace') text = text.slice(0, -1)
-    else if (!plain || !/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+    if (chord || e.isComposing || /^(Dead|Process|Unidentified)$/.test(e.key)) {
       typeInto(view, end())
+      return
+    }
+    if (e.key.length === 1) text += e.key
+    else if (e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
+    else if (e.key === 'Backspace') text = text.slice(0, -1)
+    else if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+      stop()
       return
     }
     e.preventDefault()
     e.stopImmediatePropagation()
   }
-  // On one line: a new one would move what is pressed from under the pointer.
-  const placeInLine = (): void =>
-    typeInto(
-      view,
-      end()
-        .replace(/[\n\v]+$/, '')
-        .replace(/[\n\v]+/g, ' '),
-    )
   const onBlur = (e: FocusEvent): void => {
-    if (e.target === view.dom) placeInLine()
+    if (e.target === view.dom) stop()
   }
   window.addEventListener('keydown', onKeyDown, true)
-  window.addEventListener('pointerdown', placeInLine, true)
-  // Before the editor's own, which saves what it holds.
+  window.addEventListener('pointerdown', stop, true)
   window.addEventListener('blur', onBlur, true)
   return end
 }
