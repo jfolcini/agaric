@@ -92,6 +92,9 @@ export interface PageBrowserHeaderProps {
   savedViews: SavedPagesView[]
   /** The saved view matching the current tuple, or `null` if none matches. */
   activeSavedView: SavedPagesView | null
+  /** The saved view the list comes from and no longer matches. */
+  changedSavedView: SavedPagesView | null
+  onSaveViewChanges: (view: SavedPagesView) => void
   onApplySavedView: (view: SavedPagesView) => void
   onDeleteSavedView: (view: SavedPagesView) => void
   onSaveCurrentView: (name: string) => Promise<string | null>
@@ -113,6 +116,8 @@ export function PageBrowserHeader({
   hasChipFilters,
   savedViews,
   activeSavedView,
+  changedSavedView,
+  onSaveViewChanges,
   onApplySavedView,
   onDeleteSavedView,
   onSaveCurrentView,
@@ -185,6 +190,8 @@ export function PageBrowserHeader({
   const savedViewsProps = {
     views: savedViews,
     activeView: activeSavedView,
+    changedView: changedSavedView,
+    onSaveChanges: onSaveViewChanges,
     onApply: onApplySavedView,
     onDelete: onDeleteSavedView,
     onSaveCurrentView,

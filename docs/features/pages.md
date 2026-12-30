@@ -9,6 +9,7 @@ In the search box `Enter` opens the first page found, or the New page dialog wit
 If a part of the list fails to load, an error card offers *Retry*.
 While the search text names no page, a **Create page "…"** row after the results, or in their place when there are none, opens the New page dialog with that title.
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
+Once an opened view's sort or filters are changed, *Save changes to …* at the top of the *Saved views* menu keeps the changes in it; the message that says so has an *Undo*.
 
 - **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
   The `//` of an address is no folder: a page titled `https://example.com` is one row, and one file in an export and in the Markdown mirror.

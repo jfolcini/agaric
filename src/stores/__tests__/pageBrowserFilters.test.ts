@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { FilterPrimitive } from '@/lib/bindings'
 import {
   removeExcludeJournalPagesFilter,
+  selectLoadedView,
   selectPageFiltersForSpace,
   usePageBrowserFiltersStore,
 } from '@/stores/pageBrowserFilters'
@@ -26,6 +27,7 @@ describe('pageBrowserFilters store', () => {
     // Empty slices, so the chip tests below start without the default chip.
     usePageBrowserFiltersStore.setState({
       folder: null,
+      viewBySpace: {},
       filtersBySpace: { [SPACE_A]: [], [SPACE_B]: [] },
       nextAddId: 0,
     })
@@ -40,6 +42,27 @@ describe('pageBrowserFilters store', () => {
     expect(chips).toHaveLength(2)
     expect(chips[0]).toMatchObject({ type: 'Orphan', _addId: 1 })
     expect(chips[1]).toMatchObject({ type: 'Tag', tag: 'X', _addId: 2 })
+  })
+
+  it('knows the view a space’s chips come from until they are cleared, and none for a folder’s', () => {
+    const { addFilter, clearFilters, leaveFolder, setLoadedView, showFolder } =
+      usePageBrowserFiltersStore.getState()
+    const loaded = (space: string) => selectLoadedView(usePageBrowserFiltersStore.getState(), space)
+    addFilter(SPACE_A, orphan)
+    setLoadedView(SPACE_A, 'VIEW')
+    setLoadedView(SPACE_B, 'OTHER')
+    addFilter(SPACE_A, tagX)
+    expect(loaded(SPACE_A)).toBe('VIEW')
+
+    showFolder(SPACE_A, 'Work/*')
+    expect(loaded(SPACE_A)).toBeUndefined()
+    clearFilters(SPACE_A)
+    leaveFolder()
+    expect(loaded(SPACE_A)).toBe('VIEW')
+
+    clearFilters(SPACE_A)
+    expect(loaded(SPACE_A)).toBeUndefined()
+    expect(loaded(SPACE_B)).toBe('OTHER')
   })
 
   it('dedupes structurally-identical chips (ignoring _addId)', () => {
@@ -327,17 +350,23 @@ describe('pageBrowserFilters store', () => {
       it('passes a valid blob through unchanged (round-trips)', () => {
         const result = mergeRun({
           filtersBySpace: { [SPACE_A]: [{ type: 'Orphan', _addId: 1 }] },
+          viewBySpace: { [SPACE_A]: 'VIEW' },
           nextAddId: 1,
         })
         expect(result).toEqual({
           filtersBySpace: { [SPACE_A]: [{ type: 'Orphan', _addId: 1 }] },
+          viewBySpace: { [SPACE_A]: 'VIEW' },
           nextAddId: 1,
         })
       })
 
       it('does not throw on a wholly non-object blob', () => {
         expect(() => mergeRun('corrupt')).not.toThrow()
-        expect(mergeRun('corrupt')).toEqual({ filtersBySpace: {}, nextAddId: 0 })
+        expect(mergeRun('corrupt')).toEqual({
+          filtersBySpace: {},
+          viewBySpace: {},
+          nextAddId: 0,
+        })
       })
 
       // End-to-end: a same-version (v1) blob bypasses `migrate` entirely and

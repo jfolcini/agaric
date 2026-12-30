@@ -138,7 +138,7 @@ test('Ctrl+Click and Shift+Click on page titles select them instead of opening t
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
 })
 
-test('a saved view restores its sort and filter chips, stays out of the list, and deletes to the Trash @pages', async ({
+test('a saved view restores its sort and filter chips, takes changes, stays out of the list, and deletes to the Trash @pages', async ({
   page,
 }) => {
   const sort = page.getByRole('combobox', { name: 'Sort order' })
@@ -178,6 +178,25 @@ test('a saved view restores its sort and filter chips, stays out of the list, an
   await expect(journalChip).toBeVisible()
   await expect(flatPageTitles(page)).toHaveText(viewRows)
   await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
+
+  // Changed, it takes the change, also after leaving; Undo gives its old sort back.
+  await selectSort(page, 'Alphabetical')
+  await navigateToView(page, 'Journal')
+  await openPagesView(page)
+  await expect(savedViews).toHaveAccessibleName('Saved views')
+  await savedViews.click()
+  await activePopover(page)
+    .getByRole('button', { name: 'Save changes to Orphans by size', exact: true })
+    .click()
+  await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
+  await expect(sort).toHaveText('Alphabetical')
+  await toast(page, 'Saved changes to "Orphans by size"')
+    .getByRole('button', { name: 'Undo', exact: true })
+    .click()
+  await expect(savedViews).toHaveAccessibleName('Saved views')
+  await savedViews.click()
+  await activePopover(page).getByRole('button', { name: 'Apply view Orphans by size' }).click()
+  await expect(sort).toHaveText('Most content')
 
   await savedViews.click()
   await activePopover(page).getByRole('button', { name: 'Delete view Orphans by size' }).click()
