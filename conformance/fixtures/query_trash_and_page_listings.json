@@ -287,8 +287,8 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "trash_count_is_every_tombstone",
-      "rows": ["count_trash#value=5"],
+      "name": "trash_count_is_every_root",
+      "rows": ["count_trash#value=4"],
       "total_count": null
     },
     {
@@ -473,8 +473,8 @@
         }
       },
       "command": "count_trash",
-      "comment": "Five, not the four ROOTS the listing above returns: `count_trash_inner` counts every soft-deleted ROW in the space. S3, S4, S5, S6 and S7 are all tombstoned (S7 through S6's cascade); S1, S2 and S8 are live. A mock that counted roots instead of rows, or that lost the cascade child, differs here.",
-      "name": "trash_count_is_every_tombstone"
+      "comment": "Four, the ROOTS the listing above returns: S7 went with S6, in one delete, and is not counted beside it. A mock that counted every tombstone differs here.",
+      "name": "trash_count_is_every_root"
     },
     {
       "args": {

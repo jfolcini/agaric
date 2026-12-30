@@ -360,6 +360,16 @@ function hasSomethingToRestore(b: Record<string, unknown>): boolean {
   )
 }
 
+/**
+ * A row of the Trash: deleted itself, not along with its parent. Mirrors the
+ * condition `pagination::list_trash` and `count_trash_inner` share.
+ */
+function isTrashRoot(b: Record<string, unknown>): boolean {
+  if (!b['deleted_at']) return false
+  const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
+  return parent == null || parent['deleted_at'] !== b['deleted_at']
+}
+
 /** `ORDER BY deleted_at DESC, id ASC` — `list_trash` (`pagination::list_trash`). */
 function compareTrashKeys(x: SortKey, y: SortKey): number {
   const lead = compareSortKeys(x.slice(0, 1), y.slice(0, 1))
@@ -1565,13 +1575,12 @@ export const blocksHandlers = {
     const a = (args ?? {}) as Record<string, unknown>
     const spaceId = readActiveSpaceScope('list_trash', a)
     const limit = listBlocksLimit(a['limit'])
-    const roots = [...blocks.values()].filter((b) => {
-      if (!b['deleted_at']) return false
-      if (ownerSpaceOf(b) !== spaceId) return false
-      if (!a['includeEmpty'] && !hasSomethingToRestore(b)) return false
-      const parent = b['parent_id'] == null ? null : blocks.get(b['parent_id'] as string)
-      return parent == null || parent['deleted_at'] !== b['deleted_at']
-    })
+    const roots = [...blocks.values()].filter(
+      (b) =>
+        isTrashRoot(b) &&
+        ownerSpaceOf(b) === spaceId &&
+        (a['includeEmpty'] || hasSomethingToRestore(b)),
+    )
     return paginateKeyset(
       roots,
       // The backend's `Cursor.deleted_at` is a String holding the epoch ms; at
@@ -2429,15 +2438,14 @@ export const blocksHandlers = {
   count_trash: (args) => {
     // Dedicated count IPC backing the
     // `useTrashCount` badge.  Mirrors the backend's
-    // `count_trash_inner`: count soft-deleted blocks whose owning
-    // page carries `space = <space_id>`.  The page-owner resolution
-    // is the same `COALESCE(page_id, id)` lookup as
-    // `count_backlinks_batch` above.
+    // `count_trash_inner`: count the rows `list_trash` lists. The
+    // page-owner resolution is the same `COALESCE(page_id, id)` lookup
+    // as `count_backlinks_batch` above.
     const a = args as Record<string, unknown>
     const spaceId = readActiveSpaceScope('count_trash', a)
     let count = 0
     for (const b of blocks.values()) {
-      if (b['deleted_at'] && ownerSpaceOf(b) === spaceId && hasSomethingToRestore(b)) count++
+      if (isTrashRoot(b) && ownerSpaceOf(b) === spaceId && hasSomethingToRestore(b)) count++
     }
     return count
   },

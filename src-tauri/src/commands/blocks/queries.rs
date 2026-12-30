@@ -638,7 +638,7 @@ pub async fn first_child_for_blocks(
         .map_err(sanitize_internal_error)
 }
 
-/// Count soft-deleted blocks scoped to a single space.
+/// Count the rows the Trash of a space lists.
 ///
 /// Used by the sidebar trash badge via `useTrashCount`. Pushing the count
 /// into SQL keeps the badge accurate regardless of trash size (the
@@ -655,10 +655,8 @@ pub async fn first_child_for_blocks(
 /// Leaves out the blocks `pagination::list_trash` leaves out: no text,
 /// children, files, properties, tags, task state, priority or dates.
 ///
-/// Returns the raw row count — descendants of a deleted root are
-/// counted individually. The badge only needs a non-zero / count
-/// summary; root-vs-descendant accounting is the trash view's job
-/// (see `trash_descendant_counts_inner`).
+/// Counts roots, as `pagination::list_trash` lists them: a page deleted with
+/// its blocks is one.
 ///
 /// # Errors
 ///
@@ -668,6 +666,9 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
     let count: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) FROM blocks b
            WHERE b.deleted_at IS NOT NULL
+             AND (b.parent_id IS NULL
+                  OR NOT EXISTS (SELECT 1 FROM blocks p
+                                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at))
              AND b.space_id = ?1
              AND (TRIM(COALESCE(b.content, ''), char(9, 10, 13, 32)) <> ''
                   OR COALESCE(b.todo_state, b.priority, b.due_date, b.scheduled_date) IS NOT NULL
@@ -873,6 +874,42 @@ mod tests {
             5,
             "the empty child of a listed block is not counted either"
         );
+    }
+
+    /// A page deleted with its blocks is one row of the Trash, and one in its
+    /// count; a block deleted before its page is a row of its own.
+    #[tokio::test]
+    async fn count_trash_counts_the_rows_the_trash_lists() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "Personal").await;
+        insert_deleted_page(&pool, "PAGE", 1_738_368_000_000).await;
+        for (id, parent, deleted_at) in [
+            ("WITH_PAGE", "PAGE", 1_738_368_000_000_i64),
+            ("UNDER_IT", "WITH_PAGE", 1_738_368_000_000),
+            ("BEFORE_PAGE", "PAGE", 1_738_360_000_000),
+        ] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at, page_id) \
+                 VALUES (?, 'content', 'milk', ?, 1, ?, 'PAGE')",
+            )
+            .bind(id)
+            .bind(parent)
+            .bind(deleted_at)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        assign_to_space(&pool, "PAGE", SPACE_A_ID).await;
+
+        let listed = list_trash_inner(&pool, None, None, SPACE_A_ID.to_owned(), false)
+            .await
+            .unwrap()
+            .items;
+        assert_eq!(
+            listed.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(),
+            ["PAGE", "BEFORE_PAGE"]
+        );
+        assert_eq!(count_trash_inner(&pool, SPACE_A_ID).await.unwrap(), 2);
     }
 
     #[tokio::test]

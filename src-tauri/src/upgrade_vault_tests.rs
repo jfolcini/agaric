@@ -243,8 +243,8 @@ fn head_boots_the_vault_the_last_release_wrote_6567() {
         );
         assert_eq!(
             count_trash_inner(pool, SPACE_PERSONAL_ULID).await.unwrap(),
-            2,
-            "the trashed page and its child are still in the trash"
+            1,
+            "the trashed page is still in the trash"
         );
 
         let projects = block_id(pool, "Projects").await;
@@ -609,8 +609,8 @@ fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
             assert_eq!(files[0].filename, "late.txt");
             assert_eq!(
                 count_trash_inner(pool, SPACE_PERSONAL_ULID).await.unwrap(),
-                4,
-                "the page the release trashed last and its child, beside the older two"
+                2,
+                "the page the release trashed last, beside the older one"
             );
         }
     });
