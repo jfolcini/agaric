@@ -83,7 +83,8 @@ function TrashHarness({
   const { focusedIndex, handleKeyDown } = useListKeyboardNavigation({ itemCount: 2, listRef })
   useTrashListShortcuts({
     listRef,
-    filteredBlocks: blocks,
+    blocks,
+    restoreRow: () => {},
     focusedIndex,
     selectedSize: 0,
     navHandleKeyDown: handleKeyDown,

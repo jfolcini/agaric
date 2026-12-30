@@ -37,6 +37,7 @@ import { Bookmark, BookmarkX, SlidersHorizontal, Tag, Trash2 } from 'lucide-reac
 import type React from 'react'
 import {
   type RefObject,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -46,12 +47,13 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
+import { BatchActionToolbar, focusListTabStop } from '@/components/common/BatchActionToolbar'
 import { SpaceDot } from '@/components/common/SpaceDot'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { DateField } from '@/components/properties/DateField'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -65,16 +67,21 @@ import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { setTodoStateBatch } from '@/lib/repeat-utils'
-import { requireActiveScope } from '@/lib/space-scope'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { holdUndo } from '@/stores/undo-holds'
+
+// Lazy: the tag search (cmdk) loads when it is opened.
+const TagSearchList = lazyPart(() =>
+  import('@/components/filters/forms/TagSearchList').then((m) => ({ default: m.TagSearchList })),
+)
 
 export interface PageBrowserBatchToolbarProps {
   /** Ids of the currently-selected pages (≥1 — parent gates render). */
@@ -120,8 +127,6 @@ export function PageBrowserBatchToolbar({
   const { starredIds, setMany } = useStarredPages()
 
   const [activePicker, setActivePicker] = useState<ActivePicker>(null)
-  const [tags, setTags] = useState<TagCacheRow[]>([])
-  const [selectedTagId, setSelectedTagId] = useState<string>('')
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>('')
   const [propertyKey, setPropertyKey] = useState<string>('')
   // For todo_state/priority this holds the reserved value (or CLEAR_VALUE);
@@ -203,29 +208,8 @@ export function PageBrowserBatchToolbar({
     onClearSelection()
   }, [selectedIds, allStarred, setMany, onClearSelection])
 
-  // Lazily load the active space's tags the first time the tag picker is
-  // opened. Re-run if the space changes while the picker is open.
-  useEffect(() => {
-    if (activePicker !== 'tag' || currentSpaceId == null) return
-    let cancelled = false
-    commands
-      .listAllTagsInSpace(requireActiveScope(currentSpaceId))
-      .then(unwrap)
-      .then((rows) => {
-        if (!cancelled) setTags(rows)
-      })
-      .catch((err) => {
-        logger.warn('PageBrowserBatchToolbar', 'failed to load tags', { currentSpaceId }, err)
-        if (!cancelled) setTags([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [activePicker, currentSpaceId])
-
   const closePickers = useCallback(() => {
     setActivePicker(null)
-    setSelectedTagId('')
     setSelectedSpaceId('')
     setPropertyKey('')
     setPropertyValue('')
@@ -324,13 +308,14 @@ export function PageBrowserBatchToolbar({
     }
   }, [selectedIds, busy, currentSpaceId, onClearSelection, onMutated, offerPageUndo, t])
 
-  const handleAddTag = useCallback(async () => {
-    if (selectedIds.length === 0 || selectedTagId === '' || busy) return
+  const tagTriggerRef = useRef<HTMLButtonElement>(null)
+  const handleAddTag = async (tag: TagCacheRow) => {
+    closePickers()
+    if (selectedIds.length === 0 || busy) return
     setBusy(true)
     const recorded = holdUndo(null)
     try {
-      const { tagged, op_refs } = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId))
-      closePickers()
+      const { tagged, op_refs } = unwrap(await commands.addTagsByIds(selectedIds, tag.tag_id))
       onClearSelection()
       onMutated()
       offerPageUndo(t('pageBrowser.batch.tagged', { count: tagged }), op_refs)
@@ -346,16 +331,7 @@ export function PageBrowserBatchToolbar({
       recorded()
       setBusy(false)
     }
-  }, [
-    selectedIds,
-    selectedTagId,
-    busy,
-    closePickers,
-    onClearSelection,
-    onMutated,
-    offerPageUndo,
-    t,
-  ])
+  }
 
   // The move previews the properties the target space defines
   // differently and asks before dropping them (`useSpaceMove`).
@@ -496,9 +472,6 @@ export function PageBrowserBatchToolbar({
       >
         {t('pageBrowser.select.selectAll')}
       </Button>
-      <Button variant="ghost" size="sm" onClick={onClearSelection} disabled={busy}>
-        {t('pageBrowser.select.clear')}
-      </Button>
 
       <Button
         variant="outline"
@@ -548,56 +521,40 @@ export function PageBrowserBatchToolbar({
         {allStarred ? t('pageBrowser.batch.removeBookmark') : t('pageBrowser.batch.bookmark')}
       </Button>
 
-      {/* Add-tag action: reveals the tag picker, then confirms. */}
-      {activePicker === 'tag' ? (
-        <span className="flex items-center gap-2" data-testid="page-batch-tag-picker">
-          <Select value={selectedTagId} onValueChange={setSelectedTagId}>
-            <SelectTrigger
-              size="sm"
-              className="min-w-40"
-              aria-label={t('pageBrowser.batch.tagPlaceholder')}
-            >
-              <SelectValue placeholder={t('pageBrowser.batch.tagPlaceholder')} />
-            </SelectTrigger>
-            <SelectContent>
-              {tags.length === 0 ? (
-                <SelectItem value="__none__" disabled>
-                  {t('pageBrowser.batch.noTags')}
-                </SelectItem>
-              ) : (
-                tags.map((tag) => (
-                  <SelectItem key={tag.tag_id} value={tag.tag_id}>
-                    {tag.name}
-                  </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
+      <Popover
+        modal
+        open={activePicker === 'tag'}
+        onOpenChange={(open) => setActivePicker(open ? 'tag' : null)}
+        sheetTitle={t('pageBrowser.batch.addTag')}
+      >
+        <PopoverTrigger asChild>
           <Button
-            variant="default"
+            ref={tagTriggerRef}
+            variant="outline"
             size="sm"
-            onClick={() => void handleAddTag()}
-            disabled={busy || selectedTagId === ''}
-            data-testid="page-batch-tag-confirm"
+            disabled={busy}
+            data-testid="page-batch-add-tag-btn"
           >
-            {t('pageBrowser.batch.confirmAddTag')}
+            <Tag />
+            {t('pageBrowser.batch.addTag')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={closePickers} disabled={busy}>
-            {t('pageBrowser.batch.cancel')}
-          </Button>
-        </span>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setActivePicker('tag')}
-          disabled={busy}
-          data-testid="page-batch-add-tag-btn"
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-64 p-1"
+          aria-label={t('pageBrowser.batch.addTag')}
+          onCloseAutoFocus={(e) => {
+            // A tag was picked: the button that opened this is off meanwhile, or gone with the bar.
+            if (tagTriggerRef.current?.disabled === false) return
+            e.preventDefault()
+            focusListTabStop(listRef.current)
+          }}
         >
-          <Tag />
-          {t('pageBrowser.batch.addTag')}
-        </Button>
-      )}
+          <Suspense fallback={null}>
+            <TagSearchList canCreate onSelect={(tag) => void handleAddTag(tag)} />
+          </Suspense>
+        </PopoverContent>
+      </Popover>
 
       {/* Move-to-space action: reveals the space picker, then confirms. */}
       {activePicker === 'space' ? (

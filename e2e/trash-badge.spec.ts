@@ -65,9 +65,17 @@ test('Trash badge counts deleted blocks, rows name their page, restoring one low
 const sidebarTrash = (page: Page) =>
   page.locator('[data-slot="sidebar"]').getByRole('button', { name: /^Trash/ })
 
-/** Trash two seeded blocks and open Trash, its badge at 2. */
+/** Trash two seeded blocks, one with a block in it, and open Trash, its badge at 2: one per row. */
 async function openTrashOfTwo(page: Page) {
   const ids = await seedSearchBlocks(page, [{ content: 'Trashed one' }, { content: 'Trashed two' }])
+  await ipc(page, 'create_block', {
+    blockType: 'content',
+    content: 'Inside one',
+    parentId: ids[0],
+    index: null,
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+    blockId: null,
+  })
   for (const blockId of ids) await ipc(page, 'delete_block', { blockId })
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item')).toHaveCount(2)

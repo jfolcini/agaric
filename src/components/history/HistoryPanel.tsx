@@ -32,7 +32,7 @@ import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { editBlock } from '@/lib/edit-block'
-import { parsePayloadObject } from '@/lib/history-utils'
+import { getRestorableText } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
@@ -45,25 +45,6 @@ import { useUndoStore } from '@/stores/undo'
 interface HistoryPanelProps {
   /** The block to show history for. */
   blockId: string | null
-}
-
-/**
- * Parse an entry's payload and return its `to_text` string, or `null` if the
- * entry is not restorable. Single source of truth for the restorability
- * invariant: an entry is restorable iff it is an `edit_block` op whose payload
- * carries a string `to_text` (the value `handleRestore` writes back via
- * `editBlock`). Both the `restorableEntries` filter and the `handleRestore`
- * guard derive from this, so the panel does not rely on `BlockHistoryItem`
- * to withhold the restore affordance for non-restorable rows.
- */
-function getRestorableText(entry: HistoryEntry): string | null {
-  if (entry.op_type !== 'edit_block') return null
-  const parsed = parsePayloadObject(entry.payload)
-  return typeof parsed?.['to_text'] === 'string' ? parsed['to_text'] : null
-}
-
-function isRestorable(entry: HistoryEntry): boolean {
-  return getRestorableText(entry) !== null
 }
 
 /**
@@ -105,6 +86,12 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // devices.
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const { diffCache, loadingDiffs, handleToggleDiff } = useHistoryDiffToggle<string>(entryKey)
+  // Counts what this panel wrote to the block, after which every comparison with its text is stale.
+  const [writes, setWrites] = useState(0)
+  const reloadHistory = useCallback(() => {
+    setWrites((n) => n + 1)
+    void queryClient.invalidateQueries({ queryKey: ['blockHistory', blockId] })
+  }, [blockId])
   const listRef = useRef<HTMLUListElement | null>(null)
   // Ref attached to the currently-expanded row's primary `Restore` button;
   // only the row whose key is `expandedKey` receives it.
@@ -251,13 +238,14 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           defaults.length > 0 ? reanchorAfterRemoteOps(pageId) : onNewAction(pageId, resp.op_refs),
         )
         if (isPage) renamePage(targetBlockId, written, spaceId)
+        reloadHistory()
         notify.success(t('history.restoreUndone'))
       } catch (err) {
         logger.error('HistoryPanel', 'Failed to undo restore', { blockId: targetBlockId }, err)
         notify.error(t('history.restoreUndoFailed'))
       }
     },
-    [t],
+    [reloadHistory, t],
   )
 
   const handleRestore = useCallback(
@@ -312,6 +300,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         // surface routes through; it does no IPC of its own. Ordinary blocks
         // must NOT take this branch, hence gating on the block's `block_type`.
         if (isPage) renamePage(blockId, toText, spaceId)
+        reloadHistory()
 
         if (previousContent != null) {
           const captured = previousContent
@@ -334,13 +323,16 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         notify.error(t('history.revertPanelFailed'))
       }
     },
-    [blockId, t, handleUndoRestore],
+    [blockId, t, handleUndoRestore, reloadHistory],
   )
 
   // Keyboard browse: ↓/↑ navigate restorable rows (focused row auto-expands),
   // Enter restores the focused row. Skips non-restorable rows so the cursor
   // never gets "stuck" on a non-actionable entry.
-  const restorableEntries = useMemo(() => filteredEntries.filter(isRestorable), [filteredEntries])
+  const restorableEntries = useMemo(
+    () => filteredEntries.filter((entry) => getRestorableText(entry) !== null),
+    [filteredEntries],
+  )
 
   const handlePanelKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLUListElement>) => {
@@ -417,7 +409,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
       // toggle has data ready when the user switches modes.
       if (opening) {
         setExpandedKey(entryKey(entry))
-        void handleToggleDiff(entry)
+        if (entry.op_type === 'edit_block') void handleToggleDiff(entry)
       } else {
         setExpandedKey(null)
       }
@@ -460,6 +452,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
                   entry={entry}
                   index={i}
                   isExpanded={isExpanded}
+                  writes={writes}
                   isLoadingDiff={loadingDiffs.has(key)}
                   diffSpans={diffCache.get(key)}
                   onExpandToggle={handleExpandToggle}

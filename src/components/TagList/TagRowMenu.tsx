@@ -54,7 +54,12 @@ export function TagRowMenu({
       sheetTitle={title}
     >
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="relative shrink-0" aria-label={label}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="relative -my-1.5 shrink-0 coarse:-my-2.5"
+          aria-label={label}
+        >
           <MoreVertical />
         </Button>
       </PopoverTrigger>

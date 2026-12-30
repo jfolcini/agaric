@@ -20,7 +20,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -39,6 +39,7 @@ import {
   _resetAttachmentInvalidationForTest,
   getAttachmentInvalidationKey,
 } from '@/lib/attachment-invalidation'
+import type { ResolvedBlock } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { truncateId } from '@/lib/format'
 import {
@@ -95,6 +96,7 @@ function stubHistory(extra: TypedInvokeHandlers = {}): void {
     list_spaces: () => useSpaceStore.getState().availableSpaces,
     list_all_pages_in_space: () => [],
     list_all_tags_in_space: () => [],
+    batch_resolve: () => [],
     ...historyHandlers,
   })
 }
@@ -992,7 +994,7 @@ describe('HistoryView', () => {
 
   // A revert can mutate `attachments` directly
   // (`rename_attachment` is now revertible), and `AttachmentList` has no
-  // query key this view's `resetQueries` reaches. `reloadAfterMutation`
+  // query key this view's reload reaches. `reloadAfterMutation`
   // must also bump the cross-tree attachment-invalidation counter so a
   // concurrently-mounted `AttachmentList` picks up the change.
   it('bumps the attachment-invalidation counter after a successful revert', async () => {
@@ -1299,7 +1301,7 @@ describe('HistoryView', () => {
 
   // -- Device display -----------------------------------------------------------
 
-  it("shows the device for each entry: this one, or the synced one's id", async () => {
+  it('names the device of a synced change only', async () => {
     const page = {
       items: [
         makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' }, 1736942400000, 'ABCDEF1234567890'),
@@ -1322,7 +1324,7 @@ describe('HistoryView', () => {
 
     await screen.findByText('item 1')
 
-    expect(screen.getByText(t('device.thisDevice'))).toBeInTheDocument()
+    expect(document.querySelectorAll('.history-item-device')).toHaveLength(1)
     expect(screen.getByText(truncateId('XY987654AABBCCDD'))).toBeInTheDocument()
   })
 
@@ -1656,103 +1658,10 @@ describe('HistoryView', () => {
       expect(screen.getByRole('button', { name: 'Go back' })).not.toHaveClass('bg-destructive')
     })
   })
-
-  // ===========================================================================
-  // Touch-only ↑/↓ navigation toolbar.
-  //
-  // Vim/arrow keyboard nav has no equivalent on touch devices. The toolbar
-  // renders two buttons that drive the same `setFocusedIndex` updater the
-  // keyboard hook would. Visibility is gated by `coarse:`
-  // — jsdom doesn't evaluate that media query so the element is in the
-  // DOM regardless; tests assert behaviour, not visual hiding.
-  // ===========================================================================
-  describe('touch navigation toolbar', () => {
-    it('renders the touch-nav toolbar when entries exist', async () => {
-      const page = {
-        items: [
-          makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' }),
-          makeHistoryEntry(2, 'edit_block', { to_text: 'item 2' }),
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }
-      stubHistory({ list_page_history: () => page })
-
-      render(<HistoryView />)
-
-      await screen.findByText('item 1')
-
-      expect(screen.getByTestId('history-touch-nav')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: t('history.touchNavPrev') })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: t('history.touchNavNext') })).toBeInTheDocument()
-    })
-
-    it('clicking the ↓ button advances the focused index', async () => {
-      const user = userEvent.setup()
-      const page = {
-        items: [
-          makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' }, 1736942400000),
-          makeHistoryEntry(2, 'edit_block', { to_text: 'item 2' }, 1736938800000),
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }
-      stubHistory({ list_page_history: () => page })
-
-      render(<HistoryView />)
-
-      await screen.findByText('item 1')
-
-      // First item is auto-focused on load.
-      const items = screen.getAllByTestId(/^history-item-/)
-      expect(items[0]).toHaveClass('list-cursor')
-
-      await user.click(screen.getByRole('button', { name: t('history.touchNavNext') }))
-
-      expect(items[0]).not.toHaveClass('list-cursor')
-      expect(items[1]).toHaveClass('list-cursor')
-    })
-
-    it('disables ↑ at the first row and ↓ at the last row', async () => {
-      const user = userEvent.setup()
-      const page = {
-        items: [
-          makeHistoryEntry(1, 'edit_block', { to_text: 'item 1' }, 1736942400000),
-          makeHistoryEntry(2, 'edit_block', { to_text: 'item 2' }, 1736938800000),
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }
-      stubHistory({ list_page_history: () => page })
-
-      render(<HistoryView />)
-
-      await screen.findByText('item 1')
-
-      const prevBtn = screen.getByRole('button', { name: t('history.touchNavPrev') })
-      const nextBtn = screen.getByRole('button', { name: t('history.touchNavNext') })
-
-      // At index 0 — Prev disabled, Next enabled.
-      expect(prevBtn).toBeDisabled()
-      expect(nextBtn).not.toBeDisabled()
-
-      // Advance to the last row.
-      await user.click(nextBtn)
-
-      // At the last index — Prev enabled, Next disabled.
-      expect(prevBtn).not.toBeDisabled()
-      expect(nextBtn).toBeDisabled()
-    })
-  })
 })
 
 describe('HistoryView screen reader announcements', () => {
-  it('announces ops reverted count after batch revert', async () => {
-    const { announce } = await import('@/lib/announcer')
-    const mockedAnnounce = vi.mocked(announce)
+  it('says how many changes a revert took back, and offers Undo', async () => {
     const user = userEvent.setup()
     const page = {
       items: [
@@ -1763,7 +1672,20 @@ describe('HistoryView screen reader announcements', () => {
       has_more: false,
       total_count: null,
     }
-    stubRevertRun(page, () => [], emptyPage)
+    stubRevertRun(
+      page,
+      () =>
+        [1, 2].map((seq) => ({
+          reversed_op: { device_id: 'DEVICE01', seq },
+          reversed_op_type: 'edit_block',
+          block_id: 'B1',
+          property_key: null,
+          new_op_ref: { device_id: 'DEVICE01', seq: seq + 2 },
+          new_op_type: 'edit_block',
+          is_redo: false,
+        })),
+      emptyPage,
+    )
 
     render(<HistoryView />)
     await screen.findByText('a')
@@ -1773,7 +1695,10 @@ describe('HistoryView screen reader announcements', () => {
     await user.click(screen.getByRole('button', { name: /^Revert$/ }))
 
     await waitFor(() => {
-      expect(mockedAnnounce).toHaveBeenCalledWith('2 operations reverted')
+      expect(toast.success).toHaveBeenCalledWith(
+        '2 changes reverted',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
+      )
     })
   })
 
@@ -2060,7 +1985,7 @@ describe('HistoryView revert fan-out (#5276)', () => {
   })
 })
 
-describe('HistoryView — what a deletion deleted', () => {
+describe('HistoryView — what was changed', () => {
   const page = {
     items: [
       makeHistoryEntry(5, 'delete_block', { block_id: 'PAGE_1' }),
@@ -2089,7 +2014,7 @@ describe('HistoryView — what a deletion deleted', () => {
     useSpaceStore.setState({ currentSpaceId: null, availableSpaces: [], isReady: false })
   })
 
-  it('is named by its title or text, or marked once it is gone for good', async () => {
+  it('names what a deletion deleted, or marks it once it is gone for good', async () => {
     const asked: unknown[] = []
     stubHistory({
       list_page_history: () => page,
@@ -2117,13 +2042,13 @@ describe('HistoryView — what a deletion deleted', () => {
     expect(displayPageTitle('2026-03-04')).not.toBe('2026-03-04')
     expect(asked).toEqual([
       {
-        ids: ['PAGE_1', 'DAY', 'BLANK', 'DATED_TEXT', 'PURGED'],
+        ids: ['PAGE_1', 'DAY', 'BLANK', 'DATED_TEXT', 'PURGED', 'EDITED'],
         scope: { kind: 'active', space_id: 'SPACE_A' },
       },
     ])
   })
 
-  it('stays listed, unnamed, when the names do not load', async () => {
+  it('lists the changes, unnamed, when the names do not load', async () => {
     const warn = vi.spyOn(logger, 'warn')
     onTestFinished(() => warn.mockRestore())
     stubHistory({
@@ -2137,9 +2062,220 @@ describe('HistoryView — what a deletion deleted', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(warn).toHaveBeenCalledWith(
       'HistoryView',
-      'Failed to name what was deleted',
-      { count: 5 },
+      'Failed to name what was changed',
+      { count: 6 },
       expect.any(Error),
     )
+  })
+
+  it('names the page of each change, but where the row shows that page’s title', async () => {
+    const asked: string[][] = []
+    const known: Record<string, ResolvedBlock> = {
+      LINE: {
+        id: 'LINE',
+        title: 'sow peas',
+        block_type: 'content',
+        deleted: false,
+        page_id: 'GARDEN',
+      },
+      GARDEN: {
+        id: 'GARDEN',
+        title: 'Garden plan',
+        block_type: 'page',
+        deleted: false,
+        page_id: 'GARDEN',
+      },
+    }
+    stubHistory({
+      list_page_history: () => ({
+        items: [
+          makeHistoryEntry(3, 'edit_block', { block_id: 'LINE', to_text: 'sow peas' }),
+          makeHistoryEntry(2, 'move_block', { block_id: 'GARDEN' }),
+          makeHistoryEntry(1, 'edit_block', { block_id: 'GARDEN', to_text: 'Garden plan' }),
+        ],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+      batch_resolve: ({ ids }) => {
+        asked.push(ids as string[])
+        return (ids as string[]).flatMap((id) => known[id] ?? [])
+      },
+    })
+    render(<HistoryView />)
+    await screen.findByText('sow peas')
+
+    const pages = [0, 1, 2].map(
+      (index) =>
+        within(screen.getByTestId(`history-item-${index}`)).queryByRole('link')?.textContent,
+    )
+    expect(pages).toEqual(['Garden plan', 'Garden plan', undefined])
+    // The page is among the changed blocks, so it is not read twice.
+    expect(asked).toEqual([['LINE', 'GARDEN']])
+  })
+})
+
+describe('HistoryView — edits in a row', () => {
+  const NOW = 1736942400000
+  const edit = (seq: number, block: string) =>
+    makeHistoryEntry(
+      seq,
+      'edit_block',
+      { block_id: block, to_text: `text ${seq}` },
+      NOW + seq * 1000,
+    )
+  const page = {
+    items: [edit(4, 'A'), edit(3, 'A'), edit(2, 'A'), edit(1, 'B')],
+    next_cursor: null,
+    has_more: false,
+    total_count: null,
+  }
+  const rows = () =>
+    screen
+      .getAllByTestId(/^history-item-\d+$/)
+      .map((row) => row.querySelector('.history-item-preview')?.textContent)
+  const edits = () => screen.getByRole('button', { name: t('history.editGroup', { count: 3 }) })
+
+  it('are one row until it is opened, and the diff is on the edits', async () => {
+    const user = userEvent.setup()
+    stubHistory({ list_page_history: () => page })
+    const { container } = render(<HistoryView />)
+    await screen.findByText('text 4')
+    const diffs = () => screen.getAllByRole('button', { name: t('history.diffButton') })
+
+    expect(rows()).toEqual(['text 4', 'text 1'])
+    expect(edits()).toHaveAttribute('aria-expanded', 'false')
+    expect(diffs()).toHaveLength(1)
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 3', 'text 2', 'text 1'])
+    expect(edits()).toHaveAttribute('aria-expanded', 'true')
+    expect(diffs()).toHaveLength(4)
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 1'])
+  })
+
+  it('show no diff once closed', async () => {
+    const user = userEvent.setup()
+    stubHistory({
+      list_page_history: () => page,
+      compute_edit_diff: () => [{ tag: 'Insert', value: 'added' }],
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 4')
+
+    await user.click(edits())
+    const [newest] = screen.getAllByRole('button', { name: t('history.diffButton') })
+    await user.click(newest as HTMLElement)
+    expect(await screen.findByText('added')).toBeInTheDocument()
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 1'])
+    expect(screen.queryByText('added')).toBeNull()
+  })
+
+  it('stay open, and ticked, when a Load more brings older ones', async () => {
+    const user = userEvent.setup()
+    stubHistory({
+      list_page_history: ({ cursor }) =>
+        cursor == null
+          ? { ...page, items: page.items.slice(0, 2), next_cursor: 'more', has_more: true }
+          : { ...page, items: page.items.slice(2) },
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 4')
+
+    await user.click(screen.getByRole('button', { name: t('history.editGroup', { count: 2 }) }))
+    await user.click(within(screen.getByTestId('history-item-1')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /Load more/ }))
+    await waitFor(() => expect(rows()).toEqual(['text 4', 'text 3', 'text 2', 'text 1']))
+    expect(screen.getByText(t('batch.selectedCount', { count: 1 }))).toBeInTheDocument()
+
+    await user.click(edits())
+    expect(rows()).toEqual(['text 4', 'text 1'])
+  })
+
+  it('stay open when a new edit of the block leaves the oldest out of the group', async () => {
+    const user = userEvent.setup()
+    const minute = (seq: number, at: number) =>
+      makeHistoryEntry(
+        seq,
+        'edit_block',
+        { block_id: 'A', to_text: `text ${seq}` },
+        NOW + at * 60_000,
+      )
+    let items = [minute(3, 4), minute(2, 2), minute(1, 0)]
+    stubHistory({
+      list_page_history: () => ({ ...page, items }),
+      revert_ops: () => {
+        items = [minute(4, 6), ...items]
+        return []
+      },
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 3')
+    await user.click(edits())
+    expect(rows()).toEqual(['text 3', 'text 2', 'text 1'])
+
+    await user.click(within(screen.getByTestId('history-item-1')).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: /Revert selected/ }))
+    await user.click(screen.getByRole('button', { name: /^Revert$/ }))
+    await waitFor(() => expect(rows()).toEqual(['text 4', 'text 3', 'text 2', 'text 1']))
+  })
+
+  it('go back together when their row is ticked', async () => {
+    const user = userEvent.setup()
+    const asked: unknown[] = []
+    stubHistory({
+      list_page_history: () => page,
+      revert_ops: ({ ops }) => {
+        asked.push(ops)
+        return []
+      },
+    })
+    render(<HistoryView />)
+    await screen.findByText('text 4')
+
+    await user.click(within(screen.getByTestId('history-item-0')).getByRole('checkbox'))
+    expect(screen.getByText(t('batch.selectedCount', { count: 3 }))).toBeInTheDocument()
+
+    // Opening the row unticks it: which of the edits to take is a new choice.
+    await user.click(edits())
+    expect(screen.queryByText(t('batch.selectedCount', { count: 3 }))).toBeNull()
+    await user.click(edits())
+    await user.click(within(screen.getByTestId('history-item-0')).getByRole('checkbox'))
+
+    await user.click(screen.getByRole('button', { name: /Revert selected/ }))
+    await user.click(screen.getByRole('button', { name: /^Revert$/ }))
+    await waitFor(() => expect(asked).toHaveLength(1))
+    expect((asked[0] as { seq: number }[]).map((op) => op.seq)).toEqual([4, 3, 2])
+  })
+})
+
+describe('HistoryView — a filter that finds nothing', () => {
+  it('says so and offers to clear the filter', async () => {
+    const user = userEvent.setup()
+    stubHistory({
+      list_page_history: ({ opTypeFilter }) => ({
+        items:
+          opTypeFilter == null ? [makeHistoryEntry(1, 'edit_block', { to_text: 'an edit' })] : [],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+    })
+    render(<HistoryView />)
+    await screen.findByText('an edit')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: t('history.filterByTypeLabel') }),
+      'purge_block',
+    )
+    expect(await screen.findByText(t('history.emptyFiltered'))).toBeInTheDocument()
+
+    const [, clear] = screen.getAllByRole('button', { name: t('history.clearFilter') })
+    await user.click(clear as HTMLElement)
+    expect(await screen.findByText('an edit')).toBeInTheDocument()
   })
 })

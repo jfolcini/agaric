@@ -284,11 +284,27 @@
       "total_count": null
     },
     {
+      "cursor": "v1:{deleted_at,id}",
+      "error": null,
+      "has_more": true,
+      "name": "trash_search_page_1",
+      "rows": ["B6#deleted_at=DELETED#inside=cascade child"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "trash_search_page_2",
+      "rows": ["B5#deleted_at=DELETED#inside=null"],
+      "total_count": 2
+    },
+    {
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "trash_count_is_every_tombstone",
-      "rows": ["count_trash#value=5"],
+      "name": "trash_count_is_every_root",
+      "rows": ["count_trash#value=4"],
       "total_count": null
     },
     {
@@ -427,12 +443,12 @@
   "queries": [
     {
       "args": {
+        "includeEmpty": false,
         "limit": 10,
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        },
-        "includeEmpty": false
+        }
       },
       "command": "list_trash",
       "comment": "Four roots, newest cohort first: S3, S6, S4, S5. S7 is absent because it shares S6's cohort; S5 is present because its parent S4 was deleted LATER, in a different cohort — the #3818 precondition. Every token carries `deleted_at`, so a served live row or a root reported without its tombstone fails too.",
@@ -440,12 +456,12 @@
     },
     {
       "args": {
+        "includeEmpty": false,
         "limit": 2,
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        },
-        "includeEmpty": false
+        }
       },
       "command": "list_trash",
       "comment": "First page of the same listing: `has_more` and a `{deleted_at,id}` cursor.",
@@ -453,17 +469,44 @@
     },
     {
       "args": {
+        "includeEmpty": false,
         "limit": 2,
         "scope": {
           "kind": "active",
           "space_id": "$SPACE"
-        },
-        "includeEmpty": false
+        }
       },
       "command": "list_trash",
       "comment": "Resumes on the `(deleted_at, id)` keyset: the remaining two roots, no overlap, no skip, and the listing ends here.",
       "cursor_from": "trash_page_1",
       "name": "trash_page_2"
+    },
+    {
+      "args": {
+        "limit": 1,
+        "query": " CHILD",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "search_trash",
+      "comment": "S6 is found by S7, the block deleted with it, and says so in `inside`; `total_count` counts S5 on the next page too.",
+      "name": "trash_search_page_1"
+    },
+    {
+      "args": {
+        "limit": 1,
+        "query": " CHILD",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "search_trash",
+      "comment": "S5 is found by its own text, so `inside` is null.",
+      "cursor_from": "trash_search_page_1",
+      "name": "trash_search_page_2"
     },
     {
       "args": {
@@ -473,8 +516,8 @@
         }
       },
       "command": "count_trash",
-      "comment": "Five, not the four ROOTS the listing above returns: `count_trash_inner` counts every soft-deleted ROW in the space. S3, S4, S5, S6 and S7 are all tombstoned (S7 through S6's cascade); S1, S2 and S8 are live. A mock that counted roots instead of rows, or that lost the cascade child, differs here.",
-      "name": "trash_count_is_every_tombstone"
+      "comment": "Four, the ROOTS the listing above returns: S7 went with S6, in one delete, and is not counted beside it. A mock that counted every tombstone differs here.",
+      "name": "trash_count_is_every_root"
     },
     {
       "args": {

@@ -141,6 +141,11 @@ export async function readProperties(
   return Object.assign({}, ...parts) as Record<string, PropertyRow[]>
 }
 
+/** The rows of the Trash one chunk took. The answer counts every block in them, and 0 is a chunk that did nothing. */
+function rowsTaken(chunk: readonly string[], { affected_count }: BulkTrashResponse): number {
+  return affected_count > 0 ? chunk.length : 0
+}
+
 /**
  * Collect every trash-root id belonging to `spaceId` by walking
  * `list_trash`'s cursor chain to completion — independent of whatever page
@@ -197,9 +202,9 @@ export async function restoreAllDeletedInSpace(spaceId: string): Promise<BulkTra
   // If that ordering ever changes, this loop breaks silently — nothing here
   // would notice.
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
     try {
-      const resp = unwrap(await commands.restoreBlocksByIds(ids.slice(i, i + MAX_BATCH_BLOCK_IDS)))
-      affectedCount += resp.affected_count
+      affectedCount += rowsTaken(chunk, unwrap(await commands.restoreBlocksByIds(chunk)))
     } catch (err) {
       throw new PartialPurgeError(affectedCount, err)
     }
@@ -269,9 +274,9 @@ export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrash
   const ids = await collectAllTrashRootIds(spaceId, true)
   let affectedCount = 0
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
     try {
-      const resp = unwrap(await commands.purgeBlocksByIds(ids.slice(i, i + MAX_BATCH_BLOCK_IDS)))
-      affectedCount += resp.affected_count
+      affectedCount += rowsTaken(chunk, unwrap(await commands.purgeBlocksByIds(chunk)))
     } catch (err) {
       throw new PartialPurgeError(affectedCount, err)
     }

@@ -154,11 +154,11 @@ test.describe('emptying the selection from the batch toolbar returns focus to th
     await waitForBoot(page)
   })
 
-  test('Trash: Deselect all', async ({ page }) => {
+  test('Trash: Clear selection', async ({ page }) => {
     await openTrash(page, 3)
     await trashGrid(page).focus()
     await page.keyboard.press('Space')
-    await batchToolbar(page).getByRole('button', { name: 'Deselect all' }).focus()
+    await batchToolbar(page).getByRole('button', { name: 'Clear selection' }).focus()
     await page.keyboard.press('Enter')
     await expect(batchToolbar(page)).toHaveCount(0)
 
@@ -209,5 +209,18 @@ test.describe('emptying the selection from the batch toolbar returns focus to th
     await expect(page.getByRole('grid')).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(pageRow(page, 'Meeting Notes Template')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('Pages: a tag picked in Add tag', async ({ page }) => {
+    await navigateToView(page, 'Pages')
+    await selectPage(page, 'Quick Notes')
+    await batchToolbar(page).getByRole('button', { name: 'Add tag', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox', { name: 'Search tags' }).fill('idea')
+    await expect(page.getByRole('option', { name: 'idea', exact: true })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(batchToolbar(page)).toHaveCount(0)
+
+    await expect(page.getByRole('grid')).toBeFocused()
   })
 })

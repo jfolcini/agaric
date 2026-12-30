@@ -92,6 +92,9 @@ export interface PageBrowserHeaderProps {
   savedViews: SavedPagesView[]
   /** The saved view matching the current tuple, or `null` if none matches. */
   activeSavedView: SavedPagesView | null
+  /** The saved view the list comes from and no longer matches. */
+  changedSavedView: SavedPagesView | null
+  onSaveViewChanges: (view: SavedPagesView) => void
   onApplySavedView: (view: SavedPagesView) => void
   onDeleteSavedView: (view: SavedPagesView) => void
   onSaveCurrentView: (name: string) => Promise<string | null>
@@ -113,6 +116,8 @@ export function PageBrowserHeader({
   hasChipFilters,
   savedViews,
   activeSavedView,
+  changedSavedView,
+  onSaveViewChanges,
   onApplySavedView,
   onDeleteSavedView,
   onSaveCurrentView,
@@ -185,6 +190,8 @@ export function PageBrowserHeader({
   const savedViewsProps = {
     views: savedViews,
     activeView: activeSavedView,
+    changedView: changedSavedView,
+    onSaveChanges: onSaveViewChanges,
     onApply: onApplySavedView,
     onDelete: onDeleteSavedView,
     onSaveCurrentView,
@@ -205,7 +212,7 @@ export function PageBrowserHeader({
     // On a phone the header is one row, and it stays pinned while the list
     // scrolls under it (`data-sticky-search`, read by the outlet in App.tsx).
     <div className="page-browser-header space-y-2" data-sticky-search="">
-      <FeaturePageHeader title={t('sidebar.pages')} className="md:mt-3" />
+      <FeaturePageHeader title={t('sidebar.pages')} className="mb-4 md:mt-3" />
       {/* On desktop `flex-wrap` lets the controls stack onto a second line
           instead of overflowing, and the search field keeps a width it can be
           typed in. A phone keeps one row: the search field shrinks, and the

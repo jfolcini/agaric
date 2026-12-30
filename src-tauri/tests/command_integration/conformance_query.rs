@@ -355,7 +355,7 @@ fn list_segments(mut token: String, row: &Value, key: &str) -> String {
 /// So these steps pin WHICH ops each query selects, in WHICH order, and how it
 /// pages them; they do not pin the entries' contents. A fixture using them must
 /// therefore choose ops whose TYPES discriminate.
-const HISTORY_ATTRS: &[&str] = &["is_replicated", "agent"];
+const HISTORY_ATTRS: &[&str] = &["is_replicated", "is_undo", "agent"];
 
 /// Project a bare `Vec<TagCacheRow>` response.
 fn tag_rows(rows: &[agaric_store::tag_query::TagCacheRow]) -> RawResult {
@@ -385,7 +385,7 @@ fn bare_scalars(rows: &[String]) -> RawResult {
 /// Attributes of a `ResolvedBlock` — the lightweight chip projection.
 /// `title` is the RENAMED `content` column and `deleted` the derived tombstone
 /// flag: both are projection decisions an id-only token cannot see.
-const RESOLVED_ATTRS: &[&str] = &["title", "block_type", "deleted"];
+const RESOLVED_ATTRS: &[&str] = &["title", "block_type", "deleted", "page_id"];
 
 /// The half-open magnitude range in which Rust's `f64` `Display` and the TS
 /// twin's `String(n)` provably produce the same characters.
@@ -1407,6 +1407,21 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             page_result_with(
                 &serde_json::to_value(&resp).expect("serialize PageResponse"),
                 &|row| row_token(row, "id", BLOCK_ATTRS),
+            )
+        }
+        "search_trash" => {
+            let scope: SpaceScope = arg_req(args, "scope");
+            let resp = search_trash_inner(
+                pool,
+                arg_req(args, "query"),
+                opt_arg(args, "cursor").and_then(|v| v.as_str().map(str::to_owned)),
+                opt_arg(args, "limit").and_then(|v| v.as_i64()),
+                scope.space_id().as_str().to_owned(),
+            )
+            .await?;
+            page_result_with(
+                &serde_json::to_value(&resp).expect("serialize PageResponse"),
+                &|row| row_token(row, "id", &["deleted_at", "inside"]),
             )
         }
         "count_trash" => {
@@ -3325,7 +3340,9 @@ mod reader_delegation_tests {
     // #7857 wired `list_referencing_keys`: one `query!` SELECT over
     // `block_properties`, `blocks` and `property_definitions`
     // (`commands/tag_references.rs`). Writer set unchanged.
-    const SWEPT_ARM_COUNT: usize = 76;
+    // #8054 wired `search_trash`: one `query_as!` SELECT over `blocks`
+    // (`pagination::search_trash`). Writer set unchanged.
+    const SWEPT_ARM_COUNT: usize = 77;
 
     /// The WRITE sweep, recorded where its conclusion is cited.
     ///

@@ -670,7 +670,7 @@ export function UnlinkedReferences({
                       >
                         <button
                           type="button"
-                          className="unlinked-reference-item-text text-block-sm flex-1 truncate cursor-pointer hover:bg-muted/50 text-left bidi-plaintext rounded-sm focus-ring-visible"
+                          className="unlinked-reference-item-text text-block-sm flex-1 truncate cursor-pointer hover:bg-accent/50 active:bg-accent text-left bidi-plaintext rounded-sm focus-ring-visible"
                           onClick={() => handleBlockClick(block)}
                         >
                           {/* `inline` because the button is one truncating

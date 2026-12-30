@@ -423,16 +423,8 @@ describe('PageBrowserBatchToolbar', () => {
 
     await user.click(screen.getByTestId('page-batch-add-tag-btn'))
 
-    // Tag picker (mocked Radix Select → native <select>) appears with options.
-    const select = await screen.findByRole('combobox', {
-      name: t('pageBrowser.batch.tagPlaceholder'),
-    })
-    await waitFor(() => {
-      expect(within(screenPicker()).getByRole('option', { name: 'alpha' })).toBeInTheDocument()
-    })
-    await user.selectOptions(select, 'TAG_A')
-
-    await user.click(screen.getByTestId('page-batch-tag-confirm'))
+    // Choosing a tag puts it on the pages at once.
+    await user.click(await screen.findByRole('option', { name: 'alpha' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('add_tags_by_ids', {
@@ -468,12 +460,7 @@ describe('PageBrowserBatchToolbar', () => {
     })
     renderToolbar()
     await user.click(screen.getByTestId('page-batch-add-tag-btn'))
-    await screen.findByRole('option', { name: 'alpha' })
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: t('pageBrowser.batch.tagPlaceholder') }),
-      'TAG_A',
-    )
-    await user.click(screen.getByTestId('page-batch-tag-confirm'))
+    await user.click(await screen.findByRole('option', { name: 'alpha' }))
     await waitFor(() =>
       expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.tagged', { count: 0 })),
     )

@@ -73,11 +73,6 @@ export const announce: Record<string, string> = {
   'announce.blocksSelected_other': '{{count}} blocks selected',
   'announce.selectionCleared': 'Selection cleared',
 
-  // Translators: Announcer (spoken) in the History view (log of every edit) after undoing selected
-  // changes or restoring to an earlier point; {{count}} = number of changes ("operations").
-  'announce.opsReverted_one': '{{count}} operation reverted',
-  'announce.opsReverted_other': '{{count}} operations reverted',
-
   // Translators: Announcer (spoken) when a sync with the user's other devices starts.
   'announce.syncStarted': 'Sync started',
 

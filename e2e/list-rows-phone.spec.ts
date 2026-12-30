@@ -1,6 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { createPageFromPagesView, expect, navigateToView, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { createPageFromPagesView, expect, ipc, navigateToView, test, waitForBoot } from './helpers'
 
 /**
  * Geometry guard for the list-row pattern (`listRowVariants`,
@@ -75,22 +76,22 @@ test.describe('List rows on a phone @pages @mobile', () => {
   test('a History row keeps its Reset action on the meta line, above the content', async ({
     page,
   }) => {
-    await openPagesView(page)
-    await createPageFromPagesView(page, 'Row one')
+    await ipc(page, 'edit_block', { blockId: SEED_IDS.BLOCK_GS_1, toText: 'Row one' })
     await navigateToView(page, 'History')
     const row = page.locator('[data-history-item]').filter({ hasText: 'Row one' }).first()
     const badge = row.getByTestId('history-type-badge')
     const reset = row.getByRole('button', { name: 'Go back to here' })
     const content = row.locator('.history-item-preview')
-    const device = row.locator('.history-item-device-group')
+    const place = row.locator('.history-item-device-group')
     await expect(content).toBeVisible()
-    const [badgeBox, resetBox, contentBox, deviceBox] = await Promise.all([
+    await expect(place).toHaveText('· Getting Started')
+    const [badgeBox, resetBox, contentBox, placeBox] = await Promise.all([
       badge.boundingBox(),
       reset.boundingBox(),
       content.boundingBox(),
-      device.boundingBox(),
+      place.boundingBox(),
     ])
-    if (!badgeBox || !resetBox || !contentBox || !deviceBox) {
+    if (!badgeBox || !resetBox || !contentBox || !placeBox) {
       throw new Error('row parts are not laid out')
     }
     // Reset sits on the badge's line, and the content takes a line of its own
@@ -98,20 +99,18 @@ test.describe('List rows on a phone @pages @mobile', () => {
     expect(resetBox.y).toBeLessThan(contentBox.y)
     expect(contentBox.y).toBeGreaterThanOrEqual(badgeBox.y + badgeBox.height - 1)
     expect(Math.abs(contentBox.x - badgeBox.x)).toBeLessThanOrEqual(1)
-    // Two lines, not three: the device id trails the content line instead of
+    // Two lines, not three: the page's name trails the content line instead of
     // wrapping onto a line of its own under the badge.
-    const deviceCenter = deviceBox.y + deviceBox.height / 2
-    expect(deviceCenter).toBeGreaterThanOrEqual(contentBox.y)
-    expect(deviceCenter).toBeLessThanOrEqual(contentBox.y + contentBox.height)
+    const placeCenter = placeBox.y + placeBox.height / 2
+    expect(placeCenter).toBeGreaterThanOrEqual(contentBox.y)
+    expect(placeCenter).toBeLessThanOrEqual(contentBox.y + contentBox.height)
     expect(
       Math.abs(resetBox.y + resetBox.height / 2 - (badgeBox.y + badgeBox.height / 2)),
     ).toBeLessThanOrEqual(resetBox.height / 2)
   })
 
-  // A row without content showed "· This device" alone on a second line.
-  test('a History row without content is one line, its device on the meta line', async ({
-    page,
-  }) => {
+  // A row without content showed the place of the change alone on a second line.
+  test('a History row without content is one line, its page on the meta line', async ({ page }) => {
     await openPagesView(page)
     await createPageFromPagesView(page, 'Row one')
     await navigateToView(page, 'History')
@@ -121,13 +120,13 @@ test.describe('List rows on a phone @pages @mobile', () => {
       .filter({ hasNot: page.locator('.history-item-preview') })
       .first()
     const badge = row.getByTestId('history-type-badge')
-    const device = row.locator('.history-item-device-group')
-    await expect(device).toBeVisible()
-    const [badgeBox, deviceBox] = await Promise.all([badge.boundingBox(), device.boundingBox()])
-    if (!badgeBox || !deviceBox) throw new Error('row parts are not laid out')
+    const place = row.locator('.history-item-device-group')
+    await expect(place).toHaveText('· Row one')
+    const [badgeBox, placeBox] = await Promise.all([badge.boundingBox(), place.boundingBox()])
+    if (!badgeBox || !placeBox) throw new Error('row parts are not laid out')
     const middle = (box: { y: number; height: number }) => box.y + box.height / 2
-    expect(Math.abs(middle(deviceBox) - middle(badgeBox))).toBeLessThanOrEqual(1)
-    expect(deviceBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width)
+    expect(Math.abs(middle(placeBox) - middle(badgeBox))).toBeLessThanOrEqual(1)
+    expect(placeBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width)
   })
 
   // The cursor's accent bar used to be an inset box-shadow, which the card's
@@ -168,8 +167,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
     await expect(card).toHaveCSS('border-top-left-radius', '6px')
   })
 
-  // The room the touch list leaves for the ↑/↓ pill is most of a landscape
-  // phone's height; without a floor the list shrank to its bottom padding.
+  // A landscape phone's height leaves the list no room; it has a floor.
   test('the History list does not collapse on a landscape phone', async ({ page }) => {
     await openPagesView(page)
     await createPageFromPagesView(page, 'Row one')
@@ -179,49 +177,6 @@ test.describe('List rows on a phone @pages @mobile', () => {
     await page.setViewportSize({ width: 844, height: 390 })
     expect(await grid.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     expect(await grid.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(3 * TOUCH_TARGET_PX)
-  })
-
-  // The touch ↑/↓ pill floats at the bottom of the view; the last row must
-  // clear it once the list is scrolled to its end.
-  test.describe('on a 412×915 phone', () => {
-    test.use({ viewport: { width: 412, height: 915 } })
-
-    test('the History ↑/↓ pill covers no row at the end of the list', async ({ page }) => {
-      for (const title of ['Row one', 'Row two', 'Row three', 'Row four']) {
-        await openPagesView(page)
-        await createPageFromPagesView(page, title)
-      }
-      await navigateToView(page, 'History')
-      const grid = page.getByRole('grid')
-      const pill = page.getByTestId('history-touch-nav')
-      await expect(pill).toBeVisible()
-      // The list overflows its scroller, so its end is not in view yet.
-      expect(await grid.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
-      // Scrolled to the end on every read: the list grows as the virtualizer
-      // measures rows taller than its estimate. Read once the final row is
-      // mounted (its bottom is the full-height spacer's) and the list is at its end.
-      await expect
-        .poll(() =>
-          grid.evaluate((el) => {
-            el.scrollTop = el.scrollHeight
-            const rows = [...el.querySelectorAll<HTMLElement>('[data-history-item]')]
-            const spacer = rows[0]?.parentElement
-            const last = rows.toSorted(
-              (a, b) => Number(b.dataset['index']) - Number(a.dataset['index']),
-            )[0]
-            const pillEl = document.querySelector('[data-testid="history-touch-nav"]')
-            if (!spacer || !last || !pillEl) return 'not laid out'
-            const row = last.getBoundingClientRect()
-            const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
-            if (!atEnd || Math.abs(row.bottom - spacer.getBoundingClientRect().bottom) > 1) {
-              return 'not at end'
-            }
-            const pillBox = pillEl.getBoundingClientRect()
-            return row.bottom <= pillBox.top || pillBox.bottom <= row.top ? 'clear' : 'covered'
-          }),
-        )
-        .toBe('clear')
-    })
   })
 
   test('Tags rows sit flush and are touch-sized', async ({ page }) => {

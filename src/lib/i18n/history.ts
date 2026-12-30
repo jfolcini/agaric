@@ -123,15 +123,21 @@ export const history: Record<string, string> = {
   // label.
   'history.selectOperationLabel': 'Select operation {{opType}} #{{seq}}',
   'history.diffButton': 'Diff',
+  // Translators: Button on a row that stands for several edits of one block, made within a few
+  // minutes; it opens the list of them. Short, beside the time.
+  'history.editGroup_one': '{{count}} edit',
+  'history.editGroup_other': '{{count}} edits',
   'history.nonReversibleTooltip': "Deleting for good can't be undone",
   'history.nonReversibleInfoLabel': "Why this can't be undone",
 
-  // Translators: History view: empty-state messages (for the whole space, or for one page); the
+  // Translators: History view: empty-state messages (for the whole space, for one page, or for the
+  // kind of change picked in the type filter); the
   // header line when a page's menu opened the view on that page alone ({{title}} = the page title),
   // and the button beside it that goes back to the changes of every page. "Space" = a separate
   // workspace of notes.
   'history.emptyCurrentSpace': 'No changes in this space yet.',
   'history.emptyPage': 'No changes to this page yet.',
+  'history.emptyFiltered': 'No changes of this kind.',
   'history.pageScope': 'Changes to {{title}}',
   'history.showAllPages': 'Show all pages',
 
@@ -164,10 +170,8 @@ export const history: Record<string, string> = {
   'trash.permanentlyDeleteDescription': "You can't get it back.",
   'trash.deleteForGood': 'Delete for good',
 
-  // Translators: Trash selection toolbar (shown while rows are ticked): tick every row, untick
-  // every row.
+  // Translators: Trash selection toolbar (shown while rows are ticked): tick every row.
   'trash.selectAllButton': 'Select all',
-  'trash.deselectAllButton': 'Deselect all',
 
   // Translators: Confirm button of the dialog that restores every item in the Trash.
   'trash.restoreAllButton': 'Restore all',
@@ -227,17 +231,20 @@ export const history: Record<string, string> = {
   // Translators: Line under each Trash row naming the page the block was deleted from: {{page}} =
   // the page title; trash.deletedPageNamed when that page is in the Trash too ({{page}} = its
   // title), trash.deletedPage when it is gone for good (both inserted as {{page}}, so lowercase).
+  // trash.foundInside: while searching, the line that matched, of a block deleted together with
+  // the row's page or block.
   'trash.fromPage': 'from: {{page}}',
+  'trash.foundInside': 'Inside: {{text}}',
   'trash.deletedPage': 'a deleted page',
   'trash.deletedPageNamed': '{{page}} (deleted)',
 
   // Translators: Toasts after restoring the ticked Trash rows or deleting them for good.
-  // {{count}} = blocks. batchPurgeStale: the list was outdated, so nothing was deleted and
+  // {{count}} = ticked rows. batchPurgeStale: the list was outdated, so nothing was deleted and
   // the list was reloaded.
-  'trash.batchRestored_one': '{{count}} block restored',
-  'trash.batchRestored_other': '{{count}} blocks restored',
-  'trash.batchPurged_one': '{{count}} block permanently deleted',
-  'trash.batchPurged_other': '{{count}} blocks permanently deleted',
+  'trash.batchRestored_one': '{{count}} item restored',
+  'trash.batchRestored_other': '{{count}} items restored',
+  'trash.batchPurged_one': '{{count}} item permanently deleted',
+  'trash.batchPurged_other': '{{count}} items permanently deleted',
   'trash.batchRestoreFailed': 'Failed to restore selected blocks',
   'trash.batchPurgeFailed': "Couldn't delete the selected items",
   // `purge_blocks_by_ids` rejected the batch because the trash
@@ -261,20 +268,15 @@ export const history: Record<string, string> = {
   // Translators: Screen-reader name of the whole Trash view.
   'trash.regionLabel': 'Trash',
 
-  // Translators: Trash filter box: placeholder (also its screen-reader label), the count shown while filtering ({{filtered}} =
-  // matching items, {{total}} = all listed items), the empty states when nothing matches ({{count}}
-  // = items listed so far, more not loaded yet), and a button that empties the filter box.
+  // Translators: Trash filter box: placeholder (also its screen-reader label), how many items
+  // the search found, the empty state when nothing matches, and a button that empties the filter box.
   'trash.filterPlaceholder': 'Search the Trash',
-  'trash.showingCount': 'Showing {{filtered}} of {{total}} deleted items',
+  'trash.matchCount_one': '{{count}} item found',
+  'trash.matchCount_other': '{{count}} items found',
   'trash.noMatchMessage': 'No matching deleted items',
-  // The filter runs in memory over the loaded pages only, so with more pages
-  // behind "Load more" a no-match can just mean "not on this page".
-  'trash.noMatchLoadedMessage_one': 'No matching deleted items ({{count}} loaded, more available)',
-  'trash.noMatchLoadedMessage_other':
-    'No matching deleted items ({{count}} loaded, more available)',
   'trash.clearFilter': 'Clear filter',
 
-  // Translators: Chip on a Trash row: the number of child blocks deleted together with it
+  // Translators: Part of the grey line under a Trash row: the number of child blocks deleted together with it
   // ({{count}}). Very short.
   'trash.itemsInBatch_one': '+{{count}} block',
   'trash.itemsInBatch_other': '+{{count}} blocks',
@@ -372,7 +374,9 @@ export const history: Record<string, string> = {
   // Translators: History view load-error banner, with a Retry button, and a toast.
   'history.loadFailed': "Couldn't load the history. Try again, or restart Agaric.",
 
-  // Translators: Toast when reverting the ticked History entries fails.
+  // Translators: Toasts after reverting the ticked History entries, which offers Undo, and when it fails.
+  'history.revertSuccess_one': '{{count}} change reverted',
+  'history.revertSuccess_other': '{{count}} changes reverted',
   'history.revertFailed': 'Failed to revert operations',
   // Translators: Toasts after pressing Undo on the "Reverted successfully" toast of the Block
   // History sheet: the restore could not be undone, or was undone.
@@ -454,13 +458,6 @@ export const history: Record<string, string> = {
   // tooltip (filterBar.clear).
   'history.clearFilter': 'Clear filter',
   'history.filterBar.clear': 'Clear active filter',
-
-  // Translators: Floating toolbar shown on touch screens only in the History view: its
-  // screen-reader label, then the buttons (label and tooltip) that move the highlight to the
-  // previous or next entry.
-  'history.touchNavLabel': 'List navigation',
-  'history.touchNavPrev': 'Previous entry',
-  'history.touchNavNext': 'Next entry',
 
   // Translators: Screen-reader label of the ✕ button that empties the Trash filter box.
   'trash.searchClear': 'Clear filter',

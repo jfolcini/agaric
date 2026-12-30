@@ -51,11 +51,39 @@ export function parsePayloadObject(payload: string): Record<string, unknown> | n
   }
 }
 
-/** The block a `delete_block` op deleted, `null` for any other op. */
-export function deletedBlockId(entry: HistoryEntry): string | null {
-  if (entry.op_type !== 'delete_block') return null
+/** The block an op changed; `null` for one that names none (a property definition, a file's delete). */
+export function changedBlockId(entry: HistoryEntry): string | null {
   const id = parsePayloadObject(entry.payload)?.['block_id']
   return typeof id === 'string' ? id : null
+}
+
+/** Edits of one block no further than this from the newest of them are one row of the History list. */
+const EDIT_GROUP_MS = 5 * 60_000
+
+/**
+ * `entries`, newest first, with the edits that one spell of typing saved put together. Those of a
+ * revert stay apart: a row that held them and what they reverted would revert to no change.
+ */
+export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
+  const groups: HistoryEntry[][] = []
+  for (const entry of entries) {
+    const group = groups.at(-1)
+    const newest = group?.[0]
+    const blockId = changedBlockId(entry)
+    if (
+      newest?.op_type === 'edit_block' &&
+      entry.op_type === 'edit_block' &&
+      newest.device_id === entry.device_id &&
+      newest.agent === entry.agent &&
+      newest.is_undo === entry.is_undo &&
+      newest.created_at - entry.created_at <= EDIT_GROUP_MS &&
+      blockId !== null &&
+      blockId === changedBlockId(newest)
+    ) {
+      group?.push(entry)
+    } else groups.push([entry])
+  }
+  return groups
 }
 
 /** The label of a definition op, a rename, an option rename and a merge, by op type. */
@@ -139,8 +167,8 @@ function typeChangeLabel(write: unknown): string | null {
  * checked independently and a missing/empty one is simply omitted rather
  * than rendered as `undefined`/`""`.
  *
- * The two alias ops render their `alias`, a definition op
- * its `key`.
+ * The two alias ops render their `alias`, the two tag ops their tag, a
+ * definition op its `key`.
  *
  * Returns null when the payload is invalid JSON or has no text/filename
  * field to show.
@@ -175,7 +203,13 @@ export function getPayloadRawContent(entry: HistoryEntry): string | null {
   }
   const propertyKeyLabel = PROPERTY_KEY_OP_LABELS[entry.op_type]
   if (propertyKeyLabel) return propertyKeyLabel(parsed)
-  return null
+  return tagToken(entry, parsed)
+}
+
+/** The tag that `add_tag` or `remove_tag` was about, as a block's text names one. */
+function tagToken(entry: HistoryEntry, { tag_id: id }: Record<string, unknown>): string | null {
+  const aboutTag = entry.op_type === 'add_tag' || entry.op_type === 'remove_tag'
+  return aboutTag && typeof id === 'string' ? `#[${id}]` : null
 }
 
 /**
@@ -208,6 +242,20 @@ export function getPropertyPayload(
     (slot) => typeof slot === 'string' || typeof slot === 'number' || typeof slot === 'boolean',
   )
   return value === undefined ? { key } : { key, value: String(value) }
+}
+
+/**
+ * The text a block's history can give back from `entry`: what an edit wrote, or
+ * what the block was created with. `null` for any other change, and for a block
+ * created empty.
+ */
+export function getRestorableText(entry: HistoryEntry): string | null {
+  const parsed = parsePayloadObject(entry.payload)
+  const text =
+    entry.op_type === 'edit_block'
+      ? parsed?.['to_text']
+      : entry.op_type === 'create_block' && parsed?.['content'] !== '' && parsed?.['content']
+  return typeof text === 'string' ? text : null
 }
 
 /** `getPayloadRawContent`, with a created page's title as `displayPageTitle` shows it. */

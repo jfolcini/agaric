@@ -23,10 +23,12 @@ function Harness({ listIsTabStop }: { listIsTabStop: boolean }) {
         Change filter
       </button>
       {selectedCount > 0 && (
-        <BatchActionToolbar onClear={vi.fn()} selectedCount={selectedCount} listRef={listRef}>
-          <button type="button" onClick={() => setSelectedCount(0)}>
-            Clear selection
-          </button>
+        <BatchActionToolbar
+          onClear={() => setSelectedCount(0)}
+          selectedCount={selectedCount}
+          listRef={listRef}
+        >
+          <button type="button">Restore</button>
         </BatchActionToolbar>
       )}
       <div ref={listRef} role="grid" aria-label="Items" tabIndex={listIsTabStop ? 0 : -1}>

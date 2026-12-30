@@ -7,7 +7,6 @@ import {
   activePopover,
   activeSuggestionPopup,
   blurEditors,
-  chooseSelectOption,
   createTagInView,
   expect,
   focusBlock,
@@ -50,6 +49,13 @@ function tagsInSpace(page: Page, spaceId: string): Promise<TagRow[]> {
   return ipc<TagRow[]>(page, 'list_all_tags_in_space', {
     scope: { kind: 'active', space_id: spaceId },
   })
+}
+
+/** The names of the tags on `blockId`. */
+async function tagNames(page: Page, blockId: string): Promise<string[]> {
+  const on = await ipc<string[]>(page, 'list_tags_for_block', { blockId })
+  const tags = await tagsInSpace(page, PERSONAL)
+  return tags.filter((tag) => on.includes(tag.tag_id)).map((tag) => tag.name)
 }
 
 /** The tag the first `#[ULID]` in block GS1 points at. */
@@ -281,8 +287,7 @@ test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces @edit
     }
     const toolbar = page.getByRole('toolbar', { name: '3 selected', exact: true })
     await toolbar.getByRole('button', { name: 'Add tag', exact: true }).click()
-    await chooseSelectOption(page, 'Choose a tag…', 'idea')
-    await toolbar.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('option', { name: 'idea', exact: true }).click()
     await expect(page.getByText('Tagged 3 pages')).toBeVisible()
 
     await navigateToView(page, 'Journal')
@@ -295,5 +300,35 @@ test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces @edit
         SEED_IDS.TAG_IDEA,
       ])
     }
+  })
+
+  test('a tag made in the bar for pages, and in the bar for blocks, is on every one of them', async ({
+    page,
+  }) => {
+    const ids = await Promise.all(
+      ['Made one', 'Made two'].map((t) => seedPage(page, PERSONAL, t, 'x')),
+    )
+    await navigateToView(page, 'Pages')
+    for (const id of ids)
+      await page.getByTestId(`page-select-${id}`).click({ modifiers: ['ControlOrMeta'] })
+    await page.getByRole('button', { name: 'Add tag', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Search tags' }).fill('spring plan')
+    await page.getByRole('option', { name: 'Create "spring-plan"', exact: true }).click()
+    await expect(page.getByText('Tagged 2 pages')).toBeVisible()
+
+    await openPage(page, 'Getting Started')
+    const blocks = [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_2]
+    for (const id of blocks)
+      await page
+        .locator(`[data-block-id="${id}"] [data-testid="block-static"]`)
+        .click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
+    const bar = page.getByTestId('batch-toolbar')
+    await bar.getByRole('button', { name: 'Tag', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Search tags' }).fill('autumn')
+    await page.getByRole('option', { name: 'Create "autumn"', exact: true }).click()
+    await expect.poll(() => tagNames(page, SEED_IDS.BLOCK_GS_2)).toContain('autumn')
+
+    for (const id of ids) expect(await tagNames(page, id)).toEqual(['spring-plan'])
+    for (const id of blocks) expect(await tagNames(page, id)).toContain('autumn')
   })
 })

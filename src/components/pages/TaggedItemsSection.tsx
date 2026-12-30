@@ -294,7 +294,7 @@ function TaggedPages({
             <BlockListItem
               key={row.id}
               content={row.content}
-              className="py-1.5 hover:bg-muted/50 active:bg-muted/70"
+              className="py-1.5"
               contentClassName="truncate"
               onClick={() => open(row)}
               isFocused={focusedIndex === index}

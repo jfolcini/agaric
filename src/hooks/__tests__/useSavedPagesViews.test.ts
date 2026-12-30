@@ -82,6 +82,20 @@ describe('useSavedPagesViews', () => {
     expect(saved).toBe(false)
   })
 
+  it('knows the view the list comes from once the list is changed, and none while it matches', async () => {
+    const { result, rerender } = renderHook((tuple) => useSavedPagesViews(tuple), {
+      initialProps: BASE_TUPLE,
+    })
+    await act(async () => {
+      await result.current.saveView('First', BASE_TUPLE)
+    })
+    await waitFor(() => expect(result.current.activeView?.name).toBe('First'))
+    expect(result.current.changedView).toBeNull()
+
+    rerender({ ...BASE_TUPLE, sort: 'recent' })
+    expect(result.current.changedView?.name).toBe('First')
+  })
+
   it('drops a view once it is deleted, and lists it again once the delete is undone', async () => {
     await saveView(SPACE, 'Doomed', { kind: 'pages', ...BASE_TUPLE })
     const { result } = renderHook(() => useSavedPagesViews(BASE_TUPLE))

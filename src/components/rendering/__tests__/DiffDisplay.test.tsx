@@ -41,6 +41,15 @@ describe('DiffDisplay', () => {
     expect(screen.getByText('No changes')).toBeInTheDocument()
   })
 
+  it('draws neighbours of one kind as one change, with one sign', () => {
+    const spans = ['one', ' ', 'two'].map((value) => makeSpan('Insert', value))
+
+    const { container } = render(<DiffDisplay spans={[makeSpan('Equal', 'a '), ...spans]} />)
+
+    expect(container.querySelectorAll('ins')).toHaveLength(1)
+    expect(container.querySelector('ins')).toHaveTextContent('one two')
+  })
+
   it('renders Delete span with del element', () => {
     const spans: DiffSpan[] = [makeSpan('Delete', 'removed text')]
 

@@ -18,6 +18,7 @@
   A text color on the button, or any `text-*` class on the icon, keeps its own color, so semantic icons (delete, star, status) never pick up the tint; a text size or alignment on the button does not.
 - **The bar for picked rows** (`SelectionBar`).
   It floats at the foot of the pane, so no row moves as it comes and goes; the scroller's foot grows by its height (`--phone-nav-h`), so the last row still scrolls clear, and toasts stand above it.
+  Its last button is the ✕ that ends the selection, *Clear selection*, in every list.
 - **Toasts.**
   A toast answers what the user just did, or says what they must know now.
   A change the user can already see where they are looking needs none; one that is off-screen, invisible (clipboard, a saved file), destructive or undoable does.

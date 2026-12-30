@@ -20,6 +20,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Click it to open the tag's page; `Ctrl+click`, a middle click and `Shift+click` open it in a tab behind or the side pane, as on a [page link](#block--page-links).
 - **Tagging a page**: in the page menu's *Add tag*, `Enter` takes the tag of the name you typed, else the first match, and creates the tag when nothing matches; on the name of a tag the page has it adds nothing.
 - **Tagging several blocks**: *Tag* in the bar of selected blocks puts a tag on all of them without changing their text.
+  Its last row, *Create*, makes the tag you typed when none has that name; *Add tag* for several pages in *Pages* is the same search.
   Search and the tag's page find them; the toast's *Undo* takes the tag off again.
 - **A tag attached to a block** shows as a chip under the block's text, beside its dates and properties, in block and page mode; one the text already holds is not shown twice.
   Its × (or `Delete` on the ×) takes the tag off that block, with *Undo*. Where a block shows read-only (an embed, the side reader, under a tag's page) the chip only opens its tag; a canvas card does not show it.

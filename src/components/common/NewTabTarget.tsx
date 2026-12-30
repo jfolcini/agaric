@@ -48,7 +48,8 @@ export interface TargetMenuItem {
 }
 
 export interface NewTabTargetProps {
-  pageId: string
+  /** `null` for what is no page: its menu offers `items` alone. */
+  pageId: string | null
   title: string
   /** The block of the page the element stands for, which its tab opens on. */
   blockId?: string | undefined
@@ -143,7 +144,7 @@ export function NewTabTarget({
   const items = own ?? NO_ITEMS
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
-  const openPage = open && (() => open(pageId, title, blockId))
+  const openPage = open && pageId !== null ? () => open(pageId, title, blockId) : undefined
   const newTab: readonly TargetMenuItem[] = openPage
     ? [{ icon: <ExternalLink />, label: t('tabs.openInNewTab'), onSelect: openPage }]
     : NO_ITEMS
@@ -155,16 +156,17 @@ export function NewTabTarget({
       </SheetTarget>
     )
   }
-  if (openPage === undefined) return children
+  if (rows.length === 0) return children
   return (
     <MenuTarget
       rows={rows}
       onRelease={own !== undefined}
-      {...delegatedMiddleClickProps(() => openPage)}
-      {...(dragsPage && {
-        draggable: true,
-        onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
-      })}
+      {...(openPage && delegatedMiddleClickProps(() => openPage))}
+      {...(dragsPage &&
+        pageId !== null && {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => setPageDragData(e.dataTransfer, pageId),
+        })}
     >
       {children}
     </MenuTarget>

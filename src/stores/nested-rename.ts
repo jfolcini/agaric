@@ -1,12 +1,17 @@
 /** The pages under a renamed page, and the tags under a renamed tag, follow if the user says so. */
 
 import { unwrap, validationCode } from '@/lib/app-error'
-import { commands, type SpaceScope } from '@/lib/bindings'
+import { commands, type OpRef, type SpaceScope } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notifyTagRenamed } from '@/lib/name-change-bus'
 import { tagOfPageTitle } from '@/lib/name-tokens'
-import { askNestedRename, type NestedRenamePlan, planNestedRenames } from '@/lib/nested-rename'
+import {
+  askNestedRename,
+  type NestedRename,
+  type NestedRenamePlan,
+  planNestedRenames,
+} from '@/lib/nested-rename'
 import { notify } from '@/lib/notify'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -22,6 +27,7 @@ async function planFor(
   from: string,
   to: string,
   scope: SpaceScope,
+  folder = false,
 ): Promise<NestedRenamePlan> {
   if (kind === 'tags') {
     const tags = unwrap(await commands.listAllTagsInSpace(scope))
@@ -33,29 +39,40 @@ async function planFor(
   const names = pages
     .map((page) => ({ id: page.id, name: page.content ?? '' }))
     .filter(({ name }) => tagOfPageTitle(name) === null)
-  return planNestedRenames(kind, names, from, to)
+  return planNestedRenames(kind, names, from, to, folder)
 }
 
-async function write(
-  kind: Kind,
+/** Write the new names, and tell what shows the old ones: which were written, and in which ops. */
+async function writeNames(
   { renames }: NestedRenamePlan,
-  { from, to, spaceId, undo }: RenameDone,
-): Promise<void> {
+  from: string,
+  to: string,
+  spaceId: string | null,
+): Promise<{ written: NestedRename[]; opRefs: OpRef[] }> {
   // The backend checks each title in turn, so one that moves onto another's old title goes second.
   const inOrder = renames.toSorted((a, b) =>
     to.length > from.length ? b.from.length - a.from.length : a.from.length - b.from.length,
   )
+  const { skipped, op_refs } = unwrap(
+    await commands.editBlocksBatch(
+      inOrder.map((rename) => ({ blockId: rename.id, expected: rename.from, toText: rename.to })),
+    ),
+  )
+  const written = renames.filter(({ id }) => !skipped.includes(id))
+  for (const rename of written) renamePage(rename.id, rename.to, spaceId)
+  return { written, opRefs: op_refs }
+}
+
+async function write(
+  kind: Kind,
+  plan: NestedRenamePlan,
+  { from, to, spaceId, undo }: RenameDone,
+): Promise<void> {
   const recorded = holdUndo(undo?.pageId ?? null)
   try {
-    const { skipped, op_refs } = unwrap(
-      await commands.editBlocksBatch(
-        inOrder.map((rename) => ({ blockId: rename.id, expected: rename.from, toText: rename.to })),
-      ),
-    )
-    if (undo) useUndoStore.getState().onNewAction(undo.pageId, op_refs, undo.coalesceKey)
-    const written = renames.filter(({ id }) => !skipped.includes(id))
+    const { written, opRefs } = await writeNames(plan, from, to, spaceId)
+    if (undo) useUndoStore.getState().onNewAction(undo.pageId, opRefs, undo.coalesceKey)
     for (const rename of written) {
-      renamePage(rename.id, rename.to, spaceId)
       if (kind === 'tags' && spaceId !== null) {
         notifyTagRenamed(rename.id, rename.to, spaceId)
         void renameTagPagePartner('tag', rename.from, rename.to, spaceId)
@@ -70,6 +87,28 @@ async function write(
     } else {
       reportIpcErrorWithReason('nestedRename', `nestedRename.${kind}Failed`, err, t, { from, to })
     }
+  } finally {
+    recorded()
+  }
+}
+
+/**
+ * Rename a folder, the start of its pages' titles, and the page that has just the folder's title:
+ * bookmarked or not loaded, it stands elsewhere in the list. With one of the new titles `taken`
+ * nothing is written. Rejects when the write fails.
+ */
+export async function renameFolder(
+  from: string,
+  to: string,
+  spaceId: string,
+): Promise<{ ids: string[]; opRefs: OpRef[]; taken: boolean }> {
+  const recorded = holdUndo(null)
+  try {
+    const plan = await planFor('pages', from, to, requireActiveScope(spaceId), true)
+    if (plan.taken.length > 0) return { ids: [], opRefs: [], taken: true }
+    if (plan.renames.length === 0) return { ids: [], opRefs: [], taken: false }
+    const { written, opRefs } = await writeNames(plan, from, to, spaceId)
+    return { ids: written.map(({ id }) => id), opRefs, taken: false }
   } finally {
     recorded()
   }

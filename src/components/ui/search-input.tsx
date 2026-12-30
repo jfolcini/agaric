@@ -123,6 +123,7 @@ const SearchInput = ({
         onKeyDown={handleKeyDown}
         // pl-9 is the icon's left-3 inset, its 16 px, and a gap-2.
         className={cn(
+          'text-ellipsis',
           searchIcon && 'pl-9',
           hasValue && (props.size === 'sm' ? 'pr-7 coarse:pr-10' : 'pr-10'),
           loading && 'pr-16',

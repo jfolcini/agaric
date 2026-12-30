@@ -108,7 +108,7 @@ pub async fn list_block_history(
     let rows = sqlx::query_as!(
         HistoryEntry,
         "SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
-                ol.is_replicated AS \"is_replicated!: bool\", \
+                ol.is_replicated AS \"is_replicated!: bool\", ol.is_undo AS \"is_undo!: bool\", \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS \"agent?: String\" \
          FROM op_log ol \
          WHERE ( \
@@ -273,7 +273,7 @@ async fn global_history_first_page(
     Ok(sqlx::query_as!(
         HistoryEntry,
         "SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
-                ol.is_replicated AS \"is_replicated!: bool\", \
+                ol.is_replicated AS \"is_replicated!: bool\", ol.is_undo AS \"is_undo!: bool\", \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS \"agent?: String\" \
          FROM op_log ol INDEXED BY idx_op_log_created \
          WHERE (?1 IS NULL OR ol.op_type = ?1) \
@@ -336,7 +336,7 @@ async fn global_history_after(
     Ok(sqlx::query_as!(
         HistoryEntry,
         "SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
-                ol.is_replicated AS \"is_replicated!: bool\", \
+                ol.is_replicated AS \"is_replicated!: bool\", ol.is_undo AS \"is_undo!: bool\", \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS \"agent?: String\" \
          FROM op_log ol \
          WHERE (ol.created_at, ol.seq, ol.device_id) < (?4, ?5, ?6) \
@@ -451,7 +451,7 @@ async fn list_single_page_history(
              AND json_extract(purge.payload, '$.page_id') = ?1 \
          ) \
          SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
-                ol.is_replicated AS \"is_replicated!: bool\", \
+                ol.is_replicated AS \"is_replicated!: bool\", ol.is_undo AS \"is_undo!: bool\", \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS \"agent?: String\" \
          FROM op_log ol \
          WHERE ( \

@@ -104,6 +104,7 @@ function baseProps(
     folderCounts: new Map(),
     onToggleFolder: vi.fn(),
     menuItems: () => [],
+    folderMenuItems: () => [],
     selectedIds: new Set<string>(),
     onToggleMultiSelect: vi.fn(),
     viewport: makeMockViewport(),
