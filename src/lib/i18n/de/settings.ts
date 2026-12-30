@@ -159,6 +159,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveKey': '<keys/> speichert.',
   'quickCapture.captureInputLabel': 'Inhalt der Schnellerfassung',
   'quickCapture.placeholder': 'Was geht dir durch den Kopf?',
+  'quickCapture.task': 'Aufgabe',
   'quickCapture.saveButton': 'Erfassen',
   'quickCapture.successToast': 'Im heutigen Journal erfasst',
   'quickCapture.failureToast': 'Schnellerfassung konnte nicht gespeichert werden',

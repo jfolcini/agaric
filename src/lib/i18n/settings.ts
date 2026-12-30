@@ -262,6 +262,9 @@ export const settings: Record<string, string> = {
   'quickCapture.saveKey': '<keys/> saves.',
   'quickCapture.captureInputLabel': 'Quick capture content',
   'quickCapture.placeholder': "What's on your mind?",
+  // Translators: Button under that field that makes the line being written a task, or a plain line
+  // again; the noun.
+  'quickCapture.task': 'Task',
   'quickCapture.saveButton': 'Capture',
   'quickCapture.successToast': "Captured to today's journal",
   'quickCapture.failureToast': "Couldn't save quick capture",

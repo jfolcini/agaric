@@ -21,6 +21,8 @@
  *    any of them can be an accident; a capture and *Cancel* clear it, and
  *    *Cancel* offers to bring it back. The text is a preference, so it also
  *    outlives the app.
+ *  - *Task* writes the `- [ ] ` of the caret's line, or takes it off: the text
+ *    alone says what is captured, so a kept draft and a second line need nothing more.
  *  - Empty / whitespace-only submissions are blocked by the disabled
  *    `t('quickCapture.saveButton')` button; submitting an empty textarea via Cmd+Enter is a
  *    no-op (matches the disabled-button semantics).
@@ -40,6 +42,7 @@
  * controlled `open` / `onOpenChange` API.
  */
 
+import { SquareCheck } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -82,6 +85,17 @@ function withText(typed: string, added: string): string {
   return `${typed}\n${added}`
 }
 
+/** The list and task marker a line opens with, after its indent. */
+const LINE_MARKER = /^([ \t]*)((?:[-*] )?(\[[ xX/-]\](?: |$))?)/
+
+/** Where the caret's line has its marker, the marker, and whether it makes the line a task. */
+function markerAt(text: string, caret: number): { start: number; marker: string; task: boolean } {
+  const lineStart = text.slice(0, caret).lastIndexOf('\n') + 1
+  const line = text.slice(lineStart).split('\n', 1)[0] ?? ''
+  const [, indent = '', marker = '', box] = LINE_MARKER.exec(line) ?? []
+  return { start: lineStart + indent.length, marker, task: box !== undefined }
+}
+
 export function QuickCaptureDialog({
   open,
   onOpenChange,
@@ -90,6 +104,7 @@ export function QuickCaptureDialog({
   const { t } = useTranslation()
   const [content, setContent] = usePreference(PREFERENCES.quickCaptureDraft)
   const [submitting, setSubmitting] = useState(false)
+  const [caret, setCaret] = useState(0)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const keyboardHints = useKeyboardHints()
   const space = useSpaceStore((s) =>
@@ -162,6 +177,20 @@ export function QuickCaptureDialog({
     }
   }
 
+  const toggleTask = () => {
+    const field = textareaRef.current
+    if (field === null) return
+    const at = field.selectionStart
+    const { start, marker, task } = markerAt(content, at)
+    const next = task ? '' : '- [ ] '
+    field.setRangeText(next, start, start + marker.length)
+    const moved = Math.max(start, at + next.length - marker.length)
+    field.focus()
+    field.setSelectionRange(moved, moved)
+    setCaret(moved)
+    setContent(field.value)
+  }
+
   const handleCancel = () => {
     onOpenChange(false)
     setContent('')
@@ -207,6 +236,7 @@ export function QuickCaptureDialog({
               ref={textareaRef}
               value={content}
               onChange={(e) => setContent(e.target.value)}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
               placeholder={t('quickCapture.placeholder')}
               aria-label={t('quickCapture.captureInputLabel')}
               disabled={submitting}
@@ -222,6 +252,20 @@ export function QuickCaptureDialog({
               className="field-sizing-content min-h-[calc(4lh+1.125rem)] max-h-[40dvh] short:coarse:min-h-[40dvh]"
               data-testid="quick-capture-textarea"
             />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              aria-pressed={markerAt(content, caret).task}
+              disabled={submitting}
+              // The field keeps the focus, and a phone its keyboard.
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={toggleTask}
+            >
+              <SquareCheck />
+              {t('quickCapture.task')}
+            </Button>
           </form>
         </Body>
         {/* Beside each other on a phone too, so a slip off Capture does not press Cancel. */}

@@ -252,6 +252,7 @@ The line under the title says where the note goes, naming the space once you hav
 Type your note (Enter starts a new line; the field grows with it), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
 It is read as a paste is ([editor.md](editor.md#edit-as-markdown)) and goes at the end of today's page, which is created with its journal template if it does not exist yet: one line is one block, a list is a block for each item, `#tag` and `[[Page]]` are the tag and the page, made if they are new.
 A line that starts with a checkbox (`- [ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state; the lines the note opens with need no `-` before it.
+The *Task* button under the field writes that checkbox before the line you are on, or takes it off again.
 Nothing is saved until you capture.
 Closing it gives the caret back to the line you were writing.
 The message that it was captured offers *Undo*; `Ctrl+Z` on the same screen takes it back too.

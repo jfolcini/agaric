@@ -48,6 +48,24 @@ test('three captured checkboxes are three tasks, and one line is one block @jour
   await expect(line('Ring the plumber')).toHaveText('Ring the plumber about the old tap')
 })
 
+test('Task makes the captured line a task @journal', async ({ page }) => {
+  await waitForBoot(page)
+  await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Pay the gas bill' })
+  const dialog = page.getByTestId('quick-capture-dialog')
+  await expect(dialog.getByRole('textbox', { name: 'Quick capture content' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Task', exact: true }).click()
+  await page.keyboard.press('Control+Enter')
+  await expect(dialog).toHaveCount(0)
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+
+  const line = page.getByTestId('sortable-block').filter({ hasText: 'Pay the gas bill' })
+  await expect(line).toHaveText('Pay the gas bill')
+  await expect(line.getByTestId('task-marker')).toHaveAccessibleName(
+    new RegExp(TASK_STATE_NAME.TODO),
+  )
+})
+
 test('a tag and a page named in a capture are links, the tag a new one @journal @pages', async ({
   page,
 }) => {

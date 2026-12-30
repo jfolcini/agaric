@@ -158,6 +158,7 @@ export const settings: Record<string, string> = {
   'quickCapture.saveKey': '<keys/> salva.',
   'quickCapture.captureInputLabel': 'Conteúdo da captura rápida',
   'quickCapture.placeholder': 'No que você está pensando?',
+  'quickCapture.task': 'Tarefa',
   'quickCapture.saveButton': 'Capturar',
   'quickCapture.successToast': 'Capturado no diário de hoje',
   'quickCapture.failureToast': 'Não foi possível salvar a captura rápida',
