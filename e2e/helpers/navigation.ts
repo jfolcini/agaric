@@ -455,8 +455,8 @@ export async function ungroupAgenda(page: Page): Promise<void> {
   await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0)
 }
 
-/** A step of the layout follows the last at once, not a frame later. By message: timers wait 4 ms. */
-const QUICK_STEPS = `{
+/** Runs a worker's frames one after the other. By message: a timer waits 4 ms. */
+const NO_PAUSE = `{
   const later = self.setTimeout
   const steps = []
   const { port1, port2 } = new MessageChannel()
@@ -470,18 +470,26 @@ const QUICK_STEPS = `{
 `
 
 /**
- * Let the graph's layout worker step without a pause, where the app's takes one step a frame: the
- * layout still moves to its rest, in a fraction of the time. Returns what gives the graphs opened
- * from then on the app's own pace.
+ * Let the graph's layout worker take a step every `pause` ms, where the app's takes one a frame: the
+ * layout still moves to its rest, in a fraction of the time. A press on a node warms the layout up
+ * for as long as it lasts, so without a pause it can come to rest elsewhere. Returns what gives the
+ * graphs opened from then on the app's own pace.
  */
-export async function quickGraphLayout(page: Page): Promise<() => Promise<void>> {
+export async function quickGraphLayout(
+  page: Page,
+  { pause = 0 }: { pause?: number } = {},
+): Promise<() => Promise<void>> {
+  const pace =
+    pause === 0
+      ? NO_PAUSE
+      : `{ const later = self.setTimeout; self.setTimeout = (run, ms) => later(run, Math.min(ms, ${pause})) }\n`
   const worker = '**/assets/graph-worker-*.js'
   await page.route(worker, async (route) => {
     // Node's own: the page's request ends with its test, which may not wait for the layout.
     const script = await (await fetch(route.request().url())).text()
     await route.fulfill({
       contentType: 'text/javascript',
-      body: QUICK_STEPS + script,
+      body: pace + script,
     })
   })
   return () => page.unroute(worker)

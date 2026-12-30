@@ -77,13 +77,9 @@ async function graphToPageAndBack(page: Page, ownPace: () => Promise<void>): Pro
   await openPage(page, 'Quick Notes')
   await navigateToView(page, 'Graph')
   await expect(page.locator(NODES).first()).toBeVisible()
-  // A click selects the node and the second opens it. The visible dot:
-  // Playwright would see it intercept a click on the hit-area under it.
-  // Human-length presses: d3-drag reheats the simulation on mousedown, so the
-  // layout is read once the select press has settled.
+  // By key: a press of the mouse warms the layout up again, and it would have to settle twice.
   const gettingStarted = page.locator(NODES).filter({ hasText: 'Getting Started' })
-  const dot = gettingStarted.locator('circle:not(.hit-area)')
-  await dot.click({ delay: 120 })
+  await gettingStarted.press('Space')
   await expect(gettingStarted).toHaveAttribute('aria-selected', 'true')
   const before = await settledPositions(page)
 
@@ -106,7 +102,9 @@ async function graphToPageAndBack(page: Page, ownPace: () => Promise<void>): Pro
   await expect.poll(() => g.getAttribute('transform')).not.toBe(zoomed)
   const transform = await g.getAttribute('transform')
 
-  await dot.click({ delay: 120 })
+  // A click opens the selected node. As long as a hand's: d3-drag warms the layout up on mousedown.
+  // On the dot: Playwright would see it intercept a click on the hit-area under it.
+  await gettingStarted.locator('circle:not(.hit-area)').click({ delay: 120 })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
   await ownPace()
   await page.locator('header').first().getByRole('button', { name: 'Back', exact: true }).click()
@@ -125,7 +123,7 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
   test.slow()
 
   test('on the worker path', async ({ page }) => {
-    const ownPace = await quickGraphLayout(page)
+    const ownPace = await quickGraphLayout(page, { pause: 4 })
     await waitForBoot(page)
     await graphToPageAndBack(page, ownPace)
     expect(page.workers()).toHaveLength(1)
@@ -135,7 +133,7 @@ test.describe('Graph → page → Back restores the graph (#5434) @graph', () =>
     await page.addInitScript(() => {
       // `useGraphSimulation` takes the main-thread path when there is no Worker.
       Reflect.deleteProperty(window, 'Worker')
-      // The page then steps the layout itself, once a frame.
+      // The page then steps the layout itself, once a frame: here every 4 ms too.
       const frame = window.requestAnimationFrame
       window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 4)
       Object.assign(window, { __ownPace: () => (window.requestAnimationFrame = frame) })
