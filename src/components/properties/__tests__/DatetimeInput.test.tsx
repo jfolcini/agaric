@@ -38,6 +38,26 @@ it('a time being typed stays when the day picked before it is saved', async () =
   expect(await axe(container)).toHaveNoViolations()
 })
 
+it('a time typed after a day alone stays when that day is saved with the time it was', async () => {
+  const user = userEvent.setup()
+  const onCommit = vi.fn()
+  const props = { ariaLabel: 'standup', onCommit, dayAlone: true }
+  const { rerender } = render(<DatetimeInput {...props} value={null} />)
+
+  await typeDate(user, dateField(), '2026-11-14')
+  const written = onCommit.mock.calls[0]?.[0]
+  fireEvent.change(timeField(), { target: { value: '09:30' } })
+  rerender(<DatetimeInput {...props} value={written} />)
+  expect(timeField()).toHaveValue('09:30')
+  fireEvent.keyDown(timeField(), { key: 'Enter' })
+  expect(onCommit).toHaveBeenLastCalledWith(at('2026-11-14', '09:30'))
+
+  // Once saved it is no longer being typed, and follows what another device writes.
+  rerender(<DatetimeInput {...props} value={at('2026-11-14', '09:30')} />)
+  rerender(<DatetimeInput {...props} value={at('2026-11-14', '11:15')} />)
+  expect(timeField()).toHaveValue('11:15')
+})
+
 it('a day picked stays when the time typed before it is saved', async () => {
   const user = userEvent.setup()
   const onCommit = vi.fn()

@@ -1,6 +1,6 @@
 # Session 5599 — What a late answer broke: a rename, a task, a title, two undos, two blank lines and Find
 
-The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app seven times and the tests' own waits otherwise.
+The browser specs of the real backend named p to z were run with every answer of the backend held for up to 300 ms (`E2E_LATE_ANSWERS=300`), as on a slow phone or a large vault. What failed was the app eight times and the tests' own waits otherwise.
 
 **The app was at fault.**
 
@@ -11,6 +11,7 @@ The browser specs of the real backend named p to z were run with every answer of
 - *A press on the journal's Add block did nothing when it came soon after Enter.* While the block of an earlier press was still being created, the app took a blank last line for that block, also where Enter had made the line since. It compares the two now, on a day still being made too. `journal-add-block-while-editing` failed by it 1 time in 10.
 - *A page left and opened again at once kept an empty line that was no longer stored.* The app tidies away a line left blank, and the page read its lines just before that. It reads them again after it now, as it does after a save, and also for the empty line a zoomed block gets.
 - *Ctrl+F moved the page.* The browser scrolled to where Find's bar would stand if it did not float: from 700 px down to 38 or about 342, in 77 of 96 tries. `page-title-scrolls` *Find in page stands under the name* failed by it once in CI, where the jump went past the title; it now checks that the page stays where it was.
+- *A time typed right after its day was picked was lost.* The day is saved at once with the time it is now, and that answer replaced what was being typed. A text or number row lost what was typed after a save in the same way. `useSavedDraft` keeps typed text for both, and lets a field nobody types in follow what is saved. `property-datetime` failed by it once in CI.
 
 `focus-mode` *the bar over the keyboard stays* failed once in the CI of #8119. That run had a draft of its change to double clicks, which dropped the tap after a tap in the command palette: 10 of 10 runs fail with the draft, and none of 10 with what was merged. Nothing was left to fix.
 
