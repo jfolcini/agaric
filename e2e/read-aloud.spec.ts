@@ -152,10 +152,22 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
     await expect(row(page, gs4 as string)).not.toHaveAttribute('data-reading')
   })
 
-  test('Stop on the toast ends the reading', async ({ page }) => {
-    const [gs1] = await blockIds(page)
-    await readBlockAloud(page, gs1 as string)
-    await expect(row(page, gs1 as string)).toHaveAttribute('data-reading', '')
+  test('the toast stands below what is read, and its Stop ends the reading', async ({ page }) => {
+    const [, , low] = await blockIds(page)
+    const line = row(page, low as string)
+    await page.setViewportSize({ width: 412, height: 800 })
+    const at = await line.boundingBox()
+    if (!at) throw new Error('the line has no box')
+    // A window that ends below the line, where the toast comes to stand.
+    await page.setViewportSize({ width: 412, height: Math.ceil(at.y + at.height) })
+    await readBlockAloud(page, low as string)
+    await expect(line).toHaveAttribute('data-reading', '')
+    await expect
+      .poll(async () => {
+        const [read, toast] = [await line.boundingBox(), await readingToast(page).boundingBox()]
+        return read !== null && toast !== null && read.y + read.height <= toast.y
+      })
+      .toBe(true)
 
     await readingToast(page).getByRole('button', { name: 'Stop' }).click()
     await expect(readingRows(page)).toHaveCount(0)

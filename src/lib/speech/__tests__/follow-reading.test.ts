@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import { followReading } from '@/lib/speech/follow-reading'
 
@@ -16,7 +16,11 @@ function row(id: string, top: number, attribute = 'data-block-id'): Mock {
 beforeEach(() => {
   document.body.replaceChildren()
   vi.stubGlobal('innerHeight', 600)
-  vi.stubGlobal('requestAnimationFrame', (draw: () => void) => draw())
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('followReading', () => {
@@ -26,6 +30,7 @@ describe('followReading', () => {
       row('A', 580, attribute)
       const next = row('B', 600, attribute)
       followReading('B', 'A')
+      vi.runAllTimers()
       expect(next).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
     },
   )
@@ -33,6 +38,7 @@ describe('followReading', () => {
   it('starts at the first block wherever the page is', () => {
     const first = row('A', -900)
     followReading('A', null)
+    vi.runAllTimers()
     expect(first).toHaveBeenCalledOnce()
   })
 
@@ -40,6 +46,7 @@ describe('followReading', () => {
     row('A', top)
     const next = row('B', top + 20)
     followReading('B', 'A')
+    vi.runAllTimers()
     expect(next).not.toHaveBeenCalled()
   })
 
@@ -49,12 +56,14 @@ describe('followReading', () => {
     expect(last).toBe('A')
     const next = row('B', 0)
     expect(followReading('B', last)).toBe('B')
+    vi.runAllTimers()
     expect(next).not.toHaveBeenCalled()
   })
 
   it('does not scroll again for the next sentence of the same block', () => {
     const same = row('A', 100)
     followReading('A', 'A')
+    vi.runAllTimers()
     expect(same).not.toHaveBeenCalled()
   })
 })

@@ -21,8 +21,8 @@ export function followReading(blockId: string, lastId: string | null): string | 
   if (row === null) return lastId
   const last = lastId === null ? null : rowOf(lastId)
   if (blockId !== lastId && (last === null || isOnScreen(last))) {
-    // The message is drawn a frame after the reading starts.
-    requestAnimationFrame(() => {
+    // After the message of a reading that just started, which the Toaster puts up in a timer.
+    setTimeout(() => {
       row.style.scrollMarginBottom = `${window.innerHeight - messageTop(window.innerHeight)}px`
       row.scrollIntoView({ block: 'nearest' })
     })
