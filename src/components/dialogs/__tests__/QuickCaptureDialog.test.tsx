@@ -165,6 +165,51 @@ describe('QuickCaptureDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  describe('Task', () => {
+    const task = () => screen.getByRole('button', { name: 'Task' })
+    const field = () => screen.getByTestId<HTMLTextAreaElement>('quick-capture-textarea')
+
+    it('makes the note a task, and the caret goes on where it was', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      await user.type(field(), 'buy mlk')
+      field().setSelectionRange(5, 5)
+      expect(task()).toHaveAttribute('aria-pressed', 'false')
+
+      await user.click(task())
+      expect(task()).toHaveAttribute('aria-pressed', 'true')
+      expect(field()).toHaveFocus()
+      await user.keyboard('i')
+      expect(field()).toHaveValue('- [ ] buy milk')
+      expect(await axe(container)).toHaveNoViolations()
+
+      // Nothing is saved by the button.
+      expect(mockedInvoke).not.toHaveBeenCalledWith('quick_capture_block', expect.anything())
+    })
+
+    it.each([
+      ['first\nsecond', 8, 'first\n- [ ] second'],
+      ['first\nsecond', 5, '- [ ] first\nsecond'],
+      ['- first\n- [ ] second', 16, '- first\n- second'],
+      ['- [ ] first\n  - second', 20, '- [ ] first\n  - [ ] second'],
+      ['- [ ] first\n[x] second', 3, 'first\n[x] second'],
+      ['- [ ] first\n[x] second', 22, '- [ ] first\nsecond'],
+      ['', 0, '- [ ] '],
+      ['\nsecond', 0, '- [ ] \nsecond'],
+      ['call [ ] back', 4, '- [ ] call [ ] back'],
+    ])('on %j with the caret at %i writes %j', (text, caret, expected) => {
+      render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+      fireEvent.change(field(), { target: { value: text } })
+      field().setSelectionRange(caret, caret)
+      fireEvent.select(field())
+
+      fireEvent.click(task())
+
+      expect(field()).toHaveValue(expected)
+      expect(task()).toHaveAttribute('aria-pressed', String(expected.length > text.length))
+    })
+  })
+
   it('Cancel closes the dialog without invoking IPC', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()

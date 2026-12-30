@@ -3,7 +3,8 @@
 A vault written by a released build, for the upgrade test
 (`src-tauri/src/upgrade_vault_tests.rs`) to open with head. There is one: the
 newest release's. The vault of 1.1.0, the last release with a document for each
-space, stays in `../spaces-vault/` for as long as head converts one (#7901).
+space, stays in `../spaces-vault/` for as long as head converts one (#7901); the
+README there says what else it holds.
 
 | Path | What |
 |---|---|

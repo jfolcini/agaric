@@ -50,14 +50,14 @@ vi.mock('@/hooks/useOpenTasks', () => ({
   }),
 }))
 
-const mockedMoveToToday = vi.hoisted(() =>
-  vi.fn<typeof import('@/hooks/block-value-write').moveToToday>(async () => true),
+const mockedMoveLateTasks = vi.hoisted(() =>
+  vi.fn<typeof import('@/hooks/block-value-write').moveLateTasks>(async () => true),
 )
 vi.mock('@/hooks/block-value-write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/block-value-write')>()),
-  moveToToday: mockedMoveToToday,
+  moveLateTasks: mockedMoveLateTasks,
 }))
-const movedTasks = () => mockedMoveToToday.mock.calls.map(([tasks]) => tasks.map((row) => row.id))
+const movedTasks = () => mockedMoveLateTasks.mock.calls.map(([tasks]) => tasks.map((row) => row.id))
 
 // ── Repeating tasks to come ─────────────────────────────────────────
 let projected: ReturnType<typeof makeProjectedEntry>[] = []

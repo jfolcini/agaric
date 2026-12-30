@@ -221,12 +221,12 @@ test('a day with no tasks keeps the column, so its notes do not move @journal', 
   // Far enough back that nothing seeded is dated or done there.
   await page.getByRole('button', { name: 'Open calendar picker' }).waitFor()
   for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Previous day' }).click()
-  await expect(page.getByText('No tasks here.')).toBeVisible()
+  await expect(page.getByText('No tasks from other pages.')).toBeVisible()
   await expect(tasks(page)).toHaveCount(0)
   expect((await box(page.locator('h1'))).x).toBeCloseTo(before, 0)
 
   await page.setViewportSize({ width: 1100, height: 900 })
-  await expect(page.getByText('No tasks here.')).toBeHidden()
+  await expect(page.getByText('No tasks from other pages.')).toBeHidden()
 })
 
 test('the page names of the tasks beside the notes end at one edge, dated today or later @journal', async ({

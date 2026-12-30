@@ -17,7 +17,7 @@ If you are in doubt, write a plain line. You can always add the rest.
 1. Make a page called "The Overstory" with *New page*.
 2. Open *Page actions* (⋮) at the top of the page and choose *Add tag*. Type `book` and press `Enter`.
 3. Open *Tags* in the sidebar and click *book*. On a phone, go to *Journal* first: *Tags* is in the menu behind the button at the top left.
-4. Open *Fields and bulk edit*, press *Add property*, type `author` and choose *Create "author"*. Leave *Value type* on *text* and press *Create definition*.
+4. Open *Fields and bulk edit*, press *Add property*, type `author` and choose *Create "author"*. Leave *Value type* on *text* and press *Create property*.
 5. Do the same with `finished`, and pick *date* as its type.
 
 The tag's page is now a table. *The Overstory* is its first row, with a column for each property. Click a cell to fill it in.

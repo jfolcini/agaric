@@ -169,7 +169,7 @@
 | Tabs | Yes: drag, pin, stack, link | Per-space tabs with drag reorder, middle-click close, background tabs, a switcher, reopen closed (`docs/features/moving-around.md`) | Done |
 | Split panes | Tab groups split horizontally and vertically | One read-only side pane beside the view, desktop only (`docs/features/moving-around.md`); no other split (#6550) | Partial |
 | Pop-out windows | Desktop | None | Gap |
-| Saved layouts | Workspaces core plugin | None; spaces restore their own tabs, and *Open on startup* picks the view the app opens on (`docs/features/settings.md`, #7531) | Partial |
+| Saved layouts | Workspaces core plugin | None; spaces restore their own tabs, and *View at startup* picks the view the app opens on (`docs/features/settings.md`, #7531) | Partial |
 | Sidebars | Two, holding rearrangeable tabs (help, *Sidebar*) | One sidebar with fixed entries and bookmarks, which resizes or folds to an icon rail. *Focus mode* (`F11`) hides everything around the notes, not on a phone (`docs/features/moving-around.md`, #7764) | Partial |
 | Back / forward | Commands and hotkeys on desktop (release notes, 0.5.0); buttons in the navigation bar on mobile (help, *Mobile app*) | Yes, per space, with mouse buttons and Android back (`src/stores/navigation-history.ts`) | Done |
 | Outline | Core plugin | Page outline (`src/components/pages/PageOutline.tsx`) | Done |

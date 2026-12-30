@@ -17,7 +17,7 @@ const SPACE: &str = "01SPACE00000000000000000A";
 /// Block 0 of every hundred is a page; the rest are its outline, three to a
 /// parent. Every tenth
 /// block has a number and a page as properties, every fifth links to a page. A
-/// quarter of the pages are French.
+/// quarter of the pages are French, and every block has a place.
 async fn seed(pool: &SqlitePool) {
     for sql in [
         "INSERT INTO blocks (id, block_type, page_id) \
@@ -47,6 +47,10 @@ async fn seed(pool: &SqlitePool) {
         "INSERT INTO block_properties (block_id, key, value_text) \
          SELECT id, 'country', iif(rowid % 400 < 100, 'France', 'Peru') FROM blocks \
          WHERE space_id IS NOT NULL AND block_type = 'page'",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         SELECT id, 'place', CASE rowid % 4 WHEN 0 THEN 'École du Nord' WHEN 1 THEN 'école du Nord' \
+                                            WHEN 2 THEN 'Paris, rive gauche' ELSE 'Zoë, Köln' END \
+         FROM blocks WHERE space_id IS NOT NULL",
         "ANALYZE",
     ] {
         // dynamic-sql: the literals above; `ANALYZE` has no checked form
@@ -90,6 +94,9 @@ async fn filters_over_100k_blocks() {
     seed(&pool).await;
     let page = || format!("01B{:023}", 50_000);
     let num = |value| PropertyValue::Num { value };
+    let text = |value: &str| PropertyValue::Text {
+        value: value.to_owned(),
+    };
     let state = |state: &str| {
         leaf(FilterPrimitive::State {
             values: vec![state.to_owned()],
@@ -131,6 +138,42 @@ async fn filters_over_100k_blocks() {
                     value: PropertyValue::Text {
                         value: "true".into(),
                     },
+                },
+            ),
+        ),
+        (
+            "prop:place=\"PARIS, RIVE GAUCHE\"",
+            property(
+                "place",
+                PropertyPredicate::Eq {
+                    value: text("PARIS, RIVE GAUCHE"),
+                },
+            ),
+        ),
+        (
+            "prop:place=\"ÉCOLE DU NORD\"",
+            property(
+                "place",
+                PropertyPredicate::Eq {
+                    value: text("ÉCOLE DU NORD"),
+                },
+            ),
+        ),
+        (
+            "prop:place~=RIVE",
+            property(
+                "place",
+                PropertyPredicate::Contains {
+                    value: text("RIVE"),
+                },
+            ),
+        ),
+        (
+            "prop:place~=École",
+            property(
+                "place",
+                PropertyPredicate::Contains {
+                    value: text("École"),
                 },
             ),
         ),

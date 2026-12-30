@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
-import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { DeletePropertyDialog } from '@/components/properties/DeletePropertyDialog'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { PropertyDefinitionSheet } from '@/components/properties/PropertyDefinitionSheet'
 import { UnfitPropertyValues } from '@/components/properties/UnfitPropertyValues'
@@ -109,7 +109,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   const [isCreating, setIsCreating] = useState(false)
 
   // Delete confirmation state
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<PropertyDefinition | null>(null)
 
   const loadDefinitions = useCallback(async () => {
     const seq = ++loadSeq.current
@@ -220,13 +220,6 @@ export function PropertyDefinitionsList(): React.ReactElement {
     [spaceId, t, refreshUsage, usage, reload],
   )
 
-  const handleConfirmDelete = useCallback(() => {
-    if (deleteTarget) {
-      // `handleDelete` reports its own failure; never rejects.
-      void handleDelete(deleteTarget)
-    }
-  }, [deleteTarget, handleDelete])
-
   const typedKey = typedPropertyKey(newKey)
   const typedFold = foldPropertyKey(typedKey)
   const keyError = definitions.some((d) => foldPropertyKey(d.key) === typedFold)
@@ -267,7 +260,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
               spaceId={spaceId}
               definitions={definitions}
               onChanged={reload}
-              onDelete={() => setDeleteTarget(def.key)}
+              onDelete={() => setDeleteTarget(def)}
               trigger={
                 <button
                   type="button"
@@ -487,17 +480,17 @@ export function PropertyDefinitionsList(): React.ReactElement {
         }
       </ListViewState>
 
-      {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null)
+      <DeletePropertyDialog
+        definition={deleteTarget}
+        usage={usage}
+        spaceId={spaceId}
+        definitions={definitions}
+        onConfirm={() => {
+          // `handleDelete` reports its own failure; never rejects.
+          if (deleteTarget) void handleDelete(deleteTarget.key)
         }}
-        titleKey="property.deleteConfirm"
-        descriptionKey="propertiesView.deleteDesc"
-        confirmKey="property.delete"
-        values={{ name: formatPropertyName(deleteTarget ?? '', t) }}
-        onConfirm={handleConfirmDelete}
+        onChanged={reload}
+        onClose={() => setDeleteTarget(null)}
       />
     </div>
   )

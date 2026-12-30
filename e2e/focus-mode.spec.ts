@@ -45,10 +45,13 @@ async function enter(page: Page): Promise<void> {
   await expect(exitButton(page)).toBeVisible()
 }
 
-/** Not halfway through the toast's fade, where its text has too little contrast. */
+/**
+ * Not halfway through the toast's fade, where its text has too little contrast. The animation of
+ * what leaves the page meanwhile, a loading skeleton, is cancelled and not finished.
+ */
 async function axeOnceDrawn(page: Page): Promise<string[]> {
   await expect(toast(page)).toBeVisible()
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
   return axeViolations(page)
 }
 
@@ -124,7 +127,7 @@ test.describe('Focus mode @editor @pages', () => {
     await expect(recents(page)).toBeVisible()
     await focusBlockById(page, GS_1)
     await expect(textBar(page)).toBeVisible()
-    await page.keyboard.press('Control+End')
+    await page.keyboard.press('End')
     await page.keyboard.type(' one')
 
     await enter(page)
