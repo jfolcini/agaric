@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
 import { textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
-import { type HeldSelection, holdSelection } from '@/editor/held-selection'
+import { type HeldSelection, holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
 import { getSelectionProbe } from '@/editor/pm-selection-probe'
 import type { DocNode } from '@/editor/types'
@@ -673,7 +673,7 @@ export function useBlockActionOrchestration({
     return {
       content: getMarkdown?.() ?? '',
       loaded: originalMarkdown,
-      selection: editor === null ? null : holdSelection(editor.state.doc, editor.state.selection),
+      selection: holdEditorSelection(editor),
     }
   }, [])
 
