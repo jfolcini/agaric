@@ -37,3 +37,12 @@ the bridge specs cover.
 Traps: `page.pdf()` in Playwright fires `beforeprint` by itself. In a vitest file that resets its
 modules, `useTranslation` follows the newest i18n instance, so a test that switches the language runs
 before those.
+The groups on screen while the next grouping is read are still those of the last one, so a heading
+is worded by the grouping its groups came with (`groupedBy`), not by the one asked for: a week's key
+read as a month threw. Only the real backend shows it, the mock has no groups. East of UTC a day's
+first second tells its date from the UTC one, its last does not.
+
+Ran: vitest on what the branch touches, nextest with `TZ=Pacific/Chatham` on queries, imports, the
+mirror and conformance, clippy, the related Playwright specs on the mock and on the real commands,
+each new or changed one twenty times on a busy machine, and Stryker on the changed lines of its four
+modules. Each fix was taken out once and its test seen red.
