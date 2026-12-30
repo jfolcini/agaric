@@ -916,6 +916,48 @@ const SIDEBAR_WIDTH_PREFERENCE: PreferenceDefinition<number> = {
   serialize: (value) => String(value),
 }
 
+/** Where the open view was when the app was last hidden (`src/hooks/useScrollRestore.ts`). */
+export interface LastPlace {
+  viewKey: string
+  place: {
+    blockId: string | null
+    top: number
+    day?: { id: string; top: number }
+  } | null
+  top: number
+}
+
+function isPlaceIn(value: unknown, idKey: 'blockId' | 'id'): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const { top, [idKey]: id } = value as Record<string, unknown>
+  return typeof top === 'number' && (typeof id === 'string' || (idKey === 'blockId' && id === null))
+}
+
+function isLastPlace(value: unknown): value is LastPlace {
+  if (typeof value !== 'object' || value === null) return false
+  const { viewKey, place, top } = value as Record<string, unknown>
+  return (
+    typeof viewKey === 'string' &&
+    typeof top === 'number' &&
+    (place === null ||
+      (isPlaceIn(place, 'blockId') &&
+        (place['day'] === undefined || isPlaceIn(place['day'], 'id'))))
+  )
+}
+
+const LAST_PLACE_PREFERENCE: PreferenceDefinition<LastPlace | null> = {
+  key: 'agaric:lastPlace',
+  scope: 'device',
+  version: 1,
+  defaultValue: null,
+  parse: (raw) => {
+    const last: unknown = JSON.parse(raw)
+    if (!isLastPlace(last)) throw new Error('no place')
+    return last
+  },
+  serialize: jsonSerialize<LastPlace | null>,
+}
+
 /**
  * `agaric:sidebarOpen` — whether the desktop sidebar is expanded rather than
  * folded to its icon rail (`src/components/ui/sidebar/use-sidebar-state.ts`).
@@ -1784,6 +1826,36 @@ const TAG_SORT_PREFERENCE: PreferenceDefinition<TagSort> = {
 }
 
 /**
+ * `agaric:pdf:pages` — the page each PDF was left at, by attachment id, the last read last
+ * (`src/lib/pdf-last-page.ts`, which bounds it).
+ */
+const PDF_PAGES_PREFERENCE: PreferenceDefinition<ReadonlyArray<readonly [string, number]>> = {
+  key: 'agaric:pdf:pages',
+  scope: 'device',
+  version: 1,
+  defaultValue: [],
+  parse: (raw) => {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (entry): entry is [string, number] =>
+        Array.isArray(entry) && typeof entry[0] === 'string' && Number.isInteger(entry[1]),
+    )
+  },
+  serialize: jsonSerialize,
+}
+
+/** `agaric:pdf:darkPages` — whether the PDF reader shows its pages light on dark in a dark theme. */
+const PDF_DARK_PAGES_PREFERENCE: PreferenceDefinition<boolean> = {
+  key: 'agaric:pdf:darkPages',
+  scope: 'device',
+  version: 1,
+  defaultValue: false,
+  parse: (raw) => raw === 'true',
+  serialize: String,
+}
+
+/**
  * Text typed in a window and not sent yet. It outlives the window and the app,
  * until it is sent or the window is left with *Cancel*.
  */
@@ -1830,6 +1902,7 @@ export const PREFERENCES = {
   quickCaptureShortcut: QUICK_CAPTURE_SHORTCUT_PREFERENCE,
   sidebarWidth: SIDEBAR_WIDTH_PREFERENCE,
   sidebarOpen: SIDEBAR_OPEN_PREFERENCE,
+  lastPlace: LAST_PLACE_PREFERENCE,
   motion: MOTION_PREFERENCE,
   tooltipDelay: TOOLTIP_DELAY_PREFERENCE,
   language: LANGUAGE_PREFERENCE,
@@ -1859,6 +1932,8 @@ export const PREFERENCES = {
   pageSourceDraft: PAGE_SOURCE_DRAFT_PREFERENCE,
   editMode: EDIT_MODE_PREFERENCE,
   startupView: STARTUP_VIEW_PREFERENCE,
+  pdfPages: PDF_PAGES_PREFERENCE,
+  pdfDarkPages: PDF_DARK_PAGES_PREFERENCE,
   agendaGroupBy: AGENDA_GROUP_BY_PREFERENCE,
   agendaSortBy: AGENDA_SORT_BY_PREFERENCE,
   agendaOldDefaultDropped: AGENDA_OLD_DEFAULT_DROPPED_PREFERENCE,

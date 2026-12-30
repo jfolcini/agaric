@@ -24,6 +24,7 @@ import {
   type RenderMode,
   renderConfigButton,
   toolbarMenuClose,
+  toolbarMenuFocus,
   toolbarPressHandlers,
 } from '@/components/FormattingToolbar/shared'
 import { type ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
@@ -161,10 +162,10 @@ export function renderDateMenu({
       </PopoverAnchor>
       <MenuPopoverContent
         align="start"
+        aria-label={t('toolbar.date')}
         data-editor-portal
         data-testid="toolbar-date-menu"
-        // The rows act on the focused block through the editor's focus: keep it there.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={toolbarMenuFocus(editor)}
         {...toolbarMenuClose(editor, open)}
       >
         <div className="flex flex-col gap-0.5">{dateRows(dates, t, () => setOpen(false))}</div>

@@ -25,7 +25,11 @@ export function Menu(): ReactElement {
         <div className="w-64" style={{ height: '24rem' }}>
           <PopoverAnchor />
         </div>
-        <MenuPopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <MenuPopoverContent
+          align="start"
+          aria-label="Menu"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
           <SectionGroupHeader>Edit</SectionGroupHeader>
           <PopoverMenuItem>
             <Pencil /> Rename

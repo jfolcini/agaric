@@ -201,11 +201,7 @@ export function useBlockDialogs({
     // so this block may already be blank. Claim it BEFORE the modal takes
     // focus (module docstring); `handleQuerySave` below writes back into it.
     preserveEmptyBlock(focusedBlockId)
-    // Mark the open as a non-urgent transition: opening it synchronously
-    // inside the slash-command handler blurs the editor while React is
-    // mid-render, and the editor's blur flush (`flushSync` in useEditorBlur)
-    // then warns "flushSync called from inside a lifecycle method".
-    // startTransition lets the current commit settle first, avoiding that.
+    // In a transition: the blur the modal causes comes first (module docstring).
     startTransition(() => setQueryBuilderOpen(true))
   }
   // ── Emoji picker — /emoji opens the browse-grid dialog for the

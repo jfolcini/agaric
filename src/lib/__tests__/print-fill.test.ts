@@ -152,6 +152,10 @@ describe('fillPageForPrint', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(isOver()).toBe(true)
     expect(warn).toHaveBeenCalledOnce()
-    stuck.resolve()
+
+    // The next print does not wait for it again.
+    const next = startFill()
+    await vi.advanceTimersByTimeAsync(A_WHILE_MS)
+    expect(next.isOver()).toBe(true)
   })
 })

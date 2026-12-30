@@ -111,7 +111,8 @@ const SidebarProvider = ({
         data-focus-mode={focusMode.on || undefined}
         style={
           {
-            '--sidebar-width': `${sidebarWidth}px`,
+            // The page keeps half of a window made smaller; the width is kept for the big one.
+            '--sidebar-width': `min(${sidebarWidth}px, 50vw)`,
             '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
             ...style,
           } as React.CSSProperties

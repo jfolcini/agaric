@@ -271,13 +271,14 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
       makeAttachmentRow('ATT_2', 'BLOCK_1', 'file2.pdf'),
     ]
 
+    const refs = [{ device_id: 'dev', seq: 7 }]
     // The backend drops the row, so the provider's refetch after the delete agrees.
     let stored = existing
     stubInvoke({
       list_attachments_batch: () => ({ BLOCK_1: stored }),
       delete_attachment: ({ attachmentId }) => {
         stored = stored.filter((row) => row.id !== attachmentId)
-        return null
+        return refs
       },
     })
 
@@ -295,7 +296,9 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
       attachmentId: 'ATT_1',
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1')
+    expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', refs, undefined, {
+      merge: false,
+    })
     expect(result.current.attachments).toHaveLength(1)
     expect(result.current.attachments[0]?.id).toBe('ATT_2')
     expect(mockedToastSuccess).toHaveBeenCalledTimes(1)
@@ -306,7 +309,7 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
     const existing = [makeAttachmentRow('ATT_1', 'BLOCK_1', 'pasted.png')]
     mockedInvoke.mockImplementation(
       mockInvokeCommands(
-        { list_attachments_batch: batchOf(existing), delete_attachment: () => null },
+        { list_attachments_batch: batchOf(existing), delete_attachment: () => [] },
         {
           fallback: (command) =>
             command === 'read_attachment'
@@ -372,7 +375,7 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
   })
 
   it('does nothing when blockId is null', async () => {
-    stubInvoke({ list_attachments_batch: () => ({}), delete_attachment: () => null })
+    stubInvoke({ list_attachments_batch: () => ({}), delete_attachment: () => [] })
 
     const { result } = renderHook(() => useBlockAttachments(null), { wrapper })
 

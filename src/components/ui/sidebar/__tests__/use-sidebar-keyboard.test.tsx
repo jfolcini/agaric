@@ -11,6 +11,7 @@
 import { fireEvent, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useSidebarKeyboard } from '@/components/ui/sidebar/use-sidebar-keyboard'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
@@ -34,6 +35,28 @@ describe('useSidebarKeyboard', () => {
 
     fireEvent.keyDown(window, { key: 'b', metaKey: true })
     expect(toggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('stands down under a window, but for its own sheet', () => {
+    const toggle = vi.fn()
+    renderHook(() => useSidebarKeyboard(toggle))
+    const sheet = document.createElement('div')
+    sheet.dataset['slot'] = 'sidebar'
+    sheet.dataset['state'] = 'open'
+
+    openWindowOverPage('sheet-overlay')
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+    expect(toggle).not.toHaveBeenCalled()
+
+    document.body.append(sheet)
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+    expect(toggle).toHaveBeenCalledTimes(1)
+
+    // A question the sidebar asked.
+    openWindowOverPage()
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+    expect(toggle).toHaveBeenCalledTimes(1)
+    sheet.remove()
   })
 
   it('ignores plain "b" without a modifier', () => {

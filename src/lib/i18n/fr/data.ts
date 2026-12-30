@@ -87,7 +87,10 @@ export const data: Record<string, string> = {
     'Les liens entre les notes importées n’ont pas pu être finalisés\u00A0: {{reason}}',
   'data.importSpaceFileFailed':
     'Le fichier .agaric/space.json de l’export n’a pas pu être restauré\u00A0: {{reason}}',
-  'data.importTimeDropped': '{{name}}\u00A0: “{{line}}” a été lu comme un jour, sans l’heure.',
+  'data.importTimeDropped':
+    '{{name}}\u00A0: «\u00A0{{line}}\u00A0» a été lu comme un jour, sans l’heure.',
+  'data.importNameKeptAsText':
+    '{{name}}\u00A0: «\u00A0{{line}}\u00A0» est resté en texte\u00A0: aucune propriété ne peut porter ce nom.',
   'data.importOldEncoding':
     '{{name}} n’est pas en UTF-8. Le fichier a été lu comme un ancien fichier texte Windows\u00A0: vérifiez ses accents.',
   'data.importBrokenLetters':
@@ -190,12 +193,32 @@ export const data: Record<string, string> = {
     "{{count}} fichiers ont des lignes qu'Agaric écrit sous sa propre forme dès que leur bloc change",
   'data.mirrorAdoptNoChanges': "Agaric lit chaque note telle qu'elle est écrite.",
   'data.mirrorAdoptLeftAloneHeading_one':
-    "{{count}} fichier laissé tel quel : pas une note qu'Agaric a importée",
+    '{{count}} fichier laissé tel quel\u00A0: pas une note qu’Agaric a importée, ou pas en UTF-8',
   'data.mirrorAdoptLeftAloneHeading_other':
-    "{{count}} fichiers laissés tels quels : pas des notes qu'Agaric a importées",
+    '{{count}} fichiers laissés tels quels\u00A0: pas des notes qu’Agaric a importées, ou pas en UTF-8',
   'data.mirrorAdopted': 'Agaric tient « {{name}} » à jour avec son espace.',
   'data.mirrorFailed': 'Le dossier miroir n’a pas été modifié\u00A0: {{reason}}',
   'data.mirrorPaused': 'En pause\u00A0: {{reason}}',
+  'data.mirrorPausedByFolderMissing': 'le dossier {{folder}} est introuvable',
+  'data.mirrorPausedByOtherDevice':
+    'le fichier .agaric-mirror du dossier désigne un autre appareil\u00A0: deux appareils ne peuvent pas partager un dossier miroir, choisissez donc un dossier vide pour celui-ci',
+  'data.mirrorPausedByMarkerMissing':
+    'le dossier n’a pas de fichier .agaric-mirror, il n’est donc peut-être plus le miroir de cet appareil\u00A0: remettez ce fichier s’il a été supprimé par erreur, ou choisissez un dossier vide',
+  'data.mirrorPausedByMarkerUnreadable':
+    'le fichier .agaric-mirror du dossier est illisible\u00A0: {{error}}',
+  'data.mirrorPausedByEmptied':
+    'le dossier {{folder}} est vide\u00A0; choisissez-le de nouveau pour y écrire toutes les pages',
+  'data.mirrorPausedByEmptiedAdopted':
+    'le dossier {{folder}} est vide\u00A0; remettez-y ses fichiers ou désactivez le miroir',
+  'data.mirrorPausedByRestored':
+    'un instantané quotidien a été restauré, et des fichiers du dossier peuvent être plus récents que les notes\u00A0; synchronisez avec vos appareils associés, puis choisissez de nouveau le dossier pour reprendre. La relecture des modifications a été désactivée',
+  'data.mirrorPausedByRestoredAdopted':
+    'un instantané quotidien a été restauré, et des fichiers du dossier peuvent être plus récents que les notes\u00A0; synchronisez avec vos appareils associés, puis désactivez le miroir, ce qui laisse chaque fichier tel quel, et ouvrez de nouveau le dossier de notes, ce qui l’importe dans un nouvel espace',
+  'data.mirrorPausedByBehind':
+    'les notes sont plus anciennes que le dossier, comme après la restauration d’une sauvegarde ou un nouveau départ\u00A0; choisissez de nouveau le dossier pour y écrire les pages, sans supprimer ni écraser de fichier, ou choisissez un autre dossier',
+  'data.mirrorPausedByBehindAdopted':
+    'les notes sont plus anciennes que le dossier, comme après la restauration d’une sauvegarde ou un nouveau départ\u00A0; désactivez le miroir, ce qui laisse chaque fichier tel quel, et ouvrez de nouveau le dossier de notes, ce qui l’importe dans un nouvel espace',
+  'data.mirrorPausedByNotStarted': 'le miroir n’a pas pu démarrer\u00A0: {{error}}',
   'data.mirrorPausedFolderMissing':
     'Le miroir Markdown est en pause\u00A0: son dossier est introuvable',
   'data.mirrorPausedNotice': 'Le miroir Markdown est en pause',

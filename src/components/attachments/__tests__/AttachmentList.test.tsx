@@ -146,7 +146,7 @@ describe('AttachmentList', () => {
 
     stubAttachments({
       rows: () => [makeAttachment('a1', 'to-delete.txt')],
-      delete_attachment: () => null,
+      delete_attachment: () => [],
     })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)

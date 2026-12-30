@@ -9,10 +9,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { copyBlocksAs } from '@/components/block-tree/copy-blocks'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
+import { ownCopy } from '@/editor/pasted-input'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import type { CopiedForms } from '@/lib/clipboard'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -25,8 +28,12 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => ({
   forEachPageStore: (fn: (pageId: string, store: PageStore) => void) =>
     mounted.forEach((store, i) => fn(`DAY_${i}`, store)),
 }))
-const writeCopy = vi.hoisted(() => vi.fn((_copy: { documentText: string }) => Promise.resolve()))
-vi.mock('@/lib/clipboard', () => ({ writeCopy, writeText: vi.fn() }))
+const writeCopy = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/clipboard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/clipboard')>()
+  writeCopy.mockImplementation((copy: CopiedForms) => Promise.resolve(actual.rememberCopy(copy)))
+  return { ...actual, writeCopy, writeText: vi.fn() }
+})
 
 vi.mock('@/components/block-tree/highlight-copy', () => ({
   copyHighlight: vi.fn(() => Promise.resolve()),
@@ -111,6 +118,22 @@ describe('useBlockCopy', () => {
     expect(writeCopy).not.toHaveBeenCalled()
     expect(clearSelected).not.toHaveBeenCalled()
     expect(day.getState().blocks).toHaveLength(1)
+  })
+
+  it.each([
+    ['a copy', (copy: (ids: string[], isCut: boolean) => Promise<unknown>) => copy(['A'], false)],
+    ['a copy as Markdown', () => copyBlocksAs([['A']], 'markdown')],
+  ])('%s that reads as the cut before it moves nothing', async (_what, copyAgain) => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
+    const { copy } = setup(day)
+    const pasted = () => ownCopy('', '- A\n')
+    await copy(['A'], true)
+    // The cut is still in the system's clipboard history after another copy.
+    await copy(['B'], false)
+    expect(pasted()).toMatchObject({ kind: 'blocks', cut: ['A'] })
+    await copyAgain(copy)
+    expect(pasted()).toMatchObject({ kind: 'blocks', cut: [] })
   })
 
   it('a cut of selected blocks selects the one above, or else the one below', async () => {
