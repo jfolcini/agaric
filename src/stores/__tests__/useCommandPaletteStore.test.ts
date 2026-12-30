@@ -42,6 +42,18 @@ describe('useCommandPaletteStore — open / close', () => {
     expect(useCommandPaletteStore.getState().previousFocusedElement).toBeNull()
   })
 
+  it('captures no field of the palette itself, which the search sheet has focused by then', () => {
+    const palette = document.createElement('div')
+    palette.setAttribute('cmdk-root', '')
+    const field = document.createElement('input')
+    palette.append(field)
+    document.body.append(palette)
+    field.focus()
+    useCommandPaletteStore.getState().open$()
+    expect(useCommandPaletteStore.getState().previousFocusedElement).toBeNull()
+    palette.remove()
+  })
+
   it('opens in search mode, for the current tab, however it was used before', () => {
     useCommandPaletteStore.setState({ mode: 'commands', newTab: true })
     useCommandPaletteStore.getState().open$()

@@ -36,7 +36,7 @@
 
 import { Calendar, FilePlus2 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -761,6 +761,7 @@ export function PaletteBody({
   function openActionMenu(row: HTMLElement | null): boolean {
     const parsed = parseRowValue(row?.dataset['value'])
     if (row === null || parsed === null) return false
+    enterWaitsRef.current = false
     setChoice(row.dataset['value'] ?? '')
     setActionMenu({
       rowType: parsed.type,
@@ -799,6 +800,7 @@ export function PaletteBody({
       const rows = listRows()
       const at = rows.findIndex((row) => row.dataset['value'] === choice)
       const to = at + (e.key === 'PageUp' ? -PAGE_ROWS : PAGE_ROWS)
+      enterWaitsRef.current = false
       arrowedRef.current = true
       setChoice(rows.at(Math.min(Math.max(to, 0), rows.length - 1))?.dataset['value'] ?? '')
       return true
@@ -844,7 +846,10 @@ export function PaletteBody({
       return
     }
     if (tryFieldKey(e)) return
-    if (movesChoice(e)) arrowedRef.current = true
+    if (movesChoice(e)) {
+      enterWaitsRef.current = false
+      arrowedRef.current = true
+    }
     if (e.key === 'Backspace') {
       // Backspace on an empty input leads back to search mode
       // (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P toggle).
@@ -967,6 +972,12 @@ export function PaletteBody({
     setActionMenu(null)
     inputRef.current?.focus()
   }
+
+  // An answer or another mode can take the menu's row away.
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- whether the row is still in the document shows only after the commit, and before the paint, which would put the menu in the window's corner
+    if (actionMenu?.row.isConnected === false) closeActionMenu()
+  })
 
   function runRowAction(
     rowType: ActionMenuRowType,

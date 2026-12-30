@@ -5,11 +5,13 @@
  */
 
 import type React from 'react'
+import { useCallback, useState } from 'react'
 
 import { Kbd } from '@/components/ui/kbd'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { noteOpener, rememberFocus } from '@/hooks/useReturnFocus'
 
 export interface PaletteAction {
   /** Stable id passed back to `onAction`. */
@@ -37,11 +39,20 @@ export function PaletteActionMenu({
   onAction,
   onClose,
 }: PaletteActionMenuProps): React.ReactElement | null {
+  // A dialog a shortcut opens from in here gives the focus back past the menu and the palette.
+  const [opener] = useState(rememberFocus)
+  const noteMenu = useCallback(
+    (menu: HTMLDivElement | null) => {
+      if (menu) noteOpener(menu, opener)
+    },
+    [opener],
+  )
   if (actions.length === 0) return null
   return (
     <Popover open onOpenChange={onClose}>
       <PopoverAnchor virtualRef={{ current: row }} />
       <MenuPopoverContent
+        ref={noteMenu}
         role="menu"
         aria-label={row.textContent}
         align="start"

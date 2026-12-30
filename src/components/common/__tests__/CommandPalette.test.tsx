@@ -260,6 +260,8 @@ beforeEach(() => {
       // A page row that stays chosen for a moment is read ahead.
       load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
       record_page_open: () => null,
+      // Android's palette asks for it once.
+      get_speech_status: () => 'Unsupported',
     }),
   )
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
@@ -292,6 +294,16 @@ function openPalette(): void {
 }
 
 const ORIGINAL_PLATFORM = navigator.platform
+
+/** Have the palette open on Android for the rest of the test. */
+function onAndroid(): void {
+  const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+  __resetPlatformCacheForTests()
+  onTestFinished(() => {
+    agent.mockRestore()
+    __resetPlatformCacheForTests()
+  })
+}
 
 /** Force what `isMac()` reads; the describes that call it restore `ORIGINAL_PLATFORM`. */
 function setPlatform(value: string): void {
@@ -1959,7 +1971,7 @@ describe('CommandPalette — commands mode and the settings', () => {
   })
 
   it('lists no setting that a phone does not have', () => {
-    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    onAndroid()
     openPalette()
     render(<CommandPalette />)
     const input = screen.getByTestId('command-palette-input')
@@ -1968,7 +1980,6 @@ describe('CommandPalette — commands mode and the settings', () => {
     expect(screen.getAllByRole('option').map((row) => row.dataset['testid'])).toEqual([
       'palette-cmd-quick-capture',
     ])
-    agent.mockRestore()
   })
 
   it('lists no single setting before anything is typed', () => {
@@ -2653,10 +2664,8 @@ describe('CommandPalette —  regressions', () => {
     expect(await offered()).toEqual(['settings-keyboard', 'settings-agent'])
     _resetHardwareKeyboardLatchForTests()
     touch = true
-    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android')
+    onAndroid()
     expect(await offered()).toEqual([])
-    agent.mockRestore()
-    touch = false
   })
 
   it('offers to bookmark the page on screen, or to take its bookmark away', async () => {
@@ -3410,6 +3419,34 @@ describe('CommandPalette — the row Enter takes', () => {
     await waitFor(() =>
       expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden'),
     )
+  })
+
+  it.each([
+    ['the row menu opened', '{Tab}'],
+    ['Page Down', '{PageDown}'],
+    ['an arrow', '{ArrowUp}'],
+  ])('is not opened by an Enter that waited once %s followed it', async (_, key) => {
+    const answer = holdSearches()
+    type('r')
+    await answer('r', [makePageRow('RA', 'Ra')])
+    type('rec')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await userEvent.keyboard(key)
+    await answer('rec', [makePageRow('REC', 'Recipes')])
+    expect(openPageTitle()).toBe('Current')
+    expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, pendingViewQuery: null })
+  })
+
+  it('has its menu closed when an answer takes the row away', async () => {
+    const answer = holdSearches()
+    type('r')
+    await answer('r', [makePageRow('RA', 'Ra')])
+    type('rec')
+    await userEvent.keyboard('{Tab}')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await answer('rec', [makePageRow('REC', 'Recipes')])
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(input()).toHaveFocus()
   })
 
   it('is the first row of an answer in which none of the last rows is left', async () => {

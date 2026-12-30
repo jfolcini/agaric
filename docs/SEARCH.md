@@ -51,7 +51,7 @@ The palette has no filter chips and no toggles.
   With no cursor to return to, `Enter` opens the page; if no page matches, the palette says so.
   To open a page while linking, take *Open* or *Open in new tab* from its row actions.
 - **Footer**: *Search all pages, with filters* opens the Search view with the query filled in, and so does `Ctrl+Shift+F`.
-- **Other shortcuts** of the app, such as `Ctrl+N` or `Ctrl+W`, close the palette first.
+- **Other shortcuts** that act on the page, such as `Ctrl+N`, `Ctrl+W` or `Ctrl+E`, close the palette first.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` lists the tags used most, and searches them all once you type; `?` lists the keyboard shortcuts. `Backspace` in the empty box leads back from each.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, start a quick capture, a sync or an import, and more.
