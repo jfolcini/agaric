@@ -8,7 +8,7 @@
 
 import { X } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
@@ -45,17 +45,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
   const pageId = pane?.pageId ?? null
   const title = useResolveStore((s) => (pageId === null ? '' : s.resolveTitle(pageId)))
   const [share, setShare] = useState(DEFAULT_SHARE)
-  const scroller = useRef<HTMLDivElement>(null)
   const openPage = useOpenPageOnClick()
-
-  // The menu it was opened from is gone, and with it what had the focus.
-  useEffect(() => {
-    if (pageId === null) return undefined
-    const frame = requestAnimationFrame(() => {
-      if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [pageId])
 
   if (pane === undefined || pageId === null || phoneLayout) return null
 
@@ -106,7 +96,6 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
       </header>
       <ScrollArea
         className="flex-1"
-        viewportRef={scroller}
         viewportClassName="p-(--pane-gutter)"
         // A page of plain text holds nothing focusable, and the keyboard must still scroll it.
         viewportProps={{ tabIndex: 0 }}

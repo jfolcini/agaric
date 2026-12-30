@@ -171,8 +171,7 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await expect(page.locator('#sr-announcer')).toHaveText('Opened Quick Notes in the side pane')
     await expect(mainTitle(page)).toHaveText('Getting Started')
     await expect(menu).toHaveCount(0)
-    // The menu is gone, and with it what had the focus: the arrows scroll the pane.
-    await expect(sidePane(page).locator('[data-slot="scroll-area-viewport"]')).toBeFocused()
+    await expect(link).toBeFocused()
   })
 
   test('a click on its title opens the page in the view, with Ctrl in a tab behind', async ({
@@ -198,7 +197,9 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
       blockType: 'content',
       content: '> A quote',
       parentId: PAGE_QN,
-      position: null,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
     })
     await openQuickNotesInPane(page)
     const dot = (blockId: string) => paneRow(page, blockId).locator('.embed-row-marker')
@@ -207,7 +208,6 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await expect(dot(QN_2)).toBeVisible()
     await expect(dot(QN_1)).toBeHidden()
     await expect(dot(quote.id)).toBeHidden()
-    await page.screenshot({ path: '/tmp/claude-0/s/445590441653/scratchpad/pane.png' })
   })
 
   test('the divider resizes the pane, by drag and by arrow key', async ({ page }) => {
