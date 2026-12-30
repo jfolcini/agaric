@@ -190,8 +190,11 @@ export interface BibliographyImportOutcome {
   warnings: string[]
 }
 
-/** Which importer runs; each shows its own progress. */
-export type ImportSource = 'import' | 'adopt' | 'bibliography'
+/** The buttons that import files as they are: picked ones, a folder, a vault. */
+export type FileImportSource = 'files' | 'folder' | 'obsidian'
+
+/** Which importer runs: the button that says so. */
+export type ImportSource = FileImportSource | 'evernote' | 'joplin' | 'adopt' | 'bibliography'
 
 export interface ImportRun {
   /** The importer running, or null while none does. */

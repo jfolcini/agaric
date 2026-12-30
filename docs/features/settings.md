@@ -40,7 +40,7 @@ A setting that does nothing on this device is not shown.
   - **About** — the version with a copy button; *Shortcuts and syntax*, which opens the [*Quick reference*](keyboard.md) (*Writing guide*, the syntax alone, on a touch device with no keyboard), *Guides*, which opens [the guides](../guides/README.md) in the browser, *Report a bug*, debug mode, show the welcome again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
-  - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
+  - **App health** — one sentence, *No work is waiting.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
     *Details for a bug report*, closed at first, holds the counters: queue depths, work done since the app started, and the writes the sync engine missed.
     Those last two stay at zero; otherwise the sentence says that changes may not reach your other devices, and to run the check.
     A tap, click or Enter on a metric's name explains it.
@@ -51,7 +51,7 @@ Settings reopens on the last-used tab; a phone left on its section list opens th
 ## Diagnostics and bug report
 
 *Report a bug* in Settings › About opens a bug-report dialog that shows the exact Markdown body before it is shared.
-What you wrote is kept when the dialog closes, until you open the issue or press *Cancel*.
+What you wrote is kept when the dialog closes, until you open the issue or press *Cancel* (a phone has only the ×, which keeps it).
 The dialog copies the body, opens a prefilled GitHub issue form, and with *Include diagnostic logs* saves a ZIP of the logs to attach.
 *Redact file paths and device ID* is on by default.
 If one panel fails, it alone is replaced by a card saying your data is safe, with *Retry* and *Report this crash*, which opens the same dialog, prefilled.

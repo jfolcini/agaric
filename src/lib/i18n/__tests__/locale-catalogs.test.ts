@@ -114,7 +114,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
   ],
   es: [
     'attachment.audioLabel',
-    'bugReport.logsSize',
     'callout.error',
     'duePanel.duePanelLabel',
     'graph.filter.no',
@@ -217,7 +216,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'trash.typePage',
   ],
   pt: [
-    'bugReport.logsSize',
     'datePicker.typed',
     'duePanel.duePanelLabel',
     'integrity.table.agenda',

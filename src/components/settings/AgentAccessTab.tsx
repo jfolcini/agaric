@@ -142,13 +142,7 @@ export function AgentAccessTab(): React.ReactElement {
         <CardContent className="space-y-6">
           <p className="text-xs text-muted-foreground">{t('agentAccess.description')}</p>
 
-          {error !== null && (
-            <ListErrorState
-              error={error}
-              onRetry={() => void loadStatus()}
-              testId="agent-access-error"
-            />
-          )}
+          {error !== null && <ListErrorState error={error} onRetry={() => void loadStatus()} />}
 
           <McpStatusSection
             status={status}

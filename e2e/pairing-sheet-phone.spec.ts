@@ -70,6 +70,9 @@ for (const theme of ['dark', 'light', 'spore-dark', 'spore-light'] as const) {
         0,
       )
 
+      // A phone starts with the camera, and the words are a tap away.
+      await expect(scanTab).toHaveAttribute('aria-selected', 'true')
+      await typeTab.click()
       const words = sheet.locator('input[aria-label*="Passphrase word"]')
       await expect(words).toHaveCount(4)
       for (const word of await words.all()) await expect(word).not.toHaveAttribute('placeholder')

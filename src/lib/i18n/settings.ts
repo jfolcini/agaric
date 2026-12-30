@@ -358,16 +358,14 @@ export const settings: Record<string, string> = {
   // file name like "agaric.log".
   'bugReport.previewLabel': 'Preview {{filename}}',
   // Translators: Log-preview window: loading text; the "Preview" heading (also that window's
-  // title); notice that only the start of the log is shown ({{shown}}, {{total}} = numbers).
+  // title); notice that only the start of the log is shown ({{shown}}, {{total}} = sizes like "94 KB").
   'bugReport.previewLoading': 'Loading preview…',
   'bugReport.previewTitle': 'Preview',
-  'bugReport.previewTruncated': 'Showing first {{shown}} of {{total}} bytes…',
+  'bugReport.previewTruncated': 'Showing first {{shown}} of {{total}}…',
 
-  // Translators: Bug report dialog: list of log files to attach: heading, empty message, and each
-  // file's size ({{size}} = a number).
+  // Translators: Bug report dialog: list of log files to attach: heading and empty message.
   'bugReport.logsListTitle': 'Log files included in the ZIP',
   'bugReport.logsListEmpty': 'No log files to include.',
-  'bugReport.logsSize': '{{size}} bytes',
 
   // Translators: Bug report dialog: required checkbox before the report can be sent.
   'bugReport.confirmCheckbox': "I've reviewed what will be shared",
@@ -376,15 +374,12 @@ export const settings: Record<string, string> = {
   'bugReport.viewFullLog': 'View full log',
   'bugReport.collapseLog': 'Show less',
 
-  // Translators: Bug report dialog buttons. "Cancel" also closes the log-preview window; "Open in
-  // GitHub" shows when no logs are attached, "Open GitHub issue" when they are; "Download zip"
-  // saves the logs.
+  // Translators: Bug report dialog buttons. "Download zip" saves the logs.
   'bugReport.cancel': 'Cancel',
   'bugReport.copy': 'Copy report',
   'bugReport.copied': 'Report copied to clipboard',
   'bugReport.copyFailed': 'Failed to copy report',
   'bugReport.openIssue': 'Open in GitHub',
-  'bugReport.openGitHubIssue': 'Open GitHub issue',
   'bugReport.downloadZip': 'Download zip',
 
   // Translators: Bug report dialog: hint under the log list, and the toasts after saving the ZIP
@@ -393,7 +388,7 @@ export const settings: Record<string, string> = {
     'Saves {{fileName}} to your Downloads folder. Drag it into the GitHub issue once it opens.',
   'bugReport.zipDownloaded':
     'Saved {{fileName}} to Downloads. Now open the GitHub issue and attach it.',
-  'bugReport.submitted': 'Bug report submitted. The GitHub issue is opening in a new tab.',
+  'bugReport.submitted': 'GitHub is opening. Send your report there.',
 
   // Translators: Bug report dialog: error toasts. "Copy report" is the dialog's button of that
   // name.

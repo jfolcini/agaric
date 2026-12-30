@@ -122,11 +122,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
       </div>
 
       {loadFailed && (
-        <ListErrorState
-          error={t('agentAccess.agents.loadFailed')}
-          onRetry={() => void load()}
-          testId="agent-list-error"
-        />
+        <ListErrorState error={t('agentAccess.agents.loadFailed')} onRetry={() => void load()} />
       )}
 
       {agents === null ? (
@@ -146,7 +142,7 @@ export function AgentList({ bridge }: AgentListProps): React.ReactElement {
             <li key={agent.id} className="space-y-2 p-3" data-testid="mcp-agent-row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium break-all">{agent.name}</span>
-                <Badge tone={agent.mode === 'read_write' ? 'destructive' : 'secondary'}>
+                <Badge tone={agent.mode === 'read_write' ? 'outline' : 'secondary'}>
                   {agent.mode === 'read_write'
                     ? t('agentAccess.agents.modeReadWrite')
                     : t('agentAccess.agents.modeReadOnly')}

@@ -271,13 +271,16 @@ export const sync: Record<string, string> = {
 
   // Translators: One paired device's row in Settings › Sync & devices. noAddress: shown in place of
   // its network address when unknown. Buttons and their tooltips / screen-reader labels: edit the
-  // address, rename, sync now, cancel a sync while one runs (cancelSyncFailed = toast), and unpair
+  // address, rename, sync now, pair again (in its place, when the other device unpaired), cancel a
+  // sync while one runs (cancelSyncFailed = toast), and unpair
   // (= stop syncing with it; also in the Pair device dialog's list). {{name}} = the device name.
   'device.noAddress': 'No address',
   'device.editAddressLabel': 'Edit address for {{name}}',
   'device.renameDeviceLabel': 'Rename device {{name}}',
   'device.syncNowLabel': 'Sync now with device {{name}}',
   'device.syncNowButton': 'Sync now',
+  'device.pairAgainLabel': 'Pair again with {{name}}',
+  'device.pairAgainButton': 'Pair again',
   'device.cancelSyncLabel': 'Cancel sync: stops every sync running on this device',
   'device.cancelSyncButton': 'Cancel sync',
   'device.cancelSyncFailed': 'Failed to cancel the sync',
@@ -315,8 +318,10 @@ export const sync: Record<string, string> = {
   'device.renameFailed': 'Failed to rename',
 
   // Translators: Status line on a paired device's row (Settings and the Pair device dialog);
-  // {{time}} = how long ago, e.g. "5 min ago", or "Never".
+  // {{time}} = how long ago, e.g. "5 min ago", or "Never". lastSyncFailed stands before it, with a
+  // dot between, when the last sync with that device failed.
   'device.lastSyncedAt': 'Last: {{time}}',
+  'device.lastSyncFailed': 'Last sync failed',
 
   // Translators: Shown on a device's row when that device unpaired from this one: chip (short),
   // explanation, and since when; {{time}} = how long ago, e.g. "3 days ago".

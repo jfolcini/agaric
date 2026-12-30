@@ -94,6 +94,21 @@ describe('PairingQrDisplay', () => {
     expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument()
   })
 
+  it('fades an expired code and turns its copy buttons off', () => {
+    const { rerender } = render(<PairingQrDisplay {...defaultProps} />)
+    const copies = () => screen.getAllByRole('button', { name: /copy/i })
+    const code = screen.getByTestId('pairing-qr-code')
+    const words = screen.getByText('alpha bravo charlie delta')
+    expect(copies()).toHaveLength(2)
+    for (const button of copies()) expect(button).toBeEnabled()
+    expect(code).not.toHaveClass('opacity-20')
+
+    rerender(<PairingQrDisplay {...defaultProps} countdownDisplay={null} countdown={0} isExpired />)
+    for (const button of copies()) expect(button).toBeDisabled()
+    expect(code).toHaveClass('opacity-20')
+    expect(words).toHaveClass('opacity-50')
+  })
+
   it('calls onRetry when retry button is clicked', async () => {
     const user = userEvent.setup()
     const onRetry = vi.fn()

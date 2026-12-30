@@ -8,7 +8,7 @@ Opened from the Trash's *Edit history* button.
 - **Block history**: *History* in a block's menu (right-click, or long-press on touch) opens a sheet with only that block's edits.
 - **Rows** name the operation in words (*Edit*, *Add tag*, …) with an icon per kind, and the device that made it: *This device*, or a synced op's paired-device name (its truncated id until it has one).
   An op an MCP agent wrote carries a badge with the agent's name.
-  A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
+  A property op shows the key and the value set (*Space → Work*), a page or space named by its title; a list marker reads *Bullet list*, *Ordered list* or *No list*.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
 - **Filter bar**: filter by kind of change.
   There is no user-vs-agent or date-range filter.

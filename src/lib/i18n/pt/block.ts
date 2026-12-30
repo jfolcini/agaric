@@ -177,7 +177,7 @@ export const block: Record<string, string> = {
   'status.lastSyncedInfo': 'Tempo desde a última sincronização bem-sucedida',
   'status.importedMessage': '{{totalBlocks}} blocos importados de {{fileCount}} arquivo(s)',
   'status.loadingLabel': 'Carregando status',
-  'status.upToDate': 'Está tudo em dia.',
+  'status.noWorkWaiting': 'Nenhum trabalho pendente.',
   'status.workingThrough_one': 'Processando {{count}} alteração.',
   'status.workingThrough_other': 'Processando {{count}} alterações.',
   'status.missedChanges_one':

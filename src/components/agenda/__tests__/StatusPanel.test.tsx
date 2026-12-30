@@ -120,7 +120,7 @@ describe('StatusPanel', () => {
     const quiet = { ...mockStatus, foreground_queue_depth: 0, background_queue_depth: 0 }
 
     it.each([
-      ['Everything is up to date.', {}],
+      ['No work is waiting.', {}],
       [
         'Working through 12 changes.',
         { foreground_queue_depth: 3, background_queue_depth: 5, retry_queue_pending: 4 },
@@ -343,15 +343,20 @@ describe('StatusPanel', () => {
 
     render(<StatusPanel />)
 
-    const card = await screen.findByRole('alert')
-    expect(card).toHaveTextContent('Failed to load status')
+    // Should show error message
+    await waitFor(() => {
+      expect(screen.getByText('Failed to load status')).toBeInTheDocument()
+    })
     // Metrics should not render since status is still null
     expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
 
-    stubInvoke({ get_status: () => mockStatus })
-    fireEvent.click(within(card).getByRole('button', { name: t('action.retry') }))
-    expect(await screen.findByTestId('status-sentence')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const getStatus = vi.fn(() => mockStatus)
+    stubInvoke({ get_status: getStatus })
+    fireEvent.click(screen.getByRole('button', { name: t('action.retry') }))
+    // At once, not on the next poll.
+    expect(getStatus).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByText('Failed to load status')).toBeNull())
+    expect(screen.getByText(t('status.details'))).toBeInTheDocument()
   })
 
   it('shows error alongside status when poll fails after initial success', async () => {
@@ -879,7 +884,7 @@ describe('StatusPanel', () => {
       mockSyncStoreState.peers = [{ peer_id: 'P1' }, { peer_id: 'P2' }]
       render(<SyncStatusCard />)
       expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
-        'Devices',
+        'Peers',
         'Last synced',
       ])
       expect(document.querySelector('.sync-peer-count')?.textContent).toBe('2')

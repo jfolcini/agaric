@@ -119,6 +119,24 @@ describe('AgentList — empty', () => {
   })
 })
 
+describe('AgentList — a list that cannot be read', () => {
+  it('says so and reads it again on a retry', async () => {
+    agents = [makeAgent()]
+    mockedInvoke.mockImplementationOnce(
+      mockInvokeCommands({
+        list_mcp_agents: () => Promise.reject({ kind: 'io', message: 'disk gone' }),
+      }),
+    )
+    render(<AgentList bridge={BRIDGE} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('agentAccess.agents.loadFailed'))
+    await userEvent.setup().click(screen.getByRole('button', { name: t('action.retry') }))
+
+    expect(await screen.findByTestId('mcp-agent-row')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 describe('AgentList — create', () => {
   it('creates a read-write agent in one space, then lists it from a re-read', async () => {
     const user = userEvent.setup()
@@ -208,7 +226,7 @@ describe('AgentList — create', () => {
     expect(row).toHaveTextContent('All spaces · Never used')
   })
 
-  it('keeps the dialog open on a duplicate name, with an alert, a log and a toast', async () => {
+  it('keeps the dialog open on a duplicate name, said at the field alone', async () => {
     agents = [makeAgent()]
     const user = userEvent.setup()
     render(<AgentList bridge={BRIDGE} />)
@@ -227,7 +245,7 @@ describe('AgentList — create', () => {
       expect.anything(),
       expect.objectContaining({ code: 'DuplicateAgentName' }),
     )
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Couldn't add the agent")
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     expect(screen.getAllByTestId('mcp-agent-row')).toHaveLength(1)
   })
 

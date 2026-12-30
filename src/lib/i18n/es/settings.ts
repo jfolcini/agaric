@@ -215,10 +215,9 @@ export const settings: Record<string, string> = {
   'bugReport.previewLabel': 'Vista previa de {{filename}}',
   'bugReport.previewLoading': 'Cargando vista previa…',
   'bugReport.previewTitle': 'Vista previa',
-  'bugReport.previewTruncated': 'Mostrando los primeros {{shown}} de {{total}} bytes…',
+  'bugReport.previewTruncated': 'Mostrando los primeros {{shown}} de {{total}}…',
   'bugReport.logsListTitle': 'Archivos de registro incluidos en el ZIP',
   'bugReport.logsListEmpty': 'No hay archivos de registro que incluir.',
-  'bugReport.logsSize': '{{size}} bytes',
   'bugReport.confirmCheckbox': 'He revisado lo que se compartirá',
   'bugReport.viewFullLog': 'Ver el registro completo',
   'bugReport.collapseLog': 'Mostrar menos',
@@ -227,14 +226,12 @@ export const settings: Record<string, string> = {
   'bugReport.copied': 'Informe copiado al portapapeles',
   'bugReport.copyFailed': 'No se ha podido copiar el informe',
   'bugReport.openIssue': 'Abrir en GitHub',
-  'bugReport.openGitHubIssue': 'Abrir incidencia de GitHub',
   'bugReport.downloadZip': 'Descargar ZIP',
   'bugReport.zipDownloadHint':
     'Guarda {{fileName}} en tu carpeta de Descargas. Arrástralo a la incidencia de GitHub cuando se abra.',
   'bugReport.zipDownloaded':
     'Se ha guardado {{fileName}} en Descargas. Ahora abre la incidencia de GitHub y adjúntalo.',
-  'bugReport.submitted':
-    'Informe de error enviado. La incidencia de GitHub se está abriendo en una pestaña nueva.',
+  'bugReport.submitted': 'GitHub se está abriendo. Envía tu informe allí.',
   'bugReport.loadMetadataFailed': 'No se han podido recopilar los metadatos del informe de error',
   'bugReport.readLogsFailed': 'No se han podido leer los registros',
   'bugReport.buildZipFailed': 'No se ha podido crear el ZIP',

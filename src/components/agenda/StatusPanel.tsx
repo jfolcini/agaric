@@ -201,7 +201,7 @@ function healthSentence(status: StatusInfo, missed: number, t: TFunction): strin
     status.foreground_queue_depth +
     status.background_queue_depth +
     (status.retry_queue_pending ?? 0)
-  return pending > 0 ? t('status.workingThrough', { count: pending }) : t('status.upToDate')
+  return pending > 0 ? t('status.workingThrough', { count: pending }) : t('status.noWorkWaiting')
 }
 
 function StatusCounters({ status }: { status: StatusInfo }): React.ReactElement {
@@ -293,6 +293,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
     refetch,
   } = usePollingQuery<StatusInfo>(queryFn, {
     intervalMs: 5000,
+    errorMessage: t('status.loadFailed'),
   })
 
   const fgErrors = status?.fg_errors ?? 0
@@ -313,13 +314,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
           />
         )}
 
-        {error && (
-          <ListErrorState
-            error={t('status.loadFailed')}
-            onRetry={() => void refetch({ force: true })}
-            testId="status-panel-error"
-          />
-        )}
+        {error && <ListErrorState error={error} onRetry={() => void refetch({ force: true })} />}
 
         {status && (missed > 0 || !hasErrors) && (
           <output className="block font-medium" data-testid="status-sentence">

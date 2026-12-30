@@ -49,18 +49,56 @@ const defaultProps = {
   syncingAll: false,
   renamingPeerId: null,
   onSyncNow: vi.fn(),
+  onPairAgain: vi.fn(),
   onUnpair: vi.fn(),
   onRename: vi.fn(),
   onAddressUpdated: vi.fn(),
 }
 
 beforeEach(() => {
+  useSyncStore.getState().reset()
   vi.clearAllMocks()
   // The only command the row fires; `set_peer_address` returns `()` in Rust.
   stubInvoke(mockedInvoke, { set_peer_address: () => null })
 })
 
 describe('PeerListItem', () => {
+  it('says on the row of the device it was that the last sync failed', () => {
+    const failed = makePeer({ peer_id: 'FAILED', device_name: 'Phone' })
+    const other = makePeer({ peer_id: 'OTHER', device_name: 'Laptop' })
+    useSyncStore.getState().setState('error', 'peer did not answer within 10s', 'FAILED')
+    const { container } = render(
+      <>
+        <PeerListItem peer={failed} {...defaultProps} />
+        <PeerListItem peer={other} {...defaultProps} />
+      </>,
+    )
+
+    const [failedRow, otherRow] = container.querySelectorAll('.device-peer-item')
+    expect(failedRow).toHaveTextContent('Last sync failed · Last: Never synced')
+    expect(otherRow).not.toHaveTextContent('Last sync failed')
+
+    act(() => useSyncStore.getState().setState('idle'))
+    expect(failedRow).not.toHaveTextContent('Last sync failed')
+  })
+
+  it('offers to pair again in place of a sync that cannot work', async () => {
+    const onPairAgain = vi.fn()
+    const { container } = render(
+      <PeerListItem
+        peer={makePeer({ device_name: 'Phone', unpaired_by_peer_at_ms: 1 })}
+        {...defaultProps}
+        onPairAgain={onPairAgain}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /Sync now/ })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Pair again with Phone' }))
+    expect(onPairAgain).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Unpair device Phone' })).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   it('renders peer name and status', () => {
     const peer = makePeer({
       device_name: 'Work Laptop',

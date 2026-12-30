@@ -545,19 +545,15 @@ describe('DeviceManagement', () => {
     },
   )
 
-  it('error message has aria-live for screen readers', async () => {
+  it('announces a failed load to screen readers', async () => {
     mockInvokeByCommand({
       get_device_id: () => Promise.reject(new Error('network failure')),
       list_peer_refs: () => Promise.reject(new Error('network failure')),
     })
 
-    const { container } = render(<DeviceManagement />)
+    render(<DeviceManagement />)
 
-    await screen.findByText('Failed to load device info')
-
-    const errorEl = container.querySelector('.device-management-error')
-    expect(errorEl).toBeTruthy()
-    expect(errorEl?.getAttribute('aria-live')).toBe('polite')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load device info')
   })
 
   it('announces sync errors to screen readers via sr-only aria-live region (#423)', async () => {
@@ -1763,6 +1759,40 @@ describe('DeviceManagement', () => {
 
       // t('device.loadFailed') === 'Failed to load device info'
       expect(await screen.findByText('Failed to load device info')).toBeInTheDocument()
+    })
+
+    it('keeps a failed load and its Retry on screen until a read succeeds', async () => {
+      vi.useFakeTimers()
+      try {
+        mockInvokeByCommand({
+          get_device_id: () => Promise.reject(new Error('locked')),
+          list_peer_refs: () => Promise.reject(new Error('locked')),
+        })
+        render(<DeviceManagement />)
+        await act(() => vi.advanceTimersByTimeAsync(11_000))
+        expect(screen.getByRole('alert')).toHaveTextContent('Failed to load device info')
+        expect(screen.queryByRole('button', { name: 'Dismiss error' })).not.toBeInTheDocument()
+
+        mockInvokeByCommand({ get_device_id: () => mockDeviceId, list_peer_refs: () => [peerAbc] })
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+        await act(() => vi.advanceTimersByTimeAsync(0))
+        expect(screen.queryByText('Failed to load device info')).not.toBeInTheDocument()
+        expect(screen.getByText('peer-abc-123...')).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('Pair again on a device that unpaired opens the pairing dialog', async () => {
+      const user = userEvent.setup()
+      mockInvokeByCommand({
+        get_device_id: () => mockDeviceId,
+        list_peer_refs: () => [{ ...peerAbc, unpaired_by_peer_at_ms: 1 }],
+      })
+      render(<DeviceManagement />)
+
+      await user.click(await screen.findByRole('button', { name: /^Pair again with/ }))
+      expect(screen.getByTestId('pairing-dialog')).toBeInTheDocument()
     })
 
     it('surfaces device.unpairFailed key on unpair failure', async () => {

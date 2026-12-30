@@ -133,6 +133,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
         args_for_summary: &Value,
         result: &Result<Value, AppError>,
         op_refs: Vec<agaric_store::op::OpRef>,
+        page_id: Option<String>,
     ) {
         let (summary, result_variant) = match result {
             Ok(value) => (
@@ -159,6 +160,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
                     session_id: &self.session_id,
                     op_ref,
                     additional_op_refs,
+                    page_id,
                 },
             );
         }
@@ -216,7 +218,18 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
             Err(err) => (self.agent.name.clone(), Err(err), Vec::new()),
         };
 
-        self.emit_completion(&name, agent_name, &args_for_summary, &result, op_refs);
+        let page_id = match &result {
+            Ok(value) => self.agent.page_of_call(value, &op_refs).await,
+            Err(_) => None,
+        };
+        self.emit_completion(
+            &name,
+            agent_name,
+            &args_for_summary,
+            &result,
+            op_refs,
+            page_id,
+        );
 
         match result {
             Ok(value) => Ok(tool_result(&value)),
@@ -1264,6 +1277,17 @@ mod tests {
         );
         let block_id = appended["id"].as_str().unwrap().to_string();
         assert_eq!(appended["op_refs"].as_array().map(Vec::len), Some(1));
+        assert_eq!(
+            ring.lock()
+                .unwrap()
+                .entries()
+                .back()
+                .unwrap()
+                .page_id
+                .as_deref(),
+            Some(page.id.as_str()),
+            "the entry says which page was written to",
+        );
 
         let undone = result_ok(
             call(
@@ -1426,6 +1450,11 @@ mod tests {
         let entries: Vec<_> = ring.lock().unwrap().entries().iter().cloned().collect();
         assert_eq!(entries.len(), 1, "the batch is one activity entry");
         assert_eq!(entries[0].tool_name, "batch");
+        assert_eq!(
+            entries[0].page_id.as_deref(),
+            Some(page.as_str()),
+            "a result naming no page: the only page written to",
+        );
         let entry_refs: Vec<agaric_store::op::OpRef> = entries[0]
             .op_ref
             .clone()

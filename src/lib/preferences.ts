@@ -1301,7 +1301,7 @@ export interface UpdateStatusValue {
   currentVersion?: string | undefined
   /** The newer version offered by the updater — set only when `status === 'available'`. */
   availableVersion?: string | undefined
-  /** ISO timestamp of the last COMPLETED check attempt (success or failure). */
+  /** ISO timestamp of the last check that got an answer. */
   lastCheckedAt?: string | undefined
 }
 

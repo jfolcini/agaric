@@ -76,7 +76,7 @@ function imported(pageId: string, merged: ImportResult['merged']): ImportResult 
 const listImportMerges = vi.fn()
 
 /** Run `opts` as the app's one import, as every importer does. */
-const run = (opts: RunOptions) => importAlone('import', 'SPACE', () => runImport(opts))
+const run = (opts: RunOptions) => importAlone('files', 'SPACE', () => runImport(opts))
 
 beforeEach(() => {
   __resetImportRunnerForTests()

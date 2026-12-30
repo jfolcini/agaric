@@ -114,6 +114,8 @@ export const sync: Record<string, string> = {
   'device.renameDeviceLabel': 'Renommer l’appareil {{name}}',
   'device.syncNowLabel': 'Synchroniser maintenant avec l’appareil {{name}}',
   'device.syncNowButton': 'Synchroniser maintenant',
+  'device.pairAgainLabel': 'Associer à nouveau avec {{name}}',
+  'device.pairAgainButton': 'Associer à nouveau',
   'device.cancelSyncLabel':
     'Annuler la synchronisation\u00A0: arrête toutes les synchronisations en cours sur cet appareil',
   'device.cancelSyncButton': 'Annuler la synchronisation',
@@ -139,6 +141,7 @@ export const sync: Record<string, string> = {
   'device.syncFailedForList': 'Échec de la synchronisation pour\u00A0: {{devices}}',
   'device.renameFailed': 'Impossible de renommer',
   'device.lastSyncedAt': 'Dernière synchro\u00A0: {{time}}',
+  'device.lastSyncFailed': 'Échec de la dernière synchronisation',
   'device.unpairedByPeerBadge': 'Association perdue',
   'device.unpairedByPeerDescription':
     'L’autre appareil s’est dissocié de celui-ci. Associez-les à nouveau pour reprendre la synchronisation.',

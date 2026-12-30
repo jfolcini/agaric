@@ -1814,6 +1814,11 @@ describe('AgentAccessTab — status load error', () => {
     const toggle = screen.getByRole('switch', { name: TOGGLE })
     expect(toggle).toBeDisabled()
     expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+    setupInvoke()
+    await userEvent.setup().click(screen.getByRole('button', { name: t('action.retry') }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: TOGGLE })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
     // The agents and the feed still render.
     expect(screen.getByRole('heading', { level: 2, name: 'Agents' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Recent activity' })).toBeInTheDocument()
