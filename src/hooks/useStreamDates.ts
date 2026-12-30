@@ -67,6 +67,10 @@ export interface UseStreamDatesResult {
   reachedEnd: boolean
   /** Reveal another batch of older days. */
   loadOlder: () => void
+  /** The days past the last of `dates` could not be read. */
+  failed: boolean
+  /** Read them again. */
+  retry: () => void
 }
 
 /**
@@ -97,12 +101,6 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
     useJournalStore.setState({ streamDays: oldestOffset + 1 })
   }, [oldestOffset])
 
-  const dates = useMemo(() => {
-    const out: Date[] = []
-    for (let i = 0; i <= oldestOffset; i++) out.push(subtractDays(today, i))
-    return out
-  }, [today, oldestOffset])
-
   const reachedEnd = oldestOffset >= maxOffset
 
   const batchDaysRef = useRef(STREAM_BATCH_DAYS)
@@ -129,6 +127,20 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
 
   const startDate = formatDate(subtractDays(today, oldestOffset))
   const endDate = formatDate(today)
+
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  // The read that failed, and the offset of the last day known then, -1 for none: a day whose
+  // page is not known would look empty.
+  const readKey = `${currentSpaceId}|${startDate}|${endDate}|${epoch}|${attempt}`
+  const [failure, setFailure] = useState<{ readKey: string; readTo: number } | null>(null)
+  const failed = failure?.readKey === readKey
+  const lastOffset = failed ? failure.readTo : oldestOffset
+  const dates = useMemo(() => {
+    const out: Date[] = []
+    for (let i = 0; i <= lastOffset; i++) out.push(subtractDays(today, i))
+    return out
+  }, [today, lastOffset])
 
   useEffect(() => {
     mountedRef.current = true
@@ -189,20 +201,35 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       .catch((err) => {
         if (cancelled || !mountedRef.current) return
         logger.warn('useStreamDates', 'stream page-dates fetch failed', undefined, err)
+        const readTo = loadedRef.current?.oldestOffset ?? -1
+        if (readTo < oldestOffset) {
+          fetchedWindowRef.current = null
+          setFailure({ readKey, readTo })
+          return
+        }
         notify.error(t('journal.loadCalendarFailed'), { id: 'journal-load-calendar-failed' })
       })
       .finally(() => {
         if (cancelled || !mountedRef.current) return
         setLoading(false)
         setLoadingOlder(false)
-        firstFetchRef.current = false
+        firstFetchRef.current = loadedRef.current === null
       })
 
     return () => {
       cancelled = true
       mountedRef.current = false
     }
-  }, [t, currentSpaceId, startDate, endDate, epoch, today, oldestOffset])
+  }, [t, currentSpaceId, startDate, endDate, epoch, today, oldestOffset, readKey])
 
-  return { dates, pageMap, loading, loadingOlder, reachedEnd, loadOlder }
+  return {
+    dates,
+    pageMap,
+    loading,
+    loadingOlder,
+    reachedEnd,
+    loadOlder,
+    failed,
+    retry,
+  }
 }
