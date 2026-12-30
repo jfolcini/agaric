@@ -60,4 +60,6 @@ Asked: a saved view of the Pages list can be updated the way one of Advanced Que
 - An undo that joined two lines put the caret after a link the second one starts with. It stands before it.
 - A closed row of several edits in History no longer shows the changes of its newest edit, and an open one stays open when *Load more* brings older edits.
 - Trash showed "0 items found" above the full list while the first search was under way.
+- After an undo of replaced text the caret stood inside the word that came back where both texts end alike ("one" for "three"). It stands after the word, and in an empty line above joined ones it stays there.
+- In History, rows that *Load more* adds to an open group are counted, and a group stays open when a revert splits it.
 - Not changed: the bound of 100 on the walk to a found line's deleted row, which every walk over `blocks` has.
