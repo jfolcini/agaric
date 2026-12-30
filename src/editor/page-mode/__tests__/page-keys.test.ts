@@ -1577,6 +1577,7 @@ describe('the heading chords, past the selection', () => {
 
 describe('with a picker open', () => {
   it('Enter, Tab and the indent shortcut are the picker’s, and move no block', () => {
+    onTestFinished(resetAllShortcuts)
     setCustomShortcut('indentBlock', 'Ctrl + Shift + Arrow Right')
     const ed = build([
       [A, 0, 'a'],
