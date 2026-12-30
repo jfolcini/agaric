@@ -44,6 +44,7 @@ import {
 } from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -52,6 +53,7 @@ import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { useNavigationStore } from '@/stores/navigation'
@@ -81,6 +83,57 @@ export function PageEditor({
       <PageEditorInner pageId={pageId} title={title} onNavigateToPage={onNavigateToPage} />
     </PageBlockStoreProvider>
   )
+}
+
+/**
+ * What puts the caret into the page's text, at the start of the first block on the screen, and says
+ * whether it did; undefined where the page shows no text to write in.
+ */
+function useWriteInText(
+  canvasShown: boolean,
+  pageModeOffered: boolean,
+  { wanted, editorRef: pageModeRef }: Pick<ReturnType<typeof usePageMode>, 'wanted' | 'editorRef'>,
+  handleAddBlock: () => Promise<void>,
+): (() => boolean) | undefined {
+  const pageStore = usePageBlockStoreApi()
+  const setFocused = useBlockStore((s) => s.setFocused)
+  const hasText = pageModeOffered && !canvasShown
+  const writeInText = useCallback((): boolean => {
+    const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
+    const first = scrollPlace()?.blockId ?? undefined
+    // No block on the screen is not an empty page: it can be scrolled past its text, or not loaded.
+    if (first === undefined && (loading || loadFailed || loaded.length > 0)) return false
+    if (wanted) pageModeRef.current?.writeAt?.(first)
+    else if (first === undefined) {
+      // The blank line an empty page gets may be on its way.
+      void Promise.resolve(seeding).then((seeded) =>
+        seeded ? setFocused(seeded, 'start') : handleAddBlock(),
+      )
+    } else setFocused(first, 'start')
+    return true
+  }, [pageStore, wanted, pageModeRef, handleAddBlock, setFocused])
+
+  // Enter while nothing has the focus, as on a page just opened from the keyboard.
+  useEffect(() => {
+    if (!hasText) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented) return
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+      const nothing = [document.body, document.getElementById('main-content')]
+      if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
+      // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
+      if (useBlockStore.getState().selectionFocusId !== null) return
+      // The block opens a frame later, and the first letters can come sooner.
+      const typeAhead = startTypeAhead()
+      typeAhead.handOver()
+      if (writeInText()) e.preventDefault()
+      else typeAhead.drop()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [hasText, writeInText])
+
+  return hasText ? writeInText : undefined
 }
 
 function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): React.ReactElement {
@@ -403,6 +456,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     }
   }, [setFocused, pageId, t, pageStore])
 
+  const onWriteInText = useWriteInText(canvasShown, pageModeOffered, pageMode, handleAddBlock)
+
   // ── Click on page background whitespace closes active editor ──
   const handleBackgroundMouseDown = useCallback((e: React.PointerEvent) => {
     if (e.target !== e.currentTarget) return
@@ -456,6 +511,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
         onToggleCanvas={toggleCanvas}
+        onWriteInText={onWriteInText}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}

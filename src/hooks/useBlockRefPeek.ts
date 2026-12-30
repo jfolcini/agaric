@@ -258,8 +258,9 @@ export function useBlockRefPeek(
       // including when the pointer only crosses onto the chip's own padding,
       // where `relatedTarget` is the chip. The pointer has not left the chip,
       // so neither the pending open nor the open peek may be cancelled.
+      // Nor has it left what it reads when it goes on into the peek.
       const to = (e as PointerEvent).relatedTarget as Node | null
-      if (to !== null && chip.contains(to)) return
+      if (to !== null && (chip.contains(to) || peekRef.current?.contains(to) === true)) return
       if (hoveredPageLinkRef.current === chip) hoveredPageLinkRef.current = null
       clearOpenTimer()
       // Any open peek, not only the one this chip owns: skimming from chip A onto

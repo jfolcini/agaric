@@ -7,6 +7,7 @@ import { pasteIntoTitle, PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { caretAt } from '@/editor/click-caret'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { focusEndOf } from '@/lib/page-title-focus'
 import { cn } from '@/lib/utils'
 
 export interface PageTitleEditorProps {
@@ -17,7 +18,7 @@ export interface PageTitleEditorProps {
   titleRef: React.RefObject<HTMLDivElement | null>
   onInput: (e: React.InputEvent<HTMLDivElement>) => void
   onBlur: () => void
-  onKeyDown: (e: React.KeyboardEvent) => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void
 }
 
 /** Check whether the title contains inline tokens that need rich rendering. */
@@ -133,7 +134,7 @@ export function PageTitleEditor({
           onFocus={() => {
             setEditing(true)
             requestAnimationFrame(() => {
-              titleRef.current?.focus()
+              if (titleRef.current) focusEndOf(titleRef.current)
             })
           }}
           onKeyDown={(e) => {

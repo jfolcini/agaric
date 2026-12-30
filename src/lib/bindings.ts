@@ -1172,10 +1172,10 @@ export const commands = {
 	 */
 	createSpace: (name: string, accentColor: string | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_space", { name, accentColor }, options)),
 	/**
-	 * Tauri command: quick-capture a single content block onto today's
+	 * Tauri command: quick-capture `content` onto today's
 	 * journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 	 */
-	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
+	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<WithOps<JournalCapture>, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
 	/**
 	 * Tauri command: look up a journal page by date. Delegates to
 	 * [`get_journal_page_by_date_inner`].
@@ -3008,6 +3008,15 @@ export type IssueStatus = {
 	state: IssueState,
 	title: string | null,
 };
+
+/**
+ *  What a capture wrote: the day page, then the pages and
+ *  tags the outline's names created and the appended blocks, as
+ *  [`append_markdown_inner`] returns them.
+ */
+export type JournalCapture = {
+	page: BlockRow,
+} & PastedBlocks;
 
 /**
  *  `edited:` time-window spec.

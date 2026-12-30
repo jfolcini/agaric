@@ -88,7 +88,9 @@ function rowOf(id: string | null): HTMLElement | null {
 /** Focus the cursor's row when nothing has the focus: a row that moved, or a menu that closed, lost it. */
 export function focusCursorRow(options?: FocusOptions): void {
   requestAnimationFrame(() => {
-    if (document.activeElement !== document.body) return
+    // A right click gives the view the focus, and its menu gives it back there as it closes.
+    const free = [document.body, document.getElementById('main-content')]
+    if (!free.some((el) => el === document.activeElement)) return
     rowOf(selectCursorBlockId(useBlockStore.getState()))?.focus(options)
   })
 }

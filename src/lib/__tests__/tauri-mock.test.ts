@@ -4049,10 +4049,11 @@ describe('first_child_for_blocks', () => {
 
 describe('quick_capture_block', () => {
   it("creates a content block under the space's daily page and pushes a create_block op", () => {
-    const result = invoke('quick_capture_block', {
+    const capture = invoke('quick_capture_block', {
       content: 'hi',
       spaceId: SEED_IDS.SPACE_PERSONAL,
-    }) as Record<string, unknown>
+    }) as { blocks: [Record<string, unknown>] }
+    const [result] = capture.blocks
 
     expect(result['content']).toBe('hi')
     expect(result['block_type']).toBe('content')

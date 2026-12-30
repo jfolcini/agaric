@@ -84,6 +84,7 @@ import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { t } from '@/lib/i18n'
 import { headingChordLevel, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
+import { focusTitleAbove } from '@/lib/page-title-focus'
 import { isMac } from '@/lib/platform'
 import { computeSelectionRoots, type TreeItem } from '@/lib/tree-utils'
 
@@ -567,6 +568,13 @@ function headingBlocks(view: EditorView, level: number): void {
   view.dispatch(tr.scrollIntoView())
 }
 
+/** Up from the page's first line: into its title. */
+function toTitle(state: EditorState, view: EditorView): boolean {
+  const { $head, empty } = state.selection
+  if (!empty || $head.start() !== Selection.atStart(state.doc).from) return false
+  return view.endOfTextblock('up') && focusTitleAbove(view.dom)
+}
+
 /** The attribute on the box around page mode's text: where Escape leaves the focus. */
 export const SURFACE = 'data-page-mode-surface'
 
@@ -631,6 +639,7 @@ export const PageKeys = Extension.create<PageKeysOptions>({
       ArrowDown: run(leavePageEnd),
       Tab: run(indentBlocks, tabIndents, picking),
       'Shift-Tab': run(outdentBlocks, tabIndents, picking),
+      ArrowUp: run((state, _dispatch, view) => toTitle(state, view as EditorView)),
       Escape: run((_state, _dispatch, view) => leaveText(view as EditorView)),
     }
   },

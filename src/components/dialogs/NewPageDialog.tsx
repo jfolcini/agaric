@@ -43,7 +43,6 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { startTypeAhead } from '@/editor/type-ahead'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
 import { usePageCreation } from '@/hooks/usePageCreation'
 import { unwrap } from '@/lib/app-error'
@@ -186,14 +185,8 @@ export function NewPageDialog({
     }
   }, [spaceId])
   const template = templates.find((page) => page.id === templateId)
-  // Radix returns focus only to a `DialogTrigger`, and this dialog is opened
-  // from anywhere, so it returns focus to what had it — unless a page was
-  // opened, whose view takes focus instead.
-  const [returnFocusTo] = useState(() => document.activeElement)
-  const openedPageRef = useRef(false)
-  useFocusOnClose(open, () => {
-    if (!openedPageRef.current && returnFocusTo instanceof HTMLElement) returnFocusTo.focus()
-  })
+  // It takes the focus, which otherwise goes back to where it was.
+  const [openedPage, setOpenedPage] = useState(false)
 
   // This dialog's own matcher cache, filled once on open the way `[[` fills
   // the picker's (its empty query): without it a query past two characters
@@ -249,7 +242,7 @@ export function NewPageDialog({
   const openPage: typeof onOpenPage = (...page) => {
     search.cancel()
     removePreference(PREFERENCES.newPageDraft)
-    openedPageRef.current = true
+    setOpenedPage(true)
     onOpenPage(...page)
     onOpenChange(false)
   }
@@ -305,7 +298,11 @@ export function NewPageDialog({
 
   return (
     <Root open={open} onOpenChange={onOpenChange}>
-      <Content data-testid="new-page-dialog" aria-describedby={undefined}>
+      <Content
+        data-testid="new-page-dialog"
+        aria-describedby={undefined}
+        onCloseAutoFocus={openedPage ? (event) => event.preventDefault() : undefined}
+      >
         <Header>
           <Title>{t('newPageDialog.title')}</Title>
         </Header>

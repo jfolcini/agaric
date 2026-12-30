@@ -1,8 +1,9 @@
 /**
  * TemplatesView — browse and manage template pages.
  *
- * Lists pages with property `template` = 'true', shows a preview of the
- * first child block, and allows navigating to or removing template status.
+ * Lists the space's pages with the property `template` or `journal-template`
+ * = 'true', shows a preview of the first child block, and allows navigating to
+ * or removing template status, which takes both.
  */
 
 import { LayoutTemplate, ListMinus, Plus, Search } from 'lucide-react'
@@ -34,20 +35,12 @@ import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
-import { loadTemplatePagesWithPreview } from '@/lib/template-utils'
+import { type ListedTemplate, loadListedTemplates } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { withoutStep } from '@/stores/undo'
-
-interface TemplateItem {
-  id: string
-  content: string
-  preview: string | null
-  isJournalTemplate: boolean
-}
 
 /**
  * The dynamic template variables expanded by
@@ -76,12 +69,12 @@ export function TemplatesView(): React.ReactElement {
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const [templates, setTemplates] = useState<TemplateItem[]>([])
+  const [templates, setTemplates] = useState<ListedTemplate[]>([])
   const [loading, setLoading] = useState(true)
   // A failed load must not render "No templates yet".
   const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useRetainedText('templates')
-  const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string } | null>(null)
+  const [pendingRemoval, setPendingRemoval] = useState<ListedTemplate | null>(null)
   const [newTemplateName, setNewTemplateName] = useState('')
   const [isCreating, setIsCreating] = useState(false)
 
@@ -95,42 +88,7 @@ export function TemplatesView(): React.ReactElement {
       return
     }
     try {
-      const pages = await loadTemplatePagesWithPreview(currentSpaceId)
-      // `blockType: 'page'` is pushed into SQL via
-      // Tier 3.4's `query_by_property` push-down filter so non-page
-      // rows never cross the IPC boundary.
-      // The membership cap MUST match `loadTemplatePagesWithPreview`'s
-      // `paginationLimit(100)` above: this set is the source of the
-      // per-template journal/page scope badge, so a smaller cap here would
-      // mislabel any journal template ranked beyond the cap as `page` scope.
-      const journalResp = unwrap(
-        await commands.queryByProperty(
-          {
-            key: 'journal-template',
-            valueText: 'true',
-            valueDate: null,
-            operator: null,
-            cursor: null,
-            limit: paginationLimit(100),
-            excludeParentId: null,
-            contentNonEmpty: null,
-            blockType: 'page',
-            valueTextIn: null,
-            valueDateRange: null,
-            excludeTodoStates: null,
-          },
-          requireActiveScope(currentSpaceId),
-        ),
-      )
-      const journalIds = new Set(journalResp.items.map((b) => b.id))
-      setTemplates(
-        pages.map((p) => ({
-          id: p.id,
-          content: p.content,
-          preview: p.preview,
-          isJournalTemplate: journalIds.has(p.id),
-        })),
-      )
+      setTemplates(await loadListedTemplates(currentSpaceId))
     } catch (err) {
       // The list's inline alert is the user's one report.
       setLoadError(true)
@@ -191,7 +149,7 @@ export function TemplatesView(): React.ReactElement {
         }),
       )
       setTemplates((prev) => [
-        { id: newId, content: name, preview: null, isJournalTemplate: false },
+        { id: newId, content: name, preview: null, isTemplate: true, isJournalTemplate: false },
         ...prev,
       ])
       setNewTemplateName('')
@@ -202,9 +160,11 @@ export function TemplatesView(): React.ReactElement {
   }, [newTemplateName, t])
 
   const handleRemoveTemplate = useCallback(
-    async (id: string, name: string) => {
+    async ({ id, content: name, isTemplate, isJournalTemplate }: ListedTemplate) => {
       try {
-        await withoutStep(commands.deleteProperty(id, 'template').then(unwrap))
+        if (isTemplate) await withoutStep(commands.deleteProperty(id, 'template').then(unwrap))
+        if (isJournalTemplate)
+          await withoutStep(commands.deleteProperty(id, 'journal-template').then(unwrap))
         setTemplates((prev) => prev.filter((tpl) => tpl.id !== id))
         notify.success(t('templates.templateRemoved', { name }))
       } catch (err) {
@@ -335,7 +295,7 @@ export function TemplatesView(): React.ReactElement {
                       ariaLabel={t('templates.removeTemplateLabel', { name: tpl.content })}
                       tooltip={t('templates.removeTemplateLabel', { name: tpl.content })}
                       className="shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => setPendingRemoval({ id: tpl.id, name: tpl.content ?? '' })}
+                      onClick={() => setPendingRemoval(tpl)}
                     >
                       <ListMinus />
                     </IconButton>
@@ -403,13 +363,17 @@ export function TemplatesView(): React.ReactElement {
           if (!open) setPendingRemoval(null)
         }}
         titleKey="templates.removeConfirmTitle"
-        descriptionKey="templates.removeConfirmDesc"
+        descriptionKey={
+          pendingRemoval?.isJournalTemplate
+            ? 'templates.removeConfirmDescJournal'
+            : 'templates.removeConfirmDesc'
+        }
         confirmKey="templates.removeConfirmAction"
-        values={{ name: pendingRemoval?.name ?? '' }}
+        values={{ name: pendingRemoval?.content ?? '' }}
         onConfirm={() => {
           if (pendingRemoval) {
             // `handleRemoveTemplate` reports its own failure; never rejects.
-            void handleRemoveTemplate(pendingRemoval.id, pendingRemoval.name)
+            void handleRemoveTemplate(pendingRemoval)
             setPendingRemoval(null)
           }
         }}

@@ -89,7 +89,6 @@ import { Kbd } from '@/components/ui/kbd'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFailedOnce } from '@/hooks/useFailedOnce'
-import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { useGenerationGuard } from '@/hooks/useGenerationGuard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
@@ -146,8 +145,6 @@ const NO_ANSWER: Answer = { query: '', linkMode: false, pages: [], blocks: [], a
 export function CommandPalette({ open }: { open: boolean }): React.ReactElement {
   const { t } = useTranslation()
   const closeStore = useCommandPaletteStore((s) => s.close)
-  const opener = useCommandPaletteStore((s) => s.previousFocusedElement)
-  const reopenHeldCaret = useCommandPaletteStore((s) => s.reopenHeldCaret)
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Title, Description } = parts
@@ -159,13 +156,6 @@ export function CommandPalette({ open }: { open: boolean }): React.ReactElement 
   // itself. The ref is the bridge — PaletteBody sets it whenever its
   // `actionMenu` state changes.
   const actionMenuOpenRef = useRef(false)
-
-  // Opening the palette closed the block being edited, so that opens again.
-  useFocusOnClose(open, () => {
-    const editor = reopenHeldCaret?.()
-    if (editor) editor.commands.focus()
-    else opener?.focus()
-  })
 
   return (
     <Root open={open} onOpenChange={(o: boolean) => (o ? null : closeStore())}>

@@ -1,11 +1,11 @@
 # Templates
 
-Pages marked as templates, that is, whose `template` property is `true`.
+Pages marked as templates, that is, whose `template` property is `true`, and the space's journal template.
 
 - **Browse**: each template is a page; the row shows a preview of its first child block, rendered as text without its Markdown.
   A search field narrows the list, and each row is badged *Journal template* or *Page template*.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
-- **Create** a template from the name field and its *Create template* button beside it; *Stop using … as a template* on a row keeps the page.
+- **Create** a template from the name field and its *Create template* button beside it; *Stop using … as a template* on a row keeps the page. On the journal template's row it ends that use too, so new days start empty.
 - **Make a page a template**: the page menu's *Use as template*; *Stop using as template* undoes it.
 - **Start a page from a template**: *Start from* in the [New page dialog](pages.md).
   The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.

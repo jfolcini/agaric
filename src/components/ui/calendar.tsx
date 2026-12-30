@@ -109,7 +109,7 @@ const BASE_CLASS_NAMES = {
   // not a child) and would fail to gate the accent on a selected-today cell.
   today:
     'rounded-md ring-1 ring-foreground [&:not([aria-selected])]:bg-accent [&:not([aria-selected])]:text-accent-foreground',
-  outside: 'outside text-muted-foreground aria-selected:text-muted-foreground opacity-50',
+  outside: 'outside text-muted-foreground aria-selected:text-muted-foreground opacity-70',
   disabled: 'text-muted-foreground opacity-50',
   range_middle: 'aria-selected:bg-accent aria-selected:text-accent-foreground',
   hidden: 'invisible',

@@ -81,5 +81,6 @@ export const templates: Record<string, string> = {
   // template status. {{name}} = the page title.
   'templates.removeConfirmTitle': 'Stop using “{{name}}” as a template?',
   'templates.removeConfirmDesc': 'The page stays.',
+  'templates.removeConfirmDescJournal': 'The page stays. New days start empty.',
   'templates.removeConfirmAction': 'Stop using',
 }

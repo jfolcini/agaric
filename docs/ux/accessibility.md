@@ -12,13 +12,14 @@
 - **Focus management.**
   Radix dialogs / sheets / popovers trap focus automatically.
   Lists with multiple items use roving tabindex via `useListKeyboardNavigation`.
-  Focus must be restored after a modal closes.
+  `Dialog`, `Sheet` and `AlertDialog` content gives the focus back to what had it, the block being written with its caret included (`src/hooks/useReturnFocus.ts`), so a call site adds nothing. One whose focus belongs elsewhere prevents the event in `onCloseAutoFocus`. An overlay of its own making calls `rememberFocus()` as it opens.
   Auto-focus the first input on dialog open.
 - **One focus ring.**
   Every focusable element, a bare `<button>`, a `tabIndex` row or a `role="link"` span included, draws `focus-ring-visible`: a 3 px outline of opaque `--ring` (each theme's `--primary`) 2 px off the control, the gap transparent so the ring stays apart from a control filled with the same ink (#7155).
   The browser's own outline is thinner and differs by engine.
   A variant or `aria-invalid` never tints the ring: a destructive button or an invalid field keeps it, and the field's red border says invalid (a ring at 20% alpha fell under 3:1).
   A focusable inside a box that clips (`truncate`, a scroller), a menu row or a list row draws it inside (`focus-visible:-outline-offset-3`), or takes 5 px of padding back with a negative margin, so the ring is not cut (#7040).
+  A journal mode or another tab (`Tabs`) draws none after a click, which Chromium would ring when a text field had the focus before (`<html data-pointer>`).
   A touch device draws no ring until a hardware keyboard has shown itself (`bare-touch`, `<html data-keyboard>`); a text field keeps its `--ring` border.
 - **Editor blur boundary contract.**
   Any overlay anchored from inside the editor (popover, picker, calendar, drawer, context menu) must set `data-editor-portal=""` on its outermost portal node.

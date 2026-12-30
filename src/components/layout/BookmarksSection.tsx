@@ -26,6 +26,7 @@ import { closestCenter, DndContext, type DragEndEvent, type UniqueIdentifier } f
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS, getEventCoordinates } from '@dnd-kit/utilities'
 import { Bookmark, BookmarkX } from 'lucide-react'
+import type React from 'react'
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,6 +44,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -55,7 +57,6 @@ import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
-import { useTabsStore } from '@/stores/tabs'
 
 /** Shared empty set, so a space with nothing asked yet keeps a stable identity. */
 const EMPTY_IDS: ReadonlySet<string> = new Set()
@@ -67,7 +68,7 @@ interface BookmarkEntry {
 
 interface SortableBookmarkProps extends BookmarkEntry {
   isOpen: boolean
-  onOpen: (pageId: string, title: string) => void
+  onOpen: (e: React.MouseEvent, pageId: string, title: string) => void
   onRemove: (pageId: string) => void
 }
 
@@ -104,7 +105,7 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
           {...listeners}
           isActive={isOpen}
           aria-current={isOpen ? 'page' : undefined}
-          onClick={() => onOpen(pageId, title)}
+          onClick={(e) => onOpen(e, pageId, title)}
         >
           <PageIcon pageId={pageId} fallback={<Bookmark />} />
           <TruncatedText text={fullTitle}>{label}</TruncatedText>
@@ -234,7 +235,7 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
     }
   }, [pendingKey, currentSpaceId])
 
-  const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const openPage = useOpenPageOnClick()
   const { isMobile, setOpenMobile } = useSidebar()
 
   const sensors = useReorderSensors()
@@ -263,8 +264,8 @@ export function BookmarksSection({ openPageId }: BookmarksSectionProps): ReactEl
     if (over) move(String(active.id), String(over.id))
   }
 
-  const openBookmark = (pageId: string, title: string) => {
-    navigateToPage(pageId, title)
+  const openBookmark = (e: React.MouseEvent, pageId: string, title: string) => {
+    openPage(e, pageId, title)
     if (isMobile) setOpenMobile(false)
   }
 

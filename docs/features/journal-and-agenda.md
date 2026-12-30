@@ -10,8 +10,8 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | Mode | What you see |
 | --- | --- |
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
-| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day. |
-| **Month** | A calendar grid; clicking a day opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
+| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day, whose name stays at the top as you scroll. |
+| **Month** | A calendar grid; clicking a day, one of the months beside it too, opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and up to two of the open tasks [under that day](#which-day-a-task-is-under), a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day that has a page with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
 | **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
@@ -40,7 +40,8 @@ A column has the first words of the day's notes and the open tasks under that da
 *Overdue* and *No date* stand at the right of the columns, open, and stay in view while the week scrolls.
 Notes are not edited in the columns, and the two counts of the list's day headers are not there.
 
-In the list, after the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
+The list opens on today in the week that holds it, and at its top in any other week, or when the arrows go to it. Coming back to it with Back, you are where you left it.
+After the seven days come *Overdue* (tasks from before the week and before today) and *No date*, each folded, with its count.
 *No date* is there whenever the space has an open task, in either layout, so a task can go there.
 
 Every space has its own date and mode, so switching spaces returns you to where you left off.
@@ -83,7 +84,7 @@ The Agenda, *Tasks*, Week and Month put an open task under one day, the same in 
 - **Without a date, anywhere else**: *No date*.
 
 A finished or cancelled task is never late: it is under the first of its dates from today on, or else its due date.
-The coloured dots in the date picker are by date instead: a task with two dates marks both days.
+The coloured dots in the date picker follow the same rule.
 
 ## Dragging a task to another day
 
@@ -244,8 +245,8 @@ Open it:
 
 The line under the title says where the note goes, naming the space once you have two.
 Type your note (Enter starts a new line; the field grows with it), then press *Capture* or `Ctrl+Enter` (`⌘Enter` on macOS).
-The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
-A note that starts with a checkbox (`- [ ]` or `[ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state.
+It is read as a paste is ([editor.md](editor.md#edit-as-markdown)) and goes at the end of today's page, which is created with its journal template if it does not exist yet: one line is one block, a list is a block for each item, `#tag` and `[[Page]]` are the tag and the page, made if they are new.
+A line that starts with a checkbox (`- [ ]`, or `[x]`, `[/]`, `[-]` for done, doing and cancelled) becomes a task with that state; the lines the note opens with need no `-` before it.
 Nothing is saved until you capture.
 Closing it gives the caret back to the line you were writing.
 The message that it was captured offers *Undo*; `Ctrl+Z` on the same screen takes it back too.

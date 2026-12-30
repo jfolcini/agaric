@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Popover, PopoverContent } from '@/components/ui/popover'
+import { giveFocusTo } from '@/hooks/useFocusOnClose'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { applySafePosition } from '@/lib/floating-position'
 import { logger } from '@/lib/logger'
@@ -113,8 +114,7 @@ export function ChipPopup(props: ChipPopupProps): React.ReactElement {
         opener.isConnected &&
         opener.matches('[contenteditable]')
       ) {
-        // Page mode's editor is as tall as its page, and would scroll to its top.
-        opener.focus({ preventScroll: true })
+        giveFocusTo(opener)
       } else if (rowRef.current) focusChip(rowRef.current, renamedRef?.current ?? propKey, part)
     },
     [opener, part, propKey, renamedRef],

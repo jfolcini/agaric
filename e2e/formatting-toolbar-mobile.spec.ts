@@ -137,7 +137,7 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
     await expect(menu).toHaveCount(0)
   })
 
-  test('pinned toolbar rests on the soft keyboard as the viewport shrinks for it', async ({
+  test('pinned toolbar rests on the soft keyboard as the viewport shrinks for it, and goes with it', async ({
     page,
   }) => {
     await focusBlock(page, 0)
@@ -156,8 +156,9 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
     await expect.poll(barBottom).toBe(height)
     await page.setViewportSize({ width, height: height - KEYBOARD })
     await expect.poll(barBottom).toBe(height - KEYBOARD)
+    // Put away again, it takes the focus and the toolbar with it.
     await page.setViewportSize({ width, height })
-    await expect.poll(barBottom).toBe(height)
+    await expect(toolbar).toHaveCount(0)
   })
 
   /**

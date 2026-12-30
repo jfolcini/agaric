@@ -4,7 +4,11 @@ import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
-import { onTickedBlocks, useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
+import {
+  focusCursorRow,
+  onTickedBlocks,
+  useTickedBlockKeys,
+} from '@/components/block-tree/use-ticked-block-keys'
 import { TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -289,4 +293,32 @@ it('the Menu key on a focused row opens its block’s menu', () => {
   // What is inside the row hears its own.
   fireEvent.contextMenu(row('A').querySelector('button') as HTMLElement)
   expect(asked).toHaveBeenCalledTimes(2)
+})
+
+describe('focusCursorRow', () => {
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  const focused = (html: string): Element => {
+    document.body.insertAdjacentHTML('beforeend', html)
+    const element = document.body.lastElementChild as HTMLElement
+    element.focus()
+    return element
+  }
+
+  it('takes the focus from the view, which a right click gave it to', async () => {
+    mountTree(['A'])
+    tick('A')
+    expect(focused('<main id="main-content" tabindex="-1"></main>')).toHaveFocus()
+    focusCursorRow()
+    await nextFrame()
+    expect(row('A')).toHaveFocus()
+  })
+
+  it('leaves it to a control', async () => {
+    mountTree(['A'])
+    tick('A')
+    const button = focused('<button></button>')
+    focusCursorRow()
+    await nextFrame()
+    expect(button).toHaveFocus()
+  })
 })
