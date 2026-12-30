@@ -19,6 +19,20 @@
   }
 }
 
+/* A graph node's box holds its label and its touch target: the ring goes round its disc. An SVG
+   stroke keeps its colour under forced colours, so there it is a system colour by name. */
+.nodes-layer > .node:focus-visible {
+  outline: none;
+  > circle:nth-child(2) {
+    stroke: var(--ring);
+    stroke-width: 3px;
+    vector-effect: non-scaling-stroke;
+    @media (forced-colors: active) {
+      stroke: Highlight;
+    }
+  }
+}
+
 /* A gutter control's slot: the first line box of a block's text
    (`--block-first-line`) and the `--block-pad` around it (`.ProseMirror`,
    `.block-static`), so a control centred in it centres on that line. */

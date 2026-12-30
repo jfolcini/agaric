@@ -174,7 +174,8 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   }
 
   if (error) {
-    const line = /\bline (\d+)/i.exec(error)?.[1]
+    // Mermaid drops comments and front matter before it counts its lines.
+    const line = /^\s*(?:%%|---\s*$)/m.test(code) ? undefined : /\bline (\d+)/i.exec(error)?.[1]
     return (
       <Alert
         tone="error"

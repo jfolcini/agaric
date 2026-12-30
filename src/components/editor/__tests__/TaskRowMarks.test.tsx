@@ -154,6 +154,8 @@ describe('TaskRowMarks', () => {
     renderMarks(TASK, { priority: null, scheduled_date: null })
     render(<button type="button">before</button>)
     const date = screen.getByRole('button', { name: /2099/ })
+    // Only a key that moves the focus has it open a tooltip.
+    fireEvent.keyDown(document.body, { key: 'Tab' })
     fireEvent.focus(date)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.blur(date)

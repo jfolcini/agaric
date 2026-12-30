@@ -139,4 +139,30 @@ test.describe('focus moves no text sideways @editor @pages', () => {
     await expect(editorOf(page, id).locator('.hljs-keyword').first()).toBeVisible()
     expect([await place(editorOf(page, id)), await nextTop()]).toEqual(before)
   })
+
+  test('a click on a line in page mode leaves the diagram that starts the page drawn', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Diagram first', [
+      [0, '```mermaid\ngraph TD\n  A --> B\n```'],
+      [0, 'after'],
+    ])
+    await openPageByTitle(page, 'Diagram first')
+    await modeSwitch(page, 'Page').click()
+    const diagram = page.getByTestId('mermaid-rendered')
+    await expect(diagram.locator('svg').first()).toBeVisible()
+    await page.locator(PAGE_EDITOR).getByText('after', { exact: true }).click()
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await expect(diagram).toBeVisible()
+
+    await diagram.locator('svg').first().click()
+    const show = page.getByTestId('mermaid-toggle-source')
+    await expect(show).toHaveText('Show diagram')
+    // The fence's label would be drawn over it.
+    const label = await show.evaluate((button) => {
+      const host = button.closest('.md-reveal-block-syntax')
+      return host === null ? 'no syntax shown' : getComputedStyle(host, '::before').content
+    })
+    expect(label).toBe('none')
+  })
 })

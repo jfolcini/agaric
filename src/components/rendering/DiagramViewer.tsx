@@ -75,14 +75,19 @@ export function DiagramViewer({
 
   useLayoutEffect(() => {
     if (!viewport || !content) return
-    // oxlint-disable-next-line react/set-state-in-effect -- the fit depends on the laid-out sizes of the screen and the content
-    setFit(
-      Math.min(
-        1,
-        (viewport.clientWidth - FIT_MARGIN) / (content.offsetWidth || 1),
-        (viewport.clientHeight - FIT_MARGIN) / (content.offsetHeight || 1),
-      ),
-    )
+    const measure = () =>
+      setFit(
+        Math.min(
+          1,
+          (viewport.clientWidth - FIT_MARGIN) / (content.offsetWidth || 1),
+          (viewport.clientHeight - FIT_MARGIN) / (content.offsetHeight || 1),
+        ),
+      )
+    measure()
+    // A phone turned on its side has another fit.
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    return () => observer.disconnect()
   }, [viewport, content])
 
   const zoomPan = useZoomPan({ active: open, minZoom: fit ?? 1, resetKey: fit, wheel: 'pan' })
@@ -94,7 +99,7 @@ export function DiagramViewer({
     },
     [setNode],
   )
-  // The whole screen takes gestures: the fitted diagram can be a thin strip.
+  // All the room between the buttons takes gestures: the fitted diagram can be a thin strip.
   const setGestureArea = useCallback(
     (node: HTMLDivElement | null) => {
       setViewport(node)
@@ -193,7 +198,7 @@ export function DiagramViewer({
           </div>
         </div>
 
-        <div className="absolute bottom-4 left-4 flex flex-col items-start gap-1">
+        <div className="flex shrink-0 items-center gap-2 p-4">
           <span
             className="rounded-md bg-muted px-2 py-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
             aria-live="polite"
@@ -206,6 +211,7 @@ export function DiagramViewer({
             resetLabel={t('diagramViewer.fit')}
             actualSize
             testIdPrefix="diagram-viewer"
+            className="flex-row"
           />
         </div>
       </DialogContent>

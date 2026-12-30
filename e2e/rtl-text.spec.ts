@@ -468,6 +468,27 @@ test.describe('a right-to-left block content follows its direction (#7040) @edit
     }
   })
 
+  test('an Arabic table wider than the screen fades on its left, where it goes on', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const cell = 'ابحث عنها بعد ثلاثة أيام من المطر الدافئ على المنحدرات'
+    await seedBlocks(page, 'RTL wide table', {
+      table: `| عمود | قيمة | ملاحظات |\n| --- | --- | --- |\n| ${cell} | ${cell} | ${cell} |`,
+    })
+    await open(page, 'RTL wide table')
+    const box = page.getByTestId('rich-table').locator('..')
+    const fades = () =>
+      box.evaluate((el) =>
+        ['left', 'right'].map((side) =>
+          getComputedStyle(el).getPropertyValue(`--table-fade-${side}`),
+        ),
+      )
+    await expect.poll(fades).toEqual(['32px', '0px'])
+    await box.evaluate((el) => el.scrollTo({ left: -el.scrollWidth, behavior: 'instant' }))
+    await expect.poll(fades).toEqual(['0px', '32px'])
+  })
+
   test("an Arabic table's handles sit at its start and end, and Alt+Shift+ArrowLeft moves a column left", async ({
     page,
   }) => {

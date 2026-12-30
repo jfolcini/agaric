@@ -61,7 +61,11 @@ interface MockEditorOptions {
 function makeMockEditor(opts: MockEditorOptions = {}) {
   const { pos = 0, nodeSize = 20 } = opts
   const listeners = { selectionUpdate: new Set<() => void>(), focus: new Set<() => void>() }
-  const view = { hasFocus: () => opts.focused ?? false, focus: vi.fn() }
+  const view = {
+    hasFocus: () => opts.focused ?? false,
+    focus: vi.fn(),
+    dom: document.createElement('div'),
+  }
   const editor = {
     view,
     isFocused: opts.focused ?? false,

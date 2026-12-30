@@ -15,7 +15,7 @@
  *     zoom out of a zoomed journal-day BlockTree (`useBlockZoom`, while
  *     zoomed; a page's zoom is a history step, which the navigation band
  *     walks), end a selection (`BlockTree` for blocks, `BatchActionToolbar`
- *     for the rows of Pages, Trash and History), or
+ *     for the rows of Pages, Trash and History, `GraphView` for a node), or
  *     leave a Settings section for the section list (`SettingsView`, on a
  *     phone while a section is open).
  *   - `BACK_PRIORITY_FOCUS_MODE` (150) — leave Focus mode
