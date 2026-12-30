@@ -1,4 +1,4 @@
-# Session 5559 — *Next week* and *next friday* are one day, a repeat you can click and type, and the date editor beside its chip
+# Session 5604 — *Next week* and *next friday* are one day, a repeat you can click and type, and the date editor beside its chip
 
 Asked: issue #8049, all that #8140 left of it: agenda and task lists, dates and repeats, the date editor and the block menu. Built as three parts, each reviewed by itself, and joined into one pull request.
 
