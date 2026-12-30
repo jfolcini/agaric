@@ -469,10 +469,16 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
 
     await ipc(page, 'plugin:clipboard-manager|write_text', { text: '' })
     await page.mouse.click(word.x, word.y, { button: 'right' })
+    // Once a menu is gone the app looks a task later where the focus went: late on a busy machine.
+    await page.evaluate(() => {
+      const later = window.setTimeout.bind(window)
+      Object.assign(window, { setTimeout: (run: () => void, ms = 500) => later(run, ms) })
+    })
     await activeMenu(page).getByRole('menuitem', { name: /^Cut/ }).click()
     await expect.poll(() => readClipboard(page)).toBe('Secondne')
     await expect(page.locator(EDITOR)).toBeFocused()
     await page.keyboard.type('new')
+    await expect(page.locator(EDITOR)).toHaveText('new')
     await cuts('new')
   })
 
