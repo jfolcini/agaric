@@ -34,6 +34,7 @@ interface TreeBlock {
 }
 
 interface Vectors {
+  names: string[]
   cases: Array<{ name: string; tree: TreeBlock[]; text: string; lineIds: Array<string | null> }>
   typed: Array<{ name: string; tree: TreeBlock[]; text: string }>
   pasted: Array<{ name: string; tree: TreeBlock[]; text: string }>
@@ -90,8 +91,10 @@ describe('the Document dialect vectors (#5691)', () => {
       const texts = row.text.split('\n')
       expect(texts).toHaveLength(row.lineIds.length)
 
-      expect(readBlocks(texts, row.lineIds).map(asTree)).toEqual(withoutIds(row.tree))
-      const read = parseDocument(row.text, row.lineIds)
+      expect(readBlocks(texts, row.lineIds, vectors.names).map(asTree)).toEqual(
+        withoutIds(row.tree),
+      )
+      const read = parseDocument(row.text, row.lineIds, undefined, vectors.names)
       expect(read.blocks.map((block) => row.lineIds[block.line - 1])).toEqual(
         row.tree.map((block) => block.id),
       )
@@ -102,11 +105,11 @@ describe('the Document dialect vectors (#5691)', () => {
   it.each(vectors.typed.map((row) => [row.name, row] as const))('%s, typed', (_name, row) => {
     const texts = row.text.split('\n')
     const ids = texts.map(() => null)
-    expect(readBlocks(texts, ids).map(asTree)).toEqual(row.tree)
+    expect(readBlocks(texts, ids, vectors.names).map(asTree)).toEqual(row.tree)
   })
 
   it.each(vectors.pasted.map((row) => [row.name, row] as const))('%s, pasted', (_name, row) => {
-    expect(parsePastedText(row.text).map(pastedTree)).toEqual(row.tree)
+    expect(readPastedText(row.text, vectors.names).blocks.map(pastedTree)).toEqual(row.tree)
   })
 
   it('reads a quoted property value as JSON, but a lone surrogate escape as written', () => {

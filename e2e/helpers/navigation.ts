@@ -454,3 +454,43 @@ export async function ungroupAgenda(page: Page): Promise<void> {
   // While it closes it takes the focus back, and that closes a popover opened meanwhile.
   await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0)
 }
+
+/** Runs a worker's frames one after the other. By message: a timer waits 4 ms. */
+const NO_PAUSE = `{
+  const later = self.setTimeout
+  const steps = []
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => steps.shift()()
+  self.setTimeout = (run, ms) => {
+    if (ms > 17) return later(run, ms)
+    steps.push(run)
+    port2.postMessage(null)
+  }
+}
+`
+
+/**
+ * Let the graph's layout worker take a step every `pause` ms, where the app's takes one a frame: the
+ * layout still moves to its rest, in a fraction of the time. A press on a node warms the layout up
+ * for as long as it lasts, so without a pause it can come to rest elsewhere. Returns what gives the
+ * graphs opened from then on the app's own pace.
+ */
+export async function quickGraphLayout(
+  page: Page,
+  { pause = 0 }: { pause?: number } = {},
+): Promise<() => Promise<void>> {
+  const pace =
+    pause === 0
+      ? NO_PAUSE
+      : `{ const later = self.setTimeout; self.setTimeout = (run, ms) => later(run, Math.min(ms, ${pause})) }\n`
+  const worker = '**/assets/graph-worker-*.js'
+  await page.route(worker, async (route) => {
+    // Node's own: the page's request ends with its test, which may not wait for the layout.
+    const script = await (await fetch(route.request().url())).text()
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: pace + script,
+    })
+  })
+  return () => page.unroute(worker)
+}

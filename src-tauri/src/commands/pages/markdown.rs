@@ -25,6 +25,7 @@ use agaric_engine::import::{
 };
 use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_store::pagination::{BlockRow, Cursor, NULL_POSITION_SENTINEL, PageRequest};
+use agaric_store::property_names::PropertyNames;
 use agaric_store::space::SpaceId;
 
 use super::super::*;
@@ -143,6 +144,11 @@ pub struct PageBuffer {
     /// `Some` on the line a block starts on; `None` on a continuation,
     /// property or blank line.
     pub line_ids: Vec<Option<String>>,
+    /// The names beyond a to z the page's space has ([`PropertyNames`]): with
+    /// any other such name, a `name:: value` line is text.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub property_names: Vec<String>,
 }
 
 /// The page's buffer, in the Document dialect, with each
@@ -164,11 +170,12 @@ pub async fn get_page_buffer_inner(
     let data = load_page_export_data(&mut tx, page_id, PageRead::Buffer).await?;
     tx.commit().await?;
     let (source, _) = render_page_document(&data);
-    let (text, line_ids) = anchor_free(&source);
+    let (text, line_ids) = anchor_free(&source, &data.property_names);
     Ok(PageBuffer {
         source,
         text,
         line_ids,
+        property_names: data.property_names.iter().map(str::to_owned).collect(),
     })
 }
 
@@ -271,7 +278,7 @@ pub async fn duplicate_block_inner(
         .ok_or_else(|| AppError::validation(format!("block '{block_id}' is on no page")))?;
     let data = load_page_export_data(&mut tx, page_id.as_str(), PageRead::Duplicate).await?;
     let (source, ids) = render_subtree(&data, &root);
-    let blocks = read_copied(&source, &ids).ok_or_else(|| {
+    let blocks = read_copied(&source, &ids, &data).ok_or_else(|| {
         AppError::validation(format!(
             "block '{block_id}' holds a value Duplicate cannot copy"
         ))
@@ -353,7 +360,8 @@ pub async fn paste_blocks_inner(
     splice: Option<PasteSplice>,
 ) -> Result<PastedBlocks, AppError> {
     let anchor_id = BlockId::from_string(anchor_block_id.into_string())?;
-    let (blocks, read_warnings) = input.blocks();
+    let names = PropertyNames::of_block(&mut *pool.acquire().await?, &anchor_id).await?;
+    let (blocks, read_warnings) = input.blocks(&names);
     if blocks.is_empty() {
         return Err(AppError::validation("there is nothing to paste".into()));
     }
@@ -759,12 +767,14 @@ pub async fn import_markdown_in_run(
     // `block_properties.value_ref` lookup downstream.
     let space_id = space_id.to_ascii_uppercase();
 
+    let names = PropertyNames::of_space(&mut *pool.acquire().await?, Some(&space_id)).await?;
     let (mut parse_output, page_title) = parse_import_payload(
         &content,
         filename,
         dialect,
         vault_files.as_deref(),
         vault_notes.as_deref(),
+        &names,
     )?;
     let blocks_total = parse_output.blocks.len() as u64;
     announce_import_start(
@@ -776,11 +786,8 @@ pub async fn import_markdown_in_run(
         parse_output.warnings.len(),
     );
 
-    let notes: Vec<String> = vault_notes
-        .iter()
-        .flatten()
-        .map(|path| import_title(Some(path.clone())))
-        .collect();
+    let titles = vault_notes.iter().flatten().cloned().map(Some);
+    let notes: Vec<String> = titles.map(import_title).collect();
     let file = ImportFile {
         space_id: &space_id,
         title: &page_title,
@@ -789,6 +796,7 @@ pub async fn import_markdown_in_run(
         rule: MergeRule::new(dialect, run_pages),
         vault_files: vault_files.as_deref().unwrap_or_default(),
         vault_notes: vault_notes.as_deref(),
+        property_names: &names,
     };
     let page = create_import_page(pool, materializer, device_id, &file, &mut parse_output);
     let page = match Box::pin(page).await? {
@@ -2108,6 +2116,7 @@ mod tests {
             ImportDialect::Markdown,
             None,
             Some(&notes),
+            PropertyNames::NONE,
         )
         .unwrap();
         let contents: Vec<&str> = parsed.blocks.iter().map(|b| b.content.as_str()).collect();

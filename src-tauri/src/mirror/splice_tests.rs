@@ -19,7 +19,7 @@ fn text(lines: &[(&str, Option<usize>)]) -> (String, Vec<Option<String>>) {
 fn spliced(old: &[(&str, Option<usize>)], new: &[(&str, Option<usize>)]) -> String {
     let (old, old_ids) = text(old);
     let (new, new_ids) = text(new);
-    splice(&old, &old_ids, None, &new, &new_ids).0
+    splice(&old, &old_ids, None, &new, &new_ids, PropertyNames::NONE).0
 }
 
 fn spliced_over(
@@ -30,7 +30,15 @@ fn spliced_over(
     let (old, old_ids) = text(old);
     let (base, base_ids) = text(base);
     let (new, new_ids) = text(new);
-    splice(&old, &old_ids, Some((&base, &base_ids)), &new, &new_ids).0
+    splice(
+        &old,
+        &old_ids,
+        Some((&base, &base_ids)),
+        &new,
+        &new_ids,
+        PropertyNames::NONE,
+    )
+    .0
 }
 
 #[test]
@@ -218,7 +226,14 @@ fn front_matter_in_another_key_order_keeps_its_bytes() {
 #[test]
 fn ids_that_are_not_one_per_line_write_the_render() {
     let (new, new_ids) = text(&[("- one", Some(1))]);
-    let out = splice("* one\n", &[Some(id(1))], None, &new, &new_ids);
+    let out = splice(
+        "* one\n",
+        &[Some(id(1))],
+        None,
+        &new,
+        &new_ids,
+        PropertyNames::NONE,
+    );
     assert_eq!(out, (new, new_ids));
 }
 
@@ -244,10 +259,10 @@ proptest! {
         };
         let (old_text, old_ids) = as_refs(&old);
         let (new_text, new_ids) = as_refs(&new);
-        let (out, out_ids) = splice(&old_text, &old_ids, None, &new_text, &new_ids);
+        let (out, out_ids) = splice(&old_text, &old_ids, None, &new_text, &new_ids, PropertyNames::NONE);
         prop_assert_eq!(&out, &expected.join("\n"));
-        let written = Laid::of(&out, &out_ids).expect("one id per line");
-        let render = Laid::of(&new_text, &new_ids).expect("one id per line");
+        let written = Laid::of(&out, &out_ids, PropertyNames::NONE).expect("one id per line");
+        let render = Laid::of(&new_text, &new_ids, PropertyNames::NONE).expect("one id per line");
         prop_assert!(written.reads_as(&render, false, None, &|_| false));
     }
 }
@@ -269,7 +284,7 @@ fn a_kept_block_takes_the_renders_gap_after_it() {
 #[test]
 fn a_block_past_the_last_line_keeps_nothing() {
     // The reader ends a line at a lone `\r` too; `split('\n')` does not.
-    assert!(Laid::of("a\r\rb", &[None]).is_none());
+    assert!(Laid::of("a\r\rb", &[None], PropertyNames::NONE).is_none());
 }
 
 #[test]

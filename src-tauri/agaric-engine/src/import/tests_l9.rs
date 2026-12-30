@@ -109,7 +109,10 @@ fn a_leading_bom_is_dropped_by_every_reader() {
 
 #[test]
 fn a_paste_with_bom_and_crlf_front_matter_drops_it_and_keeps_later_lines() {
-    let out = read_pasted_text("\u{feff}---\r\nstatus: hello\r\n---\r\n- body");
+    let out = read_pasted_text(
+        "\u{feff}---\r\nstatus: hello\r\n---\r\n- body",
+        super::PropertyNames::NONE,
+    );
     let contents: Vec<_> = out.blocks.iter().map(|b| b.content.as_str()).collect();
     assert_eq!(contents, ["body"]);
     assert_eq!(out.warnings.len(), 1);

@@ -29,6 +29,7 @@ import type { AppError, PageResponse, PageSort, Relation, commands } from '@/lib
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { isCanonicalDatetime, localDayStartUtc, parseDatetimeInput } from '@/lib/datetime-value'
 import { CROCKFORD_BASE32, ulidToDate } from '@/lib/format'
+import { isPropertyKeyShaped } from '@/lib/inline-property-parse'
 import { nameKey, tagOfPageTitle } from '@/lib/name-tokens'
 import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
 import { pageGlobFilterMatches } from '@/lib/search-query/glob-validate'
@@ -621,7 +622,7 @@ function assertTagDefaults(text: string): void {
 /** `is_user_property_key` (`block_ops.rs`). */
 function isUserPropertyKey(key: string): boolean {
   return (
-    /^[A-Za-z0-9_-]{1,64}$/.test(key) &&
+    isPropertyKeyShaped(key) &&
     !isInternalPropertyKey(key) &&
     !BUILTIN_PROPERTY_DEFS.some((d) => d.key === key)
   )

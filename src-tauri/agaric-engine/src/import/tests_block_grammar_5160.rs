@@ -518,7 +518,11 @@ fn b3_unterminated_fence_in_a_buffer_stops_at_the_next_anchored_bullet() {
 
 /// `md` read as a buffer whose ids travel beside it, on `id_lines`.
 fn by_line(md: &str, id_lines: &[usize]) -> super::ParseOutput {
-    super::parse_document_text(md, &id_lines.iter().copied().collect())
+    super::parse_document_text(
+        md,
+        &id_lines.iter().copied().collect(),
+        super::PropertyNames::NONE,
+    )
 }
 
 /// With the ids beside the text, no `^ID` in it is an anchor: a
@@ -666,7 +670,10 @@ fn an_import_drops_a_blocks_trailing_blank_lines() {
 /// numbers. A `---` anywhere else, or one no `---` line closes, is text.
 #[test]
 fn a_paste_drops_the_front_matter_it_opens_with_6277() {
-    let read = read_pasted_text("---\naliases: [a]\n---\n\n# T\n\nx\n");
+    let read = read_pasted_text(
+        "---\naliases: [a]\n---\n\n# T\n\nx\n",
+        super::PropertyNames::NONE,
+    );
     let contents: Vec<&str> = read.blocks.iter().map(|b| b.content.as_str()).collect();
     assert_eq!(contents, ["# T", "x"]);
     assert_eq!(
@@ -677,7 +684,7 @@ fn a_paste_drops_the_front_matter_it_opens_with_6277() {
     assert_eq!(read.warnings.len(), 1, "{:?}", read.warnings);
 
     for text in ["x\n\n---\naliases: [a]\n---\n", "---\naliases: [a]\n"] {
-        let read = read_pasted_text(text);
+        let read = read_pasted_text(text, super::PropertyNames::NONE);
         assert!(
             read.blocks
                 .iter()

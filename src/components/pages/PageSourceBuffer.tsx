@@ -49,6 +49,8 @@ export interface PageSourceBufferProps {
   pageId: string
   /** The lines the buffer opens with; a new buffer, by `key`, opens with others. */
   initial: SourceLines
+  /** The names beyond a to z of the page's space (`PageBuffer`). */
+  propertyNames?: string[] | undefined
   /** The block whose line takes the cursor, and how far down the view it goes; null for the start. */
   openAt: ScrollPlace | null
   /** The page's line ids as loaded: the only ids a paste or a drop brings in. */
@@ -72,6 +74,7 @@ export interface PageSourceBufferProps {
 export function PageSourceBuffer({
   pageId,
   initial,
+  propertyNames,
   openAt,
   pageIds,
   readOnly,
@@ -100,7 +103,7 @@ export function PageSourceBuffer({
         searchHeadings: pageAnchors(() => pageId).searchHeadings,
       }),
     ],
-    content: linesContent(initial),
+    content: linesContent(initial, propertyNames),
     // Built in an effect: a lazily loaded editor built during render can be
     // reclaimed by TipTap's unmount timer before it mounts (use-roving-editor).
     immediatelyRender: false,

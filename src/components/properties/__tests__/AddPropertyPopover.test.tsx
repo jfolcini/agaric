@@ -76,6 +76,7 @@ beforeEach(() => {
   stubInvoke(vi.mocked(invoke), {
     create_property_def: ({ key, valueType, multiple }) =>
       createdDef(key as string, valueType as string, multiple === true),
+    list_property_keys: () => [],
   })
 })
 
@@ -467,7 +468,7 @@ describe('AddPropertyPopover', () => {
     await user.type(screen.getByLabelText('Find or create a property'), TYPED_QUERY)
 
     await waitFor(() => {
-      expect(screen.getByText(STORED_KEY)).toBeInTheDocument()
+      expect(screen.getByText('Οδο\u03C2')).toBeInTheDocument()
     })
     // TYPED_QUERY is interpolated into a RegExp source rather than used
     // as a literal, unlike the ASCII case above. Safe today only because
@@ -676,6 +677,25 @@ describe('AddPropertyPopover', () => {
     await user.type(search, 'ano')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByText(/^Create "ano"/)).toBeInTheDocument()
+  })
+
+  it('offers to declare a name beyond a to z that a block of the space holds', async () => {
+    const user = userEvent.setup()
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    stubInvoke(vi.mocked(invoke), { list_property_keys: () => ['Größe'] })
+    render(
+      <AddPropertyPopover
+        heldKeys={[]}
+        definitions={[]}
+        onAdd={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
+    )
+    await user.type(screen.getByLabelText(t('pageProperty.searchLabel')), 'Gro\u0308ße')
+
+    expect(await screen.findByText(/^Create "Größe"/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   // Sub-fix 7 — surface the default value type next to the

@@ -115,6 +115,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       deletePropertyDef: (...args: unknown[]) => mockDeletePropertyDef(...args),
       listReferenceClasses: () => mockListReferenceClasses(),
       listPropertyDefs: () => mockListPropertyDefs(),
+      listPropertyKeys: () => Promise.resolve({ status: 'ok', data: [] }),
     },
   }
 })
@@ -173,6 +174,7 @@ import {
 import { dayFromToday } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { overlayBackHandler } from '@/stores/back-handlers'
@@ -791,6 +793,22 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'effort' } })
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(input).toBeValid()
+    })
+
+    it('takes a name beyond a to z the space has, and the one being renamed', () => {
+      queryClient.setQueryData(propertyKeysQueryKey('SPACE_1'), ['Länge'])
+      render(
+        <BlockPropertyEditor {...makeProps({ editingKey: { oldKey: 'Größe', value: '5' } })} />,
+      )
+      const input = screen.getByRole('textbox')
+      for (const [typed, refused] of [
+        ['Größe', false],
+        ['Höhe', true],
+        ['La\u0308nge', false],
+      ] as const) {
+        fireEvent.change(input, { target: { value: typed } })
+        expect(input.matches(':invalid, [aria-invalid="true"]')).toBe(refused)
+      }
     })
 
     it('renames to a key with hyphens for the spaces typed', async () => {

@@ -12,6 +12,8 @@
 import {
   type DocumentBlock,
   DocumentLayout,
+  type DocumentPlace,
+  isUlid,
   needsBlankLineEscape,
   parseDocument,
   parseMarkdownFile,
@@ -29,7 +31,7 @@ import {
 import {
   INLINE_PROPERTY_RESERVED_KEYS,
   foldPropertyKey,
-  isInlinePropertyKey,
+  knownPropertyKey,
 } from '@/lib/inline-property-parse'
 import { nameKey, normalizeTagName } from '@/lib/name-tokens'
 import { cleanPath } from '@/lib/page-tree'
@@ -83,6 +85,7 @@ import {
   resolveTagNames,
 } from '@/lib/tauri-mock/names'
 import { isSavedViewPage, pageNameHolder } from '@/lib/tauri-mock/page-names'
+import { propertyNamesOf } from '@/lib/tauri-mock/property-keys'
 import {
   blockTags,
   blocks,
@@ -212,20 +215,20 @@ function storedListStyle(id: string): string | null {
  */
 function pushAnchoredDocumentBlock(
   lines: string[],
-  indent: string,
-  listMarker: string,
-  taskMarker: string,
+  { indent, marker, taskMarker }: Pick<DocumentPlace, 'indent' | 'marker' | 'taskMarker'>,
   content: string,
   id: string,
+  names: readonly string[],
 ): void {
   const lastLine = content.includes('\n') ? content.slice(content.lastIndexOf('\n') + 1) : null
   if (lastLine === null || !needsBlankLineEscape(lastLine)) {
     const start = lines.length
-    if (!pushDocumentLines(lines, indent, listMarker, taskMarker, `${content} ^${id}`)) return
+    const anchored = `${content} ^${id}`
+    if (!pushDocumentLines(lines, indent, marker, taskMarker, anchored, names)) return
     lines.length = start
   }
-  pushDocumentLines(lines, indent, listMarker, taskMarker, content)
-  lines.push(`${indent}${' '.repeat(listMarker.length)}^${id}`)
+  pushDocumentLines(lines, indent, marker, taskMarker, content, names)
+  lines.push(`${indent}${' '.repeat(marker.length)}^${id}`)
 }
 
 /**
@@ -253,6 +256,7 @@ function renderPageDocument(pid: string, exported = false): { source: string; id
   const lines: string[] = []
   const ids: string[] = []
   const layout = new DocumentLayout()
+  const names = propertyNamesOf(ownerSpaceOf({ id: pid }))
   const render = (parentId: string, depth: number): void => {
     const children = liveChildren(parentId).filter((row) => row['block_type'] === 'content')
     let run = 0
@@ -272,8 +276,9 @@ function renderPageDocument(pid: string, exported = false): { source: string; id
       if (place.blank) lines.push('')
       const task = taskLineOf(row, place.taskMarker !== '')
       const text = task.write(content)
-      if (exported) pushDocumentLines(lines, place.indent, place.marker, place.taskMarker, text)
-      else pushAnchoredDocumentBlock(lines, place.indent, place.marker, place.taskMarker, text, id)
+      const { indent, marker, taskMarker } = place
+      if (exported) pushDocumentLines(lines, indent, marker, taskMarker, text, names)
+      else pushAnchoredDocumentBlock(lines, place, text, id, names)
       pushPropertyLines(lines, place.childIndent, row, place.taskMarker === '' ? todo : null, task)
       ids.push(id)
       render(id, depth + 1)
@@ -484,7 +489,10 @@ function refusedAt(line: number | undefined, message: string): Error {
  * the front matter, each key's line, and the buffer with its lines left blank,
  * so a block after it names its line in the buffer.
  */
-function readFrontMatter(source: string): {
+function readFrontMatter(
+  source: string,
+  names: readonly string[],
+): {
   front: FrontMatter
   lines: Map<string, number>
   body: string
@@ -503,9 +511,10 @@ function readFrontMatter(source: string): {
     const colon = text.indexOf(':')
     const typed = colon < 0 ? '' : text.slice(0, colon).trim()
     // Obsidian's older singular keys name the page's aliases and tags (`parse_entry_line`).
-    const key = typed === 'alias' ? 'aliases' : typed === 'tag' ? 'tags' : typed
+    const plural = typed === 'alias' ? 'aliases' : typed === 'tag' ? 'tags' : typed
+    const key = knownPropertyKey(plural, names)
     const refuse = (why: string) => refusedAt(at + 1, why)
-    if (!isInlinePropertyKey(key)) throw refuse(`\`${text}\` is not a \`key: value\` line`)
+    if (key === null) throw refuse(`\`${text}\` is not a \`key: value\` line`)
     if (FOLDED_RESERVED_KEYS.has(foldPropertyKey(key))) {
       throw refuse(`\`${key}\` is kept by the app, not the front matter`)
     }
@@ -796,11 +805,14 @@ function isBlockId(word: string): boolean {
  * which goes, and the id each line carries, the block's on the line it starts
  * on. The front matter's lines are kept as written, carrying none.
  */
-function anchorFree(source: string): { text: string; lineIds: Array<string | null> } {
+function anchorFree(
+  source: string,
+  names: readonly string[],
+): { text: string; lineIds: Array<string | null> } {
   const lines = source.split('\n')
   const lineIds: Array<string | null> = lines.map(() => null)
   const ownLines = new Set<number>()
-  for (const block of parseDocument(source, null, isBlockId).blocks) {
+  for (const block of parseDocument(source, null, isBlockId, names).blocks) {
     const word = block.anchor
     if (word === null || !isBlockId(word)) continue
     const last = block.line - 1 + block.content.split('\n').length - 1
@@ -818,9 +830,10 @@ function anchorFree(source: string): { text: string; lineIds: Array<string | nul
 function parseDocumentBuffer(
   text: string,
   lineIds: ReadonlyArray<string | null>,
+  names: readonly string[],
   warnings: string[],
 ): SourceBullet[] {
-  const read = parseDocument(text, lineIds)
+  const read = parseDocument(text, lineIds, isUlid, names)
   warnings.push(...read.warnings)
   return read.blocks.map(({ content, depth, line, listStyle, todoState, properties: lines }) => ({
     content,
@@ -832,9 +845,9 @@ function parseDocumentBuffer(
 }
 
 /** A page's own source read as the text {@link anchorFree} makes of it, each block under its id. */
-function readOwnText(source: string): SourceBullet[] {
-  const { text, lineIds } = anchorFree(source)
-  const bullets = parseDocumentBuffer(text, lineIds, [])
+function readOwnText(source: string, names: readonly string[]): SourceBullet[] {
+  const { text, lineIds } = anchorFree(source, names)
+  const bullets = parseDocumentBuffer(text, lineIds, names, [])
   for (const bullet of bullets) {
     bullet.anchor = bullet.line === undefined ? null : (lineIds[bullet.line - 1] ?? null)
   }
@@ -853,6 +866,7 @@ function readByLine(
   text: string,
   lineIds: ReadonlyArray<string | null>,
   known: ReadonlySet<string>,
+  names: readonly string[],
   warnings: string[],
 ): SourceBullet[] {
   const lines = text.replace(/\r\n/g, '\n').split(/[\n\r]/).length
@@ -861,7 +875,7 @@ function readByLine(
       `line_ids holds ${lineIds.length} entries for the ${lines} lines of the text`,
     )
   }
-  const bullets = parseDocumentBuffer(text, lineIds, warnings)
+  const bullets = parseDocumentBuffer(text, lineIds, names, warnings)
   const first = new Map<string, number>()
   for (const bullet of bullets) {
     const line = bullet.line ?? 0
@@ -1362,14 +1376,15 @@ function readSourceEdit(
     })
   }
   // The page's own source is read as the text the buffer gives of it.
-  const now = readFrontMatter(current.source)
-  const t0 = readOwnText(now.body)
+  const names = propertyNamesOf(ownerSpaceOf({ id: pageId }))
+  const now = readFrontMatter(current.source, names)
+  const t0 = readOwnText(now.body, names)
   if (t0.length !== current.ids.length || t0.some((b, i) => b.anchor !== current.ids[i])) {
     throw validationRejection(`page '${pageId}' does not read back as its own source`)
   }
   const before = new Map(t0.map((b) => [b.anchor, b.content]))
-  const edited = readFrontMatter(source)
-  const from = stale ? readFrontMatter(baseSource) : now
+  const edited = readFrontMatter(source, names)
+  const from = stale ? readFrontMatter(baseSource, names) : now
   const warnings: string[] = []
   const front = frontMatterWrites(
     definitionSpaceOf(pageId),
@@ -1381,10 +1396,10 @@ function readSourceEdit(
   )
   // An id of the source the edit started from is the page's too, so the merge
   // reads a block the page deleted since as that block.
-  const loaded = stale ? readOwnText(from.body) : t0
+  const loaded = stale ? readOwnText(from.body, names) : t0
   const loadedIds = new Set(loaded.flatMap(({ anchor }) => (anchor === null ? [] : [anchor])))
   const known = new Set([...loadedIds, ...current.ids])
-  const typed = readByLine(edited.body, flags.lineIds, known, warnings)
+  const typed = readByLine(edited.body, flags.lineIds, known, names, warnings)
   const t1 = stale ? mergeSourceBuffer(loaded, t0, typed, warnings) : typed
   const marksOf = (bullets: SourceBullet[]) =>
     new Map(bullets.flatMap((b) => (b.anchor === null || !b.marks ? [] : [[b.anchor, b.marks]])))
@@ -2065,9 +2080,16 @@ export const pagesHandlers = {
   // The page's buffer with each block's id beside its text: the
   // mock's Document render less its anchors ({@link anchorFree}).
   get_page_buffer: (args) => {
-    const { source } = renderPageDocument((args as Record<string, unknown>)['pageId'] as string)
-    const { text, lineIds } = anchorFree(source)
-    return { source, text, line_ids: lineIds }
+    const pageId = (args as Record<string, unknown>)['pageId'] as string
+    const { source } = renderPageDocument(pageId)
+    const names = propertyNamesOf(ownerSpaceOf({ id: pageId }))
+    const { text, lineIds } = anchorFree(source, names)
+    return {
+      source,
+      text,
+      line_ids: lineIds,
+      ...(names.length === 0 ? {} : { property_names: names }),
+    }
   },
 
   // Save the page edited as its source buffer: moves and
@@ -2177,6 +2199,7 @@ export const pagesHandlers = {
     const first = ids.map(liveContent).find((row) => row != null)
     if (!first) return ''
     const pageId = first['page_id']
+    const names = propertyNamesOf(ownerSpaceOf(first))
     const selected = new Set(ids.filter((id) => liveContent(id)?.['page_id'] === pageId))
     const lines: string[] = []
     const layout = new DocumentLayout()
@@ -2190,7 +2213,8 @@ export const pagesHandlers = {
       const place = layout.place(depth, listMarker, todo, opensRule)
       if (place.blank) lines.push('')
       const task = taskLineOf(row, place.taskMarker !== '')
-      pushDocumentLines(lines, place.indent, place.marker, place.taskMarker, task.write(content))
+      const { indent, marker, taskMarker } = place
+      pushDocumentLines(lines, indent, marker, taskMarker, task.write(content), names)
       pushPropertyLines(lines, place.childIndent, row, place.taskMarker === '' ? todo : null, task)
       if (!withChildren) return
       for (const child of liveChildren(id)) {
@@ -2333,7 +2357,7 @@ export const pagesHandlers = {
     // can render a determinate bar from the very first event).
     // The mock stamps no property on a block, so a task line's Tasks fields stay
     // its text.
-    const parsed = parseMarkdownFile(lines.join('\n'))
+    const parsed = parseMarkdownFile(lines.join('\n'), propertyNamesOf(spaceId ?? null))
     const parsedLines = parsed.map((block) => block.contentAsWritten)
     const blocksTotal = parsedLines.length
 

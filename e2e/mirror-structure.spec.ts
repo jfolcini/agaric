@@ -190,14 +190,15 @@ test.describe('Markdown mirror, renamed and moved files (#5363) @markdown @pages
           { timeout: 30_000 },
         )
         .toBe(true)
-      // Past the passes a vanished file is held for before its page is trashed: one runs every two
-      // seconds while a page's file is missing.
-      const listedAt = (await status(page)).last_pass_ms ?? 0
+      // Past the passes a vanished file is held for before its page is trashed: one runs every
+      // tick while a page's file is missing.
+      const passes = new Set<number | null>()
       await expect
-        .poll(async () => ((await status(page)).last_pass_ms ?? 0) >= listedAt + 10_000, {
+        .poll(async () => passes.add((await status(page)).last_pass_ms).size, {
+          intervals: [50],
           timeout: 30_000,
         })
-        .toBe(true)
+        .toBeGreaterThan(5)
 
       const trashed = await ipc<{ items: Array<{ content: string | null }> }>(page, 'list_trash', {
         cursor: null,

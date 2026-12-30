@@ -1016,13 +1016,31 @@ pub fn is_builtin_property_key(key: &str) -> bool {
     builtin_property_def(key).is_some()
 }
 
-/// Whether `key` is 1–64 characters of `[A-Za-z0-9_-]`, the property key
-/// alphabet.
+/// Whether `key` can be a property's: 1 to 64 letters, digits and the marks on
+/// them, of any alphabet, `-` and `_`. A name beyond [`is_plain_property_key`]
+/// is handled where a space has it, and made nowhere yet
+/// ([`crate::property_names`]).
 pub fn is_valid_property_key(key: &str) -> bool {
-    (1..=64).contains(&key.len())
-        && key
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    (1..=64).contains(&key.chars().count())
+        && key.chars().all(|c| {
+            c.is_alphanumeric()
+                || c == '-'
+                || c == '_'
+                || agaric_core::text_utils::is_combining_mark(c)
+        })
+}
+
+/// Whether `key` is 1 to 64 characters of `[A-Za-z0-9_-]`, the names a
+/// property can be made under.
+pub fn is_plain_property_key(key: &str) -> bool {
+    key.is_ascii() && is_valid_property_key(key)
+}
+
+/// The refusal of `key` as a property's name.
+pub fn refused_property_key(key: &str) -> agaric_core::error::AppError {
+    agaric_core::error::AppError::validation(format!(
+        "property key must contain only alphanumeric characters, hyphens, and underscores, got '{key}'"
+    ))
 }
 
 /// The schema allows multiple value columns (text, num, date, ref) but the
@@ -1030,9 +1048,8 @@ pub fn is_valid_property_key(key: &str) -> bool {
 /// function enforces that invariant at the command layer, before the payload
 /// is appended to the op log.
 ///
-/// Key format: alphanumeric characters, hyphens, and underscores only,
-/// 1–64 characters. This prevents garbage keys that could break UI rendering
-/// or sync.
+/// Key format: [`is_valid_property_key`]. This prevents garbage keys that could
+/// break UI rendering or sync.
 ///
 /// Returns `Ok(())` if valid, or an `AppError::Validation` describing the
 /// violation.
@@ -1047,18 +1064,14 @@ pub fn is_valid_property_key(key: &str) -> bool {
 /// here and that hand-port needs the same change, or the frontend suite starts
 /// accepting payloads the backend refuses.
 pub fn validate_set_property(p: &SetPropertyPayload) -> Result<(), agaric_core::error::AppError> {
-    // Validate key format: alphanumeric + hyphens + underscores, 1-64 chars
-    if p.key.is_empty() || p.key.len() > 64 {
+    let length = p.key.chars().count();
+    if !(1..=64).contains(&length) {
         return Err(agaric_core::error::AppError::validation(format!(
-            "property key must be 1-64 characters, got {} characters",
-            p.key.len()
+            "property key must be 1-64 characters, got {length} characters"
         )));
     }
     if !is_valid_property_key(&p.key) {
-        return Err(agaric_core::error::AppError::validation(format!(
-            "property key must contain only alphanumeric characters, hyphens, and underscores, got '{}'",
-            p.key
-        )));
+        return Err(refused_property_key(&p.key));
     }
 
     // Reject NaN / Infinity — these are not valid domain values and would
@@ -1162,6 +1175,14 @@ fn validate_list_items(list: &PropertyList) -> Result<(), agaric_core::error::Ap
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plain_key_is_ascii() {
+        assert!(is_plain_property_key("my-key_1"));
+        for key in ["Größe", "大きさ", "bad key", "", &"k".repeat(65)] {
+            assert!(!is_plain_property_key(key), "{key:?}");
+        }
+    }
 
     // -----------------------------------------------------------------------
     // Helpers
@@ -2548,6 +2569,10 @@ mod tests {
             "key123",
             "a",
             &"k".repeat(64),
+            "Größe",
+            "Gro\u{308}ße",
+            "大きさ",
+            &"ü".repeat(64),
         ] {
             let p = SetPropertyPayload {
                 block_id: BlockId::test_id("B1"),
@@ -2611,7 +2636,17 @@ mod tests {
 
     #[test]
     fn validate_set_property_rejects_special_char_keys() {
-        for key in ["bad key", "key.name", "key/name", "key@here", "k!ey", "a b"] {
+        for key in [
+            "bad key",
+            "key.name",
+            "key/name",
+            "key@here",
+            "k!ey",
+            "a b",
+            "Größe!",
+            "Größe 2",
+            "🎵",
+        ] {
             let p = SetPropertyPayload {
                 block_id: BlockId::test_id("B1"),
                 key: key.into(),

@@ -14,7 +14,7 @@ import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
  */
 export function formatPropertyName(key: string, t: TFunction): string {
   if (NON_DELETABLE_PROPERTIES.has(key)) return t(`propertiesView.builtinName.${catalogName(key)}`)
-  return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return key.replace(/[-_]/g, ' ').replace(/(?<=^| )\p{L}/gu, (c) => c.toUpperCase())
 }
 
 /** Whether `typed` is part of the property's key or of the name it shows under. */

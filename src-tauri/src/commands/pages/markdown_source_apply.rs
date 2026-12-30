@@ -260,9 +260,9 @@ pub(super) async fn apply_page_source_in_tx(
     let (mut blocks, mut front) = read_buffer(
         &source,
         &flags.line_ids,
-        &base_source,
         &base,
-        stale,
+        stale.then_some(base_source.as_str()),
+        &data.property_names,
         &mut lines,
         &mut warnings,
     )?;
@@ -430,7 +430,7 @@ fn read_base(
             "the page changed after its source was read",
         ));
     }
-    let parsed = read_own_source(&current);
+    let parsed = read_own_source(&current, &data.property_names);
     let front_matter = front_matter::FrontMatter::of(&parsed);
     let blocks = parsed.blocks;
     let unread = (0..blocks.len().max(ids.len())).find(|&i| {
@@ -460,9 +460,9 @@ fn read_base(
 /// block that leaves a fence open before its own last blank line or its
 /// property lines, so the save compares the buffer with this reading, not
 /// with the anchored one: the page's own text writes nothing.
-fn read_own_source(source: &str) -> import::ParseOutput {
-    let (text, line_ids) = anchor_free(source);
-    let mut parsed = import::parse_document_text(&text, &id_lines(&line_ids));
+fn read_own_source(source: &str, names: &PropertyNames) -> import::ParseOutput {
+    let (text, line_ids) = anchor_free(source, names);
+    let mut parsed = import::parse_document_text(&text, &id_lines(&line_ids), names);
     for block in &mut parsed.blocks {
         block.block_anchor = block
             .line
@@ -493,9 +493,9 @@ struct Buffer {
 }
 
 /// The buffer's blocks, each under the id beside the line it starts on
-/// ([`read_by_line`]), against the blocks of `base_source`, the source the
-/// edit started from. Then, when the page changed since (`stale`), its changes
-/// are folded in. A property key is read as the one `lines` fold it to (#5160
+/// ([`read_by_line`]), against the blocks of the source the edit started from:
+/// `base`'s, or, when the page changed since, those of the `stale` one, and
+/// then its changes are folded in. A property key is read as the one `lines` fold it to (#5160
 /// D13) before anything is compared, unless its block held it as written in
 /// the source the edit started from, and a `key::` line for a key it did not
 /// hold is text (P7). The front matter is read against the one the edit
@@ -503,13 +503,13 @@ struct Buffer {
 fn read_buffer(
     text: &str,
     line_ids: &[Option<String>],
-    base_source: &str,
     base: &Base,
-    stale: bool,
+    stale: Option<&str>,
+    names: &PropertyNames,
     lines: &mut PropertyLines,
     warnings: &mut Vec<String>,
 ) -> Result<(Vec<import::ParsedBlock>, front_matter::FrontMatterEdit), AppError> {
-    let older = stale.then(|| read_own_source(base_source));
+    let older = stale.map(|base_source| read_own_source(base_source, names));
     let from = older
         .as_ref()
         .map_or_else(|| base.front_matter.clone(), front_matter::FrontMatter::of);
@@ -520,7 +520,7 @@ fn read_buffer(
         .filter_map(|block| block.block_anchor.as_deref())
         .chain(base.ids.iter().map(String::as_str))
         .collect();
-    let parsed = read_by_line(text, line_ids, &known, warnings)?;
+    let parsed = read_by_line(text, line_ids, &known, names, warnings)?;
     let front = front_matter::FrontMatterEdit::read(&parsed, from, lines, warnings)?;
     let mut blocks = parsed.blocks;
     lines.canonicalize(&mut blocks, edited_from);
@@ -540,6 +540,7 @@ fn read_by_line(
     text: &str,
     line_ids: &[Option<String>],
     known: &HashSet<&str>,
+    names: &PropertyNames,
     warnings: &mut Vec<String>,
 ) -> Result<import::ParseOutput, AppError> {
     // Counted as the parser counts them, a lone carriage return a line end.
@@ -550,7 +551,7 @@ fn read_by_line(
             line_ids.len()
         )));
     }
-    let mut parsed = import::parse_document_text(text, &id_lines(line_ids));
+    let mut parsed = import::parse_document_text(text, &id_lines(line_ids), names);
     warnings.append(&mut parsed.warnings);
     let mut first: HashMap<String, usize> = HashMap::new();
     for block in &mut parsed.blocks {
@@ -1327,7 +1328,7 @@ mod tests {
     use agaric_engine::import::line_soup::arb_document;
     use proptest::prelude::*;
 
-    use super::super::source_tests::{PAGE, page_data, row, text_property};
+    use super::super::source_tests::{PAGE, names, page_data, row, text_property};
     use super::*;
 
     fn ids(values: &[&str]) -> Vec<String> {
@@ -1455,10 +1456,9 @@ mod tests {
         };
         let open = super::super::push_block_bullet(
             &mut String::new(),
-            "",
-            list_marker,
-            &task_marker,
+            ("", list_marker, &task_marker),
             &block.content,
+            &names(),
         )
         .open;
         let ends_blank = block
@@ -1478,11 +1478,11 @@ mod tests {
         /// a block the text cannot carry ([`text_carries`]) is skipped.
         #[test]
         fn a_saved_buffer_renders_back_to_what_was_saved(text in arb_document()) {
-            let saved = import::parse_document_text(&text, &HashSet::new()).blocks;
+            let saved = import::parse_document_text(&text, &HashSet::new(), &names()).blocks;
             prop_assume!(saved.iter().all(text_carries));
             let (data, ids) = stored(&saved);
             let (md, _) = render_page_document(&data);
-            let again = read_own_source(&md).blocks;
+            let again = read_own_source(&md, &names()).blocks;
             prop_assert_eq!(tree(&again), tree(&saved), "text: {:?}\nmd:\n{}", text, md);
             let anchors: Vec<Option<&str>> =
                 again.iter().map(|block| block.block_anchor.as_deref()).collect();

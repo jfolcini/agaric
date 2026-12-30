@@ -60,6 +60,8 @@ export function rememberFocus(): RememberedFocus {
   let keeping = false
 
   const keepTyped = () => {
+    // It has the focus again already, as after the menu's *Cut*, and hears the keys itself.
+    if (element?.matches('.ProseMirror') && element === document.activeElement) return
     keeping = true
     if (opening === null && !element?.matches('.ProseMirror')) {
       opener?.keepTyped()

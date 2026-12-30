@@ -27,6 +27,7 @@ pub(super) fn render_outline(
     page_id: &str,
     title: &str,
     parsed: &import::ParseOutput,
+    names: &PropertyNames,
 ) -> OutlineRender {
     let ids: Vec<String> = parsed
         .blocks
@@ -40,6 +41,7 @@ pub(super) fn render_outline(
         .filter_map(|(block, id)| Some((block.block_anchor.as_deref()?, id.as_str())))
         .collect();
     let mut data = outline_page(page_id, title, parsed);
+    data.property_names = names.clone();
     let mut slots: HashMap<Option<usize>, i64> = HashMap::new();
     for ((block, parent), id) in parsed
         .blocks
@@ -114,6 +116,7 @@ fn outline_page(page_id: &str, title: &str, parsed: &import::ParseOutput) -> Pag
         aliases,
         tag_names_fm: tags,
         name_snapshot: NameSnapshot::default(),
+        property_names: PropertyNames::default(),
     }
 }
 
@@ -195,6 +198,7 @@ pub(super) fn link_outline_ids(
     anchors: &[Option<String>],
     line_ids: &[Option<String>],
     collapsed: &[String],
+    names: &PropertyNames,
 ) -> (String, Vec<NewNamedBlock>, Vec<Fold>) {
     let mut linked = text.to_owned();
     let mut lines: HashMap<&str, usize> = HashMap::new();
@@ -207,7 +211,7 @@ pub(super) fn link_outline_ids(
             linked = linked.replace(&format!("(({placeholder}))"), &format!("(({id}))"));
         }
     }
-    let blocks = import::parse_document_outline(&linked).blocks;
+    let blocks = import::parse_document_outline_of(&linked, names).blocks;
     let new_block = |placeholder: &str| -> Option<NewNamedBlock> {
         let line = *lines.get(placeholder)?;
         let block = blocks.iter().find(|block| block.line == Some(line + 1))?;

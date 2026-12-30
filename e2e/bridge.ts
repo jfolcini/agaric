@@ -135,7 +135,12 @@ async function startSeededBridge(binary: string, backgroundDelayMs: number): Pro
   // when it closes.
   const child = spawn(binary, [root], {
     stdio: ['pipe', 'pipe', 'inherit'],
-    env: { ...process.env, AGARIC_E2E_BACKGROUND_DELAY_MS: String(backgroundDelayMs) },
+    env: {
+      ...process.env,
+      AGARIC_E2E_BACKGROUND_DELAY_MS: String(backgroundDelayMs),
+      // The app's two seconds are most of what a test of the Markdown mirror would wait for.
+      AGARIC_E2E_MIRROR_TICK_MS: '200',
+    },
   })
   const url = `ws://127.0.0.1:${await listeningPort(child)}`
 

@@ -1,0 +1,410 @@
+{
+  "description": "A property whose name has letters beyond a to z, as a later release creates and a sync brings: the harness space declares `Größe`, and S2 holds a value under it. A value under a name the space has is set, changed, cleared and read from Edit as Markdown's text, in either Unicode form there; a name it does not have is refused by `set_property`, `create_property_def` and `rename_property_key`, and is text in the text. The space that declares `Größe` by itself still takes `create_property_def` of it. Seed: S1 (Home) > S2 (table, Größe:: groß), S3 (chair), S4 (shelf). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "table",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "chair",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "shelf\nLänge:: 5\nGröße:: 6",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 7,
+      "ops": [
+        {
+          "key": "Größe",
+          "op_type": "set_property"
+        },
+        {
+          "key": "Größe",
+          "op_type": "set_property"
+        },
+        {
+          "key": "Größe",
+          "op_type": "set_property"
+        },
+        {
+          "key": "Größe",
+          "op_type": "set_property"
+        },
+        {
+          "key": "Größe",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "delete_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "Größe",
+        "value": "mittel",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"Größe\"]"],
+      "name": "a_name_the_space_has_is_set",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"Größe\"]"],
+      "name": "its_value_changes",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_new_name_is_refused",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "the_other_unicode_form_is_a_new_name",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_new_definition_is_refused",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "its_own_definition_stands",
+      "returns": ["Größe#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_rename_onto_a_new_name_is_refused",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_save_reads_the_names_the_space_has",
+      "returns": ["apply_page_source#created=0#edited=1#deleted=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"Größe\"]"],
+      "name": "a_value_is_deleted",
+      "returns": ["delete_property"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_buffer_escapes_only_a_name_the_space_has",
+      "rows": [
+        "B2#text=table",
+        "line#text=  Größe:: mittel",
+        "line#text=",
+        "B3#text=chair",
+        "line#text=",
+        "B4#text=shelf",
+        "line#text=Länge:: 5",
+        "line#text=\\Größe:: 6",
+        "line#text="
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "the_filter_finds_the_name",
+      "rows": ["B2"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_block_s_properties",
+      "rows": ["Größe#Text=mittel"],
+      "total_count": null
+    }
+  ],
+  "name": "property_names_beyond_a_z",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "Größe",
+        "value": {
+          "value_text": "breit"
+        }
+      },
+      "command": "set_property",
+      "comment": "S3 held no value under it; the space has the name.",
+      "name": "a_name_the_space_has_is_set",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "Größe",
+        "value": {
+          "value_text": "klein"
+        }
+      },
+      "command": "set_property",
+      "comment": "The value the seed gave it.",
+      "name": "its_value_changes",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "Länge",
+        "value": {
+          "value_text": "5"
+        }
+      },
+      "command": "set_property",
+      "comment": "Neither declared nor held in the space.",
+      "expect_error": "validation",
+      "name": "a_new_name_is_refused",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "Größe",
+        "value": {
+          "value_text": "5"
+        }
+      },
+      "command": "set_property",
+      "comment": "An exact key: the callers that read typed text resolve it first.",
+      "expect_error": "validation",
+      "name": "the_other_unicode_form_is_a_new_name",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "Länge",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "comment": "The space has no such name.",
+      "expect_error": "validation",
+      "name": "a_new_definition_is_refused",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "Größe",
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "comment": "The row the space has is the answer.",
+      "name": "its_own_definition_stands",
+      "via": "command"
+    },
+    {
+      "args": {
+        "newKey": "Länge",
+        "oldKey": "Größe",
+        "spaceId": "$SPACE"
+      },
+      "command": "rename_property_key",
+      "comment": "A rename creates its new name.",
+      "expect_error": "validation",
+      "name": "a_rename_onto_a_new_name_is_refused",
+      "via": "command"
+    },
+    {
+      "args": {
+        "baseSource": "table ^000000000000000000000000S2\n  Größe:: klein\n\nchair ^000000000000000000000000S3\n  Größe:: breit\n\nshelf ^000000000000000000000000S4\n",
+        "lineIds": [
+          "000000000000000000000000S2",
+          null,
+          null,
+          "000000000000000000000000S3",
+          null,
+          null,
+          "000000000000000000000000S4",
+          null,
+          null,
+          null
+        ],
+        "merge": false,
+        "pageId": "S1",
+        "source": "table\n  Größe:: mittel\n\nchair\nGröße:: tief\n\nshelf\nLänge:: 5\n\\Größe:: 6\n"
+      },
+      "command": "apply_page_source",
+      "comment": "S2's value changes; S3's is read from the other Unicode form; under S4 `Länge:: 5` and the escaped line are text.",
+      "name": "a_save_reads_the_names_the_space_has",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "Größe"
+      },
+      "command": "delete_property",
+      "comment": "No other rule for its name.",
+      "name": "a_value_is_deleted",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "pageId": "S1"
+      },
+      "command": "get_page_buffer",
+      "comment": "S4's text: `Länge:: 5` as it is, `\\Größe:: 6` escaped.",
+      "name": "the_buffer_escapes_only_a_name_the_space_has"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "Größe",
+              "predicate": {
+                "type": "Exists"
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "S2 alone: S3's value is gone.",
+      "name": "the_filter_finds_the_name"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "get_properties",
+      "comment": "`Größe`, in the spelling the space has.",
+      "name": "the_block_s_properties"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "table",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "chair",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "shelf",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "S2",
+        "key": "Größe",
+        "value": {
+          "value_text": "groß"
+        }
+      }
+    ],
+    "property_defs": [
+      {
+        "key": "Größe",
+        "value_type": "text"
+      }
+    ],
+    "tags": []
+  }
+}

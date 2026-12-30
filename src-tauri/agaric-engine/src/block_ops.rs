@@ -45,6 +45,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
+use agaric_store::property_names::PropertyNames;
 
 /// Maximum block-content size (bytes) enforced at the IPC layer
 /// (`create_block_in_tx`, `edit_block_inner`, drafts). `pub(crate)` so
@@ -1263,6 +1264,24 @@ async fn validate_ref_targets(
     Ok(())
 }
 
+/// Refuse a value under a name beyond a to z the space of `block_id` does not
+/// have, which would make the property ([`agaric_store::property_names`]).
+/// An ASCII name is the payload's validation to refuse.
+async fn refuse_new_property_name(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+    key: &str,
+) -> Result<(), AppError> {
+    if key.is_ascii() {
+        return Ok(());
+    }
+    let block = BlockId::from_trusted(block_id);
+    if PropertyNames::of_block(conn, &block).await?.holds(key) {
+        return Ok(());
+    }
+    Err(agaric_store::op::refused_property_key(key))
+}
+
 /// Whether [`set_property_value_in_tx`] would take `value` on the live block
 /// `block_id`, for a copy that must know before its first write.
 ///
@@ -1288,12 +1307,38 @@ pub async fn check_property_write(
             "`{key}` holds the text '{text}' in place of a reference"
         )));
     }
+    refuse_new_property_name(conn, block_id, key).await?;
     validate_ref_targets(conn, block_id, key, &ref_targets).await
 }
 
 /// [`set_property_in_tx_with_declaration`] for a value in any of its six
 /// slots, a list among them.
 pub async fn set_property_value_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_id: String,
+    key: &str,
+    value: PropertyValueFields,
+    declaration: Option<PropertyDeclaration>,
+) -> Result<(BlockRow, op_log::OpRecord), AppError> {
+    refuse_new_property_name(tx, &block_id, key).await?;
+    Box::pin(set_known_property_in_tx(
+        tx,
+        state,
+        device_id,
+        block_id,
+        key,
+        value,
+        declaration,
+    ))
+    .await
+}
+
+/// [`set_property_value_in_tx`] for a key a Markdown reader read with the
+/// space's [`PropertyNames`]: known then, though the same write may since have
+/// taken the name's last value off another block.
+pub async fn set_known_property_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &crate::loro::shared::LoroState,
     device_id: &str,

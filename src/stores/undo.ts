@@ -24,6 +24,7 @@
 import { create } from 'zustand'
 
 import { isNonReversible, isNotFound, isValidation, unwrap, validationCode } from '@/lib/app-error'
+import { orLowered } from '@/lib/backend-cap'
 import type { OpRef, UndoResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
@@ -58,7 +59,7 @@ export const MAX_COALESCED_UNDO_REFS = 200
  * The refs one `undo_ops` call takes back (`MAX_REVERT_OPS` in
  * `src-tauri/src/commands/history.rs`); a longer list is refused.
  */
-export const MAX_REVERT_OPS = 5000
+export const MAX_REVERT_OPS = orLowered(5000)
 
 /** Revert `refs` newest first, the backend's order: one `undoOp`, or one atomic `undoOps`. */
 async function revertNewestFirst(refs: readonly OpRef[]): Promise<UndoResult[]> {
