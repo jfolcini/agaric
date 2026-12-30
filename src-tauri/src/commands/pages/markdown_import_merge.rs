@@ -364,7 +364,7 @@ pub struct ImportMerge {
 /// sent with no vault, merges into, as the import dialog lists them: the page
 /// each file's title names that holds content, once each, in the order the
 /// files name them, and for a second file of one title the `Title (n)` that
-/// [`import_target`] takes it to. A page with nothing but empty blocks loses
+/// `import_target` takes it to. A page with nothing but empty blocks loses
 /// nothing to a merge.
 ///
 /// # Errors

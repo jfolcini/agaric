@@ -43,7 +43,7 @@ pub const MAX_GLOB_LEN: usize = 1024;
 ///   6. ASCII-lowercased (`to_ascii_lowercase`) so it folds identically to
 ///      the SQL `LOWER(title) GLOB ?` clause (SQLite's `LOWER` is ASCII-only),
 ///      with every other letter written in each of its cases
-///      ([`spell_out_cases`]).
+///      (`spell_out_cases`).
 ///
 /// An empty input list yields an empty result (the caller short-
 /// circuits the IN clause when the result is empty).
