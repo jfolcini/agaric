@@ -421,6 +421,99 @@ const B2 = blockId(2)
 const EXAMPLES: Array<
   [Row[], Array<Omit<Step, 'refuse' | 'late'> & { refuse?: boolean; late?: boolean }>]
 > = [
+  // A block deleted by a peer is kept as new; a copy that reads as its cut does not bring it back.
+  [
+    [[B1, 0, 'alpha']],
+    [
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'undo' },
+        peer: { kind: 'delete', block: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'backspace', block: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+    ],
+  ],
+  // Enter in ` #Work` leaves a block of one space, which the next one moves out of its parent.
+  [
+    [
+      [B1, 0, ''],
+      [B2, 1, ''],
+    ],
+    [
+      {
+        action: { kind: 'tag', block: 1, name: 'Work', to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'enter', block: 1, at: 1 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      { action: { kind: 'enter', block: 1, at: 0 }, peer: null, failures: null },
+    ],
+  ],
+  // A marker before a new tag, typed after a paste: the undo of the paste still takes its text back.
+  [
+    [[B1, 0, '']],
+    [
+      {
+        action: { kind: 'tag', block: 0, name: 'newtag', to: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'cutPaste', from: 0, count: 1, to: 0 },
+        peer: { kind: 'create', parent: 1, at: 0, text: 'peer ' },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'taskMarker', block: 0, marker: ['[ ] ', 'TODO'], to: 0 },
+        peer: null,
+        failures: null,
+        late: true,
+      },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true, late: true },
+      { action: { kind: 'undo' }, peer: null, failures: null, refuse: true, late: true },
+    ],
+  ],
   // Cut and pasted, undone, and a block typed that reads the same: its copy is not that cut.
   [
     [[B1, 0, '']],
@@ -937,7 +1030,7 @@ function expectIdsKept(
   before: string[],
   after: string[],
   seen: ReadonlySet<string>,
-  emptyBefore: boolean[],
+  textBefore: string[],
   emptyAfter: ReadonlyMap<string, boolean>,
 ): void {
   expect(new Set(after).size).toBe(after.length)
@@ -959,14 +1052,14 @@ function expectIdsKept(
   } else if (action.kind === 'backspace' && after.length === before.length - 1) {
     // The joined block's id goes, unless the block before it was empty: its
     // only token, its end, is what the join removes, so the joined id stays.
-    const dropped = emptyBefore[index - 1] === true ? index - 1 : index
+    const dropped = textBefore[index - 1] === '' ? index - 1 : index
     expect(after).toEqual(before.filter((_, i) => i !== dropped))
   } else if (action.kind === 'paste' || action.kind === 'pasteOutside') {
     expect(after.filter((id) => seen.has(id))).toEqual(before)
   } else if (
     action.kind === 'shiftTab' ||
-    // Enter on an empty block under another moves it out too.
-    (action.kind === 'enter' && emptyBefore[index] === true)
+    // Enter on a block under another, empty or of spaces only, moves it out too.
+    (action.kind === 'enter' && textBefore[index]?.trim() === '')
   ) {
     // Out to just after the parent's blocks, as block mode: the same ids, reordered.
     expect(after.toSorted()).toEqual(before.toSorted())
@@ -976,9 +1069,7 @@ function expectIdsKept(
     // and an empty block, holding no token to follow, may go.
     const kept = new Set(after)
     const lost = before.filter((id) => !kept.has(id))
-    expect(lost.filter((id) => id !== target && emptyBefore[before.indexOf(id)] !== true)).toEqual(
-      [],
-    )
+    expect(lost.filter((id) => id !== target && textBefore[before.indexOf(id)] !== '')).toEqual([])
   } else {
     expect(after).toEqual(before)
   }
@@ -1488,15 +1579,14 @@ describe('page mode against the mock backend', () => {
             // The last step is clean, so every run ends with the held writes written.
             const refusing = refuse && stepIndex < steps.length - 1
             const before = idsOf(ed.state.doc)
-            const emptyBefore: boolean[] = []
-            ed.state.doc.forEach((node) => emptyBefore.push(markdownOf(node) === ''))
+            const textBefore = ed.state.doc.children.map(markdownOf)
             const acted = apply(ed, action, lists)
             const after = idsOf(ed.state.doc)
             const emptyAfter = new Map<string, boolean>()
             ed.state.doc.forEach((node) =>
               emptyAfter.set(blockIdOf(node) as string, markdownOf(node) === ''),
             )
-            expectIdsKept(action, acted, before, after, seen, emptyBefore, emptyAfter)
+            expectIdsKept(action, acted, before, after, seen, textBefore, emptyAfter)
             for (const id of after) seen.add(id)
             // A `#name` typing went on after became a tag as typed (`at-tag-picker.ts`): let it land.
             // Its promises settle before the next macrotask; a timer would sleep the worker as well.
