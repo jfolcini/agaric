@@ -360,8 +360,7 @@ test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mo
     await expect(dot).toHaveCount(0)
 
     await pairOnePeer(page)
-    // The next scheduled sync, a minute after the last, loads the peer into
-    // the store the dot reads.
+    // The next sync the app starts by itself loads the peer into the store the dot reads.
     await page.clock.fastForward('01:05')
     await expect(dot).toHaveAttribute('data-sync-state', 'idle')
     await expect(dot).toContainClass('bg-sync-idle')
