@@ -96,6 +96,8 @@ async function recordVoiceNote(page: Page, seconds = 1) {
   const dialog = await openVoiceDialog(page)
   const started = Date.now()
   await dialog.getByRole('button', { name: 'Record' }).click()
+  const heard = dialog.getByTestId('microphone-level').locator('span')
+  await expect.poll(async () => (await heard.boundingBox())?.width ?? 0).toBeGreaterThan(10)
   await expect(dialog.getByRole('timer', { name: 'Recording time' })).toHaveText(
     new RegExp(`^0:0[${seconds}-9]$`),
   )
@@ -231,7 +233,7 @@ test('a WebM with a picture is refused as a video @attachments', async ({ page }
 
   await attachToSecondBlock(page, await savedAs(testInfo, 'clip.webm', base64))
   await expect(
-    page.locator('[data-sonner-toast]').getByText('video/webm cannot be attached'),
+    page.locator('[data-sonner-toast]').getByText('clip.webm cannot be attached'),
   ).toBeVisible()
   expect(await ipc(page, 'list_attachments', { blockId: SEED_IDS.BLOCK_GS_2 })).toEqual([])
 })

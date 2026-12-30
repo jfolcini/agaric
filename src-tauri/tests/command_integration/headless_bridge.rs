@@ -8,6 +8,7 @@
 //! another.
 
 use agaric_lib::headless::bridge::{Bridge, serve};
+use agaric_store::test_support::Part;
 use serde_json::{Value, json};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -119,28 +120,25 @@ fn a_kept_vault_is_what_every_later_reset_opens() {
     );
 }
 
+fn vault(root: &tempfile::TempDir, dir: &str) -> sqlx::sqlite::SqliteConnectOptions {
+    sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(root.path().join(dir).join("notes.db"))
+        .busy_timeout(WAIT)
+}
+
 /// A connection of the closed app can outlive its pools. While it is open the
-/// vault's last commits are only in the `-wal`; the template's last one folds
-/// the `-wal` in and deletes it on closing.
+/// vault's last commits are only in the `-wal`.
 #[test]
-fn a_copy_is_whole_while_connections_open_and_close_on_the_template() {
+fn a_copy_holds_the_commits_a_connection_keeps_in_the_wal() {
     use sqlx::{ConnectOptions as _, Connection as _};
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
 
     let root = tempfile::TempDir::new().unwrap();
-    let vault = |dir: &str| {
-        sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(root.path().join(dir).join("notes.db"))
-            .busy_timeout(WAIT)
-    };
-    let read = "SELECT count(*) FROM blocks";
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut bridge = Bridge::start(root.path()).expect("start the bridge");
 
-    let mut held = runtime.block_on(vault("vault-1").connect()).unwrap();
+    let mut held = runtime.block_on(vault(&root, "vault-1").connect()).unwrap();
     runtime
-        .block_on(sqlx::query(read).execute(&mut held))
+        .block_on(sqlx::query("SELECT count(*) FROM blocks").execute(&mut held))
         .unwrap();
     let seeded = create_page(&mut bridge, "seeded");
     call(&mut bridge, json!({ "op": "keep" })).expect("keep");
@@ -150,25 +148,45 @@ fn a_copy_is_whole_while_connections_open_and_close_on_the_template() {
         "a copy holds the commits still in the template's `-wal`"
     );
     runtime.block_on(held.close()).unwrap();
+}
+
+/// The last connection to close on the template folds the `-wal` in and
+/// deletes it.
+fn a_copy_is_whole_while_connections_open_and_close_on_the_template(part: Part) {
+    use sqlx::{ConnectOptions as _, Connection as _};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let root = tempfile::TempDir::new().unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut bridge = Bridge::start(root.path()).expect("start the bridge");
+    let seeded = create_page(&mut bridge, "seeded");
+    call(&mut bridge, json!({ "op": "keep" })).expect("keep");
 
     let done = Arc::new(AtomicBool::new(false));
-    let late = vault("template");
+    let late = vault(&root, "template");
     let connections = runtime.spawn({
         let done = done.clone();
         async move {
             while !done.load(Ordering::Relaxed) {
                 let mut conn = late.connect().await.expect("open the template");
-                sqlx::query(read).execute(&mut conn).await.expect("read it");
+                sqlx::query("SELECT count(*) FROM blocks")
+                    .execute(&mut conn)
+                    .await
+                    .expect("read it");
                 conn.close().await.expect("close it");
             }
         }
     });
-    for _ in 0..20 {
+    for _ in 0..part.share(20) {
         call(&mut bridge, json!({ "op": "reset" })).expect("reset");
         assert_eq!(page_title(&mut bridge, &seeded), Ok(json!("seeded")));
     }
     done.store(true, Ordering::Relaxed);
     runtime.block_on(connections).expect("the connections");
+}
+agaric_store::in_parts! {
+    a_copy_is_whole_while_connections_open_and_close_on_the_template: part_0 part_1
 }
 
 /// The payloads of the frames queued for `event`, oldest first. The app emits
@@ -445,8 +463,13 @@ fn settle_answers_once_the_change_feed_has_sent_everything() {
         before > 0,
         "the seed's events were sent before settle answered"
     );
-    // Past the lifecycle rebuild's debounce, the longest a pending event waits.
-    std::thread::sleep(Duration::from_secs(4));
-    let late: Vec<String> = std::iter::from_fn(|| events.try_recv().ok()).collect();
-    assert!(late.is_empty(), "events after settle answered: {late:?}");
+    // The feed sends in order, and what is pending joins the next event: one
+    // left over from the seed would come before the next write's or be in it.
+    let next = create_page(&mut bridge, "after the settle");
+    call(&mut bridge, json!({ "op": "settle" })).expect("settle");
+    let named: Vec<Value> = pushed(&mut events, "blocks:changed")
+        .iter()
+        .map(|payload| payload["changed_page_ids"].clone())
+        .collect();
+    assert_eq!(named, [json!([next])]);
 }

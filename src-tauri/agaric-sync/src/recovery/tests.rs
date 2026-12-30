@@ -2310,53 +2310,11 @@ async fn delete_attachment_stores_null_block_id() {
     );
 }
 
-/// Scale test: 10K ops spread across 10 block_ids plus one target block.
-/// Draft recovery for the target must complete correctly at 10K-op scale.
-///
-/// ## Why this is not (and cannot honestly be) `..._is_fast`
-///
-/// The name used to claim a wall-clock property (`_is_fast`) that the body
-/// never checked — the only thing that could fail it was the nextest
-/// harness timeout, which is CPU-contention headroom, not a perf budget
-/// (see `.config/nextest.toml`'s `terminate-after` comment). A genuine 2x
-/// regression (measured ~51s -> ~102s) would stay comfortably inside that
-/// leash and pass silently; a loaded box can redden it with nothing
-/// regressed at all (already observed: TIMED OUT at 120.048s under load).
-///
-/// ## The runtime that motivated #3560 was a fixture artifact
-///
-/// #3560 concluded the above while measuring 622ms insert vs 42.3s
-/// "recovery", and reasoned that the 42.3s was "proportional, unavoidable
-/// production work". That reasoning was sound but the premise was wrong.
-/// The 42.3s was NOT this test's subject: it was Step 1.5 boot replay
-/// (the boot-time op-log replay, added in 16b12af55 *after* this fixture landed)
-/// draining the 10K ops that the fixture's own seeding left unmaterialized — a shape
-/// production never has, since production materializes ops as it creates
-/// them. The seeding block below now marks those ops materialized, so
-/// replay drains nothing and `recover_elapsed` is draft recovery again.
-/// Measured on the same box: 39.0s -> 19.7ms recovery, 39.76s -> 0.72s
-/// total.
-///
-/// That does NOT resurrect `_is_fast`, and #3612 deliberately did not add a
-/// wall-clock budget in its place. With the replay cost gone, recovery at
-/// 10K ops measures 19.7-28.7ms — and with all three block_id indexes
-/// dropped, so the supersession query degrades to the full-table
-/// `SCAN op_log` this test exists to forbid, it measures 27.2ms. The
-/// regression is INVISIBLE to wall-clock at this scale: a budget loose
-/// enough not to flake would never fire, and one tight enough to fire would
-/// be measuring scheduler noise. The `EXPLAIN QUERY PLAN` assertion below
-/// is the guard with teeth; a timing assertion would only launder noise
-/// into the appearance of one.
-///
-/// A *narrower* stable proxy does exist and is asserted below, as a bonus
-/// guard rather than a justification for the name: `EXPLAIN QUERY PLAN` on
-/// the supersession-check query of `draft::write_draft_in_tx` (agaric-engine)
-/// pins that it resolves via a block-scoped index seek, not the O(N)
-/// full-table scan the migration-0030 comment warns about. That assertion
-/// only has teeth once the planner has statistics — see the `ANALYZE` and
-/// its comment inline below, which is load-bearing, not incidental.
+/// A draft is recovered beside a thousand ops of other blocks, and the query
+/// that looks for a newer op of its block seeks that block's ops: the plan is
+/// what shows a scan, which this few ops hide from a clock.
 #[tokio::test]
-async fn draft_recovery_at_10k_ops() {
+async fn draft_recovery_at_1k_ops() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-perf26scale";
 
@@ -2371,8 +2329,8 @@ async fn draft_recovery_at_10k_ops() {
         .await
         .unwrap();
 
-    // Generate 10 distinct block_ids (none equal to target) and 1000 ops
-    // per block = 10K ops total. All ops land in the far past so none
+    // Generate 10 distinct block_ids (none equal to target) and 100 ops
+    // per block = 1K ops total. All ops land in the far past so none
     // satisfy `created_at > draft.updated_at`.
     let mut noise_bids = Vec::with_capacity(10);
     for i in 0..10 {
@@ -2381,13 +2339,7 @@ async fn draft_recovery_at_10k_ops() {
         noise_bids.push(bid);
     }
 
-    let start = std::time::Instant::now();
-    // Wrap the 10K inserts in a single BEGIN IMMEDIATE transaction. The
-    // per-op `append_local_op_at` variant commits each insert separately,
-    // forcing 10K fsyncs and dominating the test wall-clock (~30s). Using
-    // the `_in_tx` variant inside one transaction reduces setup to ~1s
-    // while still exercising the same `append_local_op_in_tx` code path
-    // that production uses for atomic multi-op sequences.
+    // One transaction: an fsync per op would be most of this test.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
     for bid in &noise_bids {
         agaric_store::op_log::append_local_op_in_tx(
@@ -2406,7 +2358,7 @@ async fn draft_recovery_at_10k_ops() {
         )
         .await
         .unwrap();
-        for _ in 0..999 {
+        for _ in 0..99 {
             agaric_store::op_log::append_local_op_in_tx(
                 &mut tx,
                 device_id,
@@ -2427,15 +2379,9 @@ async fn draft_recovery_at_10k_ops() {
     // Mark the seeded ops as ALREADY MATERIALIZED.
     //
     // `append_local_op_in_tx` writes `op_log` rows without materializing
-    // them, so without this the 10K seeded ops are all "unmaterialized" and
-    // `recover_at_boot`'s Step 1.5 (boot-time op-log replay, added in 16b12af55
-    // *after* this fixture was written) drives every one of them through the
-    // full Materializer/Loro apply pipeline before draft recovery is even
-    // reached. Measured: 551ms to insert vs 39.0s to "recover" — 98.6% of
-    // this test's wall-clock was boot replay, not the block-scoped `op_log`
-    // lookup this test exists to guard. That is a fixture artifact, not a
-    // production shape: production materializes ops as they are created, so
-    // boot replay normally has a near-empty tail to drain.
+    // them, so without this `recover_at_boot`'s Step 1.5 replays every one
+    // before draft recovery is reached. Production materializes ops as they are
+    // created, so its replay has a near-empty tail to drain.
     //
     // Two rows are needed, and BOTH are load-bearing:
     //
@@ -2445,7 +2391,7 @@ async fn draft_recovery_at_10k_ops() {
     //    cursor, so Step 1.4's `heal_orphaned_apply_cursor` does NOT treat
     //    the cursor as orphaned. With `loro_doc_state` empty, a non-zero
     //    cursor means "the engine rehydrated to nothing", and the heal
-    //    rewinds the cursor to 0 — replaying all 10K ops again and undoing
+    //    rewinds the cursor to 0 — replaying every op again and undoing
     //    the whole point of this block. (Same shape as
     //    `replay::tests::apply_cursor_preserved_when_snapshot_current`.)
     //
@@ -2474,20 +2420,17 @@ async fn draft_recovery_at_10k_ops() {
         .execute(&pool)
         .await
         .unwrap();
-    let insert_elapsed = start.elapsed();
 
-    // Sanity: op_log has ~10K rows.
     let total_ops: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM op_log")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(
-        total_ops, 10_000,
-        "expected exactly 10K seeded ops, got {total_ops}"
+        total_ops, 1_000,
+        "expected exactly 1K seeded ops, got {total_ops}"
     );
 
-    // Bonus deterministic guard (does not carry the whole "_is_fast" claim
-    // — see the doc comment above): at 10K-op scale, the supersession-check
+    // The supersession-check
     // query `draft::write_draft_in_tx` runs for every draft
     // must resolve via a BLOCK-SCOPED index seek — migration 0030's whole
     // point — and never degrade to the full-table scan its comment warns
@@ -2554,25 +2497,21 @@ async fn draft_recovery_at_10k_ops() {
     assert!(
         plan_detail.contains("SEARCH op_log USING INDEX") && plan_detail.contains("(block_id=?)"),
         "draft recovery's supersession-check query must resolve via a \
-         BLOCK-SCOPED index seek at 10K-op scale (migration 0030), not via a \
+         BLOCK-SCOPED index seek (migration 0030), not via a \
          whole-device seek or a full-table scan: {plan_detail}"
     );
     // Release the pinned connection before recovery reaches for the pool.
     drop(conn);
 
-    // Run draft recovery. Without the indexed block_id column this would
-    // json_extract across 10K rows per draft lookup.
-    let recover_start = std::time::Instant::now();
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
-    let recover_elapsed = recover_start.elapsed();
 
     assert_eq!(
         report.drafts_recovered,
         vec![target.as_str().to_owned()],
-        "target draft must be recovered correctly at 10K scale"
+        "target draft must be recovered correctly"
     );
 
-    // Keep the fixture honest about what `recover_elapsed` measures.
+    // Keep the fixture honest: draft recovery, not replay, is what runs.
     //
     // Both halves are load-bearing and neither implies the other.
     // `ops_replayed == 0` alone is ALSO what a wholesale replay failure
@@ -2583,10 +2522,8 @@ async fn draft_recovery_at_10k_ops() {
     //
     // Together they assert the state the seeding block above set up actually
     // survived Step 1.4's heal: if a future change makes the heal rewind this
-    // cursor, or makes the replay walk ignore it, `recover_elapsed` silently
-    // goes back to being ~99% boot replay and this test stops measuring the
-    // block-scoped lookup at all — with no other signal, exactly as happened
-    // between c5b07d5a3 and 16b12af55.
+    // cursor, or makes the replay walk ignore it, this test silently becomes one
+    // of boot replay.
     assert_eq!(
         report.ops_replayed, 0,
         "the seeded ops must already be materialized so boot replay has \
@@ -2598,11 +2535,6 @@ async fn draft_recovery_at_10k_ops() {
         "boot replay must be a clean no-op, not a swallowed failure that also \
          reports ops_replayed = 0: {:?}",
         report.replay_errors
-    );
-
-    eprintln!(
-        "draft_recovery_at_10k_ops: \
-         inserted 10K ops in {insert_elapsed:?}, recovered in {recover_elapsed:?}"
     );
 }
 
@@ -2663,7 +2595,7 @@ fn collapse_tolerates_crlf() {
     );
 }
 
-/// Drift guard for the duplicated SQL in `draft_recovery_at_10k_ops`.
+/// Drift guard for the duplicated SQL in `draft_recovery_at_1k_ops`.
 ///
 /// That test runs `EXPLAIN QUERY PLAN` over its own copy of the
 /// supersession-check query of `agaric_engine::draft::write_draft_in_tx`,
@@ -2685,7 +2617,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("../../../agaric-engine/src/draft.rs")).contains(SUPERSESSION_SQL),
         "the supersession-check query in agaric-engine's draft.rs changed; update the \
-         EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops (and this \
+         EXPLAIN QUERY PLAN copy in draft_recovery_at_1k_ops (and this \
          guard) to match, or that plan assertion silently stops describing \
          production"
     );
@@ -2693,7 +2625,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("tests.rs"))
             .contains(&format!("EXPLAIN QUERY PLAN {SUPERSESSION_SQL}")),
-        "the EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops no \
+        "the EXPLAIN QUERY PLAN copy in draft_recovery_at_1k_ops no \
          longer matches the supersession-check query"
     );
 }
@@ -2747,55 +2679,32 @@ async fn find_prev_edit_create_fallback_seeks_block_created_index_6522() {
     );
 }
 
-/// SQLite caps bind parameters at `MAX_SQL_PARAMS` (999). A multi-
-/// thousand-block paste crash can leave > 999 rows in `block_drafts`; the
-/// boot-recovery batch query must chunk the IN clause or it fails with
-/// "too many SQL variables". This test seeds ~1100 drafts and asserts
-/// `recover_at_boot` returns Ok and processes every draft.
-///
-/// migration 0038 added a FK from `block_drafts.block_id` to
-/// `blocks(id) ON DELETE CASCADE`, so each draft now needs a real
-/// parent block — the historical "no `blocks` rows so everything lands
-/// in the already-flushed bucket" shape can't be staged anymore.
-/// The drafts are unflushed (FAR_FUTURE timestamps would over-complicate
-/// per-draft recovery), so they end up in the recovered bucket; the
-/// chunking guarantee under test is unchanged.
+/// The query for the drafts' live blocks binds one id per draft, so it runs in
+/// chunks: the drafts of every chunk are recovered.
 #[tokio::test]
-async fn recover_at_boot_handles_more_than_999_drafts() {
+async fn recover_at_boot_handles_more_drafts_than_one_query_binds() {
+    const CHUNK: usize = 3;
     let (pool, _dir) = test_pool().await;
-
-    const N: usize = 1100;
-    for i in 0..N {
-        // Use a wide block_id namespace so chunk boundaries (999, 998 per
-        // chunk depending on MAX_SQL_PARAMS - 1) don't collide.
-        let bid = format!("BLK-{i:05}");
-        insert_test_block(&pool, &bid, "x").await;
-        save_draft(&pool, "dev-1", &bid, "x", None).await.unwrap();
+    let mut blocks = Vec::new();
+    for i in 0..2 * CHUNK + 1 {
+        let block = format!("BLK-{i:05}");
+        insert_test_block(&pool, &block, "x").await;
+        save_draft(&pool, "dev-1", &block, "y", None).await.unwrap();
+        blocks.push(block);
     }
 
-    // Sanity: all rows landed.
-    let seeded: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM block_drafts")
-        .fetch_one(&pool)
+    let recovery = recover_at_boot_test(&pool, "dev-1");
+    let mut report = agaric_store::pagination::with_lowered_cap(CHUNK, recovery)
         .await
         .unwrap();
-    assert_eq!(seeded, i64::try_from(N).expect("test constant N fits i64"));
 
-    let report = recover_at_boot_test(&pool, "dev-1").await.unwrap();
-
-    // What matters is that the batch IN-clause query did not blow up
-    // with SQLITE_TOOBIG. Whether each draft lands in the "recovered"
-    // or "already_flushed" bucket depends on op_log content; the sum
-    // of the two must equal N.
     assert!(
         report.draft_errors.is_empty(),
         "no per-draft errors expected, got: {:?}",
         report.draft_errors,
     );
-    assert_eq!(
-        report.drafts_recovered.len() as u64 + report.drafts_already_flushed,
-        N as u64,
-        "every seeded draft must be accounted for",
-    );
+    report.drafts_recovered.sort_unstable();
+    assert_eq!(report.drafts_recovered, blocks);
 
     // Drafts are deleted regardless of bucket — confirm cleanup.
     let remaining: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM block_drafts")
@@ -3149,14 +3058,18 @@ async fn replay_re_derives_per_block_indexes_3298() {
 }
 
 /// Boot replay hands each chunk's fan-out to the background queue as one
-/// task. Dispatched per op, a replay of a few hundred ops offers the queue
-/// more tasks than it holds before its consumer runs, and the surplus is shed
-/// to the retry queue.
+/// task. Dispatched per op, a long replay offers the queue more tasks than it
+/// holds before its consumer runs, and the surplus is shed to the retry queue.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn replay_of_several_hundred_ops_sheds_no_background_task() {
+async fn replay_of_more_ops_than_the_queue_holds_sheds_no_background_task() {
     let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-    const N: i64 = 450;
+    // A create queues several tasks, so this many overflow a queue of `CAPACITY`.
+    const N: i64 = 20;
+    const CAPACITY: usize = 20;
+    let mat = agaric_store::pagination::with_lowered_cap(CAPACITY, async {
+        Materializer::new(pool.clone())
+    })
+    .await;
     for i in 1..=N {
         append_local_op(
             &pool,

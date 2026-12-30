@@ -308,7 +308,11 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(3)
     expect(await stored(page, alpha, `canvas_edge_${beta}`)).toBe('{}')
+    // The canvas comes back as it was left, with the connector selected.
+    await expect(edge).toHaveAttribute('data-selected', '')
     await viewport(page).focus()
+    await page.keyboard.press('Escape')
+    await expect(edge).not.toHaveAttribute('data-selected')
     await page.keyboard.press('Tab')
     await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
     await page.keyboard.press('Shift+F10')

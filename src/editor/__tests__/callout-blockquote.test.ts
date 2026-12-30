@@ -49,6 +49,7 @@ describe('CalloutBlockquote', () => {
       ],
     })
     expect(editor.getHTML()).toContain('data-callout-type="warning"')
+    expect(editor.getHTML()).toContain('data-callout-label="Warning"')
     // …and round-trips through getJSON.
     expect(editor.getJSON().content?.[0]?.attrs?.['calloutType']).toBe('warning')
   })
@@ -71,6 +72,8 @@ describe('CalloutBlockquote', () => {
       ],
     })
     expect(editor.getHTML()).toContain('data-callout-fold="-"')
+    expect(editor.getHTML()).toContain('data-callout-style="warning"')
+    expect(editor.getHTML()).toContain('data-callout-label="Faq"')
     expect(editor.getJSON().content?.[0]?.attrs?.['calloutFold']).toBe('-')
   })
 

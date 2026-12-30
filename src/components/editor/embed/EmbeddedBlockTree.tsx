@@ -337,8 +337,9 @@ function EmbeddedRowBody({
   return (
     <>
       {task !== null && (
-        // The tick changes no text and no structure, so it needs no unlock.
-        <div className="flex min-h-block-line flex-shrink-0 items-center pl-1">
+        // The tick changes no text and no structure, so it needs no unlock. An embed's
+        // lines are lower than a block's, so the checkbox has its drop without the token.
+        <div className="flex [--marker-drop:0px] min-h-block-line flex-shrink-0 items-center pl-1">
           <TaskMarkerButton
             blockId={row.id}
             textId={textId}

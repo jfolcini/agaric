@@ -230,6 +230,58 @@ describe('AttachmentRenderer', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('offers the file for download when its bytes are no image the webview can draw', async () => {
+    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />)
+    fireEvent.error(await screen.findByRole('img'))
+    expect(screen.getByTestId('attachment-image-error')).toHaveTextContent(
+      t('attachment.imageLoadFailed'),
+    )
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /photo\.png/ })).toBeInTheDocument()
+  })
+
+  it('keeps the place of a picture seen before while its bytes are read', async () => {
+    const { unmount } = render(
+      <AttachmentRenderer {...baseProps} attachments={[makeAttachment({ id: 'seen' })]} />,
+    )
+    const picture = await screen.findByRole('img')
+    Object.defineProperties(picture, {
+      naturalWidth: { value: 640 },
+      naturalHeight: { value: 480 },
+    })
+    fireEvent.load(picture)
+    unmount()
+
+    _resetAttachmentObjectUrlsForTest()
+    MockIntersectionObserver.autoEnter = false
+    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment({ id: 'seen' })]} />)
+    const place = decodeURIComponent(screen.getByRole('img').getAttribute('src') ?? '')
+    expect(place).toContain('width="640" height="480"')
+    expect(screen.getByRole('button', { name: /full/i })).toBeDisabled()
+
+    act(() => {
+      for (const observer of MockIntersectionObserver.instances) observer.enterAll()
+    })
+    await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).toMatch(/^blob:/))
+  })
+
+  it('puts a file on a line of its own under the pictures, at the start whatever their alignment', () => {
+    render(
+      <AttachmentRenderer
+        {...baseProps}
+        imageAlignment="right"
+        attachments={[
+          makeAttachment({ id: 'pdf', filename: 'a.pdf', mime_type: 'application/pdf' }),
+          makeAttachment(),
+        ]}
+      />,
+    )
+    const [pictures, files] = Array.from(screen.getByTestId('attachment-section').children)
+    expect(pictures).toHaveClass('justify-end')
+    expect(files).toHaveTextContent('a.pdf')
+    expect(files?.className).not.toMatch(/justify-/)
+  })
+
   it('shows the image resize toolbar on the hovered picture of two alone', async () => {
     render(
       <AttachmentRenderer
@@ -955,7 +1007,7 @@ describe('AttachmentRenderer', () => {
     await screen.findByRole('img')
     const wrapper = container.querySelector('[data-testid="image-resize-wrapper"]') as HTMLElement
     expect(wrapper.getAttribute('role')).toBe('group')
-    expect(wrapper.getAttribute('aria-label')).toBe('Toggle resize toolbar')
+    expect(wrapper.getAttribute('aria-label')).toBe('photo.png')
     expect(wrapper.getAttribute('tabindex')).toBe('0')
   })
 
@@ -967,8 +1019,8 @@ describe('AttachmentRenderer', () => {
    * stylesheet) and pointer-capture no-ops on the handle.
    */
   function primeResize(handle: HTMLElement, container: HTMLElement, rowWidth: number): void {
-    const section = container.querySelector('[data-testid="attachment-section"]') as HTMLElement
-    Object.defineProperty(section, 'clientWidth', { configurable: true, value: rowWidth })
+    const row = container.querySelector('[data-testid="attachment-section"]')?.firstElementChild
+    Object.defineProperty(row, 'clientWidth', { configurable: true, value: rowWidth })
     ;(handle as unknown as { setPointerCapture: () => void }).setPointerCapture = vi.fn()
     ;(handle as unknown as { releasePointerCapture: () => void }).releasePointerCapture = vi.fn()
   }
@@ -1111,6 +1163,36 @@ describe('AttachmentRenderer', () => {
     expect(mockedSetProperty).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['Escape', () => void fireEvent.keyDown(document.body, { key: 'Escape' })],
+    [
+      'a touch the system takes away',
+      () => void fireEvent.pointerCancel(screen.getByTestId('image-resize-handle')),
+    ],
+  ])('%s gives a drag up: the width stays, and nothing is saved', async (_how, giveUp) => {
+    const { container } = render(
+      <AttachmentRenderer {...baseProps} imageWidth="100" attachments={[makeAttachment()]} />,
+    )
+    await screen.findByRole('img')
+    const handle = screen.getByTestId('image-resize-handle')
+    primeResize(handle, container, 200)
+    const heard = vi.fn()
+    document.addEventListener('keydown', heard)
+    onTestFinished(() => document.removeEventListener('keydown', heard))
+
+    fireEvent.pointerDown(handle, { clientX: 150, pointerId: 1 })
+    expect(screen.getByTestId('image-resize-live')).toBeInTheDocument()
+    giveUp()
+    expect(screen.queryByTestId('image-resize-live')).toBeNull()
+    fireEvent.pointerUp(handle, { clientX: 150, pointerId: 1 })
+    expect(mockedSetProperty).not.toHaveBeenCalled()
+    // The block's own Escape, which leaves the editor, does not hear this one.
+    expect(heard).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(heard).toHaveBeenCalledOnce()
+  })
+
   // ---- #212 item 3: captions / alt-text ----
 
   it('uses the filename as alt when there is no caption', async () => {
@@ -1169,6 +1251,20 @@ describe('AttachmentRenderer', () => {
       value_ref: null,
       value_bool: null,
     })
+  })
+
+  it('Escape in the caption brings the stored one back and leaves the field', async () => {
+    const user = userEvent.setup()
+    render(
+      <AttachmentRenderer {...baseProps} imageCaption="Sunset" attachments={[makeAttachment()]} />,
+    )
+    await screen.findByRole('img')
+    const caption = screen.getByTestId('image-caption-input')
+    await user.click(caption)
+    await user.type(caption, ' over the bay{Escape}')
+    expect(caption).not.toHaveFocus()
+    expect(caption).toHaveValue('Sunset')
+    expect(mockedSetProperty).not.toHaveBeenCalled()
   })
 
   it('does not persist the caption when it is unchanged on blur', async () => {
@@ -1349,7 +1445,7 @@ describe('AttachmentRenderer', () => {
     await screen.findByRole('img')
     const row = container.querySelector('[data-testid="attachment-section"]') as HTMLElement
     expect(row.getAttribute('data-alignment')).toBe('center')
-    expect(row.style.justifyContent).toBe('center')
+    expect(row.firstElementChild).toHaveClass('justify-center')
   })
 
   it('applies the stored alignment to the image row (#212 item 4)', async () => {
@@ -1359,7 +1455,7 @@ describe('AttachmentRenderer', () => {
     await screen.findByRole('img')
     const row = container.querySelector('[data-testid="attachment-section"]') as HTMLElement
     expect(row.getAttribute('data-alignment')).toBe('right')
-    expect(row.style.justifyContent).toBe('flex-end')
+    expect(row.firstElementChild).toHaveClass('justify-end')
   })
 
   it('setting alignment via the toolbar persists image_alignment and re-renders (#212 item 4)', async () => {
@@ -1396,7 +1492,7 @@ describe('AttachmentRenderer', () => {
       />,
     )
     const row = container.querySelector('[data-testid="attachment-section"]') as HTMLElement
-    expect(row.style.justifyContent).toBe('flex-start')
+    expect(row.firstElementChild).toHaveClass('justify-start')
   })
 
   // ---- #758 item 5: viewport-gated byte read ----

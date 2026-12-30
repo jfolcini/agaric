@@ -89,6 +89,7 @@ use super::conformance_query::run_query_steps;
 use super::conformance_snapshot::canonical_label_map;
 use agaric_engine::proptest_db_harness::{HARNESS_SPACE_IDS, op_chain_strategy, resolve_chain};
 use agaric_store::op::{OpPayload, SPACE_PROPERTY_KEY};
+use agaric_store::test_support::Part;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::sample::Index;
 use proptest::test_runner::{
@@ -1063,16 +1064,22 @@ fn mock_matches_backend_on_generated_op_chains_4669() {
 }
 
 /// The same comparison over the same chains on every run, so it gates a PR.
-#[test]
-fn mock_matches_backend_on_fixed_seed_op_chains_6567() {
+fn mock_matches_backend_on_fixed_seed_op_chains_6567(part: Part) {
     let config = Config {
-        cases: FIXED_SEED_CASES,
+        cases: part.share(FIXED_SEED_CASES),
         max_shrink_time: SHRINK_BUDGET_MS,
         failure_persistence: None,
         ..Config::default()
     };
-    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &FIXED_SEED);
+    let mut seed = FIXED_SEED;
+    seed[0] = u8::try_from(part.number).unwrap();
+    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &seed);
     run_differential_fuzz(TestRunner::new_with_rng(config, rng));
+}
+agaric_store::in_parts! {
+    mock_matches_backend_on_fixed_seed_op_chains_6567:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15
 }
 
 /// Run `runner`'s chains through the backend and the mock, panic on the first
