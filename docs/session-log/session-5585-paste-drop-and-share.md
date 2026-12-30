@@ -1,4 +1,4 @@
-# Session 5561 — Pasting, dropping and sharing text
+# Session 5585 — Pasting, dropping and sharing text
 
 Last of three pull requests for #8047: what other programs copy, where it goes, and text given to another app.
 
@@ -11,6 +11,8 @@ Last of three pull requests for #8047: what other programs copy, where it goes, 
 - **Share… on Android** is `AgaricShareBridge.shareText`: the text goes in the intent, so it has a length limit, and nothing is written to a file.
 
 **Trap.** A cut of highlighted words, with a paste pressed right behind it, has nothing selected and no caret when the key arrives, and a caret once the cut is done. The new paste at the end of the page then ran beside the editor's own. `use-block-paste.ts` looks again after the wait; `copy-blocks.spec.ts` had caught it.
+
+**The bar of selected words refused a drop.** It shows a quarter of a second after words are selected, so a drag begun sooner had it come up over the line below. `SelectionBubbleMenu` stays away while something is dragged; one in four runs under load had shown it.
 
 **What the review found.** Text is code when two lines are indented, and that caught nested `•` lists, wrapped letters with a link and Markdown with a command in it: a bullet, a link, an address alone, a heading or bold words mean it is not. A comment of several lines means it is, though its lines start like a list. A drop on a divider or a formula replaced it, since such a block opens selected; the text goes below it now. `colspan="100%"` made a table of a hundred columns.
 
