@@ -94,7 +94,7 @@ export function DiagramViewer({
     },
     [setNode],
   )
-  // The whole screen takes gestures: the fitted diagram can be a thin strip.
+  // All the room between the buttons takes gestures: the fitted diagram can be a thin strip.
   const setGestureArea = useCallback(
     (node: HTMLDivElement | null) => {
       setViewport(node)

@@ -569,7 +569,7 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
     await expect(surface).toBeVisible()
     const fitted = await surfaceTransform(surface)
     // Bottom-right of the screen, well below the fitted diagram.
-    const outside = { x: VIEWPORTS.desktop.width - 100, y: VIEWPORTS.desktop.height - 60 }
+    const outside = { x: VIEWPORTS.desktop.width - 100, y: VIEWPORTS.desktop.height - 100 }
     const { y, height } = await boxOf(surface)
     expect(outside.y).toBeGreaterThan(y + height * 2)
 
