@@ -29,6 +29,7 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { registerGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { queryClient } from '@/lib/query-client'
+import { loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 
 // The row imports `registerGlobalShortcut`/`unregisterGlobalShortcut`
 // from `@/lib/platform/global-shortcut`; stub them so nothing reaches the
@@ -128,8 +129,7 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
   it('shows the chord as one key chip and names the edit input by the row label', () => {
     render(<QuickCaptureRow />)
     const binding = screen.getByTestId('quick-capture-shortcut-binding')
-    expect(binding.tagName).toBe('KBD')
-    expect(binding).toHaveTextContent('Ctrl+Alt+N')
+    expect(binding.querySelector('kbd')).toHaveTextContent('Ctrl+Alt+N')
 
     fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
     const input = screen.getByLabelText(t('settings.quickCapture.label'))
@@ -149,6 +149,53 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     expect(screen.getByLabelText('Quick capture')).toHaveAccessibleDescription(
       t('settings.quickCapture.descriptionWayland'),
     )
+  })
+
+  it('takes the chord by pressing it, and Enter saves it', async () => {
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    expect(input).toHaveFocus()
+
+    expect(
+      fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }),
+    ).toBe(false)
+    expect(input).toHaveValue('Ctrl+Shift+J')
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('quick-capture-shortcut-binding')).toHaveTextContent(
+      'Ctrl+Shift+J',
+    )
+    expect(registerGlobalShortcut).toHaveBeenCalledExactlyOnceWith(
+      'Ctrl+Shift+J',
+      expect.any(Function),
+    )
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Shift+J')
+  })
+
+  it('Escape leaves the chord as it was', () => {
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('Ctrl+Alt+N')
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+N')
+  })
+
+  it('an emptied chord is no key, for the next start too', async () => {
+    const { unmount } = render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId('quick-capture-shortcut-input')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('quick-capture-shortcut-binding')).toHaveTextContent('No key')
+    expect(registerGlobalShortcut).not.toHaveBeenCalled()
+    unmount()
+    render(<QuickCaptureRow />)
+    expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('No key')
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

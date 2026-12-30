@@ -7,7 +7,7 @@
 import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
 
 test.describe('Settings › Keyboard binding validation @settings', () => {
-  test('a modifier-only, unknown or empty binding is refused and the old chord stays live', async ({
+  test('a modifier-only or unknown binding is refused and the old chord stays live', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -19,7 +19,7 @@ test.describe('Settings › Keyboard binding validation @settings', () => {
       .filter({ hasText: 'Toggle sidebar' })
 
     await row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar', exact: true }).click()
-    const input = row.getByPlaceholder('Type new key binding...')
+    const input = row.getByPlaceholder('Press the new keys')
     const save = row.getByRole('button', { name: 'Save', exact: true })
 
     for (const [binding, message] of [
@@ -32,12 +32,6 @@ test.describe('Settings › Keyboard binding validation @settings', () => {
       await input.press('Enter')
       await expect(input).toHaveValue(binding)
     }
-
-    await input.fill('')
-    await expect(page.getByText('Key binding cannot be empty', { exact: true })).toBeVisible()
-    await expect(save).toBeDisabled()
-    await input.press('Enter')
-    await expect(input).toBeVisible()
 
     await row.getByRole('button', { name: 'Cancel', exact: true }).click()
     await navigateToView(page, 'Journal')

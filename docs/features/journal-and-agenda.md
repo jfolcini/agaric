@@ -241,7 +241,7 @@ A repeating task with neither a due nor a scheduled date makes no next occurrenc
 Quick capture jots a note into today's journal of the active space without leaving what you are doing.
 Open it:
 
-- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background (on Linux under Wayland only while Agaric is in front); change the keys in the first row of Settings › Keyboard;
+- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background (on Linux under Wayland only while Agaric is in front); change the keys, or take them away, in the first row of Settings › Keyboard;
 - with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](settings.md) (desktop);
 - with the red pen button in the middle of a phone's bottom bar, or *Quick capture* under *New page* in a touch tablet's sidebar;
 - by holding Agaric's icon on Android and choosing *New note*;

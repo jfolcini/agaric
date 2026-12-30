@@ -301,7 +301,7 @@ export function DeviceManagement(): React.ReactElement {
             <>
               {/* #2506 — mDNS-disabled banner. Only rendered once the daemon
                   has actually reported a failed init (live event or
-                  mount-time backfill); the always-on hint below covers the
+                  mount-time backfill); the hint below covers the
                   general "mDNS might be unavailable" case. */}
               {mdnsStatus.disabled && (
                 <output
@@ -343,11 +343,12 @@ export function DeviceManagement(): React.ReactElement {
                 </Alert>
               )}
 
-              {/* Manual IP hint */}
-              <p className="manual-ip-hint text-xs text-muted-foreground mb-4">
-                <Globe className="inline h-3 w-3 mr-1 align-text-bottom" />
-                {t('status.manualIpHint')}
-              </p>
+              {peers.length > 0 && (
+                <p className="manual-ip-hint text-xs text-muted-foreground mb-4">
+                  <Globe className="inline h-3 w-3 mr-1 align-text-bottom" />
+                  {t('status.manualIpHint')}
+                </p>
+              )}
 
               {/* Pair New Device button */}
               <Button

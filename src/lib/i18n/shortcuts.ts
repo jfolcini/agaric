@@ -198,6 +198,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Focus mode on or off',
   'keyboard.createNewPage': 'Create new page',
   'keyboard.showKeyboardShortcuts': 'Show keyboard shortcuts',
+  'keyboard.openSettings': 'Open Settings',
 
   // Translators: Page editor section, while a page is open: save it as a Markdown file, show it
   // in the Graph view (map of linked pages), and switch its edit mode: "as blocks" (one block
@@ -311,12 +312,14 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.customized': 'Customized',
   'keyboard.settings.noKey': 'No key',
 
-  // Translators: Inline key-combination editor: input placeholder, format hint and error messages.
+  // Translators: Inline key-combination editor: input placeholder, hint and error messages.
+  // The keys can be pressed or typed; {{keys}} = an example. An empty field
+  // leaves the action without a shortcut.
   // Key names (Ctrl, Shift, E, F1-F24, Escape, Enter, Tab, Page Up, Arrow Up…) are what the user
   // types, so keep them in English. "Modifier" keys are Ctrl, Shift, Alt and Cmd.
-  'keyboard.settings.typeNewBinding': 'Type new key binding...',
-  'keyboard.settings.formatHint': 'Format: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'Key binding cannot be empty',
+  'keyboard.settings.typeNewBinding': 'Press the new keys',
+  'keyboard.settings.formatHint':
+    'Press the keys, or type them as in {{keys}}. Leave empty for no key.',
   'keyboard.settings.validationModifierOnly': 'Binding must include at least one non-modifier key',
   'keyboard.settings.validationUnknownKey':
     'Unrecognized key name. Use a single character, F1-F24, or a key name like Escape, Enter, Tab, Backspace, Delete, Home, End, Page Up, Page Down, Space, or Arrow Up',

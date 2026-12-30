@@ -137,6 +137,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleFocusMode': 'Fokusmodus ein-/ausschalten',
   'keyboard.createNewPage': 'Neue Seite erstellen',
   'keyboard.showKeyboardShortcuts': 'Tastenkürzel anzeigen',
+  'keyboard.openSettings': 'Einstellungen öffnen',
   'keyboard.exportPageMarkdown': 'Seite als Markdown kopieren',
   'keyboard.showPageInGraph': 'Diese Seite im Graph anzeigen',
   'keyboard.togglePageMode':
@@ -204,9 +205,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.settings.conflictWarning': 'Konflikt mit: {{shortcuts}}',
   'keyboard.settings.customized': 'Angepasst',
   'keyboard.settings.noKey': 'Keine Taste',
-  'keyboard.settings.typeNewBinding': 'Neue Tastenkombination eingeben...',
-  'keyboard.settings.formatHint': 'Eingabeformat: Ctrl + Shift + E',
-  'keyboard.settings.emptyBinding': 'Die Tastenkombination darf nicht leer sein',
+  'keyboard.settings.typeNewBinding': 'Neue Tasten drücken',
+  'keyboard.settings.formatHint':
+    'Drücke die Tasten oder tippe sie wie in {{keys}}. Leer lassen für keine Taste.',
   'keyboard.settings.validationModifierOnly':
     'Die Tastenkombination muss mindestens eine Taste enthalten, die keine Modifikatortaste ist',
   'keyboard.settings.validationUnknownKey':

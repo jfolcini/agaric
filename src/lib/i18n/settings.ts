@@ -51,11 +51,11 @@ export const settings: Record<string, string> = {
   'settings.tabGeneral': 'General',
   'settings.tabSpaces': 'Spaces',
 
-  // Translators: Settings › Spaces: intro text, then the "Open on launch" dropdown row (which
+  // Translators: Settings › Spaces: intro text, then the "Space at startup" dropdown row (which
   // space the app opens in) and its first option, "Last used" (the space you were in last).
   'settings.spaces.description':
     'Spaces keep notes such as work and personal apart; pages, tags and links never cross between them.',
-  'settings.spaces.openOnLaunchLabel': 'Open on launch',
+  'settings.spaces.openOnLaunchLabel': 'Space at startup',
   'settings.spaces.openOnLaunchHelp':
     'The space this device opens in when Agaric starts. Last used keeps the space you were in.',
   'settings.spaces.lastUsed': 'Last used',
@@ -68,9 +68,11 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Editor: "Edit pages as" dropdown, its description and its options:
   // "Blocks" (one block at a time) and "Page" (the whole page as one document); use the same
-  // words as the edit-mode switch in the page header. {{keys}} is a key combination; keep it.
+  // words as the edit-mode switch in the page header. The second description is shown where there is
+  // a keyboard; {{keys}} is a key combination; keep it.
   'settings.editor.editModeLabel': 'Edit pages as',
-  'settings.editor.editModeHelp':
+  'settings.editor.editModeHelp': 'Edit one block at a time, or the whole page as one text.',
+  'settings.editor.editModeHelpKeys':
     'Edit one block at a time, or the whole page as one text; {{keys}} switches the page on screen.',
   'settings.editor.editModeBlocks': 'Blocks',
   'settings.editor.editModePage': 'Page',
@@ -210,6 +212,10 @@ export const settings: Record<string, string> = {
   // label and description. Its options are percentages.
   'settings.zoomLabel': 'Zoom',
   'settings.zoomHelp': 'Scales the whole interface: sidebar, menus, dialogs and notes.',
+  // Translators: The message the zoom keys leave: the level as a percentage, and its button back
+  // to 100%.
+  'settings.zoomLevel': 'Zoom {{level}}',
+  'settings.zoomReset': 'Reset',
 
   // Translators: Settings › Appearance: Animations dropdown: label, description, options.
   // "System" follows the device's reduced-motion setting; "Full", "Fast", "Off" are speeds.
@@ -290,11 +296,12 @@ export const settings: Record<string, string> = {
   'notifications.reminderTimeDescription':
     'When a task due today is announced; opening Agaric later that day still announces it once.',
 
-  // Translators: Error toasts of the Tasks & reminders tab.
+  // Translators: Tasks & reminders tab: shown in place of its rows with a Retry button, and an
+  // error toast.
   'notifications.settingsLoadFailed': 'Could not load reminder settings',
   'notifications.settingsSaveFailed': 'Could not save reminder settings',
 
-  // Translators: Settings › Tasks & reminders: heading over the test notification and, on Android,
+  // Translators: Settings › Tasks & reminders: name of the row with the test notification and, on Android,
   // the request for the system's permission to show notifications, with the toasts after asking.
   'notifications.permissionLabel': 'Check notifications',
   'notifications.permissionDescription':
@@ -622,10 +629,10 @@ export const settings: Record<string, string> = {
   // the list of every section. Screen-reader label and tooltip.
   'settings.backToSections': 'Back to all settings',
 
-  // Translators: Settings › General: "Open on startup" dropdown, its help line, and its options:
+  // Translators: Settings › General: "View at startup" dropdown, its help line, and its options:
   // restore the view the app was closed on, or open the journal on today as a day, the continuous
   // stream of days, or the agenda (labelled by `journal.agendaTab`).
-  'settings.startupViewLabel': 'Open on startup',
+  'settings.startupViewLabel': 'View at startup',
   'settings.startupViewHelp': 'What Agaric shows when it starts on this device.',
   'settings.journalHeading': 'Journal',
   'settings.moreAbout': 'More about “{{setting}}”',
@@ -675,33 +682,35 @@ export const settings: Record<string, string> = {
   // write what a person would type to find it, leaving out words already in the setting's name.
   'settings.search.language': 'locale translation',
   'settings.search.startup': 'start launch boot login autostart startup',
+  'settings.search.keepRunning': 'tray quit close exit background',
   'settings.search.weekStart': 'calendar first day sunday monday',
-  'settings.search.theme': 'dark light night mode colors colours',
-  'settings.search.fontSize': 'font letters bigger smaller larger',
-  'settings.search.look': 'mushroom cream paper picture style skin red green forest glow',
+  'settings.search.theme': 'dark light night mode colors colours background look appearance',
+  'settings.search.fontSize': 'font letters bigger smaller larger zoom size accessibility',
+  'settings.search.look':
+    'mushroom cream paper picture style skin red green forest glow appearance',
   'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
-  'settings.search.zoom': 'scale size bigger smaller larger',
-  'settings.search.motion': 'movement effects transitions',
+  'settings.search.zoom': 'scale size bigger smaller larger accessibility',
+  'settings.search.motion': 'movement effects transitions motion reduce animation accessibility',
   'settings.search.tooltipDelay': 'hover hints',
   'settings.search.customCss': 'style stylesheet',
   'settings.search.editMode': 'page mode document',
   'settings.search.revealMarkdown': 'formatting marks source',
   'settings.search.externalImage': 'pictures photos privacy',
-  'settings.search.keyboard': 'shortcuts hotkeys keys bindings',
+  'settings.search.keyboard': 'shortcuts hotkeys keys bindings reset defaults keyboard keybinding',
   'settings.search.notifications': 'notifications alerts permission',
   'settings.search.spaces': 'workspaces',
-  'settings.search.properties': 'fields metadata',
+  'settings.search.properties': 'fields metadata property',
   'settings.search.agent': 'AI assistant Claude MCP',
-  'settings.search.integrations': 'token issues pull requests',
-  'settings.search.sync': 'pair phone computer wifi',
+  'settings.search.integrations': 'token issues pull requests password key API login',
+  'settings.search.sync': 'pair phone computer wifi cloud offline QR device',
   'settings.search.internetRelay': 'relay remote online',
   'settings.search.localAddress': 'IP port network',
   'settings.search.import': 'import',
   'settings.search.export': 'export download zip',
   'settings.search.mirror': 'mirror markdown files',
   'settings.search.mirrorFolder': 'mirror markdown files read changes back ask copy attachments',
-  'settings.search.snapshot': 'backup copy restore',
+  'settings.search.snapshot': 'backup copy restore storage data database',
   'settings.search.reference': 'help keys keyboard markdown formatting guide manual cheat sheet',
   'settings.search.howTo': 'help how to tutorial learn manual documentation examples',
   'settings.search.reportBug': 'feedback problem error crash',

@@ -15,6 +15,7 @@
  * variants split out for users who explicitly customize per device.
  */
 
+import { pressedBinding } from '@/lib/keyboard-config/record'
 import { isMac } from '@/lib/platform'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
@@ -35,14 +36,19 @@ export function defaultQuickCaptureShortcut(): string {
   return isMac() ? 'Cmd+Alt+N' : 'Ctrl+Alt+N'
 }
 
+/** Stored for "no key": the preference reads `''` when nothing is stored. */
+const NO_SHORTCUT = 'none'
+
 /**
  * Read the user-configured chord from localStorage, falling back to
  * [`defaultQuickCaptureShortcut`] when the key is unset, the value is
- * empty, or the storage API is unavailable (SSR / corrupted profile).
+ * empty, or the storage API is unavailable (SSR / corrupted profile). `''` when
+ * the user took its key away.
  */
 export function loadQuickCaptureShortcut(): string {
   if (typeof window === 'undefined') return defaultQuickCaptureShortcut()
   const stored = readPreference(PREFERENCES.quickCaptureShortcut)
+  if (stored === NO_SHORTCUT) return ''
   return stored.trim().length > 0 ? stored : defaultQuickCaptureShortcut()
 }
 
@@ -68,6 +74,15 @@ export function acceleratorToKeys(accelerator: string): string {
     .join(' + ')
 }
 
+/** A key press as an accelerator, or `null` when it is typing (`pressedBinding`). */
+export function pressedAccelerator(e: Parameters<typeof pressedBinding>[0]): string | null {
+  const keys = pressedBinding(e)
+  if (keys === null) return null
+  // A Mac's Control and Command are two keys to the system, and one mod key in the catalog.
+  const mods = [e.ctrlKey && 'Ctrl', e.metaKey && 'Cmd'].filter(Boolean).join('+')
+  return keys.replace(/^Ctrl\b/, mods).replaceAll(' ', '')
+}
+
 /**
  * Persist `shortcut` under the canonical localStorage key. Silently
  * tolerates a missing / disabled `localStorage` so the in-memory
@@ -75,5 +90,5 @@ export function acceleratorToKeys(accelerator: string): string {
  */
 export function saveQuickCaptureShortcut(shortcut: string): void {
   if (typeof window === 'undefined') return
-  writePreference(PREFERENCES.quickCaptureShortcut, shortcut)
+  writePreference(PREFERENCES.quickCaptureShortcut, shortcut || NO_SHORTCUT)
 }

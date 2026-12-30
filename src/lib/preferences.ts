@@ -1684,7 +1684,7 @@ export const STARTUP_VIEWS = ['last', 'today', 'stream', 'agenda'] as const
 export type StartupView = (typeof STARTUP_VIEWS)[number]
 
 /**
- * `agaric:startup-view` — Settings › General › *Open on startup*: `last`
+ * `agaric:startup-view` — Settings › General › *View at startup*: `last`
  * restores the view, page and journal date the app was closed on; the others
  * open the journal on today in that mode. Unknown values read as `last`.
  */

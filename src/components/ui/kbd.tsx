@@ -6,6 +6,7 @@
  * Each alternative is one keycap. On macOS the modifiers are glyphs and touch
  * (`⌘⇧↑`, the catalog's `Ctrl` being the platform's mod key); elsewhere they
  * are words joined by `+` (`Ctrl+Shift+↑`). Arrow keys are glyphs everywhere.
+ * An action without a key (`''`) draws nothing.
  *
  * The keycap carries its own background and foreground (`bg-background
  * text-foreground border-border`) so it stays legible on a selected
@@ -45,7 +46,14 @@ export type KbdProps = Omit<React.ComponentProps<'kbd'>, 'children' | 'ref'> &
     keys: string
   }
 
-export function Kbd({ keys, size, tone, className, ...props }: KbdProps): React.ReactElement {
+export function Kbd({
+  keys,
+  size,
+  tone,
+  className,
+  ...props
+}: KbdProps): React.ReactElement | null {
+  if (keys === '') return null
   const alternatives = keys.split(' / ').map(formatChord)
   if (alternatives.length === 1) {
     return (

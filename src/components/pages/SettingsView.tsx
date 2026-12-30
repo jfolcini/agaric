@@ -362,7 +362,7 @@ export function SettingsView(): React.ReactElement {
             a touch rail's 44 px tabs need a taller window. */}
         <div
           data-testid="settings-rail"
-          className="w-48 shrink-0 not-coarse:[@media(min-height:47.5rem)]:sticky [@media(min-height:54.5rem)]:sticky top-0"
+          className="w-52 shrink-0 not-coarse:[@media(min-height:47.5rem)]:sticky [@media(min-height:54.5rem)]:sticky top-0"
         >
           <SettingsSearch hidden={hidden} onChoose={chooseSetting}>
             <Tabs
@@ -370,6 +370,8 @@ export function SettingsView(): React.ReactElement {
               value={activeTab}
               onValueChange={(tab) => {
                 setActiveTab(tab as SettingsTab)
+                // A window made narrow, or zoomed, keeps the section open.
+                setListOpen(false)
                 // The sections share the view's scroller, and each opens at its title.
                 document.getElementById('main-content')?.scrollTo({ top: 0 })
               }}
