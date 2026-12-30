@@ -1349,9 +1349,10 @@ async fn a_folder_merged_into_its_pages_keeps_the_notes_its_properties_name() {
     let pick = [
         (
             "v/home.md",
-            "---\nreviewer: \"[[topic]]\"\n---\nbody\nreviewer:: [[topic]]\n",
+            "---\nreviewer: \"[[desk]]\"\n---\nbody\nreviewer:: [[topic]]\n",
         ),
         ("v/topic.md", "eggs\n"),
+        ("v/desk.md", "pens\n"),
     ];
 
     let first = import_folder(&pool, &mat, dir.path(), &pick, &[]).await;
@@ -1364,7 +1365,12 @@ async fn a_folder_merged_into_its_pages_keeps_the_notes_its_properties_name() {
     };
     assert_eq!(contents(&pool, topic).await, ["eggs"]);
     assert_eq!(pages_titled(&pool, "topic").await, Vec::<String>::new());
-    let named = [&home, &body].map(|id| (id.as_str().to_owned(), topic.clone()));
+    let desks = pages_titled(&pool, "v/desk").await;
+    assert_eq!(desks.len(), 1);
+    let named = [
+        (home.as_str().to_owned(), desks[0].clone()),
+        (body.as_str().to_owned(), topic.clone()),
+    ];
     let held = refs(&pool, "reviewer").await;
     assert_eq!(held, named);
     let ops = op_count(&pool).await;
@@ -1380,7 +1386,9 @@ async fn a_folder_merged_into_its_pages_keeps_the_notes_its_properties_name() {
 /// Red: a value its property refuses took away the one the page or block held,
 /// one spelled otherwise than it is stored was written again by each import,
 /// and a `key::` line with no value was kept as text. The first two leave the
-/// value held as it is, and the last clears it.
+/// value held as it is, and the last clears it. Of two lines of one key the last
+/// counts, and a key typed another way is the same text in a new page and in a
+/// merge, or the second import replaced the block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_merge_writes_over_a_held_value_only_what_its_property_takes() {
     let (pool, dir) = test_pool().await;
@@ -1445,4 +1453,18 @@ async fn a_merge_writes_over_a_held_value_only_what_its_property_takes() {
         .unwrap();
 
     assert_eq!(again.merged, Some(vec![]));
+
+    for (name, twice) in [
+        (
+            "Typed.md",
+            "---\nSize: huge\n---\ntext\nPriority:: urgent\n",
+        ),
+        ("Lines.md", "line\nsize:: small\nsize:: big\n"),
+    ] {
+        import(&pool, &mat, dir.path(), name, twice).await.unwrap();
+
+        let again = import(&pool, &mat, dir.path(), name, twice).await.unwrap();
+
+        assert_eq!(again.merged, Some(vec![]), "{twice}");
+    }
 }

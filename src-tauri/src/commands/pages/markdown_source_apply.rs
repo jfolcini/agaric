@@ -385,7 +385,7 @@ fn keep_refused(
         }
         let by = HeldBy::Block(block.block_anchor.as_deref());
         for (key, value) in held(block) {
-            match kept.iter_mut().find(|(read, _)| read == key) {
+            match kept.iter_mut().rfind(|(read, _)| read == key) {
                 Some((_, read)) if lines.read_alike(by, key, value, read) => {
                     read.clone_from(value);
                 }

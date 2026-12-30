@@ -436,7 +436,7 @@ impl PropertyLines {
                     block.properties.push((key, value));
                     continue;
                 };
-                let line = format!("{typed}:: {value}");
+                let line = self.typed_line(&typed, &value);
                 warnings.push(format!("`{line}` was kept as text: {reason}"));
                 let text = if self.is_ref(&key) {
                     escape_page_links(&line)

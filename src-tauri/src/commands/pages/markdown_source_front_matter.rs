@@ -109,10 +109,10 @@ impl FrontMatterEdit {
         })
     }
 
-    /// The property values the buffer writes, whose ref values the save
-    /// resolves.
-    pub(super) fn values(&self) -> &[(String, String)] {
-        &self.to.properties
+    /// The property values the buffer writes and those it was edited from,
+    /// whose ref values the save resolves.
+    pub(super) fn values(&self) -> impl Iterator<Item = &(String, String)> {
+        self.to.properties.iter().chain(&self.from.properties)
     }
 
     /// Take out of a merged file's front matter each value its property
@@ -124,7 +124,7 @@ impl FrontMatterEdit {
         lines: &PropertyLines,
         warnings: &mut Vec<String>,
     ) -> Option<import::ParsedBlock> {
-        let (from, typed, text) = (&self.from, &self.typed, &mut self.text);
+        let (from, text) = (&self.from, &mut self.text);
         self.to.properties.retain_mut(|(key, value)| {
             let held = from.properties.iter().find(|(held, _)| held == key);
             let held = held.map(|(_, held)| held);
@@ -134,7 +134,7 @@ impl FrontMatterEdit {
             let by = HeldBy::FrontMatter;
             let refused = lines.read(by, key, value).err();
             if let Some(reason) = &refused {
-                keep_line(&typed[key].0, value, reason, text, warnings);
+                keep_line(key, value, reason, text, warnings);
             }
             match held {
                 Some(held) if refused.is_some() || lines.read_alike(by, key, held, value) => {

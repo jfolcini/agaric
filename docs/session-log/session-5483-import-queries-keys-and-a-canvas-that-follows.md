@@ -5,11 +5,13 @@ notes on #8018, #8028, #8061, #8064, #8067, #8072 to #8075, #8078, #8079, #8087 
 
 - **Import (#8078).** A file merged into a page keeps as text each value its property refuses, where
   it failed the file, and the property keeps the value it held. Such text is not in the file, so the
-  block that holds it is found by its content, which pairs the same file merged twice with the same
+  block that holds it is found by its content, and the same file imported again pairs with the same
   blocks. A folder's note that merges names the pick's notes in its property values as a new page
-  does, the later ones too: read apart, the second import of a folder took the reference away. A reserved front matter key and a Notion
-  property without a name Agaric can use are text too, with a warning. A file with a UTF-16 mark is
-  read. A folder adopted as the mirror's leaves a file that is not UTF-8 alone.
+  does, the later ones too: read apart, the second import of a folder took the reference away. A
+  reserved front matter key and a Notion property without a name Agaric can use are text too, with a
+  warning. A file with a UTF-16 mark is read. A folder adopted as the mirror's leaves a file that is
+  not UTF-8 alone. A page's own priority, dates and state are not in its source, so importing a file
+  that names one again still writes it once more, with the same value.
 - **Mirror (#8078).** Its pause is a `Pause` the frontend words, in every language, where the backend
   sent an English sentence. The hook asks for what is held once it listens, as it did for a pause.
 - **Query groups (#8074).** A creation and an edit are instants, so their day is the device's: SQLite's
@@ -47,5 +49,4 @@ first second tells its date from the UTC one, its last does not.
 Ran: vitest on what the branch touches, nextest with `TZ=Pacific/Chatham` on queries, imports, the
 mirror and conformance, clippy, the related Playwright specs on the mock and on the real commands,
 each new or changed one twenty times on a busy machine, and Stryker on the changed lines of its four
-modules. Each fix with a test was taken
-out once and the test seen red; the texts of the docs and a name in quick capture's hint have none.
+modules. Each fix with a test was taken out once and the test seen red.
