@@ -1849,6 +1849,53 @@ describe('DuePanel', () => {
       expect(await screen.findByTestId('projected-entry')).toHaveTextContent('Late task')
     })
 
+    it.each(['no grouping', 'grouped by page'])(
+      'lists a projected occurrence right under its day, before the other days, by keyboard too (%s)',
+      async (grouping) => {
+        if (grouping === 'grouped by page') localStorage.setItem('agaric:duePanel:groupBy', 'page')
+        mockedListProjectedAgenda.mockResolvedValue({
+          items: [
+            {
+              block: makeBlock({
+                id: 'REPEAT',
+                content: 'Water the plants',
+                todo_state: 'TODO',
+                due_date: '2026-11-19',
+              }),
+              projected_date: '2026-11-26',
+              source: 'due_date',
+            },
+          ],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        })
+        mockedListBlocks.mockResolvedValue(emptyResponse)
+        const user = userEvent.setup()
+        const { container } = render(<DuePanel date="2026-11-26" />)
+        await findRows(4)
+        await screen.findByTestId('projected-entry')
+        const shown = [...container.querySelectorAll('h2, h3, [data-block-list-item]')]
+          .map((row) => row.textContent)
+          .filter((text) => /^(Tomorrow|Projected|This week)$|plants|Friday/.test(text))
+        expect(shown).toEqual([
+          'Tomorrow',
+          'Projected',
+          expect.stringContaining('Water the plants'),
+          'This week',
+          expect.stringContaining('Friday task'),
+        ])
+
+        const rows = [...container.querySelectorAll<HTMLElement>('[data-block-list-item]')]
+        rows[0]?.focus()
+        for (const row of rows.slice(1)) {
+          await user.keyboard('{ArrowDown}')
+          expect(row).toHaveFocus()
+        }
+        expect(await axe(container)).toHaveNoViolations()
+      },
+    )
+
     it('ends This week where the week-start setting ends the week', async () => {
       const sunday = makeBlock({
         id: 'SUN',

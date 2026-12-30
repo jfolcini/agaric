@@ -108,6 +108,8 @@ const GROUP_BY_OPTIONS = {
 
 /** A run of rows under one heading: a tab's name on All, or a page's (Group: Page). */
 type PanelGroup =
+  /** The day's projected occurrences, a block of their own: `rows` are the tasks alone. */
+  | { kind: 'projected'; key: 'projected'; nested: boolean; rows: [] }
   | { kind: 'bucket'; key: string; bucket: TaskBucket; rows: BlockRow[] }
   | { kind: 'page'; key: string; pageId: string | null; nested: boolean; rows: BlockRow[] }
 
@@ -199,16 +201,6 @@ export function DuePanel({
     [buckets, date, todayStr],
   )
 
-  /** The visible list's sections, in order: one per non-empty bucket on All. */
-  const sections = useMemo((): { bucket: TaskBucket | null; rows: BlockRow[] }[] => {
-    if (buckets === null) return [{ bucket: null, rows: dayRows }]
-    if (tab !== 'all') return [{ bucket: null, rows: buckets[tab] }]
-    return TASK_BUCKETS.filter((b) => buckets[b].length > 0).map((b) => ({
-      bucket: b,
-      rows: buckets[b],
-    }))
-  }, [buckets, dayRows, tab])
-
   // The day's own rows and its projected occurrences list under the day's tab.
   const showsToday = buckets === null || tab === 'all' || tab === 'today'
   const listedProjected = useMemo(
@@ -216,15 +208,28 @@ export function DuePanel({
     [showsToday, uniqueProjected],
   )
 
+  /** The visible list's sections, in order: one per non-empty bucket on All. */
+  const sections = useMemo((): { bucket: TaskBucket | null; rows: BlockRow[] }[] => {
+    if (buckets === null) return [{ bucket: null, rows: dayRows }]
+    if (tab !== 'all') return [{ bucket: null, rows: buckets[tab] }]
+    return TASK_BUCKETS.filter(
+      (b) => buckets[b].length > 0 || (b === 'today' && listedProjected.length > 0),
+    ).map((b) => ({ bucket: b, rows: buckets[b] }))
+  }, [buckets, dayRows, tab, listedProjected])
+
   // The headed runs the virtualizer windows as rows, a page's under its tab's
   // name; `null` when the one list has no heading (one tab, or a past day).
   const groups = useMemo((): PanelGroup[] | null => {
     if (groupBy === 'none' && sections.every((s) => s.bucket === null)) return null
     return sections.flatMap(({ bucket, rows }): PanelGroup[] => {
-      if (rows.length === 0) return []
       const heading = (headed: BlockRow[]): PanelGroup[] =>
         bucket === null ? [] : [{ kind: 'bucket', key: bucket, bucket, rows: headed }]
-      if (groupBy === 'none') return heading(rows)
+      // With the day they fall on, before the tasks of other days.
+      const projected: PanelGroup[] =
+        listedProjected.length > 0 && (bucket === null || bucket === 'today')
+          ? [{ kind: 'projected', key: 'projected', nested: bucket !== null, rows: [] }]
+          : []
+      if (groupBy === 'none') return [...heading(rows), ...projected]
       return [
         ...heading([]),
         ...groupByPage(rows).map((g): PanelGroup => ({
@@ -234,19 +239,24 @@ export function DuePanel({
           nested: bucket !== null,
           rows: g.rows,
         })),
+        ...projected,
       ]
     })
-  }, [sections, groupBy])
+  }, [sections, groupBy, listedProjected])
   const ungroupedRows = groups === null ? sections[0]?.rows : undefined
 
   // In the order the rows are drawn, so the keyboard cursor and Enter name the same row.
-  const listedTasks = useMemo(
-    () => (groups === null ? (ungroupedRows ?? []) : groups.flatMap((g) => g.rows)),
-    [groups, ungroupedRows],
-  )
+  const [tasksBefore, tasksAfter] = useMemo((): [BlockRow[], BlockRow[]] => {
+    if (groups === null) return [ungroupedRows ?? [], []]
+    const at = groups.findIndex((g) => g.kind === 'projected')
+    const rowsOf = (part: PanelGroup[]): BlockRow[] => part.flatMap((g) => g.rows)
+    return at === -1
+      ? [rowsOf(groups), []]
+      : [rowsOf(groups.slice(0, at)), rowsOf(groups.slice(at))]
+  }, [groups, ungroupedRows])
   const flatItems = useMemo(
-    () => [...listedTasks, ...listedProjected.map((e) => e.block)],
-    [listedTasks, listedProjected],
+    () => [...tasksBefore, ...listedProjected.map((e) => e.block), ...tasksAfter],
+    [tasksBefore, listedProjected, tasksAfter],
   )
 
   const {
@@ -263,18 +273,19 @@ export function DuePanel({
       homeEnd: true,
       pageUpDown: true,
       resetKey: `${tab}|${date}`,
-      rowKeys: taskRowKeys(listedTasks, listedProjected),
+      rowKeys: [...taskRowKeys(tasksBefore, listedProjected), ...taskRowKeys(tasksAfter, [])],
     },
   )
 
   // Hundreds of open tasks are common, so only the rows in view mount; the
-  // projected tail is short and renders after the window.
+  // projected ones are few and mount together.
   const { setListEl, scroller, scrollMargin } = useListScroller()
   const { virtualRows, virtualizer } = useVirtualizedGroupedRows({
     groups,
     ungroupedItems: ungroupedRows,
     getGroupKey: (g) => g.key,
     getGroupItems: (g) => g.rows,
+    rowsInHeader: (g) => (g.kind === 'projected' ? listedProjected.length : 0),
     headerHeight: 32,
     itemHeight: 44,
     focusedIndex,
@@ -367,6 +378,18 @@ export function DuePanel({
     </>
   )
 
+  const projectedSection = (nested: boolean): React.ReactElement => (
+    <ProjectedEntriesSection
+      entries={listedProjected}
+      pageTitles={pageTitles}
+      firstFlatIndex={tasksBefore.length}
+      focusedIndex={focusedIndex}
+      onNavigateToPage={onNavigateToPage}
+      headingDate={date === todayStr ? todayStr : undefined}
+      nested={nested}
+    />
+  )
+
   const list = (
     // Roving tabindex: the focused row is the one tab stop, so the
     // container carries no `tabIndex`; keydown bubbles up from the row.
@@ -426,6 +449,18 @@ export function DuePanel({
                 })
               }
               const group = row.group
+              if (group.kind === 'projected') {
+                return (
+                  <li
+                    key={virtualRow.key}
+                    data-index={virtualRow.index}
+                    ref={virtualizer.measureElement}
+                    style={style}
+                  >
+                    {projectedSection(group.nested)}
+                  </li>
+                )
+              }
               return (
                 <li
                   key={virtualRow.key}
@@ -463,14 +498,7 @@ export function DuePanel({
           </ul>
         </ColumnScrollArea>
       )}
-      <ProjectedEntriesSection
-        entries={listedProjected}
-        pageTitles={pageTitles}
-        firstFlatIndex={flatItems.length - listedProjected.length}
-        focusedIndex={focusedIndex}
-        onNavigateToPage={onNavigateToPage}
-        headingDate={date === todayStr ? todayStr : undefined}
-      />
+      {groups === null && projectedSection(false)}
       <LoadMoreButton
         hasMore={hasMore && showsToday}
         loading={loading}
@@ -514,6 +542,7 @@ export function DuePanel({
             <MenuPopoverContent align="end" className="w-40" aria-label={t('agenda.groupBy')}>
               <ChoiceList
                 label={t('agenda.groupBy')}
+                isTitled
                 value={groupBy}
                 options={GROUP_CHOICES}
                 onChange={(value) => {

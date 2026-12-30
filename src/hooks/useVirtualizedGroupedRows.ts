@@ -30,7 +30,13 @@ import {
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 export type VirtualGroupedRow<TGroup, TItem> =
-  | { kind: 'group-header'; key: string; group: TGroup }
+  | {
+      kind: 'group-header'
+      key: string
+      group: TGroup
+      /** The rows of the keyboard's order the header draws itself. */
+      drawn?: { from: number; count: number }
+    }
   | { kind: 'item'; key: string; item: TItem; flatItemIndex: number }
 
 export interface UseVirtualizedGroupedRowsOptions<TGroup, TItem> {
@@ -45,14 +51,20 @@ export interface UseVirtualizedGroupedRowsOptions<TGroup, TItem> {
   getGroupKey: (group: TGroup) => string
   /** Items of a group, in render order. */
   getGroupItems: (group: TGroup) => readonly TItem[]
+  /**
+   * How many rows of the keyboard's order the group's header row draws itself
+   * (the Due panel's projected occurrences). None by default.
+   */
+  rowsInHeader?: (group: TGroup) => number
   /** Estimated header-row height in px (corrected by `measureElement`). */
   headerHeight: number
   /** Estimated item-row height in px (corrected by `measureElement`). */
   itemHeight: number
   /**
    * Keyboard-nav focused index into the items-only flat array
-   * (`groups.flatMap(getGroupItems)`). Negative = no focus. Indexes past the
-   * grouped portion (e.g. DuePanel's projected-entry tail) are ignored.
+   * (`groups.flatMap(getGroupItems)`, with the `rowsInHeader` of each group).
+   * Negative = no focus. Indexes past the grouped portion (a list drawn after
+   * the window) are ignored.
    */
   focusedIndex: number
   /** The keyboard-nav container, whose rows the cursor walks. */
@@ -70,7 +82,7 @@ export interface UseVirtualizedGroupedRowsOptions<TGroup, TItem> {
 export interface UseVirtualizedGroupedRowsResult<TGroup, TItem> {
   virtualRows: VirtualGroupedRow<TGroup, TItem>[]
   virtualizer: Virtualizer<HTMLDivElement, Element>
-  /** flat item index → virtual row index (sparse; headers have no entry). */
+  /** flat item index → virtual row index. */
   flatToVirtualIndex: number[]
 }
 
@@ -81,6 +93,7 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
   ungroupedItems = EMPTY_ITEMS,
   getGroupKey,
   getGroupItems,
+  rowsInHeader,
   headerHeight,
   itemHeight,
   focusedIndex,
@@ -103,6 +116,8 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
   getGroupKeyRef.current = getGroupKey
   const getGroupItemsRef = useRef(getGroupItems)
   getGroupItemsRef.current = getGroupItems
+  const rowsInHeaderRef = useRef(rowsInHeader)
+  rowsInHeaderRef.current = rowsInHeader
 
   const virtualRows = useMemo<VirtualGroupedRow<TGroup, TItem>[]>(() => {
     if (!groups) {
@@ -116,11 +131,14 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     const rows: VirtualGroupedRow<TGroup, TItem>[] = []
     let flatIdx = 0
     for (const group of groups) {
+      const count = rowsInHeaderRef.current?.(group) ?? 0
       rows.push({
         kind: 'group-header',
         key: `header:${getGroupKeyRef.current(group)}`,
         group,
+        ...(count > 0 && { drawn: { from: flatIdx, count } }),
       })
+      flatIdx += count
       for (const item of getGroupItemsRef.current(group)) {
         rows.push({
           kind: 'item',
@@ -191,6 +209,9 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     const map: number[] = []
     virtualRows.forEach((row, idx) => {
       if (row.kind === 'item') map[row.flatItemIndex] = idx
+      else if (row.drawn) {
+        for (let i = 0; i < row.drawn.count; i++) map[row.drawn.from + i] = idx
+      }
     })
     return map
   }, [virtualRows])

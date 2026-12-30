@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { AgendaGroupBy, AgendaSortBy } from '@/lib/agenda-sort'
 
 const GROUP_OPTIONS: { value: AgendaGroupBy; labelKey: string }[] = [
@@ -32,6 +33,8 @@ const SORT_OPTIONS: { value: AgendaSortBy; labelKey: string }[] = [
 
 interface ChoiceListProps<T extends string> {
   label: string
+  /** Its sheet's title already says it on a phone. */
+  isTitled?: boolean
   value: T
   options: ReadonlyArray<{ value: T; labelKey: string }>
   onChange: (value: T) => void
@@ -40,15 +43,21 @@ interface ChoiceListProps<T extends string> {
 /** A titled list of choices, the current one checked. */
 export function ChoiceList<T extends string>({
   label,
+  isTitled = false,
   value,
   options,
   onChange,
 }: ChoiceListProps<T>) {
   const { t } = useTranslation()
   const labelId = useId()
+  const phoneLayout = usePhoneLayout()
   return (
     <div>
-      <p id={labelId} className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+      <p
+        id={labelId}
+        hidden={isTitled && phoneLayout}
+        className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+      >
         {label}
       </p>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-labelledby={labelId}>
