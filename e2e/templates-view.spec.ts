@@ -153,6 +153,27 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
   await expect(pageRow(page, name)).toBeVisible()
 })
 
+test('a page that is only the journal template is listed, and Stop using empties new days @journal @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await pickPageAction(page, 'Set as journal template')
+  await navigateToView(page, 'Templates')
+  await expect(templateRow(page, 'Getting Started').getByText('Journal template')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Stop using Getting Started as a template' }).click()
+  await expect(activeAlertDialog(page)).toContainText('The page stays. New days start empty.')
+  await activeAlertDialog(page).getByRole('button', { name: 'Stop using', exact: true }).click()
+  await expect(templateRow(page, 'Getting Started')).toHaveCount(0)
+
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await page.getByRole('button', { name: 'Add your first block' }).click()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toHaveText('')
+  await expect(page.getByTestId('sortable-block')).toHaveCount(1)
+})
+
 // The Create button sat under the input at full width on a phone.
 test.describe('Templates view on a phone @pages @mobile', () => {
   const pixel = devices['Pixel 7']

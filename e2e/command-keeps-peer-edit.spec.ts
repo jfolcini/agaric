@@ -248,7 +248,8 @@ test.describe('a save from outside the editor keeps a peer’s edit of the block
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()
     await peerLandsFirst(page, block, 'Buy bread at the mill')
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    // The toast's, as the block is open again with its toolbar.
+    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo' }).click()
 
     await expect.poll(() => textOf(page, block)).toBe('Buy eggs at the mill')
     await page.keyboard.press('Escape')

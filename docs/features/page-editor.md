@@ -14,7 +14,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
   Like a bookmark, it syncs to your other devices.
 - **Breadcrumb** for namespaced titles (e.g. `Projects › Website › Backlog`).
 - **Aliases** below the title.
-- **Tag row**: inline tag editor for page-level tags.
+- **Tag row**: inline tag editor for page-level tags; a click on a tag's name opens its page.
 - **Properties**: a *Properties N* chip ends the tag row when the page has any, and opens the page's properties in a dialog (a bottom sheet on a phone); the menu's *Properties…* opens the same surface with or without any, which is how the first one is added.
 - **Block tree**: the editor proper.
   See [editor.md](editor.md).

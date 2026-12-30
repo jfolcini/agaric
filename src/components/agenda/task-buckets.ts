@@ -170,6 +170,59 @@ export function tasksByDay(tasks: BlockRow[], days: TaskDays): Map<string, TaskO
 }
 
 /**
+ * The agenda counts a task once a day, by its due date, then its scheduled one, before any
+ * property or tag. One without a date is there by its page, and its dot has no date's colour.
+ */
+function sourceOn(task: BlockRow, day: string): string {
+  if (task.due_date === day) return 'column:due_date'
+  return task.scheduled_date ? 'column:scheduled_date' : 'page'
+}
+
+/** `counts`, the agenda's of a day by source, with `change` more of each of `sources`. */
+function recount(
+  counts: Record<string, number>,
+  sources: string[],
+  change: 1 | -1,
+): Record<string, number> {
+  const next = { ...counts }
+  for (const source of sources) next[source] = (next[source] ?? 0) + change
+  return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0))
+}
+
+/**
+ * What a calendar counts on `day`, by source, an open task once and under its one
+ * day (`byDay`). `others` has no open task: a dated line that is no task stays.
+ */
+export function countsOf(
+  day: string,
+  {
+    agendaCounts = {},
+    openTasks,
+    byDay,
+  }: {
+    agendaCounts: Record<string, number> | undefined
+    openTasks: BlockRow[]
+    byDay: Map<string, PlacedTask[]>
+  },
+): { others: Record<string, number>; all: Record<string, number> } {
+  const dated = openTasks.filter((task) => RESCHEDULE_FIELDS.some((field) => task[field] === day))
+  const others = recount(
+    agendaCounts,
+    dated.map((task) => sourceOn(task, day)),
+    -1,
+  )
+  const placed = byDay.get(day) ?? []
+  return {
+    others,
+    all: recount(
+      others,
+      placed.map(({ task }) => sourceOn(task, day)),
+      1,
+    ),
+  }
+}
+
+/**
  * The occurrences to come of each day that has any, by priority: of the open
  * tasks, and not on the day the task itself is under.
  */

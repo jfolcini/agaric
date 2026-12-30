@@ -25,6 +25,7 @@ import { logger } from '@/lib/logger'
 import { setPageDragData } from '@/lib/page-drag'
 import { pageIconsQueryKey } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 describe('BlockLink', () => {
@@ -529,5 +530,42 @@ describe('BlockLink takes a page dropped on the editor (#5691)', () => {
 
     expect(drop(data, 5)).toBe(false)
     expect(serialize(editor.getJSON() as DocNode)).toBe('see here')
+  })
+})
+
+describe('BlockLink: the title of the page it links to, renamed while the block is open', () => {
+  const PLAN = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  it.each([
+    ['is the chip’s text', null, 'text'],
+    ['is the hint of a chip with its own label', 'my plan', 'title'],
+  ])('%s', (_, label, where) => {
+    const titles = new Map([[PLAN, 'Plan']])
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        BlockLink.configure({ resolveTitle: (id) => titles.get(id) ?? '' }),
+      ],
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'block_link', attrs: { id: PLAN, label } }] },
+        ],
+      },
+    })
+    const chip = editor.view.dom.querySelector('[data-testid="block-link-chip"]')
+    const shown = () => (where === 'text' ? chip?.textContent : chip?.getAttribute('title'))
+    expect(shown()).toBe('Plan')
+
+    titles.set(PLAN, 'Garden plan')
+    useResolveStore.setState({})
+    expect(shown()).toBe('Garden plan')
+
+    editor.destroy()
+    titles.set(PLAN, 'Shed')
+    useResolveStore.setState({})
+    expect(shown()).toBe('Garden plan')
   })
 })

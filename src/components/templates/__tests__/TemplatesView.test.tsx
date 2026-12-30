@@ -551,6 +551,41 @@ describe('TemplatesView', () => {
     })
   })
 
+  it('lists a page that is only the journal template, once one that is both, and stops both uses', async () => {
+    const user = userEvent.setup()
+    const deleted: [string, string][] = []
+    stubTemplates({
+      query_by_property: (args) => {
+        const { key } = args['request'] as { key: string }
+        const both = makeBlockRow({ id: 'BOTH', content: 'Daily', block_type: 'page' })
+        const only = makeBlockRow({ id: 'ONLY', content: 'Morning', block_type: 'page' })
+        return { ...emptyPage, items: key === 'template' ? [both] : [both, only] }
+      },
+      delete_property: (args) => {
+        deleted.push([args['blockId'] as string, args['key'] as string])
+        return {
+          op_refs: [],
+          block_id: args['blockId'] as string,
+          key: args['key'] as string,
+        }
+      },
+    })
+    render(<TemplatesView />)
+    expect(await screen.findAllByText('Journal template')).toHaveLength(2)
+
+    for (const name of ['Daily', 'Morning']) {
+      await user.click(screen.getByRole('button', { name: `Stop using ${name} as a template` }))
+      expect(await screen.findByText('The page stays. New days start empty.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Stop using' }))
+      await waitFor(() => expect(screen.queryByText(name)).not.toBeInTheDocument())
+    }
+    expect(deleted).toEqual([
+      ['BOTH', 'template'],
+      ['BOTH', 'journal-template'],
+      ['ONLY', 'journal-template'],
+    ])
+  })
+
   it('shows journal template badge', async () => {
     mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd === 'query_by_property') {

@@ -24,6 +24,7 @@ import {
   seedBulkPages,
   selectedCheckboxes,
   settleBackend,
+  switchToSpace,
   test,
   waitForBoot,
 } from './helpers'
@@ -416,6 +417,17 @@ test.describe('Links and dialogs @editor @pages', () => {
     await page.keyboard.type('Boats')
     await expect(field).toHaveValue('Boats')
   })
+})
+
+test('a picked space leaves no tip over the rows under it @spaces', async ({ page }) => {
+  await waitForBoot(page)
+  await switchToSpace(page, 'Work')
+  // To a day with blocks: an empty one takes the focus the picker gives back.
+  await switchToSpace(page, 'Personal')
+  await page.mouse.move(700, 500)
+  await expect(page.getByRole('combobox', { name: 'Switch space', exact: true })).toBeFocused()
+  await afterFrame(page)
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0)
 })
 
 test('Alt+T only goes to today, and F8 goes to the message @journal', async ({ page }) => {

@@ -21,7 +21,7 @@ import type { Editor } from '@tiptap/core'
 import type React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { type CommandReturns, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -273,6 +273,19 @@ describe('PageSourceEditor loading', () => {
     await waitFor(() => expect(box).toHaveFocus())
     expect(box).toHaveAttribute('aria-multiline', 'true')
     expect(box).toHaveAttribute('data-testid', 'page-source-editor')
+  })
+
+  it('leaves the caret in a field gone to before the text arrives', async () => {
+    const title = document.createElement('input')
+    document.body.append(title)
+    onTestFinished(() => title.remove())
+    renderEditor()
+    title.focus()
+
+    const box = await loadedEditor()
+
+    expect(title).toHaveFocus()
+    expect(box).not.toHaveFocus()
   })
 
   it('a rejected load shows the load-failed alert, logs, and Close closes', async () => {

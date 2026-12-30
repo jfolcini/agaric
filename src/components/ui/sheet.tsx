@@ -9,11 +9,13 @@ import {
   DIALOG_BODY_VIEWPORT_CLASS,
   keepFocusFromBehind,
   keepOpenOnToast,
+  ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
   useSecondPressGuard,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSheetPull } from '@/components/ui/use-sheet-pull'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { cn } from '@/lib/utils'
 
 // PERF: hoisted from an inline string in render — twMerge then only re-parses
@@ -32,8 +34,7 @@ import { cn } from '@/lib/utils'
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
-// Whether the sheet is open, and what closes it: Radix keeps its own state to itself.
-const SheetOpenContext = createContext(false)
+// What closes the sheet.
 const SheetCloseContext = createContext<() => void>(() => {})
 
 function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -49,11 +50,11 @@ function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrim
   )
   const close = useCallback(() => change(false), [change])
   return (
-    <SheetOpenContext value={open}>
+    <ModalOpenContext value={open}>
       <SheetCloseContext value={close}>
         <SheetPrimitive.Root data-slot="sheet" {...props} open={open} onOpenChange={change} />
       </SheetCloseContext>
-    </SheetOpenContext>
+    </ModalOpenContext>
   )
 }
 Sheet.displayName = 'Sheet'
@@ -109,7 +110,7 @@ function useBottomSheetOpen(): boolean {
 // Rendered inside the Content, which Radix keeps mounted through its exit, so it
 // marks the sheet while it is open, not for its whole time on screen.
 function BottomSheetMark(): null {
-  const open = use(SheetOpenContext)
+  const open = use(ModalOpenContext)
   useEffect(() => {
     if (!open) return
     changeOpenBottomSheets(1)
@@ -130,6 +131,7 @@ const SheetContent = ({
   side = 'right',
   showCloseButton = true,
   onInteractOutside,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
@@ -137,7 +139,9 @@ const SheetContent = ({
 }) => {
   const close = use(SheetCloseContext)
   const { onMouseDown, keepOpen } = useSecondPressGuard()
-  const pull = useSheetPull(side, use(SheetOpenContext), () => {
+  const open = use(ModalOpenContext)
+  const returnFocus = useReturnFocus(open, onCloseAutoFocus, ref)
+  const pull = useSheetPull(side, open, () => {
     // What keeps a tap outside from closing it (a recording) keeps a pull from it too.
     const event = new CustomEvent('sheet.pull', {
       cancelable: true,
@@ -150,7 +154,6 @@ const SheetContent = ({
     <SheetPortal>
       <SheetOverlay onMouseDown={onMouseDown} />
       <SheetPrimitive.Content
-        ref={ref}
         data-slot="sheet-content"
         className={cn(
           SHEET_CONTENT_BASE,
@@ -176,6 +179,7 @@ const SheetContent = ({
           keepOpen(event)
           onInteractOutside?.(event)
         }}
+        {...returnFocus}
         {...pull}
         {...props}
       >

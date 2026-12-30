@@ -19,6 +19,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { emptyPage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { JournalCalendarDropdown } from '@/components/journal/JournalCalendarDropdown'
 import { Popover } from '@/components/ui/popover'
@@ -86,6 +87,8 @@ beforeEach(() => {
     mockInvokeCommands({
       count_agenda_batch_by_source: () => ({}),
       list_journal_pages_in_range: () => [],
+      query_by_property: () => emptyPage,
+      list_template_page_ids_in_space: () => [],
     }),
   )
 })
@@ -159,6 +162,8 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
       mockInvokeCommands({
         count_agenda_batch_by_source: () => (agendaCall++ === 0 ? {} : pendingAugust),
         list_journal_pages_in_range: () => [],
+        query_by_property: () => emptyPage,
+        list_template_page_ids_in_space: () => [],
       }),
     )
 
@@ -192,6 +197,8 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
         count_agenda_batch_by_source: () =>
           agendaCall++ === 0 ? {} : { [AUGUST_DAY]: { 'column:due_date': 2 } },
         list_journal_pages_in_range: () => [],
+        query_by_property: () => emptyPage,
+        list_template_page_ids_in_space: () => [],
       }),
     )
 

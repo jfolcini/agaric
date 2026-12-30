@@ -17,7 +17,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { type NavRow, useJournalNavRows } from '@/hooks/useJournalNavRows'
 import { useIsShortScreen, usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrolledUp } from '@/hooks/useScrolledUp'
-import { useTyping } from '@/hooks/useTyping'
+import { useLeaveFieldWithKeyboard, useTyping } from '@/hooks/useTyping'
 import { PAGES_NAV_ITEM, SEARCH_NAV_ITEM } from '@/lib/nav-items'
 import { getPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
@@ -66,6 +66,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
   const short = useIsShortScreen()
   const scrolledUp = useScrolledUp()
   const typing = useTyping()
+  useLeaveFieldWithKeyboard()
   const toolbarPinned = usePinnedToolbarShown()
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)

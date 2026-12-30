@@ -162,3 +162,20 @@ test('the sidebar dragged as narrow as it goes still shows the name of every vie
     expect(cut, language).toEqual([])
   }
 })
+
+test('the sidebar’s scrollbar scrolls it, and does not fold it @settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await waitForBoot(page)
+  const viewport = page.locator('[data-slot="sidebar"] [data-slot="scroll-area-viewport"]')
+  await viewport.hover()
+  const thumb = page.locator('[data-slot="sidebar"] [data-slot="scroll-area-thumb"]')
+  const box = await thumb.boundingBox()
+  if (box === null) throw new Error('the sidebar has no scrollbar')
+  const x = box.x + box.width / 2
+  await page.mouse.move(x, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(x, box.y + 80, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(40)
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+})

@@ -8,7 +8,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -575,6 +575,8 @@ describe('AppSidebar', () => {
       name: `${t('sidebar.sync')} ${t('sidebar.offline')}`,
     })
     expect(offline).toHaveAttribute('aria-disabled', 'true')
+    // Tab opens a tooltip, a focus given by the app does not.
+    fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => offline.focus())
 
     expect(offline).toHaveFocus()

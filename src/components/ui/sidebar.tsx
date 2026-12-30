@@ -318,7 +318,8 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
         // fine-pointer (mouse) input. On touch, the sidebar is a Sheet
         // overlay and the rail's resize state isn't read by the mobile
         // layout. Hide on pointer-coarse devices (docs/ux/touch.md).
-        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-out group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex coarse:hidden',
+        // Outside the sidebar, whose scrollbar lies along the same edge.
+        'absolute inset-y-0 z-20 hidden w-2 transition-all ease-out group-data-[side=left]:left-full group-data-[side=right]:right-full after:absolute after:inset-y-0 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=right]:after:right-0 sm:flex coarse:hidden',
         'in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize',
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',

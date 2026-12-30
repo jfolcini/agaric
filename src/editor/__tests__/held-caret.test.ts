@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeBlock } from '@/__tests__/fixtures'
 import { setActiveEditor } from '@/editor/active-editor'
 import { posOfSpan } from '@/editor/click-caret'
-import { editedSpan, holdCaret } from '@/editor/held-caret'
+import {
+  editedSpan,
+  heldBlockLetGo,
+  holdCaret,
+  keepHeldBlock,
+  openAgain,
+} from '@/editor/held-caret'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockContext, PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -41,12 +47,21 @@ async function editA(text: string, caret: number) {
 }
 
 beforeEach(() => {
-  useBlockStore.setState({ focusedBlockId: null })
+  useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: [] })
 })
 
 afterEach(() => {
   setActiveEditor(null)
   document.body.innerHTML = ''
+})
+
+describe('openAgain', () => {
+  it('leaves the block closed once blocks are selected', async () => {
+    await editA('one', 1)
+    useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: ['B'] })
+    expect(openAgain('A')).toBe(false)
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['B'])
+  })
 })
 
 describe('holdCaret', () => {
@@ -77,6 +92,21 @@ describe('holdCaret', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('A')
     expect(roving.getMarkdown()).toBe('one two')
     expect(editor.state.selection).toMatchObject({ from: 5, to: 8 })
+  })
+
+  it.each([
+    ['written to it', '', '{{query tag:x}}', false],
+    ['changed in it', '{{query tag:x}}', '{{query tag:y}}', false],
+    ['it already held', '{{query tag:x}}', '{{query tag:x}}', true],
+    ['taken out of it', '{{query tag:x}}', '', true],
+  ])('with a query %s, opens it again: %#', async (_name, text, after, opens) => {
+    const { roving, stored } = await editA(text, 1)
+    const reopen = holdCaret()
+    roving.unmount()
+    stored(after)
+
+    expect(reopen?.() != null).toBe(opens)
+    expect(roving.activeBlockId).toBe(opens ? 'A' : null)
   })
 
   it('reopens a block whose save moved a space out of its bold', async () => {
@@ -173,6 +203,16 @@ describe('holdCaret', () => {
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
+  it('opens nothing over blocks selected since', async () => {
+    const { roving } = await editA('one two', 5)
+    const reopen = holdCaret()
+    roving.unmount()
+    useBlockStore.setState({ selectedBlockIds: ['A'] })
+
+    expect(reopen?.()).toBeNull()
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['A'])
+  })
+
   it('does nothing while the editor is on a block, or once it is gone', async () => {
     const { editor, roving } = await editA('one two', 5)
     const reopen = holdCaret()
@@ -181,6 +221,26 @@ describe('holdCaret', () => {
     roving.unmount()
     editor.destroy()
     expect(reopen?.()).toBeNull()
+  })
+})
+
+describe('heldBlockLetGo', () => {
+  it('waits for every hold on the block, one made meanwhile too', async () => {
+    await heldBlockLetGo('A')
+    const first = keepHeldBlock('A')
+    let letGo = false
+    const waiting = heldBlockLetGo('A').then(() => {
+      letGo = true
+    })
+    const nested = keepHeldBlock('A')
+    first()
+    await heldBlockLetGo('B')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(letGo).toBe(false)
+
+    nested()
+    await waiting
+    expect(letGo).toBe(true)
   })
 })
 

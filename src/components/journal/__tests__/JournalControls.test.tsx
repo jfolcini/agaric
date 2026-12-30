@@ -15,6 +15,7 @@ import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { emptyPage } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { JournalControls } from '@/components/journal/JournalControls'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
@@ -66,6 +67,8 @@ beforeEach(() => {
   // per-date agenda counts. Anything else fails by name.
   stubInvoke(mockedInvoke, {
     list_journal_pages_in_range: () => [],
+    query_by_property: () => emptyPage,
+    list_template_page_ids_in_space: () => [],
     count_agenda_batch_by_source: () => ({}),
   })
 })

@@ -1,4 +1,8 @@
-import { type FocusEvent, type MouseEvent, useRef } from 'react'
+import { createContext, type FocusEvent, type MouseEvent, useRef } from 'react'
+
+// Whether the modal is open, for its content: Radix keeps its own state to itself. A `Dialog` or
+// `AlertDialog` left to a trigger counts as closed, and Radix gives the focus back to that.
+export const ModalOpenContext = createContext(false)
 
 // Shared content-shell class string for Dialog and AlertDialog primitives.
 //

@@ -15,6 +15,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { openPageByTitle } from './page-mode'
 
 /**
  * Renaming a page asks once whether the pages under it follow, and renaming a tag whether the tags
@@ -98,6 +99,9 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await openPageInNewTab(page, 'Health/Sleep')
     await page.getByRole('tab', { name: 'Health', exact: true }).click()
     await expect(pageTitle(page)).toHaveText('Health')
+    // Enter in the title goes on in the text, once the page is open.
+    await expect(link).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Editing mode' })).toBeVisible()
 
     await rename(page, 'Wellness')
     const question = activeAlertDialog(page)
@@ -111,18 +115,19 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
 
     await expect(toast(page, '4 pages renamed')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
-    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    // Enter went on in the block, which shows the whole name while it is written in.
+    await expect(link).toHaveText('Wellness/Meal plan')
     await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
 
     await page.keyboard.press('Control+z')
     await expect(pageTitle(page)).toHaveText('Health')
-    await expect(link).toHaveAttribute('title', 'Health/Meal plan')
+    await expect(link).toHaveText('Health/Meal plan')
     await expect(tab(page, 'Health/Sleep')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual([...HEALTH, 'Healthy'])
 
     await page.keyboard.press('Control+y')
     await expect(pageTitle(page)).toHaveText('Wellness')
-    await expect(link).toHaveAttribute('title', 'Wellness/Meal plan')
+    await expect(link).toHaveText('Wellness/Meal plan')
     await expect(tab(page, 'Wellness/Sleep')).toBeVisible()
     expect(await titles(page, 'Health', 'Wellness')).toEqual(['Healthy', ...WELLNESS])
 
@@ -305,5 +310,17 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await expect(pageTitle(page)).toHaveText('read')
     await expect.poll(() => tagNames(page, 'read', 'text')).toEqual(['read', 'read/novel'])
     expect(await titles(page, 'Tag/')).toEqual(['Tag/read/novel'])
+  })
+  test('a tag in the block that Enter goes on in shows its new name', async ({ page }) => {
+    const book = await addBlock(page, null, 'book', 'tag')
+    const novel = await addBlock(page, null, 'book/novel', 'tag')
+    const notes = await ipc<{ id: string }>(page, 'create_tag_page', { tagId: book.id })
+    await addBlock(page, notes.id, `see #[${novel.id}] well`)
+    await openPageByTitle(page, 'Tag/book')
+    await rename(page, 'Tag/read')
+    await activeAlertDialog(page).getByRole('button', { name: 'Rename 1 tag', exact: true }).click()
+    await expect(page.getByTestId('block-editor').getByTestId('tag-ref-chip')).toHaveText(
+      'read/novel',
+    )
   })
 })

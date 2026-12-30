@@ -47,5 +47,6 @@ export const templates: Record<string, string> = {
     'Este modelo é aplicado automaticamente ao criar novas entradas do diário',
   'templates.removeConfirmTitle': 'Parar de usar “{{name}}” como modelo?',
   'templates.removeConfirmDesc': 'A página fica.',
+  'templates.removeConfirmDescJournal': 'A página fica. Os dias novos começam vazios.',
   'templates.removeConfirmAction': 'Parar de usar',
 }

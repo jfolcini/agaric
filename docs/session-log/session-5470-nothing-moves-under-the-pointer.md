@@ -1,6 +1,6 @@
 # Session 5470 — nothing moves under the pointer
 
-The eight boxes of #8036: picking rows, a message, a dialog or a web link leaves the next press where it was aimed. The tip that stayed after a space was picked is #8088's, whose tooltips open only for a focus that a key moved.
+The eight boxes of #8036: picking rows, a message, a dialog or a web link leaves the next press where it was aimed. The tip that stayed after a space was picked is gone since #8088, whose tooltips open only for a focus that a key moved; here is its test.
 
 ## Causes worth knowing
 
