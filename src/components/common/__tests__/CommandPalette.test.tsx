@@ -817,8 +817,13 @@ describe('CommandPalette — partitioned query', () => {
     expect(screen.queryByTestId('palette-page-header-PAGE_STALE')).toBeNull()
   })
 
-  it('stops loading when the space goes while a search is on its way', async () => {
-    mockedSearchBlocksPartitioned.mockImplementation(() => new Promise(() => {}))
+  it('stops loading when the space goes while a search is on its way, whose answer comes too late', async () => {
+    let answer: (found: ReturnType<typeof partitionedResp>) => void = () => {}
+    mockedSearchBlocksPartitioned.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
     render(<CommandPalette />)
     openPalette()
     fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: 'plan' } })
@@ -829,6 +834,9 @@ describe('CommandPalette — partitioned query', () => {
       useSpaceStore.setState({ currentSpaceId: null })
     })
     expect(screen.queryByTestId('palette-loading-shimmer')).toBeNull()
+
+    await act(async () => answer(partitionedResp([makePageRow('PAGE_LATE', 'Plan')], [])))
+    expect(screen.queryByTestId('palette-page-header-PAGE_LATE')).toBeNull()
   })
 
   it('does not repopulate stale results after the input is cleared mid-flight (#736)', async () => {
