@@ -385,7 +385,7 @@ fn bare_scalars(rows: &[String]) -> RawResult {
 /// Attributes of a `ResolvedBlock` — the lightweight chip projection.
 /// `title` is the RENAMED `content` column and `deleted` the derived tombstone
 /// flag: both are projection decisions an id-only token cannot see.
-const RESOLVED_ATTRS: &[&str] = &["title", "block_type", "deleted"];
+const RESOLVED_ATTRS: &[&str] = &["title", "block_type", "deleted", "page_id"];
 
 /// The half-open magnitude range in which Rust's `f64` `Display` and the TS
 /// twin's `String(n)` provably produce the same characters.

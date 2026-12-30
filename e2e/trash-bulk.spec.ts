@@ -256,8 +256,16 @@ test.describe('Trash — Restore all / Empty Trash @pages', () => {
   test('Restore all: Cancel leaves items intact, confirming restores everything', async ({
     page,
   }) => {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Below the first',
+      parentId: SEED_IDS.BLOCK_GS_1,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
     await openPage(page, 'Getting Started')
-    const gsCountBefore = GETTING_STARTED_BLOCKS
+    const gsCountBefore = GETTING_STARTED_BLOCKS + 1
     await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(gsCountBefore)
 
     for (let i = 0; i < 2; i++) {
@@ -285,6 +293,8 @@ test.describe('Trash — Restore all / Empty Trash @pages', () => {
     await activeAlertDialog(page).getByRole('button', { name: 'Restore all', exact: true }).click()
 
     await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
+    // The rows of the list, not the blocks in them.
+    await expect(page.getByText('2 items restored', { exact: true })).toBeVisible()
 
     const calls = await getInvokeCalls(page, 'restore_blocks_by_ids')
     expect(calls.length).toBeGreaterThanOrEqual(1)

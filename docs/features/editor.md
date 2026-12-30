@@ -503,7 +503,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   In a block it takes back typing while there is any, then the page's previous operation (create, delete, move, a change of block kind with the list style or task state it took off), with the caret put where the text changed, else kept in place.
   A redo ends at the words you had: one `Ctrl+Z` too many costs none.
   A pick from a popup and a pasted line are undone alone, without the words typed before them; what you typed to call the popup is left for the next `Ctrl+Z`.
-  A slash command that changes the block (`/p1`, `/todo`, `/h2`) is taken back alone too, and in the block editor the typed command does not come back.
+  A slash command that sets a task state, a priority, a property or the kind of block (`/todo`, `/p1`, `/effort`, `/h2`) is taken back alone too, and in the block editor the typed command does not come back.
   A line you emptied and left comes back, with its text, in one press.
 - **Outside the text, `Ctrl+Z` takes back the last thing you did since this screen came up**, whichever page it was written on.
   That includes a task ticked in a list, a property changed from its chip, a side sheet, a table or on several pages, a bookmark, a replace across pages, a quick capture, *Link it*, a deleted page, a meeting, an attached file, and a picture's size or caption.

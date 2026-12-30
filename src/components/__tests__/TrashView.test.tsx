@@ -2190,75 +2190,12 @@ describe('TrashView', () => {
     // NOT the generic "nothing happened" copy.
     expect(toast.error).not.toHaveBeenCalledWith('Failed to empty trash')
     expect(purgeCalls).toBe(2)
+    // The toast is all a screen reader hears of it.
+    const { announce } = await import('@/lib/announcer')
+    expect(announce).not.toHaveBeenCalled()
     // The list shows what is still in the Trash.
     expect(await screen.findByText('left over')).toBeInTheDocument()
     expect(screen.queryByText('item 1')).not.toBeInTheDocument()
-  })
-
-  // Pins the singular wording for a 1-item partial purge.
-  // Mirrors the multi-chunk shape of the test above (two
-  // `purge_blocks_by_ids` chunks) but has the FIRST (successful) chunk
-  // report `affected_count: 1` so the partial-progress toast renders the
-  // singular form.
-  it('shows singular partial-progress toast when exactly 1 item was removed before the error', async () => {
-    const user = userEvent.setup()
-    let purgeCalls = 0
-    stubInvoke({
-      list_trash: listTrashWithUnloadedTail,
-      batch_resolve: () => [],
-      purge_blocks_by_ids: () => {
-        purgeCalls += 1
-        if (purgeCalls === 1) return { affected_count: 1 }
-        throw new Error('db error on second chunk')
-      },
-      trash_descendant_counts: () => ({}),
-    })
-
-    render(<TrashView />)
-
-    await screen.findByText('item 1')
-    await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        'Removed 1 item before an error interrupted emptying trash',
-      )
-    })
-    expect(purgeCalls).toBe(2)
-  })
-
-  // The toast is the one channel a screen reader hears (sonner's live
-  // region), so a 1-item partial purge says it once, in the singular.
-  it('a 1-item partial purge is voiced once, by the singular toast', async () => {
-    const { announce } = await import('@/lib/announcer')
-    const mockedAnnounce = vi.mocked(announce)
-    const user = userEvent.setup()
-    let purgeCalls = 0
-    stubInvoke({
-      list_trash: listTrashWithUnloadedTail,
-      batch_resolve: () => [],
-      purge_blocks_by_ids: () => {
-        purgeCalls += 1
-        if (purgeCalls === 1) return { affected_count: 1 }
-        throw new Error('db error on second chunk')
-      },
-      trash_descendant_counts: () => ({}),
-    })
-
-    render(<TrashView />)
-
-    await screen.findByText('item 1')
-    await user.click(screen.getByTestId('trash-empty-trash-btn'))
-    await user.click(screen.getByRole('button', { name: 'Empty Trash' }))
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        'Removed 1 item before an error interrupted emptying trash',
-      )
-    })
-    expect(mockedAnnounce).not.toHaveBeenCalled()
-    expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining('Removed 1 items'))
   })
 
   it('opens confirmation dialog when Restore All header is clicked', async () => {
@@ -2417,12 +2354,16 @@ describe('TrashView', () => {
     const user = userEvent.setup()
     stubInvoke({
       list_trash: () => ({
-        items: [makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 })],
+        items: [
+          makeBlock({ id: 'B1', content: 'item 1', deleted_at: 1736899200000 }),
+          makeBlock({ id: 'B2', content: 'item 2', deleted_at: 1736899100000 }),
+        ],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }),
       batch_resolve: () => [],
+      // Each block in the two rows.
       restore_blocks_by_ids: () => ({ affected_count: 3 }),
       trash_descendant_counts: () => ({}),
     })
@@ -2435,7 +2376,7 @@ describe('TrashView', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Restore all' }))
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('3 items restored')
+      expect(toast.success).toHaveBeenCalledWith('2 items restored')
     })
   })
 

@@ -385,7 +385,7 @@ const BLOCK_ATTRS = ['parent_id', 'page_id', 'position', 'deleted_at'] as const
 
 /** Attributes of a `ResolvedBlock` — `title` is the RENAMED `content` column
  *  and `deleted` the derived tombstone flag. Mirrors `RESOLVED_ATTRS`. */
-const RESOLVED_ATTRS = ['title', 'block_type', 'deleted'] as const
+const RESOLVED_ATTRS = ['title', 'block_type', 'deleted', 'page_id'] as const
 
 /**
  * The wire keys each command's response is read through. Deliberately literal:

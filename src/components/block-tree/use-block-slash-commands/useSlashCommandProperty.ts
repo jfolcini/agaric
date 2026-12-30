@@ -11,6 +11,9 @@
  * that write nothing need no flush: `handleAssigneeOrLocation`, the `custom`
  * assignee/location presets, `handleAttach` and `/voice` open a drawer, a file
  * dialog or the recorder, which moves focus out of the editor — and blur flushes.
+ *
+ * `saveTyping` empties the editor's history, so each holds undo until its write
+ * answers (`held`): a Ctrl+Z before that would take the typing from under the command.
  */
 
 import { useMemo } from 'react'
@@ -24,6 +27,7 @@ import type {
   SlashCommandContext,
   SlashHandlerTables,
 } from '@/components/block-tree/use-block-slash-commands/types'
+import type { PickerItem } from '@/editor/SuggestionList'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
@@ -37,6 +41,7 @@ import {
   TaskStateKept,
 } from '@/lib/repeat-utils'
 import { attachFile } from '@/stores/attach-file'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 /**
  * A task is a list kind: a block the command makes a task loses its
@@ -313,17 +318,22 @@ export function handleAttach(ctx: SlashCommandContext): void {
   }
 }
 
+function held(write: (ctx: SlashCommandContext, item: PickerItem) => Promise<void>) {
+  return (ctx: SlashCommandContext, item: PickerItem) =>
+    holdUndoWhile(ctx.rootParentId, () => write(ctx, item))
+}
+
 export function useSlashCommandProperty(): SlashHandlerTables {
   return useMemo<SlashHandlerTables>(
     () => ({
       exact: {
-        todo: (ctx) => handleTodoState(ctx, 'TODO'),
-        doing: (ctx) => handleTodoState(ctx, 'DOING'),
-        cancelled: (ctx) => handleTodoState(ctx, 'CANCELLED'),
-        done: (ctx) => handleTodoState(ctx, 'DONE'),
-        'priority-high': (ctx) => handlePriority(ctx, '1'),
-        'priority-medium': (ctx) => handlePriority(ctx, '2'),
-        'priority-low': (ctx) => handlePriority(ctx, '3'),
+        todo: held((ctx) => handleTodoState(ctx, 'TODO')),
+        doing: held((ctx) => handleTodoState(ctx, 'DOING')),
+        cancelled: held((ctx) => handleTodoState(ctx, 'CANCELLED')),
+        done: held((ctx) => handleTodoState(ctx, 'DONE')),
+        'priority-high': held((ctx) => handlePriority(ctx, '1')),
+        'priority-medium': held((ctx) => handlePriority(ctx, '2')),
+        'priority-low': held((ctx) => handlePriority(ctx, '3')),
         assignee: (ctx) => handleAssigneeOrLocation(ctx, 'assignee'),
         location: (ctx) => handleAssigneeOrLocation(ctx, 'location'),
         effort: openFamily,
@@ -337,18 +347,22 @@ export function useSlashCommandProperty(): SlashHandlerTables {
         // checked before broader ones (`repeat-`).
         [
           'assignee-',
-          (ctx, item) => handleAssigneePreset(ctx, item.id.replace('assignee-', ''), item.label),
+          held((ctx, item) =>
+            handleAssigneePreset(ctx, item.id.replace('assignee-', ''), item.label),
+          ),
         ],
         [
           'location-',
-          (ctx, item) => handleLocationPreset(ctx, item.id.replace('location-', ''), item.label),
+          held((ctx, item) =>
+            handleLocationPreset(ctx, item.id.replace('location-', ''), item.label),
+          ),
         ],
-        ['effort-', (ctx, item) => handleEffort(ctx, item.id.replace('effort-', ''))],
+        ['effort-', held((ctx, item) => handleEffort(ctx, item.id.replace('effort-', '')))],
         [
           'repeat-limit-',
-          (ctx, item) => handleRepeatLimit(ctx, item.id.replace('repeat-limit-', '')),
+          held((ctx, item) => handleRepeatLimit(ctx, item.id.replace('repeat-limit-', ''))),
         ],
-        ['repeat-', (ctx, item) => handleRepeat(ctx, item.id.replace('repeat-', ''))],
+        ['repeat-', held((ctx, item) => handleRepeat(ctx, item.id.replace('repeat-', '')))],
       ],
     }),
     [],

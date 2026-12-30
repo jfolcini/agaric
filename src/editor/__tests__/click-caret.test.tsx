@@ -456,7 +456,10 @@ describe('endOfChange', () => {
     ['a word put back', 'make blank blocks', 'make new blocks', { textOffset: 8, bias: 'before' }],
     ['a word taken out', 'one two three', 'one three', { textOffset: 3, bias: 'before' }],
     ['a word taken off the start', 'one two', 'two', { textOffset: 0, bias: 'after' }],
-    ['repeated letters', 'aaa', 'aa', { textOffset: 0, bias: 'after' }],
+    ['repeated letters', 'aaa', 'aa', { textOffset: 2, bias: 'before' }],
+    ['a sentence taken off the end', 'One. Two.', 'One.', { textOffset: 4, bias: 'before' }],
+    ['a sentence put back at the end', 'One.', 'One. Two.', { textOffset: 9, bias: 'before' }],
+    ['all of it taken', 'one', '', { textOffset: 0, bias: 'after' }],
     ['text after a mark', '**bold** and x', '**bold** and', { textOffset: 8, bias: 'before' }],
     ['the same text as a heading', 'title', '## title', null],
   ] as const)('of %s', (_, before, after, expected) => {

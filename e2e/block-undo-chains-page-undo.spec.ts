@@ -206,18 +206,38 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expectEditing(page, GS_3)
   })
 
-  test('after /p1, one undo takes the priority and leaves no typed command', async ({ page }) => {
+  test('after /p1, the priority is undone first and then the text typed before it', async ({
+    page,
+  }) => {
     const priority = async () =>
       (await ipc<{ priority: string | null }>(page, 'get_block', { blockId: GS_3 })).priority
     await focusBlockById(page, GS_3)
     await page.keyboard.press('End')
+    await page.keyboard.type(' typed')
+    await holdAnswer(page, 'set_property')
     await runSlashCommand(page, 'p1', 'PRIORITY 1')
     await expect.poll(priority).toBe('1')
+    const typed = await stored(page, GS_3)
+    expect(typed).toMatch(/ typed\s*$/)
+
+    // Stored, but its command has not answered yet.
+    await page.keyboard.press('Control+z')
+    await outlastUndoGroup()
+    await answerHeld(page)
+    await expect.poll(priority).toBeNull()
+    expect(await stored(page, GS_3)).toBe(typed)
+    await expect(editor(page)).not.toContainText('/p1')
+    await expectEditing(page, GS_3)
 
     await page.keyboard.press('Control+z')
-    await expect.poll(priority).toBeNull()
+    await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
     await expect(editor(page)).toHaveText(GS_3_TEXT)
     await expectEditing(page, GS_3)
+    await page.keyboard.press('Control+y')
+    await expect.poll(() => stored(page, GS_3)).toBe(typed)
+    await expectEditing(page, GS_3)
+    await page.keyboard.press('Control+y')
+    await expect.poll(priority).toBe('1')
   })
 
   test('the caret goes to the end of the text an undo or a redo changed', async ({ page }) => {
