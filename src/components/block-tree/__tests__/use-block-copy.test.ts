@@ -190,14 +190,14 @@ describe('the keys on a highlight', () => {
     target.dispatchEvent(event)
     return event.defaultPrevented
   }
-  const highlight = (store: PageStore) =>
-    vi
-      .mocked(highlightedBlocks)
-      .mockReturnValue(
-        store.getState().blocks.map((block) => ({ block })) as unknown as ReturnType<
-          typeof highlightedBlocks
-        >,
-      )
+  const highlight = (store: PageStore) => {
+    getSelection()?.selectAllChildren(document.body)
+    vi.mocked(highlightedBlocks).mockReturnValue(
+      store.getState().blocks.map((block) => ({ block })) as unknown as ReturnType<
+        typeof highlightedBlocks
+      >,
+    )
+  }
 
   beforeEach(() => {
     vi.mocked(highlightedBlocks).mockReturnValue([])
@@ -212,10 +212,12 @@ describe('the keys on a highlight', () => {
     setup(dayOf('DAY_1', 'C'))
     expect(press('Delete')).toBe(false)
     highlight(day)
-    const field = document.createElement('input')
-    document.body.append(field)
-    expect(press('Delete', {}, field)).toBe(false)
-    field.remove()
+    for (const tag of ['input', 'button']) {
+      const control = document.createElement(tag)
+      document.body.append(control)
+      expect(press('Delete', {}, control)).toBe(false)
+      control.remove()
+    }
     expect(removeHighlight).not.toHaveBeenCalled()
 
     expect(press('Delete')).toBe(true)
@@ -229,10 +231,12 @@ describe('the keys on a highlight', () => {
     setup(day)
     expect(press('a')).toBe(false)
     highlight(day)
-    const field = document.createElement('input')
-    document.body.append(field)
-    expect(press('a', {}, field)).toBe(false)
-    field.remove()
+    for (const tag of ['input', 'button']) {
+      const control = document.createElement(tag)
+      document.body.append(control)
+      expect(press('a', {}, control)).toBe(false)
+      control.remove()
+    }
     const shortcut = vi.fn()
     document.addEventListener('keydown', shortcut)
     for (const init of [{ ctrlKey: true }, { metaKey: true }]) expect(press('a', init)).toBe(false)

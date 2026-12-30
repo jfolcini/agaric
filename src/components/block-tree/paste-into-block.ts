@@ -41,7 +41,6 @@ import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
-import { openAction } from '@/stores/undo-holds'
 import { settlePendingSaves, trackPendingSave } from '@/stores/unmount-flush'
 
 export interface PasteIntoBlockTarget {
@@ -247,14 +246,12 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
     return
   }
   offerUndo(message, entry.refs ?? [], () => void undoPaste(target, pageId, entry, ids), {
-    // Over a highlight the undo brings back its lines, whose rest `asText` repeats.
-    ...(asText !== undefined &&
-      openAction(pageId)?.takesPaste !== true && {
-        cancel: {
-          label: t('block.pasteAsText'),
-          onClick: () =>
-            void undoPaste(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
-        },
-      }),
+    ...(asText !== undefined && {
+      cancel: {
+        label: t('block.pasteAsText'),
+        onClick: () =>
+          void undoPaste(target, pageId, entry, ids, { asText, baseText: baseText ?? undefined }),
+      },
+    }),
   })
 }

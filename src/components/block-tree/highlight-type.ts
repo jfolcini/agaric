@@ -34,8 +34,11 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
       selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
   }
   let box: HTMLElement | null = null
+  let ending: ReturnType<typeof setTimeout> | undefined
 
   const onStart = (): void => {
+    clearTimeout(ending)
+    if (box !== null) return
     const { left, top } = range.getClientRects()[0] ?? range.getBoundingClientRect()
     box = document.createElement('span')
     // It has a size: Chrome puts the caret of an empty one in the text before it.
@@ -46,9 +49,19 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     host.append(box)
     selection.collapse(box, 0)
   }
-  const onEnd = (e: CompositionEvent): void => {
-    stop()
-    if (e.data !== '') typed(e.data)
+  // Korean ends a syllable and starts the next with one key, so the word waits for that.
+  const onEnd = (): void => {
+    ending = setTimeout(() => {
+      const word = box?.textContent?.replaceAll('\u00A0', ' ') ?? ''
+      if (word !== '') {
+        stop()
+        typed(word)
+        return
+      }
+      box?.remove()
+      box = null
+      highlight()
+    })
   }
   // The blocks are React's: nothing else is written in them. An emoji panel sends no key.
   const onBeforeInput = (e: InputEvent): void => {
@@ -63,6 +76,7 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   }
   const ends = ['pointerdown', 'copy', 'cut', 'paste'] as const
   const stop = (): void => {
+    clearTimeout(ending)
     host.removeEventListener('compositionstart', onStart)
     host.removeEventListener('compositionend', onEnd)
     host.removeEventListener('beforeinput', onBeforeInput)

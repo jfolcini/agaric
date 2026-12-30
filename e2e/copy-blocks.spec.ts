@@ -1236,6 +1236,46 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect(page.locator(EDITOR)).toHaveText('alpha X three')
     })
 
+    test('a key for a menu, a dialog or a button leaves the highlight alone', async ({ page }) => {
+      const { pageId, before } = await over(page)
+      await page.getByRole('button', { name: 'Page actions' }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('e')
+      await page.keyboard.press('Backspace')
+      await page.getByRole('menuitem', { name: 'Delete page' }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('x')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      const bookmark = page.getByRole('button', { name: 'Bookmark this page' })
+      await bookmark.click()
+      const marked = page.getByRole('button', { name: 'Remove this page from bookmarks' })
+      await expect(marked).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(bookmark).toBeVisible()
+      await settleBackend(page)
+      expect(await stored(page, pageId)).toEqual(before)
+    })
+
+    test('an input method writes over it after a word given up, and syllable after syllable', async ({
+      page,
+    }) => {
+      const { pageId, after } = await over(page)
+      await compose(page, '')
+      // Korean ends one and starts the next in one key, which Chrome's interface does not send so.
+      await page.evaluate(() => {
+        const host = document.activeElement as HTMLElement
+        for (const syllable of ['한', '글']) {
+          host.dispatchEvent(new CompositionEvent('compositionstart'))
+          host.querySelector('.fixed')?.append(syllable)
+          host.dispatchEvent(new CompositionEvent('compositionend', { data: syllable }))
+        }
+      })
+      await expectPage(page, pageId, after('alpha 한글 three'))
+    })
+
     test('a letter over a whole code block stays in it', async ({ page }) => {
       const seeded = await open(page, [
         [0, '```js\ncode\n```'],

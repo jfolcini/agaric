@@ -126,6 +126,8 @@ export async function removeHighlight(
   const taker = first.cutInto ? last : first
   const canTake = !taker.cutInto && pages[0]?.store.getState().blocksById.has(taker.block.id)
   if (replacement !== '' && canTake !== true) return true
+  // At once: another key meanwhile must not remove it again.
+  getSelection()?.removeAllRanges()
   const joined = pages.length === 1 ? await joinedText(first, last, text) : null
   // The new text of each end that stays, null where it stays as it is.
   const ends = new Map<HighlightedPart, string | null>()
@@ -140,7 +142,6 @@ export async function removeHighlight(
     await trim(last, last.doc.cut(last.to))
   } else ends.set(first, joined)
   const gone = new Set(parts.filter((part) => !ends.has(part)).map((part) => part.block.id))
-  getSelection()?.removeAllRanges()
 
   const save = async ({ block }: HighlightedPart, content: string | null): Promise<boolean> => {
     const state = pages.map((page) => page.store.getState()).find((s) => s.blocksById.has(block.id))

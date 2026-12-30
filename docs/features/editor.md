@@ -175,7 +175,7 @@ A drag that starts on text highlights the words it crosses, in one block or over
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
 Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight.
 What you type replaces them: a letter, a word composed with an input method or a paste goes where the highlight began, in that same undo step, and the letters after it are typed as anywhere.
-Where the highlight begins and ends in an embed, a query or a picture there is no text to type in, and nothing changes. Shortcuts and other keys leave the blocks alone; in page mode every key acts on it.
+Where the highlight has only an embed, a query or a picture at the end the text would go to, there is no text to type in, and nothing changes; nor does a key in an open menu, a dialog or on a button. Shortcuts and other keys leave the blocks alone; in page mode every key acts on it.
 What is left of the first and the last block becomes one line, with the caret where they join, and the blocks between go to the Trash.
 The first block keeps its task state, dates and properties; the last one's go with it, as when you press `Backspace` at the start of a line.
 What a fold hides, and what follows the highlight under a block that goes, stays and moves up.

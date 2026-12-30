@@ -3,7 +3,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
@@ -136,6 +136,13 @@ describe('useBlockPaste', () => {
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
     await waitFor(() => expect(over).toHaveBeenCalledTimes(1))
     expect(over.mock.calls[0]?.[0]).toMatchObject({ data: { 'text/plain': 'words' } })
+    // An empty clipboard replaces nothing.
+    mockReadText.mockResolvedValue('')
+    const reads = mockReadText.mock.calls.length
+    fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
+    await waitFor(() => expect(mockReadText.mock.calls.length).toBe(reads + 1))
+    await act(async () => undefined)
+    expect(over).toHaveBeenCalledTimes(1)
 
     expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(true)
     expect(over).toHaveBeenCalledTimes(2)

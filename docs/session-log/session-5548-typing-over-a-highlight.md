@@ -13,7 +13,9 @@ Text highlighted over several blocks could be copied and removed, but a letter t
 - Where the highlight begins and ends in an embed, a query or a picture there is no text to type in, so nothing changes. The other way, a new block for the letter, would leave a block nobody asked for.
 - Option with a letter on a Mac types a character (`ś`), but not where that is a shortcut of the app (`Option+T`).
 - A pasted picture or file takes the highlight's place too, but is an undo step of its own, as every file is: it has to be stored first, and waiting for a large one would hold the undo.
-- A paste over a highlight offers no *Paste as text*: its undo brings the highlighted lines back as well.
+- A paste over a highlight says what it pasted, with no *Undo* or *Paste as text* beside it: they undo a paste alone, and `Ctrl+Z` takes back both.
+- A key goes to the highlight only where the focus is on what holds it, or nowhere. In a menu, a dialog or on a button that a click left focused it is theirs, and so are `Delete`, `Backspace`, `Ctrl+X` and `Escape`, which changed the text under an open dialog before.
+- After `Ctrl+C` an input method needs a new drag before it writes over the highlight; a plain letter does not.
 
 **Trap.** Chrome puts the caret of an empty box without a size in the text before it, so a composed letter went into a block's own text on screen. The box has a size.
 

@@ -29,6 +29,7 @@ import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
+import { isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { storeOwnsBlock } from '@/stores/page-blocks'
@@ -63,6 +64,22 @@ export interface BlockCopy {
 function beside(shown: readonly string[], gone: ReadonlySet<string>) {
   const before = shown[shown.findIndex((id) => gone.has(id)) - 1]
   return { before, next: before ?? shown.find((id) => !gone.has(id)) ?? null }
+}
+
+/** Whether a key on `target` is for the text highlighted over blocks: not one on a menu or a button. */
+function isForHighlight(target: EventTarget | null): boolean {
+  const selection = getSelection()
+  if (isPageCovered() || !(target instanceof Element) || !selection?.rangeCount) return false
+  return (
+    target.contains(selection.getRangeAt(0).commonAncestorContainer) ||
+    target.matches('[data-block-id]')
+  )
+}
+
+/** The ends of what is highlighted, to tell whether a press changed it. */
+function highlightEnds(): readonly unknown[] {
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection() as Selection
+  return [anchorNode, anchorOffset, focusNode, focusOffset]
 }
 
 export function useBlockCopy({
@@ -236,7 +253,7 @@ export function useBlockCopy({
       const typed = typedBy(e)
       if ((!removes && e.key !== 'Escape' && typed === null) || e.defaultPrevented) return
       const blocks = highlightFrom(e.target)
-      if (blocks.length === 0) return
+      if (blocks.length === 0 || !isForHighlight(e.target)) return
       e.preventDefault()
       if (typed !== null) {
         // It is no shortcut of the app's here, as in any text.
@@ -269,16 +286,26 @@ export function useBlockCopy({
       // In one block it is the word a right-click selects on macOS.
       if (highlightFrom(e.target).length > 1) e.stopPropagation()
     }
+    let endsBefore: readonly unknown[] = []
+    const onPointerDown = () => {
+      endsBefore = highlightEnds()
+    }
+    // Only the drag that made the highlight: a press on a button keeps its focus, and a right-click
+    // its menu.
     const onPointerUp = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || highlightFrom(e.target).length < 2) return
+      if (e.pointerType !== 'mouse') return
+      if (highlightEnds().every((end, i) => end === endsBefore[i])) return
+      if (highlightFrom(e.target).length < 2) return
       stopComposing = composeOverHighlight((text) => typeOver(highlightFrom(null), text))
     }
+    document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('pointerup', onPointerUp)
     document.addEventListener('copy', onCopy)
     document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('contextmenu', onContextMenu, true)
     return () => {
       stopComposing?.()
+      document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('pointerup', onPointerUp)
       document.removeEventListener('copy', onCopy)
       document.removeEventListener('keydown', onKeyDown, true)

@@ -137,6 +137,7 @@ export function useBlockPaste(
         const pasteInstead = async () => {
           await copyInFlight()
           const clipboard = await readClipboard()
+          if (clipboard.html === '' && clipboard.plain === '') return
           await pasteOver(null)?.(asDataTransfer(clipboard, []))
         }
         readInstead = setTimeout(
