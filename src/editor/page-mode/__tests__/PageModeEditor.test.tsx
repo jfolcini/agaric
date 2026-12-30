@@ -174,6 +174,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -5097,8 +5098,6 @@ describe('PageModeEditor queries and embeds (#5743)', () => {
     const query = inBlock(container, ids[1] as string).getByTestId('query-result')
     const asked = callsTo('run_advanced_query')
     const draw = vi.spyOn(ReactRenderer.prototype, 'render')
-    // An earlier test's spy on the prototype is this one, and counted this page's first draws.
-    draw.mockClear()
     act(() => {
       editor.view.focus()
     })

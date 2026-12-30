@@ -1088,14 +1088,10 @@ describe('BlockPropertyEditor', () => {
   // reported bug), the second test hangs on the first test's never-resolving
   // promise until `waitFor`'s ~1s default timeout — reproducing, at smaller
   // scale, the real ~8s cross-test failure the issue describes.
-  describe('#4040 — an unconsumed mockGetPropertyDef queue must not survive into the next test', () => {
-    // This pair is one experiment in two halves, and
-    // they are not interchangeable: the leftover queue must be created BEFORE
-    // the test that must not inherit it. Run the other way round (a future
-    // `sequence.shuffle`, an `.only` on the second, a copy-paste into another
-    // file) the second test passes without proving anything at all. The flag
-    // below turns that ordering from an assumption into an assertion: out of
-    // order this now FAILS, instead of quietly going vacuous.
+  describe('#4040 — a leftover mockGetPropertyDef queue', { shuffle: false }, () => {
+    // One experiment in two halves, so never shuffled: the leftover queue must be
+    // created before the test that must not inherit it. Out of order the second
+    // fails, by the flag below, rather than pass without proving anything.
     let leftoverQueuedByPreviousTest = false
 
     it('queues a deferred lookup that this render never consumes', () => {

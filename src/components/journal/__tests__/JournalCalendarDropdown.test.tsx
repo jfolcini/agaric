@@ -50,14 +50,15 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(useIsMobile).mockReturnValue(false)
   __resetCalendarPageDatesForTests()
+  // The agenda-count IPC carries the active space.
+  // Before the date: a switch of space brings that space's own.
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   useJournalStore.setState({
     mode: 'daily',
     currentDate: new Date(2025, 5, 15),
     scrollToDate: null,
     scrollToPanel: null,
   })
-  // The agenda-count IPC carries the active space.
-  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // The two reads the dropdown fires for the displayed month: per-date agenda
   // counts by source, and the journal pages to highlight.
   stubInvoke(mockedInvoke, {
