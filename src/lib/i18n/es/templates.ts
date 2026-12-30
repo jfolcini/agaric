@@ -14,6 +14,7 @@ export const templates: Record<string, string> = {
   'templates.pageTooltip':
     'Una plantilla de página — al insertarla se añaden los bloques de este contenido a la página actual.',
   'templates.scopeInfoLabel': 'Acerca del tipo de plantilla de {{name}}',
+  'templates.openView': 'Abrir Plantillas',
   'templates.navigateLabel': 'Abrir la plantilla {{name}}',
   'templates.removeTemplateLabel': 'Dejar de usar {{name}} como plantilla',
   'templates.noSearchResults': 'Ninguna plantilla coincide con tu búsqueda.',
@@ -37,6 +38,7 @@ export const templates: Record<string, string> = {
   'templates.variableWeekday': 'Nombre del día actual (p. ej., lunes)',
   'templates.variableMonth': 'Nombre del mes actual (p. ej., junio)',
   'templates.variableIsoweek': 'Número de semana ISO',
+  'templates.variableCursor': 'Dónde empieza el cursor en el día o la página que crea la plantilla',
   'templates.variableRecording':
     'En un bloque propio, donde una reunión nueva coloca su grabación; las demás inserciones lo omiten',
   'templates.variablesMore': '+{{n}} más',

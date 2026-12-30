@@ -59,6 +59,8 @@ const SHORTCUT_HINT_CLASS = 'ml-auto shrink-0'
 export interface PageHeaderMenuProps {
   canRedo: boolean
   kebabOpen: boolean
+  /** A tag's page is no template: its two rows are hidden. */
+  isTagPage?: boolean | undefined
   isTemplate: boolean
   isJournalTemplate: boolean
   onUndo: () => void
@@ -134,6 +136,7 @@ interface MenuFlags {
   hasHistory: boolean
   hasSaveMarkdownFile: boolean
   hasPrint: boolean
+  hasTemplateToggles: boolean
   hasCanvasToggle: boolean
   canvasView: PageHeaderMenuProps['canvasView']
   hasEditMode: boolean
@@ -171,8 +174,7 @@ function menuIds(f: MenuFlags): string[] {
     ...(f.hasHistory ? ['pageHistory'] : []),
     'showInGraph',
     ...(f.offersNewTab ? ['openInNewTab'] : []),
-    'toggleTemplate',
-    'toggleJournalTemplate',
+    ...(f.hasTemplateToggles ? ['toggleTemplate', 'toggleJournalTemplate'] : []),
     ...(f.hasCanvasToggle ? ['toggleCanvas'] : []),
     'undo',
     ...(f.canRedo ? ['redo'] : []),
@@ -277,6 +279,69 @@ function CanvasToggleRow({
   )
 }
 
+/** What the page can become: a template, the journal's, a canvas. A tag's page is none of them. */
+function TemplateSection({
+  isTagPage,
+  isTemplate,
+  isJournalTemplate,
+  onToggleTemplate,
+  onToggleJournalTemplate,
+  isCanvas,
+  onToggleCanvas,
+  separator,
+  className,
+  itemProps,
+}: Pick<
+  PageHeaderMenuProps,
+  | 'isTagPage'
+  | 'isTemplate'
+  | 'isJournalTemplate'
+  | 'onToggleTemplate'
+  | 'onToggleJournalTemplate'
+  | 'isCanvas'
+  | 'onToggleCanvas'
+> & {
+  separator: React.ReactNode
+  className: string
+  itemProps: ItemProps
+}): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (isTagPage) return null
+  return (
+    <>
+      {separator}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
+      <div role="group" aria-label={t('pageHeader.sectionTemplate')}>
+        <button
+          type="button"
+          className={className}
+          onClick={onToggleTemplate}
+          {...itemProps('toggleTemplate')}
+        >
+          <LayoutTemplate />
+          {isTemplate ? t('pageHeader.removeTemplate') : t('pageHeader.saveAsTemplate')}
+        </button>
+        <button
+          type="button"
+          className={className}
+          onClick={onToggleJournalTemplate}
+          {...itemProps('toggleJournalTemplate')}
+        >
+          <BookTemplate />
+          {isJournalTemplate
+            ? t('pageHeader.removeJournalTemplate')
+            : t('pageHeader.setJournalTemplate')}
+        </button>
+        <CanvasToggleRow
+          isCanvas={isCanvas}
+          onToggleCanvas={onToggleCanvas}
+          itemProps={itemProps}
+        />
+      </div>
+    </>
+  )
+}
+
 interface IconRowsProps {
   hasIcon: boolean
   className: string
@@ -353,6 +418,7 @@ function ViewRows({
 export function PageHeaderMenu({
   canRedo,
   kebabOpen,
+  isTagPage,
   isTemplate,
   isJournalTemplate,
   onUndo,
@@ -434,6 +500,7 @@ export function PageHeaderMenu({
     hasHistory: onOpenHistory != null,
     hasSaveMarkdownFile: onSaveMarkdownFile != null,
     hasPrint: onPrint != null,
+    hasTemplateToggles: !isTagPage,
     hasCanvasToggle: onToggleCanvas != null,
     canvasView,
     hasEditMode: onEditModeChange != null,
@@ -675,35 +742,18 @@ export function PageHeaderMenu({
           </button>
         )}
       </div>
-      {separator}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
-      <div role="group" aria-label={t('pageHeader.sectionTemplate')}>
-        <button
-          type="button"
-          className={row}
-          onClick={onToggleTemplate}
-          {...menuItemProps('toggleTemplate')}
-        >
-          <LayoutTemplate />
-          {isTemplate ? t('pageHeader.removeTemplate') : t('pageHeader.saveAsTemplate')}
-        </button>
-        <button
-          type="button"
-          className={row}
-          onClick={onToggleJournalTemplate}
-          {...menuItemProps('toggleJournalTemplate')}
-        >
-          <BookTemplate />
-          {isJournalTemplate
-            ? t('pageHeader.removeJournalTemplate')
-            : t('pageHeader.setJournalTemplate')}
-        </button>
-        <CanvasToggleRow
-          isCanvas={isCanvas}
-          onToggleCanvas={onToggleCanvas}
-          itemProps={menuItemProps}
-        />
-      </div>
+      <TemplateSection
+        isTagPage={isTagPage}
+        isTemplate={isTemplate}
+        isJournalTemplate={isJournalTemplate}
+        onToggleTemplate={onToggleTemplate}
+        onToggleJournalTemplate={onToggleJournalTemplate}
+        isCanvas={isCanvas}
+        onToggleCanvas={onToggleCanvas}
+        separator={separator}
+        className={row}
+        itemProps={menuItemProps}
+      />
       {separator}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
       <div role="group" aria-label={t('pageHeader.sectionEdit')}>

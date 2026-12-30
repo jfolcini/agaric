@@ -149,6 +149,19 @@ describe('PageHeaderMenu rendering', () => {
     expect(screen.getByText(/Delete page/i)).toBeInTheDocument()
   })
 
+  it('offers a tag’s own page no template rows, and the arrows pass over them', async () => {
+    const user = userEvent.setup()
+    renderMenu({ kebabOpen: true, isTagPage: true })
+    expect(screen.queryByText(t('pageHeader.saveAsTemplate'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('pageHeader.setJournalTemplate'))).not.toBeInTheDocument()
+
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Add alias' })).toHaveFocus())
+    const last = screen.getByText(t('pageHeader.showInGraph')).closest('button')
+    act(() => last?.focus())
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByText(t('pageHeader.undoAction')).closest('button')).toHaveFocus()
+  })
+
   it('shows "Stop using as template" when isTemplate is true', () => {
     renderMenu({ kebabOpen: true, isTemplate: true })
 

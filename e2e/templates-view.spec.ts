@@ -72,26 +72,26 @@ async function reopenTemplates(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Templates')
 }
 
-test('creates a page template, refuses a title already taken, and keeps it after leaving @editor @pages', async ({
+test('creates a page template and opens it, and refuses a title already taken under the field @editor @pages', async ({
   page,
 }) => {
   await waitForBoot(page)
   await navigateToView(page, 'Templates')
 
   await createTemplate(page, 'Weekly Retro')
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
+  // Its header says what it is, and leads back.
+  await page.getByRole('button', { name: 'Page template', exact: true }).click()
   await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'New template name' })).toHaveValue('')
 
   await createTemplate(page, 'Weekly Retro')
   await expect(
-    page.getByText('A page titled "Weekly Retro" already exists in this space'),
-  ).toBeVisible()
+    page.getByRole('textbox', { name: 'New template name' }),
+  ).toHaveAccessibleDescription('A page titled "Weekly Retro" already exists in this space')
   await expect(templateRow(page, 'Weekly Retro')).toHaveCount(1)
 
-  await reopenTemplates(page)
-  await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open template Weekly Retro', exact: true }).click()
+  // All of the row opens it, its very edge too.
+  await templateRow(page, 'Weekly Retro').click({ position: { x: 3, y: 3 } })
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
 })
 
@@ -101,7 +101,8 @@ test('search narrows the templates to the matching titles, and clearing it lists
   await waitForBoot(page)
   await navigateToView(page, 'Templates')
   await createTemplate(page, 'Weekly Retro')
-  await expect(templateRow(page, 'Weekly Retro')).toBeVisible()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
+  await navigateToView(page, 'Templates')
   const rows = page.getByRole('button', { name: /^Open template / })
   await expect(rows).toHaveCount(2)
 

@@ -102,9 +102,8 @@ export const editor: Record<string, string> = {
   'slash.effortSet': 'Aufwand auf {{value}} gesetzt',
   'slash.effortFailed': 'Der Aufwand konnte nicht festgelegt werden',
   'slash.noTemplates':
-    'Keine Vorlagen gefunden. So erstellst du eine: Lege eine Seite an, öffne ihre Eigenschaften (klicke auf den Bereich des Seitentitels) und füge eine Eigenschaft "template" mit dem Wert "true" hinzu.',
+    'Noch keine Vorlagen in diesem Bereich. Wähle im Menü einer Seite (⋮) „Als Vorlage verwenden“.',
   'slash.templateLoadFailed': 'Die Vorlagen konnten nicht geladen werden',
-  'slash.templateInserted': 'Vorlage eingefügt',
   'slash.templateInsertFailed': 'Die Vorlage konnte nicht eingefügt werden',
   'slash.templatePicker': 'Vorlagenauswahl',
   'slash.manageTemplates': 'Vorlagen verwalten…',

@@ -194,9 +194,8 @@ export const editor: Record<string, string> = {
   // Translators: "template" and "true" are a property name and value typed as is: keep them in
   // English.
   'slash.noTemplates':
-    'No templates found. To create one: make a page, open its properties (click the page title area), and add a "template" property set to "true".',
+    'No templates in this space yet. In a page’s menu (⋮), choose Use as template.',
   'slash.templateLoadFailed': 'Failed to load templates',
-  'slash.templateInserted': 'Template inserted',
   'slash.templateInsertFailed': 'Failed to insert template',
   'slash.templatePicker': 'Select template',
   // Translators: last row of the /template picker; opens the Templates view.

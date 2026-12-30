@@ -2198,6 +2198,8 @@ describe('PageHeader kebab menu (#639)', () => {
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
     expect(await screen.findByText(/Stop using as template/i)).toBeInTheDocument()
+    // With no tag and no property to show, the row under the title is there for this.
+    expect(screen.getByText(t('templates.pageIndicator'))).toBeInTheDocument()
   })
 
   it('shows "Set as journal template" when page is not a journal template', async () => {
