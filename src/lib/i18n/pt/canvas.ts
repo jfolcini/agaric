@@ -44,6 +44,8 @@ export const canvas: Record<string, string> = {
   'canvas.noConnections': 'Nenhuma ligação',
   'canvas.openInOutline': 'Abrir na visualização Blocos',
   'canvas.editInOutline': 'Editar na visualização Blocos',
+  'canvas.selectMore': 'Selecionar mais',
+  'canvas.selectMoreHint': 'Toque em cartões para adicioná-los. Toque na tela vazia para terminar.',
   'canvas.deleteHint': 'Move os cartões selecionados para a Lixeira, com os blocos aninhados neles',
   'canvas.nested_one': '+{{count}} aninhado',
   'canvas.nested_other': '+{{count}} aninhados',

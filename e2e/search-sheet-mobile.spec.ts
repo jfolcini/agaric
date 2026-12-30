@@ -144,6 +144,17 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect(field).toHaveValue('')
   })
 
+  test('a page found with [[ opens, where nothing waits for a link', async ({ page }) => {
+    await waitForBoot(page)
+    await openSearchSheet(page)
+    await page.getByTestId('command-palette-input').fill('[[Quick')
+    const row = page.locator('[data-testid^="palette-page-header-"]').first()
+    await expect(row).toContainText('Quick Notes')
+    await expect(page.getByTestId('palette-link-mode-badge')).toHaveCount(0)
+    await row.click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
+  })
+
   test('the × is in the row of the switch, and the results come right below the field', async ({
     page,
   }) => {

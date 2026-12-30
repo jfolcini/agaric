@@ -33,7 +33,7 @@ import type { CanvasRect } from '@/lib/canvas-props'
 type Listener = () => void
 
 /** Below this zoom cards show only their first line. */
-const FAR_ZOOM = 0.45
+export const FAR_ZOOM = 0.45
 /** Above this zoom they show everything again: the gap keeps a zoom near the line from flickering. */
 const NEAR_ZOOM = 0.5
 /** The grid index's cell, in world pixels. */

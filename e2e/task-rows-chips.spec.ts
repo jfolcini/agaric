@@ -241,6 +241,27 @@ test.describe('One task row on a desktop (#7040 S6) @journal', () => {
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeGreaterThanOrEqual(m.title.top)
     expect(chip.y + chip.height / 2, 'chip on the title line').toBeLessThanOrEqual(m.title.bottom)
   })
+
+  test('a title of several lines has its checkbox, chips and page beside the first (#8049)', async ({
+    page,
+  }) => {
+    const title = 'Write the summary of the whole quarter for those who were not there. '.repeat(3)
+    await seedSearchBlocks(page, [{ content: title, todo: 'TODO', due: 0, scheduled: 3 }])
+    await openAgenda(page, false)
+    const row = page.getByTestId('agenda-results-item').filter({ hasText: 'the whole quarter' })
+    const { box: checkbox, title: line, height } = await rowBoxes(row, 'the whole quarter')
+    const lineHeight = line.bottom - line.top
+    expect(height, 'more than one line').toBeGreaterThan(3 * lineHeight)
+    const chip = await box(row.locator('[data-date-kind="scheduled"]'))
+    const pageName = await box(row.getByText('Projects', { exact: true }))
+    for (const y of [
+      checkbox.centreY,
+      chip.y + chip.height / 2,
+      pageName.y + pageName.height / 2,
+    ]) {
+      expect(Math.abs(y - (line.top + line.bottom) / 2)).toBeLessThan(3)
+    }
+  })
 })
 
 test.describe('One date chip (#7040 S2) @journal @editor', () => {

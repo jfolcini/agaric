@@ -5,19 +5,30 @@
  * only when they change.
  *
  * The wheel pans; Ctrl + wheel, which is also a trackpad pinch, zooms at the pointer; a middle
- * drag, a drag with Space held, or a finger pans, and two fingers pinch. A finger a card gesture
- * has is not the camera's: the viewport carries `data-finger` while it is down
- * (`useCanvasGestures`). The keys act while the viewport has focus.
+ * drag, a drag with Space held, or a finger pans, a flick gliding on (`glideAfterFlick`), and two
+ * fingers pinch. A finger a card gesture has is not the camera's: the viewport carries
+ * `data-finger` while it is down (`useCanvasGestures`). The keys act while the viewport has focus.
+ *
+ * A canvas opens fitted, or, on a phone where that is too small to read, at its first card. Come
+ * back to in the same session, it opens where it was left, with what was selected.
  */
 
 import { select } from 'd3-selection'
-import { zoom, type ZoomBehavior, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
+import {
+  type D3ZoomEvent,
+  zoom,
+  type ZoomBehavior,
+  zoomIdentity,
+  type ZoomTransform,
+  zoomTransform,
+} from 'd3-zoom'
 import type React from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import { cardsInReadingOrder } from '@/components/canvas/engine/reading-order'
 import { SNAP } from '@/components/canvas/engine/sessions'
-import type { CanvasStore } from '@/components/canvas/engine/store'
+import { type CanvasStore, type EdgeEnds, FAR_ZOOM } from '@/components/canvas/engine/store'
 import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
 import { getActiveEditor } from '@/editor/active-editor'
 import {
@@ -29,6 +40,7 @@ import {
   wheelStep,
 } from '@/lib/graph-sim-helpers'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { glideAfterFlick } from '@/lib/pan-glide'
 import { pinnedToolbarCover } from '@/lib/toolbar-cover'
 
 const MAX_ZOOM = 4
@@ -38,6 +50,17 @@ const MIN_ZOOM = 0.1
 const DOT_PITCH = 2 * SNAP
 /** Screen pixels kept between a card brought into view and the viewport's edge. */
 const REVEAL_MARGIN = 16
+
+/** How a canvas was left. */
+interface LeftView {
+  /** The world point in the viewport's middle and the zoom; null for the view it opened with. */
+  camera: { x: number; y: number; k: number } | null
+  cards: ReadonlySet<string>
+  edge: EdgeEnds | null
+}
+
+/** By page, how each canvas opened in this session was left. */
+const leftViews = new Map<string, LeftView>()
 
 /** How far a span from `lo` to `hi` moves to show within `size`: its start, if it cannot all fit. */
 const intoView = (lo: number, hi: number, size: number): number =>
@@ -60,6 +83,8 @@ export interface CanvasController {
   reveal: (id: string) => void
   /** Put card `id` at the viewport's middle, at 100 % if cards are drawn titles-only. */
   centre: (id: string) => void
+  /** Pan by (`dx`, `dy`) screen pixels, at once. */
+  panBy: (dx: number, dy: number) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -72,11 +97,17 @@ interface Camera {
   fit: () => void
   reveal: (id: string) => void
   centre: (id: string) => void
+  panBy: (dx: number, dy: number) => void
   /** The text of cards was measured, of the card being `edited` among them or not. */
   measured: (edited: boolean) => void
 }
 
-export function useCanvasController(store: CanvasStore): CanvasController {
+export function useCanvasController(
+  store: CanvasStore,
+  pageId: string,
+  /** On a touch phone, which opens a wide board at its first card. */
+  phone: boolean,
+): CanvasController {
   const viewportRef = useRef<HTMLDivElement>(null)
   const worldRef = useRef<HTMLDivElement>(null)
   const camera = useRef<Camera | null>(null)
@@ -84,6 +115,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
   const [scale, setScale] = useState({ k: 1, min: MIN_ZOOM })
   const [visible, setVisible] = useState(store.visible)
   const [far, setFar] = useState(store.far)
+  const isPhone = useEffectEvent(() => phone)
   // One observer for every card.
   // oxlint-disable-next-line react/refs -- the camera is read when the browser measures, not in render
   const [measure] = useState(() => {
@@ -147,12 +179,26 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         if (frame === 0) frame = requestAnimationFrame(() => flushSync(cull))
       })
       // Marked while the camera moves, so what is drawn at a fixed screen size can step aside.
-      .on('start', () => viewport.toggleAttribute('data-moving', true))
-      .on('end', () => {
+      .on('start', ({ sourceEvent }: D3ZoomEvent<HTMLDivElement, unknown>) => {
+        viewport.toggleAttribute('data-moving', true)
+        if (sourceEvent?.type === 'mousedown') viewport.toggleAttribute('data-grabbing', true)
+      })
+      .on('end', ({ sourceEvent }: D3ZoomEvent<HTMLDivElement, unknown>) => {
         viewport.removeAttribute('data-moving')
+        // A drag at the edge pans too, and holds its card on.
+        if (sourceEvent?.type === 'mouseup') viewport.removeAttribute('data-grabbing')
         setZoomVar(zoomTransform(viewport).k)
         syncScale()
       })
+    // Its first frame is still to come: marked here, nothing shows for the moment in between.
+    glideAfterFlick(behavior, () => viewport.toggleAttribute('data-moving', true))
+    // A press stops a glide, on a card too, whose finger d3-zoom's filter keeps from it.
+    const onPress = (e: PointerEvent): void => {
+      if (!e.isPrimary) return
+      selection.interrupt()
+      viewport.removeAttribute('data-moving')
+    }
+    viewport.addEventListener('pointerdown', onPress, { capture: true })
     // d3-zoom asks its filter only as a finger lands. One a gesture takes later, by a hold on
     // empty canvas, was panning by then: its moves stop here, before d3-zoom hears them.
     const onTouchMove = (e: TouchEvent): void => {
@@ -199,21 +245,38 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       return fit
     }
 
+    /** World point (`x`, `y`) in the viewport's middle, at zoom `k`. */
+    const centredAt = (x: number, y: number, k: number): ZoomTransform =>
+      zoomIdentity
+        .translate(viewport.clientWidth / 2 - k * x, viewport.clientHeight / 2 - k * y)
+        .scale(k)
+    /** The whole board, or, where a phone would draw it too small to read, its first card. */
+    const openingView = (): ZoomTransform | null => {
+      const fit = overview()
+      const [first] = cardsInReadingOrder(store)
+      const card = first === undefined ? null : store.drawnRect(first)
+      if (fit === null || card === null || fit.k >= FAR_ZOOM || !isPhone()) return fit
+      return zoomIdentity.translate(REVEAL_MARGIN - card.x, REVEAL_MARGIN - card.y)
+    }
+    /** The canvas as it was left in this session, unless no card would show there any more. */
+    const comeBack = (): ZoomTransform | null => {
+      const at = leftViews.get(pageId)?.camera
+      if (!at) return null
+      const [w, h] = [viewport.clientWidth / at.k, viewport.clientHeight / at.k]
+      const seen = store.cardsIn({ x: at.x - w / 2, y: at.y - h / 2, w, h })
+      return seen.length === 0 ? null : centredAt(at.x, at.y, at.k)
+    }
     const moving = (ms: number) => selection.transition().duration(reducedMotionDuration(ms))
     // At once, as the opening fit: a navigation lands on its card with nothing to sit through.
     const centre = (id: string): void => {
       const card = store.drawnRect(id)
       if (card === null) return
       const k = store.far ? 1 : zoomTransform(viewport).k
-      behavior.transform(
-        selection,
-        zoomIdentity
-          .translate(
-            viewport.clientWidth / 2 - k * (card.x + card.w / 2),
-            viewport.clientHeight / 2 - k * (card.y + card.h / 2),
-          )
-          .scale(k),
-      )
+      behavior.transform(selection, centredAt(card.x + card.w / 2, card.y + card.h / 2, k))
+    }
+    const panBy = (dx: number, dy: number): void => {
+      const { k } = zoomTransform(viewport)
+      behavior.translateBy(selection, dx / k, dy / k)
     }
     /** The viewport's room above the toolbar that touch pins over the screen's foot. */
     const roomHeight = (): number => {
@@ -222,11 +285,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     }
     /** Pan `box`, in the viewport's pixels, into view. */
     const panInto = (box: DOMRect): void => {
-      const { k } = zoomTransform(viewport)
-      behavior.translateBy(
-        selection,
-        intoView(box.left, box.right, viewport.clientWidth) / k,
-        intoView(box.top, box.bottom, roomHeight()) / k,
+      panBy(
+        intoView(box.left, box.right, viewport.clientWidth),
+        intoView(box.top, box.bottom, roomHeight()),
       )
     }
     /** Card `id` as drawn, in the viewport's pixels. */
@@ -261,7 +322,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       zoomTo: (k) => behavior.scaleTo(moving(ZOOM_BUTTON_DURATION_MS), k),
       fit: () => {
         const fit = refreshExtent()
-        if (fit) behavior.transform(moving(ZOOM_FIT_DURATION_MS), fit)
+        if (fit === null) return
+        behavior.transform(moving(ZOOM_FIT_DURATION_MS), fit)
+        untouched = fit
       },
       // At once, not in a transition: the editor opens in the card where it lands.
       reveal: (id) => {
@@ -274,21 +337,31 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         panInto(card)
       },
       centre,
+      panBy,
       measured: (edited) => {
         // The opening fit knew only the cards' rects: text that runs past them is taken in now.
-        const fit = zoomTransform(viewport) === opened ? overview() : null
+        const fit = zoomTransform(viewport) === opened ? openingView() : null
         opened = null
-        if (fit) behavior.transform(selection, fit)
+        if (fit) {
+          behavior.transform(selection, fit)
+          untouched = fit
+        }
         if (edited) keepEditedInView()
       },
     }
 
-    // The board opens fitted, with no animation to sit through; `CanvasView` then centres a
-    // navigation's target card.
-    const opening = refreshExtent()
+    // With no animation to sit through; `CanvasView` then centres a navigation's target card.
+    refreshExtent()
+    const left = leftViews.get(pageId)
+    const back = comeBack()
+    const opening = back ?? openingView()
     if (opening) behavior.transform(selection, opening)
+    if (left?.edge) store.selectEdge(left.edge)
+    else if (left) store.select(left.cards)
     /** The camera as the board opened, until its cards' text is first measured. */
-    let opened: ZoomTransform | null = zoomTransform(viewport)
+    let opened: ZoomTransform | null = back === null ? zoomTransform(viewport) : null
+    /** The camera while nobody has moved it: such a board is fitted anew when come back to. */
+    let untouched = opened
     cull()
     const resizes = new ResizeObserver(() => {
       cull()
@@ -300,13 +373,22 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     const onWheel = (e: WheelEvent): void => {
       if (e.ctrlKey) return
       e.preventDefault()
-      const { k } = zoomTransform(viewport)
-      behavior.translateBy(selection, -e.deltaX / k, -e.deltaY / k)
+      // Not every webview turns Shift and the wheel sideways itself.
+      const sideways = e.shiftKey && e.deltaX === 0
+      panBy(-(sideways ? e.deltaY : e.deltaX), sideways ? 0 : -e.deltaY)
     }
     viewport.addEventListener('wheel', onWheel, { passive: false })
     const unsubscribe = store.subscribe('scene', refreshExtent)
     return () => {
+      const t = zoomTransform(viewport)
+      const [x, y] = t.invert([viewport.clientWidth / 2, viewport.clientHeight / 2])
+      leftViews.set(pageId, {
+        camera: t === untouched ? null : { x, y, k: t.k },
+        cards: store.selection,
+        edge: store.selectedEdge,
+      })
       viewport.removeEventListener('wheel', onWheel)
+      viewport.removeEventListener('pointerdown', onPress, { capture: true })
       viewport.removeEventListener('touchmove', onTouchMove, { capture: true })
       unsubscribe()
       for (const off of unwatch) off()
@@ -315,7 +397,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       selection.interrupt().on('.zoom', null)
       camera.current = null
     }
-  }, [store])
+  }, [store, pageId])
 
   const holdSpace = (held: boolean): void => {
     spaceHeld.current = held
@@ -351,6 +433,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     measure,
     reveal: (id) => camera.current?.reveal(id),
     centre: (id) => camera.current?.centre(id),
+    panBy: (dx, dy) => camera.current?.panBy(dx, dy),
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

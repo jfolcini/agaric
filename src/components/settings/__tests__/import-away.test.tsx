@@ -195,7 +195,7 @@ describe('leaving Settings › Data while an import runs', () => {
 
     act(() => release())
     expect(await screen.findByTestId('import-result')).toHaveTextContent(
-      t('data.importResultFilesTitle', { count: 2 }),
+      t('data.importResultPages', { count: 2 }),
     )
     expect(screen.getByTestId('import-folder-button')).toBeEnabled()
   })
@@ -297,17 +297,22 @@ describe('leaving Settings › Data while an import runs', () => {
     const view = await screen.findByTestId('import-view-button')
     expect(target).toHaveTextContent(t('data.importTargetSpace', { name: 'Work' }))
 
-    // The card's View and the toast's go to the page in the space it is in.
+    // The card's View and the toast's go to Pages, in the space the pages are in.
+    const shown = () => [
+      useSpaceStore.getState().currentSpaceId,
+      useNavigationStore.getState().currentView,
+    ]
     await userEvent.setup().click(view)
-    await waitFor(() => expect(navigated).toHaveBeenCalledExactlyOnceWith('SPACE', 'ID_b.md'))
+    expect(shown()).toEqual(['SPACE', 'pages'])
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'WORK' })
+      useNavigationStore.setState({ currentView: 'settings' })
     })
     const action = actionOf(notified.success)
     expect(action?.label).toBe(t('data.importViewAction'))
     act(() => action?.onClick())
-    await waitFor(() => expect(navigated).toHaveBeenCalledTimes(2))
-    expect(navigated).toHaveBeenLastCalledWith('SPACE', 'ID_b.md')
+    expect(shown()).toEqual(['SPACE', 'pages'])
+    expect(navigated).not.toHaveBeenCalled()
   })
 
   it('has no a11y violations: the card come back to mid-run, and the question away from it', async () => {
@@ -483,16 +488,15 @@ describe('leaving Settings › Data while a folder opens', () => {
     // The import card and the toast lead to the new space, whichever is open.
     render(<ImportSection />)
     expect(screen.getByTestId('import-result')).toHaveTextContent(
-      t('data.importResultFilesTitle', { count: 3 }),
+      t('data.importResultPages', { count: 3 }),
     )
     await user.click(screen.getByTestId('import-view-button'))
-    await waitFor(() => expect(navigated).toHaveBeenCalledExactlyOnceWith('NEW', 'ID_Todo.md'))
+    expect(useSpaceStore.getState().currentSpaceId).toBe('NEW')
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE' })
     })
     act(() => actionOf(notified.success)?.onClick())
-    await waitFor(() => expect(navigated).toHaveBeenCalledTimes(2))
-    expect(navigated).toHaveBeenLastCalledWith('NEW', 'ID_Todo.md')
+    expect(useSpaceStore.getState().currentSpaceId).toBe('NEW')
   })
 
   it('shows its progress and a working Cancel on coming back, asks nothing once cancelled, and imports again', async () => {

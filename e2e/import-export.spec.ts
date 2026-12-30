@@ -348,7 +348,7 @@ test.describe('Import markdown @markdown', () => {
       await expect(detailsToggle).toHaveText('1 warning')
 
       // Expand the <details> to reveal the actual warning message.
-      await page.getByTestId('import-result-details').locator('summary').click()
+      // So few warnings are listed without a press.
       const warningItem = page.getByTestId('import-warning-item')
       await expect(warningItem).toBeVisible()
       await expect(warningItem).toContainText('attachments are not imported')
@@ -405,8 +405,7 @@ test.describe('Folder import of Notion, Org and text files @markdown', () => {
     await page.locator('[data-testid="import-folder-input"]').setInputFiles(root)
 
     const importResult = page.locator('[data-testid="import-result"]')
-    await expect(importResult).toContainText('4 files')
-    await page.getByTestId('import-result-details').locator('summary').click()
+    await expect(importResult).toContainText('Imported 4 pages')
     await expect(page.getByTestId('import-warning-item').first()).toContainText(
       'Skipped 1 Notion database table (.csv)',
     )
@@ -463,7 +462,7 @@ test.describe('Restore of a whole-vault export @markdown @spaces', () => {
     await expect(dialog).toContainText('Personal: imported into the existing space')
     await expect(dialog).toContainText('Travel/x: created')
     await dialog.getByRole('button', { name: 'Restore spaces' }).click()
-    await expect(page.locator('[data-testid="import-result"]')).toContainText('2 files')
+    await expect(page.locator('[data-testid="import-result"]')).toContainText('Imported 2 pages')
 
     const spaces = await ipc<{ id: string; name: string }[]>(page, 'list_spaces', undefined)
     expect(spaces.map(({ name }) => name).toSorted()).toEqual(['Personal', 'Travel/x', 'Work'])
@@ -510,7 +509,7 @@ test.describe('Evernote links between notes @markdown', () => {
       mimeType: 'application/xml',
       buffer: Buffer.from(enex),
     })
-    await expect(page.locator('[data-testid="import-result"]')).toContainText('2 notes')
+    await expect(page.locator('[data-testid="import-result"]')).toContainText('Imported 2 pages')
     await page.getByTestId('import-result-details').locator('summary').click()
     await expect(
       page.getByTestId('import-warning-item').filter({ hasText: 'Evernote note link' }),
@@ -580,6 +579,7 @@ test.describe('Import run and result controls @markdown @settings', () => {
       .setInputFiles(notes('cancel-a', 'cancel-b', 'cancel-c'))
     await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 3')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByTestId('import-cancel-button')).toHaveText('Stopping...')
     await releaseImport(page)
     await expect(page.getByTestId('import-result-cancelled')).toHaveText(
       'Import cancelled — 2 files imported.',
@@ -608,7 +608,7 @@ test.describe('Import run and result controls @markdown @settings', () => {
     expect(await personalTitles(page)).not.toContain('left-c')
   })
 
-  test('an import that ends in another space says so there, and its View opens the page @spaces', async ({
+  test('an import that ends in another space says so there, and its View opens Pages there @spaces', async ({
     page,
   }) => {
     await navigateToDataSettings(page)
@@ -624,11 +624,12 @@ test.describe('Import run and result controls @markdown @settings', () => {
     expect(await personalTitles(page)).toEqual(expect.arrayContaining(['gone-a', 'gone-b']))
 
     await toast.getByRole('button', { name: 'View', exact: true }).click()
-    await expect(page.locator('[aria-label="Page title"]')).toHaveText('gone-b')
-    await expect(rowOf(page, 'gone-b-body')).toBeVisible()
+    for (const title of ['gone-a', 'gone-b']) {
+      await expect(page.locator(`span[data-page-title="${title}"]`)).toBeVisible()
+    }
 
     await navigateToDataSettings(page)
-    await expect(page.getByTestId('import-result')).toContainText('Imported “2 files”')
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
   })
 
   test('Show all lists every warning, Show less the first five, and View opens the page', async ({
@@ -894,7 +895,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
         'journals/2026_10_21.md': '- lsq-day\n',
       },
       // The backup under `logseq/` is no page: two files import.
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
     const journal = await ipc<{ id: string } | null>(page, 'get_journal_page_by_date', {
@@ -1013,7 +1014,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
         ].join('\n'),
         'reading.txt': '- notion-text\n',
       },
-      'Imported “4 files”',
+      'Imported 4 pages',
     )
     await reopenTitled(page, 'Plan')
     await expect(rowOf(page, 'notion-link').getByTestId('block-link-chip')).toHaveAttribute(
@@ -1064,7 +1065,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
           '',
         ].join('\n'),
       },
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     await navigateToView(page, 'Pages')
     await expect(page.locator('span[data-page-title="links"]')).toBeVisible()
@@ -1092,7 +1093,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
       'import-folder-input',
       'txt-vault',
       { 'txt-a.md': '- txt-link [r](txt-reading.txt)\n', 'txt-reading.txt': '- txt-text\n' },
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     await reopenTitled(page, 'txt-a')
     await expect(rowOf(page, 'txt-link').getByTestId('block-link-chip')).toHaveAttribute(
@@ -1112,7 +1113,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
         'orgfile-a.org': '#+TITLE: orgfile Alpha\n* orgfile-alpha\n',
         'orgfile-b.org': '* orgfile-link [[file:orgfile-a.org][see]]\n',
       },
-      'Imported “2 files”',
+      'Imported 2 pages',
     )
     await navigateToView(page, 'Pages')
     await expect(page.locator('span[data-page-title="orgfile-a"]')).toHaveCount(0)

@@ -202,7 +202,7 @@ describe('PropertyDefinitionsList', () => {
 
     render(<PropertyDefinitionsList />)
 
-    expect(await screen.findByText('No property definitions yet')).toBeInTheDocument()
+    expect(await screen.findByText('No properties yet')).toBeInTheDocument()
   })
 
   it('search filters definitions by key', async () => {
@@ -268,7 +268,7 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
 
     await waitFor(() => {
-      expect(screen.getByText('No property definitions yet')).toBeInTheDocument()
+      expect(screen.getByText('No properties yet')).toBeInTheDocument()
     })
 
     stubInvoke({ create_property_def: () => withOps(makePropDef('my-prop', 'text')) })
@@ -291,7 +291,7 @@ describe('PropertyDefinitionsList', () => {
     })
 
     expect(keyInput).toHaveValue('')
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property definition created')
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property created')
   })
 
   it('creates only once the list is in, which would otherwise drop the new definition', async () => {
@@ -320,7 +320,7 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
 
     await waitFor(() => {
-      expect(screen.getByText('No property definitions yet')).toBeInTheDocument()
+      expect(screen.getByText('No properties yet')).toBeInTheDocument()
     })
 
     stubInvoke({
@@ -453,7 +453,7 @@ describe('PropertyDefinitionsList', () => {
       expect(screen.queryByText('To Delete')).not.toBeInTheDocument()
     })
 
-    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property definition deleted')
+    expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property deleted')
   })
 
   it("a select property's sheet lists its options; another type's lists none", async () => {
@@ -499,7 +499,7 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
 
     await waitFor(() => {
-      expect(screen.getByText('No property definitions yet')).toBeInTheDocument()
+      expect(screen.getByText('No properties yet')).toBeInTheDocument()
     })
 
     stubInvoke({ create_property_def: () => Promise.reject(new Error('Duplicate key')) })
@@ -513,7 +513,7 @@ describe('PropertyDefinitionsList', () => {
     // See loading test above.
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to create property definition'),
+        expect.stringContaining('Failed to create the property'),
       )
     })
     // The definition should NOT appear in the list
@@ -524,7 +524,7 @@ describe('PropertyDefinitionsList', () => {
   // direct one": type `year`, pick `number`, done. The backend now refuses
   // when the space already holds `year` values that `number` would reject,
   // and the reason has to reach the user — the offending blocks are anywhere
-  // in the space, so "Failed to create property definition" leaves nothing to
+  // in the space, so "Failed to create the property" leaves nothing to
   // act on. Note the rejection is the AppError OBJECT (what `unwrap` throws),
   // not an `Error`; the test above pins that a transport `Error` still gets
   // the generic toast, so this cannot pass by showing every thrown message.
@@ -535,7 +535,7 @@ describe('PropertyDefinitionsList', () => {
     render(<PropertyDefinitionsList />)
 
     await waitFor(() => {
-      expect(screen.getByText('No property definitions yet')).toBeInTheDocument()
+      expect(screen.getByText('No properties yet')).toBeInTheDocument()
     })
 
     const trapped: AppError = {
@@ -556,7 +556,7 @@ describe('PropertyDefinitionsList', () => {
       )
     })
     expect(vi.mocked(toast.error)).not.toHaveBeenCalledWith(
-      expect.stringContaining('Failed to create property definition'),
+      expect.stringContaining('Failed to create the property'),
     )
     expect(screen.queryByText('Year')).not.toBeInTheDocument()
   })
@@ -579,7 +579,7 @@ describe('PropertyDefinitionsList', () => {
     // See loading test above.
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to delete property definition'),
+        expect.stringContaining('Failed to delete the property'),
       )
     })
     // The definition should still be in the list
@@ -1076,6 +1076,32 @@ describe('PropertyDefinitionsList', () => {
       await waitFor(async () => {
         expect(await axe(container)).toHaveNoViolations()
       })
+    })
+
+    // `delete_property_def` refuses it (#8050 J6-26).
+    it('says how many blocks have a property instead of asking to delete it, and offers the merge', async () => {
+      const user = userEvent.setup()
+      seedMock()
+      render(<PropertyDefinitionsList />)
+      await waitFor(() => {
+        expect(usageBadge('context')).toHaveTextContent('2 uses')
+      })
+      await pressDelete(user, 'context')
+
+      const dialog = await screen.findByRole('dialog', {
+        name: t('propertiesView.inUseTitle', { name: 'Context' }),
+      })
+      expect(dialog).toHaveTextContent(t('propertiesView.inUseDescription', { count: 2 }))
+      expect(within(dialog).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+      expect(await axe(dialog)).toHaveNoViolations()
+      await user.click(
+        within(dialog).getByRole('button', { name: t('propertiesView.mergeAction') }),
+      )
+      expect(
+        await screen.findByRole('dialog', {
+          name: t('propertiesView.mergeTitle', { key: 'context' }),
+        }),
+      ).toBeInTheDocument()
     })
 
     it('counts a trashed block out once the list is opened again', async () => {

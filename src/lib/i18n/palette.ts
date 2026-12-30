@@ -45,12 +45,13 @@ export const palette: Record<string, string> = {
   // chord renders as a `<kbd>` chip in the visible UI. Concatenating
   // the chord + label inside one string would put the kbd icon in
   // user-facing translation, which is fragile.
-  // Translators: Command palette footer: each hint follows a key chip (↵, Ctrl+Enter, esc). Very
-  // short lowercase verbs. footerHintOpenNewTab replaces footerHintOpen when the palette was opened
+  // Translators: Command palette footer: each hint follows a key chip (↵, Ctrl+Enter, Tab,
+  // esc). Very short lowercase words. "actions" is the menu of what can be done with the row. footerHintOpenNewTab replaces footerHintOpen when the palette was opened
   // to fill a new tab.
   'palette.footerHintOpen': 'open',
   'palette.footerHintOpenNewTab': 'open in a new tab',
   'palette.footerHintNewTab': 'new tab',
+  'palette.footerHintActions': 'actions',
   'palette.footerHintClose': 'close',
 
   // Translators: Command palette: screen-reader loading text, and the input placeholder in commands
@@ -152,8 +153,10 @@ export const palette: Record<string, string> = {
   // row. With four prefixes the long form ("Type > for commands")
   // doesn't fit; we abbreviate to the glyphs.
   // Translators: Command palette header hint. >, #, ? and [[ are typed prefix characters: keep
-  // them; the words must stay very short ("link" = link to a page).
-  'palette.modeHint': '> commands · # tags · ? help · [[ link',
+  // them; the words must stay very short ("link" = link to a page, named last and only where
+  // text is being edited).
+  'palette.modeHint': '> commands · # tags · ? help',
+  'palette.modeHintLink': '[[ link',
 
   // Hint shown when the user is INSIDE a non-search mode — the chip
   // is the way back.

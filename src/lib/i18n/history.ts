@@ -317,6 +317,9 @@ export const history: Record<string, string> = {
   'undo.op.moveBlock': 'Undid move',
   'undo.op.setProperty': 'Undid property change',
   'undo.op.deleteProperty': 'Undid property change',
+  'undo.op.setDate': 'Undid date change',
+  'undo.op.setState': 'Undid task state change',
+  'undo.op.setPriority': 'Undid priority change',
   'undo.op.addTag': 'Undid tag',
   'undo.op.removeTag': 'Undid tag',
   'undo.op.addAttachment': 'Undid attachment',
@@ -327,6 +330,15 @@ export const history: Record<string, string> = {
   'undo.op.renameAttachment': 'Undid attachment rename',
   'undo.op.addPageAlias': 'Undid alias',
   'undo.op.removePageAlias': 'Undid alias',
+  // Translators: on a canvas page: a card's size, or its shape or colour; the arrow between two
+  // cards, its line or colour, its label, its deletion; a card just added.
+  'undo.op.resizeCard': 'Undid resize',
+  'undo.op.styleCard': 'Undid card style',
+  'undo.op.connectCards': 'Undid connector',
+  'undo.op.styleConnector': 'Undid connector style',
+  'undo.op.labelConnector': 'Undid connector label',
+  'undo.op.deleteConnector': 'Undid connector delete',
+  'undo.op.newCard': 'Undid new card',
 
   // Translators: Toast after a redo, naming the kind of change that was redone ("Redid" = redo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
@@ -339,6 +351,9 @@ export const history: Record<string, string> = {
   'redo.op.moveBlock': 'Redid move',
   'redo.op.setProperty': 'Redid property change',
   'redo.op.deleteProperty': 'Redid property change',
+  'redo.op.setDate': 'Redid date change',
+  'redo.op.setState': 'Redid task state change',
+  'redo.op.setPriority': 'Redid priority change',
   'redo.op.addTag': 'Redid tag',
   'redo.op.removeTag': 'Redid tag',
   'redo.op.addAttachment': 'Redid attachment',
@@ -346,6 +361,13 @@ export const history: Record<string, string> = {
   'redo.op.renameAttachment': 'Redid attachment rename',
   'redo.op.addPageAlias': 'Redid alias',
   'redo.op.removePageAlias': 'Redid alias',
+  'redo.op.resizeCard': 'Redid resize',
+  'redo.op.styleCard': 'Redid card style',
+  'redo.op.connectCards': 'Redid connector',
+  'redo.op.styleConnector': 'Redid connector style',
+  'redo.op.labelConnector': 'Redid connector label',
+  'redo.op.deleteConnector': 'Redid connector delete',
+  'redo.op.newCard': 'Redid new card',
 
   // Translators: History view load-error banner, with a Retry button, and a toast.
   'history.loadFailed': "Couldn't load the history. Try again, or restart Agaric.",

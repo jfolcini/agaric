@@ -8,12 +8,13 @@ On desktop the folder and Obsidian vault buttons open the system folder dialog; 
 Imports land in the **active space**, which the card names under its buttons; to import into another space, switch first.
 The one exception is restoring an all-spaces export, below.
 
-While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files.
+While an import runs, the card shows which file of how many is being read and its block count, with a *Cancel* button that stops between files and reads *Stopping...* until the one under way is done.
 It goes on when you leave Settings, or switch to another space: the pages still go to the space it started in, coming back shows where it is, and its questions and a toast with the outcome appear wherever you are.
 One import runs at a time.
-Then a summary gives the blocks created, properties set and existing pages updated, a *View* button opens the imported page, and an expandable list names each file that failed, with the reason, and each warning.
+Then a summary gives the pages imported, blocks created, properties set and existing pages updated, a *View* button opens the imported page, or Pages after more than one, and a list names each file that failed, with the reason, and each warning; it is folded when it holds more than three.
+An import that brought nothing in says so in red, and a `.zip` in the folder is named with the advice to unzip it first.
 A file that cannot be read is one of those: the rest of the folder still imports, except that a Logseq graph whose `logseq/config.edn` cannot be read imports nothing, since that file says how its journals are dated.
-A warning does not say which file it came from, except one about a file's letters or its dates' dropped times.
+In an import of several files, a warning about one names it.
 
 - **Files and folders.**
   Each `.md`, `.markdown`, `.mdx` or `.txt` file becomes a page titled by its file name; each `.org` file goes through the Org import below.
@@ -46,6 +47,8 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   A select value matches its option ignoring case (`Done` is `done`), and spaces in a front matter name become hyphens (`Reading time` is `Reading-time`).
   Only YAML front matter is read; TOML and JSON front matter stay text.
   An `icon` that is one emoji becomes the [page's icon](page-editor.md); any other text is kept on the page, unseen, and written back on export.
+- **Title.**
+  A note that opens with its own name as a heading (`# Ideas` in `Ideas/Ideas.md`, as Apple Notes writes it) imports without that line, since the page's title says it.
 - **Blocks.**
   A Markdown file reads by lines, as a paste and *Edit as Markdown* do ([editor.md](editor.md#edit-as-markdown)): list items are blocks, a heading owns nothing, and a trailing `^id` anchors its block.
   A Logseq page or `.org` file reads as an outline, where a heading owns its section ([editor-and-content.md](../architecture/editor-and-content.md#storage-format)).
@@ -82,6 +85,9 @@ A folder with `logseq/config.edn`, or with both `pages/` and `journals/`, is rea
 Journals become journal pages, and links to days by their Logseq date title, with a journal file or without, resolve, following the graph's configured date formats.
 A link to a page by its `alias::` or `aliases::` links that page.
 A page the graph also uses as a `#tag` imports as that tag's page (`pages/project.md` with a `#project` anywhere becomes `Tag/project`), and the graph's `[[project]]` links follow it.
+A numbered item (`logseq.order-list-type:: number`) is a numbered block, Logseq's other `logseq.` properties are dropped, and `{{video …}}` and its like leave their address.
+The times `created-at::` and `updated-at::` hold become the properties `created` and `updated`.
+A property whose values are all page links (`owner:: [[Marta]]`), when new, takes pages, and a page it names without a file is made.
 The `logseq/` folder is not imported.
 
 ### Restoring an all-spaces export
@@ -122,14 +128,16 @@ Not imported: reference-style and HTML links to notes (they stay Joplin links), 
 
 ### Notion export
 
-Unzip Notion's *Markdown & CSV* export and pick the folder; a folder whose files carry Notion's page ids in their names is recognised as one.
+Unzip Notion's *Markdown & CSV* export and any `.zip` inside it, and pick the folder; a folder whose files carry Notion's page ids in their names is recognised as one.
 
-- **Kept:** each page, titled without the id and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); `<aside>` as a note callout; a `<details>` toggle as an open callout titled by its summary.
-- **Dropped:** the database tables (`.csv`), counted in one warning; each row is also a page of the export and imports with its properties.
-  A date loses its time, with a warning, since a date property holds none.
+- **Kept:** each page, titled by its heading, which holds what its file name cut or left out (`Trip: Oslo`; a heading with `[`, `]`, `|` or `#` stays a heading, and the file name is the title), and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); a relation as links to its pages, in a property that takes pages when it is new, but as text when two pages have one of those titles; `<aside>` as a note callout with its emoji; a `<details>` toggle as an open callout titled by its summary.
+- **Databases:** each row imports as a page with its properties, and the link to the database's table (`.csv`) becomes a [query block](../SEARCH.md#filter-syntax) that shows those pages as a table.
+  A table no page links to is skipped, counted in one warning.
+- **Dropped:** a date loses its time, with a warning, since a date property holds none.
 - **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property, unless an earlier page of the import held other text under it; a range stays text.
 - **Values Agaric lacks:** one its property refuses (such as `Status: In progress` against the built-in `status`) becomes text in the page's first block, with a warning.
-  A property whose name has no letter a to z or digit (`状态`), or is one the app reserves (`Created at`), stays text above the page's own, with a warning.
+  A property whose name has no letter a to z or digit (`状态`), or is one the app reserves (`Space`), stays text above the page's own, with a warning.
+  `Created at` becomes the property `created`, which is text.
   An empty value is left out, but lines under a first line that ends in its colon (`Ingredients:`) stay text.
 
 ### Org (`.org`)

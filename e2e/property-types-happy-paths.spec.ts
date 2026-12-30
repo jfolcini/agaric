@@ -150,13 +150,13 @@ test.describe('Boolean property @editor @pages', () => {
     const properties = await openPagePropertiesFromMenu(page)
     await properties.getByRole('button', { name: 'Add property', exact: true }).click()
     const picker = activePopover(page)
-    await picker.getByRole('textbox', { name: 'Search definitions' }).fill('billable')
+    await picker.getByRole('textbox', { name: 'Find or create a property' }).fill('billable')
     await picker.getByRole('button', { name: /^Create "billable"/ }).click()
     await picker.getByRole('combobox', { name: 'Value type' }).click()
-    await page.getByRole('option', { name: 'boolean', exact: true }).click()
-    await picker.getByRole('button', { name: 'Create definition', exact: true }).click()
+    await page.getByRole('option', { name: 'yes/no', exact: true }).click()
+    await picker.getByRole('button', { name: 'Create property', exact: true }).click()
 
-    const box = page.getByRole('checkbox', { name: 'Toggle boolean property billable' })
+    const box = page.getByRole('checkbox', { name: 'billable, yes or no' })
     await expect(box).not.toBeChecked()
     await box.click()
     await expect(box).toBeChecked()
@@ -165,6 +165,20 @@ test.describe('Boolean property @editor @pages', () => {
     await reopenPage(page, 'Quick Notes')
     await page.getByRole('button', { name: 'Properties 1', exact: true }).click()
     await expect(box).toBeChecked()
+    await closePageProperties(page)
+
+    // On a block it is ticked in its chip (#8050).
+    await ipc(page, 'set_property', {
+      blockId: MTG_1,
+      key: 'billable',
+      value: { value_bool: false },
+    })
+    await openPage(page, 'Meetings')
+    const chip = blockRow(page, MTG_1).getByRole('checkbox', { name: /^Billable/ })
+    await chip.click()
+    await expect(chip).toBeChecked()
+    await reopenPage(page, 'Meetings')
+    await expect(chip).toBeChecked()
   })
 })
 

@@ -114,7 +114,7 @@ export function AdoptFolderDialog({
  */
 export function AdoptFolderRow({ disabled }: { disabled: boolean }): React.ReactElement {
   const { t } = useTranslation()
-  const { source, currentFileIndex, totalFiles } = useImportRunner()
+  const { source, cancelling, currentFileIndex, totalFiles } = useImportRunner()
   const adopting = source === 'adopt'
   return (
     <SettingRow
@@ -140,8 +140,8 @@ export function AdoptFolderRow({ disabled }: { disabled: boolean }): React.React
             <output className="text-sm text-muted-foreground">
               {t('data.mirrorAdoptImporting', { current: currentFileIndex, total: totalFiles })}
             </output>
-            <Button variant="ghost" size="sm" onClick={cancelImport}>
-              {t('data.mirrorAdoptCancel')}
+            <Button variant="ghost" size="sm" loading={cancelling} onClick={cancelImport}>
+              {cancelling ? t('data.importStopping') : t('data.mirrorAdoptCancel')}
             </Button>
           </>
         )}

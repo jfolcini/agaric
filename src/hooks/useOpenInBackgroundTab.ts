@@ -130,6 +130,8 @@ export function modifiedClickProps(
 ): { onMouseDown: (e: React.MouseEvent) => void; onClickCapture: (e: React.MouseEvent) => void } {
   const openerFor = (e: React.MouseEvent) => {
     if (e.button !== 0) return undefined
+    // React hands over the clicks in a popover opened from here too, which is not in here.
+    if (!e.currentTarget.contains(e.target as Node)) return undefined
     const control = (e.target as Element).closest('button, a, input, [role="link"]')
     if (control !== e.currentTarget && e.currentTarget.contains(control)) return undefined
     if (e.ctrlKey || e.metaKey) return openInTab

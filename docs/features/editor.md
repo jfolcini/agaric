@@ -31,7 +31,8 @@ When you select text inside a block, a formatting bubble appears above the selec
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
 *Highlight colour* offers the theme's default and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
-On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks and colours.
+On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
+A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
 With *Tab indents blocks* off, Tab moves into the bubble, `←` / `→` move between its buttons, and `Enter` or `Space` presses one.
 
 ## Markdown surface
@@ -51,19 +52,21 @@ Type, paste, or use the toolbar:
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
 | Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
-| Ordered / unordered list | Toolbar, or typing `1.` / `-` and a space |
+| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `-` and a space |
 | Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
 | Footnote | `[^label]` |
 | Table | `/table` |
 
-Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+A sign typed over selected words in one block formats them instead of replacing them: `*` or `_` once for italic, twice for bold, three times for both, `` ` ``, `~` and `=` for code, strikethrough and highlight, and `[[` to look the words up as a page.
+`Ctrl+Z` gives the words back as they were, still selected.
 Misspelt words are underlined.
 On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
-  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the nearest of the five styles, any other type as a note, and the type is kept as typed.
+  They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the look of the nearest of the five styles under their own name (`[!faq]` is an orange *Faq*), any other type in that of a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
@@ -149,7 +152,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it |
-| Zoom into a block | `Alt+.` or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
+| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
@@ -274,7 +277,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
-  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and `Ctrl+Shift+1`–`3` and `Ctrl+Shift+J` (duplicate) act on them all, as do the toolbar's task, priority and due and scheduled date buttons. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
+  Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, on macOS `⌘⌥⇧1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode; with several blocks selected, `Ctrl+Enter` makes them all tasks, or none once all are, and the priority keys and `Ctrl+Shift+J` (duplicate) act on them all, as do the toolbar's task, priority and due and scheduled date buttons. A task or a priority is set only on what shows, not on what a collapsed block hides, and after `Ctrl+A` none of these keys does anything.
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
@@ -304,8 +307,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
   The page's references show under the outline only.
   Opening a card from search, a backlink or a link selects it, with the canvas centred on it; a block nested under a card is not drawn, so the outline goes to it once switched to.
+  A canvas opens with all its cards in view, or, on a phone where they would be too small to read, at the first one; come back to before the app closes, it is where you left it, with the same cards selected.
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
-- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+- **Moving around**: the wheel, a middle-button drag, or Space and a drag pans, and `Shift` turns the wheel sideways; `Ctrl`+wheel, a step a notch, or a pinch zooms, and so do the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit).
+  The 100 % button shows how far in you are.
   The keys work as soon as the canvas has opened.
   Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
@@ -315,21 +320,27 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A middle click or `Ctrl+click` opens a link's page in a background tab and `Shift+click` in the side pane, the canvas staying, as in a block.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, `Ctrl+A` selects them all, and `Escape` clears the selection.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader announces each card and each change.
-  A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step), a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
+  A drag or the arrow keys move the selection on a grid (`Shift` for a bigger step); a drag held at the edge moves the canvas on, and so does the wheel under it.
+  A single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` or `Backspace` sends the selection to the Trash, with any blocks nested under the cards.
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
-  Each move, resize or restyle is one undo step.
+  A selected card shows over the ones it overlaps.
+  Each move, resize or restyle is one undo step, and the message of an undo names it.
+  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
 - **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
   They are there to read: tick a task or change its date in the Blocks view.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   From the keyboard, *Connect to…* in a selected card's `⋯` menu searches the page's other cards by name and joins the card to the one chosen, the connector selected; a card it already runs to is marked, and choosing it selects that connector.
-  A click selects a connector, and its toolbar sets its line, ends and colour, or deletes it.
+  The mouse over a connector shows a hand and a thicker line; a click selects it, and its toolbar sets its line, ends and colour, or deletes it.
   *Connections* in the card's `⋯` menu lists its connectors, to and from it, and selects the one chosen, so `F6` reaches its toolbar.
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
-  The label shows in a chip at the middle of the connector, and hides when zoomed far out.
+  The label shows in a chip at the middle of the connector, two lines at most with all of it on hover, and hides when zoomed far out.
   A connector whose card is deleted disappears, and comes back if the card is restored.
-- **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
+- **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans, a flick gliding on; two fingers zoom.
   Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it; it stays in sight as the keyboard comes up.
+  Two taps on empty canvas add a card there, and on a connector open its label.
+  *Select more* in the card's menu makes each tap on a card add it to the selection, or take it off, until none is selected.
+  Android's Back ends the selection before it leaves the page.
   On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
 - **Nested blocks**: a nested block is not drawn on the canvas.
   *+2 nested* in a card's corner says how many blocks lie under it, at any depth; a click or tap on it opens the Blocks view at that block.
@@ -341,7 +352,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A drop needs no click first: the block under the pointer shows a ring and takes the file, on its text, on a query or an embed, or on its chips and files.
-  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none.
+  Beside the text it goes to the nearest line, and below the last one to that line; the ring shows which.
+  Files copied or dragged in a Linux file manager attach the same way; a page's title takes none, nor does what is listed under the page.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.
 - **An image in the text** is drawn there only, inside the column; the block's paperclip still counts it.
@@ -360,8 +372,10 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The file stays where another block still names the image, also one in the Trash, where the block has a size, an alignment or a caption for it, and while it is what you last copied or cut.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
   The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
+  `Escape` gives up a drag of its edge, or a caption being typed.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
+  Once seen on this device, an attached image keeps its place while its file is read, and one that cannot be shown leaves its file to download.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
   It opens at the page where you left it on this device, and `Space` and the up and down arrows scroll it at once.
@@ -377,8 +391,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
   Each later *Save* moves every such block to the newer copy.
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)`, as an import writes a linked file, shows with a paperclip; clicking it (`Ctrl`/`Cmd`+click while editing) downloads the file.
-- **Audio attachments** play inline, and play on when their line scrolls out of sight.
+- **Audio attachments** play inline, one at a time, and play on when their line scrolls out of sight.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB limit.
+  The bar under the clock shows how loud the microphone hears you.
   Closing the recorder with its X saves the note too; only *Cancel* throws it away. The screen stays on while it records.
   The note is saved as WebM, MP4 or Ogg, whichever the platform records; `/voice` is not offered where it cannot record.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today; [typed words](journal-and-agenda.md#inline-date-editing) work), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
@@ -421,7 +436,7 @@ On macOS, Windows and Android the OS voice reads a block with its descendants, f
 *Read page aloud* in the command palette reads the open page from its title.
 *Read selection aloud* in the block menu reads the text selected in the block being edited.
 It speaks what the block shows: links and tags by their titles, code, formulas, diagrams, embeds and queries named, and properties skipped.
-The block being spoken is highlighted.
+The block being spoken is highlighted, and stays in view unless you scroll away from it.
 A toast offers Stop, and closing the toast stops too; *Stop reading aloud* in the palette, navigating away or closing the page also ends it.
 Voice and rate are the OS's; on macOS and Windows, with no voice installed, a toast points to the OS speech settings.
 On Android *Read aloud* shows once the system's text-to-speech engine has a voice installed.
@@ -492,7 +507,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Over a dialog that covers the page, such as the PDF reader, the page behind stays as it is.
 - **Undo keeps to this visit.**
   On a page it takes back what changed since the page came on screen, never older work; with nothing left it says so and offers *Open history*, where any older change can be reverted.
-  The message names what was undone, as in *Undid delete: “Second idea”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
+  The message names what was undone, as in *Undid delete: “Second idea”* or *Undid date change: “Call Ana”*, or counts the changes when one step held several, and offers *Redo*; after a redo it offers *Undo*.
   A message that offered *Undo* for a change goes as soon as the change is undone.
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.

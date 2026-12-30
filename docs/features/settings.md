@@ -23,7 +23,7 @@ A setting that does nothing on this device is not shown.
     If the stored setting cannot be read, the tab says so with *Retry*, and the switch and the time stay off until it is.
   - **Spaces** — create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
-  - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
+  - **Properties** — the properties of the space picked in *Properties in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
 - **Integrations**
   - **Agent access** (not on Android) — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
     The agent activity feed, with its revert controls, is a separate card, shown whether or not access is on (see [agent-access.md](agent-access.md)).

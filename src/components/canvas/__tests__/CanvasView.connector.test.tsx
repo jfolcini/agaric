@@ -210,8 +210,36 @@ describe('CanvasView connector selection', () => {
     clickCanvas(320, 60, 20, finger)
     expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
 
-    clickCanvas(320, 60, 24, finger)
+    // Too far from the first tap to be its second.
+    clickCanvas(350, 60, 24, finger)
     expect(selectedEdges()).toEqual([])
+  })
+
+  it('the mouse over a connector, or its label, gets a hand and a thicker line, and a finger or a held button does not', async () => {
+    await openBoard('{"label":"leads to"}')
+    const hover = (el: Element, x: number, y: number, init: object = {}): void => {
+      fireEvent.pointerMove(el, { ...MOUSE, buttons: 0, ...onScreen(x, y), ...init })
+    }
+    const marked = () => [
+      viewport().hasAttribute('data-on-connector'),
+      edgeEl().hasAttribute('data-hovered'),
+    ]
+
+    hover(viewport(), 320, 63)
+    expect(marked()).toEqual([true, true])
+    hover(viewport(), 320, 90)
+    expect(marked()).toEqual([false, false])
+    hover(screen.getByText('leads to'), 320, 60)
+    expect(marked()).toEqual([true, true])
+    hover(card('Alpha'), 100, 60)
+    expect(marked()).toEqual([false, false])
+
+    hover(viewport(), 320, 60, { pointerType: 'touch' })
+    hover(viewport(), 320, 60, { buttons: 1 })
+    expect(marked()).toEqual([false, false])
+    hover(viewport(), 320, 60)
+    fireEvent.pointerLeave(viewport(), MOUSE)
+    expect(marked()).toEqual([false, false])
   })
 
   it('zoomed out, the reach is 6 screen px, not 6 world px', async () => {
