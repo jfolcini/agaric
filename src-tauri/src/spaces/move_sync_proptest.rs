@@ -13,6 +13,7 @@
 //! A's, and B's own rows exist exactly for the pages A did not purge.
 
 use agaric_engine::loro::doc_key::DocKey;
+use agaric_store::test_support::Part;
 use proptest::prelude::*;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -497,8 +498,7 @@ async fn run_case(seed: &Seed, rounds: &[Round]) {
     v.shutdown();
 }
 
-#[test]
-fn a_peer_converges_wherever_its_pulls_end_5712() {
+fn a_peer_converges_wherever_its_pulls_end_5712(part: Part) {
     // Migrating and setting up each case's two vaults from scratch cost more
     // than the rest of the case, so every case starts from copies of one pair
     // built here.
@@ -509,7 +509,7 @@ fn a_peer_converges_wherever_its_pulls_end_5712() {
     });
     let seed = Runtime::new().unwrap().block_on(seed(&template));
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
-        cases: CASES,
+        cases: part.share(CASES),
         source_file: Some(file!()),
         ..ProptestConfig::default()
     });
@@ -520,4 +520,9 @@ fn a_peer_converges_wherever_its_pulls_end_5712() {
     if let Err(failure) = result {
         panic!("{failure}\n{runner}");
     }
+}
+agaric_store::in_parts! {
+    a_peer_converges_wherever_its_pulls_end_5712:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11
 }

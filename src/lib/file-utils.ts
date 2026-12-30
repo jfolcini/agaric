@@ -123,17 +123,18 @@ function isMimeAllowed(mimeType: string): boolean {
  *
  * The `reason` strings are i18n keys (resolved by the caller via `t()`).
  * `i18nContext` carries interpolation values for the richer toast copy
- * (filename, size, allowed types).
+ * (filename, size).
  */
 export function isAttachmentAllowed(
+  filename: string,
   mimeType: string,
   sizeBytes: number,
-): { ok: true } | { ok: false; reason: string; i18nContext: { type?: string; size?: string } } {
+): { ok: true } | { ok: false; reason: string; i18nContext: { filename?: string; size?: string } } {
   if (!isMimeAllowed(mimeType)) {
     return {
       ok: false,
       reason: 'blockTree.attachmentTypeNotAllowed',
-      i18nContext: { type: mimeType },
+      i18nContext: { filename },
     }
   }
   if (sizeBytes > MAX_ATTACHMENT_BYTES) {

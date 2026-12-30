@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use agaric_engine::import::{ImportDialect, VaultFile};
+use agaric_store::test_support::Part;
 use proptest::prelude::*;
 use tokio::runtime::Runtime;
 
@@ -688,9 +689,12 @@ async fn run_case(space: Vec<PageSpec>) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-#[test]
-fn a_restored_export_is_the_space_it_was_exported_from() {
-    proptest!(ProptestConfig::with_cases(CASES), |(space in arb_space())| {
+fn a_restored_export_is_the_space_it_was_exported_from(part: Part) {
+    proptest!(ProptestConfig::with_cases(part.share(CASES)), |(space in arb_space())| {
         Runtime::new().unwrap().block_on(run_case(space))?;
     });
+}
+agaric_store::in_parts! {
+    a_restored_export_is_the_space_it_was_exported_from:
+        part_0 part_1 part_2 part_3 part_4 part_5
 }

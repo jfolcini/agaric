@@ -253,7 +253,7 @@ export const block: Record<string, string> = {
   'blockTree.attachedFileMessage': 'Pièce jointe "{{filename}}" ajoutée',
   'blockTree.attachFileFailed': 'Impossible de joindre le fichier',
   'blockTree.attachmentTypeNotAllowed':
-    '{{type}} ne peut pas être joint — types autorisés\u00A0: images, audio, texte, PDF, JSON, ZIP, TAR',
+    '{{filename}} ne peut pas être joint. Les images, l’audio, le texte et les fichiers PDF, JSON, ZIP et tar le peuvent.',
   'blockTree.attachmentTooLarge':
     'Le fichier fait {{size}} — la taille maximale est de 50 MB. Compressez-le et réessayez.',
   'blockTree.cannotDeleteLastBlock': 'Impossible de supprimer le dernier bloc d’une page',

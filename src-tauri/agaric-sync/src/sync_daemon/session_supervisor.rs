@@ -284,7 +284,7 @@ async fn bind_keeping_port(
             DnsResolver::default(),
             ctx.endpoint_secret.clone(),
             ctx.internet_relay
-                .then(crate::transport::endpoint::internet_relay_url),
+                .then(|| crate::transport::endpoint::internet_relay_url().into()),
         )
     };
     let kept_port = peer_refs::get_sync_port(&ctx.pool)

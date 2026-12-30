@@ -23,6 +23,7 @@ use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
 use agaric_lib::mirror::ingest::{Ingest, MirrorIngested};
 use agaric_lib::mirror::{Mirror, MirrorState};
+use agaric_store::test_support::Part;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -290,15 +291,21 @@ async fn converges(steps: Vec<Step>) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(64))]
-
-    #[test]
-    fn edits_from_both_sides_converge_with_no_duplicate_and_each_ingest_undoes(
-        steps in prop::collection::vec(arb_step(), 1..30),
-    ) {
+fn edits_from_both_sides_converge_with_no_duplicate_and_each_ingest_undoes(part: Part) {
+    let config = ProptestConfig {
+        cases: part.share(64),
+        source_file: Some(file!()),
+        ..ProptestConfig::default()
+    };
+    proptest!(config, |(steps in prop::collection::vec(arb_step(), 1..30))| {
         Runtime::new().unwrap().block_on(converges(steps))?;
-    }
+    });
+}
+agaric_store::in_parts! {
+    edits_from_both_sides_converge_with_no_duplicate_and_each_ingest_undoes:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15 part_16 part_17 part_18 part_19 part_20
+        part_21
 }
 
 /// The case the proptest shrank to: two blocks added in Agaric, a tick, then

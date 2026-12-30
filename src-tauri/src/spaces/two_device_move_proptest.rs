@@ -22,6 +22,7 @@ use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::loro::snapshot::{rehydrate_registry, save_all_engines};
+use agaric_store::test_support::Part;
 
 // Each case runs the real commands and import path on two vaults.
 const CASES: u32 = 48;
@@ -458,17 +459,19 @@ async fn run_case(start: &Start, rounds: &[Round], b_only_writes: bool) {
     b.mat.shutdown();
 }
 
-fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
+fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool, part: Part) {
     let mut config = ProptestConfig {
-        cases: CASES,
+        cases: part.share(CASES),
         source_file: Some(file!()),
         ..ProptestConfig::default()
     };
     // The same histories on every run, so a loss that waits for #7901 does not
     // red an unrelated PR; `PROPTEST_RNG_SEED` searches others.
-    if config.rng_seed == RngSeed::Random {
-        config.rng_seed = RngSeed::Fixed(FIXED_SEED);
-    }
+    let seed = match config.rng_seed {
+        RngSeed::Random => FIXED_SEED,
+        RngSeed::Fixed(given) => given,
+    };
+    config.rng_seed = RngSeed::Fixed(seed.wrapping_add(u64::from(part.number)));
     let start = Runtime::new().unwrap().block_on(start());
     let mut runner = TestRunner::new(config);
     let result = runner.run(&prop::collection::vec(rounds, 1..=4), |rounds| {
@@ -482,12 +485,21 @@ fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
     }
 }
 
-#[test]
-fn two_devices_that_both_move_pages_between_three_spaces_converge_7586() {
-    check(round(a_move_or_a_write, a_move_or_a_write), false);
+fn two_devices_that_both_move_pages_between_three_spaces_converge_7586(part: Part) {
+    check(round(a_move_or_a_write, a_move_or_a_write), false, part);
+}
+agaric_store::in_parts! {
+    two_devices_that_both_move_pages_between_three_spaces_converge_7586:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15
 }
 
-#[test]
-fn nothing_written_on_pages_another_device_moves_is_lost_7775() {
-    check(round(a_move, a_write), true);
+fn nothing_written_on_pages_another_device_moves_is_lost_7775(part: Part) {
+    check(round(a_move, a_write), true, part);
+}
+agaric_store::in_parts! {
+    nothing_written_on_pages_another_device_moves_is_lost_7775:
+        part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7 part_8 part_9 part_10
+        part_11 part_12 part_13 part_14 part_15 part_16 part_17 part_18 part_19 part_20
+        part_21 part_22 part_23
 }

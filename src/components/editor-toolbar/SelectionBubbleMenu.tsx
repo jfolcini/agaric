@@ -35,6 +35,7 @@ import {
   bubbleMenuClass,
   createMarkToggles,
   MARK_TOGGLE_SHORTCUT_IDS,
+  markToggleState,
 } from '@/components/FormattingToolbar/toolbar-config'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -207,39 +208,20 @@ export function SelectionBubbleMenu({
 
   const state = useEditorState({
     editor,
-    // `ctx.editor` can be momentarily null during mount/teardown even
-    // though the `editor` prop is typed non-null. Guard before touching
-    // `.isActive()`/`.can()` and fall back to inert defaults.
-    selector: (ctx) => {
-      if (!ctx.editor) {
-        return {
-          bold: false,
-          italic: false,
-          code: false,
-          strike: false,
-          canStrike: false,
-          underline: false,
-          highlight: false,
-          link: false,
-          words: 0,
-        }
-      }
-      const { doc, selection } = ctx.editor.state
-      return {
-        bold: ctx.editor.isActive('bold'),
-        italic: ctx.editor.isActive('italic'),
-        code: ctx.editor.isActive('code'),
-        strike: ctx.editor.isActive('strike'),
-        // Strike is excluded from the mark set inside inline `code` /
-        // `codeBlock`; `can()` reports false there so the button greys out
-        // instead of rendering as a no-op toggle.
-        canStrike: ctx.editor.can().toggleStrike(),
-        underline: ctx.editor.isActive('underline'),
-        highlight: ctx.editor.isActive('highlight'),
-        link: ctx.editor.isActive('link'),
-        words: countWords(doc.textBetween(selection.from, selection.to, '\n', ' ')),
-      }
-    },
+    // `ctx.editor` can be null during mount and teardown, though the prop is not.
+    selector: (ctx): Record<string, boolean> & { link: boolean } => ({
+      ...markToggleState(ctx.editor),
+      link: ctx.editor?.isActive('link') ?? false,
+    }),
+  })
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: at }) =>
+      at
+        ? countWords(
+            at.state.doc.textBetween(at.state.selection.from, at.state.selection.to, '\n', ' '),
+          )
+        : 0,
   })
 
   // Replaces what an earlier open left: a click outside closes the popover and clears nothing.
@@ -406,12 +388,8 @@ export function SelectionBubbleMenu({
       data-testid="selection-bubble-menu"
     >
       {markToggles.map((btn) => {
-        const active = btn.activeKey
-          ? (state[btn.activeKey as keyof typeof state] as boolean)
-          : false
-        const disabled = btn.disabledWhenFalse
-          ? !state[btn.disabledWhenFalse as keyof typeof state]
-          : undefined
+        const active = state[btn.activeKey ?? ''] ?? false
+        const disabled = state[btn.disabledWhenFalse ?? ''] === false
         return (
           <Tip
             key={btn.label}
@@ -440,6 +418,7 @@ export function SelectionBubbleMenu({
           aria-label={t('toolbar.highlightColor')}
           aria-haspopup="dialog"
           aria-expanded={colorPopoverOpen}
+          disabled={state['canHighlight'] === false}
           {...toolbarPressHandlers(() => setColorPopoverOpen((prev) => !prev))}
         >
           <Palette />
@@ -467,9 +446,9 @@ export function SelectionBubbleMenu({
           <Link2 />
         </Button>
       </Tip>
-      {state.words > 1 && (
+      {words > 1 && (
         <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-          {t('metadata.wordCount', { count: state.words })}
+          {t('metadata.wordCount', { count: words })}
         </span>
       )}
       <Popover

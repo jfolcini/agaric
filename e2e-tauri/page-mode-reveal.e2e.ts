@@ -512,6 +512,9 @@ describe('Markdown syntax revealed around the cursor in page mode on the real ba
       await waitForAppReady()
       rows = await seed()
       await openPageTitled(GUTTER_TITLE)
+      // Inter's letters stand in the middle of their line; Literata has its marks lower, on its
+      // capitals (`e2e/gutter-alignment.spec.ts`).
+      await browser.execute(() => document.documentElement.setAttribute('data-note-font', 'inter'))
     })
 
     it('in block mode, at the medium and large font sizes', async () => {

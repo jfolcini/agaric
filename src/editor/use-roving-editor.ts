@@ -88,6 +88,7 @@ import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
 import { Underline } from '@/editor/extensions/underline'
 import { UndoRedoKeys } from '@/editor/extensions/undo-redo'
+import { WrapSelection } from '@/editor/extensions/wrap-selection'
 import { focusSoon } from '@/editor/focus-soon'
 import { type FootnoteNumbering, NO_FOOTNOTES } from '@/editor/footnotes'
 import { type HeldSelection, heldIn } from '@/editor/held-selection'
@@ -625,12 +626,11 @@ export interface ContentExtensionOptions {
  * page mode (`page-mode-extensions.ts`) after its list keys.
  */
 export function contentExtensions(o: ContentExtensionOptions) {
-  const listTypes = o.listInputRules
-    ? [OrderedList, BulletList]
-    : [
-        OrderedList.extend({ addInputRules: () => [] }),
-        BulletList.extend({ addInputRules: () => [] }),
-      ]
+  // Their stock keys make a list inside the block; `turnIntoChord` makes the block a list item.
+  const listTypes = [
+    OrderedList.extend({ addKeyboardShortcuts: () => ({}) }),
+    BulletList.extend({ addKeyboardShortcuts: () => ({}) }),
+  ].map((list) => (o.listInputRules ? list : list.extend({ addInputRules: () => [] })))
   const text: Extensions = [
     // Paragraph carrying the GFM task `todoState` attr so parsed checkbox
     // state survives `nodeFromJSON` (the stock Paragraph drops it).
@@ -643,6 +643,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     withFlankingShortcuts(StrikeWithShortcut, ['~~']),
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,
+    WrapSelection,
   ]
   const lists: Extensions = [
     CalloutBlockquote,
