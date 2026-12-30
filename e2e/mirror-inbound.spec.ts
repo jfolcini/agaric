@@ -8,7 +8,7 @@ import {
   expect,
   ipc,
   mirrorFile,
-  mirrorPassAfter,
+  type MirrorStatus,
   mirrorText,
   navigateToView,
   openPage,
@@ -63,11 +63,12 @@ test(
       writeFileSync(file, outside)
       await expect.poll(blockContent, { timeout: 30_000 }).toBe(`${LINE} from outside`)
       // The page leaves `diverged`, where the settling tick listed it, once the ingest's pass ends.
-      const status = await mirrorPassAfter(page)
-      expect({ diverged: status.diverged, failed: status.failed }).toEqual({
-        diverged: [],
-        failed: [],
-      })
+      await expect
+        .poll(async () => {
+          const { diverged, failed } = await ipc<MirrorStatus>(page, 'get_mirror_status', {})
+          return { diverged, failed }
+        })
+        .toEqual({ diverged: [], failed: [] })
       expect(readFileSync(file, 'utf8')).toBe(outside)
 
       // The open page shows it, and one Ctrl+Z there reverts the ingest.

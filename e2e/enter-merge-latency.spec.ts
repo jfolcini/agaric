@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  caretSettled,
   clearConsoleErrors,
   createPageFromPagesView,
   expect,
@@ -269,6 +270,8 @@ test.describe('a merge or Enter that saves slowly @editor', () => {
   }) => {
     await openThreeRows(page)
     await rows(page).nth(1).click()
+    await expect(editor(page)).toBeFocused()
+    await caretSettled(page)
     await page.keyboard.press('End')
     await page.keyboard.type(' unsaved')
     await setMockLatency(page, 2000)
