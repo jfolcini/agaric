@@ -1,4 +1,4 @@
-# Session 5573 — the journal: Month, what a week finished, and the views' small parts
+# Session 5587 — the journal: Month, what a week finished, and the views' small parts
 
 Asked: the entries of #8048 for the journal, second half.
 
