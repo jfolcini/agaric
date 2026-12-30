@@ -1,0 +1,31 @@
+# Session 5542 — an undo past a committed marker and tag, and a rare draw of page mode's random test
+
+`page-mode.property.test.ts` draws some fifty random runs each time, with a new seed. Of 67,500 more, drawn at once after #8120, two came out red.
+
+**A fault of the app** (seed 810799153). When the caret leaves a block, page mode commits its task marker, its `key:: value` lines and its tags, and patches the text they leave in outside the undo history. The patch was one range, from the first difference to the last. With changes at both ends of the text that is all of it, so the undo history lost what was typed or pasted in between:
+
+1. Type ` #newtag` after `buy milk`, cut the block's text and paste it back. Type `[ ] ` before it and leave.
+2. Undo the marker, then the paste. The text stayed, under the id of the empty block the cut had left: its task state, its priority and the links to it were gone.
+3. Undo the cut. The block came back with its text twice.
+
+Each commit now notes the text after every change it makes (`noteCommitted`), and the patch brings them in one at a time, each touching only its own place. Three more things it needed:
+
+- The saved text goes first. It can read otherwise than the document, as the serializer takes a space at the end of bold text out of the bold.
+- A line taken off next to text with the same letter (`context:: home` over `call mum`) could be taken from its second letter on, with the `c` of `call`, and the undo then left `all mum`. On `main` this was so for a line alone. The range now starts at a line's edge.
+- A line between two others can go with the break before it or the one after. Taking the older of the two made the undo join its neighbours. `typedLast` undoes a copy of the state that holds the history alone, until one of the breaks is gone: that one was typed.
+
+`PageModeEditor.test.tsx` holds each of these. In 600 random mixes of markers, tags, lines and bold text, undone to the start, 260 did not come back whole on `main`, and 7 do not now; none of the 7 did on `main`. What still does not come back, on `main` either:
+
+- What was typed in two undo steps and committed as one: ` #new`, a pause, `tag`, and two undos leave the tag. With a cut and paste between the two the text can come back twice.
+- Text made bold or italic and then committed.
+- A property line typed at the end of a list item. The commit itself joins the next item to it (`stripPropertyLines`), a fault of its own.
+
+A change from elsewhere is still one range: which of its words were typed here is not known.
+
+I first took this for the test's fault, an id it had not counted, and the review showed that counting it would have hidden the lost block. In this property an id that an undo gives to a block with text is never to be explained away.
+
+**Seed 1805177720**, red on `main` before #8120, is that session's fault of a copy taken for the last cut, here of a block a peer had deleted. It stands among the examples.
+
+**A fault of the test** (seed 850153885). Enter on a block of spaces under another moves it out a level, as on an empty one (`page-keys.test.ts`). The test allowed that for the empty one alone.
+
+Each is red without its change. To look for more, raise `random` in the `it.each` of the property: 2,000 a part take three minutes.
