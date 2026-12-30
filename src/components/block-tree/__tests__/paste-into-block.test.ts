@@ -63,7 +63,13 @@ function target(): PasteIntoBlockTarget {
     mount,
     getMarkdown: () => 'Hello world',
   } as unknown as RovingEditorHandle
-  return { blockId: ANCHOR, rootParentId: PAGE, pageStore, rovingEditor: () => editor }
+  return {
+    blockId: ANCHOR,
+    rootParentId: PAGE,
+    pageStore,
+    listStyleOf: () => 'none',
+    rovingEditor: () => editor,
+  }
 }
 
 const editors: Editor[] = []
@@ -89,7 +95,13 @@ function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandl
     },
   } as unknown as RovingEditorHandle
   return {
-    target: { blockId: ANCHOR, rootParentId: PAGE, pageStore, rovingEditor: () => handle },
+    target: {
+      blockId: ANCHOR,
+      rootParentId: PAGE,
+      pageStore,
+      listStyleOf: () => 'none',
+      rovingEditor: () => handle,
+    },
     handle,
   }
 }
@@ -164,6 +176,24 @@ describe('pasteIntoBlock (#5160 D4)', () => {
         cancel: expect.objectContaining({ label: t('block.pasteAsText') }),
       }),
     )
+  })
+
+  it('makes each plain line pasted into an empty task a task', async () => {
+    dispatch('edit_block', { blockId: ANCHOR, toText: '' })
+    dispatch('set_todo_state', { blockId: ANCHOR, state: 'DOING' })
+    await pageStore.getState().load()
+
+    await pasteIntoBlock(target(), {
+      ...PASTE,
+      input: { kind: 'text', text: 'Alpha\nBeta' },
+      splice: { before: '', after: '' },
+    })
+
+    const rows = pageStore.getState().blocks.slice(0, 2)
+    expect(rows.map((row) => [row.content, row.todo_state])).toEqual([
+      ['Alpha', 'DOING'],
+      ['Beta', 'DOING'],
+    ])
   })
 
   it('without a splice leaves the editor as it is and still offers Undo', async () => {

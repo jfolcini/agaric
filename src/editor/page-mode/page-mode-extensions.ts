@@ -48,6 +48,7 @@ import {
   contentExtensions,
   embedTargets,
 } from '@/editor/use-roving-editor'
+import type { TodoState } from '@/lib/task-states'
 
 /** Block mode's slash menu and `::` picker, and what runs a picked command. */
 export interface PageCommandPickers {
@@ -92,7 +93,11 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
     EmojiPicker,
     // Ahead of `PageKeys`' Tab: the hint takes Tab only while it shows.
     QueryHint.extend({ priority: 1001 }),
-    PagePaste.configure({ lists: options.lists, blockPath: options.blockPath }),
+    PagePaste.configure({
+      lists: options.lists,
+      todoStateOf: (id) => (options.tasks?.blockOf(id)?.todo_state ?? null) as TodoState | null,
+      blockPath: options.blockPath,
+    }),
     ...pageCopy(options.lists, options.tasks),
     PageBlockIds.configure(options.mintId === undefined ? {} : { mintId: options.mintId }),
     PageKeys.configure({

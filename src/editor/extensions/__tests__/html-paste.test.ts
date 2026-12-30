@@ -326,6 +326,51 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   // `doc.cut` from the caret keeps the heading node, whose serialization
   // repeats the `## ` marker mid-text. The heading's tail and the paragraph
   // after it are two paragraphs, so a blank line separates them.
+  it('sends lines after `•` as a list, and code as the lines of one block', async () => {
+    editor = await buildEditor(EMPTY_PARAGRAPH)
+
+    pasteForms(editor.view, '• a\n• b', '')
+    pasteForms(editor.view, 'if a:\n  b\n\n  c', '')
+
+    expect(
+      dispatchBlockCommand.mock.calls.map(([, detail]) => (detail as PasteBlocksDetail).input.text),
+    ).toEqual(['- a\n- b', 'if a:\n  b\\\n\\\n  c'])
+  })
+
+  it('pastes a drop from outside where it lands', async () => {
+    editor = await buildEditor(HELLO_WORLD)
+    editor.view.posAtCoords = () => ({ pos: 7, inside: 0 })
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/plain', '- a\n- b')
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+
+    editor.view.dom.dispatchEvent(
+      Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer }),
+    )
+
+    expect(drop.defaultPrevented).toBe(true)
+    expect(dispatchBlockCommand).toHaveBeenCalledExactlyOnceWith(
+      'PASTE_BLOCKS',
+      expect.objectContaining({ splice: { before: 'Hello ', after: 'world' } }),
+    )
+  })
+
+  it.each([
+    ['a dot that only counts', 'AAAA'],
+    ['one of another program’s own', undefined],
+  ])('takes no picture that is %s', async (_, data) => {
+    editor = await buildEditor(HELLO_WORLD)
+    const files = vi.fn()
+    editor.view.dom.addEventListener('paste', (event) => {
+      if ((event as ClipboardEvent).clipboardData?.files.length) files()
+    })
+    const src = data === undefined ? 'file:///clip.png' : `data:image/png;base64,${data}`
+
+    pasteForms(editor.view, 'x', `<p>x</p><img src="${src}">`)
+
+    expect(files).not.toHaveBeenCalled()
+  })
+
   it('splices mid-heading: the anchor keeps its marker, the text after the caret carries none', async () => {
     editor = await buildEditor({
       type: 'doc',

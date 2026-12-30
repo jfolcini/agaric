@@ -10,10 +10,13 @@
  * blocks here, so that a paste of it moves them (`paste_blocks`).
  */
 
+import { outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
 import { type CopiedForms, lastCopied, plainCopySource } from '@/lib/clipboard'
+import { carriesFiles } from '@/lib/file-drag'
 import { logger } from '@/lib/logger'
+import { carriesPage } from '@/lib/page-drag'
 
 export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
 
@@ -68,6 +71,57 @@ export function parseUsableHtmlBody(html: string): HTMLElement | null {
 export function pastedFiles(data: DataTransfer): File[] {
   if (data.files.length === 0 || parseUsableHtmlBody(data.getData('text/html')) !== null) return []
   return Array.from(data.files)
+}
+
+/** Below this many base64 characters a picture is a dot that spaces or counts, not one to see. */
+const TINY_PICTURE = 200
+
+/** The pictures `html` of another program holds in itself (`data:`), as files to attach. */
+export function picturesIn(html: string): File[] {
+  if (!html.includes('data:image/') || html.includes('data-pm-slice')) return []
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  return Array.from(body.querySelectorAll('img')).flatMap((img) => {
+    const [, type, data = ''] =
+      /^data:(image\/(?:png|jpeg|gif|webp));base64,(.*)$/s.exec(img.getAttribute('src') ?? '') ?? []
+    if (type === undefined || data.length < TINY_PICTURE) return []
+    try {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      return [new File([bytes], `image.${type.slice('image/'.length)}`, { type })]
+    } catch (err) {
+      logger.warn('pastedInput', 'unreadable picture in pasted HTML', { type }, err)
+      return []
+    }
+  })
+}
+
+/** Paste `data` in the editor `dom`, as a key press with it on the clipboard does. */
+export function pasteData(dom: HTMLElement, data: DataTransfer): void {
+  dom.dispatchEvent(
+    new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+  )
+}
+
+/** Paste `files` in the editor `dom`, which attaches them where its caret is. */
+export function pasteFiles(dom: HTMLElement, files: readonly File[]): void {
+  if (files.length === 0) return
+  const data = new DataTransfer()
+  for (const file of files) data.items.add(file)
+  pasteData(dom, data)
+}
+
+/** Whether a drag brings text or an address: its types are all a `dragover` may read of it. */
+export const carriesText = (data: DataTransfer): boolean =>
+  !carriesFiles(data) &&
+  !carriesPage(data) &&
+  ['text/plain', 'text/html', 'text/uri-list'].some((type) => data.types.includes(type))
+
+/** The text or address a drop brings, as the clipboard has it for a paste; null for anything else. */
+export function droppedText(data: DataTransfer | null): DataTransfer | null {
+  if (data === null || !carriesText(data)) return null
+  const dropped = new DataTransfer()
+  dropped.setData('text/html', data.getData('text/html'))
+  dropped.setData('text/plain', data.getData('text/plain') || data.getData('text/uri-list'))
+  return dropped
 }
 
 /** The Document text `html` carries, if it was copied in Agaric. */
@@ -138,6 +192,7 @@ export async function pastedInput(html: string, plain: string): Promise<PasteInp
     }
   }
   if (plain.trim() === '') return null
+  const text = isBufferCopy(html) ? plain : outsideText(plain)
   // Front matter alone reads as no block; past the first line it is no front matter, so its lines are.
-  return { kind: 'text', text: parsePastedText(plain).length === 0 ? `\n${plain}` : plain }
+  return { kind: 'text', text: parsePastedText(text).length === 0 ? `\n${text}` : text }
 }

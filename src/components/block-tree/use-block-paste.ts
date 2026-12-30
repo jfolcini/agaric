@@ -6,7 +6,8 @@
  * Every mounted tree (journal week and stream) runs these listeners over the
  * one GLOBAL selection, so only the tree that owns the last selected id acts: a
  * cut takes the whole selection across every mounted page, and a paste lands
- * once, below the selection's last block. With a block being edited both keys
+ * once, below the selection's last block. With nothing selected, a paste on the
+ * one page shown goes below its last block. With a block being edited both keys
  * are the editor's.
  *
  * The clipboard plugin reads text alone, so a paste takes the web view's own
@@ -22,6 +23,8 @@ import type { StoreApi } from 'zustand'
 import { reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
 import type { BlockCopy } from '@/components/block-tree/use-block-copy'
 import { pastedInput } from '@/editor/pasted-input'
+import { offerUndo } from '@/hooks/undo-message'
+import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { readText } from '@/lib/clipboard'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
@@ -33,6 +36,7 @@ import { isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
+import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
 
 /** Long enough for a web view that sends the key round by its menu to bring its `paste`. */
 const PASTE_EVENT_WAIT_MS = 100
@@ -67,6 +71,12 @@ function scrollToPasted(ids: readonly string[]): void {
   })
 }
 
+/** Take back the paste that left `entry`, if it is still the page's latest undo entry. */
+async function undoPaste(pageId: string, entry: UndoStackEntry): Promise<void> {
+  if (latestUndoEntry(pageId) === entry) await performPageUndo(pageId)
+  else notify(t('block.pasteUndoStale'))
+}
+
 /** Paste `clipboard` below `anchorId`, or in its place if it is empty, and select what it made. */
 async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promise<void> {
   const input = await pastedInput(clipboard.html, clipboard.plain)
@@ -78,11 +88,22 @@ async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promis
   if (store === undefined) return
   const editing = useBlockStore.getState().focusedBlockId
   await flushActiveDraft()
-  const { blocksById, pasteBlocks } = store.getState()
+  const { blocksById, pasteBlocks, rootParentId: pageId } = store.getState()
   const splice = blocksById.get(anchorId)?.content === '' ? { before: '', after: '' } : undefined
-  const ids = await pasteBlocks(anchorId, input, splice)
+  let entry: UndoStackEntry | undefined
+  const ids = await pasteBlocks(anchorId, input, splice, () => {
+    // Not after the reload, which waits for other writes: their entries land on the paste's.
+    if (pageId !== null) entry = latestUndoEntry(pageId)
+  })
+  if (ids.length === 0) return
+  if (pageId !== null && entry !== undefined) {
+    const pasted = entry
+    offerUndo(t('block.pastedBlocks', { count: ids.length }), pasted.refs ?? [], () => {
+      void undoPaste(pageId, pasted)
+    })
+  }
   // Not over a block the user went on to edit meanwhile.
-  if (ids.length === 0 || useBlockStore.getState().focusedBlockId !== editing) return
+  if (useBlockStore.getState().focusedBlockId !== editing) return
   useBlockStore.getState().setSelected(ids)
   scrollToPasted(ids)
 }
@@ -112,20 +133,37 @@ function asDataTransfer({ html, plain }: ClipboardContent, files: readonly File[
   return data
 }
 
+/** The trees mounted: a paste with nothing selected needs one page to go on. */
+let mountedTrees = 0
+
+/** `rootId`: the page, or the block it is zoomed into, whose last block takes a paste with nothing selected. */
 export function useBlockPaste(
   pageStore: StoreApi<PageBlockState>,
+  rootId: string | null,
   copy: BlockCopy['copy'],
   pasteOver: BlockCopy['pasteOver'],
 ): void {
   useEffect(() => {
-    /** The selection, if this tree's page holds its last block and `event` is not a field's or a window's. */
+    mountedTrees += 1
+    return () => {
+      mountedTrees -= 1
+    }
+  }, [])
+  useEffect(() => {
+    /**
+     * The selection, if this tree's page holds its last block, empty if nothing is selected and this
+     * is the one page; null too where `event` is a field's or a window's.
+     */
     const ownSelection = (event: Event): string[] | null => {
       const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
       if (focusedBlockId !== null || isEditableTarget(event.target) || isPageCovered()) return null
+      if (selectedBlockIds.length === 0 && mountedTrees === 1) return []
       return storeOwnsBlock(pageStore, selectedBlockIds.at(-1) ?? null) ? selectedBlockIds : null
     }
-    const anchorOf = (selected: readonly string[]): string =>
-      selectionByPage(pageStore, selected).at(-1)?.roots.at(-1) ?? (selected.at(-1) as string)
+    const anchorOf = (selected: readonly string[]): string | undefined =>
+      selected.length === 0
+        ? pageStore.getState().blocks.findLast((block) => block.parent_id === rootId)?.id
+        : (selectionByPage(pageStore, selected).at(-1)?.roots.at(-1) ?? selected.at(-1))
 
     let readInstead: ReturnType<typeof setTimeout> | undefined
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -148,6 +186,7 @@ export function useBlockPaste(
       }
       if (selected === null) return
       if (isCut) {
+        if (selected.length === 0) return
         e.preventDefault()
         // Held down, it would go on to the block this cut selects.
         if (e.repeat) return
@@ -159,9 +198,8 @@ export function useBlockPaste(
         await copyInFlight()
         // A cut that was under way has selected another block.
         const { selectedBlockIds } = useBlockStore.getState()
-        await pasteFromClipboard(
-          anchorOf(selectedBlockIds.length > 0 ? selectedBlockIds : selected),
-        )
+        const anchor = anchorOf(selectedBlockIds.length > 0 ? selectedBlockIds : selected)
+        if (anchor !== undefined) await pasteFromClipboard(anchor)
       }
       readInstead = setTimeout(() => void pasteBelowSelection(), PASTE_EVENT_WAIT_MS)
     }
@@ -181,11 +219,13 @@ export function useBlockPaste(
         return
       }
       if (selected === null || (clipboard.html === '' && clipboard.plain === '')) return
+      const anchor = anchorOf(selected)
+      if (anchor === undefined) return
       e.preventDefault()
       // Its clipboard is from before the copy: `readInstead` waits for that one.
       if (copyInFlight() !== null) return
       clearTimeout(readInstead)
-      void pasteBelow(anchorOf(selected), clipboard).catch(reportPasteFailure)
+      void pasteBelow(anchor, clipboard).catch(reportPasteFailure)
     }
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('paste', onPaste)
@@ -194,5 +234,5 @@ export function useBlockPaste(
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('paste', onPaste)
     }
-  }, [pageStore, copy, pasteOver])
+  }, [pageStore, rootId, copy, pasteOver])
 }

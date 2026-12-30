@@ -61,13 +61,15 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
+import { pasteDrop } from '@/editor/extensions/copy-forms'
 import { isOneAddress } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { type OutlineBlock, outlineLine, outlineToDocument } from '@/editor/html-to-blocks'
 import { htmlToOutline } from '@/editor/inline-turndown'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
-import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
+import { ownCopy, parseUsableHtmlBody, pasteFiles, picturesIn } from '@/editor/pasted-input'
+import { outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
@@ -86,6 +88,8 @@ export interface PasteBlocksDetail {
   input: PasteInput
   splice: PasteSplice
   asText: string
+  /** Attached to the last block once they are in. */
+  pictures?: readonly File[]
 }
 
 /**
@@ -105,6 +109,7 @@ export function convertAndInsert(
   body: ParentNode,
   plainText: string,
   literal = false,
+  pictures: readonly File[] = [],
 ): void {
   try {
     const blocks = htmlToOutline(body)
@@ -113,6 +118,7 @@ export function convertAndInsert(
     if (first === undefined) {
       // Usable-looking HTML that yielded no blocks (e.g. only unsupported elements).
       insertPlainText(view, plainText)
+      pasteFiles(view.dom, pictures)
       return
     }
 
@@ -131,8 +137,15 @@ export function convertAndInsert(
       // Multi-block (or nested / heading / list) → materialize via the focused
       // BlockTree's `pasteBlocks`, as the Document text a copy of those blocks
       // writes.
-      dispatchPasteBlocks(view, { kind: 'text', text: outlineToDocument(blocks) }, plainText)
+      dispatchPasteBlocks(
+        view,
+        { kind: 'text', text: outlineToDocument(blocks) },
+        plainText,
+        pictures,
+      )
+      return
     }
+    pasteFiles(view.dom, pictures)
   } catch (err) {
     logger.warn('htmlPaste', 'conversion failed; falling back to plain text', undefined, err)
     insertPlainText(view, plainText)
@@ -239,7 +252,7 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
  * markdown read into them (trailing line breaks dropped), but for the lines that
  * are an address, which are links when `link`.
  */
-function literalLines(view: EditorView, text: string, link?: boolean): Slice {
+export function literalLines(view: EditorView, text: string, link?: boolean): Slice {
   const { schema } = view.state
   const hardBreak = schema.nodes['hardBreak']
   const nodes: PMNode[] = []
@@ -263,9 +276,19 @@ function insertLiteralLines(view: EditorView, text: string, link?: boolean): voi
 }
 
 /** Route `input` to the block-paste path, spliced at the selection. */
-function dispatchPasteBlocks(view: EditorView, input: PasteInput, plainText: string): void {
+function dispatchPasteBlocks(
+  view: EditorView,
+  input: PasteInput,
+  plainText: string,
+  pictures: readonly File[] = [],
+): void {
   const asText = toMarkdown(view.state.tr.replaceSelection(literalLines(view, plainText)).doc)
-  const detail: PasteBlocksDetail = { input, splice: pasteSplice(view), asText }
+  const detail: PasteBlocksDetail = {
+    input,
+    splice: pasteSplice(view),
+    asText,
+    ...(pictures.length > 0 && { pictures }),
+  }
   dispatchBlockCommand('PASTE_BLOCKS', detail)
 }
 
@@ -415,6 +438,35 @@ function insertPlainText(view: EditorView, text: string): void {
   view.dispatch(view.state.tr.insertText(text))
 }
 
+/**
+ * Paste a clipboard with no HTML to read. Text worth reading as blocks goes to the block-paste path,
+ * and one line is read inline at the caret, unless only the block path reads it in full and it is
+ * outside a table or a list.
+ */
+function pasteWithoutHtml(
+  view: EditorView,
+  clipboard: DataTransfer,
+  own: PasteInput | null,
+  pictures: readonly File[],
+): boolean {
+  const plainText = clipboard.getData('text/plain')
+  if (plainText === '' && pictures.length > 0) {
+    pasteFiles(view.dom, pictures)
+    return true
+  }
+  const source = own === null ? textSource(clipboard) : 'ours'
+  const text = own?.text ?? (source === 'text' ? outsideText(plainText) : plainText)
+  if (isTaskPasteLine(text, view.state)) return false
+  const inside = inTableOrList(view.state.selection.$from)
+  if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
+    return pasteOneLine(view, text, source)
+  }
+  // Front matter alone reads as no block, which the block path refuses.
+  if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
+  else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
+  return true
+}
+
 export const HtmlPaste = Extension.create({
   name: 'htmlPaste',
 
@@ -430,6 +482,7 @@ export const HtmlPaste = Extension.create({
             return false
           },
           transformPastedText: pastedLine,
+          handleDrop: pasteDrop,
           handlePaste: (view, event) => {
             const plain = plainPasteChord
             plainPasteChord = false
@@ -464,23 +517,10 @@ export const HtmlPaste = Extension.create({
             // `convertAndInsert` walks.
             const body = own === null ? parseUsableHtmlBody(html) : null
 
-            if (!body) {
-              // No usable HTML → text worth reading as blocks goes to the
-              // block-paste path, and one line is read inline at the caret,
-              // unless only the block path reads it in full and it is outside
-              // a table or a list.
-              const text = own?.text ?? plainText
-              if (isTaskPasteLine(text, view.state)) return false
-              if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
-                return pasteOneLine(view, text, own === null ? textSource(clipboard) : 'ours')
-              }
-              // Front matter alone reads as no block, which the block path refuses.
-              if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
-              else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
-              return true
-            }
+            const pictures = own === null ? picturesIn(html) : []
+            if (!body) return pasteWithoutHtml(view, clipboard, own, pictures)
 
-            convertAndInsert(view, body, plainText, inside)
+            convertAndInsert(view, body, plainText, inside, pictures)
             return true
           },
         },

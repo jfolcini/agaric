@@ -18,6 +18,7 @@ import { t } from '@/lib/i18n'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
+import { useUndoStore } from '@/stores/undo'
 
 const mockWriteText = vi.fn<(text: string) => Promise<void>>()
 const mockReadText = vi.fn<() => Promise<string>>()
@@ -63,7 +64,7 @@ function mountKeys(pageStore: PageStore, clearSelected: () => void) {
       setFocused: vi.fn(),
       clearSelected,
     })
-    useBlockPaste(pageStore, copy, pasteOver)
+    useBlockPaste(pageStore, null, copy, pasteOver)
   })
 }
 
@@ -411,12 +412,47 @@ describe('useBlockPaste', () => {
     pageStore.setState({ blocksById: new Map([['A', makeBlock({ id: 'A', content: '' })]]) })
     await pasteFromClipboard('A')
 
-    const input = { kind: 'text', text: 'a _b_\n' }
+    const input = { kind: 'text', text: 'a *b*\n' }
     expect(pageStore.__pasteBlocks.mock.calls).toEqual([
-      ['A', input, undefined],
-      ['A', input, { before: '', after: '' }],
+      ['A', input, undefined, expect.any(Function)],
+      ['A', input, { before: '', after: '' }, expect.any(Function)],
     ])
     expect(mockReadText).not.toHaveBeenCalled()
+  })
+
+  it('offers to undo what it pasted', async () => {
+    const { pageStore } = setup(['A'])
+    pageStore.setState({ rootParentId: 'PAGE_1' })
+    const refs = [{ device_id: 'D', seq: 7 }]
+    pageStore.__pasteBlocks.mockImplementation(async (_anchor, _input, _splice, onPasted) => {
+      useUndoStore.getState().onNewAction('PAGE_1', refs)
+      onPasted(null)
+      return ['N1']
+    })
+
+    pasteEvent({ 'text/plain': 'x' })
+
+    await waitFor(() =>
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        t('block.pastedBlocks', { count: 1 }),
+        expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
+      ),
+    )
+  })
+
+  it('with nothing selected, pastes below the last block of the one page shown', async () => {
+    const { pageStore } = setup([])
+
+    expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(true)
+
+    await waitFor(() => expect(pageStore.__pasteBlocks.mock.calls[0]?.[0]).toBe('B'))
+  })
+
+  it('with nothing selected and two days shown, pastes nowhere', () => {
+    setup([])
+    setup([])
+
+    expect(pasteEvent({ 'text/plain': 'x' }).defaultPrevented).toBe(false)
   })
 
   it('leaves both keys to the editor while a block is being edited', () => {
@@ -496,6 +532,7 @@ describe('useBlockPaste', () => {
           'D2',
           { kind: 'text', text: '- pasted' },
           undefined,
+          expect.any(Function),
         ),
       )
       expect(day2.__pasteBlocks).toHaveBeenCalledTimes(1)

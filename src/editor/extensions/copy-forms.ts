@@ -6,14 +6,14 @@
  */
 
 import { Extension } from '@tiptap/core'
-import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { type EditorState, Plugin, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { copiedForms, copiedTextForms } from '@/editor/block-clipboard'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
-import { copiedDocumentText, isBufferCopy } from '@/editor/pasted-input'
+import { copiedDocumentText, droppedText, isBufferCopy, pasteData } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import { type CopiedForms, rememberCopy, writeCopy } from '@/lib/clipboard'
 
@@ -62,9 +62,19 @@ export function pasteForms(view: EditorView, text: string, html: string | null):
   // Lines of *Edit as Markdown* are Markdown throughout: `pasteOneLine` keeps none of their signs.
   if (html === null) clipboardData.setData('text/markdown', text)
   else clipboardData.setData('text/html', html)
-  view.dom.dispatchEvent(
-    new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
-  )
+  pasteData(view.dom, clipboardData)
+}
+
+/** Paste the text or address dropped on `view` where it lands; not a drag of the editor's own. */
+export function pasteDrop(view: EditorView, event: DragEvent): boolean {
+  const dropped = view.dragging === null ? droppedText(event.dataTransfer) : null
+  const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+  if (dropped === null || at === null) return false
+  const { tr } = view.state
+  view.focus()
+  view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(at.pos))))
+  pasteData(view.dom, dropped)
+  return true
 }
 
 export interface CopyFormsOptions {
