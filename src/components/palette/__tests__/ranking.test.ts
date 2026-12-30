@@ -139,6 +139,16 @@ describe('mergeAndRankGroups', () => {
     expect(byTitle.map((g) => g.pageId)).toEqual(['GIFTS', 'OTHER'])
   })
 
+  it('ranks a page in a folder by its own name too', () => {
+    const out = mergeAndRankGroups(
+      [pageRow('HOLDS', 'Old recipes list'), pageRow('LEAF', 'Home/Recipes')],
+      [],
+      'recipes',
+      {},
+    )
+    expect(out.map((g) => g.pageId)).toEqual(['LEAF', 'HOLDS'])
+  })
+
   it('promotes a page row to title-match when a block row preceded it', () => {
     // Block hits for P1 arrive first (content-only group), then the
     // page-title row promotes the same group to hasPageNameMatch.

@@ -34,10 +34,13 @@ import type { PaletteMode } from '@/stores/useCommandPaletteStore'
 export function ModeChipRow({
   mode,
   setMode,
+  links,
   t,
 }: {
   mode: PaletteMode
   setMode: (m: PaletteMode) => void
+  /** Something waits for a `[[` link, so its prefix is named too. */
+  links: boolean
   t: ReturnType<typeof useTranslation>['t']
 }): React.ReactElement {
   function toggleMode() {
@@ -57,7 +60,10 @@ export function ModeChipRow({
           : t('palette.modeSearch')
   // Only the search-mode hint surfaces the prefix vocabulary —
   // other modes don't benefit from showing it.
-  const hint = mode === 'search' ? t('palette.modeHint') : t('palette.modeBackHint')
+  const searchHint = links
+    ? `${t('palette.modeHint')} · ${t('palette.modeHintLink')}`
+    : t('palette.modeHint')
+  const hint = mode === 'search' ? searchHint : t('palette.modeBackHint')
   // A ghost button: at rest the mode reads as a label, not as a second action beside the input.
   // Its padding lines its icon up with the input's search icon.
   return (
@@ -89,7 +95,7 @@ export function ModeChipRow({
 
 /**
  * Footer hint — surfaces the modifier-key affordances (Enter / mod+Enter
- * / Esc) as `<kbd>` chips so power users can scan the shortcuts
+ * / Tab / Esc) as `<kbd>` chips so power users can scan the shortcuts
  * without reading prose. Hidden in link mode and commands mode
  * because the modifier-key vocabulary changes per mode.
  *
@@ -121,6 +127,10 @@ export function PaletteFooterHint({
           {t('palette.footerHintNewTab')}
         </span>
       )}
+      <span className="inline-flex items-center gap-1">
+        <Kbd keys="Tab" aria-hidden="true" />
+        {t('palette.footerHintActions')}
+      </span>
       <span className="inline-flex items-center gap-1">
         <Kbd keys="Esc" aria-hidden="true" />
         {t('palette.footerHintClose')}

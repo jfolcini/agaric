@@ -21,14 +21,14 @@ export type ChordEvent = Pick<
 
 /**
  * True for a symbol the app binds that Shift types on some layout: `+` and `?` on US ANSI, `=` on
- * a German one, `.` on a French one. The matcher treats Shift as don't-care for these, so
- * `graphZoomIn = '+'` fires however the layout types a `+`.
+ * a German one, `.` on a French one, `,` on a Russian one. The matcher treats Shift as don't-care
+ * for these, so `graphZoomIn = '+'` fires however the layout types a `+`.
  *
  * Deliberately narrow: other symbols (`[`, `;`, `'`, …) keep the strict Shift comparison, as a
  * user rebinding to one expects.
  */
-function isSymbolKey(canonical: string): boolean {
-  return /^[+?@=.]$/.test(canonical)
+export function isSymbolKey(canonical: string): boolean {
+  return /^[+?@=.,]$/.test(canonical)
 }
 
 /**

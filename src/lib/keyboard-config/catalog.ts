@@ -781,6 +781,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.createNewPage',
   },
   {
+    id: 'openSettings',
+    keys: 'Ctrl + ,',
+    category: 'keyboard.category.global',
+    description: 'keyboard.openSettings',
+  },
+  {
     id: 'showShortcuts',
     keys: '?',
     category: 'keyboard.category.global',

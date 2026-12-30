@@ -22,7 +22,7 @@ import { jaroWinkler } from '@/lib/jaro-winkler'
  *   or seeds a content-only group when no page row exists for it, titled from
  *   `pageTitles` (a block row carries only its page's id).
  * - Each `aliases` row names its page's group, and seeds one when nothing else did; a page is
- *   ranked by the better of its title and its alias.
+ *   ranked by the better of its title, its title without the folders, and its alias.
  * Groups are ordered by **4-band rule** (grouping"):
  *   exact title → prefix title → contains-in-title → content-only,
  *   tiebroken by the FTS-band + fuzzy blend score.
@@ -113,9 +113,17 @@ export function mergeAndRankGroups(
   return out
 }
 
+/** A page's own name, without the folders it is in. */
+function lastPart(title: string): string {
+  return title.slice(title.lastIndexOf('/') + 1)
+}
+
 function scoreGroup(group: PaletteGroup, lowerQuery: string): number {
   if (lowerQuery.length === 0) return 0
-  const byTitle = scoreName(group.pageTitle, lowerQuery)
+  const byTitle = Math.max(
+    scoreName(group.pageTitle, lowerQuery),
+    scoreName(lastPart(group.pageTitle), lowerQuery),
+  )
   return group.alias === undefined ? byTitle : Math.max(byTitle, scoreName(group.alias, lowerQuery))
 }
 
