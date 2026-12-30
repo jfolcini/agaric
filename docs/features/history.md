@@ -10,7 +10,7 @@ Opened from the Trash's *Edit history* button.
   An op an MCP agent wrote carries a badge with the agent's name.
   A property op shows the key and the value set (*Space → Work*), a page or space named by its title.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
-- **Filter bar**: filter by op type.
+- **Filter bar**: filter by kind of change.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.

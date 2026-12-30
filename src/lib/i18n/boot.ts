@@ -106,7 +106,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleUndo': 'Deleted something? Undo brings it back, and the Trash keeps it too.',
   'welcome.exampleUndoTouch':
     "Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too.",
-  'welcome.exampleDone': 'Done? Delete this page from its ⋮ menu.',
+  'welcome.exampleDone': 'Done? Move this page to the Trash from its ⋮ menu.',
 
   // Translators: sheet shown once on phones and tablets, after the first line is written, to teach
   // touch gestures: title, close button, then two rows, each a title and a description.

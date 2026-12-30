@@ -30,14 +30,12 @@ export function shortcutMatches(
     normalizeBinding(shortcut.keys),
     localKeys(shortcut.keys, t),
   ].map(withoutSpaces)
-  const texts = [
-    t(shortcut.description),
-    t(shortcut.category),
-    shortcut.description.split('.').at(-1) ?? '',
-  ]
+  const texts = [t(shortcut.description), t(shortcut.category)]
   if (shortcut.isCustom) texts.push(t('keyboard.settings.customized'))
+  const descriptionKey = shortcut.description.split('.').at(-1) ?? ''
   return (
     texts.some((text) => text.toLowerCase().includes(needle)) ||
+    descriptionKey.toLowerCase().includes(withoutSpaces(needle)) ||
     [needle, binding].some((typed) => spellings.some((keys) => keys.includes(withoutSpaces(typed))))
   )
 }

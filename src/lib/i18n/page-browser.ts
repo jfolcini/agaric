@@ -367,7 +367,7 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.filter.facetCreated': 'Created',
   // Relational facets (links-to / linked-from / has-parent-matching).
   'pageBrowser.filter.facetLinksTo': 'Links to',
-  'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outbound link to a page.',
+  'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outgoing link to a page.',
   'pageBrowser.filter.facetLinkedFrom': 'Linked from',
   'pageBrowser.filter.facetLinkedFromDesc': 'Blocks with an incoming link from a page.',
   'pageBrowser.filter.facetOnPage': 'On a page that…',

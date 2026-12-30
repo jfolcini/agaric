@@ -200,7 +200,7 @@ describe('PageBrowser', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     const deleteToast = vi
       .mocked(toast.success)
-      .mock.calls.find(([message]) => message === 'Deleted “Toast Page”')
+      .mock.calls.find(([message]) => message === 'Moved “Toast Page” to Trash')
     const options = deleteToast?.[1] as
       | { action?: { label?: string; onClick?: () => void } }
       | undefined

@@ -176,7 +176,7 @@ describe('HistoryRestoreDialog', () => {
 
   // `history.restoreSuccess`/`history.restoreSkipped` interpolated
   // {{count}} with no _one/_other plural forms, so a 1-op restore showed
-  // "1 changes undone" / "1 non-reversible operations
+  // "1 operations reverted successfully" / "1 non-reversible operations
   // were skipped".
   it('uses singular wording when exactly 1 operation is reverted and 1 is skipped', async () => {
     const user = userEvent.setup()

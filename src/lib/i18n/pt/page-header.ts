@@ -110,6 +110,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.deleteFailed': 'Não foi possível excluir a página',
   'pageHeader.addBookmark': 'Adicionar esta página aos favoritos',
   'pageHeader.removeBookmark': 'Remover esta página dos favoritos',
+  'pageDeleteAction.trashed': 'Movida para a Lixeira: “{{text}}”',
   'pageDeleteAction.deleteFailed': 'Não foi possível excluir a página',
   'pageDeleteAction.retry': 'Tentar novamente',
   'pageHeader.breadcrumbLabel': 'Trilha de navegação da página',

@@ -197,7 +197,7 @@ interface DayPageEditorProps {
   pageId: string
   /** The day, its view's heading. */
   date: Date
-  /** The menu's Delete page row; the host confirms. */
+  /** The menu's Move to Trash row; the host confirms. */
   onDeleteRequest?: (() => void) | undefined
   onNavigateToPage?: NavigateToPageFn | undefined
   onAddBlock: () => void

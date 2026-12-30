@@ -183,6 +183,7 @@ export const pageHeader: Record<string, string> = {
   // so journal callers don't have to import `pageHeader.*` keys.
   // Translators: Toast when a page could not be deleted (from the PageHeader, a journal day or the
   // Pages view). "Retry" is a button inside the toast.
+  'pageDeleteAction.trashed': 'Moved “{{text}}” to Trash',
   'pageDeleteAction.deleteFailed': 'Failed to delete page',
   'pageDeleteAction.retry': 'Retry',
 

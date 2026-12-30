@@ -805,6 +805,31 @@ describe('TagList', () => {
       expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
+    it('keeps a renamed tag in view when the old name was searched for', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'before'), makeTag('T2', 'other')], {
+        edit_block: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'after' })),
+      })
+
+      render(<TagList />)
+
+      await screen.findByText('before')
+      await user.type(field(), '#bef')
+      await pickRowAction(
+        user,
+        screen.getByText('before').closest('li') as HTMLElement,
+        'renameTagLabel',
+      )
+      const input = await screen.findByDisplayValue('before')
+      await user.clear(input)
+      await user.type(input, 'after')
+      await user.click(screen.getByRole('button', { name: /Save/i }))
+
+      expect(await screen.findByText('after')).toBeInTheDocument()
+      expect(field()).toHaveValue('after')
+      expect(screen.queryByTestId('tag-create-row')).not.toBeInTheDocument()
+    })
+
     it('asks whether the tags under it follow, and lists them renamed', async () => {
       const user = userEvent.setup()
       const batches: unknown[] = []

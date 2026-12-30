@@ -60,7 +60,7 @@ export const boot: Record<string, string> = {
     '¿Has eliminado algo? Deshacer lo recupera, y la papelera también lo guarda.',
   'welcome.exampleUndoTouch':
     '¿Has eliminado algo? Deshacer está en el ⋯ de la barra de herramientas, y la papelera también lo guarda.',
-  'welcome.exampleDone': '¿Has terminado? Elimina esta página desde su menú ⋮.',
+  'welcome.exampleDone': '¿Has terminado? Mueve esta página a la papelera desde su menú ⋮.',
 
   'gestures.coachmark.title': 'Dos gestos que conviene conocer',
   'gestures.coachmark.dismiss': 'Entendido',

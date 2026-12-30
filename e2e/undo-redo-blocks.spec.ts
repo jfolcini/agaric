@@ -222,7 +222,7 @@ test.describe('Block-level undo/redo @editor', () => {
     await pageHistory(page, 'Control+z', 'Undid new block')
     await expect.poll(() => storedText(page, id)).toBeNull()
 
-    await pageHistory(page, 'Control+y', 'Redid create block')
+    await pageHistory(page, 'Control+y', 'Redid new block')
     await expect.poll(() => storedText(page, id)).toBe('')
     await pageHistory(page, 'Control+y', 'Redid edit')
     await expect.poll(() => storedText(page, id)).toBe('added, undone and redone')

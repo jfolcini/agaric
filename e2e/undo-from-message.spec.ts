@@ -112,7 +112,7 @@ test('Ctrl+Z on the list brings a deleted page back, and Ctrl+Y deletes it again
   const row = page.getByRole('row').filter({ hasText: TITLE })
   await expect(page.getByRole('grid')).toBeVisible()
   await expect(row).toHaveCount(0)
-  const message = toast(page, `Deleted “${TITLE}”`)
+  const message = toast(page, `Moved “${TITLE}” to Trash`)
   await expect(undoIn(message)).toBeVisible()
 
   await page.keyboard.press('Control+z')

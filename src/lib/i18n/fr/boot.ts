@@ -61,7 +61,7 @@ export const boot: Record<string, string> = {
     'Vous avez supprimé quelque chose\u00A0? Annuler le ramène, et la corbeille le garde aussi.',
   'welcome.exampleUndoTouch':
     'Vous avez supprimé quelque chose\u00A0? Annuler se trouve dans le ⋯ de la barre d’outils, et la corbeille le garde aussi.',
-  'welcome.exampleDone': 'Terminé\u00A0? Supprimez cette page depuis son menu ⋮.',
+  'welcome.exampleDone': 'Terminé\u00A0? Mettez cette page à la corbeille depuis son menu ⋮.',
 
   'gestures.coachmark.title': 'Deux gestes à connaître',
   'gestures.coachmark.dismiss': 'Compris',

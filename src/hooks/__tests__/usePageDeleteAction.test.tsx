@@ -128,7 +128,7 @@ describe('usePageDeleteAction', () => {
       resolved: true,
     })
     expect(toast.success).toHaveBeenCalledWith(
-      'Deleted “Cached title”',
+      'Moved “Cached title” to Trash',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     )
   })

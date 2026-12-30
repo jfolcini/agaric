@@ -26,7 +26,7 @@ Each filter adds one chip.
 
 | Chip label | What it matches | Example |
 |---|---|---|
-| **No links in or out** | A page with **no inbound and no outbound links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
+| **No links in or out** | A page with **no incoming and no outgoing links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
 | **Empty page** | A named page with **no content blocks** under its title. | Find the placeholders you created and never filled in. |
 | **No incoming links** | A page **nothing links to**; its own outgoing links don't count. The looser sibling of *No links in or out*. | Find pages not yet woven into your link graph. |
 | **Exclude journal pages** | Hides every page titled exactly `YYYY-MM-DD` (so `2026-10-08 notes` stays). **On by default** in a space with no saved chips; remove it like any chip and the removal is remembered. *Reveal in Pages view* on a journal page removes it. | Keep the daily pages from burying the pages you curate. |
@@ -34,7 +34,7 @@ Each filter adds one chip.
 The ⓘ beside one of the first three chips explains it.
 
 - **"Incoming" counts links to the page or any block on it.** A page is not "No incoming links" if a block inside it is referenced from elsewhere, even when nothing links to the title.
-  This matches the inbound count on each row and the *Most linked* sort.
+  This matches the count of incoming links on each row and the *Most linked* sort.
   Links from within the page itself do not count.
 - *No links in or out* implies *No incoming links*, so adding both is the same as the first alone.
 

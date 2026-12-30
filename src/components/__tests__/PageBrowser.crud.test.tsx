@@ -324,7 +324,7 @@ describe('PageBrowser', () => {
       })
 
       const deleteToast = mockedToastSuccess.mock.calls.find(
-        ([message]) => message === 'Deleted “Undo this deletion”',
+        ([message]) => message === 'Moved “Undo this deletion” to Trash',
       )
       const options = deleteToast?.[1] as { action?: { onClick?: () => void } } | undefined
       if (!options?.action?.onClick) throw new Error('Expected delete toast to expose Undo')

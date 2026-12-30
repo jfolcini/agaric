@@ -111,6 +111,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.deleteFailed': 'No se ha podido eliminar la página',
   'pageHeader.addBookmark': 'Añadir esta página a marcadores',
   'pageHeader.removeBookmark': 'Quitar esta página de marcadores',
+  'pageDeleteAction.trashed': 'Movida a la papelera: «{{text}}»',
   'pageDeleteAction.deleteFailed': 'No se ha podido eliminar la página',
   'pageDeleteAction.retry': 'Reintentar',
   'pageHeader.breadcrumbLabel': 'Ruta de navegación de la página',

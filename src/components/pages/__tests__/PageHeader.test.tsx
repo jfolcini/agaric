@@ -3738,7 +3738,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     // Success toast carries an Undo action.
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalledWith(
-        'Deleted “My Page”',
+        'Moved “My Page” to Trash',
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Undo' }),
         }),

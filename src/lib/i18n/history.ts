@@ -340,7 +340,7 @@ export const history: Record<string, string> = {
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.
   'redo.changes_one': 'Redid {{count}} change',
   'redo.changes_other': 'Redid {{count}} changes',
-  'redo.op.createBlock': 'Redid create block',
+  'redo.op.createBlock': 'Redid new block',
   'redo.op.editBlock': 'Redid edit',
   'redo.op.deleteBlock': 'Redid delete',
   'redo.op.restoreBlock': 'Redid restore',

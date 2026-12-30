@@ -128,7 +128,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleSelection': 'Sélectionner/désélectionner',
   'keyboard.rangeSelect': 'Sélectionner une plage',
   'keyboard.selectAll': 'Tout sélectionner',
-  'keyboard.revertSelected': 'Revenir sur les opérations sélectionnées',
+  'keyboard.revertSelected': 'Revenir sur les modifications sélectionnées',
   'keyboard.navigateItems': 'Parcourir les éléments',
   'keyboard.navigateItemsVim': 'Parcourir les éléments (style vim)',
   'keyboard.focusSearch': 'Rechercher dans toutes les pages',

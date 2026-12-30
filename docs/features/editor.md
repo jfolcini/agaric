@@ -155,7 +155,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
-`Tab` / `Shift+Tab` indent and dedent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
+`Tab` / `Shift+Tab` indent and outdent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
 Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/schedule`; a due date also from the block menu's *Due date…*.
 
 ### Folding
@@ -454,7 +454,7 @@ The code block, and a quote or callout of several lines rewrite the block from i
 
 ### Instant block edits
 
-Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
+Structural block edits (create, remove, reorder, indent and outdent, move) apply instantly and roll back if the save fails.
 
 ### A page that cannot be read
 

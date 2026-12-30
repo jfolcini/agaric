@@ -111,6 +111,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.deleteFailed': 'Impossible de supprimer la page',
   'pageHeader.addBookmark': 'Ajouter cette page aux favoris',
   'pageHeader.removeBookmark': 'Retirer cette page des favoris',
+  'pageDeleteAction.trashed': 'Déplacée dans la corbeille\u00A0: «\u00A0{{text}}\u00A0»',
   'pageDeleteAction.deleteFailed': 'Impossible de supprimer la page',
   'pageDeleteAction.retry': 'Réessayer',
   'pageHeader.breadcrumbLabel': 'Fil d’Ariane de la page',

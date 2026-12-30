@@ -1118,7 +1118,7 @@ describe('DaySection', () => {
       })
 
       expect(mockedToastSuccess).toHaveBeenCalledWith(
-        'Deleted “Sun, Jun 15, 2025”',
+        'Moved “Sun, Jun 15, 2025” to Trash',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
       )
     })
