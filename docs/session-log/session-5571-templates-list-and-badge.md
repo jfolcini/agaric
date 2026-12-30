@@ -1,4 +1,4 @@
-# Session 5559 — templates: rows that answer, and a template that says it is one
+# Session 5571 — templates: rows that answer, and a template that says it is one
 
 Asked: the entries of #8048 for Quick capture and templates, first half: the templates.
 
