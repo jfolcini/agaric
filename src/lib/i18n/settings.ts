@@ -299,7 +299,7 @@ export const settings: Record<string, string> = {
   'notifications.reminderTimeDescription':
     'When a task due today is announced; opening Agaric later that day still announces it once.',
 
-  // Translators: Tasks & reminders tab: shown in place of its rows with a Retry button, and an
+  // Translators: Tasks & reminders tab: shown above its rows with a Retry button, and an
   // error toast.
   'notifications.settingsLoadFailed': 'Could not load reminder settings',
   'notifications.settingsSaveFailed': 'Could not save reminder settings',

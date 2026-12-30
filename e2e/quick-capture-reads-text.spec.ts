@@ -66,6 +66,21 @@ test('Task makes the captured line a task @journal', async ({ page }) => {
   )
 })
 
+test('Task taken off by deleting its marker leaves plain text @journal', async ({ page }) => {
+  await waitForBoot(page)
+  await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'milk' })
+  const dialog = page.getByTestId('quick-capture-dialog')
+  const field = dialog.getByRole('textbox', { name: 'Quick capture content' })
+  await expect(field).toBeFocused()
+  const task = dialog.getByRole('button', { name: 'Task', exact: true })
+  await task.click()
+  await expect(field).toHaveValue('- [ ] milk')
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 6))
+  await page.keyboard.press('Delete')
+  await expect(field).toHaveValue('milk')
+  await expect(task).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('a tag and a page named in a capture are links, the tag a new one @journal @pages', async ({
   page,
 }) => {

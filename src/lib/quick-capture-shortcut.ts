@@ -74,10 +74,24 @@ export function acceleratorToKeys(accelerator: string): string {
     .join(' + ')
 }
 
-/** A key press as an accelerator, or `null` when it is typing (`pressedBinding`). */
+/**
+ * The keys that are the same to the system as in the app. It asks for Shift with the symbols, has no
+ * name for `+`, `?` or `Ö`, and tells the numpad from the digit row.
+ */
+const SYSTEM_KEY = /^(?:[A-Z]|\d|F\d+|[A-Z][a-z]+(?: [A-Z][a-z]+)?)$/i
+
+/**
+ * A key press as an accelerator, `null` when it is typing (`pressedBinding`), and `''` for keys the
+ * system would not hand over as they are pressed. On a Mac that includes a letter that a US
+ * keyboard has elsewhere: the plugin registers `Cmd+Alt+Z` by its place, which on a German one is
+ * the Y.
+ */
 export function pressedAccelerator(e: Parameters<typeof pressedBinding>[0]): string | null {
   const keys = pressedBinding(e)
   if (keys === null) return null
+  const key = keys.split(' + ').at(-1) ?? ''
+  if (!SYSTEM_KEY.test(key) || e.code?.startsWith('Numpad')) return ''
+  if (isMac() && /^[A-Z]$/i.test(key) && e.code !== `Key${key.toUpperCase()}`) return ''
   // A Mac's Control and Command are two keys to the system, and one mod key in the catalog.
   const mods = [e.ctrlKey && 'Ctrl', e.metaKey && 'Cmd'].filter(Boolean).join('+')
   return keys.replace(/^Ctrl\b/, mods).replaceAll(' ', '')

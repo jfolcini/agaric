@@ -44,6 +44,7 @@ import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { editableKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isMobilePlatform } from '@/lib/platform'
@@ -51,6 +52,7 @@ import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform
 import { queryClient } from '@/lib/query-client'
 import {
   acceleratorToKeys,
+  defaultQuickCaptureShortcut,
   loadQuickCaptureShortcut,
   pressedAccelerator,
   QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
@@ -82,8 +84,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
     setEditing(false)
   }, [])
 
-  const handleSave = useCallback(async () => {
-    const next = draft.trim()
+  const save = async (next: string) => {
     if (next === shortcut) {
       setEditing(false)
       return
@@ -143,7 +144,8 @@ export function QuickCaptureRow(): React.ReactElement | null {
     } finally {
       setPending(false)
     }
-  }, [draft, shortcut, t])
+  }
+  const handleSave = () => save(draft.trim())
 
   // Capability gate, NOT a width gate: hide the row wherever the
   // global-shortcut plugin can't register the chord. `isMobilePlatform()`
@@ -163,58 +165,76 @@ export function QuickCaptureRow(): React.ReactElement | null {
         controlId="quick-capture-shortcut"
       >
         {editing ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              id="quick-capture-shortcut"
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                const pressed = pressedAccelerator(e.nativeEvent)
-                if (pressed !== null) {
-                  e.preventDefault()
-                  // Nor does the app act on what is being set.
-                  e.stopPropagation()
-                  setDraft(pressed)
-                } else if (e.key === 'Enter') {
-                  e.preventDefault()
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="quick-capture-shortcut"
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  const pressed = pressedAccelerator(e.nativeEvent)
+                  if (pressed !== null) {
+                    e.preventDefault()
+                    // Nor does the app act on what is being set.
+                    e.stopPropagation()
+                    if (pressed !== '') setDraft(pressed)
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleSave()
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault()
+                    handleCancel()
+                  }
+                }}
+                placeholder={t('keyboard.settings.typeNewBinding')}
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field shows only once its button is pressed, as in KeyboardTab
+                autoFocus
+                disabled={pending}
+                className="w-40"
+                aria-describedby={settingDescriptionId('quick-capture-shortcut')}
+                data-testid="quick-capture-shortcut-input"
+              />
+              <Button
+                onClick={() => {
                   void handleSave()
-                } else if (e.key === 'Escape') {
-                  e.preventDefault()
-                  handleCancel()
-                }
-              }}
-              placeholder={t('keyboard.settings.typeNewBinding')}
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field shows only once its button is pressed, as in KeyboardTab
-              autoFocus
-              disabled={pending}
-              className="w-40"
-              aria-describedby={settingDescriptionId('quick-capture-shortcut')}
-              data-testid="quick-capture-shortcut-input"
-            />
-            <Button
-              onClick={() => {
-                void handleSave()
-              }}
-              disabled={pending}
-              data-testid="quick-capture-shortcut-save"
-            >
-              {t('keyboard.settings.saveButton')}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleCancel}
-              disabled={pending}
-              data-testid="quick-capture-shortcut-cancel"
-            >
-              {t('keyboard.settings.cancelButton')}
-            </Button>
+                }}
+                disabled={pending}
+                data-testid="quick-capture-shortcut-save"
+              >
+                {t('keyboard.settings.saveButton')}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleCancel}
+                disabled={pending}
+                data-testid="quick-capture-shortcut-cancel"
+              >
+                {t('keyboard.settings.cancelButton')}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t('keyboard.settings.formatHint', { keys: editableKeys('Ctrl + Shift + E') })}
+            </p>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <span data-testid="quick-capture-shortcut-binding">
               <ShortcutKeys keys={acceleratorToKeys(shortcut)} size="md" />
             </span>
+            {shortcut !== defaultQuickCaptureShortcut() && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void save(defaultQuickCaptureShortcut())}
+                disabled={pending}
+                aria-label={t('keyboard.settings.resetShortcutFor', {
+                  action: t('quickCapture.dialogTitle'),
+                })}
+              >
+                {t('keyboard.settings.resetButton')}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

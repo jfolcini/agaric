@@ -26,6 +26,7 @@ Type the keys the field itself needs: `Ctrl+A`, `C`, `V`, `X` and `Z`, and a key
 `Enter` saves and `Escape` leaves it as it was.
 Leave the field empty and save, and the action has no key; its button, menu entry or palette command still works.
 The Quick capture row, the first, works the same way.
+The system holds that shortcut, so a press sets it only with a letter, a digit, an F-key or a named key like `Space`, and on a Mac only with a letter that is where a US keyboard has it.
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.

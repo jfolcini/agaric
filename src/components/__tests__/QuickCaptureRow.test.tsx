@@ -20,13 +20,14 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { queryClient } from '@/lib/query-client'
 import { loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
@@ -152,15 +153,20 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
   })
 
   it('takes the chord by pressing it, and Enter saves it', async () => {
+    const reached = vi.fn()
+    window.addEventListener('keydown', reached)
+    onTestFinished(() => window.removeEventListener('keydown', reached))
     render(<QuickCaptureRow />)
     fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
     const input = screen.getByTestId('quick-capture-shortcut-input')
     expect(input).toHaveFocus()
+    expect(screen.getByText(/^Press the keys, or type them as in Ctrl \+ Shift \+ E/)).toBeVisible()
 
     expect(
       fireEvent.keyDown(input, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }),
     ).toBe(false)
     expect(input).toHaveValue('Ctrl+Shift+J')
+    expect(reached).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'Enter' })
 
     expect(await screen.findByTestId('quick-capture-shortcut-binding')).toHaveTextContent(
@@ -196,6 +202,39 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     unmount()
     render(<QuickCaptureRow />)
     expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('No key')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Quick capture to default' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('quick-capture-shortcut-binding')).toHaveTextContent('Ctrl+Alt+N'),
+    )
+    expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+N')
+    expect(screen.queryByRole('button', { name: 'Reset Quick capture to default' })).toBeNull()
+  })
+
+  const LINUX = DESKTOP_UA
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML)'
+  it.each([
+    ['a Russian comma', LINUX, { key: ',', code: 'Slash', shiftKey: true }, null],
+    ['a German Ö', LINUX, { key: 'ö', code: 'Semicolon' }, null],
+    ['a plus', LINUX, { key: '+', code: 'Equal', shiftKey: true }, null],
+    ['a numpad digit', LINUX, { key: '7', code: 'Numpad7' }, null],
+    ['a French digit', LINUX, { key: '2', code: 'Digit2', shiftKey: true }, 'Ctrl+Shift+2'],
+    ['a German Z', LINUX, { key: 'Z', code: 'KeyY', shiftKey: true }, 'Ctrl+Shift+Z'],
+    ['an arrow', LINUX, { key: 'ArrowUp', code: 'ArrowUp', altKey: true }, 'Ctrl+Alt+ArrowUp'],
+    ['a German Z on a Mac', MAC, { key: 'Z', code: 'KeyY', shiftKey: true }, null],
+    ['an O on a Mac', MAC, { key: 'O', code: 'KeyO', shiftKey: true }, 'Ctrl+Shift+O'],
+  ])('%s: only keys the system hands over as pressed', (_, ua, press, chord) => {
+    setUserAgent(ua)
+    __resetPlatformCacheForTests()
+    onTestFinished(() => __resetPlatformCacheForTests())
+    render(<QuickCaptureRow />)
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    const input = screen.getByTestId<HTMLInputElement>('quick-capture-shortcut-input')
+    const before = input.value
+
+    // Kept from the app either way.
+    expect(fireEvent.keyDown(input, { ...press, ctrlKey: true })).toBe(false)
+    expect(input).toHaveValue(chord ?? before)
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

@@ -3,8 +3,8 @@
 Tabbed configuration view.
 On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls, and the open section's name heads its panel.
 A phone opens on the same groups as a list of sections; tapping one opens it, with its name and an arrow back to the list in the top bar, where Android's Back also goes.
-*Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 `Ctrl+,` (`⌘,` on macOS) opens Settings from anywhere in the app.
+*Find a setting*, above the sections, finds one by its name or by an everyday word for it ("dark" the theme, "backup" the daily snapshot).
 Each result shows its section; Enter or a click opens that section, scrolls to the setting and tints it for a moment.
 Settings are rows, with the label and one sentence on what changes for you on the left and the control on the right (stacked on a phone); an ⓘ holds what more there is to know.
 A setting that does nothing on this device is not shown.
@@ -20,7 +20,7 @@ A setting that does nothing on this device is not shown.
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), *Show Markdown syntax around the cursor*, the `:` emoji picker, *Tab indents blocks* (with a keyboard), external images (always, ask each time, or never, with a list of allowed domains; a block being edited loads its images whatever the setting), link previews on hover (desktop).
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** — *Remind me about due tasks* (off by default, per device) announces each open task once on its due date at the reminder time, in the app's language, while Agaric is running or minimised, and on Android while it is closed too; also a test notification, and on a phone the system's permission.
-    If the stored setting cannot be read, the tab says so with *Retry*, and its controls stay off until it is.
+    If the stored setting cannot be read, the tab says so with *Retry*, and the switch and the time stay off until it is.
   - **Spaces** — create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The space switcher's *Manage spaces…* opens it.
   - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).

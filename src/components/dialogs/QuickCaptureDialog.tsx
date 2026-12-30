@@ -182,8 +182,11 @@ export function QuickCaptureDialog({
     if (field === null) return
     const at = field.selectionStart
     const { start, marker, task } = markerAt(content, at)
-    const next = task ? '' : '- [ ] '
-    field.setRangeText(next, start, start + marker.length)
+    // The box goes and the bullet stays in a list, where lines without one would run together.
+    const inList = content.split('\n').filter((line) => /^[ \t]*[-*] /.test(line)).length > 1
+    const next = task ? (inList ? '- ' : '') : '- [ ] '
+    // Not `setRangeText`, which React does not see: an edit back to the old text would fire no change.
+    field.value = content.slice(0, start) + next + content.slice(start + marker.length)
     const moved = Math.max(start, at + next.length - marker.length)
     field.focus()
     field.setSelectionRange(moved, moved)

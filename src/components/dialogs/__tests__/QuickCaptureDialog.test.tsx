@@ -190,6 +190,7 @@ describe('QuickCaptureDialog', () => {
     it.each([
       ['first\nsecond', 8, 'first\n- [ ] second'],
       ['first\nsecond', 5, '- [ ] first\nsecond'],
+      ['- first\n- [ ] second', 16, '- first\n- second'],
       ['- [ ] first\n  - second', 20, '- [ ] first\n  - [ ] second'],
       ['- [ ] first\n[x] second', 3, 'first\n[x] second'],
       ['- [ ] first\n[x] second', 22, '- [ ] first\nsecond'],
