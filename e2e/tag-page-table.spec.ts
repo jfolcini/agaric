@@ -709,8 +709,10 @@ test('on a phone the table scrolls inside its own area @pages', async ({ page })
   await tag(page, dune, book)
   const table = await openTag(page, 'book')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expectNoHorizontalOverflow(page)
   const inner = table.locator('[data-slot="scroll-area-viewport"]')
+  // It scrolls once it has measured what it holds.
+  await expect(inner).not.toHaveCSS('overflow-x', 'hidden')
+  await expectNoHorizontalOverflow(page)
   expect(await inner.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(100)
 })
 

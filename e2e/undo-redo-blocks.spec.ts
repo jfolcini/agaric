@@ -244,6 +244,8 @@ test.describe('Block-level undo/redo @editor', () => {
     const typed = await addTypedBlock(page, 'typed on the first visit')
     await deleteBlockViaContextMenu(page, row(page, SEED_IDS.BLOCK_GS_1))
     await expect.poll(() => storedText(page, SEED_IDS.BLOCK_GS_1)).toBeNull()
+    // A step belongs to the visit its answer finds.
+    await settleBackend(page)
 
     await reopenPage(page, 'Getting Started')
     await waitForStableBlockRows(page)

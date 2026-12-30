@@ -85,6 +85,8 @@ test('two ticks in the Agenda come back newest first, and are redone in their or
   // What an earlier view did stays: this one has nothing to undo.
   await page.keyboard.press('Control+y')
   await expect.poll(read).toEqual(['DONE', 'TODO'])
+  // A step belongs to the view its answer finds.
+  await settleBackend(page)
   await page.getByRole('tab', { name: 'Daily view' }).click()
   await page.getByRole('tab', { name: 'Agenda view' }).click()
   await expect(row(OTHER)).toBeVisible()
@@ -239,6 +241,8 @@ test('a value set in a tag’s table comes back, not the sort made before it @pa
 
   await table.getByRole('button', { name: /Sort by Stars/ }).click()
   await expect(table.locator('th[aria-sort="ascending"]')).toHaveCount(1)
+  // The steps stand in the order of their answers.
+  await settleBackend(page)
   await table.getByRole('button', { name: /^Edit Stars/ }).click()
   await page.keyboard.press('Control+a')
   await page.keyboard.type('3')
