@@ -5268,6 +5268,25 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     })
   })
 
+  it('/date puts the link to the day where the caret is', async () => {
+    const { pageId, ids } = seedPage(['alpha beta'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    typeIn(editor, 0, 6, '/date')
+    await pick(/^DATE /)
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+    fireEvent.change(field, { target: { value: '2026-12-24' } })
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter' })
+    })
+    await inBlock(container, ids[0] as string, '[data-testid="block-link-chip"]')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+    expect(backendText(ids[0] as string)).toMatch(/^alpha \[\[[0-9A-Z]{26}\]\]beta$/)
+  })
+
   it('Enter picks from the open menu, not a split; Escape closes it and writes nothing', async () => {
     const { pageId, ids } = seedPage(['first', 'second'])
     const { container } = renderPageMode(pageId)

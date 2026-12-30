@@ -31,13 +31,6 @@ const LazyPdfViewerDialog = lazy(() =>
   import('@/components/dialogs/PdfViewerDialog').then((m) => ({ default: m.PdfViewerDialog })),
 )
 
-interface LightboxImage {
-  src: string
-  alt: string
-  fsPath: string
-  caption?: string | undefined
-}
-
 export interface StaticBlockAttachmentsProps {
   blockId: string
   /** The block's attachments — always non-empty (StaticBlock gates on hasAttachments). */
@@ -78,27 +71,29 @@ export function StaticBlockAttachments({
   // annotated copy and delete the original on save.
   const [pdfViewerAttachmentId, setPdfViewerAttachmentId] = useState('')
 
-  // Image lightbox state. `images` is the full ordered set of image
-  // attachments in this block; `index`
-  // points at the currently displayed one.
-  const [lightboxState, setLightboxState] = useState<{
-    images: LightboxImage[]
-    index: number
-  } | null>(null)
+  // The lightbox shows the block's images that have loaded, in stored order,
+  // one that arrives while it is open included.
+  const [imageUrls, setImageUrls] = useState<ReadonlyMap<string, string>>(new Map())
+  const [lightboxId, setLightboxId] = useState<string | null>(null)
+  const lightboxImages = shown.flatMap((att) => {
+    const src = imageUrls.get(att.id)
+    return src === undefined ? [] : [{ att, src }]
+  })
+  const lightboxIndex = lightboxImages.findIndex(({ att }) => att.id === lightboxId)
+  const lightboxCaption = imageCaption.trim() || undefined
+
+  const handleImageUrlChange = useCallback((id: string, url: string | null) => {
+    // Or the lightbox opens by itself when the image comes back.
+    if (url === null) setLightboxId((open) => (open === id ? null : open))
+    setImageUrls((prev) => {
+      const next = new Map(prev)
+      if (url === null) next.delete(id)
+      else next.set(id, url)
+      return next
+    })
+  }, [])
 
   const batchAttachments = useBatchAttachments()
-
-  const handleLightboxOpen = useCallback((image: LightboxImage, images: LightboxImage[]) => {
-    const index = Math.max(
-      0,
-      images.findIndex((img) => img.src === image.src),
-    )
-    setLightboxState({ images, index })
-  }, [])
-
-  const handleLightboxIndexChange = useCallback((index: number) => {
-    setLightboxState((prev) => (prev ? { ...prev, index } : prev))
-  }, [])
 
   const handlePdfOpen = useCallback((url: string, filename: string, attachmentId: string) => {
     // The PDF url is now a `blob:` object URL (asset protocol is
@@ -143,7 +138,8 @@ export function StaticBlockAttachments({
         onImageWidthChange={setImageWidth}
         onImageAlignmentChange={setImageAlignment}
         onImageCaptionChange={setImageCaption}
-        onLightboxOpen={handleLightboxOpen}
+        onLightboxOpen={setLightboxId}
+        onImageUrlChange={handleImageUrlChange}
         onPdfOpen={handlePdfOpen}
       />
       {/* Gate the lazy dialog on `pdfViewerOpen` so React.lazy only triggers
@@ -164,23 +160,24 @@ export function StaticBlockAttachments({
           />
         </Suspense>
       )}
-      {lightboxState && (
+      {lightboxIndex !== -1 && (
         <ImageLightbox
-          images={lightboxState.images.map((img) => ({
-            src: img.src,
-            alt: img.alt,
-            caption: img.caption,
+          images={lightboxImages.map(({ att, src }) => ({
+            src,
+            // The caption is the block's, so it names every image; else the filename.
+            alt: lightboxCaption ?? att.filename,
+            caption: lightboxCaption,
           }))}
-          index={lightboxState.index}
-          onIndexChange={handleLightboxIndexChange}
-          open={!!lightboxState}
+          index={lightboxIndex}
+          onIndexChange={(index) => setLightboxId(lightboxImages[index]?.att.id ?? null)}
+          open
           onOpenChange={(open) => {
-            if (!open) setLightboxState(null)
+            if (!open) setLightboxId(null)
           }}
           onOpenExternal={() => {
-            const current = lightboxState.images[lightboxState.index]
+            const current = lightboxImages[lightboxIndex]
             // `openUrl` never rejects — it returns a boolean (see open-url.ts).
-            if (current) void openUrl(current.fsPath)
+            if (current) void openUrl(current.att.fs_path)
           }}
         />
       )}
