@@ -84,7 +84,7 @@ test('a link lands on its heading where rows turn out shorter than they were tak
   )
   await page.getByText('jump', { exact: true }).click()
 
-  // The pane opens with it: neither over its edge nor a row further down.
+  // At the top of the pane: neither over its edge nor a row further down.
   const pane = page.locator('[data-slot="scroll-area-viewport"]', { has: farHeading(page) }).last()
   await expect
     .poll(async () => {
@@ -93,6 +93,5 @@ test('a link lands on its heading where rows turn out shorter than they were tak
       )
       return Math.round((heading?.y ?? Number.NaN) - (edge?.y ?? Number.NaN))
     })
-    .toBeGreaterThanOrEqual(0)
-  await expect(farHeading(page)).toBeInViewport({ ratio: 1 })
+    .toBe(0)
 })

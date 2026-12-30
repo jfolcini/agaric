@@ -23,10 +23,13 @@
 
 import {
   ACTION_TIMEOUT,
+  NAV_TIMEOUT,
   dismissWelcomeModalIfPresent,
   importMarkdownPage,
+  navigateTo,
   openJournalBlockEditor,
   openPageTitled,
+  pageEntryTitled,
   runScopedMarker,
   typeMarkerVerified,
   typeVerified,
@@ -170,34 +173,33 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     const title = runScopedMarker('formula')
     const lines = Array.from({ length: 24 }, (_, i) => `- line ${i} has $x^2$ in it\n`)
     await importMarkdownPage(title, lines.join(''))
-    await browser.execute(() => {
-      const page = window as unknown as { emptied: string[] }
-      page.emptied = []
-      new MutationObserver((records) => {
-        for (const { target } of records) {
-          const row = target as HTMLElement
-          if (row.dataset['placeholder'] === undefined) continue
-          if (row.getBoundingClientRect().top < innerHeight) {
-            page.emptied.push(row.dataset['blockId'] ?? '')
-          }
+    await navigateTo('Pages')
+    await pageEntryTitled(title).waitForClickable({ timeout: NAV_TIMEOUT })
+    // In one script that never asks for the layout until the end: asked for it, as every wait of
+    // WebDriver does, WebKit lays the rows out in full.
+    const seen = await browser.execute(async (name: string) => {
+      const emptied = new Set<string | undefined>()
+      new MutationObserver(() => {
+        for (const row of document.querySelectorAll<HTMLElement>('[data-placeholder]')) {
+          emptied.add(row.dataset['blockId'])
         }
-      }).observe(document.body, { subtree: true, attributeFilter: ['data-placeholder'] })
-    })
-    await openPageTitled(title)
-    await browser.waitUntil(
-      () =>
-        browser.execute(() => {
-          const formula = document.querySelector('[data-testid="block-static"] .katex')
-          return formula !== null && getComputedStyle(formula).fontFamily.includes('KaTeX')
-        }),
-      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the formula never took its stylesheet' },
-    )
-    // The observer reports in the frame after the layout.
-    const emptied = await browser.execute(async () => {
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      return (window as unknown as { emptied: string[] }).emptied
-    })
-    expect(emptied).toEqual([])
+      }).observe(document.body, { subtree: true, childList: true, attributes: true })
+      const hasSheet = () =>
+        [...document.styleSheets].some(({ href }) => href?.includes('KatexMath') === true)
+      const before = hasSheet()
+      document.querySelector<HTMLElement>(`span[data-page-title="${name}"]`)?.click()
+      const givenUp = Date.now() + 20_000
+      while (!hasSheet() && Date.now() < givenUp) await new Promise((done) => setTimeout(done, 20))
+      for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame)
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-block-id]')]
+      const onScreen = rows.filter((row) => row.getBoundingClientRect().top < innerHeight)
+      return {
+        before,
+        after: hasSheet(),
+        emptied: onScreen.filter((row) => emptied.has(row.dataset['blockId'])).length,
+      }
+    }, title)
+    expect(seen).toEqual({ before: false, after: true, emptied: 0 })
   })
 
   it('draws no frame round the pane when a key scrolls it', async () => {
