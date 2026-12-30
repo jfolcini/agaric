@@ -881,6 +881,12 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     } else {
         ("blocks b", "")
     };
+    // A query block's text names the word it looks for, and is no result of it.
+    let query_block_guard = if request.fulltext.is_some() {
+        " AND b.content NOT GLOB '{{query *}}'"
+    } else {
+        ""
+    };
 
     // Template pages hold placeholders, not notes: leave them out as the
     // agenda does, unless the filter asks for templates by name. A journal
@@ -896,7 +902,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     Ok(QueryCtx {
         from_clause,
         predicate: format!(
-            "{match_prefix}b.space_id = ?{space_pos} AND b.deleted_at IS NULL{template_guard} \
+            "{match_prefix}b.space_id = ?{space_pos} AND b.deleted_at IS NULL{template_guard}{query_block_guard} \
              AND {} AND ({filter_sql}){short_terms_sql}{in_groups_sql}",
             crate::filters::NOT_SAVED_VIEW
         ),
@@ -1816,16 +1822,16 @@ fn group_path(outer: &str, inner: &str) -> String {
 }
 
 /// The number groups are ordered by, as SQL, and the order that reads it as
-/// `gsort`: [`super::GroupSort`]'s.
+/// `gsort`: [`super::GroupSort`]'s, the group without a value last.
 fn group_order(sort: Option<&super::GroupSort>, terms: &[AggTerm]) -> (String, &'static str) {
     let number = match sort.and_then(|sort| sort.aggregate) {
         Some(index) => terms[index as usize].expr.as_str(),
         None => "COUNT(*)",
     };
     let order = if sort.is_none_or(|sort| sort.desc) {
-        "gsort DESC NULLS LAST, gcount DESC, gkey ASC"
+        "gkey = 'none', gsort DESC NULLS LAST, gcount DESC, gkey ASC"
     } else {
-        "gsort ASC NULLS LAST, gcount DESC, gkey ASC"
+        "gkey = 'none', gsort ASC NULLS LAST, gcount DESC, gkey ASC"
     };
     (format!("CAST({number} AS REAL)"), order)
 }
@@ -1910,7 +1916,7 @@ fn group_keyset(
     let gkey = bind(Bind::Text(cursor.key.clone()));
     let tie = format!("(gcount < ?{count} OR (gcount = ?{count} AND gkey > ?{gkey}))");
     let having = match cursor.sort {
-        None => format!(" HAVING gsort IS NULL AND {tie}"),
+        None => format!("(gsort IS NULL AND {tie})"),
         Some(bits) => {
             let value = bind(Bind::Real(f64::from_bits(bits)));
             let after = if sort.is_none_or(|sort| sort.desc) {
@@ -1919,12 +1925,13 @@ fn group_keyset(
                 ">"
             };
             format!(
-                " HAVING (gsort {after} ?{value} OR gsort IS NULL \
-                   OR (gsort = ?{value} AND {tie}))"
+                "gsort {after} ?{value} OR gsort IS NULL \
+                   OR (gsort = ?{value} AND {tie})"
             )
         }
     };
-    (having, binds)
+    // The group without a value comes after every other, so no cursor is past it.
+    (format!(" HAVING (gkey = 'none' OR {having})"), binds)
 }
 
 /// One page of buckets, keyset-ordered by [`group_order`].
