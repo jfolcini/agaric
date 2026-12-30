@@ -38,6 +38,7 @@ export const graph: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'Los recuentos de retroenlaces no están disponibles mientras el grafo esté truncado.',
   'graph.filter.tag': 'Etiqueta',
+  'graph.filter.tagsMore': '{{name}} y {{more}} más',
   'graph.filter.status': 'Estado',
   'graph.filter.priority': 'Prioridad',
   'graph.filter.hasDueDate': 'Tiene fecha de vencimiento',

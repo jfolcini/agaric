@@ -39,6 +39,7 @@ export const graph: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'Backlink-Anzahlen sind nicht verfügbar, solange der Graph gekürzt ist.',
   'graph.filter.tag': 'Tags',
+  'graph.filter.tagsMore': '{{name}} und {{more}} weitere',
   'graph.filter.status': 'Status',
   'graph.filter.priority': 'Priorität',
   'graph.filter.hasDueDate': 'Hat Fälligkeitsdatum',

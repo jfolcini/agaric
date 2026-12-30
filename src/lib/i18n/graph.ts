@@ -80,7 +80,9 @@ export const graph: Record<string, string> = {
   // Translators: Graph filter types: rows of the "Add filter" menu, legends of their forms and
   // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "State: TODO,
   // DONE", "Has due date: Yes"); Yes/No are those values.
+  // tagsMore stands for the values when there are three tags or more.
   'graph.filter.tag': 'Tag',
+  'graph.filter.tagsMore': '{{name}} and {{more}} more',
   'graph.filter.status': 'State',
   'graph.filter.priority': 'Priority',
   'graph.filter.hasDueDate': 'Has due date',

@@ -38,6 +38,7 @@ export const graph: Record<string, string> = {
   'graph.filter.backlinksUnavailableTruncated':
     'As contagens de backlinks não ficam disponíveis enquanto o grafo estiver truncado.',
   'graph.filter.tag': 'Etiqueta',
+  'graph.filter.tagsMore': '{{name}} e mais {{more}}',
   'graph.filter.status': 'Estado',
   'graph.filter.priority': 'Prioridade',
   'graph.filter.hasDueDate': 'Tem data de vencimento',

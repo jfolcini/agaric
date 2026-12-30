@@ -144,7 +144,7 @@ test.describe('Graph view happy paths @graph', () => {
     await tags.getByRole('button', { name: 'Add', exact: true }).click()
 
     await expect.poll(() => nodeLabels(page)).toEqual(['Projects'])
-    await page.getByRole('button', { name: 'Remove Tag: 1 filter' }).click()
+    await page.getByRole('button', { name: 'Remove Tag: idea filter' }).click()
     await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
   })
 
