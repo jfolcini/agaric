@@ -1194,6 +1194,7 @@ describe('Backspace and Delete joining blocks', () => {
       [D, block + 1, 'd'],
     ])
     caret(ed, 2, 0)
+    expect(joinBackward(ed.state)).toBe(true)
     press(ed, 'Backspace')
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'a'],
@@ -1202,6 +1203,20 @@ describe('Backspace and Delete joining blocks', () => {
     ])
     ed.commands.undo()
     expect(rowsOf(ed.state.doc)).toHaveLength(4)
+  })
+
+  it('Backspace under an empty line that is collapsed, a level deeper, keeps what it hides', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, ''],
+      [C, 2, 'hidden'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 1, 0)
+    toggleFold(B)(ed.state, ed.view.dispatch)
+    caret(ed, 3, 0)
+    press(ed, 'Backspace')
+    expect(rowsOf(ed.state.doc).map(([, , text]) => text)).toContain('hidden')
   })
 
   it('Backspace at the start of a block that opens with a list joins no text: the list goes to the block before', () => {
