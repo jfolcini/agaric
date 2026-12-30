@@ -147,6 +147,35 @@ describe('useCheckboxSyntax', () => {
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setTaskStateFailed')
   })
 
+  it.each([null, 'DOING'])(
+    'null, the undo of a typed checkbox, puts back the state the block had: %j',
+    async (state) => {
+      mockedSetTodoState.mockResolvedValue({
+        status: 'ok',
+        data: withOps(makeBlockRow({ id: 'B1' })),
+      } as never)
+      stubInvoke(vi.mocked(invoke), {})
+      const pageStore = createPageBlockStore('R1')
+      pageStore.setState({ blocks: [makeBlock({ id: 'B1', todo_state: state })] })
+      const { result } = renderHook(() =>
+        useCheckboxSyntax({
+          focusedBlockId: 'B1',
+          rootParentId: 'R1',
+          pageStore,
+          t: ((k: string) => k) as unknown as TFunction,
+        }),
+      )
+      const shown = () => pageStore.getState().blocksById.get('B1')?.todo_state
+
+      await act(async () => result.current('DONE'))
+      expect(shown()).toBe('DONE')
+      await act(async () => result.current(null))
+
+      await waitFor(() => expect(shown()).toBe(state))
+      expect(mockedSetTodoState).toHaveBeenLastCalledWith('B1', state, false)
+    },
+  )
+
   it('reverts the optimistic todo_state mutation when setTodoState rejects', async () => {
     mockedSetTodoState.mockRejectedValue(new Error('ipc failed'))
 

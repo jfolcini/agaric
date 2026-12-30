@@ -43,7 +43,7 @@ export interface UseBlockSlashCommandsParams {
 export interface UseBlockSlashCommandsReturn {
   handleSlashCommand: (item: PickerItem) => Promise<void>
   handleTemplateSelect: (templatePageId: string) => Promise<void>
-  handleCheckboxSyntax: (state: TodoState) => void
+  handleCheckboxSyntax: (state: TodoState | null) => void
   /** #4552 — persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
   handleListStyleSyntax: ListStyleSyntaxHandler
   TemplatePicker: UseSlashCommandTemplateReturn['TemplatePicker']
