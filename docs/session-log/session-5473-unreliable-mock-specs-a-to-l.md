@@ -1,0 +1,28 @@
+# Session 5473 — mock browser specs a to l that failed by chance
+
+The maintainer asked for every unreliable browser test to be fixed. This share is the mock lane's specs whose names begin with a to l. A test that failed was a fault of the app until shown otherwise.
+
+How they were found: the whole share three times with the processor busy (2658 of 2658 passed), then once with every backend answer up to 300 ms late (`E2E_LATE_ANSWERS=300`) and once with every frame 80 ms late (`E2E_LATE_FRAMES=80`), then a reading of each spec for fixed waits. The two soaks found nearly everything; load alone found nothing.
+
+The app was at fault three times. Each has a unit test that failed first:
+
+- **Reminder switch:** a press before the stored settings had loaded was overwritten by them, and saved 09:00 over the stored time. The switch is off limits until they are there. `InternetRelaySetting` has its own guard for this; the other settings rows show nothing before their load.
+- **Picture viewer:** the set was taken at the press, so a picture that loaded a moment later was missing until the viewer was opened again. It is now read as it is. A picture too far down to have been read is still missing.
+- **List style:** `/bullet-list`, `/numbered-list` and *Turn into* showed the marker only once the save before it had answered, so an Enter pressed meanwhile opened a plain block. The toolbar held a copy of the slash command's conversion; it calls it now.
+
+The tests were at fault here:
+
+- **A fixed wait for nothing to happen** (block drags, a plain click on a link, *Add block*): they now ask for a later answer of the page. "Dragging a block onto itself" never travelled the 8 px that start a drag, so it checked nothing; it now carries the block away and back.
+- **A hold** is timed in the page (`holdStill`), whose timer starts after the app's own. The runner's clock could end it early.
+- **Keys and reads that did not wait for what they act on:** the arrow keys between blocks, the first words of the new day, Space in the trash, the blocks of the heading keys (found by place while an empty block came and went), the date link, the marker in an embed, the pictures of a caption, the caret of an empty page.
+- **Text on the day's picture** was checked before the day's notes and tasks were there, so it could pass having looked at neither.
+
+Traps:
+
+- A soak's delay is a page timer, so under a paused `page.clock` an answer never comes: `android-phone` "a pressed Sync refused…" and `chrome-toast-actions` "Retry sync…" fail under `E2E_LATE_ANSWERS` and are sound.
+- `batch-operations` "deleting the one selected block by its own swipe…" fails there too: the page's *Also known as* row comes late and moves the row between its measure and the press.
+- A list of tasks draws only the rows in view, so their number depends on the window.
+
+The reds CI had for this share are all accounted for: `journal-month-grid` by #8074, `list-view-width` by #8087, and `caret-stays` and `focus-mode` on the branches whose changes they followed.
+
+Each changed test was seen red on the fault it is for, planted or in the soak that found it.
