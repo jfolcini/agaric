@@ -521,7 +521,7 @@ function sanitizeInlineMathLatex(latex: string): string {
 }
 
 /**
- * Serialize a delimited TextNode (not code), coalescing its marks with the
+ * Serialize a TextNode, coalescing its marks with the
  * currently active mark set. Mutates `activeMarks` to reflect the new active
  * set after this node is emitted. `before` and `after` are the chars emitted
  * just outside the node (`escapeText`).
@@ -540,13 +540,16 @@ function serializeInlineText(
   activeMarks.clear()
   for (const m of desired) activeMarks.add(m)
   const prev = transition === '' ? before : (transition.at(-1) as string)
-  return transition + escapeText(child.text, prev, after)
+  return transition + (isCode(child) ? spelled(child) : escapeText(child.text, prev, after))
 }
 
-/** A text node that emits mark delimiters around its escaped text: not code, which is an atom. */
-function isDelimitedText(node: InlineNode | undefined): node is TextNode {
-  return node?.type === 'text' && !(node.marks ?? []).some((m) => m.type === 'code')
-}
+const isText = (node: InlineNode | undefined): node is TextNode => node?.type === 'text'
+
+const isCode = (node: TextNode): boolean => (node.marks ?? []).some((m) => m.type === 'code')
+
+/** A text node's text with the backticks of code around it: what the delimiters of its other marks touch. */
+const spelled = (node: TextNode): string =>
+  isCode(node) ? serializeInlineCode(node.text) : node.text
 
 /**
  * The first char emitted after the delimited text node `nodes[i]`: the next
@@ -556,9 +559,9 @@ function isDelimitedText(node: InlineNode | undefined): node is TextNode {
 function charAfterText(nodes: readonly InlineNode[], i: number, after: string): string {
   const marks = markSetFromMarks((nodes[i] as TextNode).marks ?? [])
   for (const next of nodes.slice(i + 1)) {
-    if (isDelimitedText(next)) {
+    if (isText(next)) {
       const delimiters = emitMarkTransition(marks, markSetFromMarks(next.marks ?? []))
-      return delimiters === '' ? codePointAt(next.text, 0) : (delimiters[0] as string)
+      return delimiters === '' ? codePointAt(spelled(next), 0) : (delimiters[0] as string)
     }
     const token = serializeInlineChild(next, new Set())
     if (token !== '') return emitCloseAll(marks)[0] ?? codePointAt(token, 0)
@@ -596,11 +599,11 @@ function delimiterCells(nodes: readonly InlineNode[], before: string, after: str
     active = to
   }
   for (const [i, node] of nodes.entries()) {
-    const token = isDelimitedText(node) ? node.text : serializeInlineChild(node, new Set())
+    const token = isText(node) ? spelled(node) : serializeInlineChild(node, new Set())
     if (token === '') continue
-    move(isDelimitedText(node) ? markSetFromMarks(node.marks ?? []) : new Set(), i)
+    move(isText(node) ? markSetFromMarks(node.marks ?? []) : new Set(), i)
     cells.push({ ch: codePointAt(token, 0) }, { ch: codePointBefore(token, token.length) })
-    if (isDelimitedText(node)) last = i
+    if (isText(node)) last = i
   }
   move(new Set(), -1)
   cells.push({ ch: after })
@@ -643,12 +646,13 @@ function withoutMark(node: TextNode, mark: string, text: string): TextNode {
   return marks.length > 0 ? { ...node, text, marks } : { type: 'text', text }
 }
 
-/** `nodes` with the unreadable delimiter's mark moved inward, off the char at the edge of its span. */
+/** `nodes` with the unreadable delimiter's mark moved inward, off the char or the code at the edge of its span. */
 function moveBoundaryInward(
   nodes: readonly InlineNode[],
   { index, mark, open }: UnreadableDelimiter,
 ): InlineNode[] {
   const node = nodes[index] as TextNode
+  if (isCode(node)) return nodes.with(index, withoutMark(node, mark, node.text))
   const edge = open ? codePointAt(node.text, 0) : codePointBefore(node.text, node.text.length)
   const cut = open ? edge.length : node.text.length - edge.length
   const head = node.text.slice(0, cut)
@@ -745,22 +749,17 @@ export function markSetFromMarks(marks: readonly PMMark[]): Set<string> {
 }
 
 /**
- * Dispatch a single inline node that emits no mark delimiters, an atom or a
- * code span, to its per-variant serializer (delimited text goes through
- * `serializeInlineText`).
+ * Dispatch an inline atom, which emits no mark delimiters, to its per-variant
+ * serializer (text goes through `serializeInlineText`).
  *
  * Each variant handler is responsible for updating `activeMarks` so the
  * next node sees the correct mark state.
  */
 function serializeInlineChild(
-  child: InlineNode,
+  child: Exclude<InlineNode, TextNode>,
   activeMarks: Set<string>,
   onUnknownNode?: (type: string) => void,
 ): string {
-  // Only a code span's text comes here, and code is exclusive: it closes the open marks.
-  if (child.type === 'text') {
-    return serializeInlineAtom(serializeInlineCode(child.text), activeMarks)
-  }
   if (child.type === 'tag_ref') {
     return serializeInlineAtom(`#[${child.attrs.id}]`, activeMarks)
   }
@@ -821,8 +820,8 @@ function markKey(node: TextNode): string {
  * breaks. Same-marked neighbours are emitted back to back with no delimiter
  * between them, so the split is invisible in the output and merging it away is
  * lossless; a mark change or an atom is a real delimiter position and keeps its
- * boundary. Two `code` nodes are two backtick spans, so they never merge. An
- * empty text node is dropped: it holds nothing but the delimiters it would
+ * boundary. Two code spans side by side would read as one with backticks in it.
+ * An empty text node is dropped: it holds nothing but the delimiters it would
  * emit. Applied at the paragraph entry so every pass below — the escaping
  * walk, `fitMarksToFlanking`, `groupByLink` — reads the same nodes.
  */
@@ -831,7 +830,7 @@ function coalesceSameMarkText(nodes: readonly InlineNode[]): readonly InlineNode
   for (const node of nodes) {
     const prev = merged.at(-1)
     if (node.type === 'text' && node.text === '') continue
-    if (isDelimitedText(node) && isDelimitedText(prev) && markKey(prev) === markKey(node)) {
+    if (isText(node) && isText(prev) && markKey(prev) === markKey(node)) {
       merged[merged.length - 1] = { ...prev, text: prev.text + node.text }
     } else {
       merged.push(node)
@@ -865,7 +864,7 @@ function serializeInlineNodes(
   let prevTail: SeamTail = 'text'
 
   for (const [i, child] of nodes.entries()) {
-    const piece = isDelimitedText(child)
+    const piece = isText(child)
       ? serializeInlineText(
           child,
           activeMarks,

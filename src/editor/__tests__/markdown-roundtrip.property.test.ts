@@ -158,7 +158,7 @@ const LINK_HREFS: readonly string[] = [
   '<https://x.com>',
 ]
 
-/** A mark set (code exclusive, matching the serializer's contract). */
+/** A mark set. No link on code: the parser takes a lone bracket in the code for one of the link's. */
 const arbMarks: fc.Arbitrary<PMMark[]> = fc
   .tuple(
     fc.subarray([
@@ -171,10 +171,11 @@ const arbMarks: fc.Arbitrary<PMMark[]> = fc
     ]),
     fc.option(fc.constantFrom(...LINK_HREFS), { nil: undefined }),
   )
-  .map(([marks, href]) => {
-    if (marks.some((m) => m.type === 'code')) return marks.filter((m) => m.type === 'code')
-    return href === undefined ? marks : marks.concat({ type: 'link', attrs: { href } } as PMMark)
-  })
+  .map(([marks, href]) =>
+    href === undefined || marks.some((m) => m.type === 'code')
+      ? marks
+      : marks.concat({ type: 'link', attrs: { href } } as PMMark),
+  )
 
 const arbTextNode: fc.Arbitrary<InlineNode> = fc.tuple(arbText, arbMarks).map(([t, marks]) => {
   const node = { type: 'text' as const, text: t }

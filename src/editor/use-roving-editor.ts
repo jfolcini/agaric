@@ -55,7 +55,11 @@ import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
-import { ExternalLink, linkTypedAddress } from '@/editor/extensions/external-link'
+import {
+  ExternalLink,
+  linkAddressBeforeCut,
+  linkTypedAddress,
+} from '@/editor/extensions/external-link'
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
 import { FootnoteRef } from '@/editor/extensions/footnote'
 import { HtmlPaste } from '@/editor/extensions/html-paste'
@@ -627,8 +631,8 @@ export function contentExtensions(o: ContentExtensionOptions) {
     Text,
     withFlankingShortcuts(Bold, ['**', '__']),
     withFlankingShortcuts(Italic, ['*', '_']),
-    // Every mark but a link, whose words can be code: the stock `_` drops its address on an edit.
-    CodeWithShortcut.extend({ excludes: 'code bold italic strike highlight underline' }),
+    // Code can be bold, struck or a link's words: the stock `_` drops the others on an edit.
+    CodeWithShortcut.extend({ excludes: 'code' }),
     withFlankingShortcuts(StrikeWithShortcut, ['~~']),
     withFlankingShortcuts(HighlightWithShortcut, ['==']),
     Underline,
@@ -1403,7 +1407,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     if (!editor || 'node' in editor.state.selection) return null
     if (!editor.state.selection.empty) editor.commands.deleteSelection()
     const { from } = editor.state.selection
-    const { doc } = linkTypedAddress(editor.state, from) ?? editor.state
+    const { doc } = linkAddressBeforeCut(editor.state) ?? editor.state
     const atStart = from === Selection.atStart(doc).from
     // At the start of a paragraph below another block, all of that paragraph is after: the cut
     // would keep an empty one, stored as a trailing line break.

@@ -8,15 +8,22 @@
 
 import { renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { act } from 'react'
+import { act, createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StoreApi } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
-import { createPageBlockStore } from '@/stores/page-blocks'
+import { useBlockStore } from '@/stores/blocks'
+import {
+  createPageBlockStore,
+  getPageStore,
+  PageBlockStoreProvider,
+  type PageBlockState,
+} from '@/stores/page-blocks'
 
 const mockedSetListStyle = vi.fn()
 
@@ -56,6 +63,29 @@ describe('useListStyleSyntax', () => {
     })
 
     expect(mockedSetListStyle).toHaveBeenCalledWith('B1', 'ordered')
+  })
+
+  it('writes on the block of another page open in an embed, through its own store', async () => {
+    mockedSetListStyle.mockResolvedValue([])
+    const embed = ({ children }: { children: ReactNode }) =>
+      createElement(PageBlockStoreProvider, { pageId: 'PAGE_2' } as never, children)
+    const { result } = renderHook(
+      () => useListStyleSyntax({ focusedBlockId: null, t, pageStore }),
+      { wrapper: embed },
+    )
+    const source = getPageStore('PAGE_2') as StoreApi<PageBlockState>
+    source.setState({ blocks: [makeBlock({ id: 'E1' })] })
+    const write = vi.spyOn(source.getState(), 'optimisticWrite')
+    useBlockStore.setState({ focusedBlockId: 'E1' })
+
+    await act(async () => {
+      result.current('bullet')
+      await Promise.resolve()
+    })
+
+    expect(mockedSetListStyle).toHaveBeenCalledWith('E1', 'bullet')
+    expect(write).toHaveBeenCalledWith('E1', expect.any(Function))
+    useBlockStore.setState({ focusedBlockId: null })
   })
 
   it('leaves a task its state when an undo takes the style off', async () => {
@@ -99,7 +129,7 @@ describe('useListStyleSyntax', () => {
     expect(mockedLoggerError).toHaveBeenCalledWith(
       'useListStyleSyntax',
       'setListStyle failed',
-      { focusedBlockId: 'B1', style: 'bullet' },
+      { blockId: 'B1', style: 'bullet' },
       failure,
     )
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setListStyleFailed')

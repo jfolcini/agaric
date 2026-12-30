@@ -126,6 +126,41 @@ describe('toggleCodeBlockSafely', () => {
     editor.destroy()
   })
 
+  it.each([
+    [
+      'see [[01J00000000000000000000009]] and 2 \\* 3',
+      'see [[01J00000000000000000000009]] and 2 * 3',
+    ],
+    ['#[01J00000000000000000000009] **a `b`** c', '#[01J00000000000000000000009] **a `b`** c'],
+    ['## a ![p](https://e.example/p.png)', 'a ![p](https://e.example/p.png)'],
+  ])('keeps the chips and marks of %j as their Markdown', (stored, code) => {
+    const editor = openPage([
+      ['01J00000000000000000000001', 0, stored],
+      ['01J00000000000000000000002', 0, 'a *b*'],
+      ['01J00000000000000000000003', 0, 'a *b*'],
+    ])
+    const third = editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize
+    editor.commands.setTextSelection({ from: 3, to: third - 2 })
+
+    toggleCodeBlockSafely(editor)
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([
+      `\`\`\`\n${code}\n\`\`\``,
+      '```\na *b*\n```',
+      'a *b*',
+    ])
+    editor.destroy()
+  })
+
+  it('keeps the words of a table cell, which cannot be code', () => {
+    const table = '| a **b** | c |\n| --- | --- |\n| d | e |'
+    const editor = openPage([['01J00000000000000000000001', 0, table]])
+    editor.commands.setTextSelection(6)
+    toggleCodeBlockSafely(editor)
+    expect(rowsOf(editor.state.doc)[0]?.[2]).toBe(table)
+    editor.destroy()
+  })
+
   it('passes the language attribute through to toggleCodeBlock', () => {
     const { editor, calls } = makeMockEditor()
 

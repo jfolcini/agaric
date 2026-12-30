@@ -1038,12 +1038,11 @@ export function BlockTree({
   const rovingBlockIsForeign =
     useSyncExternalStore(subscribeActiveEmbed, getActiveEmbed) != null && focusedBlockId == null
   const ownsRovingBlock = !rovingBlockIsForeign
-  // The three content handlers write through the host page store, so on a
-  // foreign block the IPC commits while the optimistic update no-ops (a write
-  // with no UI trace until reload) and the undo entry is filed under the wrong
-  // page. `/todo`, `/priority`, `/due`, `/date` and the `[] ` checkbox and
-  // `- ` / `1. ` list syntaxes all route through here, so they register a
-  // no-op, as the inert keymap below does.
+  // The slash commands write through the host page store, so on a foreign block
+  // the IPC commits while the optimistic update no-ops (a write with no UI
+  // trace until reload) and the undo entry is filed under the wrong page: they
+  // register a no-op, as the inert keymap below does. A typed checkbox or list
+  // marker writes through the block's own store (`typedBlock`).
   const whenOwned = <A extends unknown[]>(fn: (...args: A) => void): ((...args: A) => void) =>
     ownsRovingBlock ? fn : () => {}
   dispatch.on('flush', handleFlush)
@@ -1051,8 +1050,8 @@ export function BlockTree({
     'slashCommand',
     whenOwned((item) => void handleSlashCommand(item)),
   )
-  dispatch.on('checkbox', whenOwned(handleCheckboxSyntax))
-  dispatch.on('listStyle', whenOwned(handleListStyleSyntax))
+  dispatch.on('checkbox', handleCheckboxSyntax)
+  dispatch.on('listStyle', handleListStyleSyntax)
   // No `propertySelect` handler is registered: the `::` picker inserts the
   // `key:: ` inline text, and the save-time parser in `useBlockFlush` commits
   // the `key:: value` line to the property system when the block flushes. The

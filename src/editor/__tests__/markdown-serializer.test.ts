@@ -143,9 +143,19 @@ describe('serialize', () => {
       expect(serialize(doc(paragraph(code('**not bold**'))))).toBe('`**not bold**`')
     })
 
-    it('bold+code marks — code wins, bold dropped', () => {
+    it.each([
+      '**`x`**',
+      '**a `b` c** d',
+      '*`b`* ~~`c`~~ ==`e`== <u>`f`</u>',
+      '`a`**`b`***`c`*',
+      '[**`npm`** ci](https://docs.npmjs.com)',
+    ])('code keeps the marks around it: %s', (md) => {
+      expect(serialize(parse(md))).toBe(md)
+    })
+
+    it('code against a letter keeps its words, as no delimiter can be read there', () => {
       const node = text('x', [{ type: 'bold' }, { type: 'code' }])
-      expect(serialize(doc(paragraph(node)))).toBe('`x`')
+      expect(serialize(doc(paragraph(text('a'), node)))).toBe('a`x`')
     })
 
     it('mark ordering: italic-before-bold still produces ***text***', () => {
@@ -2992,19 +3002,9 @@ describe('inline variant dispatch', () => {
   const ULID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
   const REF_ULID = '01HZ00000000000000000BLOCK'
 
-  describe('text variant (happy + code exclusivity)', () => {
+  describe('text variant', () => {
     it('plain text variant emits escaped text verbatim', () => {
       expect(serialize(doc(paragraph(text('hello world'))))).toBe('hello world')
-    })
-
-    it('text with only code mark emits backtick form and suppresses other marks', () => {
-      const node: TextNode = {
-        type: 'text',
-        text: 'x',
-        marks: [{ type: 'code' }, { type: 'bold' }],
-      }
-      // Code is exclusive — bold mark is dropped, output is plain `x`.
-      expect(serialize(doc(paragraph(node)))).toBe('`x`')
     })
 
     it('text variant handles every escape character', () => {
@@ -3552,14 +3552,13 @@ describe('#710 round-trip corruption family', () => {
         )
       })
 
-      it('two hrefs and two code spans are not one run', () => {
-        // Merging either would change the content, not just the spelling: one
-        // link would swallow the other's href, and two code spans would become
-        // one span.
+      it('two hrefs are not one run, two code spans are', () => {
+        // One link would swallow the other's href. Backticks side by side would
+        // read as one code span with backticks in it.
         expect(serialize(doc(paragraph(linked('a', 'u1'), linked('_b', 'u2'))))).toBe(
           '[a](u1)[\\_b](u2)',
         )
-        expect(serialize(doc(paragraph(code('a'), code('b'))))).toBe('`a``b`')
+        expect(serialize(doc(paragraph(code('a'), code('b'))))).toBe('`ab`')
       })
     })
   })

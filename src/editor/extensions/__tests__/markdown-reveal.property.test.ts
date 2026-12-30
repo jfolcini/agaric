@@ -66,20 +66,15 @@ const arbText = fc
   .array(fc.constantFrom('a', 'b', ' '), { minLength: 1, maxLength: 4 })
   .map((cs) => cs.join(''))
 
-// Code excludes every other mark, the link too, so a segment is code alone or
-// any emphasis subset, linked or not; a bare URL is a link to its own text.
+// Any subset of the marks, linked or not; a bare URL is a link to its own text.
 const arbSegment: fc.Arbitrary<Segment> = fc.oneof(
-  {
-    arbitrary: fc.record({ text: arbText, marks: fc.constant(['code']), href: fc.constant(null) }),
-    weight: 1,
-  },
   {
     arbitrary: fc.record({
       text: arbText,
-      marks: fc.subarray(['bold', 'italic', 'strike']),
+      marks: fc.subarray(['bold', 'italic', 'code', 'strike']),
       href: fc.option(fc.constantFrom(...HREFS), { nil: null, freq: 2 }),
     }),
-    weight: 4,
+    weight: 5,
   },
   {
     arbitrary: fc.constantFrom(...HREFS).map((href) => ({ text: href, marks: [], href })),
@@ -131,7 +126,7 @@ function createEditor(level: number, segments: Segment[], reveal: boolean): Edit
       Text,
       Bold,
       Italic,
-      Code,
+      Code.extend({ excludes: 'code' }),
       Strike,
       Heading,
       ExternalLink,
@@ -271,11 +266,8 @@ function apply(revealing: Editor, plain: Editor, op: Op): void {
   const before = revealing.state.doc
   pressKey(revealing, op.key)
   // An edit is the editor's own (a bare URL's exit at the block end), which the plain editor makes too.
-  if (!revealing.state.doc.eq(before)) {
-    pressKey(plain, op.key)
-    return
-  }
-  // Otherwise the arrow moved only the caret, or its side of a marker: copy that.
+  if (!revealing.state.doc.eq(before)) pressKey(plain, op.key)
+  // The arrow moved the caret, or its side of a marker, which can edit too (an address left behind): copy that.
   copyCaret(revealing, plain)
 }
 
@@ -299,7 +291,26 @@ describe('MarkdownReveal never changes what is saved', () => {
           destroyEditors()
         },
       ),
-      { numRuns: NUM_RUNS },
+      {
+        numRuns: NUM_RUNS,
+        // The arrow leaves an address edited before it, which renames its link.
+        examples: [
+          [
+            0,
+            [
+              { text: 'ay', marks: [], href: 'https://b.io' },
+              { text: ' ', marks: [], href: null },
+              { text: 'https://a.io', marks: [], href: 'https://a.io' },
+            ],
+            [
+              { kind: 'move', at: 4 },
+              { kind: 'type', text: 'x' },
+              { kind: 'move', at: 3 },
+              { kind: 'key', key: 'ArrowLeft' },
+            ],
+          ],
+        ],
+      },
     )
   })
 })
