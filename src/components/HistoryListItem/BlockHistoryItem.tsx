@@ -4,7 +4,7 @@
  * Part B: restore-with-preview redesign.
  *
  * Collapsed: timestamp + relative-age click target on the whole row.
- * Expanded (only `edit_block` ops with extractable content qualify):
+ * Expanded (only a row `getRestorableText` has a text for):
  *
  *   1. Top    — primary `Restore this version (timestamp)` button.
  *               Click triggers `onRestore(entry)` directly. No
@@ -14,7 +14,7 @@
  *               content as it would appear if restored.
  *   3. Bottom — segmented `ToggleGroup` switching between:
  *                 • `justThisChange`   — single-step diff (op vs. immediately
- *                                        previous version), reuses
+ *                                        previous version; edits only), reuses
  *                                        `useHistoryDiffToggle`'s cache.
  *                 • `comparedToCurrent` — `compute_block_vs_current_diff`
  *                                        IPC fetched lazily on first expand;
@@ -39,13 +39,13 @@ import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { entryKey } from '@/hooks/useHistorySelection'
+import { entryKey, NON_REVERSIBLE_OPS } from '@/hooks/useHistorySelection'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
 import { formatTimestamp } from '@/lib/format'
-import { getPayloadRawContent } from '@/lib/history-utils'
+import { getRestorableText } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -61,6 +61,8 @@ export interface BlockHistoryItemProps {
   index: number
   /** Whether the row is expanded. Owned by the parent so keyboard nav can drive it. */
   isExpanded: boolean
+  /** Goes up when the block's text is written, which ends every comparison with it. */
+  writes: number
   /** Loading state for the t('history.diffMode.justThisChange') diff (single-step). */
   isLoadingDiff: boolean
   /** t('history.diffMode.justThisChange') diff spans (op vs. immediately previous version). */
@@ -87,6 +89,7 @@ export function BlockHistoryItem({
   entry,
   index,
   isExpanded,
+  writes,
   isLoadingDiff,
   diffSpans,
   onExpandToggle,
@@ -94,8 +97,8 @@ export function BlockHistoryItem({
   restoreButtonRef,
 }: BlockHistoryItemProps): React.ReactElement {
   const { t } = useTranslation()
-  const rawContent = getPayloadRawContent(entry)
-  const isRestorable = entry.op_type === 'edit_block' && rawContent != null
+  const restorableText = getRestorableText(entry)
+  const isRestorable = restorableText != null
   const richCallbacks = useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
 
@@ -103,7 +106,8 @@ export function BlockHistoryItem({
   // the panel and its default (`comparedToCurrent`) was selected
   // because the panel exists to support the restore decision.
   const [diffMode, setDiffMode] = React.useState<BlockHistoryDiffMode>(DIFF_MODE_DEFAULT)
-  const [comparedDiff, setComparedDiff] = React.useState<DiffSpan[] | null>(null)
+  const [compared, setCompared] = React.useState<{ spans: DiffSpan[]; writes: number } | null>(null)
+  const comparedDiff = compared?.writes === writes ? compared.spans : null
   const [comparedLoading, setComparedLoading] = React.useState(false)
   const [comparedFailed, setComparedFailed] = React.useState(false)
   // Bumped by the retry affordance to force the lazy-fetch effect to
@@ -141,7 +145,7 @@ export function BlockHistoryItem({
       .then((res) => {
         const spans = unwrap(res)
         if (cancelled) return
-        setComparedDiff(spans)
+        setCompared({ spans, writes })
       })
       .catch((err) => {
         if (cancelled) return
@@ -170,13 +174,13 @@ export function BlockHistoryItem({
       setComparedLoading(false)
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the comparedDiff/comparedLoading/comparedFailed guards are set by this effect; listing them cancels its own fetch (see above)
-  }, [isExpanded, isRestorable, blockId, entry.seq, t, retryNonce])
+  }, [isExpanded, isRestorable, blockId, entry.seq, t, retryNonce, writes])
 
   // Clear the failure guard (and any stale diff) and bump the nonce so
   // the lazy-fetch effect re-runs. comparedFailed/comparedDiff alone can't
   // re-trigger the effect (not deps); the nonce is the actual re-run trigger.
   const handleRetryComparedDiff = React.useCallback(() => {
-    setComparedDiff(null)
+    setCompared(null)
     setComparedFailed(false)
     setRetryNonce((n) => n + 1)
   }, [])
@@ -236,13 +240,8 @@ export function BlockHistoryItem({
           <HistoryItemCore entry={entry} inRowButton />
         </div>
       ) : (
-        // Non-restorable rows stack `flex-col` so the lock chip drops onto
-        // its own line below the metadata stripe instead of competing for
-        // horizontal width with the timestamp / device name. Every
-        // `create_block` row is non-restorable, so this was the single
-        // largest contributor to "crowded row" in the narrow Sheet.
-        // Restorable rows (the branch above) stay `flex items-center` —
-        // they don't render the lock chip, so their layout is fine.
+        // `flex-col`, so the lock chip has a line of its own below the
+        // metadata instead of competing for width with the time.
         // Enter or Space on the time or an ⓘ presses that control; it must not
         // reach the list, whose Enter restores the expanded row.
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops keys bubbling from the controls inside
@@ -254,20 +253,20 @@ export function BlockHistoryItem({
           }}
         >
           <HistoryItemCore entry={entry} />
-          {/* Why the row is inert: the lock and visible label are two cues
-              beyond the row's look, and the ⓘ says why. */}
-          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('history.nonReversibleLabel')}</span>
-            <InfoPopover
-              variant="icon"
-              ariaLabel={t('history.nonReversibleInfoLabel')}
-              content={t('history.nonReversibleTooltip')}
-            />
-          </span>
+          {NON_REVERSIBLE_OPS.has(entry.op_type) && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('history.nonReversibleLabel')}</span>
+              <InfoPopover
+                variant="icon"
+                ariaLabel={t('history.nonReversibleInfoLabel')}
+                content={t('history.nonReversibleTooltip')}
+              />
+            </span>
+          )}
         </div>
       )}
-      {isExpanded && isRestorable && rawContent != null && (
+      {isExpanded && restorableText != null && (
         <div
           id={`block-history-panel-${index}`}
           data-history-panel-content
@@ -302,13 +301,14 @@ export function BlockHistoryItem({
             aria-label={t('history.previewLabel')}
             className="block-history-preview rounded-md border border-border/30 bg-muted/30 p-2 text-block-sm"
           >
-            {renderRichContent(rawContent, {
+            {renderRichContent(restorableText, {
               interactive: false,
               onTagClick,
               ...richCallbacks,
             })}
           </section>
-          <div className="flex items-center justify-between gap-2">
+          {/* What a block was created with changed nothing: it has only the comparison with now. */}
+          {entry.op_type === 'edit_block' && (
             <ToggleGroup
               type="single"
               value={diffMode}
@@ -336,7 +336,7 @@ export function BlockHistoryItem({
                 {t('history.diffMode.comparedToCurrent')}
               </ToggleGroupItem>
             </ToggleGroup>
-          </div>
+          )}
           <div className="diff-container w-full">
             {activeLoading ? (
               <Spinner className="h-4 w-4" />

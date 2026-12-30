@@ -1750,9 +1750,7 @@ describe('HistoryView', () => {
 })
 
 describe('HistoryView screen reader announcements', () => {
-  it('announces ops reverted count after batch revert', async () => {
-    const { announce } = await import('@/lib/announcer')
-    const mockedAnnounce = vi.mocked(announce)
+  it('says how many changes a revert took back, and offers Undo', async () => {
     const user = userEvent.setup()
     const page = {
       items: [
@@ -1763,7 +1761,19 @@ describe('HistoryView screen reader announcements', () => {
       has_more: false,
       total_count: null,
     }
-    stubRevertRun(page, () => [], emptyPage)
+    stubRevertRun(
+      page,
+      () =>
+        [1, 2].map((seq) => ({
+          reversed_op: { device_id: 'DEVICE01', seq },
+          reversed_op_type: 'edit_block',
+          block_id: 'B1',
+          new_op_ref: { device_id: 'DEVICE01', seq: seq + 2 },
+          new_op_type: 'edit_block',
+          is_redo: false,
+        })),
+      emptyPage,
+    )
 
     render(<HistoryView />)
     await screen.findByText('a')
@@ -1773,7 +1783,10 @@ describe('HistoryView screen reader announcements', () => {
     await user.click(screen.getByRole('button', { name: /^Revert$/ }))
 
     await waitFor(() => {
-      expect(mockedAnnounce).toHaveBeenCalledWith('2 operations reverted')
+      expect(toast.success).toHaveBeenCalledWith(
+        '2 changes reverted',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
+      )
     })
   })
 

@@ -162,9 +162,15 @@ function HistoryListItemInner({
           checked={isSelected}
           disabled={isNonReversible}
           onCheckedChange={() => onToggleSelection(index)}
-          onClick={(e) => e.stopPropagation()}
-          // Keys stay on the checkbox, out of the list's document-level shortcuts.
-          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            // With Shift the row picks the range.
+            if (e.shiftKey) e.preventDefault()
+            else e.stopPropagation()
+          }}
+          // These two press the checkbox; the list hears them too.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+          }}
           aria-label={t('history.selectOperationLabel', {
             opType: opTypeLabel(entry.op_type, t),
             seq: entry.seq,

@@ -236,7 +236,40 @@ describe('HistoryPanel', () => {
     expect(screen.queryByText('Restore to this version?')).not.toBeInTheDocument()
   })
 
-  it('does not show restore button for create_block entries in block history', async () => {
+  it('gives back the text a block was created with, and reads the list again', async () => {
+    const user = userEvent.setup()
+    const created = makeHistoryEntry(1, 'create_block', { content: 'as written first' })
+    const answers = { list: 0, compared: 0 }
+    setupInvokeRouter({
+      get_block_history: () => {
+        answers.list += 1
+        return { items: [created], next_cursor: null, has_more: false, total_count: null }
+      },
+      get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'now' }),
+      edit_block: () => ({ id: 'BLOCK001', content: 'as written first', op_refs: [] }),
+      compute_block_vs_current_diff: () => {
+        answers.compared += 1
+        return [{ tag: 'Equal', value: 'compared' }]
+      },
+    })
+    render(<HistoryPanel blockId="BLOCK001" />)
+
+    await user.click(await screen.findByTestId('block-history-row-0'))
+    await waitFor(() => expect(answers).toEqual({ list: 1, compared: 1 }))
+    // It changed nothing, so there is no change of its own to show.
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('block-history-restore-0'))
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'edit_block',
+        expect.objectContaining({ toText: 'as written first' }),
+      ),
+    )
+    await waitFor(() => expect(answers).toEqual({ list: 2, compared: 2 }))
+  })
+
+  it('shows no restore button for a block created empty', async () => {
     const page = {
       items: [makeHistoryEntry(1, 'create_block', { block_type: 'content' })],
       next_cursor: null,

@@ -65,6 +65,7 @@ function defaultProps(overrides: Partial<BlockHistoryItemProps> = {}): BlockHist
     entry: makeEntry(1, 'edit_block', { to_text: 'Hello world' }),
     index: 0,
     isExpanded: false,
+    writes: 0,
     isLoadingDiff: false,
     diffSpans: undefined,
     onExpandToggle: vi.fn(),
@@ -109,8 +110,8 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(screen.getByRole('button', { expanded: false })).toBeInTheDocument()
   })
 
-  it('renders a non-restorable row (create_block) without a button affordance', () => {
-    renderInList(defaultProps({ entry: makeEntry(1, 'create_block', { content: 'x' }) }))
+  it('renders a non-restorable row (delete_block) without a button affordance', () => {
+    renderInList(defaultProps({ entry: makeEntry(1, 'delete_block', { block_id: 'BLOCK01' }) }))
     expect(screen.getByTestId('block-history-row-0')).not.toHaveAttribute('role')
   })
 
@@ -132,7 +133,7 @@ describe('BlockHistoryItem (extracted sibling)', () => {
 
   it('has no a11y violations when collapsed (non-restorable)', async () => {
     const { container } = renderInList(
-      defaultProps({ entry: makeEntry(1, 'create_block', { content: 'x' }) }),
+      defaultProps({ entry: makeEntry(1, 'delete_block', { block_id: 'BLOCK01' }) }),
     )
     const results = await axe(container)
     expect(results).toHaveNoViolations()

@@ -115,8 +115,7 @@ export function HistoryView(): React.ReactElement {
   // filter/scope change is a fresh query: a late load-more response for a
   // superseded filter/scope lands in that key's observer-less cache entry
   // instead of being grafted onto the new list. `listPageHistory` takes no
-  // AbortSignal, so none is forwarded. `reloadAfterMutation` resets this exact
-  // cache entry, so the key is built once here.
+  // AbortSignal, so none is forwarded.
   const queryKey = useMemo(
     () => ['pageHistory', historyPageId, opTypeFilter, currentSpaceId],
     [historyPageId, opTypeFilter, currentSpaceId],
@@ -234,11 +233,15 @@ export function HistoryView(): React.ReactElement {
     onClearSelection: clearSelection,
   })
 
+  // The newest change on screen as a revert went in; those it writes come above it.
+  const newestBefore = useRef<string | null>(null)
+
   // Reset the selection when the filter or the active space changes
   // (entries are replaced by the paginated query), so a stale selection from
   // the previous scope doesn't leak into the new one. `resetKey` resets focus.
   useEffect(() => {
     clearSelection()
+    newestBefore.current = null
   }, [historyPageId, opTypeFilter, currentSpaceId, clearSelection])
 
   // Glue selection+focus row click together for HistoryListView.
@@ -255,18 +258,26 @@ export function HistoryView(): React.ReactElement {
     setConfirmRestore(true)
   }, [])
 
-  // Post-revert / post-restore reload. `resetQueries` restores this entry to
-  // its pre-fetch state (entries → []) and refetches from `initialPageParam`
-  // (page 1 only); `refetch()` alone would re-request every loaded page and
-  // keep the stale list visible under `keepPreviousData`.
+  // A ref: *Undo* on a message calls the reload of the revert it was shown for.
+  const newest = useRef<string | null>(null)
+  useEffect(() => {
+    newest.current = entries[0] ? entryKey(entries[0]) : null
+  }, [entries])
+  const handleRowsAdded = useCallback(
+    (added: number) => setFocusedIndex((index) => (index < 0 ? index : index + added)),
+    [setFocusedIndex],
+  )
+
+  // Post-revert / post-restore reload: every loaded page, so the list keeps its place.
   const reloadAfterMutation = useCallback(() => {
     clearSelection()
-    void queryClient.resetQueries({ queryKey })
+    newestBefore.current = newest.current
+    void queryClient.invalidateQueries({ queryKey: ['pageHistory'] })
     // A revert rewrites pages behind every store's back and no event names
     // which, so reload everything held, as a sync without page ids does; that also
     // drops every derived cache, attachments included.
     reloadChangedPageStores()
-  }, [clearSelection, queryKey])
+  }, [clearSelection])
 
   const showAllPages = useCallback(() => {
     setPageScope(null)
@@ -354,6 +365,8 @@ export function HistoryView(): React.ReactElement {
         diffCache={diffCache}
         loadingDiffs={loadingDiffs}
         listRef={listRef}
+        newestBefore={newestBefore}
+        onRowsAdded={handleRowsAdded}
         hasMore={hasMore}
         loading={loading}
         onLoadMore={loadMore}

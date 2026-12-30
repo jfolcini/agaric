@@ -30,8 +30,17 @@ function makeEntries(n: number): HistoryEntry[] {
 }
 
 /** Wrapper owning the list ref so `entries` can be driven via `rerender`. */
-function Harness({ entries }: { entries: HistoryEntry[] }) {
+function Harness({
+  entries,
+  newestBefore = null,
+  onRowsAdded = vi.fn(),
+}: {
+  entries: HistoryEntry[]
+  newestBefore?: string | null
+  onRowsAdded?: (added: number) => void
+}) {
   const listRef = useRef<HTMLDivElement | null>(null)
+  const newestBeforeRef = useRef(newestBefore)
   return (
     <HistoryListView
       entries={entries}
@@ -42,6 +51,8 @@ function Harness({ entries }: { entries: HistoryEntry[] }) {
       diffCache={new Map()}
       loadingDiffs={new Set()}
       listRef={listRef}
+      newestBefore={newestBeforeRef}
+      onRowsAdded={onRowsAdded}
       hasMore={false}
       loading={false}
       onLoadMore={vi.fn()}
@@ -101,6 +112,23 @@ describe('HistoryListView live region (#2245)', () => {
     // Shrink (6 → 2, e.g. a filter change) clears the stale announcement.
     rerender(<Harness entries={makeEntries(2)} />)
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''))
+  })
+
+  it('keeps its place when a revert adds its own changes on top', () => {
+    const onRowsAdded = vi.fn()
+    const all = makeEntries(5)
+    const shown = { newestBefore: 'DEVICE01:3', onRowsAdded }
+    const { rerender } = render(<Harness entries={all.slice(2)} {...shown} />)
+    const list = screen.getByRole('grid')
+    list.scrollTop = 100
+
+    rerender(<Harness entries={all} {...shown} />)
+    expect(onRowsAdded).toHaveBeenCalledExactlyOnceWith(2)
+    expect(list.scrollTop).toBeGreaterThan(100)
+
+    // Only the reload after the revert moves the list, not every later one.
+    rerender(<Harness entries={[...all]} {...shown} />)
+    expect(onRowsAdded).toHaveBeenCalledTimes(1)
   })
 
   it('has no a11y violations', async () => {

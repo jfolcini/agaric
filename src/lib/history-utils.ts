@@ -210,6 +210,20 @@ export function getPropertyPayload(
   return value === undefined ? { key } : { key, value: String(value) }
 }
 
+/**
+ * The text a block's history can give back from `entry`: what an edit wrote, or
+ * what the block was created with. `null` for any other change, and for a block
+ * created empty.
+ */
+export function getRestorableText(entry: HistoryEntry): string | null {
+  const parsed = parsePayloadObject(entry.payload)
+  const text =
+    entry.op_type === 'edit_block'
+      ? parsed?.['to_text']
+      : entry.op_type === 'create_block' && parsed?.['content'] !== '' && parsed?.['content']
+  return typeof text === 'string' ? text : null
+}
+
 /** `getPayloadRawContent`, with a created page's title as `displayPageTitle` shows it. */
 export function getPayloadDisplayContent(entry: HistoryEntry): string | null {
   const content = getPayloadRawContent(entry)

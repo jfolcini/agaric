@@ -9,7 +9,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
@@ -31,6 +31,10 @@ export interface HistoryListViewProps {
   diffCache: Map<string, DiffSpan[]>
   loadingDiffs: Set<string>
   listRef: React.RefObject<HTMLDivElement | null>
+  /** The key of the first row before a revert, which put its own changes above it; the list then keeps its place. */
+  newestBefore: React.RefObject<string | null>
+  /** `added` rows came in above the others. */
+  onRowsAdded: (added: number) => void
   hasMore: boolean
   loading: boolean
   onLoadMore: () => void
@@ -49,6 +53,8 @@ export function HistoryListView({
   diffCache,
   loadingDiffs,
   listRef,
+  newestBefore,
+  onRowsAdded,
   hasMore,
   loading,
   onLoadMore,
@@ -93,12 +99,25 @@ export function HistoryListView({
     },
   })
 
+  const scrolledIndexRef = useRef(focusedIndex)
+  useLayoutEffect(() => {
+    const added = entries.findIndex((entry) => entryKey(entry) === newestBefore.current)
+    if (added <= 0) return
+    newestBefore.current = null
+    const list = listRef.current
+    if (list && list.scrollTop > 0) {
+      list.scrollTop += virtualizer.measurementsCache[added]?.start ?? 0
+    }
+    // The cursor stays on its row, which is no move to scroll to.
+    if (scrolledIndexRef.current >= 0) scrolledIndexRef.current += added
+    onRowsAdded(added)
+  }, [entries, newestBefore, listRef, virtualizer, onRowsAdded])
+
   // Keep the keyboard-focused row in view (mirrors TrashListView). A jump
   // (End / PageDown) can land outside the mounted window, where a DOM lookup
   // finds nothing; `scrollToIndex` walks to the absolute index and mounts it.
   // Only a move scrolls: Load more grows `entries` under a still cursor, and
   // the list stays where the wheel left it.
-  const scrolledIndexRef = useRef(focusedIndex)
   const revealPendingRef = useRef(false)
   useEffect(() => {
     if (focusedIndex === scrolledIndexRef.current) return
