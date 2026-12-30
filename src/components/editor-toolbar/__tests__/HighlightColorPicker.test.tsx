@@ -14,6 +14,7 @@ import { HighlightColorPicker } from '@/components/editor-toolbar/HighlightColor
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
+import { t } from '@/lib/i18n'
 
 let editor: Editor | undefined
 
@@ -120,5 +121,17 @@ describe('HighlightColorPicker', () => {
     const e = editorWith('text')
     const { container } = render(<HighlightColorPicker editor={e} />)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('marks the default, which looks like yellow, with a dot until it is the one picked', () => {
+    const e = editorWith('a ==claim== here')
+    render(<HighlightColorPicker editor={e} />)
+    const dots = () =>
+      screen.getAllByRole('radio').filter((swatch) => swatch.querySelector('span > span') !== null)
+    const theDefault = screen.getByRole('radio', { name: t('toolbar.highlightDefault') })
+    expect(dots()).toEqual([theDefault])
+    select(e, 2, 7)
+    expect(theDefault).toBeChecked()
+    expect(dots()).toEqual([])
   })
 })

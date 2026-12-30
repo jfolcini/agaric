@@ -1,5 +1,5 @@
 /**
- * TipTap extension: a typed `- `, `* `, `+ ` or `1. ` at the start of a block.
+ * TipTap extension: a typed `- `, `* `, `+ `, `1. ` or `1) ` at the start of a block.
  *
  * The space after the marker sets the block's `listStyle` property and takes the marker out of
  * the text: a list item is a paragraph with a style (`src/lib/list-style.ts`), whose
@@ -16,17 +16,17 @@
  */
 
 import { type Editor, Extension, InputRule } from '@tiptap/core'
-import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
+import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
-import { MarkerBefore } from '@/editor/extensions/typed-marker'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 import type { ListStyle } from '@/lib/list-style'
 
-const MARKER_RE = /^(?:\s*[-+*]|(\d+)\.)\s/
+const MARKER_RE = /^(?:\s*[-+*]|(\d+)[.)])\s/
 /** Not on Enter, whose text is `\n`, and not a whole checkbox: `CheckboxInputRule`'s, or in page mode the save's. */
-const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]\]\s)|\d+\.\s)[^\n]*$/
+const TYPED_RE = /^(?:\s*[-+*]\s(?!\[[ xX/-]?\]\s)|\d+[.)]\s)[^\n]*$/
 
 /** The marker `block`, a document of one block or a page mode block, starts with as text. */
 function markerOf(block: PMNode | null | undefined): RegExpExecArray | null {
@@ -53,9 +53,7 @@ export interface MarkedBlocks {
 
 /** One editor's typed list markers: the input rule, and the styles it gave, for undo and redo. */
 export class TypedListMarkers {
-  private readonly given = new Map<string, { was: ListStyle; is: ListStyle; undone: boolean }>()
-  /** The editor's undo depth after the last change: an undo lowers it, a redo raises it. */
-  private depth = 0
+  private readonly given = new GivenByMarker<ListStyle>()
   private readonly blockDepth: number
   private readonly before: MarkerBefore
 
@@ -80,7 +78,7 @@ export class TypedListMarkers {
         if (this.before.isIn(state, editor.state)) return null
         state.tr.delete($from.start(), $from.start() + marker[0].length)
         const style = marker[1] === undefined ? 'bullet' : 'ordered'
-        this.given.set(id, { was: styleOf(id), is: style, undone: false })
+        this.given.give(id, styleOf(id), style)
         setStyle(id, style)
         return undefined
       },
@@ -93,8 +91,7 @@ export class TypedListMarkers {
 
   /** The editor's history is gone. */
   forget(): void {
-    this.given.clear()
-    this.depth = 0
+    this.given.forget()
   }
 
   /** The styles `tr`, which led to `state`, sets if it is an undo or a redo; `blockIn` finds a block in a document. */
@@ -103,24 +100,7 @@ export class TypedListMarkers {
     state: EditorState,
     blockIn: (doc: PMNode, id: string) => PMNode | null,
   ): [id: string, style: ListStyle][] {
-    const styles: [id: string, style: ListStyle][] = []
-    const history = isHistoryTransaction(tr)
-    const undoing = undoDepth(state) < this.depth
-    this.depth = undoDepth(state)
-    for (const [id, given] of this.given) {
-      if (!history) {
-        // There is no redo past an edit.
-        if (given.undone) this.given.delete(id)
-        continue
-      }
-      // An undo gives the marker back once, and a redo takes it again; one that goes further is neither.
-      const was = markerOf(blockIn(tr.before, id)) !== null
-      const is = markerOf(blockIn(state.doc, id)) !== null
-      if (was === is || is !== undoing || given.undone === undoing) continue
-      given.undone = undoing
-      styles.push([id, undoing ? given.was : given.is])
-    }
-    return styles
+    return this.given.changed(tr, state, (doc, id) => markerOf(blockIn(doc, id)) !== null)
   }
 }
 

@@ -30,7 +30,7 @@ With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text 
 
 When you select text inside a block, a formatting bubble appears above the selection (below it only where there is no room above).
 It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
-*Highlight colour* offers the theme's default and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
+*Highlight colour* offers the theme's default, which has a dot, and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
 On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
 A button that does nothing at the selection is greyed out, as every mark but *Code* is in inline code.
@@ -49,26 +49,31 @@ Type, paste, or use the toolbar:
 | Highlight | `Ctrl+Shift+H` |
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
 | Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, `/h1` … `/h6`, or the toolbar's *Turn into* for the first three |
+| Plain text | `Ctrl+Alt+0`, or the toolbar's *Turn into* › *Text* |
+| Clear formatting | `Ctrl+\` |
 | Blockquote | Toolbar, or `/quote` |
 | Code block | `Ctrl+Shift+C`, the toolbar's *Turn into* › *Code*, `/code`, or three backticks and `Enter` or a space |
 | Divider | `---`, `/divider`, or the toolbar's *Turn into* › *Divider*. The line's words stay; the divider goes in a block of its own below them, and writing goes on in the next block |
 | Callout | `/callout` |
-| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `-` and a space |
-| Task | A checkbox and a space at the start of the block: `[ ]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
+| Ordered / unordered list | `Ctrl+Shift+7` / `Ctrl+Shift+8`, the toolbar, or typing `1.` / `1)` / `-` and a space |
+| Task | A checkbox and a space at the start of the block: `[ ]` or `[]` TODO, `[/]` DOING, `[x]` DONE, `[-]` CANCELLED |
 | Footnote | `[^label]` |
 | Table | `/table` |
 
-Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
+Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `***both***`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `1)`, `-`, `>`, `[ ]`, `[]`, `[/]`, `[x]`, `[-]`).
 A sign typed over selected words in one block formats them instead of replacing them: `*` or `_` once for italic, twice for bold, three times for both, `` ` ``, `~` and `=` for code, strikethrough and highlight, and `[[` to look the words up as a page.
 `Ctrl+Z` gives the words back as they were, still selected.
 Misspelt words are underlined.
 On Linux they are checked in the languages of your session and in the one Agaric is shown in, each once its Hunspell dictionary is installed.
 Between backticks every sign stays as typed, also before the closing one, and no list of pages, tags or commands opens there.
 A mark delimiter follows CommonMark's flanking rule: one with a space on its inner side stays text, so `5 * 3 = 15 and 2 * 4 = 8` is not italic, while a mid-word `un*break*able` is.
+With the cursor inside a word and nothing selected, a mark's key or button formats the word and leaves the cursor where it is; at the word's edge the mark is on for what is typed next.
 
 - **Callouts** come in five styles: tip, note, info, warning and error, each a tinted card with its icon and name.
   They are stored as `> [!TYPE] title`; Obsidian's types and GitHub's and GitLab's alerts show in the look of the nearest of the five styles under their own name (`[!faq]` is an orange *Faq*), any other type in that of a note, and the type is kept as typed.
   A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title and a `+` open, each with a toggle; folding is not saved, and the block being edited and page mode show the callout whole.
+- **Task lines in a quote or callout** show their checkbox, to read only.
+- **A quote in a quote** is written `> >` or, after a quoted line, `>>` as mail does.
 - **Lists and tasks**: a block is a bullet, a number or a task, never two at once.
   A list item's wrapped lines start under its text, past the bullet or number.
   A typed `-` or `1.` makes the item on its space, and `Ctrl+Z` right after gives the sign back as text.
@@ -287,7 +292,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
-- **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.
+- **Typed markers become metadata when you leave the block**: a `[ ]`, `[]` or `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+`, `1.` or `1)` and a space at a block's start set its list style at once.
 - **The toolbar, bubble menus, slash menu and `::` / `{{` pickers are block mode's**, acting on the cursor's block; *Turn into*, the task button and the priority button act on every block the selection touches, and one undo takes *Turn into* back for all of them.
   `/duplicate`, `/template` and `/meeting` are not offered.
 - **Grip and chevron**: pointing at a block shows its grip and fold chevron.

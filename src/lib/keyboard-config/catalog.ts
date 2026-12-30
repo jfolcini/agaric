@@ -298,6 +298,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.turnIntoBlock',
   },
+  {
+    id: 'plainText',
+    keys: 'Ctrl + Alt + 0',
+    category: 'keyboard.category.blockTree',
+    description: 'keyboard.plainText',
+  },
   // Not the bare `Ctrl + 1`-`Ctrl + 6` digit chords, which belong to
   // `switchSpace1`-`switchSpace6` below: the heading handler
   // (`useBlockTreeKeyboardShortcuts`) fires whenever a block is focused —
@@ -1245,6 +1251,13 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + U',
     category: 'keyboard.category.editorFormatting',
     description: 'keyboard.underline',
+  },
+  {
+    // As Google Docs.
+    id: 'clearFormatting',
+    keys: 'Ctrl + \\',
+    category: 'keyboard.category.editorFormatting',
+    description: 'keyboard.clearFormatting',
   },
   {
     id: 'codeBlock',
