@@ -478,8 +478,7 @@ export function AgendaResults({
         ref={listRef}
         onKeyDown={(e) => {
           // Enter or Space on a row: the row has opened itself.
-          const opens = e.key === 'Enter' || e.key === ' '
-          if (opens && e.defaultPrevented && e.target instanceof HTMLElement) {
+          if (e.defaultPrevented && e.target instanceof HTMLElement) {
             rememberOpenedRow('agenda', rowKeys[Number(e.target.dataset['rowIndex'])])
           }
           if (navHandleKeyDown(e)) e.preventDefault()
