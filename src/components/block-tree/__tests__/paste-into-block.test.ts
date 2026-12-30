@@ -19,7 +19,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { createElement } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { pasteIntoBlock, type PasteIntoBlockTarget } from '@/components/block-tree/paste-into-block'
@@ -66,8 +66,10 @@ const editors: Editor[] = []
 
 /** The target over a real TipTap editor, whose `mount` loads a block's markdown. */
 function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandle } {
+  const element = document.createElement('div')
+  document.body.append(element)
   const editor = new Editor({
-    element: document.createElement('div'),
+    element,
     extensions: [Document, Paragraph, Text, HardBreak],
   })
   editors.push(editor)
@@ -350,7 +352,7 @@ describe('pasteIntoBlock (#5160 D4)', () => {
   /** Presses `key` once `cmd` has answered; a press nobody claimed is typed in the editor, as a browser does. */
   function pressAfter(cmd: string, key: string, handle: RovingEditorHandle): void {
     mockedInvoke.mockImplementation(async (called: string, args?: InvokeArgs) => {
-      if (called === cmd && fireEvent.keyDown(document.body, { key })) {
+      if (called === cmd && fireEvent.keyDown((handle.editor as Editor).view.dom, { key })) {
         handle.editor?.commands.insertContent(key)
       }
       return dispatch(called, args)
@@ -366,7 +368,7 @@ describe('pasteIntoBlock (#5160 D4)', () => {
       await pasteIntoBlock(live, PASTE)
 
       expect(textBeforeCaret(handle)).toBe('Second!')
-      expect(fireEvent.keyDown(document.body, { key: '?' })).toBe(true)
+      expect(fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '?' })).toBe(true)
     },
   )
 
@@ -374,8 +376,6 @@ describe('pasteIntoBlock (#5160 D4)', () => {
     const { target: live, handle } = liveTarget()
     const heard: string[] = []
     const { view } = handle.editor as Editor
-    document.body.append(view.dom)
-    onTestFinished(() => view.dom.remove())
     view.dom.addEventListener('keydown', (e) => heard.push(e.key))
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
       if (cmd === 'paste_blocks')
@@ -392,21 +392,19 @@ describe('pasteIntoBlock (#5160 D4)', () => {
   it('keeps the keyboard when showing the last pasted block takes it from the editor', async () => {
     const { target: live, handle } = liveTarget()
     const { view } = handle.editor as Editor
-    document.body.append(view.dom)
     const unsubscribe = useBlockStore.subscribe(() => view.dom.blur())
 
     await pasteIntoBlock(live, PASTE)
     unsubscribe()
 
     expect(document.activeElement).toBe(view.dom)
-    view.dom.remove()
   })
 
   it('leaves what is typed during a refused paste in the block', async () => {
     const { target: live, handle } = liveTarget()
     handle.mount(ANCHOR, 'Hello', { cursorPlacement: 'end' })
     mockedInvoke.mockImplementation(async () => {
-      fireEvent.keyDown(document.body, { key: '!' })
+      fireEvent.keyDown((handle.editor as Editor).view.dom, { key: '!' })
       return Promise.reject({ kind: 'validation', message: 'nothing to paste' })
     })
 

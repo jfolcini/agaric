@@ -6,7 +6,7 @@ import Text from '@tiptap/extension-text'
 import { Editor } from '@tiptap/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
+import { keepTypedDuringPaste, startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 
 let field: HTMLInputElement
 let editor: Editor
@@ -137,5 +137,47 @@ describe('startTypeAhead', () => {
     expect(press('a')).toEqual(['a'])
     await focusEditor()
     expect(editor.getText()).toBe('')
+  })
+})
+
+describe('keepTypedDuringPaste', () => {
+  let kept: () => string
+  beforeEach(() => {
+    typeAhead.drop()
+    editor.commands.setContent('<p>line</p>')
+    editor.commands.focus('end', { scrollIntoView: false })
+    editor.view.focus()
+    kept = keepTypedDuringPaste(editor.view)
+  })
+  afterEach(() => void kept())
+
+  it('keeps letters, Enter and Backspace, and lets go of the keys with what it kept', () => {
+    expect(press('Shift', 'A', 'b', 'Backspace', 'Enter', 'Home', 'ArrowLeft', 'c')).toEqual([
+      'Shift',
+    ])
+    fireEvent.keyDown(editor.view.dom, { key: 'Enter', shiftKey: true })
+    expect(editor.getText()).toBe('line')
+    expect(kept()).toBe('A\nc\v')
+    expect(press('d')).toEqual(['d'])
+  })
+
+  it.each([
+    ['an arrow to another line', () => press('ArrowDown')],
+    ['Escape', () => press('Escape')],
+    ['an undo', () => [fireEvent.keyDown(editor.view.dom, { key: 'z', ctrlKey: true })]],
+    ['a press', () => [fireEvent.pointerDown(editor.view.dom)]],
+    ['the focus going', () => [field.focus()]],
+  ])('%s puts what was typed where it was typed, and ends it', (_, act) => {
+    press('a', 'b')
+    act()
+    expect(editor.getText()).toBe('lineab')
+    editor.view.focus()
+    expect(press('c')).toEqual(['c'])
+    expect(kept()).toBe('')
+  })
+
+  it('leaves the keys of a field alone', () => {
+    fireEvent.keyDown(field, { key: 'a' })
+    expect(kept()).toBe('')
   })
 })

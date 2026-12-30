@@ -6,6 +6,7 @@ import {
   activeMenu,
   answerHeld,
   blurEditors,
+  caretSettled,
   expect,
   focusBlockById,
   holdAnswer,
@@ -274,6 +275,77 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         ])
     })
   }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    for (const [then, act, below] of [
+      ['a click', (page: Page) => page.getByText('below', { exact: true }).click(), 'below'],
+      [
+        'an arrow',
+        async (page: Page) => {
+          await page.keyboard.press('ArrowDown')
+          await caretSettled(page)
+          await page.keyboard.type('X')
+        },
+        'belowX',
+      ],
+      [
+        'a search',
+        async (page: Page) => {
+          await page.keyboard.press('Control+f')
+          await page.getByRole('toolbar', { name: /find/i }).getByRole('textbox').fill('low')
+        },
+        'below',
+      ],
+    ] as const) {
+      test(`letters typed right after a paste outlive ${then}, in ${mode} mode`, async ({
+        page,
+      }) => {
+        const title = `Typed and left by ${then} in ${mode}`
+        const { pageId, ids } = await seedPage(page, title, [
+          [0, 'line'],
+          [0, 'below'],
+        ])
+        if (mode === 'page') {
+          await openInPageMode(page, title, 2)
+          await caret(page, 0, 'end')
+        } else {
+          await openPage(page, title)
+          await focusBlockById(page, ids[0] as string)
+        }
+        await copyElsewhere(page, '- [[Food]]\n- Bread')
+        await holdAnswer(page, 'paste_blocks')
+        await page.keyboard.press('Control+v')
+        await expect.poll(async () => (await stored(page, pageId)).length).toBe(4)
+        await page.keyboard.type('abc')
+        await act(page)
+        await answerHeld(page)
+        await expect
+          .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
+          .toEqual(['lineabc', expect.stringContaining('[['), 'Bread', below])
+      })
+    }
+  }
+
+  test('a paste and what is typed after it outlive the page closing before its save answered', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Pasted and left', [
+      [0, 'line'],
+      [0, 'below'],
+    ])
+    await openInPageMode(page, 'Pasted and left', 2)
+    await caret(page, 0, 'end')
+    await copyElsewhere(page, '- [[Food]]\n- Bread')
+    await holdAnswer(page, 'edit_block')
+    await page.keyboard.type('Q')
+    await page.keyboard.press('Control+v')
+    await page.keyboard.type('abc')
+    await openPage(page, 'Getting Started')
+    await answerHeld(page)
+    await expect
+      .poll(async () => (await stored(page, pageId)).map(([, text]) => text))
+      .toEqual(['lineQabc', expect.stringContaining('[['), 'Bread', 'below'])
+  })
 
   for (const mode of ['blocks', 'page'] as const) {
     test(`a list pasted again where its last block has moved goes below it, in ${mode} mode`, async ({

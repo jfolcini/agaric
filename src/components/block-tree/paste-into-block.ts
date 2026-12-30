@@ -30,7 +30,7 @@ import type { StoreApi } from 'zustand'
 
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
-import { startTypeAhead } from '@/editor/type-ahead'
+import { keepTypedDuringPaste, typeInto } from '@/editor/type-ahead'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
@@ -151,9 +151,10 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
   const pageId = target.rootParentId
   const editor = target.rovingEditor()
   const baseText = editor.activeBlockId === target.blockId ? editor.getMarkdown() : null
-  const typeAhead = splice && startTypeAhead({ pasting: true })
+  const view = editor.editor?.view
+  const kept = splice && view ? keepTypedDuringPaste(view) : null
   let pushed: UndoStackEntry | undefined
-  let ids: string[]
+  let ids: string[] = []
   try {
     await flushActiveDraft()
     ids = await target.pageStore
@@ -163,11 +164,11 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
         // Not after the reload, which waits for other writes: their entries land on the paste's.
         if (pageId !== null) pushed = latestUndoEntry(pageId)
       })
-    if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
-    const view = target.rovingEditor().editor?.view
-    if (view) typeAhead?.giveTo(view)
   } finally {
-    typeAhead?.drop()
+    // Before the caret goes: that takes the focus from the editor for a moment.
+    const typed = kept?.() ?? ''
+    if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
+    if (view && typed !== '') typeInto(view, typed)
   }
   if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed

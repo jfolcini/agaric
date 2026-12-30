@@ -9,20 +9,19 @@ const GIVE_UP_MS = 5000
 export interface TypeAhead {
   /** The page is opening: its editor gets the text as it takes the focus. */
   handOver: () => void
-  /** The paste is in: `view` gets the text at its caret. */
-  giveTo: (view: EditorView) => void
-  /** No page opens, or the paste is over. */
+  /** No page opens. */
   drop: () => void
 }
 
-/** As ProseMirror types a key it hears itself, so that `- ` still starts a list. */
-function typeInto(view: EditorView, text: string): void {
+/** As ProseMirror types a key it hears itself, so that `- ` still starts a list. `\v` is Shift+Enter. */
+export function typeInto(view: EditorView, text: string): void {
   for (const char of text) {
-    if (char === '\n') {
+    if (char === '\n' || char === '\v') {
       view.dom.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'Enter',
           code: 'Enter',
+          shiftKey: char === '\v',
           bubbles: true,
           cancelable: true,
         }),
@@ -38,11 +37,11 @@ function typeInto(view: EditorView, text: string): void {
 }
 
 /**
- * Keeps what is typed from now on, for the editor of a page that is still being made, or for the place
- * where a paste ends that has yet to land. An on-screen keyboard names no key: its letters are read
- * off the end of the field it types in, which goes away, and stay in an editor.
+ * Keeps what is typed from now on, for the editor of a page that is still being made. An on-screen
+ * keyboard, which goes away with the field it types in, names no key: its letters are read off the
+ * end of that field.
  */
-export function startTypeAhead({ pasting = false } = {}): TypeAhead {
+export function startTypeAhead(): TypeAhead {
   let text = ''
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const startedIn = document.activeElement
@@ -61,12 +60,9 @@ export function startTypeAhead({ pasting = false } = {}): TypeAhead {
       return
     }
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
-    // A paste is the user's own text already: an Enter goes after it, and a Backspace must not
-    // reach the block it is on its way to.
-    const some = pasting || text !== ''
     if (e.key.length === 1) text += e.key
-    else if (e.key === 'Enter' && some) text += '\n'
-    else if (e.key === 'Backspace' && some) text = text.slice(0, -1)
+    else if (e.key === 'Enter' && text !== '') text += '\n'
+    else if (e.key === 'Backspace' && text !== '') text = text.slice(0, -1)
     else return
     named = { text, field: inField() }
     e.preventDefault()
@@ -83,13 +79,10 @@ export function startTypeAhead({ pasting = false } = {}): TypeAhead {
     // The block's mount puts the focus in before it is done with the document.
     queueMicrotask(() => {
       if (editor.isDestroyed || !editor.view.hasFocus()) return
-      giveTo(editor.view)
+      const typed = text
+      drop()
+      typeInto(editor.view, typed)
     })
-  }
-  function giveTo(view: EditorView): void {
-    const typed = text
-    drop()
-    typeInto(view, typed)
   }
   function drop(): void {
     text = ''
@@ -108,7 +101,48 @@ export function startTypeAhead({ pasting = false } = {}): TypeAhead {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)
     },
-    giveTo,
     drop,
   }
+}
+
+/** Part of a key yet to come, or of one that names no letter: an on-screen keyboard's, an accent's. */
+const NO_KEY_YET = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Dead|Process|Unidentified)$/
+
+/**
+ * Keeps what is typed in `view` until the paste just made there has landed, as only then the caret
+ * is at its end. Any other key, a press, and the focus going put it where it was typed and end this, so
+ * that they act as they do without a paste. The function returned ends it too, with what was kept.
+ */
+export function keepTypedDuringPaste(view: EditorView): () => string {
+  let text = ''
+  const end = (): string => {
+    window.removeEventListener('keydown', onKeyDown, true)
+    window.removeEventListener('pointerdown', place, true)
+    window.removeEventListener('blur', onBlur, true)
+    const typed = text
+    text = ''
+    return typed
+  }
+  const place = (): void => typeInto(view, end())
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (!view.dom.contains(e.target as Node) || e.isComposing || NO_KEY_YET.test(e.key)) return
+    const plain = !(e.ctrlKey || e.metaKey || e.altKey) || e.getModifierState('AltGraph')
+    if (plain && e.key.length === 1) text += e.key
+    else if (plain && e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
+    else if (plain && e.key === 'Backspace') text = text.slice(0, -1)
+    else if (!plain || !/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+      place()
+      return
+    }
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+  const onBlur = (e: FocusEvent): void => {
+    if (e.target === view.dom) place()
+  }
+  window.addEventListener('keydown', onKeyDown, true)
+  window.addEventListener('pointerdown', place, true)
+  // Before the editor's own, which saves what it holds.
+  window.addEventListener('blur', onBlur, true)
+  return end
 }
