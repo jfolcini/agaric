@@ -120,7 +120,12 @@ import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
-import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
+import {
+  listStyleForBlockType,
+  listStyleFromRows,
+  setListStyle,
+  showListStyle,
+} from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
@@ -888,6 +893,9 @@ export function BlockTree({
       if (!current) return false
       const text = current.content ?? ''
       const newContent = convertBlockContent(text, blockType, calloutType)
+      const style = listStyleForBlockType(blockType)
+      // Before the edit answers: an Enter pressed meanwhile continues the list.
+      const settleStyle = showListStyle(blockId, style)
       // Route through `pageStore.edit()`, not a raw `editBlock` IPC: `edit()`
       // owns the undo-store contract (it resets the redo stack, so Ctrl+Z /
       // Ctrl+Shift+Z cannot resurrect the pre-conversion content), surfaces its
@@ -897,6 +905,7 @@ export function BlockTree({
       // the editor may be on another block by then.
       editor?.mount(blockId, newContent)
       if (!(await written)) {
+        settleStyle(false)
         const unsaved = (await flushed) === false ? left : null
         const live = editorHere()
         if (!live) return false
@@ -913,10 +922,11 @@ export function BlockTree({
       // `useSlashCommandStructural.handleTurnInto`. A block turned into a list
       // loses its task state once the style is written. Both join the edit's
       // undo entry.
-      const style = listStyleForBlockType(blockType)
       try {
         notifyUndo(pageStore.getState().rootParentId, await setListStyle(blockId, style))
+        settleStyle(true)
       } catch (err) {
+        settleStyle(false)
         logger.error('BlockTree', 'setListStyle (turn-into) failed', { blockId }, err)
         notify.error(t('slash.turnIntoFailed'))
         return true

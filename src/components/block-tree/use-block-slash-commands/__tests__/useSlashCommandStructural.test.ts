@@ -869,6 +869,32 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     expect(mockedSetListStyle).toHaveBeenCalledWith('BLOCK_1', 'bullet')
   })
 
+  it.each([
+    ['is written', false],
+    ['is refused', true],
+  ])('turn-bullet-list shows the style before its edit, which %s, answers', async (_, refused) => {
+    const seen: unknown[] = []
+    const stopViewing = onListStyleShown((blockId, style) => {
+      seen.push([blockId, style])
+      return (written) => seen.push(written)
+    })
+    let shownAtEdit: unknown[] = []
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== 'edit_block') return undefined
+      shownAtEdit = [...seen]
+      if (refused) throw new Error('refused')
+      return { id: 'BLOCK_1', content: (args as { toText: string }).toText, op_refs: [] }
+    })
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx } = makeSyntheticCtx()
+    const turnInto = result.current.prefix.find(([p]) => p === 'turn-')?.[1]
+    await turnInto?.(ctx, { id: 'turn-bullet-list', label: 'Bullet list' })
+    stopViewing()
+
+    expect(shownAtEdit).toEqual([['BLOCK_1', 'bullet']])
+    expect(seen).toEqual([['BLOCK_1', 'bullet'], !refused])
+  })
+
   it('turn-paragraph clears listStyle (converting AWAY from a list)', async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()

@@ -170,14 +170,22 @@ async function handleTurnInto(ctx: SlashCommandContext, item: PickerItem): Promi
   if (type) await turnInto(ctx, type)
 }
 
-function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void> {
+/** {@link handleTurnInto} for a type: the toolbar's *Turn into* too. */
+export function turnInto(ctx: SlashCommandContext, type: BlockTypeToken): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
     const newContent = convertBlockContent(readCurrentContent(ctx), type)
-    if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) return
     const style = listStyleForBlockType(type)
+    // Before the edit answers, as `handleListStyle` does.
+    const settle = showListStyle(ctx.blockId, style)
+    if (!(await applyContentEdit(ctx, newContent, 'slash.turnIntoFailed'))) {
+      settle(false)
+      return
+    }
     try {
       notifyUndo(ctx.rootParentId, await setListStyle(ctx.blockId, style))
+      settle(true)
     } catch (err) {
+      settle(false)
       logger.error('useSlashCommandStructural', 'setListStyle (turn-into) failed', undefined, err)
       notify.error(ctx.t('slash.turnIntoFailed'))
       return
