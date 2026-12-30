@@ -251,17 +251,22 @@ async fn filter_property_text_eq_happy_path() {
 }
 
 #[tokio::test]
-async fn filter_property_text_equality_ignores_ascii_case() {
+async fn filter_property_text_ignores_the_case_of_every_letter() {
     let (pool, _dir) = test_pool().await;
     setup_backlinks(&pool).await;
     insert_property(&pool, "SRC_A", "status", Some("École"), None, None).await;
-    insert_property(&pool, "SRC_B", "status", Some("école"), None, None).await;
+    insert_property(&pool, "SRC_B", "status", Some("ecole é"), None, None).await;
 
-    for (op, holder) in [(CompareOp::Eq, "SRC_A"), (CompareOp::Neq, "SRC_B")] {
+    for (op, value, holder) in [
+        (CompareOp::Eq, "éCOLE", "SRC_A"),
+        (CompareOp::Neq, "éCOLE", "SRC_B"),
+        (CompareOp::Contains, "éC", "SRC_A"),
+        (CompareOp::StartsWith, "é", "SRC_A"),
+    ] {
         let filter = BacklinkFilter::PropertyText {
             key: "status".into(),
             op,
-            value: "ÉCOLE".into(),
+            value: value.into(),
         };
         let set = resolve_filter(&pool, &filter, 0).await.unwrap();
         assert_eq!(set.into_iter().collect::<Vec<_>>(), [holder], "{filter:?}");

@@ -537,6 +537,7 @@ async fn plan(pool: &SqlitePool, shape: &Shape) -> Vec<String> {
     let (value_day, range_days) = local_days(shape.key, shape.value_date, shape.value_date_range);
     let filters = PropertyFilters {
         value_text: shape.value_text,
+        case_ranges: shape.value_text.map(case_ranges).unwrap_or_default(),
         value_date: shape.value_date,
         value_day,
         range_days,
@@ -598,6 +599,27 @@ async fn query_by_property_pages_match_the_oracle_for_every_shape() {
             rows, shape.expected_rows,
             "{shape:?}: the corpus must match exactly this many rows"
         );
+    }
+}
+
+/// The ranges the index is sought by hold every case of every letter, not the
+/// first alone.
+#[tokio::test]
+async fn a_text_is_found_in_any_case_of_its_letters() {
+    let (pool, _dir) = test_pool().await;
+    seed_corpus(&pool).await;
+    let words = ["ZOË-Σ", "zoë-ς", "Zoë-σ", "zOË-Σ"];
+    for (i, word) in words.iter().enumerate() {
+        exec(&pool, TEXT_PROP, &[&format!("QBP_C{i:02}"), "name", word]).await;
+    }
+    exec(&pool, TEXT_PROP, &["QBP_C04", "name", "Zoe-s"]).await;
+
+    let page = PageRequest::new(None, Some(10)).unwrap();
+    for word in words {
+        let found = run(&pool, &text("name", "eq", word, 4), &page).await;
+        assert_eq!(found.items.len(), 4, "{word} is each of them");
+        let others = run(&pool, &text("name", "neq", word, 1), &page).await;
+        assert_eq!(others.items.len(), 1, "and not the word without its accent");
     }
 }
 

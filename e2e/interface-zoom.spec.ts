@@ -140,7 +140,8 @@ test('at the largest zoom the default window scrolls no view sideways @settings'
     width: Math.floor(win.width / max),
     height: Math.floor(win.height / max),
   })
-  // The narrow layout has taken over before the first view is opened.
+  // The narrow layout has taken over before the first view is opened; it keeps the section.
+  await page.getByRole('button', { name: 'Back to all settings' }).click()
   await expect(page.getByTestId('mobile-sidebar-trigger')).toBeVisible()
   for (const view of VIEWS) {
     await navigateToView(page, view)

@@ -195,7 +195,7 @@ Agaric's strongest domain.
 | Per-space identity | N/A | Accent colour, top stripe (`SpaceTopStripe`), sidebar badge, the space's name in the window title (`docs/features/spaces.md`); buttons, links and selection can take the space's colour too (Settings › Appearance › *Accent*, #7682) | Better |
 | Quick switching | Graph switcher | `Alt+1` … `Alt+9`, rebindable (#6022) | Better |
 | Cross-space links | N/A | Refused at write time; the broken-link chip explains itself on a click and offers *Remove link*, with Undo | Better |
-| Manage UI | N/A | Settings › Spaces: create, rename, accent, safety-checked delete; *Open on launch* in Settings › General (#5362) | Better |
+| Manage UI | N/A | Settings › Spaces: create, rename, accent, safety-checked delete; *Space at startup* in Settings › General (#5362) | Better |
 | **Per-space sync scope** | N/A | **Not a thing.** A session syncs every space; no selective sync | Gap |
 
 ## 12. AI / Agent Integration

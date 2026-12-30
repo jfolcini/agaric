@@ -132,6 +132,6 @@ Scope is the full `HasProperty` predicate matrix across all four value types
 (`Text`/`Ref`/`Num`/`Date`): `Exists`, `NotExists`, `Eq`, `Ne` (#1908 c), and
 the ordered `Lt`/`Gt`/`Lte`/`Gte` + `LIKE` `Contains`/`StartsWith` predicates
 (#1913). Ordered compares are numeric on `value_num` and lexical otherwise;
-`Contains`/`StartsWith` are ASCII-case-insensitive literal substring/prefix
-tests (SQLite `LIKE` is ASCII-case-insensitive and `escape_like` makes the
-needle literal) and short-circuit to no match on a `Num` comparand.
+`Contains`/`StartsWith` are case-insensitive literal substring/prefix tests
+(`like_test`, in every alphabet) and short-circuit to no match on a `Num`
+comparand.
