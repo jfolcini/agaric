@@ -170,3 +170,36 @@ test('a line being written keeps the caret when the press on Add your first bloc
   await navigateToView(page, 'Journal')
   await expect(page.getByTestId('sortable-block')).toHaveText(['first', 'second line of the day'])
 })
+
+test('a press on Add block adds a line below the one Enter made, before the first press is answered @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await holdAnswer(page, 'create_block')
+  const addBlock = page.getByRole('button', { name: /add block/i }).first()
+  const editor = page.getByRole('textbox', { name: 'Block editor' })
+  const editorRow = page.getByTestId('block-editor')
+
+  await addBlock.click()
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('zap of ink')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('block-static').getByText('zap of ink')).toBeVisible()
+  await expect(editor).toHaveText('')
+  const byEnter = await editorRow.getAttribute('data-block-id')
+  if (byEnter === null) throw new Error('the line Enter made has no id')
+
+  await addBlock.click()
+  await expect(editorRow).not.toHaveAttribute('data-block-id', byEnter)
+  await page.keyboard.type('bun kit')
+  await answerHeld(page)
+  await page.keyboard.press('Escape')
+  const lines = page.getByTestId('sortable-block')
+  await expect(lines.nth(-2)).toHaveText('zap of ink')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(lines.nth(-2)).toHaveText('zap of ink')
+  await expect(lines.last()).toHaveText('bun kit')
+})

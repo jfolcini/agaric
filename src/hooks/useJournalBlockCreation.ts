@@ -39,7 +39,7 @@ import { notify } from '@/lib/notify'
 import { parkEmptyPageSubtree } from '@/lib/prefetch-page-subtree'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadJournalTemplatePreview } from '@/lib/template-utils'
-import { buildFlatTree } from '@/lib/tree-utils'
+import { buildFlatTree, type FlatBlock } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { getPageStore } from '@/stores/page-blocks'
@@ -109,13 +109,19 @@ function startWriting(pageId: string, blockId: string | undefined): void {
 /** The pages map of a space this journal has created no page in. */
 const NO_CREATED_PAGES = new Map<string, string>()
 
+function lastBlockOf(pageId: string | null): FlatBlock | undefined {
+  return pageId === null ? undefined : getPageStore(pageId)?.getState().blocks.at(-1)
+}
+
 /**
- * The block being added takes text before its create answers. With text in it, another press asks
- * for the next one. A tap leaves its editor open, which then holds text the store does not.
+ * The block `adding` takes text before its create answers. With text in it, or with a line that
+ * Enter made below it, another press asks for the next one. A tap leaves its editor open, which
+ * then holds text the store does not.
  */
-function lastBlockHasText(pageId: string | null): boolean {
-  const last = pageId === null ? undefined : getPageStore(pageId)?.getState().blocks.at(-1)
+function asksForNext(pageId: string | null, adding: FlatBlock | undefined): boolean {
+  const last = lastBlockOf(pageId)
   if (last === undefined) return false
+  if (adding !== undefined && last.id !== adding.id) return true
   const roving = getActiveRoving()
   const text = roving?.activeBlockId === last.id ? roving.getMarkdown() : last.content
   return Boolean(text?.trim())
@@ -140,16 +146,17 @@ export function useJournalBlockCreation({
   // "Add block") both see no pageId and both create a page (or, on the
   // existing-page branch, both create an empty block). Bail on the second
   // call while the first is still in flight for that space's date and its
-  // block is blank.
-  const inFlightRef = useRef<Set<string>>(new Set())
+  // block, held here once it is on screen, is blank.
+  const inFlightRef = useRef(new Map<string, FlatBlock | undefined>())
 
   const handleAddBlock = useCallback(
     async (dateStr: string) => {
       const currentSpaceId = useSpaceStore.getState().currentSpaceId
       const day = `${currentSpaceId}|${dateStr}`
       let pageId = pageMap.get(dateStr) ?? createdPages.get(dateStr) ?? null
-      if (inFlightRef.current.has(day) && !lastBlockHasText(pageId)) return false
-      inFlightRef.current.add(day)
+      const inFlight = inFlightRef.current
+      if (inFlight.has(day) && !asksForNext(pageId, inFlight.get(day))) return false
+      inFlight.set(day, undefined)
       try {
         const isNewPage = !pageId
 
@@ -245,7 +252,11 @@ export function useJournalBlockCreation({
             return true
           }
           const store = getPageStore(pageId)?.getState()
-          if (store && (await addBlockAtEnd(store, pageId))) return true
+          if (store) {
+            const added = addBlockAtEnd(store, pageId)
+            inFlight.set(day, lastBlockOf(pageId))
+            if (await added) return true
+          }
           const spaceId = useSpaceStore.getState().currentSpaceId
           if (spaceId == null) throw new Error('No active space; cannot create block')
           const block = await createBlock({
@@ -264,7 +275,7 @@ export function useJournalBlockCreation({
         notify.error(t('journal.addBlockFailed'))
         return false
       } finally {
-        inFlightRef.current.delete(day)
+        inFlight.delete(day)
       }
     },
     [createdPages, pageMap, onPageCreated, t],

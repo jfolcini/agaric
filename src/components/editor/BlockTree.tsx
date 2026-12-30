@@ -143,6 +143,7 @@ import {
   clearTaskStates,
   saveUnsavedEdits,
   storeOwnsBlock,
+  trackPageFlush,
   usePageBlockStore,
   usePageBlockStoreApi,
 } from '@/stores/page-blocks'
@@ -1593,8 +1594,8 @@ export function BlockTree({
     const spaceId = useSpaceStore.getState().currentSpaceId
     // What was opened from the block gives it the caret back, or a link picked in the palette. A
     // page opened from there unmounts this tree first: the store it left is still the block's.
-    void heldBlockLetGo(prevId).then(() =>
-      deleteBlockIfLeakedEmpty({
+    void heldBlockLetGo(prevId).then(() => {
+      const cleaned = deleteBlockIfLeakedEmpty({
         blockId: prevId,
         zoomedBlockId,
         spaceId,
@@ -1605,9 +1606,11 @@ export function BlockTree({
         // A click away and straight back during the metadata probe must not
         // delete the block out from under a caret that is already back in it.
         isStillBlurred: () => useBlockStore.getState().focusedBlockId !== prevId,
-      }),
-    )
-  }, [focusedBlockId, removeLeftEmpty, pageStore, zoomedBlockId, load])
+      })
+      // The page opened again meanwhile reads again after it.
+      if (rootParentId !== null) trackPageFlush(rootParentId, cleaned)
+    })
+  }, [focusedBlockId, removeLeftEmpty, pageStore, rootParentId, zoomedBlockId, load])
 
   // ── Extracted keyboard shortcuts (document-level keydown listeners) ─
   useBlockTreeKeyboardShortcuts({
