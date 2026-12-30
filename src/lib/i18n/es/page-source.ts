@@ -9,7 +9,7 @@ export const pageSource: Record<string, string> = {
   'pageSource.editorLabel': 'Código fuente Markdown',
   'pageSource.blockMenuTip': 'Acciones del bloque en el cursor',
   'pageSource.hint':
-    'Una línea en blanco separa los bloques; los elementos de lista no la necesitan. Enter empieza un bloque nuevo y Shift+Enter una línea nueva en el mismo. Cada bloque conserva su id mientras lo editas, y un bloque que cortas y pegas se mueve. Borrar las líneas de un bloque lo elimina, y unir dos bloques elimina el segundo. Escape sale del editor y, si has hecho cambios, pregunta antes.',
+    'Una línea en blanco separa los bloques; los elementos de lista no la necesitan. Intro empieza un bloque nuevo y Mayús+Intro una línea nueva en el mismo. Cada bloque conserva su id mientras lo editas, y un bloque que cortas y pegas se mueve. Borrar las líneas de un bloque lo elimina, y unir dos bloques elimina el segundo. Esc sale del editor y, si has hecho cambios, pregunta antes.',
   'pageSource.draftRestored': 'Se han restaurado tus cambios sin guardar.',
   'pageSource.ulidHint': 'Apunta a {{title}}',
   'pageSource.ulidHintDeleted': 'Apunta a {{title}}, que se ha eliminado o no existe',
@@ -66,7 +66,7 @@ export const pageSource: Record<string, string> = {
   'pageMode.saveFailedCopyNow':
     'Algunos cambios de esta página no se han podido guardar ni se ha podido conservar una copia de seguridad de tu texto. Cópialo ahora.',
   'pageMode.placeholder':
-    'Escribe [[ para enlazar, @ para etiquetar, (( para referenciar un bloque · Shift+Enter para un salto de línea',
+    'Escribe [[ para enlazar, @ para etiquetar, (( para referenciar un bloque · Mayús+Intro para un salto de línea',
   'pageMode.footerHint.markdown': 'Admite Markdown',
   'pageMode.footerHint.commands': 'Escribe / para ver los comandos',
   'referenceSheet.markdown.title': 'Markdown',

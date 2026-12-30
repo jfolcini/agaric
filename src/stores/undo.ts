@@ -250,7 +250,7 @@ interface UndoStore {
    * once something newer is above them. Newest first, in calls of at most `MAX_REVERT_OPS`; what
    * is undone already is done. When a call is refused, what the earlier ones took back stays so.
    */
-  takeBack: (refs: readonly OpRef[]) => Promise<void>
+  undoRefs: (refs: readonly OpRef[]) => Promise<void>
 }
 
 /** A history with nothing in it, of the visit that began at `visitStart`. */
@@ -313,11 +313,11 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
 /** The stack without the entries' `undone` refs; itself where it holds none. */
 function withoutRefs(undoStack: UndoStackEntry[], undone: readonly OpRef[]): UndoStackEntry[] {
   const keys = new Set(undone.map(refKey))
-  const isGone = (ref: OpRef) => keys.has(refKey(ref))
-  if (!undoStack.some((entry) => entry.refs?.some(isGone))) return undoStack
+  const isUndoneRef = (ref: OpRef) => keys.has(refKey(ref))
+  if (!undoStack.some((entry) => entry.refs?.some(isUndoneRef))) return undoStack
   return undoStack.flatMap((entry) => {
-    if (!entry.refs?.some(isGone)) return [entry]
-    const refs = entry.refs.filter((ref) => !isGone(ref))
+    if (!entry.refs?.some(isUndoneRef)) return [entry]
+    const refs = entry.refs.filter((ref) => !isUndoneRef(ref))
     return refs.length > 0 ? [{ ...entry, refs }] : []
   })
 }
@@ -870,7 +870,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       }))
     },
 
-    takeBack: async (refs) => {
+    undoRefs: async (refs) => {
       const newestFirst = refs.filter((ref) => !get().undone.has(refKey(ref))).toReversed()
       for (let i = 0; i < newestFirst.length; i += MAX_REVERT_OPS) {
         const chunk = newestFirst.slice(i, i + MAX_REVERT_OPS)

@@ -37,6 +37,8 @@
  *   — those are surface-level inputs the caller controls.
  */
 
+import { pathParts } from '@/lib/page-tree'
+
 export type PageDisplayMode = 'full' | 'leaf' | 'leaf-with-breadcrumb'
 
 export interface PageDisplay {
@@ -54,7 +56,8 @@ export interface PageDisplay {
 export function getPageDisplayName(fullPath: string, mode: PageDisplayMode): PageDisplay {
   // Non-namespaced titles collapse to the same shape across all three
   // modes — no slash to split on, no breadcrumb to surface.
-  if (!fullPath.includes('/')) {
+  const parts = pathParts(fullPath)
+  if (parts.length === 1) {
     return { label: fullPath, title: fullPath }
   }
 
@@ -62,9 +65,7 @@ export function getPageDisplayName(fullPath: string, mode: PageDisplayMode): Pag
     return { label: fullPath, title: fullPath }
   }
 
-  // Both `'leaf'` and `'leaf-with-breadcrumb'` need the split — share it.
-  const parts = fullPath.split('/')
-  // `parts.pop()` is safe (length >= 2 because the string contains `/`).
+  // `parts.pop()` is safe: there are two or more.
   // The fallback `''` keeps TS happy and mirrors what `pop()` would
   // return for the pathological `'/'`-only input.
   const leaf = parts.pop() ?? ''

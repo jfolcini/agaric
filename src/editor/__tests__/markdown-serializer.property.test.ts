@@ -126,13 +126,6 @@ const arbMarks: fc.Arbitrary<PMMark[]> = fc
   .map(([marks, href]) =>
     marks.map((m) => (m.type === 'link' ? ({ type: 'link', attrs: { href } } as PMMark) : m)),
   )
-  .filter((marks) => {
-    // Code mark is exclusive — if present, drop bold/italic (serializer does this)
-    if (marks.some((m) => m.type === 'code')) {
-      return marks.filter((m) => m.type !== 'link').length === 1
-    }
-    return true
-  })
 
 /** A text node with random marks. */
 const arbTextNode: fc.Arbitrary<TextNode> = fc.tuple(arbText, arbMarks).map(([text, marks]) => {
@@ -529,13 +522,11 @@ function paragraphStartsWithAmbiguousSyntax(block: ParagraphNode): boolean {
  */
 function emphasisCannotFlank(block: ParagraphNode): boolean {
   const content = block.content ?? []
-  const isEmphasisText = (node: InlineNode | undefined): node is TextNode =>
-    node?.type === 'text' && !(node.marks ?? []).some((m) => m.type === 'code')
   const emphasis = (node: InlineNode | undefined) =>
-    isEmphasisText(node) ? markSetFromMarks(node.marks ?? []) : new Set<string>()
+    markSetFromMarks(node?.type === 'text' ? (node.marks ?? []) : [])
   const edge = (node: InlineNode | undefined, side: 'first' | 'last') => {
     if (node === undefined) return ''
-    if (!isEmphasisText(node)) return '#'
+    if (node.type !== 'text' || (node.marks ?? []).some((m) => m.type === 'code')) return '#'
     // The generated text is ASCII, so a char is a whole code point.
     return side === 'first' ? (node.text[0] ?? '') : (node.text.at(-1) ?? '')
   }

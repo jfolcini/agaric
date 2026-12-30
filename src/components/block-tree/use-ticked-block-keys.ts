@@ -32,14 +32,25 @@ interface TickedBlockKeysParams {
   onMove: (ids: string[], kind: SelectionMoveKind) => Promise<void>
   onCycleTodo: (ids: string[]) => Promise<void>
   onSetPriority: (priority: string) => Promise<void>
-  onTurnInto: (ids: string[], type: BlockTypeToken) => Promise<void>
-  onFold: (ids: string[]) => void
+  onCyclePriority: (ids: string[]) => Promise<void>
+  onTurnInto: (ids: string[], type: BlockTypeToken, calloutType?: string) => Promise<void>
+  onFold: (ids: string[], fold?: boolean) => void
   onDelete: () => Promise<void>
   // Of one block, as the menu leaves these out for several.
   onDuplicate: (id: string) => Promise<void>
   onZoomIn: (id: string) => void
   onShowProperties: (id: string) => void
   onShowHistory: (id: string) => void
+}
+
+type TickedAction = (tree: TickedBlockKeysParams, ids: string[]) => unknown
+
+const ON_TICKED = 'agaric:on-ticked-blocks'
+
+/** Do `action` to the ticked blocks of every mounted tree, as one undo step: a row of the block menu. */
+export function onTickedBlocks(action: TickedAction): void {
+  const left = new Set(useBlockStore.getState().selectedBlockIds)
+  document.dispatchEvent(new CustomEvent(ON_TICKED, { detail: { action, left } }))
 }
 
 /** The keys one tree has taken: the others of a journal view act on them too. */
@@ -191,6 +202,14 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
     // Held down, a delete would go on to blocks nobody ticked; only a move repeats.
     if (!e.repeat || moveKind(e) !== null) action()
   })
+  const onTicked = useEffectEvent((e: Event) => {
+    const { action, left } = (e as CustomEvent<{ action: TickedAction; left: Set<string> }>).detail
+    const ids = [...left].filter((id) => storeOwnsBlock(pageStore, id))
+    if (ids.length === 0) return
+    // A page shown in two trees is changed by one.
+    for (const id of ids) left.delete(id)
+    run(() => Promise.resolve(action(params, ids)))
+  })
   // The Menu key and Shift+F10, on the focused row itself: what is inside it hears its own.
   const onContextMenu = useEffectEvent((e: MouseEvent) => {
     const row = e.target
@@ -204,6 +223,7 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
     const { signal } = listening
     document.addEventListener('keydown', (e) => onKeyDown(e), { signal })
     document.addEventListener('contextmenu', (e) => onContextMenu(e), { signal })
+    document.addEventListener(ON_TICKED, (e) => onTicked(e), { signal })
     return () => listening.abort()
   }, [])
 }
