@@ -23,7 +23,7 @@ import type { StoreApi } from 'zustand'
 import { reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
 import type { BlockCopy } from '@/components/block-tree/use-block-copy'
 import { processFileAttachments } from '@/components/editor/EditableBlock'
-import { pastedFiles, pastedInput, takePictures } from '@/editor/pasted-input'
+import { parseUsableHtmlBody, pastedFiles, pastedInput, takePictures } from '@/editor/pasted-input'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
@@ -57,13 +57,14 @@ export async function readClipboard(): Promise<ClipboardContent> {
       return item === undefined ? '' : (await item.getType(type)).text()
     }
     const [html, plain] = await Promise.all([read('text/html'), read('text/plain')])
-    if (html !== '' || plain !== '') return { html, plain, files: [] }
-    for (const item of items) {
+    // As `pastedFiles` has it: the text of a program that puts a picture beside it is what is pasted.
+    for (const item of parseUsableHtmlBody(html) === null ? items : []) {
       const type = item.types.find((candidate) => candidate.startsWith('image/'))
       if (type === undefined) continue
       const name = `image.${type.slice('image/'.length)}`
       return { html, plain, files: [new File([await item.getType(type)], name, { type })] }
     }
+    if (html !== '' || plain !== '') return { html, plain, files: [] }
   } catch (err) {
     logger.debug('block-clipboard', 'clipboard.read unavailable; reading text', { err })
   }
@@ -91,8 +92,10 @@ async function undoPaste(pageId: string, entry: UndoStackEntry): Promise<void> {
  */
 async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promise<void> {
   const { html, plain, pictures } = takePictures(clipboard.html, clipboard.plain)
-  const files = [...clipboard.files, ...pictures]
-  const input = await pastedInput(html, plain)
+  // The rest of a clipboard with files only describes them (`pastedFiles`).
+  const hasFiles = clipboard.files.length > 0
+  const files = hasFiles ? clipboard.files : pictures
+  const input = hasFiles ? null : await pastedInput(html, plain)
   if (input === null && files.length === 0) return
   let store: StoreApi<PageBlockState> | undefined
   forEachPageStore((_pageId, candidate) => {

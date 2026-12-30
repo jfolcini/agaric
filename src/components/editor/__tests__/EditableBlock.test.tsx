@@ -2177,7 +2177,9 @@ describe('EditableBlock', () => {
       dom.addEventListener('paste', ({ clipboardData }) => {
         pasted.push(clipboardData?.getData('text/html') ?? '')
       })
-      const rovingEditor = makeRovingEditor({ editor: { view: { dom, focus: vi.fn() } } })
+      const rovingEditor = makeRovingEditor({
+        editor: { view: { dom, focus: vi.fn() }, state: { selection: { empty: true } } },
+      })
       render(
         <EditableBlock
           blockId="B1"

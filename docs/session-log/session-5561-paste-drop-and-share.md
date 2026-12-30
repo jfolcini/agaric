@@ -1,4 +1,4 @@
-# Session 5548 — Pasting, dropping and sharing text
+# Session 5561 — Pasting, dropping and sharing text
 
 Last of three pull requests for #8047: what other programs copy, where it goes, and text given to another app.
 

@@ -527,7 +527,14 @@ describe('useBlockPaste', () => {
     })
 
     it.each([
-      ['a file', {}, [new File(['x'], 'image.png', { type: 'image/png' })]],
+      [
+        'a file, with what describes it',
+        {
+          'text/html': `<img alt="logo" src="data:image/png;base64,${'AAAA'.repeat(60)}">`,
+          'text/plain': 'logo',
+        },
+        [new File(['x'], 'image.png', { type: 'image/png' })],
+      ],
       [
         'one in HTML, with what describes it',
         {
@@ -554,7 +561,12 @@ describe('useBlockPaste', () => {
       const attached = stubAttach()
       mountedStores[0]?.setState({ createBelow: vi.fn().mockResolvedValue('NEW') })
       mockClipboardRead.mockResolvedValue([
-        new ClipboardItem({ 'image/png': new Blob(['x'], { type: 'image/png' }) }),
+        new ClipboardItem({
+          'image/png': new Blob(['x'], { type: 'image/png' }),
+          'text/html': new Blob(['<img alt="logo" src="https://a.b/c.png">'], {
+            type: 'text/html',
+          }),
+        }),
       ])
 
       await pasteFromClipboard('A')
