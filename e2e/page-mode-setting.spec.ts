@@ -124,16 +124,19 @@ test.describe('page mode’s setting and switch (#5691) @editor @pages @settings
   test('a page over the block cap keeps block mode, the switch saying why, even with the setting on Page', async ({
     page,
   }) => {
+    await page.evaluate(() => {
+      ;(window as { __pageModeBlockCap?: number }).__pageModeBlockCap = 5
+    })
     await seedPage(
       page,
       'Over the cap',
-      Array.from({ length: 5001 }, (_, i) => `block ${i}`),
+      Array.from({ length: 6 }, (_, i) => `block ${i}`),
     )
     await chooseInSettings(page, 'Page')
 
     await openViaPalette(page, 'Over the cap')
 
-    const why = 'Page mode opens pages of up to 5000 blocks; this one has 5001.'
+    const why = 'Page mode opens pages of up to 5 blocks; this one has 6.'
     await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
     await expect(page.locator(EDITOR)).toHaveCount(0)
     const pageRadio = modeSwitch(page, 'Page')

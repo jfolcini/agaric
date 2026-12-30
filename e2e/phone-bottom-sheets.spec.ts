@@ -440,6 +440,14 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     userAgent: iPhone13.userAgent,
   })
 
+  /** Slow the way out alone: a tap waits until what it is on stands still. */
+  async function slowExit(page: Page): Promise<void> {
+    await page.addStyleTag({
+      content:
+        '[data-slot="sheet-content"][data-state="closed"] { animation-duration: 5s !important }',
+    })
+  }
+
   test('the drawer opens while a confirm sheet slides away', async ({ page }) => {
     await waitForBoot(page)
     for (const blockId of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3]) {
@@ -452,7 +460,7 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     const dialog = page.getByRole('dialog', { name: 'Restore everything in the Trash?' })
     await expect(dialog).toBeVisible()
     // Slowed down, the sheet's exit outlasts the toast's entrance.
-    await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
+    await slowExit(page)
     await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     const toast = page.locator('[data-sonner-toast]', { hasText: '2 items restored' })
     await expect(toast).toBeVisible()
@@ -473,7 +481,7 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await page.getByTestId('trash-purge-btn').tap()
     const question = page.getByText(/^Delete “Welcome to Agaric!.+” for good\?$/)
     await expect(question).toBeVisible()
-    await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
+    await slowExit(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).tap()
     await expect(page.locator('[data-state="closed"]', { has: question })).toHaveCount(1)
   })

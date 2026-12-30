@@ -78,11 +78,11 @@ async function openVoiceDialog(page: Page) {
 }
 
 /**
- * Records a three-second note into BLOCK_GS_1 and saves it; checks the player
+ * Records a note of `seconds` into BLOCK_GS_1 and saves it; checks the player
  * that appears, then again after leaving the page and coming back, and returns
  * the attachment row.
  */
-async function recordVoiceNote(page: Page) {
+async function recordVoiceNote(page: Page, seconds = 1) {
   // Every `timeupdate` an `<audio>` fires, which is what moves the native controls' playhead.
   await page.addInitScript(() => {
     const seen: number[] = []
@@ -94,31 +94,33 @@ async function recordVoiceNote(page: Page) {
     )
   })
   const dialog = await openVoiceDialog(page)
+  const started = Date.now()
   await dialog.getByRole('button', { name: 'Record' }).click()
-  await expect(dialog.getByRole('timer', { name: 'Recording time' })).toHaveText('0:03', {
-    timeout: 10_000,
-  })
+  await expect(dialog.getByRole('timer', { name: 'Recording time' })).toHaveText(
+    new RegExp(`^0:0[${seconds}-9]$`),
+  )
   await dialog.getByRole('button', { name: 'Stop and save' }).click()
   await expect(dialog).toBeHidden()
-  await expectLengthBeforePlay(page)
+  const longest = (Date.now() - started) / 1000
+  await expectLengthBeforePlay(page, seconds, longest)
 
   await reopenPage(page, 'Getting Started')
-  await expectLengthBeforePlay(page)
+  await expectLengthBeforePlay(page, seconds, longest)
   const rows = await attachmentsOnBlock(page)
   expect(rows).toHaveLength(1)
   return rows[0]
 }
 
 /**
- * The player knows the note's length, about the three seconds recorded,
- * without being played, and its playhead never left the start.
+ * The player knows the note's length, the `seconds` recorded and at most
+ * `longest`, without being played, and its playhead never left the start.
  */
-async function expectLengthBeforePlay(page: Page) {
+async function expectLengthBeforePlay(page: Page, seconds: number, longest: number) {
   const player = page.getByLabel(/^Audio voice-note-/)
   await expect(player).toBeAttached()
   await expect
     .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration))
-    .toBeLessThan(4.5)
+    .toBeLessThan(longest)
   const state = await player.evaluate((audio: HTMLAudioElement) => ({
     duration: audio.duration,
     currentTime: audio.currentTime,
@@ -126,7 +128,7 @@ async function expectLengthBeforePlay(page: Page) {
     played: audio.played.length,
     timeUpdates: (window as unknown as { __audioTimeUpdates: number[] }).__audioTimeUpdates,
   }))
-  expect(state.duration).toBeGreaterThan(2.5)
+  expect(state.duration).toBeGreaterThan(seconds - 0.5)
   expect(state.currentTime).toBe(0)
   expect(state.paused).toBe(true)
   expect(state.played).toBe(0)
@@ -151,7 +153,8 @@ test('records a voice note as Ogg Opus where MediaRecorder cannot record @attach
  * end, unless the player has the element find the length on load.
  */
 test('a WebM voice note shows its length before it is played @attachments', async ({ page }) => {
-  const row = await recordVoiceNote(page)
+  // Of a shorter one Chromium often knows the length by itself.
+  const row = await recordVoiceNote(page, 3)
   expect(row?.mime_type).toBe('audio/webm')
   expect(row?.filename).toMatch(/^voice-note-.*\.webm$/)
 })
