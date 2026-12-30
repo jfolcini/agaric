@@ -2,10 +2,11 @@
 
 The share: every spec on `REAL_BACKEND_SPECS` whose name begins with a to o. Each was read for waits that do not wait for what they need, and the whole share was run with the processor busy, in several workers, with every backend answer held for 300 ms (`E2E_LATE_ANSWERS`) and every frame for 80 ms (`E2E_LATE_FRAMES`). The slow tests of the same share are a pull request of their own.
 
-The app was at fault twice:
+The app was at fault three times:
 
 - **The mirror kept a line given more words outside Agaric a second time.** A page made in Agaric is mirrored empty, then with its first line; with that line then edited in another editor, the file explained the empty text as well as the newest, and the empty text lost less. So the save was read as a new line beside the old one. `closest` (`src-tauri/src/mirror/ingest.rs`) no longer counts a line of the newest text as lost when the file has it with words put in. `mirror-inbound` and `mirror-read-back` failed nearly every run once the mirror looked at the folder more often.
 - **Ctrl+Z put an empty line on the page.** Zooming into a line with nothing under it makes a line to write on, deleted again on the way out. With nothing else to undo, the positional undo took back the newest op, that delete. It took the create along only within the half second of an undo group, so it depended on how long the look inside lasted. A blank line made and deleted within the visit that held nothing in between is now in no group: `enumerate_undo_group_in_tx`, its twin `undo_group_size`, and the mock.
+- **A key over highlighted text was lost while the block editor still loaded.** `useLazyRovingEditor` builds the editor once the browser is idle, which on a busy machine can take seconds, and `use-block-copy.ts` dropped Delete, Backspace and Ctrl+X without its schema; Ctrl+C took the browser's own copy. They now load the editor and wait for it (`editorLoaded`). `copy-blocks` › "… joins two blocks with their formatting …" failed on it, twice in about 1,000 runs. Its cause showed by reading, after 800 instrumented runs did not bring it back; the new test holds the editor's chunk back and failed for each key on the build before.
 
 Decisions, all from the review:
 

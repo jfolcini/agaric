@@ -154,6 +154,23 @@ describe('useLazyRovingEditor (#2939)', () => {
     expect(stub.mountCount).toBe(2)
   })
 
+  it('loads the editor for what waits for it, and lets it go with the tree', async () => {
+    const { unmount } = render(<Harness />)
+    const settled = vi.fn()
+    void latest?.editorLoaded().then(settled)
+    await waitFor(() => expect(capturedOnReady).not.toBeNull())
+    expect(settled).not.toHaveBeenCalled()
+    act(() => capturedOnReady?.(makeLiveHandle(), MockSurface))
+    await waitFor(() => expect(settled).toHaveBeenCalledTimes(1))
+    await latest?.editorLoaded()
+    unmount()
+
+    const gone = render(<Harness />)
+    void latest?.editorLoaded().then(settled)
+    gone.unmount()
+    await waitFor(() => expect(settled).toHaveBeenCalledTimes(2))
+  })
+
   it('ignores an onReady whose editor is not yet live (waits for a real editor)', async () => {
     render(<Harness />)
     act(() => {
