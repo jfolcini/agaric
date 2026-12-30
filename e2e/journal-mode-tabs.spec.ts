@@ -1,4 +1,4 @@
-import { expect, test, waitForBoot } from './helpers'
+import { expect, focusBlock, test, waitForBoot } from './helpers'
 
 /**
  * The journal's mode tabs from the keyboard: the arrow keys move focus
@@ -60,4 +60,20 @@ test("a mode's focus ring is whole inside the header @journal", async ({ page })
   expect(ring.style).toBe('solid')
   expect(ring.top).toBeGreaterThanOrEqual(header.top)
   expect(ring.bottom).toBeLessThanOrEqual(header.bottom)
+})
+
+test('a click on a mode after writing draws no ring round it, and an arrow key does @journal @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await focusBlock(page, 0)
+  const outline = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement
+      return [focused.getAttribute('aria-label'), getComputedStyle(focused).outlineStyle]
+    })
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  await expect.poll(outline).toEqual(['Weekly view', 'none'])
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(outline).toEqual(['Monthly view', 'solid'])
 })

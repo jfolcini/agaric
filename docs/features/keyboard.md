@@ -43,6 +43,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | --- | --- |
 | `Enter` | Split block at the cursor, over a selection in its place; at the block's start, add an empty block above it |
 | `Escape` | Leave the block, keeping what you typed, and select it |
+| `Escape` (in a window, menu or find bar opened while writing) | Close it; the caret is back where it was, and you go on typing |
 | `Enter` / `F2` (on the block under the selection cursor) | Edit that block, the caret at its end: after `Escape`, or once `Ctrl+↓` has put the cursor on a block |
 | `↑` / `↓` | On the block's first / last line: go to the block above / below, keeping the caret's horizontal position. `←` at the block's start goes to the end of the block above, `→` at its end to the start of the block below |
 | `Shift+↑` / `Shift+↓` | Extend the text selection a line; once it reaches the block's start / end, select the block and the one above / below, and go on selecting blocks |
@@ -73,6 +74,17 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Backspace` (on empty block) | Delete the block |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 | `Alt+↓` (on a focused block reference) | Open its peek |
+
+## Page title
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Save the title and go on in the page's text: the caret is at the start of the first block on screen, or in a new one on an empty page. On a page shown as a canvas or as Markdown, and on a tag's page, it only saves the title |
+| `↓` (on the title's last line) | The same; where the page has no text to go to, the caret stays |
+| `↑` (on the first line of the page's first block) | Back into the title, at its end |
+| `Escape` | Take back what was typed since the title was last saved, and leave it |
+
+With nothing focused on a page, as when it was opened from the keyboard, `Enter` puts the caret in the first block on screen; `↓` and `Space` scroll.
 
 ## Formatting marks
 

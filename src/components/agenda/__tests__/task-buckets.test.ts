@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
 import {
   bucketTasks,
+  countsOf,
   dailyTasks,
   groupByPage,
   listsOn,
@@ -251,6 +252,34 @@ describe('tasksByDay', () => {
       makeBlock({ id, due_date: TODAY, scheduled_date: null, priority })
     const days = tasksByDay([due('NONE', null), due('P3', '3'), due('P1', '1')], DAYS)
     expect(days.get(TODAY)?.map((row) => row.task.id)).toEqual(['P1', 'P3', 'NONE'])
+  })
+})
+
+describe('countsOf', () => {
+  it('counts an open task on its one day, and leaves what is no open task', () => {
+    const [DUE, PLAN] = ['column:due_date', 'column:scheduled_date']
+    const openTasks = [
+      task('BOTH', '2026-11-26', '2026-11-27'),
+      task('SAME', '2026-11-26', '2026-11-26'),
+      task('DUE', null, '2026-11-27'),
+      undatedOn('FRIDAY'),
+    ]
+    const byDay = tasksByDay(openTasks, DAYS)
+    const of = (day: string, agendaCounts?: Record<string, number>) =>
+      countsOf(day, { agendaCounts, openTasks, byDay })
+
+    expect(of('2026-11-26', { [DUE]: 1, [PLAN]: 1, 'property:trip': 2 })).toEqual({
+      others: { 'property:trip': 2 },
+      all: { [DUE]: 1, [PLAN]: 1, 'property:trip': 2 },
+    })
+    // The third entry with a due date, and the planned one, are lines that are no task.
+    expect(of('2026-11-27', { [DUE]: 3, [PLAN]: 1 })).toEqual({
+      others: { [DUE]: 1, [PLAN]: 1 },
+      all: { [DUE]: 2, [PLAN]: 1, page: 1 },
+    })
+    // The agenda's counts are not in yet.
+    expect(of('2026-11-26')).toEqual({ others: {}, all: { [DUE]: 1, [PLAN]: 1 } })
+    expect(of('2026-11-30')).toEqual({ others: {}, all: {} })
   })
 })
 

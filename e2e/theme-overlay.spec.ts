@@ -118,8 +118,7 @@ for (const theme of DARK_THEMES) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
 
-    // The space switcher is a Select whose trigger carries a tooltip; Escape
-    // returns focus to the trigger, which opens it.
+    // The space switcher is a Select whose trigger carries a tooltip.
     const switcher = page.getByRole('combobox', { name: 'Switch space', exact: true })
     await switcher.click()
     const list = page.locator('[data-slot="select-content"]').last()
@@ -130,6 +129,9 @@ for (const theme of DARK_THEMES) {
     await expect(list).toHaveCSS('background-color', await tokenColor(page, '--popover'))
 
     await page.keyboard.press('Escape')
+    await expect(list).toBeHidden()
+    await page.mouse.move(0, 0)
+    await switcher.hover()
     const tooltip = page.locator('[data-slot="tooltip-content"]')
     await expect(tooltip).toBeVisible()
     await expect(tooltip).toHaveCSS('background-color', await tokenColor(page, '--foreground'))

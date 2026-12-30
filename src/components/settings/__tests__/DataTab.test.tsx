@@ -75,10 +75,6 @@ vi.mock('@/lib/bindings', async () => {
 // Mock the tabs store so we can assert post-import navigation
 // without standing up the full multi-store navigation chain.
 const mockNavigateToPage = vi.fn()
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: { getState: () => ({ navigateToPage: mockNavigateToPage }) },
-}))
-
 // Assert the per-file failure is logged at ERROR with a
 // filename-distinct message (so the rate-limiter doesn't suppress repeats).
 const mockLoggerError = vi.fn()
@@ -93,6 +89,8 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { toast } from 'sonner'
+
+import { useTabsStore } from '@/stores/tabs'
 
 // `import_markdown` now requires `space_id`. Seed a
 // default active space in `beforeEach` so the existing tests exercise
@@ -177,6 +175,7 @@ async function importsInPart(opts: {
 }
 
 beforeEach(() => {
+  useTabsStore.setState({ navigateToPage: mockNavigateToPage })
   __resetImportRunnerForTests()
   vi.clearAllMocks()
   // `clearAllMocks` wipes call history but NOT queued `mockImplementationOnce`

@@ -20,6 +20,7 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 const notified = vi.hoisted(() =>
   Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn() }),
@@ -33,14 +34,6 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
 })
 
 const navigated = vi.fn()
-vi.mock('@/stores/tabs', () => ({
-  useTabsStore: {
-    getState: () => ({
-      navigateToPage: (id: string) => navigated(useSpaceStore.getState().currentSpaceId, id),
-    }),
-  },
-}))
-
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
@@ -77,6 +70,9 @@ const mirrorStatus = (): MirrorStatus => ({
 })
 
 beforeEach(() => {
+  useTabsStore.setState({
+    navigateToPage: (id: string) => navigated(useSpaceStore.getState().currentSpaceId, id),
+  })
   __resetImportRunnerForTests()
   vi.clearAllMocks()
   merges = []

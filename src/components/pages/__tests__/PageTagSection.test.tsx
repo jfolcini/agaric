@@ -1,13 +1,16 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, type ReactElement, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PageTagSection } from '@/components/pages/PageTagSection'
 import type { TagEntry } from '@/hooks/useBlockTags'
 import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('lucide-react', () => ({
   Plus: () => <svg data-testid="plus-icon" />,
@@ -58,6 +61,38 @@ beforeEach(() => {
   vi.clearAllMocks()
   useResolveStore.setState({ tagColors: {} })
   localStorage.clear()
+})
+
+describe('a tag set on the page', () => {
+  beforeEach(() => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId: 'CUR', title: 'Current' }], label: 'Current' }],
+      activeTabIndex: 0,
+    })
+    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
+    useResolveStore.getState().set(TAG_1.id, TAG_1.name, false)
+  })
+  const opened = () => useTabsStore.getState().tabs.map((tab) => tab.pageStack.at(-1)?.pageId)
+
+  it.each([
+    ['opens on a click', (chip: HTMLElement) => fireEvent.click(chip), ['TAG_1']],
+    [
+      'opens behind on a Ctrl+click',
+      (chip: HTMLElement) => fireEvent.click(chip, { ctrlKey: true }),
+      ['CUR', 'TAG_1'],
+    ],
+    [
+      'opens behind on a middle click',
+      (chip: HTMLElement) =>
+        fireEvent(chip, new MouseEvent('auxclick', { bubbles: true, button: 1 })),
+      ['CUR', 'TAG_1'],
+    ],
+  ])('%s, and stays on the page', (_, click, tabs) => {
+    render(<PageTagSection {...defaultProps} appliedTags={[TAG_1]} />)
+    click(screen.getByRole('button', { name: 'urgent' }))
+    expect(opened()).toEqual(tabs)
+    expect(defaultProps.onRemoveTag).not.toHaveBeenCalled()
+  })
 })
 
 describe('PageTagSection rendering', () => {

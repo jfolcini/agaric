@@ -259,6 +259,8 @@ export const settings: Record<string, string> = {
   'quickCapture.saveButton': 'Capture',
   'quickCapture.successToast': "Captured to today's journal",
   'quickCapture.failureToast': "Couldn't save quick capture",
+  // Translators: heading of a warning after a capture; the lines that were kept follow it.
+  'quickCapture.keptAsText': 'Some of the note was kept as text',
   'quickCapture.discarded': 'Note discarded',
   // Translators: Error toast when an agaric://capture link (an address that opens Quick capture
   // with some text) carries more text than fits.

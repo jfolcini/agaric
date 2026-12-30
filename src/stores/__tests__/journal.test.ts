@@ -31,6 +31,69 @@ describe('journal store', () => {
     expect(useJournalStore.getState().scrollToDate).toBeNull()
   })
 
+  // -- openMode --
+  describe('openMode', () => {
+    const FRIDAY = new Date(2026, 2, 13)
+    const opens = (currentDate: Date, from: 'daily' | 'weekly' = 'daily') => {
+      useJournalStore.setState({ mode: from, currentDate })
+      useJournalStore.getState().openMode('weekly')
+      expect(useJournalStore.getState().mode).toBe('weekly')
+      return useJournalStore.getState().scrollToDate
+    }
+    beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 2, 13, 12) }))
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('opens Week on today when it holds it, and any other week at its top', () => {
+      expect(opens(new Date(2026, 2, 9))).toBe('2026-03-13')
+      expect(opens(new Date(2026, 2, 8))).toBeNull()
+      expect(opens(new Date(2026, 2, 16))).toBeNull()
+    })
+
+    it('opens Week at its top on its first day', () => {
+      vi.setSystemTime(new Date(2026, 2, 9, 12))
+      expect(opens(FRIDAY)).toBeNull()
+    })
+
+    it('leaves a Week that comes back from another view where it was', () => {
+      expect(opens(FRIDAY, 'weekly')).toBeNull()
+    })
+
+    it('opens on today for a date given in Week', () => {
+      useJournalStore.setState({ mode: 'weekly', currentDate: new Date(2026, 2, 20) })
+      useJournalStore.getState().openMode('weekly', new Date(2026, 2, 9))
+      expect(useJournalStore.getState()).toMatchObject({
+        currentDate: new Date(2026, 2, 9),
+        scrollToDate: '2026-03-13',
+      })
+    })
+
+    it('scrolls nothing in the other modes', () => {
+      useJournalStore.setState({ currentDate: FRIDAY })
+      useJournalStore.getState().openMode('monthly')
+      expect(useJournalStore.getState()).toMatchObject({ mode: 'monthly', scrollToDate: null })
+    })
+
+    it('opens on today when the app starts in Week', async () => {
+      localStorage.setItem(
+        'agaric:journal',
+        JSON.stringify({
+          state: {
+            currentDateBySpace: { __legacy__: '2026-03-11' },
+            modeBySpace: { __legacy__: 'weekly' },
+            knownToday: '2026-03-12',
+          },
+          version: 1,
+        }),
+      )
+      vi.resetModules()
+      const { useJournalStore: started } = await import('@/stores/journal')
+      expect(started.getState()).toMatchObject({ mode: 'weekly', scrollToDate: '2026-03-13' })
+      localStorage.removeItem('agaric:journal')
+    })
+  })
+
   // -- setMode --
   it('setMode updates the mode', () => {
     useJournalStore.getState().setMode('weekly')

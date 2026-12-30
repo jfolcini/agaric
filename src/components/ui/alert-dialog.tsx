@@ -1,18 +1,25 @@
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 import type * as React from 'react'
+import { use } from 'react'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DIALOG_BODY_VIEWPORT_CLASS,
   DIALOG_CONTENT_BASE,
   keepFocusFromBehind,
+  ModalOpenContext,
   OVERLAY_SCRIM_CLASS,
 } from '@/components/ui/dialog-shared'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { cn } from '@/lib/utils'
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+  return (
+    <ModalOpenContext value={props.open ?? false}>
+      <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+    </ModalOpenContext>
+  )
 }
 AlertDialog.displayName = 'AlertDialog'
 
@@ -39,19 +46,23 @@ AlertDialogOverlay.displayName = 'AlertDialogOverlay'
 const AlertDialogContent = ({
   ref,
   className,
+  onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      data-slot="alert-dialog-content"
-      className={cn(DIALOG_CONTENT_BASE, className)}
-      onBlur={keepFocusFromBehind}
-      {...props}
-    />
-  </AlertDialogPortal>
-)
+}: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => {
+  const returnFocus = useReturnFocus(use(ModalOpenContext), onCloseAutoFocus, ref)
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        data-slot="alert-dialog-content"
+        className={cn(DIALOG_CONTENT_BASE, className)}
+        onBlur={keepFocusFromBehind}
+        {...returnFocus}
+        {...props}
+      />
+    </AlertDialogPortal>
+  )
+}
 
 AlertDialogContent.displayName = 'AlertDialogContent'
 

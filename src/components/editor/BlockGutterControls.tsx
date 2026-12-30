@@ -219,9 +219,8 @@ export const BlockGutterControls = React.memo(
         aria-keyshortcuts={toAriaKeyshortcuts(
           MOVE_BLOCK_SHORTCUTS.map(getShortcutKeys).join(' / '),
         )}
-        // Stable focus-fallback target for `BlockContextMenu`'s
-        // `handleCloseWithFocus`. The drag handle is the only
-        // gutter button guaranteed to render on every block.
+        // Where the focus goes when a link's popover closes (`EditableBlock`).
+        // The drag handle is the only gutter button guaranteed to render on every block.
         data-context-trigger="true"
         {...dragAttributes}
         {...dragListeners}
