@@ -323,6 +323,20 @@ describe('BlockDatePicker', () => {
     await waitFor(() => expect(chip).toHaveFocus())
   })
 
+  it('goes with its chip', async () => {
+    const user = userEvent.setup()
+    render(<OpenedFromChip />)
+    const chip = screen.getByRole('button', { name: 'Chip' })
+    await user.click(chip)
+    const popover = await screen.findByRole('dialog', { name: 'Due date' })
+
+    const { parentElement } = chip
+    chip.remove()
+    await waitFor(() => expect(popover).not.toBeInTheDocument())
+    // Back in its place, for React to unmount.
+    parentElement?.append(chip)
+  })
+
   it('a second press on the chip closes it', async () => {
     const user = userEvent.setup()
     render(<OpenedFromChip />)

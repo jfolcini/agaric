@@ -8,6 +8,7 @@
  */
 
 import type React from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
@@ -26,7 +27,7 @@ const TITLE_KEYS: Record<DatePickerMode, string> = {
   'repeat-until': 'datePicker.repeatUntilTitle',
 }
 
-/** The picker beside `chip`. */
+/** The picker beside `chip`, which goes when the chip does: its block scrolled away, or its page left. */
 function BesideChip({
   chip,
   name,
@@ -39,6 +40,14 @@ function BesideChip({
   children: React.ReactNode
 }): React.ReactElement {
   const returnFocus = useReturnFocus(true, undefined, undefined)
+  const close = useEffectEvent(onClose)
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      if (!chip.isConnected) close()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [chip])
   return (
     <Popover
       open

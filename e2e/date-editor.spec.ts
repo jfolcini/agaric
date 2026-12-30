@@ -334,6 +334,10 @@ test('the first date after a start takes the day typed at once after /due @edito
 test('a block’s date editor opens at its chip, and a second click on the chip closes it @editor', async ({
   page,
 }) => {
+  // Above the dated block, clear of the editor under its chip.
+  await seedSearchBlocks(page, [
+    { content: `[[${SEED_IDS.PAGE_MEETINGS}]]`, parentId: SEED_IDS.PAGE_QUICK_NOTES },
+  ])
   const id = await seedBlock(page, '2026-03-10')
   await openPage(page, PAGE)
   const chip = page.locator(`[data-block-id="${id}"] .due-date-chip`)
@@ -356,6 +360,13 @@ test('a block’s date editor opens at its chip, and a second click on the chip 
   await chip.click()
   await editor.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(chip).toHaveText('Today')
+
+  // It goes with its chip: here with the page.
+  await chip.click()
+  await expect(typeADate(page)).toBeFocused()
+  await page.getByTestId('block-link-chip').filter({ hasText: 'Meetings' }).click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Meetings')
+  await expect(editor).toHaveCount(0)
 })
 
 test('one date editor is open at a time: a press on another row’s controls closes it @journal @search @pages', async ({
