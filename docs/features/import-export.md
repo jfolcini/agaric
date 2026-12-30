@@ -172,6 +172,7 @@ The page header's menu → *Export* → *Copy as Markdown* (`Ctrl+Shift+E`) copi
 *Save as Markdown file*, beside it, saves the same text as `<title>.md`, with characters a file name cannot hold made `_` and a long title cut short.
 On Linux and Windows the file goes where the webview's downloads go.
 On macOS and Android Agaric writes it into Downloads itself and numbers a taken name (`notes (1).md`) rather than overwrite it; on Android a toast names the file.
+On Android, *Share…* in the same menu gives the page's title and text, with no formatting or properties, to the app you pick; a page too long for that has to be saved as a file.
 Every other file the app saves (the ZIP exports, an attachment, a diagram's SVG) is saved the same way.
 
 - The file opens with YAML front matter holding the page's properties, aliases and tags (and `template` on a template page), then a `# Title` line, then the blocks laid out as in *Edit as Markdown*.

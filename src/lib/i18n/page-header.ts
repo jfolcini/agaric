@@ -166,6 +166,12 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.printFailed': 'Could not open the print dialog',
   'pageHeader.markdownFileSaved': 'Saved {{fileName}} to Downloads',
   'pageHeader.markdownFileSaveFailed': 'Could not save the Markdown file',
+  // Translators: On Android, a menu item that gives the text of the page or block to another app,
+  // and why it could not.
+  'pageHeader.share': 'Share…',
+  'pageHeader.shareTooLong':
+    'This is too long to share as text. Save it as a Markdown file instead.',
+  'pageHeader.shareFailed': 'Could not share the text',
   'pageHeader.copyAppLink': 'Copy app link',
   'pageHeader.appLinkCopied': 'App link copied to clipboard',
   'pageHeader.appLinkCopyFailed': 'Could not copy the app link',

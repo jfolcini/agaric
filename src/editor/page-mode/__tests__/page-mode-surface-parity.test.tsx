@@ -118,6 +118,7 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   copyBlockContent: null,
   copyPlainText: null,
   copyMarkdown: null,
+  share: null,
   cut: 'onCopy',
   copy: 'onCopy',
   paste: 'onPaste',

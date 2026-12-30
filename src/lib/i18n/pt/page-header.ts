@@ -103,6 +103,10 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.printFailed': 'Não foi possível abrir a caixa de diálogo de impressão',
   'pageHeader.markdownFileSaved': '{{fileName}} salvo em Downloads',
   'pageHeader.markdownFileSaveFailed': 'Não foi possível salvar o arquivo Markdown',
+  'pageHeader.share': 'Compartilhar…',
+  'pageHeader.shareTooLong':
+    'O texto é longo demais para compartilhar. Salve-o como arquivo Markdown.',
+  'pageHeader.shareFailed': 'Não foi possível compartilhar o texto',
   'pageHeader.copyAppLink': 'Copiar link do aplicativo',
   'pageHeader.appLinkCopied': 'Link do aplicativo copiado para a área de transferência',
   'pageHeader.appLinkCopyFailed': 'Não foi possível copiar o link do aplicativo',

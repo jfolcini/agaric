@@ -858,6 +858,27 @@ describe('useJournalBlockCreation — blank last block', () => {
     expect(blocks()).toHaveLength(example.adds ? 4 : 3)
   })
 
+  it('adds a block below the blank one Enter made while the first create is out', async () => {
+    stubInvoke({ create_block: () => new Promise(() => undefined) })
+    mountDay([{ ...blank, content: 'words' }])
+    const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
+    const store = getPageStore('PEXIST')
+    const blocks = () => store?.getState().blocks ?? []
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    act(() => {
+      store?.setState({ blocks: [...blocks(), { ...blank, id: 'BY_ENTER' }] })
+      useBlockStore.getState().setFocused('BY_ENTER')
+    })
+
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    expect(blocks()).toHaveLength(4)
+    expect(useBlockStore.getState().focusedBlockId).toBe(blocks().at(-1)?.id)
+  })
+
   it('reads the block being added in the editor open on it', async () => {
     stubInvoke({ create_block: () => new Promise(() => undefined) })
     mountDay([{ ...blank, content: 'words' }])

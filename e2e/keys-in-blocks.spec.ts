@@ -673,7 +673,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     // The first takes the line's checkbox off, the second the empty task above, whose checkbox it gets.
     await page.keyboard.press('Backspace')
     await expectStored(page, pageId, [' {TODO}', 'Pay rent'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Backspace')
 
     await expectStored(page, pageId, ['Pay rent {TODO}'])
@@ -731,7 +731,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await expectStored(page, pageId, ['', 'Beta'])
     await page.keyboard.press('Backspace')
     await expect.poll(() => style(ids[0] as string)).toBe(false)
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('Backspace')
     await expectStored(page, pageId, ['Beta'])
     await expect.poll(() => style(ids[0] as string)).toBe(true)
@@ -951,7 +951,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       [0, 'two'],
       [1, 'under two'],
     ])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await edit(page, 'Blocks', ids, 0, 'end')
     await page.keyboard.press('Delete')
     await expectStored(page, pageId, ['onetwo', '>under two'])
@@ -964,7 +964,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await edit(page, 'Blocks', ids, 0, 'end')
     await page.keyboard.type(' two')
     await expectStored(page, pageId, ['one two'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await edit(page, 'Blocks', ids, 0, 0)
     await page.keyboard.press('Enter')
     await expectStored(page, pageId, ['', 'one two'])
@@ -995,7 +995,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
       await expect(page.locator('[data-zoom-crumb]').first()).toBeVisible()
       await expect.poll(async () => (await stored(page, pageId)).length).toBe(3)
       // Or one undo takes the line's making and its going together.
-      await outlastUndoGroup()
+      await outlastUndoGroup(page)
       await leave(page)
       await expect(page.locator('[data-zoom-crumb]')).toHaveCount(0)
       await expectStored(page, pageId, ['one', 'two'])
@@ -1061,7 +1061,7 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.type('more')
     await expectStored(page, pageId, ['one', '>words', '>more', 'two'])
-    await outlastUndoGroup()
+    await outlastUndoGroup(page)
     await page.keyboard.press('ArrowUp')
     await expect(page.locator('.ProseMirror-focused')).toHaveText('words')
     await caretSettled(page)

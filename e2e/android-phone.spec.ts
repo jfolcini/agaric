@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { RELEASES_URL } from '../src/lib/config'
 import {
+  activeMenu,
   activeSuggestionPopup,
   emitMockEvent,
   expect,
@@ -22,6 +23,7 @@ import {
   syncButton,
   syncChannelCount,
   test,
+  touchLongPress,
   typeSlashCommand,
   waitForBoot,
 } from './helpers'
@@ -80,6 +82,9 @@ async function bindShareBridge(page: Page, started: Pending = {}): Promise<void>
         takePendingAction: () => take('action'),
         setShortcutLabels: () => {},
         showKeyboard: () => {},
+        shareText: (...given: [title: string, text: string]) => {
+          Object.assign(window, { __shared: given })
+        },
       },
     })
   }, started)
@@ -142,6 +147,30 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
         .getByTestId('sortable-block')
         .filter({ hasText: /Shared on launch\s*Shared while open/ }),
     ).toHaveCount(1)
+  })
+
+  test("a page's text and a block's go to another app through Share… (#8047)", async ({ page }) => {
+    await bindShareBridge(page)
+    await waitForBoot(page)
+    await openPageMobile(page, 'Quick Notes')
+    const shared = () =>
+      page.evaluate(() => (window as unknown as { __shared?: [string, string] }).__shared)
+
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Export', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Share…', exact: true }).click()
+
+    await expect.poll(shared).toEqual(['Quick Notes', expect.stringMatching(/^Quick Notes\n\n/)])
+    const [, text] = (await shared()) ?? []
+
+    const block = page.getByTestId('sortable-block').first()
+    const line = (await block.getByTestId('block-static').textContent())?.trim() ?? ''
+    const id = await block.getAttribute('data-block-id')
+    await touchLongPress(page, `[data-testid="block-static"][data-block-id="${id}"]`)
+    await activeMenu(page).getByRole('menuitem', { name: 'Share…', exact: true }).tap()
+
+    await expect.poll(shared).toEqual(['', line])
+    expect(text).toContain(line)
   })
 
   test("the icon's shortcuts open over the page being edited, and its text is kept (#7613)", async ({

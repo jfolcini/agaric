@@ -121,6 +121,7 @@ import {
   restoreScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import {
+  AS_TEXT,
   type BlockPathPaste,
   caretAtJoin,
   type Landed,
@@ -267,8 +268,11 @@ export interface PageModeEditorHandle {
   cursor: () => BlockCaret | null
   /** Put the caret in the page's last block if it is empty, else in a new one after it; a canvas has none. */
   writeAtEnd?: () => void
-  /** Put the caret at the start of block `id`, by default the page's first; a canvas has none. */
-  writeAt?: (id: string | undefined) => void
+  /**
+   * Put the caret at the start of block `id`, by default the page's first, and say whether the
+   * editor was up to take it; a canvas has none.
+   */
+  writeAt?: (id: string | undefined) => boolean
 }
 
 export interface PageModeEditorProps {
@@ -1382,6 +1386,8 @@ function PageModeDocument({
             // edited, nothing typed is left to commit.
             const loaded = typedIn.get(id)
             if (loaded && blockById(editor.state.doc, id)?.eq(loaded)) typedIn.delete(id)
+          } else if (transaction.getMeta(AS_TEXT) === true) {
+            typedIn.set(id, blockById(editor.state.doc, id))
           } else if (!typedIn.has(id)) {
             const loaded = blockById(transaction.before, id)
             // Not a block cut and pasted back: page mode knew it before.
@@ -1528,8 +1534,9 @@ function PageModeDocument({
       },
       writeAt: (id) => {
         const current = editorRef.current
-        if (current === null) return
+        if (current === null) return false
         if (id === undefined || !cursorInto(current, id)) current.commands.focus('start')
+        return true
       },
     }),
     [],

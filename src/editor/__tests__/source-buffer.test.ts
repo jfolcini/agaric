@@ -825,6 +825,29 @@ describe('the clipboard', () => {
     ])
   })
 
+  it.each([
+    [
+      'a web page’s list and link come in as Markdown',
+      '<ul><li><b>a</b></li><li><a href="https://b.example">b</a></li></ul>',
+      '- **a**\n- [b](https://b.example)',
+    ],
+    ['words with no format, as they are', '<p>a *b*</p><p>c</p>', 'plain'],
+    [
+      'Markdown copied from a code editor, as it is',
+      '<div style="font-family: monospace; white-space: pre;"><div># a</div><div>- b</div></div>',
+      'plain',
+    ],
+  ])('%s', (_, html, text) => {
+    const ed = build([['', null]])
+    const data = new DataTransfer()
+    data.setData('text/html', html)
+    data.setData('text/plain', 'plain')
+
+    clipboard(ed, 'paste', data)
+
+    expect(readLines(ed.state.doc).text).toBe(text)
+  })
+
   it('text from outside pastes as lines without ids: a ^ID in it is text, and blank lines stay (D-a)', () => {
     const ed = build([['', null]])
     const data = new DataTransfer()

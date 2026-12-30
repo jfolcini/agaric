@@ -15,6 +15,7 @@ import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 function pageIconsOptions(spaceId: string | null) {
   return queryOptions({
@@ -61,6 +62,7 @@ export function watchPageIcon(
 
 /** Give a page of the active space `icon`, or remove its icon with `null`. */
 export async function setPageIcon(pageId: string, icon: string | null): Promise<void> {
+  const recorded = holdUndo(pageId)
   const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
   queryClient.setQueryData<ReadonlyMap<string, string>>(queryKey, (held) => {
     const icons = new Map(held)
@@ -73,6 +75,8 @@ export async function setPageIcon(pageId: string, icon: string | null): Promise<
     useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
   } catch (err) {
     reportIpcErrorWithReason('usePageIcons', 'pageHeader.iconFailed', err, t, { pageId })
+  } finally {
+    recorded()
   }
   // Also after a write that went through: a read that began before it has put back the old icon.
   await queryClient.invalidateQueries({ queryKey })

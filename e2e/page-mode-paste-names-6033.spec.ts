@@ -189,7 +189,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     expect(await pagesTitled(page, 'Fresh page')).toEqual([])
   })
 
-  test('text dropped from outside goes in where it is dropped, as text, not as a paste', async ({
+  test('text dropped from outside is pasted where it is dropped, a name as its link', async ({
     page,
   }) => {
     const title = 'Names dropped'
@@ -199,12 +199,10 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
 
     await dropFromOutside(page, 'see [[Fresh page]]', 1)
 
-    await expect(page.locator(`${EDITOR} [data-page-block]`).nth(1)).toHaveText(
-      'nextsee [[Fresh page]]',
-    )
+    await expect(page.locator(`${EDITOR} [data-testid="block-link-chip"]`)).toHaveText('Fresh page')
     await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
-    expect(await storedTexts(page, pageId)).toEqual(['Hello ', 'nextsee \\[\\[Fresh page\\]\\]'])
-    expect(await pagesTitled(page, 'Fresh page')).toEqual([])
+    const [fresh] = await pagesTitled(page, 'Fresh page')
+    expect(await storedTexts(page, pageId)).toEqual(['Hello ', `nextsee [[${fresh}]]`])
   })
 })

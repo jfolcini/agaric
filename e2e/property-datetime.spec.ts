@@ -6,13 +6,16 @@ import {
   activeMenu,
   activePopover,
   activeSheet,
+  answerHeld,
   chooseSelectOption,
   expect,
+  holdAnswer,
   ipc,
   navigateToView,
   openPage,
   openSettingsTab,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -68,10 +71,15 @@ test.describe('Datetime property @editor @pages', () => {
       .click()
     await sheet.getByRole('button', { name: 'standup value, date', exact: true }).click()
     await activePopover(page).getByRole('textbox', { name: 'Type a date' }).fill('2026-11-14')
+    // The day is saved at once, with the time it is; that answer comes after the time is typed.
+    await holdAnswer(page, 'set_property')
     await page.keyboard.press('Enter')
     const time = sheet.getByLabel('standup value, time', { exact: true })
     // WebKit's own time field made 1:00 of these figures.
     await time.fill('930')
+    await answerHeld(page)
+    await settleBackend(page)
+    await expect(time).toHaveValue('930')
     await time.press('Enter')
     await expect
       .poll(
