@@ -26,6 +26,8 @@ interface HighlightedBlock {
   cutInto: boolean
   /** The highlight ends before what is attached to the block, which shows under its text. */
   attachedAfter: boolean
+  /** The highlight starts after its last letter. */
+  touched: boolean
 }
 
 const WHOLE: TextSpan = { from: null, to: null }
@@ -71,6 +73,7 @@ export function highlightedBlocks(): HighlightedBlock[] {
         // In front of a picture that starts the text, `span` ends after it.
         cutInto: showsOutside(box) && ((!span.from && !span.to) || !shows(box, undefined, end)),
         attachedAfter: attached !== null && showsOutside(attached),
+        touched: !shows(box, [range.startContainer, range.startOffset]),
       },
     ]
   })
