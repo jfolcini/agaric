@@ -44,9 +44,8 @@
  * MUST therefore be ordered BEFORE `TaskPaste` and `ExternalLink` in the editor
  * extension list (they share the same `handlePaste` chain).
  *
- * Bundle gate: Turndown is loaded via dynamic `import()` INSIDE the
- * handler, so it stays out of the main chunk and only loads on the first HTML
- * paste.
+ * The converter comes with the editor, which is itself loaded on first use, not on the first
+ * paste: a line left while it loaded would lose what was pasted.
  *
  * Scope: headings, paragraphs, lists (incl. nesting), links, and
  * bold/italic/code/strike marks; plus tables, fenced code blocks,
@@ -64,7 +63,8 @@ import type { EditorView } from '@tiptap/pm/view'
 
 import { isOneAddress } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
-import type { OutlineBlock } from '@/editor/html-to-blocks'
+import { type OutlineBlock, outlineLine, outlineToDocument } from '@/editor/html-to-blocks'
+import { htmlToOutline } from '@/editor/inline-turndown'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
@@ -76,44 +76,23 @@ import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { scanNameTokens } from '@/lib/name-tokens'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
-import { useBlockStore } from '@/stores/blocks'
 
 /**
- * The `PASTE_BLOCKS` payload: what to paste, into which block, where in its
+ * The `PASTE_BLOCKS` payload: what to paste, where in the focused block's
  * text, and the block as a plain-text paste would leave it (`asText`, for the
  * toast's "Paste as text").
  */
 export interface PasteBlocksDetail {
   input: PasteInput
-  targetBlockId: string | null
   splice: PasteSplice
   asText: string
 }
 
 /**
- * Perform the async HTML → blocks conversion and insert the result. Runs AFTER
- * the handler has already claimed the paste (preventDefault via returning true),
- * so on any failure we fall back to inserting the plain-text payload to avoid
- * silently dropping the user's content.
+ * Insert what `body`, the clipboard's HTML, holds as blocks; its plain text when the conversion
+ * fails or finds none, so nothing pasted is dropped.
  *
- * The conversion is async (dynamic `import()` + DOM walk), and the single-block
- * roving editor view is unmounted on blur / navigation / Android suspend,
- * so the view may be DESTROYED by the time this resolves. Dispatching against a
- * destroyed view throws, so we early-return on `view.isDestroyed` after the
- * `import()` and in the plain-text fallback, which a rejected `import()` reaches
- * (mirroring the picker-plugin `editor.view?.isDestroyed` convention).
- *
- * `targetBlockId` is the focused block captured SYNCHRONOUSLY at paste time; it
- * is threaded into the `PASTE_BLOCKS` payload so the receiver can no-op when
- * focus has since moved to a different block, rather than routing structured
- * content into whatever block happens to be focused at resolution time.
- *
- * `precomputedBody`: `handlePaste` already parses `html` once (via
- * `parseUsableHtmlBody`) to decide usability, so it passes that SAME parsed
- * `body` here to avoid a redundant second `DOMParser` pass over the identical
- * string. Omitted, this parses `html` itself, as direct test calls rely on.
- *
- * `literal` — the caret sits in a table or a list inside the block, where the
+ * `literal`: the caret sits in a table or a list inside the block, where the
  * block path's splice would cut it in two: what would become blocks goes in as
  * the plain text's literal lines instead, as a text paste does there. With no
  * plain text (a clipboard carrying only `text/html`) the blocks' text goes in,
@@ -121,35 +100,18 @@ export interface PasteBlocksDetail {
  *
  * @internal Exported for testing.
  */
-export async function convertAndInsert(
+export function convertAndInsert(
   view: EditorView,
-  html: string,
+  body: ParentNode,
   plainText: string,
-  targetBlockId: string | null,
-  precomputedBody?: ParentNode,
   literal = false,
-): Promise<void> {
-  // The view may have been destroyed between claiming the paste and now.
-  if (view.isDestroyed) return
+): void {
   try {
-    // Lazy-load Turndown + the converter so they stay out of the main chunk and
-    // only load on the first HTML paste.
-    const [{ createInlineTurndown }, outline] = await Promise.all([
-      import('@/editor/inline-turndown'),
-      import('@/editor/html-to-blocks'),
-    ])
-
-    // The dynamic import is itself a turn, so re-check after it resolves.
-    if (view.isDestroyed) return
-
-    const body = precomputedBody ?? new DOMParser().parseFromString(html, 'text/html').body
-    const { inline } = createInlineTurndown()
-    const blocks = outline.htmlBodyToOutline(body, inline)
+    const blocks = htmlToOutline(body)
     const first = blocks[0]
 
     if (first === undefined) {
-      // Usable-looking HTML that yielded no blocks (e.g. only unsupported
-      // elements). Fall back to the plain-text payload rather than nothing.
+      // Usable-looking HTML that yielded no blocks (e.g. only unsupported elements).
       insertPlainText(view, plainText)
       return
     }
@@ -161,39 +123,16 @@ export async function convertAndInsert(
     // unless the caret is in a table or a list, where they go in as literal
     // lines.
     const line = blocks.length === 1 ? asLine(first, view) : null
-    const single = line !== null
-    if (single || literal) {
-      // The single roving TipTap view can be handed to a DIFFERENT block
-      // during the async conversion turn WITHOUT being destroyed (the view object
-      // survives; only its document / active block changes), so `isDestroyed`
-      // does not catch a focus handoff. The inline insert lands at the CURRENT
-      // caret, so re-check that the focused block still matches the paste-time
-      // `targetBlockId` before splicing marks; if focus has moved, abort rather
-      // than corrupt whatever block is now focused. Mirrors the multi-block
-      // receiver's guard (useBlockTreeEventListeners.ts) and the picker-handoff
-      // precedent. `targetBlockId == null` keeps prior behaviour.
-      if (targetBlockId != null && useBlockStore.getState().focusedBlockId !== targetBlockId) {
-        logger.warn('htmlPaste', 'Discarding inline HTML paste: focus moved since paste', {
-          targetBlockId,
-          focusedBlockId: useBlockStore.getState().focusedBlockId,
-        })
-        return
-      }
-      if (single) insertInlineMarkdown(view, line)
-      else {
-        const lines = plainText.length > 0 ? plainText : blocks.map(outline.outlineLine).join('\n')
-        insertLiteralLines(view, lines)
-      }
-      return
+    if (line !== null) insertInlineMarkdown(view, line)
+    else if (literal) {
+      const lines = plainText.length > 0 ? plainText : blocks.map(outlineLine).join('\n')
+      insertLiteralLines(view, lines)
+    } else {
+      // Multi-block (or nested / heading / list) → materialize via the focused
+      // BlockTree's `pasteBlocks`, as the Document text a copy of those blocks
+      // writes.
+      dispatchPasteBlocks(view, { kind: 'text', text: outlineToDocument(blocks) }, plainText)
     }
-
-    // Multi-block (or nested / heading / list) → materialize via the focused
-    // BlockTree's `pasteBlocks`, as the Document text a copy of those blocks
-    // writes. Routed through the focus-keyed block command bus so exactly the
-    // owning tree handles it. The captured `targetBlockId` lets the receiver
-    // reject the paste if focus has since moved.
-    const text = outline.outlineToDocument(blocks)
-    dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
   } catch (err) {
     logger.warn('htmlPaste', 'conversion failed; falling back to plain text', undefined, err)
     insertPlainText(view, plainText)
@@ -324,14 +263,9 @@ function insertLiteralLines(view: EditorView, text: string, link?: boolean): voi
 }
 
 /** Route `input` to the block-paste path, spliced at the selection. */
-function dispatchPasteBlocks(
-  view: EditorView,
-  input: PasteInput,
-  plainText: string,
-  targetBlockId: string | null,
-): void {
+function dispatchPasteBlocks(view: EditorView, input: PasteInput, plainText: string): void {
   const asText = toMarkdown(view.state.tr.replaceSelection(literalLines(view, plainText)).doc)
-  const detail: PasteBlocksDetail = { input, targetBlockId, splice: pasteSplice(view), asText }
+  const detail: PasteBlocksDetail = { input, splice: pasteSplice(view), asText }
   dispatchBlockCommand('PASTE_BLOCKS', detail)
 }
 
@@ -452,9 +386,6 @@ export const pastedLine = (text: string, _plain: boolean, view: EditorView): str
 /** Insert raw text at the caret (plain-text fallback). */
 function insertPlainText(view: EditorView, text: string): void {
   if (text.length === 0) return
-  // The catch-path fallback: a rejected `import()` lands here after the view
-  // may have been destroyed mid-conversion.
-  if (view.isDestroyed) return
   view.dispatch(view.state.tr.insertText(text))
 }
 
@@ -499,20 +430,13 @@ export const HtmlPaste = Extension.create({
             }
 
             if (own?.kind === 'blocks') {
-              const { focusedBlockId } = useBlockStore.getState()
-              dispatchPasteBlocks(view, own, plainText, focusedBlockId)
+              dispatchPasteBlocks(view, own, plainText)
               return true
             }
 
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
             const body = own === null ? parseUsableHtmlBody(html) : null
-
-            // Capture the focused (paste-target) block id SYNCHRONOUSLY: the
-            // conversion is async, so by the time multi-block content is routed
-            // through the bus the focus may have moved. Threading the captured
-            // id lets the receiver reject a paste into the wrong block.
-            const targetBlockId = useBlockStore.getState().focusedBlockId
 
             if (!body) {
               // No usable HTML → text worth reading as blocks goes to the
@@ -526,14 +450,11 @@ export const HtmlPaste = Extension.create({
               }
               // Front matter alone reads as no block, which the block path refuses.
               if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
-              else dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
+              else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
               return true
             }
 
-            // Claim the paste synchronously (the conversion is async). The
-            // async path inserts structured content, or the plain-text payload
-            // on any failure, so content is never silently dropped.
-            void convertAndInsert(view, html, plainText, targetBlockId, body, inside)
+            convertAndInsert(view, body, plainText, inside)
             return true
           },
         },

@@ -324,7 +324,8 @@ export function NewPageDialog({
                 setTitle(e.target.value)
                 writePreference(PREFERENCES.newPageDraft, e.target.value)
                 clearCreateError()
-                search.schedule(e.target.value)
+                // The page being made has its name: a later search would call it off.
+                if (!submitting) search.schedule(e.target.value)
               }}
               onFocus={({ target }) => {
                 // As it opens, typing replaces the title kept from before.

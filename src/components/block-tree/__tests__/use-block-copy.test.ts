@@ -117,7 +117,7 @@ describe('useBlockCopy', () => {
 
   it.each([
     ['a copy', (copy: (ids: string[], isCut: boolean) => Promise<unknown>) => copy(['A'], false)],
-    ['a copy as Markdown', () => copyBlocksAs(['A'], 'markdown')],
+    ['a copy as Markdown', () => copyBlocksAs([['A']], 'markdown')],
   ])('%s that reads as the cut before it moves nothing', async (_what, copyAgain) => {
     const day = dayOf('DAY_0', 'A', 'B')
     day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })

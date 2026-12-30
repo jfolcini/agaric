@@ -70,10 +70,10 @@ describe('a link whose words are code', () => {
     expect(stored()).toEqual([`${link}!`])
   })
 
-  it('takes no other mark, which would not be stored', () => {
+  it('can be bold', () => {
     typedInto('`npm ci`', '')
     editor.chain().selectAll().toggleBold().run()
-    expect(editor.getHTML()).not.toContain('<strong>')
+    expect(stored()).toEqual(['**`npm ci`**'])
   })
 })
 

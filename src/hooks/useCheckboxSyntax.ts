@@ -20,12 +20,11 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reloadIfRepeating, setTodoState, TaskStateKept } from '@/lib/repeat-utils'
 import type { TodoState } from '@/lib/task-states'
-import type { PageBlockState } from '@/stores/page-blocks'
+import { type PageBlockState, typedBlock } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
 
 export interface UseCheckboxSyntaxParams {
   focusedBlockId: string | null
-  rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
   t: TFunction
 }
@@ -34,34 +33,36 @@ export type CheckboxSyntaxHandler = (state: TodoState) => void
 
 export function useCheckboxSyntax({
   focusedBlockId,
-  rootParentId,
-  pageStore,
+  pageStore: own,
   t,
 }: UseCheckboxSyntaxParams): CheckboxSyntaxHandler {
   return useCallback(
     (state: TodoState) => {
-      if (!focusedBlockId) return
-      void pageStore.getState().optimisticWrite(focusedBlockId, ({ blocksById }) => {
-        const wasTask = (blocksById.get(focusedBlockId)?.todo_state ?? null) !== null
+      const typed = typedBlock(focusedBlockId, own)
+      if (!typed) return
+      const { blockId, pageStore } = typed
+      void pageStore.getState().optimisticWrite(blockId, ({ blocksById }) => {
+        const wasTask = (blocksById.get(blockId)?.todo_state ?? null) !== null
         return {
           patch: { todo_state: state },
-          send: () => setTodoState(focusedBlockId, state),
+          send: () => setTodoState(blockId, state),
           failed: (err: unknown) => {
             if (err instanceof TaskStateKept) return
-            logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
+            logger.error('useCheckboxSyntax', 'setTodoState failed', { blockId, state }, err)
             notify.error(t('blockTree.setTaskStateFailed'))
           },
           commit: async ({ op_refs }: { op_refs: OpRef[] }) => {
             // The state and the style it takes off are one undo entry.
-            const cleared = wasTask ? [] : await clearListStyles([focusedBlockId])
+            const cleared = wasTask ? [] : await clearListStyles([blockId])
+            const { rootParentId } = pageStore.getState()
             if (rootParentId) {
               useUndoStore.getState().onNewAction(rootParentId, [...op_refs, ...cleared])
             }
-            void reloadIfRepeating(focusedBlockId, state, pageStore)
+            void reloadIfRepeating(blockId, state, pageStore)
           },
         }
       })
     },
-    [focusedBlockId, rootParentId, t, pageStore],
+    [focusedBlockId, t, own],
   )
 }

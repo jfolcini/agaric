@@ -260,6 +260,15 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
   return typeof state.doc.resolve === 'function'
 }
 
+/** What is selected is no text but a block of its own, a display equation or a rule. */
+function onBlockAtom(state: EditorState): boolean {
+  return (
+    isProseMirrorState(state) &&
+    'node' in state.selection &&
+    !state.selection.$from.parent.inlineContent
+  )
+}
+
 /**
  * The caret is on the block's first (`'up'`) or last (`'down'`) visual line, so
  * that arrow leaves the block: ProseMirror's `endOfTextblock` for the
@@ -268,6 +277,10 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
 function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
   const { state, view } = editor
   if (dir === 'up' ? isAtDocStart(state) : isAtDocEnd(state)) return true
+  if (onBlockAtom(state)) {
+    const { from, to } = state.selection
+    return dir === 'up' ? from === 0 : to === state.doc.content.size
+  }
   const probe = getSelectionProbe()
   if (!view || !probe || !isProseMirrorState(state) || !state.selection.empty) return false
   const { doc, selection }: ProseMirrorState = state
@@ -369,6 +382,7 @@ export function handleBlockKeyDown(
     // splitListItem so the block can gain items, rather than flushing and
     // creating a new sibling block.
     inList: editor.isActive?.('listItem') ?? false,
+    onBlockAtom: onBlockAtom(editor.state),
     onMath: isProseMirrorState(editor.state) && enterOpensMath(editor.state),
     // A revealed Markdown marker beside the caret takes Backspace and the
     // arrow toward it (`markdown-reveal.ts`), so those keys stay in the block.
@@ -418,6 +432,8 @@ interface KeyContext {
   inTable: boolean
   /** Selection is inside a list item (#2276 — Enter defers to splitListItem). */
   inList: boolean
+  /** A block of its own is selected (`onBlockAtom`), on whose sides no caret can be. */
+  onBlockAtom: boolean
   /** An equation is selected, and Enter opens its LaTeX (`enterOpensMath`). */
   onMath: boolean
   /** A revealed Markdown marker sits right before / after the caret (#5689). */
@@ -432,12 +448,18 @@ interface KeyContext {
 /**
  * Which way ArrowLeft / ArrowRight leaves the block, if it does: past the edge
  * it points at, which is the start (`'prev'`) or the end (`'next'`) by the
- * paragraph's direction. An empty block, at both, runs left to right. A
- * revealed marker on that side takes the arrow.
+ * paragraph's direction, or past a block of its own that is selected there. An
+ * empty block, at both, runs left to right. A revealed marker on that side takes
+ * the arrow.
  */
 function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   const side = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null
-  if (side === null || !(ctx.atStart || ctx.atEnd) || !ctx.leaves(side)) return null
+  if (side === null) return null
+  if (ctx.onBlockAtom) {
+    if (side === 'left') return ctx.onFirstLine ? 'prev' : null
+    return ctx.onLastLine ? 'next' : null
+  }
+  if (!(ctx.atStart || ctx.atEnd) || !ctx.leaves(side)) return null
   if (ctx.atStart && !(ctx.atEnd && side === 'right')) return ctx.markerBeforeCaret ? null : 'prev'
   return ctx.markerAfterCaret ? null : 'next'
 }

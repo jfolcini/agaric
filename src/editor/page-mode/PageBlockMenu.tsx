@@ -37,7 +37,6 @@ import { takesEmoji } from '@/editor/insert-emoji'
 import {
   canMerge,
   deleteBlocks,
-  duplicateBlocks,
   mergeBlock,
   moveBlocks,
   selectedBlockIds,
@@ -70,10 +69,12 @@ export interface PageBlockMenuActions {
   openHistory: (id: string) => void
   /** Ask which page the blocks of `ids` go to. */
   openMoveToPage: (ids: string[]) => void
+  /** Copy the blocks `ids`, with the blocks under them and all they hold, after the last. */
+  duplicate: (ids: string[]) => void
   /** Run a slash item at the caret. */
   command: (item: PickerItem) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
-  turnInto: (id: string, item: PickerItem) => void
+  turnInto: (ids: string[], item: PickerItem) => void
 }
 
 export interface PageBlockMenuProps {
@@ -334,7 +335,7 @@ function menuActions(
     onMoveDown: once('moveDown', () => run(moveBlocks(roots, 1))),
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
-    onDuplicate: (id) => run(duplicateBlocks([id])),
+    onDuplicate: (id) => actions.current.duplicate([id]),
     onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
     onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),
@@ -346,7 +347,7 @@ function menuActions(
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`
       const item = [...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].find((c) => c.id === itemId)
-      if (item !== undefined) actions.current.turnInto(id, item)
+      if (item !== undefined) actions.current.turnInto([id], item)
     },
     ...(takesEmoji(blockText(editor, menu.blockId).read())
       ? {

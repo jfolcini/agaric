@@ -114,6 +114,7 @@ function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) =
   const rovingRef = { current: handle as RovingEditorHandle | null }
   const state = store.getState()
   return renderHook(() => {
+    const focusedBlockId = useBlockStore((s) => s.focusedBlockId)
     const handleFlush = useBlockFlush({
       rovingEditorRef: rovingRef,
       edit: state.edit,
@@ -122,7 +123,7 @@ function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) =
       pageStore: store,
     })
     return useBlockActionOrchestration({
-      focusedBlockId: 'A',
+      focusedBlockId,
       // `collapsedVisible` is brand-gated so no command path can be handed the
       // un-zoomed page list. These tests are not zoomed, where the real
       // derivation returns the page list verbatim; stand in for it.
@@ -219,7 +220,7 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
   // The split focuses its last block only once its creates land, so the editor
   // holds nothing meanwhile: an Enter then would split an emptied doc and add a
   // stray empty sibling.
-  it('drops an Enter pressed while the split is still creating its blocks', async () => {
+  it('an Enter pressed while the split is still creating its blocks acts after the last one', async () => {
     const bravoCreated = deferred<void>()
     const answer = mockedInvoke.getMockImplementation()
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
@@ -229,7 +230,16 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
       return answer?.(cmd, args)
     })
     const handle = makeHandle('A', 'alpha\n\nbravo\n\ncharlie')
-    const { result } = renderOnA(handle, vi.fn())
+    // Focusing a block mounts it, holding what is stored.
+    const { result } = renderOnA(handle, (id) => {
+      useBlockStore.setState({ focusedBlockId: id })
+      const content = store.getState().blocksById.get(id ?? '')?.content ?? ''
+      Object.assign(handle, {
+        activeBlockId: id,
+        getMarkdown: () => content,
+        unmount: () => content,
+      })
+    })
 
     let first: Promise<void> = Promise.resolve()
     act(() => {
@@ -240,16 +250,20 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
     await act(async () => {
       await result.current.handleEnterSave()
     })
-    expect(mockedInvoke).not.toHaveBeenCalledWith(
-      'create_block',
-      expect.objectContaining({ content: '' }),
-    )
+    expect(store.getState().blocks.at(-1)?.content).not.toBe('')
 
     bravoCreated.resolve()
     await act(async () => {
       await first
     })
-    expect(store.getState().blocks.map((b) => b.content)).toEqual(['alpha', 'bravo', 'charlie'])
+    await waitFor(() =>
+      expect(store.getState().blocks.map((b) => b.content)).toEqual([
+        'alpha',
+        'bravo',
+        'charlie',
+        '',
+      ]),
+    )
   })
 
   it.each([

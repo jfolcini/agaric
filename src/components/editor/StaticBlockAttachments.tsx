@@ -10,13 +10,15 @@
  * `hasAttachments`), so `attachments` here is always a non-empty, settled
  * list.
  *
- * A picture the block's text draws is left out: it would show twice. It stays
+ * A picture the block's text draws is left out: it would show twice. So is one
+ * that was moved into another block of the page, which draws it. Either stays
  * where the block has a width, an alignment or a caption, which only the
  * attached copy shows and edits.
  */
 
 import type React from 'react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import type { AttachmentRendererProps } from '@/components/attachments/AttachmentRenderer'
 import { AttachmentRenderer } from '@/components/attachments/AttachmentRenderer'
@@ -24,7 +26,9 @@ import { useImageProperties } from '@/components/editor/useImageProperties'
 import { ImageLightbox } from '@/components/rendering/ImageLightbox'
 import { Spinner } from '@/components/ui/spinner'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
+import { attachmentRef } from '@/lib/attachment-ref'
 import { openUrl } from '@/lib/open-url'
+import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 
 // Lazy-load PdfViewerDialog to avoid bundling pdfjs-dist on initial load
 const LazyPdfViewerDialog = lazy(() =>
@@ -47,7 +51,8 @@ export function StaticBlockAttachments({
   // StaticBlock only mounts this component once attachments have settled
   // (`!attachmentsLoading && attachments.length > 0`), so an image test here
   // matches the prior `hasImageAttachments` gate.
-  const hasImageAttachments = attachments.some((a) => a.mime_type.startsWith('image/'))
+  const pictures = attachments.flatMap((a) => (a.mime_type.startsWith('image/') ? [a.id] : []))
+  const hasImageAttachments = pictures.length > 0
 
   const {
     imageWidth,
@@ -58,10 +63,16 @@ export function StaticBlockAttachments({
     setImageAlignment,
     setImageCaption,
   } = useImageProperties(blockId, hasImageAttachments)
-  const [imageHovered, setImageHovered] = useState(false)
-  const shown = hasImageProperties
-    ? attachments
-    : attachments.filter((a) => !a.mime_type.startsWith('image/') || !inlineImages.includes(a.id))
+  const drawn = usePageBlockStoreOptional(
+    useShallow((s) =>
+      pictures.filter(
+        (id) =>
+          inlineImages.includes(id) ||
+          s.blocks.some((b) => b.id !== blockId && b.content?.includes(attachmentRef(id))),
+      ),
+    ),
+  )
+  const shown = hasImageProperties ? attachments : attachments.filter((a) => !drawn.includes(a.id))
 
   // PDF viewer dialog state
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false)
@@ -131,10 +142,8 @@ export function StaticBlockAttachments({
         blockId={blockId}
         attachments={shown}
         imageWidth={imageWidth}
-        imageHovered={imageHovered}
         imageAlignment={imageAlignment}
         imageCaption={imageCaption}
-        onImageHoveredChange={setImageHovered}
         onImageWidthChange={setImageWidth}
         onImageAlignmentChange={setImageAlignment}
         onImageCaptionChange={setImageCaption}

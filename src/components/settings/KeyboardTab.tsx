@@ -79,11 +79,12 @@ export function KeyboardTab(): React.ReactElement {
   )
   const customCount = shortcuts.filter((s) => s.isCustom).length
 
-  // Validate the in-progress edit value (only meaningful while editing).
+  // Validate the in-progress edit value; the key the action has, or that it has none, is no error.
+  const actionKeys = shortcuts.find((s) => s.id === editingId)?.keys
   const validationError = useMemo<BindingValidationError | null>(() => {
-    if (!editingId) return null
+    if (!editingId || editedKeys === actionKeys) return null
     return validateBindingInput(editedKeys)
-  }, [editingId, editedKeys])
+  }, [editingId, editedKeys, actionKeys])
   // `'empty'` has its own message below the list; the other two are
   // blocking errors rendered inline next to the input.
   const inlineError = validationError === 'modifierOnly' || validationError === 'unknownKey'
@@ -334,7 +335,7 @@ export function KeyboardTab(): React.ReactElement {
           </div>
 
           {/* Empty binding validation message */}
-          {editingId && !editValue.trim() && (
+          {validationError === 'empty' && (
             <FieldError id="kbd-empty-binding-error">
               {t('keyboard.settings.emptyBinding')}
             </FieldError>
