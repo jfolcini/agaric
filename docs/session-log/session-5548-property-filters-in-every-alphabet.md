@@ -1,4 +1,4 @@
-# Session 5543 — a property filter ignores capital letters in every alphabet
+# Session 5548 — a property filter ignores capital letters in every alphabet
 
 A filter on a property text ignored case from a to z only, so `prop:school=école` missed *École*. *Is*, *contains* and *starts with* now ignore the case of every letter, on every surface that compares a property text: search, query blocks, Advanced query, backlink filters, and the blocks listed by property.
 
