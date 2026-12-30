@@ -95,7 +95,7 @@ export async function copyBlocks(rootsByPage: string[][], withChildren = true): 
   // Loaded on the first copy: it parses and writes Markdown.
   const { copiedForms } = await import('@/editor/block-clipboard')
   await writeCopy(copiedForms(text))
-  // The cut before it reads the same when the block it moved is copied, and that copy moves nothing.
+  // The cut before it can read the same, and this copy moves nothing.
   rememberCut([], '')
   return text
 }
@@ -112,6 +112,7 @@ export async function copyBlocksAs(
   if (text.trim() === '') return false
   const { markdownOf, plainTextOf } = await import('@/editor/block-clipboard')
   await writeText(form === 'markdown' ? markdownOf(text) : plainTextOf(text))
+  rememberCut([], '')
   return true
 }
 

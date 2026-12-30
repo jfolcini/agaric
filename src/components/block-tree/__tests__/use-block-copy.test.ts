@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { copyBlocksAs } from '@/components/block-tree/copy-blocks'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
@@ -114,14 +115,17 @@ describe('useBlockCopy', () => {
     expect(day.getState().blocks).toHaveLength(1)
   })
 
-  it('a copy that reads as the cut before it is a copy, and moves nothing', async () => {
+  it.each([
+    ['a copy', (copy: (ids: string[], isCut: boolean) => Promise<unknown>) => copy(['A'], false)],
+    ['a copy as Markdown', () => copyBlocksAs(['A'], 'markdown')],
+  ])('%s that reads as the cut before it moves nothing', async (_what, copyAgain) => {
     const day = dayOf('DAY_0', 'A', 'B')
     day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
     const { copy } = setup(day)
     const pasted = () => ownCopy('<p>A</p>', writeCopy.mock.lastCall?.[0].documentText ?? '')
     await copy(['A'], true)
     expect(pasted()).toMatchObject({ kind: 'blocks', cut: ['A'] })
-    await copy(['A'], false)
+    await copyAgain(copy)
     expect(pasted()).toBeNull()
   })
 
