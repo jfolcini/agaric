@@ -12,6 +12,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { backendBlocks, openInPageMode, openPageByTitle, seedPage } from './page-mode'
 
 /**
  * Moving between blocks from the keyboard: a keyboard-only user starts
@@ -341,4 +342,154 @@ test.describe('An arrow past the page edge keeps the block @editor', () => {
       await expect(liveEditor(page)).toHaveText(edge === 'end' ? 'still here!' : '!still here')
     })
   }
+})
+
+test.describe('The caret walks a page like one text @editor', () => {
+  const TITLE = 'A walk'
+  const LINE = 'The quick brown fox jumps over'
+
+  async function open(page: Page, rows: ReadonlyArray<readonly [number, string]>) {
+    await waitForBoot(page)
+    const seeded = await seedPage(page, TITLE, rows)
+    await openPageByTitle(page, TITLE)
+    return seeded
+  }
+
+  /** Press `key` and wait until block `id` is the one edited. */
+  async function pressInto(page: Page, key: string, id: string | undefined): Promise<void> {
+    await page.keyboard.press(key)
+    await expect.poll(() => editingBlockId(page)).toBe(id)
+  }
+
+  test('ArrowDown and ArrowUp cross a divider, a formula and a short line in their column', async ({
+    page,
+  }) => {
+    const { ids } = await open(page, [
+      [0, LINE],
+      [0, '---'],
+      [0, 'x'],
+      [0, '$$\nE\n$$'],
+      [0, LINE],
+    ])
+    await focusBlockById(page, ids[0] as string)
+    await placeCaret(page, 20)
+    for (const id of ids.slice(1)) await pressInto(page, 'ArrowDown', id)
+    expect(Math.abs((await caret(page)).offset - 20)).toBeLessThanOrEqual(1)
+    for (const id of ids.slice(0, -1).toReversed()) await pressInto(page, 'ArrowUp', id)
+    expect(Math.abs((await caret(page)).offset - 20)).toBeLessThanOrEqual(1)
+
+    // Another key ends the walk: the next one starts where the caret is then.
+    await placeCaret(page, 5)
+    await page.keyboard.press('ArrowLeft')
+    for (const id of ids.slice(1)) await pressInto(page, 'ArrowDown', id)
+    expect(Math.abs((await caret(page)).offset - 4)).toBeLessThanOrEqual(1)
+  })
+
+  test('Left and Right cross a divider, and by word go on into the next line', async ({ page }) => {
+    const { ids } = await open(page, [
+      [0, 'one two'],
+      [0, '---'],
+      [0, 'three four'],
+    ])
+    await focusBlockById(page, ids[0] as string)
+    await placeCaret(page, 'one two'.length)
+    await pressInto(page, 'ArrowRight', ids[1])
+    await pressInto(page, 'Control+ArrowRight', ids[2])
+    expect((await caret(page)).offset).toBe(0)
+    await pressInto(page, 'Control+ArrowLeft', ids[1])
+    await pressInto(page, 'ArrowLeft', ids[0])
+    expect((await caret(page)).atEnd).toBe(true)
+  })
+
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`Enter at the end of a line with lines under it opens the first of them (${mode})`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await open(page, [
+        [0, 'plan'],
+        [1, 'first'],
+        [0, 'after'],
+      ])
+      if (mode === 'Page') {
+        await openInPageMode(page, TITLE, 3)
+        await page.locator(`[data-page-block-id="${ids[0]}"] p`).click()
+        await page.keyboard.press('End')
+      } else {
+        await focusBlockById(page, ids[0] as string)
+        await placeCaret(page, 'plan'.length)
+      }
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('new')
+      await page.keyboard.press('Escape')
+      await expect
+        .poll(async () => (await backendBlocks(page, pageId)).map((b) => `${b.depth} ${b.text}`))
+        .toEqual(['0 plan', '1 new', '1 first', '0 after'])
+    })
+  }
+
+  test('Enter at the end of a folded line opens the line after it', async ({ page }) => {
+    const { pageId, ids } = await open(page, [
+      [0, 'plan'],
+      [1, 'first'],
+      [0, 'after'],
+    ])
+    await focusBlockById(page, ids[0] as string)
+    await placeCaret(page, 'plan'.length)
+    await page.keyboard.press('Control+.')
+    await expect(staticBlock(page, ids[1] as string)).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('new')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(async () => (await backendBlocks(page, pageId)).map((b) => `${b.depth} ${b.text}`))
+      .toEqual(['0 plan', '1 first', '0 new', '0 after'])
+  })
+
+  test('PageDown and PageUp take the caret along, Ctrl+End and Ctrl+Home go to the ends', async ({
+    page,
+  }) => {
+    const { ids } = await open(
+      page,
+      Array.from({ length: 80 }, (_, i) => [0, `${LINE} ${i}`] as const),
+    )
+    const caretTop = () =>
+      liveEditor(page).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+    const index = async () => ids.indexOf((await editingBlockId(page)) as string)
+    await focusBlockById(page, ids[3] as string)
+    await placeCaret(page, 20)
+    const start = await caretTop()
+
+    await page.keyboard.press('PageDown')
+    await expect.poll(index).toBeGreaterThan(12)
+    await expect(liveEditor(page)).toBeFocused()
+    const down = await index()
+    expect(Math.abs((await caretTop()) - start)).toBeLessThan(40)
+    expect(Math.abs((await caret(page)).offset - 20)).toBeLessThanOrEqual(1)
+
+    await page.keyboard.press('PageUp')
+    await expect.poll(index).toBeLessThan(down - 8)
+
+    // Two presses before the next frame are two steps.
+    await page.evaluate(() => {
+      for (let i = 0; i < 2; i++) {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }),
+        )
+      }
+    })
+    await expect.poll(index).toBeGreaterThan(down + 8)
+
+    // The first press goes to the line's own end, as in a long one.
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Control+End')
+    await expect.poll(index).toBe(79)
+    await expect(liveEditor(page)).toBeInViewport()
+    expect((await caret(page)).atEnd).toBe(true)
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Control+Home')
+    await expect.poll(index).toBe(0)
+    await expect(liveEditor(page)).toBeInViewport()
+    await page.keyboard.type('Z')
+    await expect(liveEditor(page)).toHaveText(`Z${LINE} 0`)
+  })
 })
