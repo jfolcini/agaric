@@ -14,6 +14,7 @@
 import { useCallback } from 'react'
 import type { StoreApi } from 'zustand'
 
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
@@ -236,16 +237,10 @@ export function useBlockProperties(
           commit: () => {
             const { rootParentId } = pageStore.getState()
             if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
-
-            const PRIORITY_LABELS: Record<string, string> = {
-              '1': 'High',
-              '2': 'Medium',
-              '3': 'Low',
-            }
             announce(
-              i18n.t('announce.prioritySet', {
-                level: nextState ? (PRIORITY_LABELS[nextState] ?? nextState) : 'none',
-              }),
+              nextState === null
+                ? i18n.t('announce.priorityCleared')
+                : i18n.t('announce.prioritySet', { level: priorityLabel(nextState) }),
             )
           },
         }

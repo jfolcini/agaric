@@ -32,7 +32,7 @@
  *
  * Security: the HTML is UNTRUSTED and there is no sanitizer in the paste path,
  * so the Turndown instance must be built via {@link createInlineTurndown},
- * which strips `script`/`style`/`noscript` and clamps link hrefs to http(s).
+ * which strips `script`/`style`/`noscript` and clamps link hrefs to addresses that are safe to open.
  * Image `src` is clamped here via the SAME {@link isValidHttpUrl} — a
  * `javascript:`/`data:` image src is dropped rather than emitted.
  */
@@ -83,6 +83,7 @@ const BLOCK_SELECTOR = [
   'PRE',
   'BLOCKQUOTE',
   'HR',
+  'DETAILS',
 ].join(',')
 /**
  * Executable / presentational elements whose CONTENT must never leak into a
@@ -151,17 +152,37 @@ function walkTable(
 ): void {
   const rows = Array.from(table.querySelectorAll('tr'))
   const matrix: string[][] = []
+  // A column no cell begins in is there for a merged one alone, as `colspan="100%"` makes them.
+  let columnCount = 0
   // A column's alignment is its first cell's that has one, as `serializeTable` reads it.
   const aligns: (TableCellAlign | null)[] = []
+  // For how many more rows a merged cell above covers each column.
+  const covered: number[] = []
   for (const row of rows) {
     const cells = Array.from(row.children).filter((c) => c.tagName === 'TD' || c.tagName === 'TH')
     if (cells.length === 0) continue
-    for (const [i, cell] of cells.entries()) aligns[i] ??= cellAlign(cell)
-    matrix.push(cells.map((c) => escapeTableCell(inline(c))))
+    const line: string[] = []
+    const skipCovered = (): void => {
+      for (let left = covered[line.length]; left; left = covered[line.length]) {
+        covered[line.length] = left - 1
+        line.push('')
+      }
+    }
+    for (const cell of cells) {
+      skipCovered()
+      const { colSpan, rowSpan } = cell as HTMLTableCellElement
+      aligns[line.length] ??= cellAlign(cell)
+      columnCount = Math.max(columnCount, line.length + 1)
+      for (let i = 0; i < colSpan; i++) {
+        covered[line.length] = rowSpan - 1
+        line.push(i === 0 ? escapeTableCell(inline(cell)) : '')
+      }
+    }
+    skipCovered()
+    matrix.push(line)
   }
   if (matrix.length === 0) return
 
-  const columnCount = matrix.reduce((max, r) => Math.max(max, r.length), 0)
   const toRow = (cells: string[]): string => {
     const padded = Array.from({ length: columnCount }, (_, i) => cells[i] ?? '')
     return `| ${padded.join(' | ')} |`
@@ -254,36 +275,32 @@ function walkBlockquote(
   out.push({ content: quoted, depth })
 }
 
+/** A `<details>`, Notion's toggle: a block of its summary, with the rest under it. */
+function walkDetails(
+  details: Element,
+  depth: number,
+  inline: InlineToMarkdown,
+  out: OutlineBlock[],
+): void {
+  const summary = details.querySelector(':scope > summary')
+  if (summary !== null) walkChildren(summary, depth, inline, out)
+  const rest = [...details.childNodes].filter((node) => node !== summary)
+  const body = holding((details.ownerDocument as Document).createElement('div'), rest)
+  walkChildren(body, summary === null ? depth : depth + 1, inline, out)
+}
+
+/** What an item holds that is a block of its own under it, not a part of its text. */
+const ITEM_BLOCKS = 'ul, ol, table, pre, details'
+
 /**
- * Find the NEAREST nested lists inside an `<li>` — every `<ul>`/`<ol>` descendant
- * that is not itself nested inside another list under the same item, in document
- * order. Unlike `el.children`, this also reaches a list WRAPPED in a non-list
- * element (e.g. `<li><div><ul>…</ul></div></li>`, common in web exports), so the
- * recursion is symmetric with the `querySelectorAll('ul, ol')` removal that
- * strips nested lists from the item's own text. Without this, a wrapped nested
- * list is stripped from the text AND never recursed into — its items are lost
- * (the paste must be lossless).
- *
- * Each returned list is visited exactly once at the right (one-deeper) depth:
- * lists deeper inside a returned list are left for that list's own recursion.
+ * The blocks inside an `<li>` (`ITEM_BLOCKS`), in document order, also those WRAPPED in another
+ * element (`<li><div><ul>…</ul></div></li>`, common in web exports). One inside another belongs to
+ * that one's own walk.
  */
-function nearestNestedLists(li: Element): Element[] {
-  const lists: Element[] = []
-  for (const list of Array.from(li.querySelectorAll('ul, ol'))) {
-    // Skip lists that live inside another list still within this `<li>` — they
-    // belong to that inner list's recursion, not this item's.
-    let ancestor = list.parentElement
-    let nestedInList = false
-    while (ancestor && ancestor !== li) {
-      if (ancestor.tagName === 'UL' || ancestor.tagName === 'OL') {
-        nestedInList = true
-        break
-      }
-      ancestor = ancestor.parentElement
-    }
-    if (!nestedInList) lists.push(list)
-  }
-  return lists
+function nearestItemBlocks(li: Element): Element[] {
+  return Array.from(li.querySelectorAll(ITEM_BLOCKS)).filter(
+    (el) => el.parentElement?.closest(`li, ${ITEM_BLOCKS}`) === li,
+  )
 }
 
 function isList(el: Element): boolean {
@@ -378,6 +395,12 @@ function walkChildren(
       continue
     }
 
+    if (tag === 'DETAILS') {
+      flushInline()
+      walkDetails(el, depth, inline, out)
+      continue
+    }
+
     if (tag === 'BLOCKQUOTE') {
       flushInline()
       walkBlockquote(el, depth, inline, out)
@@ -426,8 +449,8 @@ function walkChildren(
 }
 
 /**
- * Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and recursing nested
- * lists; an item holding its own checkbox is a task. A list written directly
+ * Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and the blocks it holds
+ * under it; an item holding its own checkbox is a task. A list written directly
  * inside another, as Google Docs writes a sub-list, nests under the item
  * before it, if one was copied.
  */
@@ -447,26 +470,22 @@ function walkList(
     }
     if (el.tagName !== 'LI') continue
 
-    // The item's OWN inline text excludes any nested list — clone the `<li>`,
-    // drop nested `ul`/`ol`, and Turndown the remainder for the marker line.
+    // The item's OWN inline text is what its blocks leave of it.
     const clone = el.cloneNode(true) as Element
-    for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
+    for (const nested of clone.querySelectorAll(ITEM_BLOCKS)) nested.remove()
     const checkbox = el.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
     if (checkbox) for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
     const content = inlineLines(clone, inline)
-    // Always emit the item (even when empty) so a nested list keeps a parent.
+    // Always emit the item (even when empty) so what it holds keeps a parent.
     if (checkbox) {
       out.push({ content, depth, listMarker: '- ', todoState: checkbox.checked ? 'DONE' : 'TODO' })
     } else out.push({ content, depth, listMarker: list.tagName === 'OL' ? `${ordinal}. ` : '- ' })
     ordinal += 1
 
-    // Recurse into the NEAREST nested lists inside this `<li>` (including ones
-    // wrapped in a non-list element), one level deeper so `pasteBlocks` nests
-    // them under this item's block. Using the nearest descendants — not just
-    // `el.children` — keeps the recursion symmetric with the
-    // `querySelectorAll('ul, ol')` removal above, so a WRAPPED nested list is
-    // not silently dropped.
-    for (const childList of nearestNestedLists(el)) walkList(childList, depth + 1, inline, out)
+    for (const block of nearestItemBlocks(el)) {
+      const holder = holding((el.ownerDocument as Document).createElement('div'), [block])
+      walkChildren(holder, depth + 1, inline, out)
+    }
   }
 }
 

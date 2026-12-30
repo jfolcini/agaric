@@ -148,7 +148,13 @@ function isTextOnly(token: FilterToken): boolean {
       readToday(token.value) !== null || (token.op === undefined && readRange(token.value) !== null)
     )
   }
-  return token.kind === 'edited' && token.value.type === 'Range'
+  if (token.kind === 'edited') return token.value.type === 'Range'
+  // A word such as `tomorrow`, which the form would save as the day it is now.
+  return (
+    (token.kind === 'due' || token.kind === 'scheduled') &&
+    token.value.kind === 'op' &&
+    /^[a-z]/i.test(token.raw)
+  )
 }
 
 /**

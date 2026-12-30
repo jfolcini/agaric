@@ -23,6 +23,7 @@ import type React from 'react'
 import { memo, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { renderReferenceText } from '@/components/backlinks/reference-text'
 import {
   CollapsibleGroupList,
   GROUP_HEADER_CLASS,
@@ -32,14 +33,15 @@ import {
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
-import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
 import { isRowClick, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { usePressedRow } from '@/hooks/pressed-rows'
+import { modifiedClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
@@ -90,7 +92,7 @@ export interface BlockChildren {
 
 interface BacklinkRowProps {
   block: BlockRow
-  /** Title of `block.page_id`, the page a middle click opens in a background tab. */
+  /** Title of `block.page_id`, the page a middle or Ctrl+click opens in a background tab. */
   pageTitle: string
   onBlockClick: (block: BlockRow) => void
   onBlockKeyDown: (e: React.KeyboardEvent, block: BlockRow) => void
@@ -132,7 +134,7 @@ interface BacklinkRowProps {
 /**
  * A single backlink list row. Memoized so that the parent
  * `LinkedReferences` re-rendering on every arrow-key / focus change does not
- * re-run `renderRichContent` → `parse(block.content)` for every visible
+ * re-run `renderReferenceText` → `parse(block.content)` for every visible
  * backlink.
  *
  * The rich-content parse is wrapped in a `useMemo` keyed on `block.content`
@@ -195,6 +197,8 @@ function BacklinkRowInner({
   // practice, but the guard keeps `schedule` from ever seeing a bad id.
   const prefetchIntent = usePagePrefetchIntent()
   const targetPageId = block.page_id
+  const openInTab = useOpenInBackgroundTab()
+  const openInPane = useOpenInSidePane()
   const handleRowEnter = () => {
     if (targetPageId) prefetchIntent.schedule(targetPageId)
   }
@@ -204,7 +208,7 @@ function BacklinkRowInner({
     () =>
       block.content
         ? // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
-          renderRichContent(block.content, {
+          renderReferenceText(block.content, {
             interactive: true,
             // The row is one run of text, clamped to two lines.
             inline: true,
@@ -291,7 +295,14 @@ function BacklinkRowInner({
           onSetTodo={(_, state) => setRowTaskState(block, state)}
         />
       )}
-      <div className={ROW_BODY_CLASS}>
+      <div
+        className={ROW_BODY_CLASS}
+        {...(targetPageId &&
+          modifiedClickProps(
+            openInTab && (() => openInTab(targetPageId, pageTitle)),
+            openInPane && (() => openInPane(targetPageId, pageTitle)),
+          ))}
+      >
         <span
           id={textId}
           className={cn(

@@ -17,15 +17,15 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import { dayFromToday, formatDate, formatDateDisplay } from '@/lib/date-utils'
+import { dayFromToday, formatDate, formatDateDisplay, nextWeekDay } from '@/lib/date-utils'
 import { readDateField } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { parseISODate } from '@/stores/journal'
 
 const QUICK_PICKS = [
-  { labelKey: 'dateChip.today', days: 0 },
-  { labelKey: 'dateChip.tomorrow', days: 1 },
-  { labelKey: 'dateChip.nextWeek', days: 7 },
+  { labelKey: 'dateChip.today', day: () => dayFromToday(0) },
+  { labelKey: 'dateChip.tomorrow', day: () => dayFromToday(1) },
+  { labelKey: 'dateChip.nextWeek', day: nextWeekDay },
 ]
 
 /** How long after it opened a press may still be the second of the double click that opened it. */
@@ -42,7 +42,7 @@ export interface DateEditorProps {
   /** What the field opens on, selected. */
   word?: string | undefined
   onPick: (date: string) => void
-  /** Offers *Clear*. */
+  /** Offers *Clear*, and takes `no date` or `none` for it. */
   onClear?: (() => void) | undefined
 }
 
@@ -60,8 +60,11 @@ export function DateEditor({
   const [paused, setPaused] = useState<string>()
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
   const typed = readDateField(text)
+  const clears =
+    onClear !== undefined &&
+    ['no date', 'none', t('agenda.noDate').toLowerCase()].includes(text.trim().toLowerCase())
   const typedDay = parseISODate(typed ?? '')
-  const unreadable = typed === null && text.trim() !== '' && paused === text
+  const unreadable = typed === null && !clears && text.trim() !== '' && paused === text
   const ownDay = parseISODate(value ?? '')
   const [month, setMonth] = useState(() => typedDay ?? ownDay ?? new Date())
   // A phone's keyboard would cover the last weeks of the month, so there the
@@ -98,9 +101,16 @@ export function DateEditor({
           judgeAfterPause(e.target.value)
         }}
         onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            // The day the calendar's own keys start from: the selected one, or today.
+            ref.current?.querySelector<HTMLElement>('[data-day] button[tabindex="0"]')?.focus()
+            return
+          }
           if (e.key !== 'Enter') return
           e.preventDefault()
-          if (typed === null) setPaused(text)
+          if (clears) onClear()
+          else if (typed === null) setPaused(text)
           else onPick(typed)
         }}
         aria-label={t('dateChip.inputLabel')}
@@ -111,9 +121,11 @@ export function DateEditor({
       />
       {/* As high without a word in it, so nothing moves while a date is typed. */}
       <div className="mt-1.5 h-4 text-xs coarse:h-5 coarse:text-sm">
-        {typedDay && (
+        {(typedDay || clears) && (
           <p className="truncate text-muted-foreground">
-            {t('datePicker.typed', { date: formatDateDisplay(typedDay) })}
+            {t('datePicker.typed', {
+              date: typedDay ? formatDateDisplay(typedDay) : t('agenda.noDate'),
+            })}
           </p>
         )}
         {unreadable && (
@@ -124,13 +136,8 @@ export function DateEditor({
         )}
       </div>
       <div className="flex flex-wrap gap-1">
-        {QUICK_PICKS.map(({ labelKey, days }) => (
-          <Button
-            key={labelKey}
-            variant="ghost"
-            size="sm"
-            onClick={() => onPick(dayFromToday(days))}
-          >
+        {QUICK_PICKS.map(({ labelKey, day }) => (
+          <Button key={labelKey} variant="ghost" size="sm" onClick={() => onPick(day())}>
             {t(labelKey)}
           </Button>
         ))}

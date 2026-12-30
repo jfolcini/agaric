@@ -27,6 +27,14 @@ const mockedRender = vi.mocked(katex.renderToString)
 
 const { KatexMath } = await import('@/components/rendering/KatexMath')
 
+/** KaTeX, which refuses what it cannot read unless told to draw it. */
+function refusesLatex(): void {
+  mockedRender.mockImplementation((latex, options) => {
+    if (options?.throwOnError === false) return `<span class="katex-error">${latex}</span>`
+    throw new Error('KaTeX parse error: Undefined control sequence: \\foo')
+  })
+}
+
 describe('KatexMath (#1437)', () => {
   afterEach(() => {
     vi.clearAllMocks()
@@ -62,8 +70,20 @@ describe('KatexMath (#1437)', () => {
     expect(container.querySelector('[data-slot="scroll-area"]')).toBeNull()
   })
 
+  it('says under a display equation what is wrong with it, and nothing under a right one', () => {
+    refusesLatex()
+    const { rerender } = render(<KatexMath latex={'\\foo'} display />)
+    expect(screen.getByTestId('katex-block')).toHaveTextContent('\\foo')
+    expect(screen.getByTestId('katex-reason')).toHaveTextContent(
+      /^Undefined control sequence: \\foo$/,
+    )
+    mockedRender.mockReturnValue('<span class="katex">x</span>')
+    rerender(<KatexMath latex="x" display />)
+    expect(screen.queryByTestId('katex-reason')).toBeNull()
+  })
+
   it('takes the KaTeX error colour from the error token', () => {
-    mockedRender.mockReturnValue('<span class="katex"></span>')
+    refusesLatex()
     render(<KatexMath latex={'\\frac{'} />)
     expect(mockedRender).toHaveBeenCalledWith(
       '\\frac{',
@@ -102,7 +122,7 @@ describe('KatexMath (#1437)', () => {
   })
 
   it('calls KaTeX with throwOnError:false so invalid LaTeX never throws', () => {
-    mockedRender.mockReturnValue('<span class="katex"></span>')
+    refusesLatex()
     render(<KatexMath latex={'\\frac{'} />)
     expect(mockedRender).toHaveBeenCalledWith(
       '\\frac{',

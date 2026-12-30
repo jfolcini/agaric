@@ -58,8 +58,14 @@ describe('the HTML of a copy', () => {
       '```\na < b\n**c**\n```\n',
       '<pre><code>a &lt; b\n**c**</code></pre>',
     ],
+    [
+      'footnotes by number, a note as `1. `',
+      'a[^b] c[^x]\n\n[^x]: **two**\n\n[^b]: one\n\n[^z]: unused\n',
+      '<p>a<sup>1</sup> c<sup>2</sup></p><p>2. <strong>two</strong></p><p>1. one</p><p>z. unused</p>',
+    ],
   ])('%s', (_name, documentText, html) => {
     expect(body(documentText)).toBe(html)
+    expect(pasted(copiedForms(documentText).html)).toBe(documentText)
   })
 
   it('has no classes, styles or ids', () => {

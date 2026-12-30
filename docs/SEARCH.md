@@ -243,10 +243,11 @@ On a phone the search sheet has no suggestions.
   Weeks start on the day your week-start setting names, as the agenda's do.
   Keywords are read on the day the search runs.
 - **A date**: `due:2026-05-17`.
+- **A day in words**, with `-` for a space, as the app's date fields read them: `due:tomorrow`, `due:fri`, `due:next-friday`, `due:in-2-weeks`; it is read on the day the search runs.
 - **A comparison**: `<`, `<=`, `=`, `>=` or `>` before a date, as in `due:>=2026-01-01`.
 - **Two dates**: `due:2026-01-01..2026-01-31`, both days included.
 
-In an **Add filter** form the date opens the app's [date editor](features/journal-and-agenda.md#inline-date-editing), which also reads words such as `tom`, `3d` or `eow` and puts the day they name into the token; the search box itself takes dates as `YYYY-MM-DD` only.
+In an **Add filter** form the date opens the app's [date editor](features/journal-and-agenda.md#inline-date-editing), which also reads short words such as `tom`, `3d` or `eow` and puts the day they name into the token; the search box takes only those above, and after a comparison only `YYYY-MM-DD`.
 
 ### Last edited
 

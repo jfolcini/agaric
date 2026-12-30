@@ -33,6 +33,8 @@ export function BlockTagChip({
   const openTag = useTagClickHandler()
   const style = useTagColorStyle(tagId)
   const name = useRichContentCallbacks().resolveTagName(tagId) ?? `${tagId.slice(0, 8)}...`
+  // As the inline chip's: `pageLinkIdAt` finds it, for a middle click or a Ctrl+click.
+  const linkProps = { 'data-type': 'tag-ref', 'data-id': tagId }
   if (readOnly) {
     return (
       <Badge
@@ -43,6 +45,7 @@ export function BlockTagChip({
       >
         <button
           type="button"
+          {...linkProps}
           onClick={(e) => {
             // A click anywhere on a row of an unlocked embed edits that row.
             e.stopPropagation()
@@ -63,6 +66,7 @@ export function BlockTagChip({
       // Keep editor focus on click (see the collapse toggle's note in `BlockInlineControls`).
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => openTag(tagId)}
+      {...linkProps}
       onRemove={() => untagBlock({ id: blockId, page_id: pageId || null }, tagId, name)}
       onFocusLost={(pill) => {
         // Only the cursor's row can take the focus; another takes it as the cursor lands on it.

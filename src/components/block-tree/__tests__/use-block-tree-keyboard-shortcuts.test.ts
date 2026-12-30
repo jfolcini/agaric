@@ -15,6 +15,7 @@ import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import type { UseBlockTreeKeyboardShortcutsOptions } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { t } from '@/lib/i18n'
+import { resetShortcut, setCustomShortcut } from '@/lib/keyboard-config'
 import { __resetLastInteractedTreeForTests } from '@/lib/last-interacted-tree'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -217,6 +218,22 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
       expect(opts.toggleCollapse).not.toHaveBeenCalled()
     })
+  })
+
+  it.each([
+    ['openDatePicker', { key: 'D', ctrlKey: true, shiftKey: true }, 'date'],
+    ['setDueDate', { key: 'u', ctrlKey: true, altKey: true }, 'due'],
+  ])('%s opens the date picker for the focused block', (id, keys, mode) => {
+    // The due date has no key until one is set.
+    if (id === 'setDueDate') setCustomShortcut(id, 'Ctrl + Alt + U')
+    onTestFinished(() => resetShortcut('setDueDate'))
+    const opts = makeOptions()
+    renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+
+    fireEvent.keyDown(document, keys)
+
+    expect(opts.setDatePickerMode).toHaveBeenCalledExactlyOnceWith(mode)
+    expect(opts.setDatePickerOpen).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   describe('Multi-selection (Ctrl+A)', () => {

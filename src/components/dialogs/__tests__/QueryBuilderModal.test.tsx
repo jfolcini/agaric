@@ -805,13 +805,16 @@ describe('QueryBuilderModal', () => {
       expect(await savedText(user)).toBe(text)
     })
 
-    it('does not open a day of a property, which it cannot hold, and cannot overwrite it', async () => {
-      render(<QueryBuilderModal {...defaultProps} initialExpression="prop:finished=today" />)
+    it.each(['prop:finished=today', 'state:TODO due:tomorrow'])(
+      'does not open %s, which it cannot hold, and cannot overwrite it',
+      async (text) => {
+        render(<QueryBuilderModal {...defaultProps} initialExpression={text} />)
 
-      expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
-      expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
-    })
+        expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
+        expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
+      },
+    )
   })
 
   describe('the column list a table query names (#6544)', () => {

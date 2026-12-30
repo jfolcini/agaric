@@ -383,11 +383,15 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
   test('the empty canvas offers Add card and passes axe', async ({ page }) => {
     const pageId = await seedCanvas(page, EMPTY, [])
     await openPage(page, EMPTY)
-    const empty = page.getByRole('region', { name: 'No cards yet' })
-    await expect(empty.getByText('Double-click anywhere to add a card.')).toBeVisible()
+    const empty = page.getByRole('heading', { name: 'No cards yet' })
+    await expect(empty).toBeVisible()
+    await expect(page.getByText('Double-click anywhere to add a card.')).toBeVisible()
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
 
-    await empty.getByRole('button', { name: 'Add card' }).click()
+    await page
+      .locator('[data-slot="empty-state-action"]')
+      .getByRole('button', { name: 'Add card' })
+      .click()
     await editing(page)
     await page.keyboard.type('First')
     await page.keyboard.press('Escape')

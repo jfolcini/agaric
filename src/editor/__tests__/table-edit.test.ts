@@ -7,12 +7,15 @@
 
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
+import { CellSelection } from '@tiptap/pm/tables'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { CopyForms } from '@/editor/extensions/copy-forms'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   addTableColumnAtEnd,
   addTableRowAtEnd,
+  alignTableColumn,
   moveTableColumnTo,
   moveTableRowTo,
   pastesCells,
@@ -60,7 +63,7 @@ function setup(markdown = TABLE): Editor {
   })
   editor = new Editor({
     element: document.createElement('div'),
-    extensions: [Document, ...Object.values(groups).flat()],
+    extensions: [Document, CopyForms, ...Object.values(groups).flat()],
     content: parse(markdown) as unknown as JSONContent,
   })
   return editor
@@ -259,6 +262,22 @@ describe('outside a table', () => {
   })
 })
 
+describe('aligning a column', () => {
+  it('sets the caret column alone, as one undo step, and is stored in the Markdown', () => {
+    const ed = setup()
+    const before = saved(ed)
+    caretInCell(ed, 'apple')
+    expect(alignTableColumn(ed, 'right')).toBe(true)
+    expect(saved(ed)).toBe(before.replace('| --- | ---: | --- |', '| ---: | ---: | --- |'))
+    expect(caretCell(ed)).toEqual({ row: 2, col: 0 })
+    caretInCell(ed, 'Qty')
+    alignTableColumn(ed, 'center')
+    expect(saved(ed)).toContain('| ---: | :---: | --- |')
+    ed.commands.undo()
+    expect(saved(ed)).toContain('| ---: | ---: | --- |')
+  })
+})
+
 describe('the move chords', () => {
   function press(ed: Editor, key: string): boolean {
     const event = new KeyboardEvent('keydown', { key, altKey: true, shiftKey: true })
@@ -404,6 +423,37 @@ describe('Shift+arrows with cells selected', () => {
     for (const past of ['ArrowRight', 'ArrowDown'])
       expect(key(ed, past, { shiftKey: true })).toBe(true)
     expect(ed.state.selection.toJSON()).toEqual(cells)
+  })
+})
+
+describe('Ctrl+End in a table that ends the text', () => {
+  it('goes to the end of the last cell', () => {
+    const ed = setup()
+    caretInCell(ed, 'apple')
+    expect(key(ed, 'End', { ctrlKey: true })).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 3, col: 2 })
+    expect(ed.state.selection.$from.parentOffset).toBe('2026-01-15'.length)
+  })
+})
+
+describe('cells copied', () => {
+  it('are, as text, split by tabs, a line for each row', () => {
+    const ed = setup()
+    caretInCell(ed, 'apple')
+    const from = ed.state.selection.$from.before() - 1
+    caretInCell(ed, 'fig')
+    const fig = ed.state.selection.$from.before() - 1
+    const last = fig + (ed.state.doc.nodeAt(fig)?.nodeSize ?? 0)
+    const cells = CellSelection.create(ed.state.doc, from, last)
+    ed.view.dispatch(ed.state.tr.setSelection(cells))
+    const { text } = ed.view.serializeForClipboard(ed.state.selection.content())
+    expect(text).toBe('apple\t9\nfig\t')
+    ed.view.dispatch(
+      ed.state.tr.setSelection(CellSelection.rowSelection(ed.state.doc.resolve(from))),
+    )
+    expect(ed.view.serializeForClipboard(ed.state.selection.content()).text).toBe(
+      'apple\t9\t2025-12-24',
+    )
   })
 })
 

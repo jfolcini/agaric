@@ -52,6 +52,7 @@ import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { insertDivider } from '@/editor/page-mode/page-divider'
 import { blockDocJson } from '@/editor/page-mode/page-document'
+import { insertFootnote } from '@/editor/page-mode/page-footnote'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import { lazyPart } from '@/lib/lazy-with-preload'
@@ -98,6 +99,7 @@ const AT_ONCE = new Set([
   'quote',
   'table',
   'divider',
+  'footnote',
   'turn',
   'h1',
   'h2',
@@ -240,7 +242,7 @@ export function usePageSlashCommands({
           mode = next
         },
         setDatePickerOpen: (open, word) => {
-          if (open) datePicker.openDatePickerFor(id, mode, word)
+          if (open) datePicker.openDatePickerFor(id, mode, undefined, word)
           else datePicker.setDatePickerOpen(false)
         },
         t,
@@ -262,6 +264,7 @@ export function usePageSlashCommands({
           const tr = insertDivider(editor.state, id)
           if (tr !== null) editor.view.dispatch(tr)
         },
+        insertFootnote: () => editor.view.dispatch(insertFootnote(editor.state)),
       }
       return runSlashCommand(handlers, ctx, item)
     })

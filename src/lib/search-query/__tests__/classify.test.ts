@@ -10,7 +10,7 @@
  *   slice bounds that read as `0`).
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { i18n, t } from '@/lib/i18n'
 import { classify, parse } from '@/lib/search-query/classify'
@@ -421,6 +421,28 @@ describe('classify / parse', () => {
       value: { kind: 'op', op: '=', date: '2026-05-17' },
     })
   })
+
+  it.each([
+    ['due:tomorrow', '2026-12-24'],
+    ['scheduled:Fri', '2026-12-25'],
+    ['due:next-friday', '2027-01-01'],
+    ['due:in-2-weeks', '2027-01-06'],
+    ['due:dec-31', '2026-12-31'],
+  ])('reads the day a word names: %s', (query, date) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+    try {
+      expect(parse(query).filters).toMatchObject([{ value: { kind: 'op', op: '=', date } }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['due:next-month', 'due:this-year', 'due:roadmap', 'created:tomorrow'])(
+    'takes no day from %s',
+    (query) => {
+      expect(parse(query).filters).toMatchObject([{ kind: 'invalid' }])
+    },
+  )
 
   it('flags unknown date bucket as invalid', () => {
     const ast = parse('due:tomorrowish')

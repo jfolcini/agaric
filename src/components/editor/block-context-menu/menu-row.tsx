@@ -11,7 +11,7 @@ import { Check } from 'lucide-react'
 
 import type { MenuItem } from '@/components/editor/block-context-menu/types'
 import { Kbd } from '@/components/ui/kbd'
-import { MenuRowChevron, menuRowVariants } from '@/components/ui/menu-row'
+import { MenuRowChevron, MenuRowNote, menuRowVariants } from '@/components/ui/menu-row'
 import { cn } from '@/lib/utils'
 
 /**
@@ -112,6 +112,12 @@ export function renderItem(item: MenuItem, ctx: MenuRowContext): React.ReactElem
     >
       {item.icon}
       <span className="flex-1">{item.label}</span>
+      {item.note && (
+        <>
+          {' '}
+          <MenuRowNote>{item.note}</MenuRowNote>
+        </>
+      )}
       {renderTrailing(item, ctx.keyboardHints)}
     </button>
   )
