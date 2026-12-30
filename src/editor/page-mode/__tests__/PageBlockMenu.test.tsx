@@ -51,6 +51,7 @@ vi.mock('@/components/editor/BlockHistorySheet', (original) => {
 vi.mock('@/lib/clipboard', () => ({
   writeCopy: vi.fn().mockResolvedValue(undefined),
   writeText: vi.fn().mockResolvedValue(undefined),
+  lastCopied: () => null,
 }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
@@ -707,7 +708,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(backendBlock(view.ids[0] as string).priority).toBe('1'))
   })
 
-  it('Properties opens the drawer on the block, and History its history, loaded only then', async () => {
+  it('Properties opens the drawer on the block', async () => {
     const view = await open([[0, 'a']])
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.properties')))
@@ -715,9 +716,12 @@ describe('PageBlockMenu: the commands’ rows', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 
-    expect(loaded).toEqual([])
+  it('History opens the block’s history, loaded only then', async () => {
+    const view = await open([[0, 'a']])
     await rightClick(view, view.ids[0] as string)
+    expect(loaded).toEqual([])
     fireEvent.click(row(t('contextMenu.history')))
     await settled(view)
     expect(await screen.findByRole('dialog', { name: t('history.title') })).toBeInTheDocument()
@@ -764,16 +768,42 @@ describe('PageBlockMenu: the commands’ rows', () => {
         expect.objectContaining({ documentText: 'parent\n\n  + child\n' }),
       ),
     )
+    // The menu closes once the copy is done.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyBlockRef')))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyPageRef')))
     await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith(`[[${view.pageId}]]`))
+  })
+
+  it('a copy that ends late leaves the menu opened since, on another block', async () => {
+    let copied = () => {}
+    mockedWriteCopy.mockReturnValueOnce(new Promise<void>((resolve) => (copied = resolve)))
+    const view = await open([
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await rightClick(view, view.ids[0] as string)
+    fireEvent.click(copyRow())
+    // The press closes the first menu, once the frame that opened it is over.
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    fireEvent.pointerDown(screen.getByTestId('block-menu-backdrop'), { button: 2 })
+    expect(screen.queryByRole('menu')).toBeNull()
+    await rightClick(view, view.ids[1] as string)
+
+    await act(async () => copied())
+
+    fireEvent.click(row(t('contextMenu.copyAs')))
+    fireEvent.click(row(t('contextMenu.copyBlockRef')))
+    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[1]}))`))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   })
 
   it('Cut takes the block with what is under it', async () => {

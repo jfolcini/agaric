@@ -45,18 +45,18 @@ export function formatDate(d: Date): string {
 }
 
 /** The day `days` after today, as YYYY-MM-DD. */
-export function dayFromToday(days: number): string {
-  return formatDate(addDays(new Date(), days))
+export function dayFromToday(days: number, today = new Date()): string {
+  return formatDate(addDays(today, days))
 }
 
 /** The first day of the next week, by the week-start setting. */
-export function nextWeekStart(): Date {
-  return addWeeks(startOfWeek(new Date(), getWeekOptions()), 1)
+export function nextWeekStart(today = new Date()): Date {
+  return addWeeks(startOfWeek(today, getWeekOptions()), 1)
 }
 
 /** That day as YYYY-MM-DD: *Next week* wherever a day is picked. */
-export function nextWeekDay(): string {
-  return formatDate(nextWeekStart())
+export function nextWeekDay(today = new Date()): string {
+  return formatDate(nextWeekStart(today))
 }
 
 /**

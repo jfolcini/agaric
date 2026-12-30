@@ -298,7 +298,11 @@ describe('a day from today (#7603)', () => {
   })
 
   it('counts days across a month and a year', () => {
-    expect([0, 1, 7].map(dayFromToday)).toEqual(['2026-12-30', '2026-12-31', '2027-01-06'])
+    expect([0, 1, 7].map((days) => dayFromToday(days))).toEqual([
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-06',
+    ])
   })
 
   const DAYS = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']

@@ -35,7 +35,7 @@ export function AddBlockButton({
       // The block rows hang their leading controls left of the column
       // (`BlockListRenderer`); the button's padding, less what `Button` pulls a
       // leading icon into it, hangs with them so its icon starts the text's edge.
-      className={cn(className ?? 'text-muted-foreground', '-ml-2.5')}
+      className={cn(className ?? 'text-muted-foreground', '-ml-2.5 print:hidden')}
       // Keeps the edited block focused through a tap. A tap's blur runs before
       // its click, unlike a mouse press's, which `useEditorBlur` holds until the
       // release. On a tap, that blur drops an empty block being edited, and the

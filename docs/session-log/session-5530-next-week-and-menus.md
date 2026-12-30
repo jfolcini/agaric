@@ -18,3 +18,4 @@ Asked: issue #8049, the second half of its first heading (agenda and task lists)
 ## Checks
 
 - Each new test was red with its part of the change taken out.
+- The review found three faults, now fixed: a list left open past midnight wrote yesterday from the row's menu; on *All* the projected rows stood 12 px left of the others; and with more of them than fit the window the arrow keys moved the focused one out of view.

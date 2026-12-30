@@ -11,7 +11,7 @@
  * Inputs: `+`/`=`, `-`/`_` and `0` (back to `minZoom`) on the window, arrow
  * keys pan while zoomed, the wheel zooms (or pans, with `wheel: 'pan'`, where
  * Ctrl/⌘ + wheel and a trackpad pinch zoom), one pointer drags while zoomed,
- * and two pointers pinch.
+ * two pointers pinch, and a double tap zooms in where it lands, or back out.
  */
 
 import type React from 'react'
@@ -19,6 +19,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 const ZOOM_STEP = 0.25
 const MAX_ZOOM = 4
+/** What a double tap zooms to, from the fitted view; at least the natural size. */
+const DOUBLE_TAP_ZOOM = 2.5
+/** The longest from one tap's end to the next's in a double tap, in ms, and the furthest, in CSS px. */
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_SLOP = 30
+/** How far a finger may move and still tap, in CSS px. */
+const TAP_SLOP = 10
+/** The shortest sideways stroke that turns to the next picture, in CSS px. */
+const SWIPE_DISTANCE = 50
 /** Pixels panned per arrow-key press while zoomed in. */
 const PAN_KEY_STEP = 60
 
@@ -67,6 +76,8 @@ export interface ZoomPanOptions {
   wheel?: 'zoom' | 'pan'
   /** Called for ArrowLeft/ArrowRight while not zoomed; return true when handled. */
   onUnzoomedArrow?: ((key: 'ArrowLeft' | 'ArrowRight') => boolean) | undefined
+  /** Called for a finger's sideways stroke while not zoomed, with where its content goes. */
+  onUnzoomedSwipe?: ((to: 'left' | 'right') => void) | undefined
 }
 
 export function useZoomPan({
@@ -75,6 +86,7 @@ export function useZoomPan({
   minZoom = 1,
   wheel = 'zoom',
   onUnzoomedArrow,
+  onUnzoomedSwipe,
 }: ZoomPanOptions) {
   const nodeRef = useRef<HTMLElement | null>(null)
   const setNode = useCallback((el: HTMLElement | null) => {
@@ -89,6 +101,9 @@ export function useZoomPan({
   const [dragging, setDragging] = useState(false)
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
+  /** Where the one finger of the current touch went down; null once it is no tap or stroke. */
+  const touchFrom = useRef<Point | null>(null)
+  const lastTap = useRef<(Point & { time: number }) | null>(null)
   // Not `>`: zooming in and out again can end a rounding error away.
   const zoomed = zoom - minZoom > 0.001
 
@@ -190,6 +205,10 @@ export function useZoomPan({
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      touchFrom.current =
+        e.pointerType === 'touch' && pointers.current.size === 1
+          ? { x: e.clientX, y: e.clientY }
+          : null
       if (pointers.current.size === 2) {
         const fingers = [...pointers.current.values()]
         gesture.current = {
@@ -225,13 +244,45 @@ export function useZoomPan({
     [zoomAbout, panTo],
   )
 
-  const onPointerUp = useCallback((e: React.PointerEvent) => {
+  const endGesture = useCallback((e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId)
     if (!gesture.current) return
     gesture.current = null
     setDragging(false)
     e.currentTarget.releasePointerCapture?.(e.pointerId)
   }, [])
+
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent) => {
+      endGesture(e)
+      const from = touchFrom.current
+      touchFrom.current = null
+      if (from === null) return
+      const at = { x: e.clientX, y: e.clientY }
+      const dx = at.x - from.x
+      const dy = at.y - from.y
+      if (Math.hypot(dx, dy) > TAP_SLOP) {
+        lastTap.current = null
+        if (!zoomed && Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > 2 * Math.abs(dy)) {
+          onUnzoomedSwipe?.(dx < 0 ? 'left' : 'right')
+        }
+        return
+      }
+      const before = lastTap.current
+      const twice =
+        before !== null &&
+        e.timeStamp - before.time <= DOUBLE_TAP_MS &&
+        distance([before, at]) <= DOUBLE_TAP_SLOP
+      lastTap.current = twice ? null : { ...at, time: e.timeStamp }
+      if (!twice) return
+      if (zoomed) resetZoom()
+      else {
+        const spot = fromMiddle(e.currentTarget, at)
+        setView((was) => zoomAbout(was, Math.max(1, minZoom * DOUBLE_TAP_ZOOM), spot))
+      }
+    },
+    [endGesture, zoomed, onUnzoomedSwipe, resetZoom, zoomAbout, minZoom],
+  )
 
   return {
     zoom,
@@ -248,7 +299,7 @@ export function useZoomPan({
       onPointerDown,
       onPointerMove,
       onPointerUp,
-      onPointerCancel: onPointerUp,
+      onPointerCancel: endGesture,
     },
   }
 }

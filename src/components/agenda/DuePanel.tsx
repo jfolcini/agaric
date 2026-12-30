@@ -455,6 +455,8 @@ export function DuePanel({
                     key={virtualRow.key}
                     data-index={virtualRow.index}
                     ref={virtualizer.measureElement}
+                    // The other rows' and headings' own.
+                    className="px-3"
                     style={style}
                   >
                     {projectedSection(group.nested)}

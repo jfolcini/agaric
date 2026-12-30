@@ -53,7 +53,9 @@ describe('PopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent ref={ref}>Popover body</PopoverContent>
+        <PopoverContent aria-label="Popover" ref={ref}>
+          Popover body
+        </PopoverContent>
       </Popover>,
     )
 
@@ -67,7 +69,9 @@ describe('PopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent className="w-auto">Popover body</PopoverContent>
+        <PopoverContent aria-label="Popover" className="w-auto">
+          Popover body
+        </PopoverContent>
       </Popover>,
     )
 
@@ -81,7 +85,7 @@ describe('PopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent>Content here</PopoverContent>
+        <PopoverContent aria-label="Popover">Content here</PopoverContent>
       </Popover>,
     )
 
@@ -109,7 +113,7 @@ describe('PopoverContent', () => {
     render(
       <Popover defaultOpen>
         <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent>Content</PopoverContent>
+        <PopoverContent aria-label="Popover">Content</PopoverContent>
       </Popover>,
     )
     const content = await screen.findByText('Content')
@@ -291,7 +295,7 @@ describe('Popover sheetTitle (the phone form)', () => {
     render(
       <Popover sheetTitle="Add filter" defaultOpen>
         <PopoverTrigger>Open filter</PopoverTrigger>
-        <PopoverContent>
+        <PopoverContent aria-label="Add filter">
           <Popover defaultOpen>
             <PopoverTrigger>Pick colour</PopoverTrigger>
             <PopoverContent aria-label="Colours">Swatches</PopoverContent>
