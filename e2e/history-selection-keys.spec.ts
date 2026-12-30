@@ -51,4 +51,16 @@ test.describe('History list selection chords @pages', () => {
     await page.keyboard.press('Enter')
     await expect(activeAlertDialog(page).getByText('Revert 3 changes?')).toBeVisible()
   })
+  test('Shift+Click on the checkboxes selects the rows between, and Escape clears them', async ({
+    page,
+  }) => {
+    await historyRow(page, 0).getByRole('checkbox').click()
+    await historyRow(page, 2)
+      .getByRole('checkbox')
+      .click({ modifiers: ['Shift'] })
+    await expect(selectedRows(page)).toHaveCount(3)
+
+    await page.keyboard.press('Escape')
+    await expect(selectedRows(page)).toHaveCount(0)
+  })
 })

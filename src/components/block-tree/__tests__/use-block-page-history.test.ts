@@ -37,6 +37,7 @@ function makeHandle(blockId: string): RovingEditorHandle {
 function renderPageHistory(
   handle: RovingEditorHandle,
   edit: (blockId: string, content: string) => Promise<boolean> = vi.fn(),
+  visibleIds = ['A'],
 ) {
   const pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({ blocks: [makeBlock({ id: 'A', content: 'restored' })] })
@@ -46,13 +47,13 @@ function renderPageHistory(
       rovingEditorRef: { current: handle },
       rootParentId: 'PAGE_1',
       pageStore,
-      visibleIdsRef: { current: ['A'] },
+      visibleIdsRef: { current: visibleIds },
       preserveEmptyBlockIdsRef: { current: new Set<string>() },
       edit,
       splitBlock: vi.fn(),
     }),
   )
-  return result
+  return { current: result.current, pageStore }
 }
 
 beforeEach(() => {
@@ -72,7 +73,9 @@ describe('useBlockPageHistory (#6556)', () => {
     })
 
     expect(took).toBe(true)
-    await waitFor(() => expect(handle.mount).toHaveBeenCalledWith('A', 'restored'))
+    await waitFor(() =>
+      expect(handle.mount).toHaveBeenCalledWith('A', 'restored', expect.anything()),
+    )
     expect(performPageUndo.mock.calls).toEqual([['PAGE_1']])
     expect(performPageRedo).not.toHaveBeenCalled()
     expect(useBlockStore.getState().focusedBlockId).toBe('A')
@@ -109,9 +112,37 @@ describe('useBlockPageHistory (#6556)', () => {
       })
 
       expect(took).toBe(true)
-      await waitFor(() => expect(handle.mount).toHaveBeenCalledWith('A', 'restored'))
+      await waitFor(() =>
+        expect(handle.mount).toHaveBeenCalledWith('A', 'restored', expect.anything()),
+      )
       const ran = direction === 'undo' ? performPageUndo : performPageRedo
       expect(ran.mock.calls).toEqual([['PAGE_1']])
     },
   )
+
+  it.each([
+    ['one ', { textOffset: 4, bias: 'before' }],
+    ['', { textOffset: 0, bias: 'after' }],
+  ])('puts the caret where a row of "%s" took back the text split off it', async (above, at) => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const handle = makeHandle('B')
+    const blocks = (contents: Record<string, string>) => {
+      const rows = Object.entries(contents).map(([id, content]) => makeBlock({ id, content }))
+      return { blocks: rows, blocksById: new Map(rows.map((b) => [b.id, b])) }
+    }
+    const { current: pageHistory, pageStore } = renderPageHistory(handle, undefined, ['A', 'B'])
+    pageStore.setState(blocks({ A: above, B: 'two' }))
+    performPageUndo.mockImplementationOnce(async () => {
+      pageStore.setState(blocks({ A: `${above}two` }))
+      return true
+    })
+
+    act(() => {
+      pageHistory('undo')
+    })
+
+    await waitFor(() =>
+      expect(handle.mount).toHaveBeenCalledWith('A', `${above}two`, { cursorPlacement: at }),
+    )
+  })
 })

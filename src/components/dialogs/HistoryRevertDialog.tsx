@@ -1,7 +1,7 @@
 /**
  * HistoryRevertDialog — confirmation dialog wrapping the batch
  * `revertOps` IPC. Owns the in-flight `reverting` state plus the
- * announce / toast surface for the call. The parent supplies the
+ * toast surface for the call. The parent supplies the
  * already-sorted (newest-first) `selectedEntries` and an `onSuccess`
  * callback that performs the post-revert reload.
  *
@@ -13,7 +13,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
-import { announce } from '@/lib/announcer'
+import { useReversalMessage } from '@/hooks/useReversalMessage'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { HistoryEntry } from '@/lib/bindings'
@@ -41,14 +41,18 @@ export function HistoryRevertDialog({
   const { t } = useTranslation()
   const [reverting, setReverting] = useState(false)
   const count = selectedEntries.length
+  const say = useReversalMessage(onSuccess)
 
   const handleAction = useCallback(async () => {
     if (count === 0) return
     setReverting(true)
     try {
       const ops = selectedEntries.map((e) => ({ device_id: e.device_id, seq: e.seq }))
-      await withoutStep(commands.revertOps(ops).then(unwrap))
-      announce(t('announce.opsReverted', { count: ops.length }))
+      const results = await withoutStep(commands.revertOps(ops).then(unwrap))
+      say(t('history.revertSuccess', { count: ops.length }), results, {
+        undone: t('undo.undoneMessage'),
+        failed: t('undo.undoFailedMessage'),
+      })
       await onSuccess()
     } catch (err) {
       const takenName = takenNameReason(err)
@@ -61,7 +65,7 @@ export function HistoryRevertDialog({
     }
     setReverting(false)
     onOpenChange(false)
-  }, [count, selectedEntries, onSuccess, onOpenChange, t])
+  }, [count, selectedEntries, onSuccess, onOpenChange, say, t])
 
   return (
     <ConfirmDialog

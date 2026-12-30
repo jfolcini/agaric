@@ -248,6 +248,18 @@ export const deleteBlocks =
     return true
   }
 
+/** How many blocks `deleteBlocks(ids)` takes. */
+export function countDeleted(state: EditorState, ids: readonly string[]): number {
+  const rows = treeRows(state.doc)
+  const gone = new Set<number>()
+  for (const id of withSections(state, ids)) {
+    const index = rows.findIndex((row) => row.id === id)
+    if (index === -1) continue
+    for (let i = index; i < subtreeEnd(rows, index); i += 1) gone.add(i)
+  }
+  return gone.size
+}
+
 /** The state with the cursor at the start of block `id`, or null. */
 function atStartOf(state: EditorState, id: string): EditorState | null {
   let at = -1

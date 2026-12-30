@@ -447,7 +447,7 @@ it.each(KIND_CHANGES)(
   },
 )
 
-it('one undo takes back /h2 and the typing it saved, however late the answer', async () => {
+it('one undo takes back /h2 alone, and the next the typing it saved, however late the answer', async () => {
   const written = '## typed'
   const page = await loadedPage()
   const before = await storedRows()
@@ -459,6 +459,8 @@ it('one undo takes back /h2 and the typing it saved, however late the answer', a
   await Promise.all(undoHolds(PAGE))
   expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
 
+  await useUndoStore.getState().undo(PAGE)
+  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe('typed')
   await useUndoStore.getState().undo(PAGE)
   expect(await storedRows()).toEqual(before)
 })
@@ -522,6 +524,19 @@ it('a paste made while a command runs stays an entry of its own', async () => {
     write(4)
   })
   expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[3, 4], [2], [1]])
+})
+
+it('a command run on several blocks is one entry, apart from the typing just before it', async () => {
+  const write = (seq: number, opens: boolean) =>
+    useUndoStore.getState().onNewAction(PAGE, [{ device_id: 'D', seq }], undefined, { opens })
+  await holdUndoWhile(PAGE, async () => {
+    write(1, false)
+    write(2, true)
+    write(3, true)
+    write(4, true)
+  })
+  write(5, true)
+  expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[5], [2, 3, 4], [1]])
 })
 
 it('one action on two pages is one entry of the first, and later work on the other its own', async () => {

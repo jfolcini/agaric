@@ -16,7 +16,7 @@
  *  - a11y audit (axe) on a representative render.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -225,6 +225,31 @@ describe('TrashRowItem', () => {
     expect(onToggleSelection).toHaveBeenCalledTimes(1)
     expect(onToggleSelection).toHaveBeenCalledWith('B1')
     expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it('leaves a shift-click on the checkbox to the row, which picks the range', () => {
+    const onToggleSelection = vi.fn()
+    const onRowClick = vi.fn()
+    renderRow({ onToggleSelection, onRowClick })
+
+    fireEvent.click(screen.getByRole('checkbox'), { shiftKey: true })
+
+    expect(onRowClick).toHaveBeenCalledExactlyOnceWith('B1', expect.anything())
+    expect(onToggleSelection).not.toHaveBeenCalled()
+  })
+
+  it('lets Escape on the checkbox through to the list', () => {
+    const heard = vi.fn()
+    document.addEventListener('keydown', heard)
+    renderRow()
+    fireEvent.keyDown(screen.getByRole('checkbox'), { key: 'Escape' })
+    document.removeEventListener('keydown', heard)
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the line a search found in what was deleted with the row', () => {
+    renderRow({ block: { ...makeRow(), inside: 'see [the page](https://x.example)' } })
+    expect(screen.getByTestId('trash-item-inside')).toHaveTextContent('Inside: see the page')
   })
 
   it('Space on the checkbox toggles this row once and stays off the document', async () => {

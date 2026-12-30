@@ -23,15 +23,15 @@ import {
 import { RenameDialog } from '@/components/dialogs/RenameDialog'
 import { SavedViewsDropdown } from '@/components/PageBrowser/SavedViewsDropdown'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
-import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
+import { recordOffPage } from '@/hooks/undo-message'
+import { useDeleteSavedView, useSavedViews, useUpdateSavedView } from '@/hooks/useSavedViews'
 import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { renameSavedView, saveView, updateSavedView } from '@/lib/saved-views'
+import { renameSavedView, saveView } from '@/lib/saved-views'
 import { type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
@@ -137,10 +137,11 @@ export function SavedViews({ spaceKey, spec, onLoad, onNew }: SavedViewsProps): 
     const current = JSON.stringify(spec)
     return views.find((view) => JSON.stringify(view.spec) === current) ?? null
   }, [views, spec])
-  const changedView = activeView === null ? views.find((view) => view.id === loadedId) : null
+  const changedView = activeView ? null : (views.find((view) => view.id === loadedId) ?? null)
 
   const [renameTarget, setRenameTarget] = useState<SavedQueryView | null>(null)
   const handleDelete = useDeleteSavedView()
+  const updateView = useUpdateSavedView()
 
   const handleLoad = (view: SavedQueryView): void => {
     if (openSavedQuery(spaceKey, view, t)) onLoad?.()
@@ -173,20 +174,6 @@ export function SavedViews({ spaceKey, spec, onLoad, onNew }: SavedViewsProps): 
     return null
   }
 
-  const handleSaveChanges = ({ id, name }: SavedQueryView): void => {
-    updateSavedView(id, { kind: 'query', spec })
-      .then((refs) => {
-        recordOffPage([id], refs)
-        // It asks nothing and the query it replaces is nowhere else, so the toast offers it back.
-        const message = t('pageBrowser.savedViews.changesSaved', { name })
-        offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
-      })
-      .catch((err: unknown) => {
-        reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
-      })
-      .finally(holdUndo(null))
-  }
-
   const handleRename = (name: string): void => {
     if (renameTarget == null || spaceId == null) return
     const { id } = renameTarget
@@ -215,7 +202,7 @@ export function SavedViews({ spaceKey, spec, onLoad, onNew }: SavedViewsProps): 
         onDelete={handleDelete}
         onSaveCurrentView={handleSave}
         changedView={changedView}
-        onSaveChanges={handleSaveChanges}
+        onSaveChanges={(view) => updateView(view, { kind: 'query', spec })}
         renderViewActions={(view, close) => (
           <>
             <PopoverMenuItem
