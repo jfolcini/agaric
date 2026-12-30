@@ -1,4 +1,4 @@
-# Session 5588 — Footnotes, tables and code, second half; links, references and embeds (#8046)
+# Session 5594 — Footnotes, tables and code, second half; links, references and embeds (#8046)
 
 The other 15 entries under *Tables, code, equations, footnotes* of #8046, and those under *Links, references, embeds*, one of them left out (below). Two were gone: `$$x^2$$` typed on one line is a clean formula since #8070, and the tables' half of S7-10, whose cells write dates as the lists do.
 
