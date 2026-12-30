@@ -617,8 +617,11 @@ export function PageBrowserBatchToolbar({
                 </SelectItem>
               ) : (
                 moveTargets.map((space) => (
-                  <SelectItem key={space.id} value={space.id}>
-                    <SpaceDot space={space} />
+                  <SelectItem
+                    key={space.id}
+                    value={space.id}
+                    startContent={<SpaceDot space={space} />}
+                  >
                     {space.name}
                   </SelectItem>
                 ))

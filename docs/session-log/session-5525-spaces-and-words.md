@@ -10,6 +10,7 @@ Asked: the second half of the second heading of the approved UX list (#8055), en
 - **Backspace in an empty pairing word goes to the one before** (V9-16).
 - **Unpair is a destructive question** (V9-21), so the focus is on *Cancel*.
 - **Messages go to the top while the drawer of a phone is open** (V9-19). Every sheet counts now, not only one at the bottom.
+- **Task in Quick capture puts a caret from the indent after the new box**, a note of the review of #8118.
 - **The gesture sheet says *in* and *out*** (V8-16), and the empty Templates screen names the field above it (V8-20).
 
 ## Left out
@@ -19,4 +20,4 @@ Asked: the second half of the second heading of the approved UX list (#8055), en
 
 ## Checks
 
-- The new and changed unit tests were run against `main`'s code and are red there, green here.
+- The new and changed unit tests are red with the code of the branch below (`claude/8055-sync-pairing`) under them, green here.

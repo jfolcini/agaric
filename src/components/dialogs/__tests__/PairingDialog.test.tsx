@@ -1032,9 +1032,9 @@ describe('PairingDialog', () => {
     await user.type(first, 'echo')
     await user.type(second, 'x{Backspace}')
     expect(second).toHaveFocus()
-    await user.keyboard('{Backspace}')
+    // Not prevented, the key would delete in the word that has the focus by then.
+    expect(fireEvent.keyDown(second, { key: 'Backspace' })).toBe(false)
     expect(first).toHaveFocus()
-    expect(first).toHaveValue('echo')
   })
 
   it('takes the four words as a soft keyboard types them, a space after each', async () => {

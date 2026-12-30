@@ -22,8 +22,8 @@
 //    `<select>` with those attributes forwarded. `size="sm"` is surfaced as
 //    `data-size="sm"` so tests can assert on it without conflicting with the
 //    native `<select size>` attribute (which means "visible row count").
-//  - `<SelectItem value="…">` renders a native `<option>` plus, when an
-//    `endContent` prop is present, the slot fragment portaled into
+//  - `<SelectItem value="…">` renders a native `<option>` plus, when a
+//    `startContent` or `endContent` prop is present, the slot fragment portaled into
 //    `document.body` so the test DOM has the chip available for
 //    `data-testid` queries without nesting non-text content under
 //    `<option>` (which jsdom warns against).
@@ -216,20 +216,34 @@ interface SelectItemProps {
    * without polluting the option text.
    */
   endContent?: React.ReactNode
+  /** The slot before the text, put outside the `<option>` the same way. */
+  startContent?: React.ReactNode
 }
 
-export function SelectItem({ value, children, disabled, lang, endContent }: SelectItemProps) {
+export function SelectItem({
+  value,
+  children,
+  disabled,
+  lang,
+  startContent,
+  endContent,
+}: SelectItemProps) {
   const attrs: Record<string, unknown> = { value }
   if (disabled !== undefined) attrs['disabled'] = disabled
   if (lang !== undefined) attrs['lang'] = lang
   const optionEl = createElement('option', attrs, children)
-  if (endContent === undefined || endContent === null) return optionEl
+  if (startContent == null && endContent == null) return optionEl
   // Fragment + portal-to-`document.body` so the `<option>` stays a
   // direct child of the host `<select>` (HTML rule) while the chip
   // mounts elsewhere in the document — queryable from tests via
   // document-scoped `data-testid` selectors but never nested under
   // `<option>` (which would trigger a jsdom ancestor warning).
-  return createElement(Fragment, null, optionEl, createPortal(endContent, document.body))
+  return createElement(
+    Fragment,
+    null,
+    optionEl,
+    createPortal([startContent, endContent], document.body),
+  )
 }
 
 interface GroupLikeProps {

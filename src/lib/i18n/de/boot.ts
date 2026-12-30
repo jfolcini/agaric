@@ -63,7 +63,8 @@ export const boot: Record<string, string> = {
     'Etwas gelöscht? Rückgängig holt es zurück, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleUndoTouch':
     'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
-  'welcome.exampleDone': 'Fertig? Lösche diese Seite und Ideen, jeweils über das Menü ⋮.',
+  'welcome.exampleDone':
+    'Fertig? Lösche diese Seite und die Seite „Ideen“, jeweils über das Menü ⋮.',
 
   'gestures.coachmark.title': 'Zwei Gesten, die sich lohnen',
   'gestures.coachmark.dismiss': 'Verstanden',
