@@ -104,6 +104,10 @@ async function expectKeptInBlock(page: Page, id: string): Promise<void> {
   await expect(row(page, id).getByTestId('block-not-saved')).toHaveText('Not saved')
 }
 
+/** A page left in page mode opens in it again, and shows the typed text. */
+const expectShownInPageMode = (page: Page): Promise<void> =>
+  expect.poll(async () => (await shownBlocks(page))[1]?.text).toBe(TYPED)
+
 /** A draft holds the typed text, and the backend still holds the old one. */
 async function expectDrafted(page: Page, seeded: SeededPage, id: string): Promise<void> {
   await expect.poll(() => drafts(page)).toEqual([{ block_id: id, content: TYPED }])
@@ -117,7 +121,12 @@ function expectOnlyRefusedSaves(page: Page): void {
 }
 
 /** Once the backend answers, leaving the page saves the text and drops the draft. */
-async function expectSavedOnLeave(page: Page, seeded: SeededPage, id: string): Promise<void> {
+async function expectSavedOnLeave(
+  page: Page,
+  seeded: SeededPage,
+  id: string,
+  mode: 'blocks' | 'page' = 'blocks',
+): Promise<void> {
   await answerEdits(page)
   expectOnlyRefusedSaves(page)
   await navigateToView(page, 'Tags')
@@ -125,7 +134,8 @@ async function expectSavedOnLeave(page: Page, seeded: SeededPage, id: string): P
   await expect.poll(() => drafts(page)).toEqual([])
 
   await openPage(page, TITLE)
-  await expect(row(page, id)).toContainText(TYPED)
+  if (mode === 'page') await expectShownInPageMode(page)
+  else await expect(row(page, id)).toContainText(TYPED)
   await expect(page.getByTestId('block-not-saved')).toHaveCount(0)
   // One refused before then may have been logged since.
   expectOnlyRefusedSaves(page)
@@ -294,8 +304,8 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
     await modeSwitch(page, 'Page').click()
 
     await expectDrafted(page, seeded, id)
-    await expect.poll(async () => (await shownBlocks(page))[1]?.text).toBe(TYPED)
-    await expectSavedOnLeave(page, seeded, id)
+    await expectShownInPageMode(page)
+    await expectSavedOnLeave(page, seeded, id, 'page')
   })
 
   test(
@@ -326,10 +336,10 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
     await navigateToView(page, 'Tags')
 
     await expectDrafted(page, seeded, id)
-    // The page opens in block mode, which shows the text the draft holds.
     await openPage(page, TITLE)
-    await expectKeptInBlock(page, id)
-    await expectSavedOnLeave(page, seeded, id)
+    await expectShownInPageMode(page)
+    await expectDrafted(page, seeded, id)
+    await expectSavedOnLeave(page, seeded, id, 'page')
   })
 
   test(
