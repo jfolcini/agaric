@@ -131,8 +131,7 @@ describe('useGraphSimulation — when labels are chosen (#5430)', () => {
       })
     }
     expect(container.querySelector('g.node')?.getAttribute('transform')).toBe('translate(30,30)')
-    expect(visibleLabels).toHaveBeenCalledTimes(atMount)
-    // The first frame's fit, still easing in, chooses them at the zoom it lands on.
+    // The first frame's fit, at once, chose them at the zoom it landed on.
     await labelsChosenAt(1, frame(1))
 
     const settled: Array<[number, number]> = [

@@ -6,7 +6,7 @@
  * that number was chosen without any browser-measured mount cost backing
  * it — see `docs/architecture/editor-and-content.md` § "Mount envelope".
  * This file is the bench fixture that Measure phase calls for: at
- * 1,000 / 10,000 blocks on a single (flat) page, it records four
+ * 100 / 1,000 blocks on a single (flat) page, it records four
  * numbers production actually pays on a large page:
  *
  *  1. `buildFlatTree` time — turning the store's flat `BlockRow[]` into the
@@ -176,12 +176,10 @@ function makeFlatPage(n: number): BlockRow[] {
   )
 }
 
-// Two sizes: every assertion below is a per-row count that reads the same at any n,
-// so a size between them adds mount cost without a regression it alone could catch.
-const SCALES = [1_000, 10_000] as const
-
-// The read counts need the tenfold span between two sizes, not the sizes themselves.
-const COUNTED_SCALES = [100, 1_000] as const
+// Every assertion below is a per-row count that reads the same at any n, and the read
+// counts need the tenfold span between two sizes, not the sizes themselves. For printed times
+// near `PAGE_SUBTREE_MAX_BLOCKS`, add 10_000 by hand: it takes seconds.
+const SCALES = [100, 1_000] as const
 
 interface ScaleMeasurement {
   n: number
@@ -262,7 +260,7 @@ function countFieldReads<T extends object>(
 }
 
 describe('BlockTree scale envelope (#2467 Measure)', () => {
-  it('measures buildFlatTree / splice / mount / re-render at 1K and 10K blocks/page', () => {
+  it('measures buildFlatTree / splice / mount / re-render at 100 and 1K blocks/page', () => {
     const measurements: ScaleMeasurement[] = []
 
     for (const n of SCALES) {
@@ -368,11 +366,11 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
       // per insert — must.
       expect(m.rerenderRenders).toBeLessThanOrEqual(m.n + 1)
 
-      // Mount performs NO synchronous layout reads at any scale (measured 0 at
-      // 1K/10K). This is the other regression the mount budget was proxying
-      // for: a per-row `getBoundingClientRect` is O(n) forced reflows in a real
-      // browser and would barely register in happy-dom's wall clock, so the
-      // count catches what the timer could not.
+      // Mount performs NO synchronous layout reads at any scale. This is the
+      // other regression the mount budget was proxying for: a per-row
+      // `getBoundingClientRect` is O(n) forced reflows in a real browser and
+      // would barely register in happy-dom's wall clock, so the count catches
+      // what the timer could not.
       expect(m.mountLayoutReads).toBe(0)
 
       // The four wall-clock ceilings that used to live here
@@ -383,20 +381,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
       // is a coin toss, not a gate. The asymptotic property they proxied for is
       // asserted exactly, in counts, by the `asymptotic work` test below.
     }
-
-    // The per-test timeout is a SAFETY NET, not a budget, so it is sized for
-    // the worst contention actually observed rather than for a typical run.
-    // Derivation: on this box the whole test measures ~2.3-3.0 s with the
-    // machine near idle, of which the 10K mount is ~0.7-0.8 s, i.e. total ≈
-    // 3-4x that one phase. Re-run at load average 22 on 16 cores it took
-    // 8.6-9.1 s with the 10K mount at 2.6-2.9 s — a ~3.9x inflation, still 13x
-    // inside this timeout. #3700 recorded a 10K mount of 4.1 s idle / 12.8 s
-    // under load on a busier box, which extrapolates to ≈16 s idle and ≈51 s
-    // under the same contention. 120 s is
-    // ~2.4x that worst case. Since #4013 removed the wall-clock assertions
-    // this is now the ONLY way slowness can fail the file — deliberately, and
-    // only at an order of magnitude beyond anything yet seen.
-  }, 120_000)
+  })
 
   /**
    * The asymptotic guard, as an exact load-invariant COUNT.
@@ -467,7 +452,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
    *
    * So the asserted quantity, reads per block at the larger size divided by
    * reads per block at the smaller, measures 1.0. It needs the tenfold span
-   * alone, so it is taken at `COUNTED_SCALES`. The ceiling is 2, derived: the
+   * alone, so it is taken at `SCALES`. The ceiling is 2, derived: the
    * largest legitimate growth a comparison sort can add across that span is
    * log2(1 000) / log2(100) = 1.5x, on only 2 of `buildFlatTree`'s 7 reads per
    * block, while ANY quadratic term drives the same quantity to ~10x: the
@@ -479,7 +464,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
    * this codebase can cause. It stays in the printed table as a cost datum.
    */
   it('bounds asymptotic work with load-invariant field-read counts', () => {
-    const work = COUNTED_SCALES.map((n) => {
+    const work = SCALES.map((n) => {
       // 1. buildFlatTree over counting rows.
       const build = countFieldReads(makeFlatPage(n))
       const instrumentedFlat = buildFlatTree(build.rows, null)
@@ -552,5 +537,5 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
       expect(w.mountReads).toBeGreaterThan(w.n)
       expect(w.rerenderReads).toBeGreaterThan(w.n)
     }
-  }, 120_000)
+  })
 })

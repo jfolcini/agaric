@@ -1231,6 +1231,26 @@ describe('BlockListItem — one task row (#7040)', () => {
       ])
     })
 
+    it('goes by the new day in a list left open past midnight', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2099, 2, 11, 23) })
+      const user = await openMenu()
+      await user.keyboard('{Escape}')
+      vi.setSystemTime(new Date(2099, 2, 12, 8))
+      fireEvent.focus(window)
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Ship it') })
+      await screen.findByRole('menu')
+      expect(labels().slice(0, 3)).toEqual([
+        'Due today Thu, Mar 12',
+        'Tomorrow Fri, Mar 13',
+        'Next week Mon, Mar 16',
+      ])
+      await user.click(screen.getByRole('menuitem', { name: /^Due today/ }))
+      vi.useRealTimers()
+      await waitFor(() =>
+        expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'due_date', '2099-03-12']]),
+      )
+    })
+
     it('takes the priority off in one step', async () => {
       const user = await openMenu()
       await user.click(screen.getByRole('menuitem', { name: 'No priority' }))
