@@ -1,6 +1,6 @@
 # Session 5470 — nothing moves under the pointer
 
-The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link leaves the next press where it was aimed. No box is left out.
+The eight boxes of #8036: picking rows, a message, a dialog or a web link leaves the next press where it was aimed. The tip that stayed after a space was picked is #8088's, whose tooltips open only for a focus that a key moved.
 
 ## Causes worth knowing
 
@@ -9,7 +9,6 @@ The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link
 - **It is drawn into the pane, not where its view is.** Inside the scroller an `absolute` bar would scroll away, and `sticky` would give it a place in the flow again.
 - **One tree per day.** Week and Stream mount a `BlockTree` for each day, and each drew a bar for its own share. The trees publish their shares (`selection-shares.ts`); the first draws the bar, and an act runs on every share inside one `holdUndoWhile`, so one Ctrl+Z takes it back on every day.
 - **The backdrop is what the second press hits.** Radix takes it for a press outside, and its `mousedown` also took the focus from the dialog's field. The issue asked for half a second in which no press outside counts; that broke every test that presses outside at once, and would have turned others flaky. The browser counts the presses itself (`detail`), so the scrim ignores the second one and nothing else.
-- **An empty day takes the focus the space picker gives back**, so the tip shows only on a change to a space whose day has blocks. The spec changes space twice for that. The tip itself is gone since #8088, whose tooltips open only for a focus that a key moved; here is only its test.
 
 ## Choices
 
@@ -26,7 +25,7 @@ The eight boxes of #8036: picking rows, a message, a dialog, a tip or a web link
 
 ## What the review found
 
-- **The bar moved the rows as it went.** Without its room the view was too short for where it was scrolled to, and jumped 74 px. The view keeps the room now until it is scrolled out of it. `--nav-bar-h` is split from `--phone-nav-h` for that: the phone's bottom bar is not as tall as the room.
+- **The bar moved the rows as it went.** Without its room the view was too short for where it was scrolled to, and jumped 74 px. The view keeps the room now until it is scrolled out of it or goes. `--nav-bar-h` is split from `--phone-nav-h` for that: the phone's bottom bar is not as tall as the room.
 - **A double click in a menu of the bar lost its second press**: React sends a press in a portal through the bar.
 - **Blocks of several days** went to the end of their own day when that day was the page picked, and lost the selection when they could not be moved.
 - **A block taken with `Shift+↓`** at the foot came to lie under the bar.

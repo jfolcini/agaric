@@ -16,7 +16,7 @@ let stopWaiting = () => {}
 
 /**
  * Give the views back the room of a bar that went. A view scrolled into it would jump, and the next
- * press land on another row, so it keeps the room until it is scrolled out of it.
+ * press land on another row, so it keeps the room until it is scrolled out of it or goes itself.
  */
 function giveBackRoom(room: number): void {
   const waiting = new AbortController()
@@ -31,6 +31,10 @@ function giveBackRoom(room: number): void {
     waiting.abort()
     document.documentElement.style.removeProperty('--phone-nav-h')
   }
+  const pane = document.querySelector('[data-slot="sidebar-inset"]')
+  const changes = new MutationObserver(tryNow)
+  if (pane !== null) changes.observe(pane, { childList: true, subtree: true })
+  waiting.signal.addEventListener('abort', () => changes.disconnect())
   // Scrolls do not bubble.
   document.addEventListener('scroll', tryNow, { capture: true, signal: waiting.signal })
   // The view that the bar went with is off the page by then.

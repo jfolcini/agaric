@@ -132,30 +132,35 @@ test.describe('The bar for picked rows @editor @pages', () => {
     )
   })
 
+  /** The end of what `within` scrolls in: a long list draws its last rows as it gets there. */
+  const scrollToEnd = (within: Locator) =>
+    expect
+      .poll(() =>
+        within.evaluate((el) => {
+          const box = el.closest('[data-slot="scroll-area-viewport"]') ?? el
+          const left = box.scrollHeight - box.clientHeight - box.scrollTop
+          box.scrollTo(0, box.scrollHeight)
+          return Math.round(left)
+        }),
+      )
+      .toBe(0)
+
+  /** What the bar takes of the foot of the views. */
+  const room = (page: Page) =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue('--phone-nav-h'))
+
   /** `texts` ticked at the end of what scrolls and unticked: the bar goes, and no row moves. */
   async function expectLeavesInPlace(page: Page, within: Locator, texts: string[], bar: Locator) {
     const rows = texts.map((text) => within.getByText(text, { exact: true }))
     const [first] = rows as [Locator]
-    // A long list draws and measures its last rows as it gets there.
-    const toEnd = () =>
-      expect
-        .poll(() =>
-          within.evaluate((el) => {
-            const box = el.closest('[data-slot="scroll-area-viewport"]') ?? el
-            const left = box.scrollHeight - box.clientHeight - box.scrollTop
-            box.scrollTo(0, box.scrollHeight)
-            return Math.round(left)
-          }),
-        )
-        .toBe(0)
     const pressAll = async () => {
       for (const row of rows)
         await row.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
     }
-    await toEnd()
+    await scrollToEnd(within)
     await pressAll()
     await expect(bar).toBeVisible()
-    await toEnd()
+    await scrollToEnd(within)
     const before = await boxOf(first)
     await pressAll()
     await expect(bar).toHaveCount(0)
@@ -163,12 +168,10 @@ test.describe('The bar for picked rows @editor @pages', () => {
     expect(await boxOf(first)).toEqual(before)
 
     // Scrolled out of the room the bar took, the view gives it back.
-    const room = () =>
-      page.evaluate(() => document.documentElement.style.getPropertyValue('--phone-nav-h'))
-    expect(await room()).not.toBe('')
+    expect(await room(page)).not.toBe('')
     await first.hover()
     await page.mouse.wheel(0, -400)
-    await expect.poll(room).toBe('')
+    await expect.poll(() => room(page)).toBe('')
   }
 
   test('the bar leaves the end of a page without moving a block', async ({ page }) => {
@@ -184,6 +187,23 @@ test.describe('The bar for picked rows @editor @pages', () => {
     await navigateToView(page, 'Pages')
     const list = page.getByRole('grid')
     await expectLeavesInPlace(page, list, ['Projects'], selectionBar(page))
+  })
+
+  test('the room of a bar that went stays behind with its view', async ({ page }) => {
+    await waitForBoot(page)
+    await seedBulkPages(page, 60)
+    await navigateToView(page, 'Pages')
+    const list = page.getByRole('grid')
+    await scrollToEnd(list)
+    const last = list.getByText('Projects', { exact: true })
+    await last.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
+    await expect(selectionBar(page)).toBeVisible()
+    await scrollToEnd(list)
+    await last.click({ modifiers: ['ControlOrMeta'], position: { x: 6, y: 6 } })
+    await expect(selectionBar(page)).toHaveCount(0)
+    expect(await room(page)).not.toBe('')
+    await navigateToView(page, 'Graph')
+    await expect.poll(() => room(page)).toBe('')
   })
 
   test('a block that Shift+↓ takes is not under the bar', async ({ page }) => {
