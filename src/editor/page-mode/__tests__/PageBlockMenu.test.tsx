@@ -785,7 +785,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     fireEvent.click(copyRow())
     // The press closes the first menu, once the frame that opened it is over.
     await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-    fireEvent.pointerDown(blockText(view, view.ids[1] as string), { button: 2 })
+    fireEvent.pointerDown(screen.getByTestId('block-menu-backdrop'), { button: 2 })
     expect(screen.queryByRole('menu')).toBeNull()
     await rightClick(view, view.ids[1] as string)
 
