@@ -54,7 +54,7 @@ export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
  * @internal Exported for testing.
  */
 export function parseUsableHtmlBody(html: string): HTMLElement | null {
-  if (typeof DOMParser === 'undefined') return null
+  if (html === '' || typeof DOMParser === 'undefined') return null
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   if (body.querySelector('*') === null) return null
   if (body.textContent.trim().length === 0) return null
