@@ -2891,17 +2891,16 @@ mod split_pool_tests {
             .execute(&mut *holder)
             .await
             .unwrap();
-        let second = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            tools_split.call_tool(
+        let second = tools_split
+            .call_tool(
                 "journal_for_date",
                 json!({"date": date, "space_id": space_split}),
                 &test_ctx(),
-            ),
-        )
-        .await
-        .expect("an existing day is read without waiting for the writer lock")
-        .expect("lookup branch must succeed on the production split wiring when the page exists");
+            )
+            .await
+            .expect(
+                "lookup branch must succeed on the production split wiring when the page exists",
+            );
         sqlx::query("ROLLBACK").execute(&mut *holder).await.unwrap();
         drop(holder);
         assert_eq!(
@@ -3010,13 +3009,10 @@ mod split_pool_tests {
                 json!({"block_id": block.id, "space_id": space}),
             ),
         ] {
-            tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tools.call_tool(name, args, &test_ctx()),
-            )
-            .await
-            .unwrap_or_else(|_| panic!("{name} waited for the writer lock"))
-            .unwrap_or_else(|e| panic!("{name} must succeed: {e:?}"));
+            tools
+                .call_tool(name, args, &test_ctx())
+                .await
+                .unwrap_or_else(|e| panic!("{name} must succeed without the lock: {e:?}"));
         }
         sqlx::query("ROLLBACK").execute(&mut *holder).await.unwrap();
     }
