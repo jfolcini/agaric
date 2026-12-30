@@ -210,13 +210,13 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
     documented: 5.39,
   },
   {
-    // index.css .theme-one-dark-pro: 0.73 "clears 4.5:1 on every surface it sits on"
-    name: 'One Dark Pro — --muted-foreground on --popover ≈5.1:1',
+    // index.css .theme-one-dark-pro: "clears 4.5:1 on every surface it sits on"
+    name: 'One Dark Pro — --muted-foreground on --popover ≈5.5:1',
     selector: '.theme-one-dark-pro',
     fg: 'muted-foreground',
     bg: 'popover',
     min: AA_NORMAL,
-    documented: 5.11,
+    documented: 5.5,
   },
   {
     // index.css .theme-solarized-light --muted-foreground: "5.9:1 on --background"
@@ -350,6 +350,7 @@ function resolveToken(theme: Theme, highContrast: boolean, token: string, ground
  * stands for the surface under a translucent fill, which `ground` gives.
  */
 function evaluate(css: string, token: (name: string) => Oklch, ground?: Oklch): Oklch {
+  if (/^[\d.]+$/.test(css)) return [Number(css), 0, 0]
   if (css === 'black') return [0, 0, 0]
   if (css === 'white') return [1, 0, 0]
   if (css === 'transparent' && ground) return ground
@@ -357,6 +358,12 @@ function evaluate(css: string, token: (name: string) => Oklch, ground?: Oklch): 
   if (oklch) return [Number(oklch[1]), Number(oklch[2]), Number(oklch[3])]
   const name = /^var\(--([\w-]+)(?:, .+)?\)$/.exec(css)?.[1]
   if (name !== undefined) return token(name)
+  // A tag's text (`tagColorStyle`): a colour, no darker than a token's lightness.
+  const lifted = /^oklch\(from (.+) max\(l, var\(--([\w-]+)\)\) c h\)$/.exec(css)
+  if (lifted) {
+    const [L, C, h] = evaluate(lifted[1] ?? '', token, ground)
+    return [Math.max(L, token(lifted[2] ?? '')[0]), C, h]
+  }
   const mixed = /^color-mix\(in oklab, (.+) (\d+)%, (.+)\)$/.exec(css)
   if (mixed) {
     const [a, b] = [mixed[1] ?? '', mixed[3] ?? ''].map((part) => evaluate(part, token, ground))
@@ -493,6 +500,13 @@ const THEME_PAIRS: ReadonlyArray<{ pair: string; fg: string; bg: string; min: nu
   ...['popover', 'accent', 'muted'].map((bg) => ({
     pair: `destructive text on --${bg}`,
     fg: 'destructive',
+    bg,
+    min: AA_NORMAL,
+  })),
+  // A `link` button is text in --primary, in Pair device on a dialog.
+  ...['background', 'card', 'popover'].map((bg) => ({
+    pair: `link button on --${bg}`,
+    fg: 'primary',
     bg,
     min: AA_NORMAL,
   })),
@@ -753,6 +767,8 @@ describe.each(['popover', 'card'] as const)('a dark %s shows its borders and fie
 const TAG_COLORS: ReadonlyArray<{ name: string; color: string }> = [
   ...TAG_COLOR_PRESETS.map(({ name, value }) => ({ name, color: accentVar(value) })),
   { name: 'custom white', color: 'white' },
+  { name: 'custom black', color: 'black' },
+  { name: 'custom navy', color: 'oklch(0.27 0.19 264)' },
   { name: 'custom yellow', color: 'oklch(0.968 0.211 109.8)' },
   { name: 'custom magenta', color: 'oklch(0.702 0.322 328.4)' },
 ]
@@ -1185,6 +1201,27 @@ describe('blue-green links read on every ground (#7593)', () => {
   )
 })
 
+describe('the hovered and the open row show on their ground', () => {
+  it.each(
+    THEME_CASES.flatMap((c) =>
+      (
+        [
+          ['accent', 'background'],
+          ['accent', 'card'],
+          ['sidebar-accent', 'sidebar'],
+        ] as const
+      ).map(([fill, ground]) => ({ label: c.label, c, fill, ground })),
+    ),
+  )('$label — --$fill on --$ground', ({ c: { theme, highContrast }, fill, ground }) => {
+    // A row of a list wears half the fill (`listRowVariants`), which a dark ground swallows
+    // sooner. Solarized Light's sidebar has the faintest of the light ones.
+    // More contrast is no step back from the theme's own fill; a look then shows Plain's.
+    const own = theme.linkHue === undefined ? tokenRatio(theme, false, fill, ground) : 0
+    const least = highContrast ? Math.max(1.24, own) : theme.dark ? 1.14 : 1.08
+    expect(tokenRatio(theme, highContrast, fill, ground)).toBeGreaterThanOrEqual(least)
+  })
+})
+
 // ─────────────────────────────────────────────────────────────────────────
 // The accent (`useAccent`): each of the seven colours over each theme. The
 // colour goes in as `--accent-seed`; what is made from it is read out of the two
@@ -1199,6 +1236,9 @@ const ACCENT_CASES = THEMES.flatMap((theme) =>
   })),
 )
 
+const ACCENT_ON_DARK_SIDEBAR =
+  ".dark:where([data-accent]),\n  :root:where([data-look='fly-agaric'][data-accent])"
+
 function accentToken(theme: Theme, seed: string, token: string): Oklch {
   if (token === 'accent-seed') return resolveToken(theme, false, seed)
   const rules = [
@@ -1206,6 +1246,7 @@ function accentToken(theme: Theme, seed: string, token: string): Oklch {
     ...(theme.selector === '.theme-one-dark-pro'
       ? [themeBlock('.theme-one-dark-pro:where([data-accent])')]
       : []),
+    ...(theme.dark || theme.sidebar ? [themeBlock(ACCENT_ON_DARK_SIDEBAR)] : []),
     ...(theme.dark ? [themeBlock('.dark:where([data-accent])')] : []),
     themeBlock(':root:where([data-accent])'),
   ]
@@ -1233,8 +1274,10 @@ const ACCENT_PAIRS = [
 ] as const
 
 const MIN_ACCENT_GAP = 0.035
-/** One Dark Pro's own highlight, the faintest a theme ships, is 1.09 on its popover. */
+/** One Dark Pro's own fill in an accent is the faintest, on its popover. */
 const MIN_ACCENT_FILL = 1.08
+/** Amber's; Light's own fill, without an accent, is 1.14 on its sidebar. */
+const MIN_LIGHT_ACCENT_FILL = 1.11
 
 /** Distance in Oklab. */
 function distance(a: Oklch, b: Oklch): number {
@@ -1257,9 +1300,7 @@ describe('every accent reads in every theme (#7593)', () => {
     expect(unreadable).toEqual([])
   })
 
-  // A light theme's popover is its page's colour, which the fill is mixed over.
-  const darkCases = ACCENT_CASES.filter(({ theme }) => theme.dark)
-  it.each(darkCases)('$label — a highlighted row shows on its surface', ({ theme, seed }) => {
+  it.each(ACCENT_CASES)('$label — a highlighted row shows on its surface', ({ theme, seed }) => {
     const hidden = (
       [
         ['accent', 'background'],
@@ -1269,7 +1310,9 @@ describe('every accent reads in every theme (#7593)', () => {
       ] as const
     ).flatMap(([fill, surface]) => {
       const ratio = contrastRatio(accentToken(theme, seed, fill), accentToken(theme, seed, surface))
-      return ratio < MIN_ACCENT_FILL ? [`${fill} on ${surface} ${ratio.toFixed(2)}`] : []
+      return ratio < (theme.dark || theme.sidebar ? MIN_ACCENT_FILL : MIN_LIGHT_ACCENT_FILL)
+        ? [`${fill} on ${surface} ${ratio.toFixed(2)}`]
+        : []
     })
     expect(hidden).toEqual([])
   })

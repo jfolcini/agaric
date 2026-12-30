@@ -781,7 +781,7 @@ async fn import_bibliography_directives_only_creates_nothing_with_warnings_1454(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_bibliography_chunking_boundary_imports_all_entries_1454() {
-    use agaric_lib::commands::pages::bibliography::IMPORT_BIB_CHUNK_ENTRIES;
+    const CHUNK: usize = 8;
 
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -790,7 +790,7 @@ async fn import_bibliography_chunking_boundary_imports_all_entries_1454() {
 
     // 1.25 chunks → exactly two chunks; every entry must survive the flush
     // boundary (page + all properties in the same chunk).
-    let n = IMPORT_BIB_CHUNK_ENTRIES + IMPORT_BIB_CHUNK_ENTRIES / 4;
+    let n = CHUNK + CHUNK / 4;
     let mut src = String::new();
     for i in 0..n {
         src.push_str(&format!(
@@ -798,16 +798,15 @@ async fn import_bibliography_chunking_boundary_imports_all_entries_1454() {
         ));
     }
 
-    let result = import_bibliography_inner(
+    let import = import_bibliography_inner(
         &pool,
         DEV,
         &mat,
         src,
         Some("bibtex".into()),
         TEST_SPACE_ID.into(),
-    )
-    .await
-    .unwrap();
+    );
+    let result = pagination::with_lowered_cap(CHUNK, import).await.unwrap();
     assert_eq!(
         result.pages_created, n as u64,
         "warnings: {:?}",
@@ -820,7 +819,7 @@ async fn import_bibliography_chunking_boundary_imports_all_entries_1454() {
     );
 
     // Spot-check an entry from EACH chunk carries its properties.
-    for i in [0, IMPORT_BIB_CHUNK_ENTRIES] {
+    for i in [0, CHUNK] {
         let page = page_id_by_title(&pool, &format!("Author{i} 2000"))
             .await
             .unwrap_or_else(|| panic!("page for entry {i} must exist"));

@@ -47,7 +47,7 @@ export function shortcutText(shortcutId: string): string {
 /** Keys as the field that sets them holds them: in names to type, the modifiers as a Mac's keys show them. */
 export function editableKeys(keys: string, t: TFunction = translate): string {
   const shown = isMac()
-    ? keys.replace(/\b(?:Ctrl|Alt|Shift)\b/g, (name) => MAC_MODIFIER_GLYPHS[name] ?? name)
+    ? keys.replace(/\b(?:Ctrl|Control|Alt|Shift)\b/g, (name) => MAC_MODIFIER_GLYPHS[name] ?? name)
     : keys
   return localKeys(shown, t)
 }

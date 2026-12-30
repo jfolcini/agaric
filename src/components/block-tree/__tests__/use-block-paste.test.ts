@@ -3,7 +3,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
@@ -56,14 +56,14 @@ function makePageStore(rows: { id: string; depth?: number; parent_id?: string }[
 /** The keys of the tree over `pageStore`, its cut the tree's own. */
 function mountKeys(pageStore: PageStore, clearSelected: () => void) {
   renderHook(() => {
-    const { copy } = useBlockCopy({
+    const { copy, pasteOver } = useBlockCopy({
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: null },
       setFocused: vi.fn(),
       clearSelected,
     })
-    useBlockPaste(pageStore, copy)
+    useBlockPaste(pageStore, copy, pasteOver)
   })
 }
 
@@ -121,6 +121,38 @@ beforeEach(() => {
 })
 
 describe('useBlockPaste', () => {
+  it('pastes over a highlight with the clipboard read when no paste event comes, but not under a window', async () => {
+    class Transfer {
+      data: Record<string, string> = {}
+      setData(type: string, value: string) {
+        this.data[type] = value
+      }
+    }
+    vi.stubGlobal('DataTransfer', Transfer)
+    const over = vi.fn((_: DataTransfer) => Promise.resolve())
+    const pageStore = makePageStore([{ id: 'A' }])
+    const { unmount } = renderHook(() => useBlockPaste(pageStore, vi.fn(), () => over))
+    mockReadText.mockResolvedValue('words')
+    fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
+    await waitFor(() => expect(over).toHaveBeenCalledTimes(1))
+    expect(over.mock.calls[0]?.[0]).toMatchObject({ data: { 'text/plain': 'words' } })
+    // An empty clipboard replaces nothing.
+    mockReadText.mockResolvedValue('')
+    const reads = mockReadText.mock.calls.length
+    fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
+    await waitFor(() => expect(mockReadText.mock.calls.length).toBe(reads + 1))
+    await act(async () => undefined)
+    expect(over).toHaveBeenCalledTimes(1)
+
+    expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(true)
+    expect(over).toHaveBeenCalledTimes(2)
+    openWindowOverPage()
+    expect(pasteEvent({ 'text/plain': 'more' }).defaultPrevented).toBe(false)
+    expect(over).toHaveBeenCalledTimes(2)
+    unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('leaves cut and paste to a window over the page', () => {
     const { pageStore } = setup(['B'])
     const requests = stubSource()

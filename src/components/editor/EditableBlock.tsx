@@ -175,7 +175,7 @@ export async function processFileAttachments(
 ): Promise<void> {
   for (const file of files) {
     const info = await extractFileInfo(file)
-    const allowed = isAttachmentAllowed(info.mimeType, info.sizeBytes)
+    const allowed = isAttachmentAllowed(info.filename, info.mimeType, info.sizeBytes)
     if (!allowed.ok) {
       notify.error(t(allowed.reason, allowed.i18nContext))
       continue
@@ -197,7 +197,9 @@ export async function processFileAttachments(
           return false
         // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
         const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
-        chain.insertImage({ src: attachmentRef(row.id), alt: info.filename }).run()
+        // The clipboard calls every picture that: it says nothing of this one.
+        const alt = info.filename === 'image.png' ? '' : info.filename
+        chain.insertImage({ src: attachmentRef(row.id), alt }).run()
         pictureInserted(blockId, row)
         return true
       })

@@ -496,32 +496,33 @@ async fn a_line_that_cannot_be_copied_leaves_the_occurrence_bare() {
     }
 }
 
-/// 2,600 lines `line` under a task.
+/// The most changes one undo takes back in the tests of [`LINES`].
+const CAP: usize = 50;
+
+/// 26 lines `line` under a task, more than half of [`CAP`].
 const LINES: &str = "
-    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2600)
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 26)
     INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id)
     SELECT printf('01KZZZZZZZZZZZZZZZZZZ%05d', i), 'content', 'line', t.id, i,
            t.page_id, t.space_id
     FROM n, blocks t WHERE t.id = ?";
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn hundreds_of_lines_are_within_one_undo_and_copied() {
+async fn lines_within_one_undo_are_copied() {
     let v = Vault::new().await;
     v.written("- [ ] review 🔁 every week 📅 2025-06-15\n")
         .await;
     let task = v.one("review").await;
     v.exec(LINES, &task).await;
-    let rest = "DELETE FROM blocks WHERE parent_id = ? AND position > 900";
-    v.exec(rest, &task).await;
 
-    v.set(&task, "DONE", false).await;
+    pagination::with_lowered_cap(CAP, v.set(&task, "DONE", false)).await;
 
     let [_, next] = v.pair("review").await;
     let copied = "SELECT id FROM blocks WHERE parent_id = ? AND content = 'line'";
-    assert_eq!(v.column(copied, &next).await.len(), 900);
+    assert_eq!(v.column(copied, &next).await.len(), 26);
 }
 
-/// 2,600 lines are within one undo, and what each holds counts as well.
+/// The lines are within one undo, and what each holds counts as well.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn lines_too_many_for_one_undo_leave_the_occurrence_bare() {
     for (why, sql) in [
@@ -548,7 +549,7 @@ async fn lines_too_many_for_one_undo_leave_the_occurrence_bare() {
         let task = v.one("review").await;
         v.exec(LINES, &task).await;
         v.exec(sql, &task).await;
-        v.completes_without_its_lines(&task, why).await;
+        pagination::with_lowered_cap(CAP, v.completes_without_its_lines(&task, why)).await;
     }
 }
 

@@ -20,11 +20,12 @@ const UNREACHABLE_LAN_ADDR: &str = "192.0.2.1:4242";
 /// each side ends up holding the other's key.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_scanned_host_with_no_reachable_address_pairs_through_the_relay_7414() {
-    let (_relay_map, relay_url, _relay_server) = iroh::test_utils::run_relay_server()
+    let (relays, relay_url, _relay_server) = iroh::test_utils::run_relay_server()
         .await
         .expect("the local relay starts");
-    let host = ServiceHarness::with_relay(relay_url.clone()).await;
-    let joiner = ServiceHarness::with_relay(relay_url.clone()).await;
+    let relay = relays.get(&relay_url).expect("the relay's own entry");
+    let host = ServiceHarness::with_relay((*relay).clone()).await;
+    let joiner = ServiceHarness::with_relay((*relay).clone()).await;
     // A relay forwards only to an endpoint connected to it.
     for side in [&host, &joiner] {
         tokio::time::timeout(Duration::from_secs(10), side.service.endpoint().online())
