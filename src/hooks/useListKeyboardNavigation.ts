@@ -283,7 +283,8 @@ export function useListKeyboardNavigation(
     (rowKeys.length !== followed?.length || rowKeys.some((key, i) => key !== followed[i]))
   ) {
     setFollowed(rowKeys)
-    setFocusedIndex(followRow(followed ?? [], rowKeys, focusedIndex))
+    // At the start it may be one nobody has moved, and Tab enters the list on its first row.
+    if (focusedIndex > 0) setFocusedIndex(followRow(followed ?? [], rowKeys, focusedIndex))
   }
 
   // Distinguish a *new list* (query change) from a list that merely

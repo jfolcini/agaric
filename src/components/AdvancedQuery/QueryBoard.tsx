@@ -270,9 +270,10 @@ function QueryBoardCards({
   // from the cursor card.
   useEffect(() => {
     const list = listRef.current
-    if (list?.contains(document.activeElement)) {
-      list.querySelectorAll<HTMLElement>('[data-board-card]')[focusedIndex]?.focus()
-    }
+    const active = document.activeElement
+    const cursor = list?.querySelectorAll<HTMLElement>('[data-board-card]')[focusedIndex]
+    // Rows above it that left move the cursor's place too, not the focus in its row.
+    if (list?.contains(active) && active?.closest('li') !== cursor?.closest('li')) cursor?.focus()
   }, [focusedIndex])
 
   return (

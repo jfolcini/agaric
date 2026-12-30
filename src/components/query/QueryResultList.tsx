@@ -102,9 +102,10 @@ export function QueryResultList({
   // Focus follows the cursor while it is in the list, also from a row's checkbox.
   useEffect(() => {
     const list = listRef.current
-    if (list?.contains(document.activeElement)) {
-      list.querySelectorAll<HTMLElement>('[data-query-result]')[focusedIndex]?.focus()
-    }
+    const active = document.activeElement
+    const cursor = list?.querySelectorAll<HTMLElement>('[data-query-result]')[focusedIndex]
+    // Rows above it that left move the cursor's place too, not the focus in its row.
+    if (list?.contains(active) && active?.closest('li') !== cursor?.closest('li')) cursor?.focus()
   }, [focusedIndex])
 
   return (

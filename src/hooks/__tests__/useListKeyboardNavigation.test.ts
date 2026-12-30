@@ -525,6 +525,17 @@ describe('useListKeyboardNavigation', () => {
       rerender({ rows: now })
       expect(now[result.current.focusedIndex]).toBe(expected)
     })
+
+    it('but one not moved yet stays on the first row, where Tab enters the list', () => {
+      const { result, rerender } = renderHook(
+        ({ rowKeys }) => useListKeyboardNavigation({ itemCount: rowKeys.length, rowKeys }),
+        { initialProps: { rowKeys: ['C', 'D'] } },
+      )
+      rerender({ rowKeys: ['A', 'C', 'D'] })
+      expect(result.current.focusedIndex).toBe(0)
+      rerender({ rowKeys: ['D', 'A', 'C'] })
+      expect(result.current.focusedIndex).toBe(0)
+    })
   })
 
   describe('resetKey: query-change reset vs itemCount clamp', () => {

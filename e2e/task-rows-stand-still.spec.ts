@@ -136,6 +136,28 @@ async function tickDown(page: Page, rows: Locator): Promise<void> {
   await expect(rows.nth(1)).toBeFocused()
 }
 
+/** On the third task's checkbox as the two ticked above it leave: Space still ticks it. */
+async function tickThird(page: Page, rows: Locator): Promise<void> {
+  await expect(rows).toHaveCount(4)
+  await letListsReadAgain(page)
+  await stopClock(page)
+  const marker = (index: number) => rows.nth(index).getByTestId('task-marker')
+  for (const index of [0, 1]) {
+    await marker(index).press('Space')
+    await expect(marker(index).getByTestId('task-checkbox-done')).toHaveCount(1)
+    // The list's cursor comes along.
+    await page.keyboard.press('ArrowDown')
+  }
+  await marker(2).focus()
+  await letListsReadAgain(page)
+  await page.clock.runFor(2000)
+  await page.clock.resume()
+  await expect(rows).toHaveCount(2)
+  await expect(marker(0)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(marker(0).getByTestId('task-checkbox-done')).toHaveCount(1)
+}
+
 test('the keyboard stays on its row as the ones ticked above it leave: the Agenda @journal', async ({
   page,
 }) => {
@@ -162,6 +184,27 @@ test('the keyboard stays on its row as the ones ticked above it leave: a query @
   ])
   await openPage(page, 'Projects')
   await tickDown(page, page.getByTestId('query-result-item'))
+})
+
+test('a focused checkbox keeps the keyboard as rows ticked above it leave: a query @search @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: '{{query state:TODO prop:context=errands}}' },
+    ...errands,
+  ])
+  await openPage(page, 'Projects')
+  await tickThird(page, page.getByTestId('query-result-item'))
+})
+
+test('a focused checkbox keeps the keyboard as cards ticked above it leave: a board @search', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, errands)
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('radio', { name: 'Board' }).click()
+  const column = page.getByRole('region', { name: 'TODO', exact: true })
+  await tickThird(page, column.getByRole('listitem').filter({ hasText: 'errand' }))
 })
 
 test('a second press acts on what is seen there: a board @search', async ({ page }) => {
