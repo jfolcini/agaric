@@ -1,4 +1,4 @@
-# Session 5560 — Typing over text highlighted across blocks
+# Session 5573 — Typing over text highlighted across blocks
 
 Text highlighted over several blocks could be copied and removed, but a letter typed over it did nothing, and a paste neither. Both replace it now, as in any editor: they go where the highlight began, in the undo step that takes the highlighted words away, so one `Ctrl+Z` brings the text back.
 
