@@ -35,6 +35,6 @@ test('a press in a sheet that is sliding in waits for it to arrive @editor', asy
   await page.mouse.up()
 
   await expect(
-    activePopover(page).getByRole('textbox', { name: 'Search definitions' }),
+    activePopover(page).getByRole('textbox', { name: 'Find or create a property' }),
   ).toBeVisible()
 })

@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
+import { rowOf, SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
@@ -44,6 +44,11 @@ beforeEach(() => {
 })
 
 describe('SetOnTaggedBlocks', () => {
+  // #8050 W5-10: an empty text fits no select, so it warned before anything was picked.
+  it('starts with a row that holds no value', () => {
+    expect(rowOf('stage', '', 'select').value_text).toBeNull()
+  })
+
   it('says when the write is refused, and writes nothing', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
