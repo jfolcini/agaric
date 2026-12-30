@@ -10,6 +10,8 @@
     "core:window:allow-unminimize",
     "core:window:allow-show",
     "core:window:allow-set-focus",
+    "core:window:allow-hide",
+    "core:window:allow-minimize",
     "clipboard-manager:allow-write-html",
     "global-shortcut:default",
     "global-shortcut:allow-register",

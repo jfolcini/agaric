@@ -553,10 +553,31 @@ pub async fn quick_capture_block_inner(
         materializer,
         page.id.clone(),
         &bullet_opening_tasks(&content),
-        None,
+        blank_last_line(pool, &page.id).await?,
     ))
     .await?;
     Ok(JournalCapture { page, appended })
+}
+
+/// Where the last line of `page` is among its lines, if nothing is on it. A
+/// capture goes above that line and leaves it alone: it may be open in the
+/// editor, whose save would replace what was written into it.
+async fn blank_last_line(pool: &SqlitePool, page: &BlockId) -> Result<Option<i64>, AppError> {
+    let page = page.as_str();
+    Ok(sqlx::query_scalar!(
+        r#"SELECT (SELECT COUNT(*) FROM blocks s
+                    WHERE s.parent_id = ?1 AND s.deleted_at IS NULL) - 1 AS "index!: i64"
+           FROM (SELECT id, content, todo_state FROM blocks
+                  WHERE parent_id = ?1 AND deleted_at IS NULL
+                  ORDER BY position DESC, id DESC LIMIT 1) l
+           WHERE TRIM(COALESCE(l.content, '')) = '' AND l.todo_state IS NULL
+             AND NOT EXISTS (SELECT 1 FROM blocks c
+                              WHERE c.parent_id = l.id AND c.deleted_at IS NULL)
+             AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.block_id = l.id)"#,
+        page,
+    )
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// `text` with a `- ` before each bare checkbox (`[ ] milk`) of the tasks it opens with,

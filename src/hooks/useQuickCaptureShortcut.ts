@@ -8,6 +8,8 @@
  *   1. Brings the window forward (unminimize + show + setFocus) so the
  *      dialog is visible even if the app was hidden / minimized.
  *   2. Opens `QuickCaptureDialog` via `setQuickCaptureOpen(true)`.
+ * Once that dialog closes, a window that was hidden or minimized is so again;
+ * one that was only behind others stays, which no system puts back alike.
  *
  * **Sequencing.** `registerGlobalShortcut` / `unregisterGlobalShortcut`
  * are async IPC calls. The previous App.tsx effect fired them without
@@ -37,7 +39,34 @@ import {
   QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
 } from '@/lib/quick-capture-shortcut'
 
-export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => void): void {
+/** Where a window that is not on the screen is put back. */
+type Away = 'hide' | 'minimize'
+
+const appWindow = async () => (await import('@tauri-apps/api/window')).getCurrentWindow()
+
+/** Bring the window forward; `null` when it was on the screen already. */
+async function bringForward(): Promise<Away | null> {
+  const w = await appWindow()
+  const isMinimized = await w.isMinimized().catch(() => false)
+  const isVisible = await w.isVisible().catch(() => true)
+  // Order matters: unminimize before show before setFocus.
+  if (isMinimized) {
+    await w
+      .unminimize()
+      .catch((err) => logger.warn('App', 'window operation failed', { op: 'unminimize' }, err))
+  }
+  await w.show().catch((err) => logger.warn('App', 'window operation failed', { op: 'show' }, err))
+  await w
+    .setFocus()
+    .catch((err) => logger.warn('App', 'window operation failed', { op: 'setFocus' }, err))
+  if (!isVisible) return 'hide'
+  return isMinimized ? 'minimize' : null
+}
+
+export function useQuickCaptureShortcut(
+  quickCaptureOpen: boolean,
+  setQuickCaptureOpen: (open: boolean) => void,
+): void {
   // Lift the chord into state so the registration effect
   // re-runs when SettingsView changes it. Lazy-init from localStorage
   // so we don't read on every render. The storage-event listener
@@ -48,6 +77,16 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
   // IPC call (see module doc). Refs survive StrictMode's
   // mount-unmount-mount of the same fiber, so the chain spans the remount.
   const opChain = useRef<Promise<void>>(Promise.resolve())
+
+  const cameFrom = useRef<Away | null>(null)
+  useEffect(() => {
+    const away = cameFrom.current
+    if (quickCaptureOpen || away === null) return
+    cameFrom.current = null
+    appWindow()
+      .then((w) => w[away]())
+      .catch((err: unknown) => logger.warn('App', 'window operation failed', { op: away }, err))
+  }, [quickCaptureOpen])
 
   // Storage-event listener that updates the chord state, kept in its
   // own effect so it never tears down between chord-driven re-binds.
@@ -89,28 +128,13 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
       // Best-effort window focus. The IPC failures here are non-fatal —
       // the dialog still opens; only the visibility / focus state may
       // be wrong if the user already closed the window manually.
-      void (async () => {
-        try {
-          const { getCurrentWindow } = await import('@tauri-apps/api/window')
-          const w = getCurrentWindow()
-          // Order matters: unminimize before show before setFocus.
-          if (await w.isMinimized().catch(() => false)) {
-            await w
-              .unminimize()
-              .catch((err) =>
-                logger.warn('App', 'window operation failed', { op: 'unminimize' }, err),
-              )
-          }
-          await w
-            .show()
-            .catch((err) => logger.warn('App', 'window operation failed', { op: 'show' }, err))
-          await w
-            .setFocus()
-            .catch((err) => logger.warn('App', 'window operation failed', { op: 'setFocus' }, err))
-        } catch (err) {
-          logger.warn('App', 'quick-capture window focus failed', undefined, err)
-        }
-      })()
+      bringForward().then(
+        (away) => {
+          // Pressed again with the dialog open, it finds the window on the screen.
+          cameFrom.current ??= away
+        },
+        (err: unknown) => logger.warn('App', 'quick-capture window focus failed', undefined, err),
+      )
       if (active) setQuickCaptureOpen(true)
     }
 

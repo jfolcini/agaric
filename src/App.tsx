@@ -665,7 +665,7 @@ function App() {
   // register/unregister IPC chain live in `useQuickCaptureShortcut`
   // (extracted so StrictMode / HMR mount cycles can't interleave
   // the async register/unregister calls and leave the chord dead).
-  useQuickCaptureShortcut(setQuickCaptureOpen)
+  useQuickCaptureShortcut(quickCaptureOpen, setQuickCaptureOpen)
 
   const handlePageSelect = useCallback(
     (pageId: string, title?: string, blockId?: string) => {

@@ -456,6 +456,80 @@ async fn quick_capture_block_appends_two_blocks_when_called_twice() {
     mat.shutdown();
 }
 
+/// The day's blank last line stays last, where one goes on writing, and is not
+/// written into: it may be open in the editor, whose save would replace the capture.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quick_capture_block_goes_above_a_blank_last_line() {
+    let (pool, _dir) = test_pool().await;
+    let mat = test_materializer(&pool);
+    let space = test_space(&pool, "Personal").await;
+    let day = today_journal_inner(&pool, DEV, &mat, &space).await.unwrap();
+    let line = |text: &'static str| {
+        let (pool, mat, day) = (&pool, &mat, day.id.clone());
+        async move {
+            create_block_inner(
+                pool,
+                DEV,
+                mat,
+                "content".into(),
+                text.into(),
+                Some(day),
+                None,
+            )
+            .await
+            .unwrap()
+        }
+    };
+    let capture = |text: &'static str| {
+        let (pool, mat, space) = (&pool, &mat, &space);
+        async move {
+            quick_capture_block_inner(pool, DEV, mat, text.into(), space)
+                .await
+                .unwrap()
+        }
+    };
+    let lines = || async {
+        sqlx::query_scalar::<_, String>(
+            "SELECT content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
+             ORDER BY position, id",
+        )
+        .bind(day.id.as_str())
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+
+    line("").await;
+    capture("one").await;
+    capture("two").await;
+    assert_eq!(lines().await, ["one", "two", ""]);
+
+    line("written on").await;
+    capture("three").await;
+    assert_eq!(lines().await, ["one", "two", "", "written on", "three"]);
+
+    // An empty task was begun, and what hangs under a line is on it.
+    capture("[ ]").await;
+    capture("four").await;
+    assert_eq!(lines().await[5..], ["", "four"]);
+    let holder = line("").await;
+    create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "under it".into(),
+        Some(holder.id),
+        None,
+    )
+    .await
+    .unwrap();
+    capture("five").await;
+    assert_eq!(lines().await[7..], ["", "five"]);
+
+    mat.shutdown();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quick_capture_block_oversize_content_returns_validation_error() {
     let (pool, _dir) = test_pool().await;

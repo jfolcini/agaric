@@ -27,16 +27,21 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 type Translate = ReturnType<typeof useTranslation>['t']
 
+interface Shortcut {
+  shortcutId: string
+  keysOf: () => string
+}
+
 /**
  * Right-aligned chord chip group rendered inside a `<CommandItem>`.
- * Reads live from `getShortcutKeys` so a rebind takes effect on the
+ * Reads its keys live so a rebind takes effect on the
  * next render, and renders through `Kbd`, which shows the catalog's
  * `Ctrl` as this platform's mod key. Returns null when the binding is
  * empty (e.g. a deleted-then-not-rebound binding) so the row layout stays
  * consistent — no empty `<span>` placeholder.
  */
-function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactElement | null {
-  const keys = getShortcutKeys(shortcutId)
+function ShortcutChips({ shortcutId, keysOf }: Shortcut): React.ReactElement | null {
+  const keys = keysOf()
   if (keys.length === 0) return null
   return (
     <Kbd
@@ -48,10 +53,8 @@ function ShortcutChips({ shortcutId }: { shortcutId: string }): React.ReactEleme
   )
 }
 
-type RenderedCommand = Pick<
-  PaletteCommandSpec,
-  'id' | 'category' | 'icon' | 'shortcutId' | 'setting'
-> & {
+type RenderedCommand = Pick<PaletteCommandSpec, 'id' | 'category' | 'icon' | 'setting'> & {
+  shortcut?: Shortcut
   label: string
   keywords: string
   run: () => void
@@ -95,7 +98,9 @@ function useOfferedCommands(
           keywords: c.keywordsKey === undefined ? '' : t(c.keywordsKey),
           run: () => c.run({ onClose, onEscalate }),
         }
-        if (c.shortcutId !== undefined && keyboard) rendered.shortcutId = c.shortcutId
+        const { shortcutId = c.id, keys } = c
+        const keysOf = c.shortcutId === undefined ? keys : () => getShortcutKeys(shortcutId)
+        if (keysOf !== undefined && keyboard) rendered.shortcut = { shortcutId, keysOf }
         if (c.setting !== undefined) rendered.setting = c.setting
         return rendered
       })
@@ -118,7 +123,7 @@ function CommandRow({ command: c }: { command: RenderedCommand }): React.ReactEl
     >
       <c.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       <span>{c.label}</span>
-      {c.shortcutId != null && <ShortcutChips shortcutId={c.shortcutId} />}
+      {c.shortcut && <ShortcutChips {...c.shortcut} />}
     </CommandItem>
   )
 }
@@ -268,7 +273,7 @@ export function CommandsModeBody({
                 aria-hidden="true"
               />
               <span className="truncate">{c.label}</span>
-              {c.shortcutId != null && <ShortcutChips shortcutId={c.shortcutId} />}
+              {c.shortcut && <ShortcutChips {...c.shortcut} />}
             </CommandItem>
           ))}
         </CommandGroup>

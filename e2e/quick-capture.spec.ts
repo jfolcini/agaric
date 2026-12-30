@@ -65,6 +65,19 @@ test.describe('Quick capture on a phone @journal @mobile', () => {
   const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
   test.use(phone)
 
+  test('a double tap on its button leaves the caret in the field', async ({ page }) => {
+    await waitForBoot(page)
+    const box = await page.getByRole('button', { name: 'Quick capture', exact: true }).boundingBox()
+    if (!box) throw new Error('no Quick capture button')
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.touchscreen.tap(x, y)
+    const field = page.getByRole('textbox', { name: 'Quick capture content' })
+    await expect(field).toBeFocused()
+    await expect(page.getByTestId('quick-capture-dialog')).toHaveCSS('translate', 'none')
+    await page.touchscreen.tap(x, y)
+    await expect(field).toBeFocused()
+  })
+
   test('its text outlives a restart, and a slip on Cancel, which is smaller than Capture', async ({
     page,
   }) => {

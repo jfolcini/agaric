@@ -230,6 +230,33 @@ describe('SheetContent base classes', () => {
 // SheetBody — scrollable slot
 // ---------------------------------------------------------------------------
 
+describe('a press between the parts of a sheet', () => {
+  it('leaves the focus in the field, and one on a part does not', () => {
+    render(
+      <Sheet open>
+        <SheetContent side="bottom">
+          <SheetHeader>
+            <SheetTitle>Note</SheetTitle>
+          </SheetHeader>
+          <SheetFooter>
+            <button type="button">Save</button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    )
+    // `fireEvent` answers whether the browser goes on to move the focus.
+    const takesFocus = (selector: string) => {
+      const part = document.querySelector(selector)
+      if (part === null) throw new Error(selector)
+      return fireEvent.mouseDown(part)
+    }
+    for (const slot of ['sheet-content', 'sheet-header', 'sheet-footer'])
+      expect(takesFocus(`[data-slot="${slot}"]`), slot).toBe(false)
+    expect(takesFocus('[data-slot="sheet-title"]')).toBe(true)
+    expect(takesFocus('[data-slot="sheet-footer"] button')).toBe(true)
+  })
+})
+
 describe('SheetBody', () => {
   it('renders children inside a flex-1 min-h-0 ScrollArea so the body owns the scroll', () => {
     render(

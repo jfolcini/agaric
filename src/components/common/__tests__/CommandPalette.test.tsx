@@ -2202,6 +2202,16 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     expect(useCommandPaletteStore.getState().query).toBe('')
   })
 
+  it('shows no keys for Quick capture where no system key opens it', async () => {
+    onAndroid()
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.click(screen.getByTestId('palette-mode-chip'))
+    const row = await screen.findByTestId('palette-cmd-quick-capture')
+    expect(within(row).queryByTestId('palette-cmd-shortcut-quick-capture')).toBeNull()
+    expect(screen.getByTestId('palette-cmd-shortcut-focusSearch')).toBeInTheDocument()
+  })
+
   it.each(MOD_BY_PLATFORM)(
     'renders an inline shortcut chip for commands with a shortcutId (Phase 1) on %s',
     async (platform, mod) => {
@@ -2217,6 +2227,10 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
       // `Ctrl` is the platform mod key.
       expect(chip.tagName).toBe('KBD')
       expect(chip).toHaveTextContent(mod === '⌘' ? '⌘⇧F' : 'Ctrl+Shift+F')
+      // The system holds Quick capture's.
+      expect(screen.getByTestId('palette-cmd-shortcut-quick-capture')).toHaveTextContent(
+        mod === '⌘' ? '⌘⌥N' : 'Ctrl+Alt+N',
+      )
     },
   )
 

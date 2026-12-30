@@ -16,6 +16,17 @@ import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { QUICK_CAPTURE_SHORTCUT_STORAGE_KEY } from '@/lib/quick-capture-shortcut'
 
+const appWindow = vi.hoisted(() => ({
+  isMinimized: vi.fn(async () => false),
+  isVisible: vi.fn(async () => true),
+  unminimize: vi.fn(async () => {}),
+  show: vi.fn(async () => {}),
+  setFocus: vi.fn(async () => {}),
+  hide: vi.fn(async () => {}),
+  minimize: vi.fn(async () => {}),
+}))
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }))
+
 vi.mock('@/lib/platform/global-shortcut', () => ({
   registerGlobalShortcut: vi.fn(),
   unregisterGlobalShortcut: vi.fn(),
@@ -56,7 +67,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
 
   it('opens Quick capture once, also from a field', () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     const input = document.createElement('input')
     document.body.append(input)
 
@@ -70,7 +81,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
   it('is the chord that is set', () => {
     localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'CommandOrControl+Shift+Space')
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
 
     fireEvent.keyDown(window, chord)
     expect(setOpen).not.toHaveBeenCalled()
@@ -80,7 +91,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
 
   it('leaves AltGr+N to a Polish keyboard on Windows, which types ń with it', () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
 
     expect(fireEvent.keyDown(window, { ...chord, key: 'ń' })).toBe(true)
     expect(setOpen).not.toHaveBeenCalled()
@@ -92,7 +103,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
     try {
       localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'Ctrl+N')
       const setOpen = vi.fn()
-      renderHook(() => useQuickCaptureShortcut(setOpen))
+      renderHook(() => useQuickCaptureShortcut(false, setOpen))
       fireEvent.keyDown(window, { key: 'n', code: 'KeyN', metaKey: true })
       expect(setOpen).not.toHaveBeenCalled()
       fireEvent.keyDown(window, { key: 'n', code: 'KeyN', ctrlKey: true })
@@ -109,7 +120,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
       .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) Mobile')
     try {
       const setOpen = vi.fn()
-      renderHook(() => useQuickCaptureShortcut(setOpen))
+      renderHook(() => useQuickCaptureShortcut(false, setOpen))
       fireEvent.keyDown(window, chord)
       expect(setOpen).not.toHaveBeenCalled()
     } finally {
@@ -121,7 +132,7 @@ describe('the chord in the window, where the system does not send it (Wayland)',
 describe('useQuickCaptureShortcut', () => {
   it('registers the platform-default chord on mount', async () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     expect(mockedRegister).toHaveBeenCalledWith(DEFAULT_CHORD, expect.any(Function))
@@ -130,7 +141,7 @@ describe('useQuickCaptureShortcut', () => {
   it('registers a user-configured chord from localStorage', async () => {
     localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'Ctrl+Alt+Q')
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     expect(mockedRegister).toHaveBeenCalledWith('Ctrl+Alt+Q', expect.any(Function))
@@ -145,7 +156,7 @@ describe('useQuickCaptureShortcut', () => {
         }),
     )
     const setOpen = vi.fn()
-    const { unmount } = renderHook(() => useQuickCaptureShortcut(setOpen))
+    const { unmount } = renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
     expect(mockedRegister).toHaveBeenCalledTimes(1)
 
@@ -162,7 +173,7 @@ describe('useQuickCaptureShortcut', () => {
 
   it('rebinds on a storage event: unregister old chord, then register new', async () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
     expect(mockedRegister).toHaveBeenCalledWith(DEFAULT_CHORD, expect.any(Function))
 
@@ -184,7 +195,7 @@ describe('useQuickCaptureShortcut', () => {
 
   it('ignores storage events for other keys', async () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     act(() => {
@@ -198,7 +209,7 @@ describe('useQuickCaptureShortcut', () => {
 
   it('opens the quick-capture dialog when the registered handler fires', async () => {
     const setOpen = vi.fn()
-    renderHook(() => useQuickCaptureShortcut(setOpen))
+    renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     const [, handler] = mockedRegister.mock.calls[0] ?? []
@@ -210,9 +221,43 @@ describe('useQuickCaptureShortcut', () => {
     expect(setOpen).toHaveBeenCalledWith(true)
   })
 
+  it.each([
+    { was: 'hidden', minimized: false, visible: false, back: ['hide'] },
+    { was: 'minimized', minimized: true, visible: true, back: ['minimize'] },
+    { was: 'minimized and hidden', minimized: true, visible: false, back: ['hide'] },
+    { was: 'on the screen', minimized: false, visible: true, back: [] },
+  ])('puts a window that was $was back once the dialog closes', async (each) => {
+    appWindow.isMinimized.mockResolvedValueOnce(each.minimized)
+    appWindow.isVisible.mockResolvedValueOnce(each.visible)
+    const wentAway = () =>
+      (['hide', 'minimize'] as const).filter((op) => appWindow[op].mock.calls.length > 0)
+    const { rerender } = renderHook(({ open }) => useQuickCaptureShortcut(open, vi.fn()), {
+      initialProps: { open: false },
+    })
+    await flush()
+    const press = mockedRegister.mock.calls[0]?.[1] as () => void
+    press()
+    rerender({ open: true })
+    await vi.waitFor(() => expect(appWindow.setFocus).toHaveBeenCalledTimes(1))
+    // Pressed again in the open dialog, when the window is on the screen.
+    press()
+    await vi.waitFor(() => expect(appWindow.setFocus).toHaveBeenCalledTimes(2))
+    await flush()
+    expect(wentAway()).toEqual([])
+
+    rerender({ open: false })
+    await vi.waitFor(() => expect(wentAway()).toEqual(each.back))
+    // Opened from inside the app, it leaves the window alone.
+    vi.clearAllMocks()
+    rerender({ open: true })
+    rerender({ open: false })
+    await flush()
+    expect(wentAway()).toEqual([])
+  })
+
   it('does NOT open the dialog when the handler fires after unmount', async () => {
     const setOpen = vi.fn()
-    const { unmount } = renderHook(() => useQuickCaptureShortcut(setOpen))
+    const { unmount } = renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
     const [, handler] = mockedRegister.mock.calls[0] ?? []
 
@@ -228,7 +273,7 @@ describe('useQuickCaptureShortcut', () => {
   it('logs a registration failure and keeps the chain alive for cleanup', async () => {
     mockedRegister.mockRejectedValueOnce(new Error('chord taken'))
     const setOpen = vi.fn()
-    const { unmount } = renderHook(() => useQuickCaptureShortcut(setOpen))
+    const { unmount } = renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     expect(mockedLogger.warn).toHaveBeenCalledWith(
@@ -248,7 +293,7 @@ describe('useQuickCaptureShortcut', () => {
   it('logs an unregister failure without throwing', async () => {
     mockedUnregister.mockRejectedValueOnce(new Error('not registered'))
     const setOpen = vi.fn()
-    const { unmount } = renderHook(() => useQuickCaptureShortcut(setOpen))
+    const { unmount } = renderHook(() => useQuickCaptureShortcut(false, setOpen))
     await flush()
 
     unmount()

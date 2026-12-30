@@ -143,7 +143,10 @@ export function QuickCaptureDialog({
       recordOffPage(pageIds, op_refs)
       announceCreatedNames(blocks, spaceId)
       const undo = () => void takeBack(pageIds, op_refs)
-      offerUndo(t('quickCapture.successToast'), op_refs, undo, { kind: 'success' })
+      offerUndo(t('quickCapture.successToast'), op_refs, undo, {
+        kind: 'success',
+        id: 'quick-capture',
+      })
       if (warnings.length > 0) {
         notify.warning(t('quickCapture.keptAsText'), { description: warnings.join('\n') })
       }
