@@ -252,7 +252,7 @@ export function WeekColumns({
           )}
           {/* The side stays in a week with neither, so the columns keep their width. */}
           {tasksRead && overdue.length + noDate.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t('duePanel.emptyTab')}</p>
+            <p className="text-sm text-muted-foreground">{t('duePanel.emptySide')}</p>
           )}
         </ScrollArea>
       </div>

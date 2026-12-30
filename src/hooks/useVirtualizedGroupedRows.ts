@@ -203,8 +203,13 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
     const idx = flatToVirtualIndex[focusedIndex]
     if (idx == null) return
-    virtualizer.scrollToIndex(idx, { align: 'auto' })
-  }, [focusedIndex, virtualizer, flatToVirtualIndex, listRef])
+    // The heading of a group's first row comes with it, or Home would leave it above the view.
+    const heading = virtualRows[idx - 1]?.kind === 'group-header' ? idx - 1 : null
+    const isAbove =
+      heading !== null &&
+      (virtualizer.measurementsCache[heading]?.start ?? 0) < (virtualizer.scrollOffset ?? 0)
+    virtualizer.scrollToIndex(isAbove ? heading : idx, { align: 'auto' })
+  }, [focusedIndex, virtualizer, virtualRows, flatToVirtualIndex, listRef])
 
   return { virtualRows, virtualizer, flatToVirtualIndex }
 }

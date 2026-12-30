@@ -81,6 +81,7 @@ export function savedViewInvokeHandlers(held: Map<string, HeldView>): TypedInvok
         reversed_op: { device_id: 'DEV', seq },
         reversed_op_type: 'delete_block',
         block_id: id ?? null,
+        property_key: null,
         new_op_ref: { device_id: 'DEV', seq: 1_000 + seq },
         new_op_type: 'restore_block',
         is_redo: false,

@@ -15,6 +15,7 @@ import type { BlockRow } from '../src/lib/bindings'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { stateMenu } from './domain'
 import {
+  activePopover,
   chooseSelectOption,
   expect,
   focusBlock,
@@ -34,9 +35,9 @@ const TASK = 'Water the ferns'
 const stateOf = async (page: Page, blockId: string) =>
   (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state
 
-const toast = (page: Page, text: string): Locator =>
+const toast = (page: Page, text: string | RegExp): Locator =>
   page.locator('[data-sonner-toast]').filter({ hasText: text })
-const undo = async (page: Page, text: string): Promise<void> => {
+const undo = async (page: Page, text: string | RegExp): Promise<void> => {
   // The toasts lie in a stack, the newest over the others, until the pointer is on it.
   await page.locator('[data-sonner-toast][data-front="true"]').hover()
   await toast(page, text).getByRole('button', { name: 'Undo', exact: true }).click()
@@ -68,7 +69,7 @@ test('ticking a repeating task in the Tasks panel makes its next occurrence, and
   await openToday(page)
   await dueRows(page).getByTestId('task-marker').click()
   await expect(doneRows(page).getByTestId('task-checkbox-done')).toHaveCount(1)
-  await undo(page, `Done: “${TASK}”`)
+  await undo(page, new RegExp(`Done: “${TASK}”. Next: `))
   await expect(doneRows(page)).toHaveCount(0)
   await expect(dueRows(page).getByTestId('task-checkbox-todo')).toHaveCount(1)
   await openPage(page, 'Projects')
@@ -454,7 +455,7 @@ test('a query row in Page view ticks a task of the same page, and Undo takes it 
   expect(await stateOf(page, id)).toBe('TODO')
 })
 
-test('Move to today takes the late tasks under Overdue, not the repeating one, and Undo puts them back @journal', async ({
+test('Move to today takes the late tasks under Overdue, a repeating one too, and Undo puts them back @journal', async ({
   page,
 }) => {
   const ids = await seedSearchBlocks(page, [
@@ -476,18 +477,20 @@ test('Move to today takes the late tasks under Overdue, not the repeating one, a
 
   await page.getByRole('button', { name: 'Move to today' }).click()
   const said = page.locator('[data-sonner-toast]').filter({ hasText: 'moved to today' })
-  await expect(said).toContainText('1 repeating task not moved')
-  expect(await datesOf()).toEqual([[today, before[0]?.[1]], [null, today], before[2]])
-  // Overdue keeps the repeating task alone, under its heading.
-  await page.getByRole('tab', { name: /^Overdue/ }).click()
-  await expect(dueRows(page)).toHaveText([/weekly/])
+  // The sample notes can have a late task of their own.
+  await expect(said).toBeVisible()
+  expect(await datesOf()).toEqual([
+    [today, before[0]?.[1]],
+    [null, today],
+    [today, null],
+  ])
 
   await settleBackend(page)
   await navigateToView(page, 'Agenda')
   const rows = page.getByTestId('agenda-results-item').filter({ hasText: TASK })
   const lateRows = rows.filter({ hasText: /ago|Yesterday/ })
   await expect(rows).toHaveCount(3)
-  await expect(lateRows).toHaveCount(1)
+  await expect(lateRows).toHaveCount(0)
   await said.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(lateRows).toHaveCount(3)
   expect(await datesOf()).toEqual(before)
@@ -502,6 +505,29 @@ test('Move to today by keyboard leaves the focus in the list @journal', async ({
   await page.keyboard.press('Enter')
   await expect(button).toBeHidden()
   await expect(page.locator('[data-testid="due-panel-item"]:focus')).toHaveCount(1)
+})
+
+test('the arrow beside Move to today moves the late tasks to tomorrow, by keyboard @journal', async ({
+  page,
+}) => {
+  const [id] = (await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: -3 }])) as [
+    string,
+  ]
+  await openToday(page)
+  await dueRows(page).waitFor()
+  await page.getByRole('button', { name: 'Move to another day' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(activePopover(page).getByRole('button', { name: 'Tomorrow' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(
+    page.locator('[data-sonner-toast]').filter({ hasText: 'moved to tomorrow' }),
+  ).toBeVisible()
+  const tomorrow = await page.evaluate(() => {
+    const day = new Date()
+    day.setDate(day.getDate() + 1)
+    return day.toLocaleDateString('sv')
+  })
+  expect((await ipc<BlockRow>(page, 'get_block', { blockId: id })).due_date).toBe(tomorrow)
 })
 
 for (const [form, width] of [

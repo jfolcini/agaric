@@ -96,6 +96,8 @@ export const block: Record<string, string> = {
   'taskRow.done': 'Done: “{{text}}”',
   'taskRow.reopened': 'Open again: “{{text}}”',
   'taskRow.set': '{{text}}: {{state}}',
+  // One of the three above, for a repeating task: {{day}} is when it is back, as {{day}} below.
+  'taskRow.withNext': '{{message}}. Next: {{day}}',
   // The toasts after a task's date or priority changes there. {{day}} = "today", "tomorrow", or a
   // short date like "Thu, Dec 24"; {{priority}} = 1, 2 or 3.
   'taskRow.due': '“{{text}}” is due {{day}}',
@@ -123,13 +125,10 @@ export const block: Record<string, string> = {
   'taskRow.menuDueToday': 'Due today',
   'taskRow.menuPickDate': 'Pick a date…',
   'taskRow.menuCancel': 'Cancel task',
-  // The button at the end of an Overdue heading, and its toast.
+  // The button at the end of an Overdue heading, the arrow beside it, and the toast of a failure.
   'taskRow.moveToToday': 'Move to today',
-  'taskRow.movedToToday_one': '{{count}} task moved to today',
-  'taskRow.movedToToday_other': '{{count}} tasks moved to today',
-  'taskRow.repeatingNotMoved_one': '{{count}} repeating task not moved',
-  'taskRow.repeatingNotMoved_other': '{{count}} repeating tasks not moved',
-  'taskRow.moveToTodayFailed': 'Failed to move the tasks to today',
+  'taskRow.moveToOtherDay': 'Move to another day',
+  'taskRow.tasksMoveFailed': 'Failed to move the tasks',
   'block.taskStateMenu': 'Task state',
   'block.priorityCycle': 'Priority {{level}}. Click to cycle.',
   'block.priorityTip': 'Priority {{level}} (click to cycle)',

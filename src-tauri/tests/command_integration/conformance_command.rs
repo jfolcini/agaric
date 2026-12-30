@@ -131,25 +131,49 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     (
         "undo_op",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
+        &[
+            "reversed_op_type",
+            "new_op_type",
+            "is_redo",
+            "block_id",
+            "property_key?",
+        ],
         &[],
     ),
     (
         "undo_ops",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
+        &[
+            "reversed_op_type",
+            "new_op_type",
+            "is_redo",
+            "block_id",
+            "property_key?",
+        ],
         &[],
     ),
     (
         "revert_ops",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
+        &[
+            "reversed_op_type",
+            "new_op_type",
+            "is_redo",
+            "block_id",
+            "property_key?",
+        ],
         &[],
     ),
     (
         "redo_page_op",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
+        &[
+            "reversed_op_type",
+            "new_op_type",
+            "is_redo",
+            "block_id",
+            "property_key?",
+        ],
         &[],
     ),
     // A COUNT envelope over a list. The per-op detail rides in
@@ -168,7 +192,13 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     (
         "undo_page_group",
         HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo", "block_id"],
+        &[
+            "reversed_op_type",
+            "new_op_type",
+            "is_redo",
+            "block_id",
+            "property_key?",
+        ],
         &[],
     ),
     // The draft writers answer with `()`, so their whole record is the
@@ -208,11 +238,11 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // The row the state was set on. The `completed_at` it stamps or
     // clears carries a clock date, so the snapshot drops it and a
     // `query_by_property` step reads which blocks hold one. A completed repeat
-    // with no date to shift says so.
+    // with no date to shift says so, and one that has a next occurrence names its day.
     (
         "set_todo_state",
         "id",
-        &["todo_state", "repeat_needs_date?"],
+        &["todo_state", "repeat_needs_date?", "next_date?"],
         &[],
     ),
     // The three single-column setters, each the row it set.

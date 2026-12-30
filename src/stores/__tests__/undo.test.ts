@@ -179,6 +179,22 @@ describe('useUndoStore', () => {
       expect(pageState?.redoGroupSizes).toEqual([3])
     })
 
+    it('counts what a completed repeat wrote as one change to each task, named by the tick', async () => {
+      const group = makeGroup(4, 4, 'dev1').map((op, i) =>
+        Object.assign(op, {
+          reversed_op_type: 'set_property',
+          property_key: ['todo_state', 'due_date', 'repeat-seq', 'completed_at'][i],
+          block_id: i < 3 ? 'NEXT' : 'DONE',
+        }),
+      )
+      mockedUndoPageGroup.mockResolvedValueOnce(ok(group))
+
+      expect(await useUndoStore.getState().undo('page1')).toMatchObject({
+        changeType: 'set_state',
+        changeCount: 2,
+      })
+    })
+
     it('asks for the same on a second Ctrl+Z: the backend passes over what is undone', async () => {
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ seq: 5 })]))
       await useUndoStore.getState().undo('page1')
