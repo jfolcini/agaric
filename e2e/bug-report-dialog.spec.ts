@@ -166,7 +166,7 @@ test.describe('Report a bug from Settings › About @settings', () => {
     await expect(open).toBeEnabled()
     await open.click()
 
-    await expect(page.getByText('Bug report submitted.', { exact: false })).toBeVisible()
+    await expect(page.getByText('GitHub is opening. Send your report there.')).toBeVisible()
     await expect(page.getByTestId('bug-report-body')).toHaveCount(0)
     const urls = await openedUrls(page)
     expect(urls).toHaveLength(1)

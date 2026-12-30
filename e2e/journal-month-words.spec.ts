@@ -63,6 +63,16 @@ test('Month shows what a day says and what is due, and follows an edit and a tic
   const grid = await openNextMonth(page)
   const cell = grid.locator(`[role="gridcell"][data-date="${DAY}"]`)
   await expect(cell).toHaveText('12Walked to the lakeRenew the visa')
+  // The number stands over the words, not in the middle of a box of its own.
+  const lefts = await cell.evaluate((el) =>
+    ['12', 'Walked to the lake'].map((text) => {
+      const line = [...el.querySelectorAll('span, p')].find((e) => e.textContent === text)
+      const range = document.createRange()
+      range.selectNodeContents(line as Element)
+      return range.getBoundingClientRect().left
+    }),
+  )
+  expect(lefts[0]).toBeCloseTo(lefts[1] as number, 0)
   await expect(grid.locator(`[data-date="${dayIso(20)}"]`)).toHaveText('201')
 
   // A task renamed beside the open Month, as from the side pane.

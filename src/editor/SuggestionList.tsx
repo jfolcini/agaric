@@ -286,7 +286,7 @@ export const SuggestionList = ({
     if (item.isCreate && item.title === undefined) {
       return (
         <span className="flex items-center">
-          <Plus className="mr-1 h-3.5 w-3.5 text-primary" />
+          <Plus className="mr-2 h-4 w-4 shrink-0 text-primary coarse:h-[18px] coarse:w-[18px]" />
           {t('suggestion.create')} <strong className="ml-1">{item.label}</strong>
         </span>
       )

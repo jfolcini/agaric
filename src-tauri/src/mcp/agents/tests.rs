@@ -727,6 +727,47 @@ async fn link_that_crosses_to_b(v: &Vault) -> (String, String) {
     (from_a, linked)
 }
 
+/// An activity entry names the page a call read, or the only one it wrote to:
+/// not a page its text made with a link, and none of several.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_activity_entry_names_the_one_page_of_its_call_8056() {
+    let v = Vault::new().await;
+    let agent = v.agent("Writer", McpAgentMode::ReadWrite, None).await;
+    let other = page_in(&v.pool, &v.mat, &v.spaces[A], "Other").await;
+    let append = |parent: &str, content: &str| json!({ "op": "append_block", "parent_id": parent, "content": content });
+    let batch = |ops: Vec<Value>| json!({ "ops": ops, "space_id": v.spaces[A] });
+
+    for (tool, args, page) in [
+        (
+            "get_page",
+            json!({ "page_id": v.pages[A], "space_id": v.spaces[A] }),
+            Some(&v.pages[A]),
+        ),
+        (
+            "batch",
+            batch(vec![
+                append(&v.pages[A], "one"),
+                append(&v.pages[A], "see [[New one]]"),
+            ]),
+            Some(&v.pages[A]),
+        ),
+        (
+            "batch",
+            batch(vec![append(&v.pages[A], "one"), append(&other, "two")]),
+            None,
+        ),
+    ] {
+        v.call(&agent, tool, args).await.unwrap();
+        let entry = v.ring.lock().unwrap().entries().back().cloned().unwrap();
+        assert_eq!(entry.page_id.as_ref(), page, "{tool}: {}", entry.summary);
+    }
+    let made: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE content = 'New one'")
+        .fetch_one(&v.pool)
+        .await
+        .unwrap();
+    assert_eq!(made, 1, "the link made its page");
+}
+
 /// Gap 1, closed: Markdown writes a linked page of another space
 /// by its id, since its title does not read back in the agent's space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

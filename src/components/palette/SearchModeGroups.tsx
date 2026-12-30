@@ -9,11 +9,12 @@ import type { useTranslation } from 'react-i18next'
 import { PageIcon } from '@/components/common/PageIcon'
 import type { PaletteGroup } from '@/components/palette/types'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { SnippetHighlight } from '@/components/search/SnippetHighlight'
+import { markWords, SnippetHighlight } from '@/components/search/SnippetHighlight'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { displayPageTitle } from '@/lib/date-utils'
+import { isQueryBlockText } from '@/lib/query-utils'
 
 /**
  * Search-mode body — renders the merged groups produced by
@@ -23,6 +24,7 @@ import { displayPageTitle } from '@/lib/date-utils'
  */
 export function SearchModeGroups({
   groups,
+  query,
   linkMode,
   onNavigatePage,
   onNavigateBlock,
@@ -30,6 +32,8 @@ export function SearchModeGroups({
   t,
 }: {
   groups: PaletteGroup[]
+  /** The typed text, marked in the titles. */
+  query: string
   linkMode: boolean
   onNavigatePage: (pageId: string, pageTitle: string) => void
   onNavigateBlock: (blockId: string, pageId: string, pageTitle: string) => void
@@ -57,21 +61,17 @@ export function SearchModeGroups({
                 <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               }
             />
-            <span className="flex-1 truncate">{displayPageTitle(group.pageTitle)}</span>
-            {(group.hasPageNameMatch || group.alias !== undefined) && (
-              // Render the title-match signal as a small
-              // pill so it reads as metadata rather than as
-              // an accidental subtitle. Matches Linear's match-source
-              // pill convention.
+            <SnippetHighlight
+              snippet={markWords(displayPageTitle(group.pageTitle), query)}
+              className="flex-1 truncate"
+            />
+            {!group.hasPageNameMatch && group.alias !== undefined && (
+              // Metadata, not a subtitle.
               <span
                 className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
-                data-testid={
-                  group.hasPageNameMatch ? 'palette-title-match-tag' : 'palette-alias-match-tag'
-                }
+                data-testid="palette-alias-match-tag"
               >
-                {group.hasPageNameMatch || group.alias === undefined
-                  ? t('palette.titleMatchTag')
-                  : t('newPageDialog.aliasOf', { alias: group.alias })}
+                {t('newPageDialog.aliasOf', { alias: group.alias })}
               </span>
             )}
           </CommandItem>
@@ -90,7 +90,9 @@ export function SearchModeGroups({
                     `<CommandItem>` (already an option) — nesting two
                     listbox options would violate ARIA. SnippetHighlight
                     is the pure renderer extracted in . */}
-                {block.snippet != null && block.snippet.length > 0 ? (
+                {isQueryBlockText(block.content ?? '') ? (
+                  <span className="text-muted-foreground">{t('search.queryBlock')}</span>
+                ) : block.snippet != null && block.snippet.length > 0 ? (
                   <SnippetHighlight
                     snippet={block.snippet}
                     maxLead={phoneLayout ? 24 : 48}

@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Kbd } from '@/components/ui/kbd'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
+import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 
@@ -102,12 +103,36 @@ export function toolbarPressHandlers(
 }
 
 /**
+ * While `menu` is open and the text has the focus, Down and Up go to the menu's
+ * first and last row instead of moving the caret.
+ */
+function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
+  const listen = (e: KeyboardEvent): void => {
+    if (!menu.isConnected || menu.dataset['state'] !== 'open') {
+      document.removeEventListener('keydown', listen, true)
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    // The words an input method offers, and an open `[[` or `/` list, have the arrows first.
+    if (e.isComposing || isSuggestionPopupVisible()) return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !editor.view.hasFocus()) return
+    const stops = [...menu.querySelectorAll('button')].filter((b) => !b.disabled && b.tabIndex >= 0)
+    e.preventDefault()
+    e.stopPropagation()
+    stops.at(e.key === 'ArrowDown' ? 0 : -1)?.focus()
+  }
+  document.addEventListener('keydown', listen, true)
+}
+
+/**
  * Whether a menu of the toolbar takes the focus as it opens: not from the text, whose caret keeps a
  * mark set for what is typed next, but from the button a key pressed, or no key would reach its rows.
+ * While the text has it, the up and down arrows go to the rows.
  */
 export function toolbarMenuFocus(editor: Editor): (e: Event) => void {
   return (e) => {
     if (editor.view.hasFocus()) e.preventDefault()
+    arrowsGoTo(e.currentTarget as HTMLElement, editor)
   }
 }
 

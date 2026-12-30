@@ -38,6 +38,7 @@ function renderRow() {
       syncingAll={false}
       renamingPeerId={null}
       onSyncNow={vi.fn()}
+      onPairAgain={vi.fn()}
       onUnpair={vi.fn()}
       onRename={vi.fn()}
       onAddressUpdated={vi.fn()}

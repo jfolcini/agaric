@@ -470,7 +470,7 @@ test.describe('Sync pairing flows @sync', () => {
       clearConsoleErrors(page)
     })
 
-    test('shows the error banner with a focused retry button, and retry re-initializes the session', async ({
+    test('shows the error banner with a focused retry button, and retry sends the words again', async ({
       page,
     }) => {
       const dialog = await openPairNewDevice(page)
@@ -495,21 +495,13 @@ test.describe('Sync pairing flows @sync', () => {
       const retryBtn = dialog.locator('.pairing-retry-btn')
       await expect(retryBtn).toBeFocused()
 
-      // Clear the injection and retry. #3463: this used to assert the
-      // passphrase text `/alpha/i` became visible again, because retry re-ran
-      // an `init()` that called `start_pairing` and re-displayed the generated
-      // passphrase. That was the symmetric UI — a joiner has no generated
-      // passphrase to display, and re-running `start_pairing` here is exactly
-      // the role confusion the fix removes. The role-appropriate observable is
-      // that the failure clears and the entry form is usable again.
+      // The four words are still there, so Retry pairs with them.
       await page.evaluate(() => {
         ;(window as unknown as { __clearMockErrors?: () => void }).__clearMockErrors?.()
       })
       await retryBtn.click()
+      await expect(dialog.getByTestId('pairing-waiting-state')).toBeVisible()
       await expect(errorBanner).toHaveCount(0)
-      const wordInputs = dialog.locator('input[aria-label*="Passphrase word"]')
-      await expect(wordInputs).toHaveCount(4)
-      await expect(wordInputs.first()).toBeEnabled()
     })
   })
 
@@ -745,14 +737,9 @@ test.describe('Sync pairing flows @sync', () => {
   })
 
   test.describe('device panel', () => {
-    test('a device list that failed to load: Dismiss hides the error, Retry loads the list', async ({
-      page,
-    }) => {
+    test('a device list that failed to load says so until Retry loads it', async ({ page }) => {
       await waitForBoot(page)
       await pairOnePeer(page)
-      // The error clears itself after 10 s; on a paused clock only Dismiss can clear it.
-      await page.clock.install()
-      await pauseClock(page)
       await page.evaluate(() => {
         ;(
           window as unknown as { __injectMockError: (cmd: string, msg: string) => void }
@@ -760,14 +747,9 @@ test.describe('Sync pairing flows @sync', () => {
       })
       await showSyncPanel(page)
       const panel = page.getByTestId('settings-panel-sync')
-      const banner = panel.locator('.device-management-error')
+      const banner = panel.getByTestId('list-error-state')
       await expect(banner.getByText('Failed to load device info', { exact: true })).toBeVisible()
 
-      await banner.getByRole('button', { name: 'Dismiss error', exact: true }).click()
-      await expect(banner).toHaveCount(0)
-
-      await reopenSyncPanel(page)
-      await expect(banner).toBeVisible()
       await page.evaluate(() => {
         ;(window as unknown as { __clearMockErrors: () => void }).__clearMockErrors()
       })

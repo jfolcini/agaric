@@ -26,11 +26,11 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive forced-colors:border text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80',
         outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/70 aria-pressed:border-foreground aria-pressed:inset-ring-0 dark:aria-pressed:border-foreground',
+          'border bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_8%)] dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:active:bg-input/70 aria-pressed:border-foreground aria-pressed:inset-ring-0 dark:aria-pressed:border-foreground',
         secondary:
           'bg-secondary forced-colors:border text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
         ghost:
-          'hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:hover:bg-accent/50 dark:active:bg-accent/70',
+          'hover:bg-accent hover:text-accent-foreground active:bg-[color-mix(in_oklch,var(--accent),var(--foreground)_8%)] dark:hover:bg-accent/50 dark:active:bg-accent/70',
         link: 'text-primary underline underline-offset-4 decoration-muted-foreground/60 hover:decoration-current',
         // An action inside a tinted alert: label and edge take the alert's own
         // text colour (its `text-alert-*-foreground`), which already clears the

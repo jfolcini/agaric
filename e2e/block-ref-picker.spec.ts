@@ -70,8 +70,7 @@ test.describe('Block ref picker — (( trigger @editor', () => {
     const list = await openBlockRefPicker(page, 'Welcome')
     // Should find GS_1: "Welcome to Agaric!..."
     const items = list.locator('[data-testid="suggestion-item"]')
-    await expect(items.first()).toBeVisible()
-    expect(await items.count()).toBeGreaterThanOrEqual(1)
+    await expect(items.first()).toContainText('Welcome to Agaric')
   })
 
   test('selecting a block via Enter inserts block-ref chip', async ({ page }) => {
@@ -112,8 +111,7 @@ test.describe('Block ref picker — (( trigger @editor', () => {
     // "the" matches multiple blocks: GS_2, GS_3, GS_5, and others
     const list = await openBlockRefPicker(page, 'the')
     const items = list.locator('[data-testid="suggestion-item"]')
-    const count = await items.count()
-    expect(count).toBeGreaterThanOrEqual(2)
+    await expect(items.nth(1)).toBeVisible()
     // First item should be selected by default
     await expect(items.first()).toHaveAttribute('aria-selected', 'true')
     // ArrowDown should move selection to the second item
@@ -125,9 +123,7 @@ test.describe('Block ref picker — (( trigger @editor', () => {
   test('Backspace edits query without closing popup', async ({ page }) => {
     await focusBlock(page)
     const list = await openBlockRefPicker(page, 'Welcome')
-    await expect(list.locator('[data-testid="suggestion-item"]')).toHaveCount(
-      await list.locator('[data-testid="suggestion-item"]').count(),
-    )
+    await expect(list.locator('[data-testid="suggestion-item"]').first()).toBeVisible()
     // Backspace should delete the last character — query becomes "Welcom"
     await page.keyboard.press('Backspace')
     // Popup should still be visible (query still >= 2 chars)

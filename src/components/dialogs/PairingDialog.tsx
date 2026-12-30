@@ -72,6 +72,7 @@ import { pairingMutations } from '@/lib/pairing-mutations'
 // cross-language guard's value comparison while the matcher itself drifted, so
 // the guard checks for the reference too.
 import { PAIRING_PROOF_REQUIRED_MESSAGE, PEER_NOT_PAIRED_MESSAGE } from '@/lib/pairing-rejections'
+import { isMobilePlatform } from '@/lib/platform'
 import { useSyncStore } from '@/stores/sync'
 
 interface PairingDialogProps {
@@ -137,6 +138,8 @@ export function PairingDialog({
   const [loading, setLoading] = useState(false)
   const [pairLoading, setPairLoading] = useState(false)
   const [error, setError] = useState<UiCopy | null>(null)
+  /** The error a failed pairing left, which Retry pairs again for. */
+  const [pairFailure, setPairFailure] = useState<UiCopy | null>(null)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [entryMode, setEntryMode] = useState<'manual' | 'scan'>('manual')
@@ -314,15 +317,6 @@ export function PairingDialog({
     await executeLoadPeers()
     setLoading(false)
   }, [executeLoadPeers])
-
-  // The Retry button re-runs whichever role's init failed.
-  const handleRetry = useCallback(() => {
-    if (role === 'host') {
-      void initHost()
-    } else if (role === 'joiner') {
-      void initJoiner()
-    }
-  }, [role, initHost, initJoiner])
 
   // Cleanup-side cancelPairing — fires when the dialog closes or unmounts, but
   // ONLY if something is actually armed on the backend (`backendArmedRef`,
@@ -613,7 +607,9 @@ export function PairingDialog({
       announce(t('announce.pairingWaiting'))
     },
     onError: (err) => {
-      setError(t('pairing.pairFailed', { message: formatErrorForDisplay(err) }))
+      const failure = t('pairing.pairFailed', { message: formatErrorForDisplay(err) })
+      setPairFailure(failure)
+      setError(failure)
     },
   })
 
@@ -626,6 +622,14 @@ export function PairingDialog({
     await executePair({ passphrase })
     setPairLoading(false)
   }, [words, executePair])
+
+  // Retry sends the joiner's four words again where pairing them failed, and
+  // else starts its role over.
+  const handleRetry = useCallback(() => {
+    if (role === 'host') void initHost()
+    else if (error === pairFailure && words.every((word) => word !== '')) void handlePair()
+    else void initJoiner()
+  }, [role, error, pairFailure, words, initHost, initJoiner, handlePair])
 
   // A keyboard's space auto-advance, and Enter-to-submit (uses DOM queries for focus)
   const handleWordKeyDown = useCallback(
@@ -755,7 +759,8 @@ export function PairingDialog({
     setCountdown(null)
     scannedPeerRef.current = null
     setWords(['', '', '', ''])
-    setEntryMode('manual')
+    // A phone scans in one move; the four words stay one tap away.
+    setEntryMode(isMobilePlatform() ? 'scan' : 'manual')
     setError(null)
     setJoinerPhase('entry')
     setWaitCountdown(null)

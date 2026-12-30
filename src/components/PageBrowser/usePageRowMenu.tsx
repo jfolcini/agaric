@@ -6,6 +6,7 @@
  * `React.memo` holds.
  */
 
+import { Bookmark, FolderOutput, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -66,16 +67,19 @@ export function usePageRowMenu({
         ...(holdsPages
           ? [
               {
+                icon: <Plus />,
                 label: t('pageTree.createUnder', { path: title }),
                 onSelect: () => onCreateUnder(title),
               },
             ]
           : []),
         {
+          icon: <Bookmark fill={starred ? 'currentColor' : 'none'} />,
           label: starred ? t('pageBrowser.batch.removeBookmark') : t('pageBrowser.batch.bookmark'),
           onSelect: () => onToggleStar(id),
         },
         {
+          icon: <Link2 />,
           label: t('pageBrowser.rowMenu.copyLink'),
           onSelect: () => {
             writeText(`[[${id}]]`)
@@ -86,16 +90,26 @@ export function usePageRowMenu({
               })
           },
         },
-        { label: t('pageBrowser.rowMenu.rename'), onSelect: () => setRenaming({ id, title }) },
+        {
+          icon: <Pencil />,
+          label: t('pageBrowser.rowMenu.rename'),
+          onSelect: () => setRenaming({ id, title }),
+        },
         ...(canMove
           ? [
               {
+                icon: <FolderOutput />,
                 label: t('pageBrowser.rowMenu.moveToSpace'),
                 onSelect: () => setMoving({ id, title: shownTitle }),
               },
             ]
           : []),
-        { label: t('action.delete'), onSelect: () => onDeleteRequest({ id, name: shownTitle }) },
+        {
+          icon: <Trash2 />,
+          label: t('action.delete'),
+          destructive: true,
+          onSelect: () => onDeleteRequest({ id, name: shownTitle }),
+        },
       ]
     },
     [spaces, t, onCreateUnder, onToggleStar, onDeleteRequest],
