@@ -53,12 +53,15 @@ function lineOf(target: Element): Element | null {
 function lineBeside(target: Element, y: number): Element | null {
   // Around the lines is what holds them, and what is under them to write on at the end.
   const area = target.closest('[data-slot="under-lines"]')?.parentElement ?? target
-  if (area.closest('#main-content') === null) return null
+  const view = area.closest('#main-content')?.getBoundingClientRect()
+  if (view === undefined) return null
   let nearest: Element | null = null
   let least = Infinity
   for (const line of area.querySelectorAll(`:is(${LINE}):not([data-slot="below-notes"] *)`)) {
     if (lineOf(line) !== line) continue
     const { top, bottom } = line.getBoundingClientRect()
+    // Scrolled away or folded, it could show no ring.
+    if (bottom <= view.top) continue
     if (nearest === null && y < top) return null
     const distance = Math.max(top - y, y - bottom, 0)
     if (distance < least) {
@@ -79,7 +82,7 @@ export function takeFilesBesideLines(): void {
   let marked: Element | null = null
 
   const pass = (type: string, e: DragEvent, line: Element): void => {
-    const to = line.querySelector('.block-static, .block-editor') ?? line
+    const to = line.querySelector('[data-testid="block-frame"]') ?? line
     const { left, right, top, bottom } = to.getBoundingClientRect()
     const event = new DragEvent(type, {
       bubbles: true,
@@ -118,8 +121,7 @@ export function takeFilesBesideLines(): void {
         : null
     if (held !== beside) letGo(e)
     held = beside
-    // A line open in an embed marks itself.
-    if (e.type === 'dragover') mark(beside ?? (target.closest('.block-editor') ? null : over))
+    if (e.type === 'dragover') mark(beside ?? over)
     else letGo(e)
     if (beside === null) return
     e.preventDefault()

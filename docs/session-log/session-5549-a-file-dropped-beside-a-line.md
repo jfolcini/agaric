@@ -10,6 +10,11 @@ A file had to be dropped on a line itself: let go in the margin, in a nested lin
 - Below the last line the file goes to that line, and makes no new one: a file always belongs to a line, and a drop that also made a line would be two things to undo.
 - Page mode shows the ring too, on a line under the pointer as well; it showed none before.
 
+- In the week view the margin beside a day with no notes belongs to the nearest day that has some; its line shows the ring.
+- A line that is scrolled away takes nothing, as its ring could not be seen.
+
+**Reds.** `e2e/drop-upload.spec.ts` with one piece taken out at a time: the call in `main.tsx` (no line is ringed), the indent, the frame of an embed, the scrolled-away check, the page footer's and the week view's `data-slot`, the `dragleave` listener. Each stopped at its own assertion.
+
 **Trap.** Chrome sends only a `dragenter` for the first move over something new, and the `dragover` with the next, so the browser test sends each move twice, as a real drag repeats it.
 
 **Not seen on a device:** a file dragged from a file manager on Linux (WebKitGTK), macOS and Windows.

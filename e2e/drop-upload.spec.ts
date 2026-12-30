@@ -178,10 +178,11 @@ test.describe('A file dropped beside or below the lines @attachments @editor', (
       page,
     }, testInfo) => {
       await waitForBoot(page)
-      const { ids } = await seedPage(page, 'Dropped beside', [
+      const source = await seedPage(page, 'Shown elsewhere', [[0, 'the source']])
+      const { pageId, ids } = await seedPage(page, 'Dropped beside', [
         [0, 'first line'],
         [1, 'second line'],
-        [0, 'last line'],
+        [0, `{{embed ((${source.ids[0]}))}}`],
       ])
       if (mode === 'page') await openInPageMode(page, 'Dropped beside', 3)
       else await openPageByTitle(page, 'Dropped beside')
@@ -264,8 +265,68 @@ test.describe('A file dropped beside or below the lines @attachments @editor', (
         await expect.poll(async () => (await files())[2]?.at(-1)).toBe(name)
       }
       expect(await files()).toEqual([[], ['b.txt', 'i.txt'], ['c.txt', 'd.txt']])
+
+      // Escape, or out of the window.
+      await send('dragEnter', margin, await middle(second), 'e.txt')
+      await send('dragOver', margin, await middle(second), 'e.txt')
+      await expect.poll(ringed).toEqual([second])
+      await page
+        .locator('#main-content')
+        .evaluate((el) => el.dispatchEvent(new DragEvent('dragleave', { bubbles: true })))
+      await expect.poll(ringed).toEqual([])
+
+      if (mode === 'page') {
+        // The footer shows while the page is edited.
+        await line(first).click()
+        const footer = page.getByText('Edit as Markdown').locator('..')
+        const hint = (await footer.boundingBox()) as DOMRect
+        await send('dragEnter', hint.x + 4, hint.y + hint.height / 2, 'f.txt')
+        await send('dragOver', hint.x + 4, hint.y + hint.height / 2, 'f.txt')
+        await expect.poll(ringed).toEqual([last])
+        await send('dragOver', margin, await middle(first), 'f.txt')
+        await page.keyboard.press('Escape')
+      }
+
+      // Nothing beside the references once the lines are scrolled away.
+      await seedPage(page, 'Linking here', [[0, `see [[${pageId}]]`]])
+      await openPageByTitle(page, 'Linking here')
+      await openPageByTitle(page, 'Dropped beside')
+      await expect(line(last)).toBeVisible()
+      await page.setViewportSize({ width: 1280, height: 220 })
+      const references = page.getByText('Incoming links')
+      await references.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      const view = (await page.locator('#main-content').boundingBox()) as DOMRect
+      const bottomOf = async (id: string) => {
+        const { y: top, height: tall } = await boxOf(id)
+        return top + tall
+      }
+      await expect.poll(() => bottomOf(last)).toBeLessThan(view.y)
+      const { y: under } = (await references.boundingBox()) as DOMRect
+      await send('dragEnter', margin, under, 'u.txt')
+      await send('dragOver', margin, under, 'u.txt')
+      await send('drop', margin, under, 'u.txt')
+      expect(await ringed()).toEqual([])
+      expect(await files()).toEqual([[], ['b.txt', 'i.txt'], ['c.txt', 'd.txt']])
     })
   }
+})
+
+test('A file dropped on the row under a day of the week goes to its last line @attachments @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('tab', { name: 'Weekly view' }).click()
+  const last = page.locator('#main-content li[data-block-id]').last()
+  const add = last.locator('xpath=following::button[normalize-space()="Add block"][1]')
+  const id = (await last.getAttribute('data-block-id')) as string
+  await dropFile(page, { name: 'w.txt', type: 'text/plain', size: 2 }, add)
+  await expect
+    .poll(async () =>
+      (await ipc<Array<{ filename: string }>>(page, 'list_attachments', { blockId: id })).map(
+        (row) => row.filename,
+      ),
+    )
+    .toEqual(['w.txt'])
 })
 
 test.describe('A file dropped where a block shows more than text @attachments @editor', () => {
