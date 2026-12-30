@@ -216,7 +216,7 @@ It opens at the block you were at, the one with the caret or else the one at the
   A value holding a line break is shown as a quoted string (`note:: "two\nlines"`).
 - **Page properties, aliases and tags** are the front matter at the top (`---`, `aliases: [a, b]`, `tags: [a, b]`, `key: value`, `---`), the form Obsidian and the export use; Logseq's `key:: value` lines above the first block are read too.
   Save writes what changed, so a key you delete is deleted; keys the property table hides are not shown and are kept.
-- **A refused save names the line** (`line N: …`) and selects it.
+- **A refused save names the line** (`line N: …`) and selects it; the reason stays in view at the foot of the window, above the toolbar on a phone.
 - **Syntax from other tools** (Logseq highlights, LaTeX delimiters, Obsidian embeds) in a block you change is converted as import converts it; blocks you leave alone keep their text.
 - **Links**: `[[Page]]` and `#tag` resolve in the page's space by title ignoring case, then by alias, else the save creates them.
   `[[Page|label]]` links `Page`, shows `label`, and follows a rename.
@@ -229,7 +229,7 @@ It opens at the block you were at, the one with the caret or else the one at the
 - **Page** (`Ctrl+E`) switches to page mode, saving a changed buffer first as Save does; if that save asks or fails, the buffer stays open.
   On a page over page mode's block limit, *Page* is disabled and says why.
 - **Edit, Preview and Changes** above the buffer switch what shows: *Preview* renders the buffer as the page would show it, and *Changes* is its line diff against the page as loaded.
-  *Save* counts the changes and is off while there are none.
+  *Save* counts the changes, on a phone's toolbar without the number, and is off while there are none.
 - **A save leaves a report** with *Undo*, which reverts the whole save while it is still the page's latest change.
   A save that deleted blocks, created pages or tags (listed, so a typo in a `[[Name]]` shows), or saved something differently than written keeps its report until you dismiss it.
 - **If the page changed elsewhere** (another device, an agent, another tab) since you opened the buffer, Save lists what changed there instead of saving.

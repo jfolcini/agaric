@@ -19,7 +19,7 @@ import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
 import { JournalPage } from '@/components/JournalPage'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
-import { lazyWithPreload } from '@/lib/lazy-with-preload'
+import { lazyWithPreload, loadLazyParts } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { NAV_ITEMS } from '@/lib/nav-items'
 import { useNavigationStore, type View } from '@/stores/navigation'
@@ -86,13 +86,14 @@ const LAZY_VIEWS = [
   TrashView,
 ]
 
-/** Loads every view chunk so the first visit to a view does not wait on it. */
+/** Loads every view chunk, then the parts in them, so the first visit or use does not wait on it. */
 function preloadViews(): void {
   for (const view of LAZY_VIEWS) {
     view.preload().catch((err: unknown) => {
       logger.warn('ViewDispatcher', 'view preload failed', undefined, err)
     })
   }
+  loadLazyParts()
 }
 
 /** Resolve the header label from the current navigation state. */

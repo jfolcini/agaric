@@ -103,24 +103,30 @@ function lastSyncedLine(
 }
 
 /**
- * The Sync row's state in words: offline, then a running sync, then no peers,
- * then a failure; otherwise when it last synced, or whom it waits for.
+ * The Sync row's state in a word or two, so it fits beside the label: offline,
+ * then a running sync, then nothing while no device is paired, then a failure, a
+ * wait, or how long ago it last synced. The whole sentence is in the tooltip.
  */
 function syncStateWords(
   t: TFunction,
+  now: number,
   state: {
     isOnline: boolean
     syncing: boolean
     hasPeers: boolean
     failed: boolean
-    lastSynced: string
+    waiting: boolean
+    lastSyncedAt: string | null
   },
 ): string {
   if (!state.isOnline) return t('sidebar.offline')
   if (state.syncing) return t('sidebar.syncing')
-  if (!state.hasPeers) return t('sync.noPeersTitle')
+  if (!state.hasPeers) return ''
   if (state.failed) return t('sidebar.syncStateFailed')
-  return state.lastSynced
+  if (state.waiting) return t('status.syncWaiting')
+  return state.lastSyncedAt === null
+    ? t('sidebar.syncStateNever')
+    : formatRelativeTime(state.lastSyncedAt, t, now)
 }
 
 const LAST_SYNCED_ID = 'sidebar-last-synced'
@@ -216,12 +222,13 @@ function AppSidebarInner({
     : syncSettled && !hasPeers
       ? t('sync.noPeersTitle')
       : null
-  const syncStateWord = syncStateWords(t, {
+  const syncStateWord = syncStateWords(t, now, {
     isOnline,
     syncing: syncing || syncState === 'syncing',
     hasPeers,
     failed: syncFailed,
-    lastSynced: lastSyncedLabel,
+    waiting: waitingFor !== null,
+    lastSyncedAt,
   })
 
   /**
@@ -395,7 +402,7 @@ function AppSidebarInner({
       </SidebarContent>
       <SidebarFooter>
         {/* #7040 P11 — Sync and Settings are rows like the nav rows above, and the sync row
-            names its state in words. In the 48px rail they fold to icons. The tooltip and the
+            names its state in a word or two. In the 48px rail they fold to icons. The tooltip and the
             button's description carry the error or "no devices paired" line and the "last
             synced" line. */}
         <SidebarMenu>

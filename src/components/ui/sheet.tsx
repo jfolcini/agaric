@@ -165,9 +165,10 @@ const SheetContent = ({
           // (`--phone-header-h`) rather than slicing through the view title. With the
           // keyboard up both edges move with the layout viewport, which on
           // Android ends at the keyboard's top (`MainActivity.kt`).
+          // In a `short` window it takes the header's room too, for the field typed in.
           // Square: it spans the screen edge to edge (docs/UX.md).
           side === 'bottom' &&
-            'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+            'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] short:max-h-[calc(100dvh-var(--safe-area-top))] short:gap-2 short:py-2 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
           className,
         )}
         onBlur={keepFocusFromBehind}
@@ -187,6 +188,7 @@ const SheetContent = ({
             className={cn(
               closeButtonClassName,
               'top-(--pane-gutter) right-(--pane-gutter) data-[state=open]:bg-secondary',
+              side === 'bottom' && 'short:top-0',
             )}
           >
             <CloseButtonIcon />
@@ -216,7 +218,7 @@ const SheetFooter = ({ ref, className, ...props }: React.ComponentProps<'div'>) 
   <div
     ref={ref}
     data-slot="sheet-footer"
-    className={cn('mt-auto flex flex-col gap-2', className)}
+    className={cn('mt-auto flex flex-col gap-2 short:flex-row short:*:flex-1', className)}
     {...props}
   />
 )
@@ -246,7 +248,12 @@ const SheetDescription = ({
   <SheetPrimitive.Description
     ref={ref}
     data-slot="sheet-description"
-    className={cn('text-sm text-muted-foreground', className)}
+    className={cn(
+      'text-sm text-muted-foreground',
+      // Gives a field its room; a sheet that only asks keeps the words it asks with.
+      'short:in-[[data-slot=sheet-content]:has(textarea,input)]:hidden',
+      className,
+    )}
     {...props}
   />
 )

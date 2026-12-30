@@ -10,43 +10,44 @@
  */
 import type { Dispatch, SetStateAction } from 'react'
 import type React from 'react'
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 
 import type { MoveToPageRequest } from '@/components/block-tree/MoveToPageDialog'
 import { LazyOverlay } from '@/components/common/LazyOverlay'
 import { useLast } from '@/hooks/useLast'
+import { lazyPart } from '@/lib/lazy-with-preload'
 
-const QueryBuilderModal = lazy(() =>
+const QueryBuilderModal = lazyPart(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({
     default: m.QueryBuilderModal,
   })),
 )
-const EmojiPickerDialog = lazy(() =>
+const EmojiPickerDialog = lazyPart(() =>
   import('@/components/EmojiPicker/EmojiPickerDialog').then((m) => ({
     default: m.EmojiPickerDialog,
   })),
 )
-const VoiceNoteDialog = lazy(() =>
+const VoiceNoteDialog = lazyPart(() =>
   import('@/components/attachments/VoiceNoteDialog').then((m) => ({
     default: m.VoiceNoteDialog,
   })),
 )
-const MeetingDialog = lazy(() =>
+const MeetingDialog = lazyPart(() =>
   import('@/components/attachments/MeetingDialog').then((m) => ({
     default: m.MeetingDialog,
   })),
 )
-const MoveToPageDialog = lazy(() =>
+const MoveToPageDialog = lazyPart(() =>
   import('@/components/block-tree/MoveToPageDialog').then((m) => ({
     default: m.MoveToPageDialog,
   })),
 )
-const BlockHistorySheet = lazy(() =>
+const BlockHistorySheet = lazyPart(() =>
   import('@/components/editor/BlockHistorySheet').then((m) => ({
     default: m.BlockHistorySheet,
   })),
 )
-const BlockPropertyDrawerSheet = lazy(() =>
+const BlockPropertyDrawerSheet = lazyPart(() =>
   import('@/components/editor/BlockPropertyDrawerSheet').then((m) => ({
     default: m.BlockPropertyDrawerSheet,
   })),

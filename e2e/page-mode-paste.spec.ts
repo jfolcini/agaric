@@ -2,14 +2,24 @@
 /**
  * Pastes page mode takes from outside the app, against the mock backend, each read back
  * from it: HTML from a web page with its unsafe link taken off and the Markdown it shows kept as
- * text, a task line into an empty block and into text, and a URL over selected text. Markdown text,
+ * text, a task line into an empty block and into text, a URL over selected text, and a picture whose
+ * upload ends after the person went on to the title. Markdown text,
  * list items and names of pages are in `page-mode-input.spec.ts` and
  * `page-mode-paste-names-6033.spec.ts`.
  */
 
 import type { Page } from '@playwright/test'
 
-import { expect, ipc, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  holdAnswer,
+  ipc,
+  pageTitle,
+  pasteFile,
+  test,
+  waitForBoot,
+} from './helpers'
 import {
   PAGE_EDITOR,
   backendBlocks,
@@ -19,6 +29,10 @@ import {
   openPageByTitle,
   seedPage,
 } from './page-mode'
+
+// A 1x1 transparent PNG.
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 
 /** Paste from outside the app: a clipboard holding `plain`, and `html` beside it when given. */
 async function pasteFromOutside(page: Page, plain: string, html?: string): Promise<void> {
@@ -50,6 +64,25 @@ async function storedTasks(page: Page, pageId: string): Promise<Array<[string, s
 test.describe('page mode takes pastes from outside (#5691) @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('a picture stored late goes in the text, and the keys stay in the title', async ({
+    page,
+  }) => {
+    await seedPage(page, 'Late picture', [[0, 'alpha']])
+    await openInPageMode(page, 'Late picture', 1)
+    await caret(page, 0, 'end')
+    await holdAnswer(page, 'add_attachment_with_bytes')
+    const editor = page.locator(PAGE_EDITOR)
+    await pasteFile(editor, { name: 'late.png', type: 'image/png', base64: PNG_BASE64 })
+
+    await pageTitle(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' of')
+    await answerHeld(page)
+    await expect(editor.getByRole('img', { name: 'late.png' })).toBeVisible()
+    await page.keyboard.type(' the lake')
+    await expect(pageTitle(page)).toHaveText('Late picture of the lake')
   })
 
   test('HTML from a web page becomes a heading block and a paragraph block with its marks, and they stay', async ({

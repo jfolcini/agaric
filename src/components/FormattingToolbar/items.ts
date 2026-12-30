@@ -69,14 +69,13 @@ export function buildToolbarItems(
   const { refsAndBlocks, structureButtons, taskButtons, dateButtons, historyButtons } = groups
   const { includeTableOps = false, touch = false, blockCommands = true } = options
   const out: ToolbarItem[] = []
-  const pushButton = (key: string, group: number, priority: number, isPopoverTrigger?: boolean) => {
+  const pushButton = (key: string, group: number, priority: number) => {
     if (!blockCommands && BLOCK_COMMANDS.has(key)) return
     out.push({
       kind: 'button',
       key,
       group,
       priority,
-      ...(isPopoverTrigger === true && { isPopoverTrigger: true }),
       ...(IN_MORE.has(key) && !(touch && key === 'toolbar.newLine') && { inMore: true }),
     })
   }
@@ -88,12 +87,12 @@ export function buildToolbarItems(
   // affordance and the only mark access on touch (where the selection bubble is
   // suppressed). Kept just below Undo/Redo (100 with a fine pointer), whose
   // never-overflow invariant has priority under extreme width pressure.
-  pushButton('toolbar.format', 0, 95, true)
+  pushButton('toolbar.format', 0, 95)
   // "Turn into" (Pilcrow) popover hosts every block-type transform,
   // REPLACING the standalone Heading / Code-block / Callout / Blockquote /
   // Ordered-list / Divider buttons (now redundant). Sits just after Format at
   // near-top priority so both survive overflow collapse.
-  pushButton('toolbar.turnInto', 0, 94, true)
+  pushButton('toolbar.turnInto', 0, 94)
   for (const c of refsAndBlocks) pushButton(c.label, 0, c.priority ?? 0)
   out.push({ kind: 'separator', key: 'sep-0', group: 0, priority: 0 })
 
@@ -102,11 +101,11 @@ export function buildToolbarItems(
   // Table-insert grid picker. Always present (structural insert with a
   // `/table` slash twin); demoted toward overflow like the other long-tail
   // structure inserts (divider 35 / callout 30) so it drops in first.
-  pushButton('toolbar.insertTable', 1, 45, true)
+  pushButton('toolbar.insertTable', 1, 45)
   // Table ops ride here too (structural), but only while in a table. High
   // priority so it survives overflow collapse — it's contextual and the
   // user is actively working in the table they'd want to edit.
-  if (includeTableOps) pushButton('toolbar.tableOps', 1, 95, true)
+  if (includeTableOps) pushButton('toolbar.tableOps', 1, 95)
   out.push({ kind: 'separator', key: 'sep-1', group: 1, priority: 0 })
 
   // Group 2 — the Task group: state, priority, the Date menu, then the block's properties.

@@ -713,26 +713,28 @@ export function PageHeader({
           {/* Title row: the title, the Blocks | Page switch, the star and
               the page-actions kebab, which holds every other page action.
               On a phone the title alone: `PageBar` has the star and the
-              kebab, and the kebab the switch. If the title is wider than the
-              row, the controls wrap right-aligned below it; the title keeps
-              its minimum width (`PageTitleEditor`). */}
-          <div ref={setTitleRow} className="flex flex-wrap items-center justify-end gap-2">
-            <PageTitleIcon
-              pageId={pageId}
-              pickerOpen={iconPickerOpen}
-              onPickerOpenChange={setIconPickerOpen}
-            />
-            <PageTitleEditor
-              title={typedTitle?.renderedTitle ?? title}
-              editableTitle={editableTitle}
-              invalid={typedTitle?.refused !== undefined}
-              titleRef={titleRef}
-              onInput={handleTitleInput}
-              onBlur={handleTitleBlur}
-              onKeyDown={handleTitleKeyDown}
-            />
+              kebab, and the kebab the switch. A title that does not fit on
+              one line beside the controls takes the whole row, and they
+              stand together under it, at the right. */}
+          <div ref={setTitleRow} className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-auto gap-2">
+              <PageTitleIcon
+                pageId={pageId}
+                pickerOpen={iconPickerOpen}
+                onPickerOpenChange={setIconPickerOpen}
+              />
+              <PageTitleEditor
+                title={typedTitle?.renderedTitle ?? title}
+                editableTitle={editableTitle}
+                invalid={typedTitle?.refused !== undefined}
+                titleRef={titleRef}
+                onInput={handleTitleInput}
+                onBlur={handleTitleBlur}
+                onKeyDown={handleTitleKeyDown}
+              />
+            </div>
             {!onPhone && (
-              <div data-slot="title-actions" className="contents">
+              <div data-slot="title-actions" className="ml-auto flex items-center gap-2">
                 {onEditModeChange && (
                   <EditModeSwitch
                     mode={editMode ?? 'blocks'}

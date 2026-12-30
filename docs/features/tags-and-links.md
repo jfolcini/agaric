@@ -220,7 +220,8 @@ The page's last line, below them, is a muted *words · blocks · created* line.
   A person's page lists the books with that person as `author`, each row opening where it is; one is written by setting the property, there or in the tag's table, never here.
 - **Incoming links**: every block that links to this page.
   Zoom into a block and the section lists what links to *that block* instead.
-  In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
+  A row shows two lines of its block.
+  In it, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
   Open by default; it stays visible while a filter or link kind is set, so you can clear it.
   The journal's day view shows it too.
 - **Incoming mentions**: every block that mentions this page's title or aliases as plain text, each with *Link it*, which links the mention and keeps your words as the link's text.

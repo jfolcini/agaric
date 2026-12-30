@@ -554,7 +554,6 @@ export function PageSourceEditor({
                 pageIds={opened.page.lineIds}
                 readOnly={saving}
                 hidden={mode !== 'edit'}
-                saveLabel={saveLabel}
                 nothingToSave={unchanged}
                 label={t('pageSource.editorLabel')}
                 describedBy={opened.draftRestored ? `${draftNoteId} ${hintId}` : hintId}
@@ -582,7 +581,18 @@ export function PageSourceEditor({
         </TabsContent>
       </Tabs>
       {saveError !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        // In view wherever the page is scrolled to: Save is on the bar pinned on touch, and a
+        // key saves from anywhere in the text.
+        <p
+          role="alert"
+          className={cn(
+            'sticky z-10 bg-background py-2 text-sm text-destructive',
+            // Less the view's padding: at the window's foot, or on the bar pinned there.
+            isTouch && mode === 'edit'
+              ? 'bottom-[calc(3.5rem-var(--pane-gutter)-var(--phone-nav-h))]'
+              : 'bottom-[calc(-1*(var(--pane-gutter)+var(--phone-nav-h)))]',
+          )}
+        >
           {saveError}
         </p>
       )}

@@ -40,7 +40,7 @@ import { PageBrowserBatchToolbar } from '@/components/pages/PageBrowserBatchTool
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { listCardVariants } from '@/components/ui/list-item'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import { isListCursorShown, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
 import { usePageBrowserAutoLoad } from '@/hooks/usePageBrowserAutoLoad'
@@ -659,7 +659,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   )
 
   return (
-    <div className="page-browser mx-auto w-full max-w-list space-y-4">
+    <div className="page-browser mx-auto flex w-full max-w-list flex-1 flex-col space-y-4">
       <ViewHeader>
         <div className="mx-auto max-w-list">
           <PageBrowserHeader
@@ -716,16 +716,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         />
       )}
 
-      <ScrollArea
+      <ViewListScrollArea
+        hasRows={pages.length > 0}
         viewportRef={listRef}
         className={cn('page-browser-list', !showNoMatch && pages.length > 0 && listCardVariants())}
-        // The height cap must live on the viewport (the actual scroller), not
-        // the Root: a `max-height`-only Root has computed `height: auto`, so
-        // the viewport's `h-full` can't resolve and grows to full content —
-        // defeating virtualization and cascading load-more through every page.
-        // Capping the viewport keeps shrink-to-content for short lists while
-        // capping + scrolling (and virtualizing) for long ones.
-        viewportClassName="max-h-[calc(100dvh-200px)]"
         viewportProps={{
           // ARIA grid pattern for the page list. The
           // viewport mixes page rows, section headers and
@@ -799,10 +793,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             </div>
             {/* Inside the ScrollArea so the button sits at the bottom of
                 the scrollable list (sibling of the virtual rows, not
-                positioned past the inner viewport's lower edge). Fixes
-                the case where the inner ScrollArea's `max-h` consumed
-                the outer viewport and a button rendered below it was
-                effectively off-screen.
+                positioned past the inner viewport's lower edge).
 
                  (a11y) — the button is a direct child of the
                 `role="grid"` viewport, which `aria-required-children`
@@ -830,7 +821,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             )}
           </>
         )}
-      </ScrollArea>
+      </ViewListScrollArea>
 
       <output className="sr-only" aria-live="polite">
         {loadMoreAnnouncement}

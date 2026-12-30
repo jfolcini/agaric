@@ -22,4 +22,6 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   'settings.noteFontHyperlegible',
   'integrations.github.title',
   'integrations.gitlab.title',
+  // A longer word leaves the row's state no room (`e2e/nothing-cut-off.spec.ts`).
+  'sidebar.sync',
 ]
