@@ -1328,6 +1328,7 @@ describe('html paste — every path lands the pasted text', () => {
 
     it.each([
       '__init__',
+      '__cafe\u0301__',
       'in foo.__main__, and __my_var__.py',
       'a*b*c',
       'C:\\Users\\ann\\.ssh\\_x',
