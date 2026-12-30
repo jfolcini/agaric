@@ -90,7 +90,7 @@ test('an overdue task is listed and counted however many tasks are open @journal
   await expect(page.getByTestId('agenda-partial-order-notice')).toHaveCount(0)
 })
 
-test('Copy code lies beside a long line of a task that is code, not over it @agenda', async ({
+test('Copy code lies beside a long line of a task that is code, not over it @journal @editor', async ({
   page,
 }) => {
   await taskOnDayPage(page, 1, `\`\`\`\n${'long '.repeat(80)}\n\`\`\``)
