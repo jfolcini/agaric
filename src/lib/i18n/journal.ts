@@ -53,7 +53,7 @@ export const journal: Record<string, string> = {
   'journal.noBlocks': 'Nothing written on {{date}}.',
   'journal.addFirstBlock': 'Add your first block',
   'journal.templatePreviewHint': 'Click to start writing. The day is saved once you do.',
-  'journal.emptyHint': 'Type / for commands · journal templates configurable per space',
+  'journal.emptyHint': 'Type / for commands',
 
   // Translators: Screen-reader name (aria-label) of one day's section in the Journal. {{date}} = a
   // localized date like "Mon, Jun 17, 2026".

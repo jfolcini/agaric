@@ -125,7 +125,9 @@ test('nothing is cut or scrolls sideways, and a calendar shown on hover takes no
   expect(await row.evaluate((node) => node.clientHeight)).toBe(height)
 })
 
-test('what is undated stays in view while a full day scrolls @journal', async ({ page }) => {
+test('what is undated and the names of the days stay in view while a full day scrolls @journal', async ({
+  page,
+}) => {
   await seedSearchBlocks(page, [
     { content: 'Undated one', todo: 'TODO' },
     ...Array.from({ length: 25 }, (_, i) => ({
@@ -137,7 +139,30 @@ test('what is undated stays in view while a full day scrolls @journal', async ({
   await openWeek(page)
   await task(day(page, MONDAY), 'Monday task 24').scrollIntoViewIfNeeded()
   await expect(page.getByRole('heading', { name: /^No date/ })).toBeInViewport()
-  await expect(day(page, MONDAY).getByRole('heading')).not.toBeInViewport()
+  await expect(day(page, MONDAY).getByRole('heading')).toBeInViewport()
+
+  // The rows the arrow keys go up to stop below the head.
+  const row = (i: number) =>
+    day(page, MONDAY)
+      .getByTestId('day-task')
+      .filter({ has: page.getByRole('button', { name: `Monday task ${i} To do`, exact: true }) })
+  await day(page, MONDAY).getByRole('heading').getByRole('button').focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  await expect(row(24)).toBeFocused()
+  for (let i = 23; i >= 5; i--) await page.keyboard.press('ArrowUp')
+  await expect(row(5)).toBeFocused()
+  const head = await day(page, MONDAY).getByRole('heading').boundingBox()
+  await expect
+    .poll(async () => (await row(5).boundingBox())?.y)
+    .toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0))
+
+  // Under the title, over the rows: a press there opens the day.
+  await day(page, WEDNESDAY).getByRole('heading').getByRole('button').click()
+  await expect(page.getByRole('tab', { name: 'Daily view' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 })
 
 test('Tab goes from a day’s head to its first task, arrows go on, and Enter opens @journal', async ({

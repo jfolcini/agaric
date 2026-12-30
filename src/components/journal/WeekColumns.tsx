@@ -80,9 +80,17 @@ function DayColumn({
       <section
         id={`journal-${dateStr}`}
         aria-label={displayDate}
-        className="flex min-w-0 flex-1 flex-col gap-2 px-3 py-2"
+        // A row the arrow keys scroll to stops below the day's head.
+        className="flex min-w-0 flex-1 flex-col gap-2 px-3 py-2 [&_li]:scroll-mt-7 coarse:[&_li]:scroll-mt-(--touch-target)"
       >
-        <h2 className="-mx-1">
+        <h2
+          className={cn(
+            // Wider than its text, over the rows' tint, and short of the drop outline.
+            'sticky top-[calc(var(--recents-h)-var(--pane-gutter))] z-10 -mx-2.5 bg-background px-1.5',
+            // The column's tint, on the ground that hides what scrolls under it.
+            isToday && 'bg-linear-to-r from-accent/30 to-accent/30',
+          )}
+        >
           <button
             type="button"
             className="flex w-full items-center justify-between rounded-md px-1 text-sm hover:bg-accent/50 coarse:min-h-(--touch-target) focus-ring-visible"
@@ -197,7 +205,7 @@ export function WeekColumns({
     <div ref={weekRef} data-week-columns="" className="flex flex-1 gap-6">
       <div
         // A narrower indent than the notes' leaves a title more of its column.
-        className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-hidden rounded-lg border border-border"
+        className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-clip rounded-lg border border-border"
       >
         {entries.map((entry) => {
           const tasks = byDay.get(entry.dateStr) ?? []

@@ -39,6 +39,7 @@ import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // The dialog swaps to a bottom Sheet via `useDialogOrSheet`
@@ -119,7 +120,7 @@ describe('QuickCaptureDialog', () => {
     expect(screen.getByTestId('quick-capture-save')).toBeEnabled()
   })
 
-  it('clicking Capture invokes quick_capture_block with the trimmed content and closes the dialog', async () => {
+  it('clicking Capture invokes quick_capture_block, with the note as indented, and closes the dialog', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
 
@@ -131,7 +132,7 @@ describe('QuickCaptureDialog', () => {
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('quick_capture_block', {
-        content: 'captured',
+        content: '  captured',
         spaceId: SEED_IDS.SPACE_PERSONAL,
       })
     })
@@ -221,9 +222,35 @@ describe('QuickCaptureDialog', () => {
 
     // Settle the pending promise so the component finishes cleanly.
     capture.resolve({
-      ...makeBlockRow({ id: 'BLK_PENDING', content: 'pending capture', parent_id: 'PARENT' }),
+      page: makeBlockRow({ id: 'PARENT', block_type: 'page' }),
+      blocks: [],
+      warnings: [],
       op_refs: [],
     })
+  })
+
+  it('offers a page and a tag the note made in the pickers, and says what it kept as text', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      const answer = dispatch(cmd, args)
+      return cmd === 'quick_capture_block'
+        ? { ...(answer as object), warnings: ['`due:: someday` is no date'] }
+        : answer
+    })
+    render(<QuickCaptureDialog open onOpenChange={() => {}} />)
+    const field = screen.getByTestId('quick-capture-textarea')
+    await user.click(field)
+    await user.paste('Ask #workshop about [[A new plan]]')
+    await user.click(screen.getByTestId('quick-capture-save'))
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
+        t('quickCapture.keptAsText'),
+        expect.objectContaining({ description: '`due:: someday` is no date' }),
+      ),
+    )
+    const names = [...useResolveStore.getState().cache.values()].map(({ title }) => title)
+    expect(names).toEqual(expect.arrayContaining(['workshop', 'A new plan']))
   })
 
   describe('after the capture settles (#5291)', () => {

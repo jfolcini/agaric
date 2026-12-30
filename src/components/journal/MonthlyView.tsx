@@ -22,7 +22,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { dailyTasks, projectedByDay, tasksByDay } from '@/components/agenda/task-buckets'
+import { countsOf, dailyTasks, projectedByDay, tasksByDay } from '@/components/agenda/task-buckets'
 import { type MonthDayDetail, MonthlyDayCell } from '@/components/journal/MonthlyDayCell'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
@@ -32,7 +32,6 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import type { BlockRow } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
@@ -44,26 +43,6 @@ import { useResolveStore } from '@/stores/resolve'
 
 /** 720 px of grid, where a day is about 100 px wide, and the pane's two 24 px gutters. */
 const WORDS_MIN_PANE_WIDTH = 768
-
-/**
- * The agenda counts a task once a day, by its due date, then its scheduled one, before any
- * property or tag. One without a date is there by its page, and its dot has no date's colour.
- */
-function sourceOn(task: BlockRow, day: string): string {
-  if (task.due_date === day) return 'column:due_date'
-  return task.scheduled_date ? 'column:scheduled_date' : 'page'
-}
-
-/** `counts`, the agenda's of a day by source, with `change` more of each of `sources`. */
-function recount(
-  counts: Record<string, number>,
-  sources: string[],
-  change: 1 | -1,
-): Record<string, number> {
-  const next = { ...counts }
-  for (const source of sources) next[source] = (next[source] ?? 0) + change
-  return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0))
-}
 
 /** What the agenda has of a day. */
 interface DayContents {
@@ -113,14 +92,11 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
       entries.map(({ dateStr, pageId }): [string, DayContents] => {
         const first = pageId ? firstBlocks[pageId] : undefined
         const tasks = byDay.get(dateStr) ?? []
-        // Without the open tasks, which each count under one day: a dated line that is no task stays.
-        const otherCounts = recount(
-          agendaCountsBySource[dateStr] ?? {},
-          openTasks
-            .filter((task) => task.due_date === dateStr || task.scheduled_date === dateStr)
-            .map((task) => sourceOn(task, dateStr)),
-          -1,
-        )
+        const { others: otherCounts, all: counts } = countsOf(dateStr, {
+          agendaCounts: agendaCountsBySource[dateStr],
+          openTasks,
+          byDay,
+        })
         return [
           dateStr,
           {
@@ -139,11 +115,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
                 .map(({ block }) => ({ id: block.id, text: untitledOr(textOf(block.content)) })),
               otherCounts,
             },
-            counts: recount(
-              otherCounts,
-              tasks.map(({ task }) => sourceOn(task, dateStr)),
-              1,
-            ),
+            counts,
           },
         ]
       }),

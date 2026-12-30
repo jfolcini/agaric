@@ -8,6 +8,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { getWeekRange } from '@/lib/date-utils'
 import { safePersistStorage } from '@/lib/safe-persist-storage'
 import { createPerSpaceSlice } from '@/stores/createPerSpaceSlice'
 
@@ -32,6 +33,8 @@ interface JournalStore {
   /** Panel to scroll to after navigating to daily view, or null. */
   scrollToPanel: JournalPanel | null
   setMode: (mode: JournalMode) => void
+  /** Set the mode, and the date where one is given: Week opens on today where it holds it. */
+  openMode: (mode: JournalMode, date?: Date) => void
   setCurrentDate: (date: Date) => void
   navigateToDate: (date: Date, mode: JournalMode) => void
   /** Set currentDate and request a scroll to a specific date section. */
@@ -79,6 +82,13 @@ const JOURNAL_MODES: ReadonlySet<string> = new Set<JournalMode>([
   'agenda',
   'stream',
 ])
+
+/** The day the week of `date` opens on: today, or `null` for its top, where its first day is too. */
+function weekOpensOn(date: Date): string | null {
+  const { start, end } = getWeekRange(date)
+  const today = dateToISO(new Date())
+  return dateToISO(start) < today && today <= dateToISO(end) ? today : null
+}
 
 /** Coerce a persisted value into a `Record<string, string>`, dropping values that are not calendar dates. */
 function coerceDateBySpace(raw: unknown): Record<string, string> {
@@ -192,6 +202,15 @@ export const useJournalStore = create<JournalStore>()(
       scrollToPanel: null,
       setMode: (mode) =>
         set((state) => journalSlice.applyActive(state, { date: state.currentDate, mode })),
+      openMode: (mode, date) => {
+        const { mode: from, currentDate, navigateToDate } = get()
+        const opened = date ?? currentDate
+        // Week again, from another view, is left where it was.
+        if (mode === 'weekly' && (date !== undefined || from !== mode)) {
+          set({ scrollToDate: weekOpensOn(opened) })
+        }
+        navigateToDate(opened, mode)
+      },
       setCurrentDate: (date) =>
         set((state) => journalSlice.applyActive(state, { date, mode: state.mode })),
       navigateToDate: (date, mode) =>
@@ -252,3 +271,8 @@ export const useJournalStore = create<JournalStore>()(
  * at import and is otherwise unreachable from tests.
  */
 export const reconcileJournalOnSpaceChange = journalSlice.attach(useJournalStore)
+
+// The app started in Week, which opens as from its tab.
+if (useJournalStore.getState().mode === 'weekly') {
+  useJournalStore.setState((state) => ({ scrollToDate: weekOpensOn(state.currentDate) }))
+}
