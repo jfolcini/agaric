@@ -1486,7 +1486,11 @@ export function BlockTree({
     () => rawSelectAll(selectAllIds),
     [rawSelectAll, selectAllIds],
   )
-  const { copy: handleCopy, copyAtCaret } = useBlockCopy({
+  const {
+    copy: handleCopy,
+    copyAtCaret,
+    pasteOver,
+  } = useBlockCopy({
     pageStore,
     visibleIds,
     rovingEditorRef,
@@ -1638,7 +1642,7 @@ export function BlockTree({
     onShowProperties: handleShowProperties,
     onShowHistory: handleShowHistory,
   })
-  useBlockPaste(pageStore, handleCopy)
+  useBlockPaste(pageStore, handleCopy, pasteOver)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(

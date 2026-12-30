@@ -55,6 +55,12 @@ test.describe('animation speed reaches every overlay @settings', () => {
       await expect(menu).toBeVisible()
       expect(await menu.evaluate((el) => getComputedStyle(el).animationName)).not.toBe('none')
       expect(await durationOf(menu, 'animationDuration')).toBe(s(150))
+
+      // A message, whose own sheet would give it 400 ms at any speed.
+      await menu.getByRole('menuitem', { name: 'Copy link' }).click()
+      const toast = page.locator('[data-sonner-toast]').first()
+      await expect(toast).toBeVisible()
+      expect(await durationOf(toast, 'transitionDuration')).toBe(s(200))
     })
   }
 })

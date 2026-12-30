@@ -36,7 +36,7 @@ import { pageCopy } from '@/editor/page-mode/page-copy'
 import { PageDividerRule } from '@/editor/page-mode/page-divider'
 import { PageBlock, PageDocument } from '@/editor/page-mode/page-document'
 import { PageDrag } from '@/editor/page-mode/page-drag'
-import { PageKeys } from '@/editor/page-mode/page-keys'
+import { PageKeys, type PageKeysOptions } from '@/editor/page-mode/page-keys'
 import { type PageListSource, pageListKeys } from '@/editor/page-mode/page-lists'
 import { type BlockPathPaste, PagePaste } from '@/editor/page-mode/page-paste'
 import { PageRenderedKeys } from '@/editor/page-mode/page-rendered'
@@ -94,7 +94,10 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
     PagePaste.configure({ lists: options.lists, blockPath: options.blockPath }),
     ...pageCopy(options.lists, options.tasks),
     PageBlockIds.configure(options.mintId === undefined ? {} : { mintId: options.mintId }),
-    PageKeys.configure({ onNavigate: options.onNavigate }),
+    PageKeys.configure({
+      onNavigate: options.onNavigate,
+      carries: options.tasks && carriesOf(options.tasks, options.lists),
+    }),
     PageDividerRule,
     PageBlockKeys.configure(options.tasks ? { duplicate: options.tasks.duplicate } : {}),
     PageRenderedKeys,
@@ -113,6 +116,25 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
       emptyNodeClass: 'is-editor-empty',
     }),
   ]
+}
+
+/** What a block carries besides its text, for `PageKeys`. */
+function carriesOf(
+  tasks: PageTaskSource,
+  lists: PageListSource | undefined,
+): PageKeysOptions['carries'] {
+  return (id, withKind) => {
+    const block = tasks.blockOf(id)
+    return (
+      [block?.priority, block?.due_date, block?.scheduled_date].some((value) => value != null) ||
+      // The days a task was made and done go with its checkbox.
+      tasks.propertiesOf(id).some(({ key }) => key !== 'created_at' && key !== 'completed_at') ||
+      tasks.attachmentsOf(id).length > 0 ||
+      tasks.tagsOf(id).length > 0 ||
+      tasks.refCountOf(id) > 0 ||
+      (withKind && (block?.todo_state != null || (lists?.lists.styleOf(id) ?? 'none') !== 'none'))
+    )
+  }
 }
 
 function commandPickers(options: PageModeExtensionOptions, commands: PageCommandPickers) {

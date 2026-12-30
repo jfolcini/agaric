@@ -26,6 +26,10 @@ export const data: Record<string, string> = {
     '{{count}} Datei übersprungen, die weder eine Notiz noch ein Bild oder PDF ist.',
   'data.importFolderSkipped_other':
     '{{count}} Dateien übersprungen, die weder Notizen noch Bilder oder PDFs sind.',
+  'data.importZipSkipped_one':
+    'Dieser Ordner enthält eine .zip-Datei, die nicht gelesen wurde. Entpacke sie und wähle dann den Ordner darin.',
+  'data.importZipSkipped_other':
+    'Dieser Ordner enthält {{count}} .zip-Dateien, die nicht gelesen wurden. Entpacke sie und wähle dann den Ordner darin.',
   'data.importLogseqQueriesKept_one':
     '{{count}} Logseq-Abfrage hat hier keine Entsprechung und wurde als Codeblock zum Nachbauen beibehalten.',
   'data.importLogseqQueriesKept_other':
@@ -49,6 +53,7 @@ export const data: Record<string, string> = {
     '{{name}} kann nicht importiert werden: Nur .bib- und .json-Bibliografiedateien werden unterstützt.',
   'data.importBibliographyEmpty': '{{name}} kann nicht importiert werden: Die Datei ist leer.',
   'data.importCancelButton': 'Abbrechen',
+  'data.importStopping': 'Wird gestoppt...',
   'data.importCancelled_one': 'Import abgebrochen — {{count}} Datei importiert.',
   'data.importCancelled_other': 'Import abgebrochen — {{count}} Dateien importiert.',
   'data.importTargetSpace': 'Importieren in: {{name}}',
@@ -68,10 +73,10 @@ export const data: Record<string, string> = {
   'data.importResultSummary_other': '“{{title}}” importiert: {{count}} Blöcke',
   'data.importResultProperties_one': '{{count}} Eigenschaft',
   'data.importResultProperties_other': '{{count}} Eigenschaften',
-  'data.importResultFilesTitle_one': '{{count}} Datei',
-  'data.importResultFilesTitle_other': '{{count}} Dateien',
-  'data.importResultNotesTitle_one': '{{count}} Notiz',
-  'data.importResultNotesTitle_other': '{{count}} Notizen',
+  'data.importResultPages_one': '{{count}} Seite importiert',
+  'data.importResultPages_other': '{{count}} Seiten importiert',
+  'data.importResultBlocks_one': '{{count}} Block',
+  'data.importResultBlocks_other': '{{count}} Blöcke',
   'data.importNoContent': 'Es wurde kein Inhalt importiert.',
   'data.importUpToDate': 'Bereits auf dem neuesten Stand',
   'data.importAllFailed_one': '{{count}} Datei konnte nicht importiert werden.',

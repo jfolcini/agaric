@@ -23,7 +23,7 @@
 
 import { devices } from '@playwright/test'
 
-import { activeSheet, expect, focusBlock, test, waitForBoot } from './helpers'
+import { activeSheet, expect, expect44, focusBlock, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -175,6 +175,29 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
    * The keyboard is raised BEFORE the menu opens — that is the real sequence
    * (the user is typing, the IME is up, then they tap the toolbar).
    */
+  test('Format has the link button, which links the selected words, and 44 px colours', async ({
+    page,
+  }) => {
+    await focusBlock(page, 0)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('the docs')
+    await page.keyboard.press('Shift+Home')
+
+    await page.getByRole('button', { name: 'Format', exact: true }).tap()
+    const format = page.getByRole('toolbar', { name: 'Format', exact: true })
+    await expect(format).toBeVisible()
+    for (const color of await page.getByRole('radio').all()) await expect44(color, 'colour')
+
+    await format.getByRole('button', { name: 'External link', exact: true }).tap()
+    const sheet = activeSheet(page)
+    await expect(format).toHaveCount(0)
+    await sheet.getByRole('textbox', { name: 'URL' }).fill('https://example.com')
+    await page.keyboard.press('Enter')
+    await expect(
+      page.locator('[data-testid="block-editor"] a[href="https://example.com"]'),
+    ).toHaveText('the docs')
+  })
+
   test('a toolbar popover opened with the keyboard up is fully visible and usable', async ({
     page,
   }) => {

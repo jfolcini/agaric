@@ -30,9 +30,14 @@ function isFolderPick(files: readonly VaultEntry[]): boolean {
 /**
  * What a folder or file pick imports into `spaceId`. An export's definitions
  * exist before its first note imports, and a file that is
- * no note and no attachment is said, not dropped.
+ * no note and no attachment is said, not dropped. `inPlace`, the folder is to be
+ * its space's mirror folder.
  */
-export async function folderGroup(files: VaultEntry[], spaceId: string): Promise<RunGroup> {
+export async function folderGroup(
+  files: VaultEntry[],
+  spaceId: string,
+  inPlace = false,
+): Promise<RunGroup> {
   // A folder pick's whole FileList is indexed, so each note's referenced
   // attachments can be matched and shipped.
   const vaultIndex = isFolderPick(files) ? indexVaultFiles(files) : null
@@ -41,13 +46,16 @@ export async function folderGroup(files: VaultEntry[], spaceId: string): Promise
   const keptQueries = { count: 0 }
   return {
     spaceId,
-    units: mdFilesToUnits(files, vaultIndex, notion, restored.titles, keptQueries),
+    units: mdFilesToUnits(files, vaultIndex, notion, restored.titles, keptQueries, inPlace),
     initialWarnings: restored.warnings,
     finalWarnings: (attached) => {
       const skipped = skippedFiles(files, notion, attached)
       const warnings: string[] = []
       if (skipped.other > 0) {
         warnings.push(i18n.t('data.importFolderSkipped', { count: skipped.other }))
+      }
+      if (skipped.zips > 0) {
+        warnings.push(i18n.t('data.importZipSkipped', { count: skipped.zips }))
       }
       if (skipped.databases > 0) {
         warnings.push(i18n.t('data.importNotionDatabases', { count: skipped.databases }))

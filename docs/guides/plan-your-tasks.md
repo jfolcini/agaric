@@ -16,7 +16,7 @@ Most tasks need neither. Give a date only to what a date would change.
 1. In the journal or on any page, start a line with `[ ]` and a space, and write "Pay the electricity bill". On a phone, press *Make this a task* on the toolbar above the keyboard.
 2. At the end of that line, type a space and `/due` and press `Enter`, then type `fri` and press `Enter` again. Days, dates such as `12 jan`, and words such as `tomorrow` all work. On a phone, press *More* (⋯) on the toolbar, then *Set due date*.
 3. For something you only plan, use `/schedule` in the same way.
-4. For something that matters most, press `Ctrl+Shift+1`. That is priority 1; `2` and `3` come after it. On a phone, the **P** button on the toolbar does it.
+4. For something that matters most, press `Ctrl+Shift+1` (`⌘⌥⇧1` on a Mac). That is priority 1; `2` and `3` come after it. On a phone, the **P** button on the toolbar does it.
 5. Open *Agenda* in the sidebar. Your open tasks are there, whichever page they are on: *Overdue* first, then *Today*, *Tomorrow* and the days after, and *No date* at the end. A task with both days is under the first of the two.
 
 `Ctrl+Enter` in a line takes it through its states: to do, doing, done, cancelled. A click on the checkbox finishes it.

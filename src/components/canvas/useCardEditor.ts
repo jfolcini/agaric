@@ -8,7 +8,7 @@
  * which the save turns into a second block. A card is one block, so Enter breaks the line.
  *
  * A paste that makes blocks in an outline (`HtmlPaste`) is lines of the card's text here, for the
- * same reason.
+ * same reason, without the signs of headings, lists and quotes, which could never be read as such.
  *
  * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
  * `[ ] ` stays text, as a card gives its block no list style or task state. New cards come from
@@ -45,6 +45,7 @@ import type { TextPoint } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import { closesFence, documentFenceOpener } from '@/editor/source-buffer-document'
 import type { InlineNode } from '@/editor/types'
 import {
   type BlockKeyboardCallbacks,
@@ -55,6 +56,7 @@ import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { stripBlockMarker } from '@/lib/block-type-convert'
 import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -75,13 +77,52 @@ export interface CardEditor extends CardEditing {
   navigateTo: (id: string, openPage: NavigateToPageFn) => Promise<void>
 }
 
-/** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
+const NUMBERED = /^\d+\./
+const CALLOUT = /^\s*>\s\[!/
+
+/** `line` without what puts it in a quote, the indent after that kept; itself in none. */
+const unquoted = (line: string): string =>
+  CALLOUT.test(line) ? stripBlockMarker(line.trimStart()) : line.replace(/^(\s*)>(?:\s|$)/, '$1')
+
+/**
+ * A line of Markdown without what makes it a heading or a list item. Its indent stays, and what
+ * says something as text too: a numbered item's number and a task's box.
+ */
+function unmarked(line: string): string {
+  const text = line.trimStart()
+  if (NUMBERED.test(text)) return line
+  return line.slice(0, line.length - text.length) + stripBlockMarker(text)
+}
+
+const isMathFence = (line: string): boolean => line.trim() === '$$'
+
+/** What ends the code or display math `line` opens, in a list item too, or null if it opens none. */
+function verbatimEnd(line: string): ((line: string) => boolean) | null {
+  const fence = documentFenceOpener(line)
+  if (fence !== null) return (later) => closesFence(later, fence)
+  return isMathFence(stripBlockMarker(line.trimStart())) ? isMathFence : null
+}
+
+/**
+ * `text` as one block's inline content: each line's inline Markdown, a line break between lines. The
+ * lines of code and of display math keep every sign but that of a quote around them.
+ */
 function asLines(text: string): InlineNode[] {
   const nodes: InlineNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+  let verbatim: { ends: (line: string) => boolean; quoted: boolean } | null = null
   for (const [at, line] of lines.entries()) {
     if (at > 0) nodes.push({ type: 'hardBreak' })
-    nodes.push(...parseLine(line))
+    const inner = unquoted(line)
+    if (verbatim === null) {
+      nodes.push(...parseLine(unmarked(inner)))
+      const ends = verbatimEnd(inner)
+      if (ends !== null) verbatim = { ends, quoted: inner !== line }
+      continue
+    }
+    const kept = verbatim.quoted ? inner : line
+    nodes.push(...parseLine(kept))
+    if (verbatim.ends(kept)) verbatim = null
   }
   return nodes
 }
