@@ -4,12 +4,15 @@ import { type ButtonHTMLAttributes, useEffect, useMemo, useRef, useState } from 
 import { type CalendarDay, type Modifiers, useDayPicker } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
+import { countsOf, tasksByDay } from '@/components/agenda/task-buckets'
 import { Calendar, type CalendarPicker } from '@/components/ui/calendar'
 import { PopoverContent } from '@/components/ui/popover'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { DROP_DAY_CLASS, useDropHold } from '@/hooks/useDropDay'
+import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -160,7 +163,9 @@ export function JournalCalendarDropdown({
   // range now lives here, next to the state that drives it.
   const calendarRange = useMemo(() => getCalendarMonthRange(displayedMonth), [displayedMonth])
   const { highlightedDays, loading: pageDatesLoading } = useCalendarPageDates(calendarRange)
-  const loading = agendaLoading || pageDatesLoading
+  const today = useToday()
+  const { tasks: openTasks, titles, loading: tasksLoading } = useOpenTasks(true)
+  const loading = agendaLoading || pageDatesLoading || tasksLoading
 
   // Fetch agenda indicators for the month the user is actually viewing.
   // `displayedMonth` only changes when react-day-picker pages, so this does
@@ -199,10 +204,17 @@ export function JournalCalendarDropdown({
     }
   }, [displayedMonth, invalidationKey, currentSpaceId])
 
-  const { datesWithDue, datesWithScheduled, datesWithProperty } = useMemo(
-    () => computeSourceModifiers(agendaBySource),
-    [agendaBySource],
-  )
+  const { datesWithDue, datesWithScheduled, datesWithProperty } = useMemo(() => {
+    const byDay = tasksByDay(openTasks, { today, titles })
+    return computeSourceModifiers(
+      Object.fromEntries(
+        getCalendarDateRange(displayedMonth).map((day) => [
+          day,
+          countsOf(day, { agendaCounts: agendaBySource[day], openTasks, byDay }).all,
+        ]),
+      ),
+    )
+  }, [agendaBySource, openTasks, titles, today, displayedMonth])
 
   return (
     <PopoverContent
