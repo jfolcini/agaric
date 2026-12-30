@@ -477,7 +477,10 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     render(<MeetingDialog open onClose={vi.fn()} onCreated={onCreated} onOpenPage={onOpenPage} />)
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await waitFor(() => expect(selectPageStack(useTabsStore.getState())).toHaveLength(1))
-    mockedInvoke.mockRejectedValue(new Error('backend down'))
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'undo_ops') throw new Error('backend down')
+      return answer(cmd, args)
+    })
 
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
     const action = (options as { action?: { onClick: () => void } } | undefined)?.action
