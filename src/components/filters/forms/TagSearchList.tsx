@@ -46,7 +46,9 @@ export function TagSearchList({
   autoFocus?: boolean
 }): React.ReactElement {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('')
+  const [typed, setTyped] = useState('')
+  // `#` is how a tag is written, never part of its name.
+  const query = typed.trim().replace(/^#/, '')
   const [creating, setCreating] = useState(false)
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { tags, loading, error } = useSpaceTags(spaceId)
@@ -81,8 +83,8 @@ export function TagSearchList({
   return (
     <Command shouldFilter={false} label={t('search.searchTags')}>
       <CommandInput
-        value={query}
-        onValueChange={setQuery}
+        value={typed}
+        onValueChange={setTyped}
         placeholder={t('search.searchTags')}
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the list mounts only once the user opened a tag filter, so the search box is where they are about to type
         autoFocus={autoFocus}

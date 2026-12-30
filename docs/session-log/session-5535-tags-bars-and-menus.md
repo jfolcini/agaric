@@ -23,10 +23,11 @@ Asked: the small and medium entries of #8054. This is the second half of "Pages,
 
 ## Review
 
-One reviewer read the whole branch and ran it on the real commands. All six findings are fixed:
+One reviewer read the whole branch and ran it on the real commands. All its findings are fixed:
 
 - Renaming a folder left out a page with the folder's own title that stands under Bookmarks. It is renamed with the others, also when the new name is that of a page inside.
 - *Undo* of a folder's rename kept the new titles in tabs and recents after a newer change to one of the pages. Every page is told now, not only the first.
 - After tagging pages the keyboard focus was lost with the bar. It goes to the list.
 - A folder whose pages had gone meanwhile offered a *Try again* that could not work.
+- A `#` typed before the name of a tag was offered as part of it. It is left out, as in Tags.
 - Two notes for translators named buttons that are gone, and this log named the wrong base for its count of failing tests.

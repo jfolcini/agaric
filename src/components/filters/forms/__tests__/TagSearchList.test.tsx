@@ -167,7 +167,7 @@ describe('TagSearchList', () => {
           return made
         },
       })
-      const { onSelect } = await type('deep work')
+      const { onSelect } = await type('#deep work')
 
       expect(optionNames()).toEqual([t('pageHeader.createTag', { name: 'deep-work' })])
       await userEvent.keyboard('{Enter}')
