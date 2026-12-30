@@ -149,7 +149,10 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     const sync = page.getByRole('button', { name: /^Sync/ }).first()
     await recordAnimations(page)
     await sync.hover()
-    await expect.poll(() => started(sync.locator('svg').first())).toEqual(['icon-half-turn'])
+    // The sync at the start may turn it as well, by a move of its own.
+    const turns = async () =>
+      (await started(sync.locator('svg').first())).filter((move) => move !== 'spin')
+    await expect.poll(turns).toEqual(['icon-half-turn'])
 
     const settings = page.getByRole('button', { name: 'Settings', exact: true })
     await settings.hover()

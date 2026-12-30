@@ -250,6 +250,30 @@ mod tests {
         rx
     }
 
+    /// In a process of its own, whose environment no other test reads.
+    #[test]
+    fn only_a_launch_of_the_snap_claims_the_instance() {
+        const CHILD: &str = "AGARIC_TEST_SNAP_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            std::process::exit(if claim_or_hand_off().is_some() { 7 } else { 8 });
+        }
+        let dir = tempfile::tempdir().unwrap();
+        for (snap, status) in [("agaric", 7), ("another", 8)] {
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "snap_single_instance::tests::only_a_launch_of_the_snap_claims_the_instance",
+                ])
+                .env(CHILD, "1")
+                .env("SNAP_NAME", snap)
+                .env("SNAP_USER_COMMON", dir.path())
+                .env("XDG_RUNTIME_DIR", dir.path())
+                .status()
+                .unwrap();
+            assert_eq!(child.code(), Some(status), "{snap}: {child}");
+        }
+    }
+
     #[test]
     fn a_second_launch_hands_its_argv_to_the_instance() {
         let dir = tempfile::tempdir().unwrap();

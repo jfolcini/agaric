@@ -826,3 +826,79 @@ mod repeat_rule_shape_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod projected_dates_tests {
+    use super::project_block_dates;
+
+    /// The dates a `repeat` rule gives a block due on `due`, whose series began
+    /// on `first`, up to the end of 2028.
+    fn dates(repeat: &str, due: &str, first: &str, today: &str) -> Vec<String> {
+        let day = |date: &str| date.parse().unwrap();
+        let mut dates = Vec::new();
+        project_block_dates(
+            Some(due),
+            None,
+            [Some(first), None],
+            repeat,
+            None,
+            None,
+            day(today),
+            day("2025-01-01"),
+            day("2028-12-31"),
+            Some(4),
+            |date, _| dates.push(date.to_string()),
+        );
+        dates
+    }
+
+    #[test]
+    fn a_repeat_goes_on_from_its_date_its_first_date_or_today() {
+        for (repeat, due, first, today, expected) in [
+            (
+                "monthly",
+                "2025-02-28",
+                "2025-01-31",
+                "2025-03-10",
+                ["2025-03-31", "2025-04-30", "2025-05-31", "2025-06-30"],
+            ),
+            // Moved to the 15th, which no shorter month did.
+            (
+                "monthly",
+                "2025-03-15",
+                "2025-01-31",
+                "2025-03-10",
+                ["2025-04-15", "2025-05-15", "2025-06-15", "2025-07-15"],
+            ),
+            // From the day it is done, whatever the first date was.
+            (
+                ".+monthly",
+                "2025-02-28",
+                "2025-01-31",
+                "2025-04-30",
+                ["2025-05-30", "2025-06-30", "2025-07-30", "2025-08-30"],
+            ),
+            // The first one after today, not those missed.
+            (
+                "++monthly",
+                "2025-01-31",
+                "2025-01-31",
+                "2025-03-10",
+                ["2025-03-31", "2025-04-30", "2025-05-31", "2025-06-30"],
+            ),
+            (
+                "yearly",
+                "2024-02-29",
+                "2024-02-29",
+                "2025-01-10",
+                ["2025-02-28", "2026-02-28", "2027-02-28", "2028-02-29"],
+            ),
+        ] {
+            assert_eq!(
+                dates(repeat, due, first, today),
+                expected,
+                "{repeat} from {due}, first {first}"
+            );
+        }
+    }
+}

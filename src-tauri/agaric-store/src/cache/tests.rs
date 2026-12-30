@@ -4266,53 +4266,29 @@ async fn page_link_cache_space_id_matches_across_writers_5426() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reindex_block_links_waits_for_competing_writer() {
-    use std::sync::Arc;
-    use std::time::{Duration, Instant};
-
     let (pool, _dir) = test_pool().await;
-    insert_block(&pool, "S", "content", "[[T]]").await;
-    insert_block(&pool, "T", "page", "target").await;
+    const TARGET: &str = "TARGET00000000000000000000";
+    insert_block(&pool, "S", "content", &format!("[[{TARGET}]]")).await;
+    insert_block(&pool, TARGET, "page", "target").await;
 
-    let pool = Arc::new(pool);
+    let holder = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let mut rebuild = std::pin::pin!(super::block_links::reindex_block_links(&pool, "S"));
+    let early = tokio::time::timeout(std::time::Duration::from_millis(100), &mut rebuild).await;
+    assert!(
+        early.is_err(),
+        "the rebuild must wait while the holder has the writer lock, not end: {early:?}"
+    );
 
-    // Readiness handshake: the holder signals only after it provably
-    // owns the writer lock, so the contender never has to guess a
-    // scheduling window (a fixed pre-sleep can lose the race under
-    // CPU saturation and false-red this test).
-    let (lock_held_tx, lock_held_rx) = tokio::sync::oneshot::channel();
-
-    // Holder: take a writer lock for ~100 ms, then release.
-    let holder = {
-        let pool = Arc::clone(&pool);
-        tokio::spawn(async move {
-            let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
-            // Force the writer lock to be acquired now, not lazily.
-            sqlx::query("SELECT 1").execute(&mut *tx).await.unwrap();
-            // Lock is now provably held — signal the contender.
-            let _ = lock_held_tx.send(());
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            tx.commit().await.unwrap();
-        })
-    };
-
-    // Wait for the holder to actually acquire the lock before racing.
-    lock_held_rx.await.unwrap();
-
-    // Contender: the rebuild must wait for the holder, not fail.
-    let start = Instant::now();
-    let result = super::block_links::reindex_block_links(&pool, "S").await;
-    let waited = start.elapsed();
-
-    holder.await.unwrap();
-
-    result.expect(
+    holder.commit().await.unwrap();
+    rebuild.await.expect(
         "reindex_block_links must wait for the competing writer (busy_timeout), \
          not fail with SQLITE_BUSY_SNAPSHOT — see issue #105",
     );
-    assert!(
-        waited >= Duration::from_millis(50),
-        "rebuild should have waited for the holder (>=50ms); waited {waited:?}"
-    );
+    let links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM block_links WHERE source_id = 'S'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(links, 1, "the rebuild had a link to write");
 }
 
 // ---------------------------------------------------------------------------

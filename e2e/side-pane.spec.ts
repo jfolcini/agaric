@@ -148,10 +148,12 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
   }) => {
     await openPage(page, 'Getting Started')
     const link = mainLink(page, GS_LINK_BLOCK)
+    // The next key at once: its look for the focus is the wait.
+    const step = { intervals: [0] }
     await expect(async () => {
       await page.keyboard.press('Tab')
       await expect(link).toBeFocused({ timeout: 100 })
-    }).toPass()
+    }).toPass(step)
 
     await page.keyboard.press('Shift+F10')
     const menu = page.getByRole('menu', { name: 'Block actions' })
@@ -161,7 +163,7 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
       await expect(menu.getByRole('menuitem', { name: 'Open in side pane' })).toBeFocused({
         timeout: 100,
       })
-    }).toPass()
+    }).toPass(step)
     await page.keyboard.press('Enter')
 
     await expect(sidePane(page)).toHaveAccessibleName('Side pane: Quick Notes')

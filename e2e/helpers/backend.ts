@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
+import { expect } from './fixtures'
 import { navigateToDataSettings } from './navigation'
 
 /** Call a mock backend command directly, the way the frontend's IPC does; resolves to its result. */

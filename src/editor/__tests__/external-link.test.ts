@@ -764,6 +764,87 @@ describe('ExternalLink typed addresses (#8020)', () => {
     expect(editor.state.doc).toBe(doc)
   })
 
+  it.each([
+    [
+      'another link’s end',
+      '<a href="https://b.example">docs</a>',
+      '',
+      ['docs -> https://b.example'],
+    ],
+    [
+      'another link’s start',
+      '',
+      '<a href="https://b.example">docs</a>',
+      ['docs -> https://b.example'],
+    ],
+    [
+      'another address',
+      '',
+      '<a href="https://b.example">https://b.example</a>',
+      ['https://b.example'],
+    ],
+    ['code', '', '<code>x</code>', []],
+    [
+      'a link and then code',
+      '',
+      '<a href="https://b.example">docs</a><code>x</code>',
+      ['docs -> https://b.example'],
+    ],
+  ])('follows it where it touches %s', (_, before, after, others) => {
+    typedIn('', `<p>${before}<a href="https://a.example">https://a.example</a>${after}</p>`)
+    editor.commands.setTextSelection(before ? 21 : 17)
+    typeKeys('x')
+    blur()
+    expect(links()).toHaveLength(others.length + 1)
+    expect(links()).toEqual(expect.arrayContaining(['https://a.examplxe', ...others]))
+  })
+
+  const deleteLast = () => editor.commands.deleteRange({ from: 12, to: 13 })
+  it.each([
+    ['typed', () => typeKeys('x'), 13, 'https://a.iox'],
+    ['deleted before the caret', deleteLast, 13, 'https://a.i'],
+    ['deleted after the caret', deleteLast, 12, 'https://a.i'],
+  ])('follows a last letter %s, where another link follows', (_, edit, caret, address) => {
+    typedIn(
+      '',
+      '<p><a href="https://a.io">https://a.io</a><a href="https://b.example">docs</a></p>',
+    )
+    editor.commands.setTextSelection(caret)
+    edit()
+    blur()
+    expect(links()).toEqual([address, 'docs -> https://b.example'])
+  })
+
+  it('leaves the address alone when a space follows it', () => {
+    typedIn('', '<p>Link:<a href="https://a.io">https://a.io</a></p>')
+    editor.commands.setTextSelection(18)
+    typeKeys(' ')
+    blur()
+    expect(links()).toEqual(['https://a.io'])
+  })
+
+  it('leaves the address alone when the link between it and a word goes', () => {
+    typedIn(
+      '',
+      '<p><a href="https://a.io">https://a.io</a><a href="https://b.example">docs</a>word</p>',
+    )
+    editor.commands.setTextSelection({ from: 13, to: 17 })
+    editor.commands.deleteSelection()
+    blur()
+    expect(links()).toEqual(['https://a.io'])
+  })
+
+  it('leaves the link before an address that is deleted', () => {
+    typedIn(
+      '',
+      '<p><a href="https://b.example">docs</a><a href="https://a.io">https://a.io</a></p>',
+    )
+    editor.commands.setTextSelection(17)
+    editor.commands.deleteRange({ from: 5, to: 17 })
+    blur()
+    expect(links()).toEqual(['docs -> https://b.example'])
+  })
+
   it('takes the link off an address edited to be none', () => {
     typedIn('https://a')
     blur()

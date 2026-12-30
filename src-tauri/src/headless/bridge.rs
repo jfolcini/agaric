@@ -279,6 +279,11 @@ pub fn serve(
         loop {
             match listener.accept().await {
                 Ok((stream, _)) => {
+                    // Without it an answer right behind an event waits some 40 ms, until the
+                    // browser acknowledges the event.
+                    if let Err(e) = stream.set_nodelay(true) {
+                        tracing::warn!(error = %e, "bridge: TCP_NODELAY not set");
+                    }
                     tauri::async_runtime::spawn(client(
                         stream,
                         requests.clone(),

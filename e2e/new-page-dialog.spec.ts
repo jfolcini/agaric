@@ -47,9 +47,38 @@ async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }
 
+/**
+ * It closes with its scrim: opened again between the two, it would have a new one above it and
+ * take no press.
+ */
+async function expectToLeaveWithItsScrim(page: Page, kind: 'dialog' | 'sheet'): Promise<void> {
+  await expect(titleInput(page)).toBeFocused()
+  await page.evaluate((slot) => {
+    const shown = (part: string) => document.querySelector(`[data-slot="${slot}-${part}"]`) !== null
+    new MutationObserver((_changes, watch) => {
+      if (shown('overlay')) return
+      watch.disconnect()
+      requestAnimationFrame(() => {
+        document.body.dataset['outlived'] = String(shown('content'))
+      })
+    }).observe(document.body, { childList: true })
+  }, kind)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('body')).toHaveAttribute('data-outlived', 'false')
+}
+
 test.describe('New page dialog (desktop) @pages @editor @mobile @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('it closes with its scrim', async ({ page }) => {
+    await navigateToView(page, 'Pages')
+    await page
+      .locator('.page-browser-header')
+      .getByRole('button', { name: 'New page', exact: true })
+      .click()
+    await expectToLeaveWithItsScrim(page, 'dialog')
   })
 
   test('Enter right after a folder’s + makes a page with a name in it', async ({ page }) => {
@@ -335,6 +364,14 @@ test.describe('New page dialog (phone) @pages @mobile', () => {
       .tap()
     await createInOpenDialog(page, 'Phone page')
     await expectOnePageTitled(page, 'Phone page')
+  })
+
+  test('it closes with its scrim', async ({ page }) => {
+    await page
+      .locator('.page-browser-header')
+      .getByRole('button', { name: 'New page', exact: true })
+      .tap()
+    await expectToLeaveWithItsScrim(page, 'sheet')
   })
 
   test('an exact duplicate is reported and Create stays disabled', async ({ page }) => {

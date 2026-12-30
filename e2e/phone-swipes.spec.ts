@@ -88,11 +88,15 @@ async function openPageOf(page: Page, title: string, texts: readonly string[]) {
 /** One finger from `from` to `to`, a frame between its steps; it rests there until `end`. */
 async function slide(page: Page, from: Point, to: Point, beforeEnd?: () => Promise<void>) {
   await withTouch(page, async (touch) => {
-    await touch.start(from.x, from.y)
-    for (let i = 1; i <= 12; i++) {
-      await touch.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12)
+    const step = (i: number) =>
+      touch.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12)
+    // Out of a tap's reach with the landing: a finger still in it after 400 ms is a hold.
+    await Promise.all([touch.start(from.x, from.y), step(3)])
+    for (let i = 4; i <= 12; i++) {
       await renderedFrame(page)
+      await step(i)
     }
+    await renderedFrame(page)
     await beforeEnd?.()
     await touch.end()
   })

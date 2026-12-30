@@ -1911,7 +1911,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn debounce_fires_after_quiet_period() {
         let sched = Arc::new(SyncScheduler::with_intervals(
             Duration::from_millis(50),
@@ -1944,7 +1944,7 @@ mod tests {
     /// dropped future (`Notify` stores one permit and the debounce consumes
     /// it up front), the wake would be swallowed, and `start_pairing_armed_inner`
     /// notifies on exactly that path: a pairing dialog that never dials.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn debounced_change_survives_cancelled_window_4025() {
         let sched = SyncScheduler::with_intervals(Duration::from_millis(100), DEFAULT_RESYNC);
 
@@ -2269,38 +2269,30 @@ mod tests {
     // sync_scheduler edge cases
     // ======================================================================
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test(start_paused = true)]
     async fn debounce_rapid_notifications_collapse_to_one() {
-        let sched =
-            SyncScheduler::with_intervals(Duration::from_millis(50), Duration::from_secs(60));
-        let sched = Arc::new(sched);
+        let window = Duration::from_millis(50);
+        let gap = Duration::from_millis(2);
+        let sched = Arc::new(SyncScheduler::with_intervals(
+            window,
+            Duration::from_secs(60),
+        ));
         let s = sched.clone();
-
+        let start = tokio::time::Instant::now();
         let handle = tokio::spawn(async move {
-            let start = Instant::now();
             s.wait_for_debounced_change().await;
             start.elapsed()
         });
 
-        // Give the spawned task time to start waiting
-        tokio::time::sleep(Duration::from_millis(10)).await;
-
-        // Fire 15 rapid notifications within 30ms
         for _ in 0..15 {
+            tokio::time::sleep(gap).await;
             sched.notify_change();
-            tokio::time::sleep(Duration::from_millis(2)).await;
         }
 
-        let elapsed = handle.await.unwrap();
-        // Should complete ~50ms after the LAST notification (debounce resets each time)
-        assert!(
-            elapsed >= Duration::from_millis(50),
-            "debounce should wait at least the full window after last notification, got {elapsed:?}"
-        );
-        // And not too much longer (allow generous margin for CI)
-        assert!(
-            elapsed < Duration::from_millis(200),
-            "debounce should complete within reasonable time, got {elapsed:?}"
+        assert_eq!(
+            handle.await.unwrap(),
+            gap * 15 + window,
+            "one window after the last change"
         );
     }
 
@@ -2901,7 +2893,7 @@ mod tests {
     ///    device need never produce.
     /// 3. Passing the returned high-water mark back does not re-fire, or a
     ///    dormant waiter that stays dormant would spin on one change forever.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn an_undebounced_wake_is_not_missed_and_leaves_the_change_owed() {
         let sched =
             SyncScheduler::with_intervals(Duration::from_millis(10), Duration::from_secs(60));

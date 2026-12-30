@@ -23,7 +23,7 @@
 import { getMarkRange } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import { isHistoryTransaction } from '@tiptap/pm/history'
-import type { Mark } from '@tiptap/pm/model'
+import type { Mark, Node } from '@tiptap/pm/model'
 import {
   type EditorState,
   type NodeSelection,
@@ -110,6 +110,17 @@ function addressIn(run: Run): Run | null {
   return { from: run.from + start, to: run.from + end, text: run.text.slice(start, end) }
 }
 
+/** `run` without the other links and the code it touches, which are no part of the address that ends at `end`. */
+function clearOfOthers(run: Run, end: number, doc: Node): Run {
+  let { from, to } = run
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.marks.some(({ type }) => type.name === 'link' || type.name === 'code')) return
+    if (pos >= end) to = Math.min(to, pos)
+    else from = pos + node.nodeSize
+  })
+  return { from, to, text: run.text.slice(from - run.from, to - run.from) }
+}
+
 /** Link the address the user typed, up to `limit`; one that is a link already names what it now says. */
 function linkTyped(
   state: EditorState,
@@ -122,12 +133,17 @@ function linkTyped(
   const run = runAt(state, pos, limit)
   if (!link || !run) return null
   const tr = state.tr.setMeta(typedKey, null)
-  const old = typed.renames && getMarkRange(state.doc.resolve(pos), link)
+  // From the letter before it: at the end of the link, the position itself is that of one after it.
+  const old =
+    typed.renames && getMarkRange(state.doc.resolve(pos - 1), link, typed.renames.link.attrs)
+  // What changed was beside the address, unless it is cut in its middle.
+  const same = old && state.doc.textBetween(old.from, old.to) === typed.renames?.link.attrs['href']
+  if (same && old.to <= limit) return null
   // To the link's own end: Enter can have put a part of it in the next block.
   if (old && typed.renames) {
     tr.removeMark(old.from, Math.max(old.to, typed.renames.end), typed.renames.link)
   }
-  const address = addressIn(run)
+  const address = addressIn(old ? clearOfOthers(run, old.to, tr.doc) : run)
   if (!address) return old ? tr : null
   const { from, to, text } = address
   const marked = [link, code].some((type) => type && tr.doc.rangeHasMark(from, to, type))
@@ -135,14 +151,13 @@ function linkTyped(
   return tr.addMark(from, to, link.create({ href: text }))
 }
 
-/** The link the caret is in if it reads as its own address, so an edit there is one of the address. */
+/** The link before the caret if it reads as its own address, so an edit there is one of the address. */
 function ownAddress({ doc, schema, selection: { $from } }: EditorState): Typed['renames'] {
   const { link } = schema.marks
-  const range = link && getMarkRange($from, link)
-  if (!range || $from.pos === range.from) return null
-  const mark = doc.resolve(range.from).nodeAfter?.marks.find(({ type }) => type === link)
-  const own = mark?.attrs['href'] === doc.textBetween(range.from, range.to)
-  return own && mark ? { link: mark, end: range.to } : null
+  const mark = $from.nodeBefore?.marks.find(({ type }) => type === link)
+  const range = link && mark && getMarkRange(doc.resolve($from.pos - 1), link, mark.attrs)
+  const own = range && mark.attrs['href'] === doc.textBetween(range.from, range.to)
+  return own ? { link: mark, end: range.to } : null
 }
 
 /** Link the address the user just typed, for an editor about to lose the caret. */

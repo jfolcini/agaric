@@ -258,6 +258,7 @@ test('a deleted block’s message names it in short, and goes once Ctrl+Z brough
 test('a bookmark, a property and a move of the Pages list come before a page deleted there @pages', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await seedPage(page, 'Old pier', [[0, 'Rotten planks']])
   const { pageId, texts } = await openEdited(page)
   await navigateToView(page, 'Pages')

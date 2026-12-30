@@ -441,10 +441,9 @@ async fn shutdown_when_full() {
 /// hung exit.
 ///
 /// We assert via a `Drop` guard inside the task body: when the task
-/// is aborted, its frame is dropped, which sets the flag. We poll
-/// the flag with a 1s budget, well under the 60s sleep it would
-/// otherwise have to wait out.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// is aborted, its frame is dropped, which sets the flag. The clock is paused,
+/// so the flag has 1s of it, which passes only while every task waits.
+#[tokio::test]
 async fn shutdown_aborts_in_flight_tasks() {
     use std::sync::atomic::AtomicBool;
 
@@ -478,12 +477,10 @@ async fn shutdown_aborts_in_flight_tasks() {
         "task should still be running before shutdown",
     );
 
-    let start = std::time::Instant::now();
+    tokio::time::pause();
+    let start = tokio::time::Instant::now();
     mat.shutdown();
 
-    // Poll the drop flag until the abort propagates. 1s budget is
-    // generous on a multi-thread runtime; in practice this resolves
-    // in <10 ms.
     while !dropped.load(AtomicOrdering::Acquire) {
         assert!(
             start.elapsed() <= Duration::from_secs(1),
@@ -514,8 +511,8 @@ async fn shutdown_aborts_in_flight_tasks() {
 /// attempt is actually running (no DB write yet, guard not dropped), call
 /// `shutdown()` (→ `abort_all`), then assert the attempt's frame is
 /// dropped — i.e. the in-flight attempt was cancelled rather than detached.
-/// Pre-fix this would hang past the bounded wait and fail.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// Pre-fix the bounded wait, on a paused clock, ends with the attempt running.
+#[tokio::test]
 async fn shutdown_cancels_in_flight_retry_attempt_665() {
     use std::sync::atomic::AtomicBool;
     use tokio::sync::Notify;
@@ -578,9 +575,7 @@ async fn shutdown_cancels_in_flight_retry_attempt_665() {
 
     // Wait until the attempt is genuinely in-flight (past its spawn and
     // blocked on `block.notified()`).
-    tokio::time::timeout(Duration::from_secs(2), started.notified())
-        .await
-        .expect("in-flight retry attempt should start within 2s");
+    started.notified().await;
     assert!(
         !attempt_dropped.load(AtomicOrdering::Acquire),
         "attempt frame must still be alive before shutdown",
@@ -590,12 +585,12 @@ async fn shutdown_cancels_in_flight_retry_attempt_665() {
         "attempt must still be blocked (not completed) before shutdown",
     );
 
-    let start = std::time::Instant::now();
+    tokio::time::pause();
+    let start = tokio::time::Instant::now();
     mat.shutdown();
 
     // The abort must propagate THROUGH the abort-on-drop guard into the
-    // in-flight attempt: its frame is dropped, setting the flag. 1s is
-    // generous on a multi-thread runtime; in practice <10 ms.
+    // in-flight attempt: its frame is dropped, setting the flag.
     while !attempt_dropped.load(AtomicOrdering::Acquire) {
         assert!(
             start.elapsed() <= Duration::from_secs(1),

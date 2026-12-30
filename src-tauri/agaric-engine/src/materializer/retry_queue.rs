@@ -4216,15 +4216,13 @@ mod tests {
             .await
             .unwrap();
 
-        // Wake the consumer with one write-hungry task and yield until it
-        // has drained the (1-element) batch and is stuck inside the handler.
+        // Wake the consumer with one write-hungry task and wait until it has
+        // taken it: the handler cannot end before the hostage is dropped.
         mat.try_enqueue_background(MaterializeTask::RebuildTagsCache)
             .unwrap();
-        // Real-time sleep (not just yields): the consumer reads on sqlx's
-        // worker thread before it asks for the writer, which needs wall-clock
-        // time, not only scheduler turns. It then waits for its turn until
-        // the hostage is dropped.
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        while mat.status().await.background_queue_depth > 0 {
+            tokio::task::yield_now().await;
+        }
 
         // Refill the channel to capacity; the consumer is busy, not in
         // `recv()`, so it stays full. The filler is deliberately

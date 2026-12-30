@@ -199,27 +199,21 @@ for (const mode of MODES) {
       await expectStored(page, mode, pageId, ['---', 'after'])
     })
 
-    test('code typed between backticks keeps every sign', async ({ page }) => {
-      const pageId = await editEmpty(page, mode)
-      const lines = [
-        '`__init__` runs',
-        '`a*b*c` too',
-        'the `~~x~~` and `==y==`',
-        '`src/**/*.ts` and `$HOME/$USER` go',
-        '`if [[ -f x ]]; then` or `![a](http://b.example/c.png)`',
-        'then **bold** and __strong__',
-      ]
-      for (const line of lines) {
-        await page.keyboard.type(line, PACE)
-        await page.keyboard.press('Enter')
-      }
-      await page.keyboard.type('end', PACE)
-      await expectStored(page, mode, pageId, [
-        ...lines.slice(0, 5),
-        'then **bold** and **strong**',
-        'end',
-      ])
-    })
+    for (const [signs, lines] of [
+      ['stars and lines', ['`__init__` runs', '`a*b*c` too', 'the `~~x~~` and `==y==`']],
+      ['paths', ['`src/**/*.ts` and `$HOME/$USER` go']],
+      ['brackets', ['`if [[ -f x ]]; then` or `![a](http://b.example/c.png)`']],
+    ] as const) {
+      test(`code typed between backticks keeps every sign: ${signs}`, async ({ page }) => {
+        const pageId = await editEmpty(page, mode)
+        for (const line of [...lines, 'then **bold** and __strong__']) {
+          await page.keyboard.type(line, PACE)
+          await page.keyboard.press('Enter')
+        }
+        await page.keyboard.type('end', PACE)
+        await expectStored(page, mode, pageId, [...lines, 'then **bold** and **strong**', 'end'])
+      })
+    }
 
     for (const [from, to] of [
       ['> A quote', '## A quote'],
@@ -368,22 +362,18 @@ for (const mode of MODES) {
       await expect.poll(() => kinds(page, pageId)).toEqual([task('call'), task('write')])
     })
 
-    test('a typed address is a link whatever follows it', async ({ page }) => {
-      const pageId = await editEmpty(page, mode)
-      await page.keyboard.type('See https://example.com. Then', PACE)
-      await page.keyboard.press('Enter')
-      await page.keyboard.type('(https://example.org/a?b=c), and', PACE)
-      await page.keyboard.press('Enter')
-      await page.keyboard.type('at https://example.net', PACE)
-      await page.keyboard.press('Enter')
-      await page.keyboard.type('last https://example.edu', PACE)
-      await expectStored(page, mode, pageId, [
-        'See https://example.com. Then',
-        '(https://example.org/a?b=c), and',
-        'at https://example.net',
-        'last https://example.edu',
-      ])
-    })
+    for (const [follows, lines] of [
+      ['a sign', ['See https://example.com. Then', '(https://example.org/a?b=c), and']],
+      ['a new line or nothing', ['at https://example.net', 'last https://example.edu']],
+    ] as const) {
+      test(`a typed address is a link whatever follows it: ${follows}`, async ({ page }) => {
+        const pageId = await editEmpty(page, mode)
+        await page.keyboard.type(lines[0], PACE)
+        await page.keyboard.press('Enter')
+        await page.keyboard.type(lines[1], PACE)
+        await expectStored(page, mode, pageId, [...lines])
+      })
+    }
 
     test('an address corrected before and after its line is left opens what it says', async ({
       page,

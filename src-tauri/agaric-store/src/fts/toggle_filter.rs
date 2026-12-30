@@ -1815,6 +1815,12 @@ mod unit_tests {
                 .boxed()
         }
 
+        #[test]
+        fn a_match_of_no_letter_is_no_match() {
+            let re = build_regex("a*").unwrap();
+            assert_eq!(shown_matches(&Shown::verbatim("bab"), &re), [(1, 2)]);
+        }
+
         proptest! {
             #![proptest_config(ProptestConfig::with_cases(512))]
 
