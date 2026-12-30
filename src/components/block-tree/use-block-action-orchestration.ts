@@ -1143,13 +1143,14 @@ export function useBlockActionOrchestration({
   /**
    * Delete in the empty line `lineId` over `next`: the line goes, or nothing does (`fateOfBlank`).
    * Resolves false where the two are to join. `typeKept` types what was typed while that was asked,
-   * at the start of `next` where the line `goes`.
+   * at the start of `next` where the line `goes`. A Delete among it waits until the line is `gone`:
+   * until then it hands on its checkbox.
    */
   const settleBlankAbove = useCallback(
     async (
       lineId: string,
       next: FlatBlock,
-      typeKept: (goes?: boolean) => void,
+      typeKept: (goes?: boolean, gone?: Promise<void>) => void | Promise<void>,
     ): Promise<boolean> => {
       const plain = taskOf(lineId) === null && focusedListStyle(lineId) === 'none'
       const child = heldBy(lineId, next.id)
@@ -1158,7 +1159,7 @@ export function useBlockActionOrchestration({
       preserveEmptyBlockIds?.current.add(lineId)
       const fate = await fateOfBlank(lineId, next.id).finally(settled)
       if (useBlockStore.getState().focusedBlockId !== lineId) {
-        typeKept(fate === 'goes')
+        void typeKept(fate === 'goes')
         if (fate === 'goes') await removeLineAbove(next.id, lineId, child)
         return true
       }
@@ -1172,9 +1173,9 @@ export function useBlockActionOrchestration({
       handleFlush()
       setFocused(next.id)
       rovingEditorRef.current.mount(next.id, next.content ?? '', { cursorPlacement: 'start' })
-      // Another Delete in them would be over a line that is still handing on its checkbox.
-      await removeLineAbove(next.id, lineId, child)
-      typeKept()
+      const gone = removeLineAbove(next.id, lineId, child)
+      await typeKept(false, gone)
+      await gone
       return true
     },
     [
@@ -1338,7 +1339,11 @@ export function useBlockActionOrchestration({
 
   // `typeKept` as in `settleBlankAbove`.
   const joinNext = useCallback(
-    async (block: FlatBlock, next: FlatBlock, typeKept: () => void) => {
+    async (
+      block: FlatBlock,
+      next: FlatBlock,
+      typeKept: (goes?: boolean, gone?: Promise<void>) => void | Promise<void>,
+    ) => {
       const { editor } = rovingEditorRef.current
       if (!editor) return
       const doc = parse(rovingEditorRef.current.getMarkdown() ?? '')
@@ -1365,7 +1370,7 @@ export function useBlockActionOrchestration({
       const merged = mergeInto(next.id, block.id, mergedContent, { baseText })
       rovingEditorRef.current.mount(block.id, mergedContent)
       if (joinPoint !== undefined) editor.commands.setTextSelection(joinPoint)
-      typeKept()
+      void typeKept()
       if (await merged) return
       // The store put both blocks back and toasted: this one keeps what was typed
       // at the join since.
@@ -1412,11 +1417,11 @@ export function useBlockActionOrchestration({
       const [block, next] = rows
       // A blank line's fate is asked of the backend: what is typed meanwhile goes where the caret is
       // after, and another Delete takes the blank line that is there.
-      const kept = isBlankText(rovingEditorRef.current.getMarkdown())
+      let kept = isBlankText(rovingEditorRef.current.getMarkdown())
         ? keepTypedDuringPaste(editor.view, { deletes: true })
         : () => ''
       let first = ahead
-      const typeKept = (goes = false) => {
+      const typeKept = (goes = false, gone?: Promise<void>): void | Promise<void> => {
         const keptNow = first + kept()
         first = ''
         const typed = keptNow.replaceAll(DELETE, '')
@@ -1425,6 +1430,11 @@ export function useBlockActionOrchestration({
           // The rows as they are now.
           flushSync(() => undefined)
           if (isBlankText(rovingEditorRef.current.getMarkdown())) {
+            if (gone !== undefined) {
+              first = keptNow
+              kept = keepTypedDuringPaste(editor.view, { deletes: true })
+              return gone.then(() => typeKept(true))
+            }
             void keys.current.delete(keptNow.slice(1))
             return
           }
@@ -1433,13 +1443,14 @@ export function useBlockActionOrchestration({
         const { blocksById, edit } = pageStore.getState()
         const below = blocksById.get(next.id)?.content ?? ''
         if (focused === block.id || focused === next.id) typeInto(editor.view, typed)
+        else if (goes && isBlankText(below)) void edit(next.id, below + onOneLine(typed))
         else if (goes && !isFramed(below)) void edit(next.id, onOneLine(typed) + below)
         else void edit(block.id, onOneLine(typed))
       }
       try {
         await joinNext(block, next, typeKept)
       } finally {
-        typeKept()
+        void typeKept()
       }
     },
     [joinNext, pageStore, rowBelow],

@@ -1,4 +1,4 @@
-# Session 5552 — An empty line and the line under it keep what each carries
+# Session 5559 — An empty line and the line under it keep what each carries
 
 `Backspace` at the start of a line under an empty one took the empty line away, and `Delete` on an empty line removed it, without a look at what the two carried. The rule is now one for both keys, the block menu's *Merge into previous*, and both modes:
 
@@ -16,4 +16,4 @@
 - A checkbox or a list style alone does not hold a line. In block mode the written line takes it over. Page mode keeps the empty line and puts the text in it, where the written line carries nothing: the look is the same, and the undo is the document's alone. Over a line with a date the empty checkbox goes.
 - `created_at` and `completed_at` do not count: a checkbox leaves them behind.
 
-**Traps.** Block mode asks the backend for properties, tags, files and links, so the answer comes after the key. A word begun meanwhile keeps the cursor where it is, or it would be cut in two. `Delete` keeps what is typed after it until then, and types it where the cursor ends up; a line left meanwhile, by `Escape` say, goes all the same. A second `Delete` pressed before the answer takes the next empty line, and a line joined to a dated heading keeps the cursor where typing had moved it.
+**Traps.** Block mode asks the backend for properties, tags, files and links, so the answer comes after the key. A word begun meanwhile keeps the cursor where it is, or it would be cut in two. `Delete` keeps what is typed after it until then, and types it where the cursor ends up; a line left meanwhile, by `Escape` say, goes all the same. A second `Delete` pressed before the answer waits until the line is gone, as that line hands on its checkbox until then, and takes the next empty line. The letters do not wait: kept until then, they were lost to an `Escape` or a click. A line joined to a dated heading keeps the cursor where typing had moved it.

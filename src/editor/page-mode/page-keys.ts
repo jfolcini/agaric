@@ -507,7 +507,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
 /** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
 function joinedByDelete(state: EditorState): number | null {
   const { $from, empty } = state.selection
-  if (!empty || (!inOwnTextblock($from) && !isEmptyLine($from.node(1)))) return null
+  if (!empty || (!inOwnTextblock($from) && !isEmptyLine($from.node(1), true))) return null
   const atEnd = $from.parentOffset === $from.parent.content.size
   if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
   const index = $from.index(0)
@@ -525,8 +525,8 @@ export function blockDeleteJoins(state: EditorState): string | null {
   if (next === null || next >= state.doc.childCount) return null
   const block = state.selection.$from.node(1)
   const below = state.doc.child(next)
-  const joins =
-    !joinsEmpty(state, block, below) || (carriesMore(state, block) && !carriesMore(state, below))
+  const keeps = next > state.selection.$from.index(0) + 1 || carriesMore(state, block)
+  const joins = !joinsEmpty(state, block, below) || (keeps && !carriesMore(state, below))
   if (!joins || edgeOf(state.doc, next, 1)) return null
   return blockIdOf(below)
 }
@@ -548,7 +548,7 @@ const joinForward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, next, 1)
   const block = state.selection.$from.node(1)
   if (edge !== null) return toEdge(state, edge, dispatch, carriesMore(state, block))
-  if (next === state.selection.$from.index(0) + 1 && !isEmptyLine(block))
+  if (next === state.selection.$from.index(0) + 1 && !isEmptyLine(block, true))
     return joinTextblockForward(state, dispatch, view)
   if (next < state.doc.childCount) {
     const at = startOf(state.doc, next)

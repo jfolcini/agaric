@@ -87,6 +87,26 @@ async function edit(
   )
 }
 
+/** Every answer of the backend to `command` comes `ms` later. */
+async function slow(page: Page, command: string, ms: number): Promise<void> {
+  await page.evaluate(
+    ([slowed, wait]) => {
+      const tauri = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (...args: unknown[]) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      const { invoke } = tauri
+      tauri.invoke = async (...args) => {
+        const answer = await invoke(...args)
+        if (args[0] === slowed) await new Promise((done) => setTimeout(done, wait))
+        return answer
+      }
+    },
+    [command, ms] as const,
+  )
+}
+
 /** The id of the block being edited in block mode. */
 const editing = (page: Page) =>
   page
@@ -428,6 +448,41 @@ for (const mode of MODES) {
         }
         await page.keyboard.press('Escape')
         await expectStored(page, pageId, ['---', 'paid {DONE}'])
+      })
+    }
+
+    if (mode === 'Page') {
+      test('Delete in an empty callout keeps the date below, and in a folded empty line first takes the checkbox off', async ({
+        page,
+      }) => {
+        const { pageId, ids } = await seedPage(page, TITLE, [
+          [0, '> [!warning] '],
+          [0, 'Late fees'],
+          [0, ''],
+          [1, 'hidden'],
+          [0, 'paid'],
+        ])
+        await ipc(page, 'set_due_date', { blockId: ids[1], date: '2027-01-15' })
+        await setTask(page, ids[4] as string, 'DONE')
+        await show(page, mode)
+        await edit(page, mode, ids, 0, 'end')
+        await page.keyboard.press('Delete')
+        await expect.poll(async () => (await stored(page, pageId)).length).toBe(4)
+        const [first] = await backendBlocks(page, pageId)
+        expect(await rowOf(page, pageId, first?.id as string)).toMatchObject({
+          due_date: '2027-01-15',
+        })
+
+        const fold = page.locator(`[data-page-block-id="${ids[2]}"]`)
+        await fold.hover()
+        await fold.getByTestId('collapse-toggle').click()
+        await expect(page.getByText('hidden')).toBeHidden()
+        await caret(page, 1, 0)
+        await page.keyboard.press('Delete')
+        await page.keyboard.press('Escape')
+        await expect
+          .poll(async () => (await stored(page, pageId)).slice(1))
+          .toEqual(['', '>hidden', 'paid'])
       })
     }
 
@@ -816,25 +871,37 @@ test.describe('The keys of any editor, in blocks alone @editor @pages', () => {
     for (const index of [1, 2]) await setTask(page, ids[index] as string)
     await show(page, 'Blocks')
     await edit(page, 'Blocks', ids, 1, 0)
-    // The backend takes a moment for each.
-    await page.evaluate(() => {
-      const tauri = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (...args: unknown[]) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__
-      const { invoke } = tauri
-      tauri.invoke = async (...args) => {
-        const answer = await invoke(...args)
-        if (args[0] === 'get_properties') await new Promise((done) => setTimeout(done, 60))
-        return answer
-      }
-    })
+    await slow(page, 'get_properties', 60)
     for (let i = 0; i < 3; i += 1) await page.keyboard.press('Delete')
     await page.keyboard.type('X')
     await expect(editor(page)).toHaveText('Xtwo')
     await page.keyboard.press('Escape')
     await expect.poll(async () => (await stored(page, pageId)).length).toBe(2)
+  })
+
+  test('what is typed right after Delete in an empty task is all there, in order, and kept by Escape', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, TITLE, [
+      [0, ''],
+      [0, 'two'],
+      [0, ''],
+      [1, 'four'],
+    ])
+    await setTask(page, ids[0] as string)
+    await show(page, 'Blocks')
+    for (const command of ['get_properties', 'delete_block', 'set_todo_state', 'move_blocks_batch'])
+      await slow(page, command, 60)
+    await edit(page, 'Blocks', ids, 2, 0)
+    await page.keyboard.press('Delete')
+    await page.keyboard.type('Re', { delay: 20 })
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, [' {TODO}', 'two', 'Refour'])
+    await edit(page, 'Blocks', ids, 0, 0)
+    await page.keyboard.press('Delete')
+    await page.keyboard.type('abcdefghijklmnopqrst', { delay: 15 })
+    await page.keyboard.press('Escape')
+    await expectStored(page, pageId, ['abcdefghijklmnopqrsttwo {TODO}', 'Refour'])
   })
 
   test('a word typed after Delete in an empty line over a heading, and left, is a line of its own', async ({
