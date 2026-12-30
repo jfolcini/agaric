@@ -75,14 +75,19 @@ export function DiagramViewer({
 
   useLayoutEffect(() => {
     if (!viewport || !content) return
-    // oxlint-disable-next-line react/set-state-in-effect -- the fit depends on the laid-out sizes of the screen and the content
-    setFit(
-      Math.min(
-        1,
-        (viewport.clientWidth - FIT_MARGIN) / (content.offsetWidth || 1),
-        (viewport.clientHeight - FIT_MARGIN) / (content.offsetHeight || 1),
-      ),
-    )
+    const measure = () =>
+      setFit(
+        Math.min(
+          1,
+          (viewport.clientWidth - FIT_MARGIN) / (content.offsetWidth || 1),
+          (viewport.clientHeight - FIT_MARGIN) / (content.offsetHeight || 1),
+        ),
+      )
+    measure()
+    // A phone turned on its side has another fit.
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    return () => observer.disconnect()
   }, [viewport, content])
 
   const zoomPan = useZoomPan({ active: open, minZoom: fit ?? 1, resetKey: fit, wheel: 'pan' })

@@ -403,6 +403,60 @@ test.describe('printing a page @pages @editor', () => {
     })
   }
 
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`${mode}: a folded section prints, and what is there to press does not`, async ({
+      page,
+    }) => {
+      const pageId = await ipc<string>(page, 'create_page_in_space', {
+        parentId: null,
+        content: 'Folded',
+        spaceId: SCOPE.space_id,
+      })
+      const add = async (content: string, parentId: string): Promise<string> => {
+        const made = await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content,
+          parentId,
+          index: null,
+          scope: SCOPE,
+        })
+        return made.id
+      }
+      const chapter = await add('Chapter', pageId)
+      const words = await add('Folded away', chapter)
+      const figure = await add('Figure', pageId)
+      await attachFile(page, figure, 'figure.jpg', 'image/jpeg', await paintPicture(page))
+      await ipc(page, 'add_tag', { blockId: figure, tagId: SEED_IDS.TAG_WORK })
+      await add(`Links here: [[${pageId}]]`, SEED_IDS.PAGE_QUICK_NOTES)
+      await openSeeded(page, 'Folded')
+      await page.getByRole('radio', { name: mode }).click()
+      const child = page.locator(`[data-block-id="${words}"], [data-page-block-id="${words}"]`)
+      await expect(child.first()).toBeVisible()
+      await page.getByText('Chapter', { exact: true }).hover()
+      await page.getByRole('button', { name: 'Collapse children' }).click()
+      await expect(child.filter({ visible: true })).toHaveCount(0)
+      await expect(page.getByText('Links here:')).toBeVisible()
+      const toPress = [
+        page.getByPlaceholder('Add a caption'),
+        page.getByTestId('image-resize-handle'),
+        page.getByRole('button', { name: 'Remove tag work' }),
+        ...(mode === 'Blocks'
+          ? [page.getByRole('button', { name: 'Add block' }), page.getByTestId('attachment-badge')]
+          : []),
+      ]
+      for (const control of toPress) await expect(control).toBeVisible()
+
+      const { text } = await printed(page)
+
+      expect(text).toContain('Folded away')
+      expect(text).not.toContain('Links here')
+      await page.emulateMedia({ media: 'print' })
+      for (const control of toPress) await expect(control).toBeHidden()
+      await page.emulateMedia({ media: 'screen' })
+      await expect(child.filter({ visible: true })).toHaveCount(0)
+    })
+  }
+
   test('Page: Print… chosen before the editor is there still prints an embed further down', async ({
     page,
   }) => {
