@@ -77,6 +77,8 @@ describe('KatexMath (#1437)', () => {
     expect(screen.getByTestId('katex-reason')).toHaveTextContent(
       /^Undefined control sequence: \\foo$/,
     )
+    // Outside what scrolls, so it shows however wide the equation is.
+    expect(screen.getByTestId('katex-reason').closest('[data-slot="scroll-area"]')).toBeNull()
     mockedRender.mockReturnValue('<span class="katex">x</span>')
     rerender(<KatexMath latex="x" display />)
     expect(screen.queryByTestId('katex-reason')).toBeNull()

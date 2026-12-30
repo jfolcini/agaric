@@ -279,6 +279,24 @@ describe('useAppKeyboardShortcuts — Ctrl+K collision (palette vs editor link)'
       pm.remove()
     }
   })
+
+  it('ON a control drawn in the editor → opens the command palette', () => {
+    useCommandPaletteStore.setState({ open: false })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const pm = document.createElement('div')
+    pm.className = 'ProseMirror'
+    pm.setAttribute('contenteditable', 'true')
+    pm.innerHTML = '<div contenteditable="false"><button>Open source</button></div>'
+    document.body.append(pm)
+    try {
+      pm.querySelector('button')?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }),
+      )
+      expect(useCommandPaletteStore.getState().open).toBe(true)
+    } finally {
+      pm.remove()
+    }
+  })
 })
 
 describe('useAppKeyboardShortcuts — Ctrl+. collision (runLastCommand vs collapseExpand)', () => {

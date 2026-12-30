@@ -100,6 +100,8 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Als Text einfügen',
   'block.pasteUndoStale':
     'Die Seite wurde nach dem Einfügen geändert, daher lässt sich das Einfügen hier nicht mehr rückgängig machen',
+  'block.picturesNotPasted':
+    'Die Bilder in diesem Text konnten nicht eingefügt werden. Kopiere jedes einzeln.',
   'moveToPage.title': 'Auf Seite verschieben',
   'moveToPage.description':
     'Wähle die Seite, auf die die Blöcke verschoben werden. Sie kommen an ihr Ende.',

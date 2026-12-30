@@ -67,6 +67,34 @@ export function tableCaret(state: EditorState): TableCaret | null {
   return { tablePos: tableStart - 1, row: top, col: left, rows: map.height, cols: map.width }
 }
 
+/** The table `$pos` is in, where `$outside` is not in it. */
+export function tableAround(
+  $pos: ResolvedPos,
+  $outside: ResolvedPos,
+): { start: number; end: number } | null {
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if ($pos.node(depth).type.name !== 'table') continue
+    const [start, end] = [$pos.before(depth), $pos.after(depth)]
+    return $outside.pos > start && $outside.pos < end ? null : { start, end }
+  }
+  return null
+}
+
+/**
+ * Deletes what is selected, and a table it goes into whole where only empty cells are left after
+ * it: a selection cannot end in an empty cell, whose table would stay behind.
+ */
+export function deleteSelected({ doc, selection, tr }: EditorState): Transaction {
+  const { $from, $to } = selection
+  const isEmpty = (from: number, to: number) => doc.textBetween(from, to, '', '\uFFFC') === ''
+  const last = tableAround($to, $from)
+  if (last === null || !isEmpty($to.pos, last.end)) return tr.deleteSelection()
+  const first = tableAround($from, $to)
+  const from = first && isEmpty(first.start, $from.pos) ? first.start : $from.pos
+  tr.delete(from, last.end)
+  return tr.setSelection(Selection.near(tr.doc.resolve(from)))
+}
+
 /** Puts the caret at the start of the cell at `row`, `col` of the table at `tablePos`. */
 function caretIn(tr: Transaction, tablePos: number, row: number, col: number): Transaction {
   const table = tr.doc.nodeAt(tablePos) as PMNode
@@ -303,12 +331,53 @@ function pasteIntoTable(view: EditorView, event: ClipboardEvent, slice: Slice): 
   return true
 }
 
-/** Ctrl+End, which the browser takes to the first cell of a table that ends the text. */
+/** Ctrl+End in a table, or above one that ends the text, whose first cell the browser goes to. */
 function toTextEnd(view: EditorView, event: KeyboardEvent): boolean {
   const { key, ctrlKey, shiftKey, altKey } = event
   if (key !== 'End' || !ctrlKey || shiftKey || altKey) return false
   const { doc, tr } = view.state
-  view.dispatch(tr.setSelection(Selection.atEnd(doc)).scrollIntoView())
+  const end = Selection.atEnd(doc)
+  if (tableCaret(view.state) === null && cellAround(end.$head) === null) return false
+  view.dispatch(tr.setSelection(end).scrollIntoView())
+  return true
+}
+
+/**
+ * Gives the cells an edit added to the caret's table their column's alignment, which Markdown
+ * keeps once a column; null where none lacks it.
+ */
+function alignNewCells(state: EditorState): Transaction | null {
+  const at = tableCaret(state)
+  if (at === null) return null
+  const aligns: TableCellAlign[] = []
+  const added: { pos: number; col: number }[] = []
+  const table = state.doc.nodeAt(at.tablePos) as PMNode
+  table.forEach((row, rowPos) => {
+    row.forEach((cell, cellPos, col) => {
+      const align = cell.attrs['align'] as TableCellAlign | null
+      if (align === null) added.push({ pos: at.tablePos + 1 + rowPos + 1 + cellPos, col })
+      else aligns[col] ??= align
+    })
+  })
+  const { tr } = state
+  for (const { pos, col } of added) {
+    if (aligns[col] !== undefined) tr.setNodeAttribute(pos, 'align', aligns[col])
+  }
+  return tr.docChanged ? tr : null
+}
+
+/** Moves the caret's row or column by its key; false for any other key. */
+function moveByKey(editor: Editor, event: KeyboardEvent, at: TableCaret): boolean {
+  const { view } = editor
+  const rtl = () => isRtlAt(view, view.state.selection.from)
+  if (matchesShortcutBinding(event, 'moveTableRowUp')) moveTableRowTo(editor, at.row - 1)
+  else if (matchesShortcutBinding(event, 'moveTableRowDown')) moveTableRowTo(editor, at.row + 1)
+  else if (matchesShortcutBinding(event, 'moveTableColumnLeft')) {
+    // Left is towards the end in a right-to-left table.
+    moveTableColumnTo(editor, at.col + (rtl() ? 1 : -1))
+  } else if (matchesShortcutBinding(event, 'moveTableColumnRight')) {
+    moveTableColumnTo(editor, at.col + (rtl() ? -1 : 1))
+  } else return false
   return true
 }
 
@@ -324,35 +393,25 @@ export const TableMoveKeys = Extension.create({
     const editor = this.editor
     return [
       new Plugin({
+        appendTransaction: (transactions, _before, state) =>
+          transactions.some((tr) => tr.docChanged) ? alignNewCells(state) : null,
         props: {
           handlePaste: pasteIntoTable,
           handleKeyDown: (view, event) => {
+            if (toTextEnd(view, event)) return true
             const at = tableCaret(view.state)
             if (at === null) return false
-            const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-            const plain = !(event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
-            if (step !== undefined && plain) return leaveSelectedText(view, at, step)
-            const extending =
-              event.shiftKey &&
-              !(event.ctrlKey || event.metaKey || event.altKey) &&
-              event.key.startsWith('Arrow')
-            if (extending) return isSelectedToEdge(view.state, event.key)
-            if (toTextEnd(view, event)) return true
-            const rtl = () => isRtlAt(view, view.state.selection.from)
-            // macOS extends the selection by word and paragraph with Option+Shift+arrows.
-            if (isMac() && event.altKey && event.shiftKey && !event.metaKey && !event.ctrlKey) {
-              return false
+            const { key, shiftKey, altKey } = event
+            const command = event.ctrlKey || event.metaKey
+            const step = { ArrowUp: -1, ArrowDown: 1 }[key]
+            if (step !== undefined && !(shiftKey || command || altKey)) {
+              return leaveSelectedText(view, at, step)
             }
-            if (matchesShortcutBinding(event, 'moveTableRowUp')) moveTableRowTo(editor, at.row - 1)
-            else if (matchesShortcutBinding(event, 'moveTableRowDown')) {
-              moveTableRowTo(editor, at.row + 1)
-            } else if (matchesShortcutBinding(event, 'moveTableColumnLeft')) {
-              // Left is towards the end in a right-to-left table.
-              moveTableColumnTo(editor, at.col + (rtl() ? 1 : -1))
-            } else if (matchesShortcutBinding(event, 'moveTableColumnRight')) {
-              moveTableColumnTo(editor, at.col + (rtl() ? -1 : 1))
-            } else return false
-            return true
+            // macOS extends the selection by word and paragraph with Option+Shift+arrows.
+            if (isMac() && altKey && shiftKey && !command) return false
+            if (moveByKey(editor, event, at)) return true
+            const extending = shiftKey && !(command || altKey) && key.startsWith('Arrow')
+            return extending && isSelectedToEdge(view.state, key)
           },
         },
       }),

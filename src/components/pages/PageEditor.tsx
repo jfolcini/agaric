@@ -51,6 +51,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { parseEmbedToken } from '@/lib/embed-token'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
@@ -115,7 +116,11 @@ function useWriteInText(
   const enter = (): boolean | null => {
     if (hasText !== true) return hasText
     const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
-    const first = scrollPlace()?.blockId ?? undefined
+    const top = scrollPlace()?.blockId ?? undefined
+    // Past an embed, as the arrows go from block to block: it would fold into its source.
+    const at = loaded.findIndex(({ id }) => id === top)
+    const takesCaret = loaded.find((b, i) => i >= at && parseEmbedToken(b.content ?? '') === null)
+    const first = at === -1 ? top : (takesCaret?.id ?? top)
     if (first === undefined) {
       if (loading) return null
       if (loadFailed) return false

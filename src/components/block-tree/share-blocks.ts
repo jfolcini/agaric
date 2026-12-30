@@ -6,7 +6,10 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { shareText } from '@/lib/platform/android-share-bridge'
 
-/** Android ends an app that hands over more than about 1 MB, two bytes a character. */
+/**
+ * Android ends an app that hands over more than about 1 MB. A character is two bytes, and the text
+ * goes twice: Android copies it into the intent's `ClipData`.
+ */
 const SHARE_LIMIT = 200_000
 
 /** Share each page's `roots` and what is under them as plain text, under `title` where there is one. */

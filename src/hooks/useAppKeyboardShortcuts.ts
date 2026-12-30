@@ -77,15 +77,14 @@ import { useInPageFindStore } from '@/stores/useInPageFindStore'
 // ---------------------------------------------------------------------------
 
 /**
- * Returns true when the event target sits inside a TipTap / ProseMirror
- * editor surface (any `.ProseMirror` ancestor OR any `[contenteditable]`
- * ancestor). Used by the context-aware Cmd+K routing — Cmd+K inside the
- * editor is the link command (TipTap's own keymap); Cmd+K outside is the
- * palette.
+ * Returns true when the event target sits in the text of a TipTap / ProseMirror
+ * editor, not on a control drawn in it, such as an embed's button. Used by the
+ * context-aware Cmd+K routing — Cmd+K inside the editor is the link command
+ * (TipTap's own keymap); Cmd+K outside is the palette.
  */
 function isFocusInsideEditor(target: HTMLElement | null): boolean {
-  if (!target) return false
-  return !!target.closest('.ProseMirror, [contenteditable="true"]')
+  const surface = target?.closest('.ProseMirror, [contenteditable]') ?? null
+  return surface !== null && surface.getAttribute('contenteditable') !== 'false'
 }
 
 /** Returns true when the event target is an editable input/textarea/contentEditable. */

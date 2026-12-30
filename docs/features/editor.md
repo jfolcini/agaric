@@ -286,7 +286,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
-  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does under a table or code.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does too.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
@@ -539,8 +539,8 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), with the bullet signs of other apps (`•`, `◦`, `▪`, `‣`) as bulleted too; HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
   Lines with no blank line between them are one block, with its line breaks; so is text indented as code is, with its indentation.
   Lines pasted into an empty task or list block are one task or list block each.
-  Pictures inside a copied page or document are attached where the pasted text ends.
-  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
+  Pictures inside a copied page or document are attached where the pasted text ends; Word gives its own only as files on the disk, which cannot be read, and a message says they were left out.
+  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, an emoji from Gmail or Slack as the character, and a Windows path with its backslashes.
   A line break at the end of a copied line is left out.
 - **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
   Words dragged from the line you are writing in move there; hold `Ctrl` (`Option` on a Mac) to copy them.

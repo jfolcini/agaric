@@ -79,7 +79,7 @@ import {
 import { readDomSelection } from '@/editor/read-dom-selection'
 import { linkAtCaret } from '@/editor/revealed-markers'
 import { selectedMath } from '@/editor/selected-math'
-import { tableCaret } from '@/editor/table-edit'
+import { deleteSelected, tableAround, tableCaret } from '@/editor/table-edit'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { announce } from '@/lib/announcer'
@@ -695,9 +695,15 @@ function toTitle(state: EditorState, view: EditorView): boolean {
  * this end is in or comes to: past the table, which prosemirror-tables would take cells of alone.
  */
 function extendPastTable(dir: 1 | -1): Command {
-  return ({ doc, selection: { $anchor, $head }, tr }, dispatch, view) => {
+  return ({ doc, selection, tr }, dispatch, view) => {
+    const { $anchor, $head } = selection
     // Everything is selected.
     if ($head.depth === 0) return false
+    const line = dir > 0 ? lineUnderCells(doc, selection) : null
+    if (line !== null) {
+      dispatch?.(tr.setSelection(line).scrollIntoView())
+      return true
+    }
     let table = tableAround($head, $anchor)
     if (table === null && view?.endOfTextblock(dir > 0 ? 'down' : 'up')) {
       const side = dir > 0 ? $head.after() : $head.before()
@@ -714,10 +720,22 @@ function extendPastTable(dir: 1 | -1): Command {
       table = past && tableAround(past.$head, $anchor)
     }
     const { $head: $to } = past ?? Selection.near(doc.resolve(edge), -dir)
-    const selection = overTable(doc, $anchor, $to)
-    if (selection) dispatch?.(tr.setSelection(selection).scrollIntoView())
+    const over = overTable(doc, $anchor, $to)
+    if (over) dispatch?.(tr.setSelection(over).scrollIntoView())
     return true
   }
+}
+
+/**
+ * The start of the line under a table whose cells are all selected from the last to the first:
+ * where Shift+Up took them from (`overTable`).
+ */
+function lineUnderCells(doc: PMNode, selection: Selection): Selection | null {
+  if (!(selection instanceof CellSelection)) return null
+  const { $anchorCell, $headCell } = selection
+  if (!selection.isRowSelection() || !selection.isColSelection()) return null
+  if ($headCell.pos >= $anchorCell.pos) return null
+  return Selection.findFrom(doc.resolve($anchorCell.after(-1)), 1, true)
 }
 
 /**
@@ -748,25 +766,20 @@ function overTable(doc: PMNode, $anchor: ResolvedPos, $head: ResolvedPos): Selec
   return TextSelection.create(doc, (down ? $from : $to).pos, (down ? $to : $from).pos)
 }
 
-/** The table `$pos` is in, where `$outside` is not in it. */
-function tableAround(
-  $pos: ResolvedPos,
-  $outside: ResolvedPos,
-): { start: number; end: number } | null {
-  for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if ($pos.node(depth).type.name !== 'table') continue
-    const [start, end] = [$pos.before(depth), $pos.after(depth)]
-    return $outside.pos > start && $outside.pos < end ? null : { start, end }
-  }
-  return null
-}
-
 /** The attribute on the box around page mode's text: where Escape leaves the focus. */
 export const SURFACE = 'data-page-mode-surface'
 
 /** Escape: leave the text, which saves it, for the box around it. */
 function leaveText(view: EditorView): boolean {
   view.dom.closest<HTMLElement>(`[${SURFACE}]`)?.focus({ preventScroll: true })
+  return true
+}
+
+/** Deletes a selection that goes from a line into a table. */
+const deleteOverTable: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection
+  if (tableAround($to, $from) === null) return false
+  dispatch?.(deleteSelected(state).scrollIntoView())
   return true
 }
 
@@ -825,8 +838,8 @@ export const PageKeys = Extension.create<PageKeysOptions>({
         undefined,
         picking,
       ),
-      ...onBackspaces(run(chainCommands(leaveCodeOrQuote, joinBackward))),
-      ...onDeletes(run(joinForward)),
+      ...onBackspaces(run(chainCommands(deleteOverTable, leaveCodeOrQuote, joinBackward))),
+      ...onDeletes(run(chainCommands(deleteOverTable, joinForward))),
       ArrowDown: run(leavePageEnd),
       Tab: run(indentBlocks, tabIndents, picking),
       'Shift-Tab': run(outdentBlocks, tabIndents, picking),

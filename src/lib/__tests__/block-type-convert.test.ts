@@ -147,6 +147,12 @@ describe('convertBlockContent', () => {
     expect(convertBlockContent('const x = 1', 'code')).toBe('```\nconst x = 1\n```')
   })
 
+  it('fences code that shows a fence of its own with a longer one', () => {
+    const code = convertBlockContent('a\n\\`\\`\\`\nb', 'code')
+    expect(code).toBe('````\na\n```\nb\n````')
+    expect(parse(code).content).toHaveLength(1)
+  })
+
   it('unwraps a fenced code block when converting back to paragraph', () => {
     expect(convertBlockContent('```\nconst x = 1\n```', 'paragraph')).toBe('const x = 1')
   })

@@ -39,6 +39,22 @@ describe('outsideText', () => {
     expect(linesIn(blocks[0]?.content ?? '')).toBe(code)
   })
 
+  it('keeps the backslashes of Windows paths on several lines, and the Markdown beside them', () => {
+    const text = outsideText('C:\\.ssh\\a **now**\nD:\\_b\n\\\\srv\\_x\n- %APPDATA%\\_y\n\\*z\\*')
+    const read = parsePastedText(text).map((block) => linesIn(block.content))
+    expect(read).toEqual(['C:\\.ssh\\a now\nD:\\_b\n\\\\srv\\_x', '%APPDATA%\\_y\n*z*'])
+  })
+
+  it('makes a link of an address in an indented line', () => {
+    const address = 'https://a.b/c_d_e'
+    const [block] = parsePastedText(outsideText(`Links\n    x = ${address}, and\n\n    b_1()`))
+    const [paragraph] = parse(block?.content ?? '').content ?? []
+    const linked = (paragraph?.content ?? []).filter((node) => 'marks' in node && node.marks)
+    expect(linked).toEqual([
+      { type: 'text', text: address, marks: [{ type: 'link', attrs: { href: address } }] },
+    ])
+  })
+
   it.each([
     'a\n\nb',
     'one\ntwo\n  three',
@@ -50,6 +66,9 @@ describe('outsideText', () => {
     'Dear Ann,\n  thanks for the [link](https://a.b).\n  See you.',
     'Links:\n  https://a.b/c\n  https://a.b/d',
     'Note:\n  this **matters**\n  a lot',
+    'path:: C:\\.a\nb',
+    '$$\nC:\\alpha\n$$',
+    'C:\\\\.a\nb',
   ])('leaves %j as it is', (text) => {
     expect(outsideText(text)).toBe(text)
   })

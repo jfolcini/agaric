@@ -90,6 +90,22 @@ test('an overdue task is listed and counted however many tasks are open @journal
   await expect(page.getByTestId('agenda-partial-order-notice')).toHaveCount(0)
 })
 
+test('Copy code lies beside a long line of a task that is code, not over it @agenda', async ({
+  page,
+}) => {
+  await taskOnDayPage(page, 1, `\`\`\`\n${'long '.repeat(80)}\n\`\`\``)
+  await navigateToView(page, 'Agenda')
+  const row = agendaRow(page, 'long long')
+  await row.hover()
+  const copy = await row.getByRole('button', { name: 'Copy code', exact: true }).boundingBox()
+  const textEnd = await row.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el.querySelector('pre code') as Node)
+    return Math.max(...Array.from(range.getClientRects(), (rect) => rect.right))
+  })
+  expect(copy?.x).toBeGreaterThanOrEqual(textEnd)
+})
+
 test('a task on the page of a coming day is that day’s in every list, and has no date @journal', async ({
   page,
 }) => {

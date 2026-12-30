@@ -193,11 +193,12 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
 
       const clickHandler = (event: MouseEvent) => {
         const pos = getPos()
-        const target =
-          pos !== undefined && opensDefinition(editor.state.doc.resolve(pos))
-            ? options.footnotes(editor.state.doc).references.get(label)
-            : definition
-        if (target === undefined && definition !== undefined) return
+        const opens = pos !== undefined && opensDefinition(editor.state.doc.resolve(pos))
+        const target = opens
+          ? options.footnotes(editor.state.doc).references.get(label)
+          : definition
+        // A note being written is defined here, though its block is not saved yet.
+        if (target === undefined && (opens || definition !== undefined)) return
         event.preventDefault()
         event.stopPropagation()
         if (target === undefined) notify.info(t('editor.footnoteMissing'))

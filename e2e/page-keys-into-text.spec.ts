@@ -67,6 +67,34 @@ for (const mode of ['Blocks', 'Page'] as const) {
       expect(await backendTexts(page, garden.pageId)).toEqual(['red roses', 'herbs'])
     })
 
+    test('Down in the title steps over an embed the page starts with', async ({ page }) => {
+      const [roses, herbs] = garden.ids
+      const { pageId } = await seedPage(page, 'Embeds', [
+        [0, `{{embed ((${roses}))}}`],
+        [0, `{{embed ((${herbs}))}}`],
+        [0, 'thyme'],
+      ])
+      await (mode === 'Page' ? openInPageMode(page, 'Embeds', 3) : openPageByTitle(page, 'Embeds'))
+      await expect(page.getByTestId('embed-container')).toHaveCount(2)
+      await pageTitle(page).click()
+      await page.keyboard.press('ArrowDown')
+      await write(page, 'wild ')
+      await expect(page.getByTestId('embed-container')).toHaveCount(2)
+      await page.keyboard.press('Escape')
+      await expect.poll(async () => (await backendTexts(page, pageId)).at(-1)).toBe('wild thyme')
+    })
+
+    test('Ctrl+K on a button of an embed opens the palette', async ({ page }) => {
+      await seedPage(page, 'Embeds', [
+        [0, `{{embed ((${garden.ids[0]}))}}`],
+        [0, 'thyme'],
+      ])
+      await (mode === 'Page' ? openInPageMode(page, 'Embeds', 2) : openPageByTitle(page, 'Embeds'))
+      await page.getByTestId('embed-container').getByRole('button').first().focus()
+      await page.keyboard.press('Control+k')
+      await expect(page.getByRole('dialog').locator('[cmdk-input]')).toBeFocused()
+    })
+
     test('Enter writes in the first block of a page nothing on has the focus', async ({ page }) => {
       await openPageByTitle(page, 'Quick Notes')
       await openPageByTitle(page, TITLE)

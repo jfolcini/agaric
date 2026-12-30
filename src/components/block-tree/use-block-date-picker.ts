@@ -226,8 +226,10 @@ async function linkInStore(
   if (!block) throw new Error('The block the date was picked for is gone')
   const text = block.content ?? ''
   const link = `[[${pageId}]]`
+  // A space typed before the caret at the end of a table's cell is not stored.
+  const spaced = (words: string) => words.replace(/ +/g, ' ')
   const linked =
-    caret !== null && caret.before + caret.after === text
+    caret !== null && spaced(caret.before + caret.after) === spaced(text)
       ? caret.before + link + caret.after
       : `${text.trimEnd()} ${link}`
   await edit(blockId, linked, { baseText: text })
