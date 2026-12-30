@@ -43,7 +43,7 @@ import { computePosition, flip, shift } from '@floating-ui/dom'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, ExternalLink, Trash2 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { renderRichContent } from '@/components/RichContentRenderer'
@@ -270,7 +270,7 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
   // A keyboard open moves focus INTO the peek; Escape puts it back on the chip.
   // Gated on a resolved `position`: until `computePosition` lands the peek
   // renders `visibility: hidden`, and a hidden element refuses focus.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refId !== null && fromKeyboard && position !== null) peekRef.current?.focus()
   }, [refId, fromKeyboard, peekRef, position])
 

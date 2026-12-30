@@ -466,6 +466,7 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       .getByRole('menuitem', { name: /^Copy(?! (as|link))/ })
       .click()
     await expect.poll(() => readClipboard(page)).toBe('Secondne')
+    await expect(page.locator('[role="menu"]')).toHaveCount(0)
 
     await ipc(page, 'plugin:clipboard-manager|write_text', { text: '' })
     await page.mouse.click(word.x, word.y, { button: 'right' })
@@ -851,6 +852,8 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     [first, from]: readonly [string, number],
     [last, to]: readonly [string, number],
   ): Promise<void> {
+    // Rows still moving after the last change would take the drag to another line.
+    await settleBackend(page)
     // A code block's text starts after its scroll area's.
     const words = (id: string) => row(page, id).locator('code').or(text(page, id)).last()
     await pressAndDrag(page, await pointAt(words(first), from), await pointAt(words(last), to))
@@ -1010,7 +1013,9 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await step(page, 'Control+z', () =>
         expect.poll(() => stored(page, seeded.pageId)).toEqual(before),
       )
-      await page.keyboard.press('Control+Shift+z')
+      await step(page, 'Control+Shift+z', () =>
+        expect.poll(() => stored(page, seeded.pageId)).toEqual(after),
+      )
       await expectPage(page, seeded.pageId, after)
     })
   }
