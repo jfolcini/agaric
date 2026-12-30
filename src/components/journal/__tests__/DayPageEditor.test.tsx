@@ -571,6 +571,7 @@ describe('DayPageEditor', () => {
       const row = within(menu).getByRole('menuitem', { name: t('pageHeader.deletePage') })
       expect(row).toHaveClass('hover:bg-destructive/10')
       expect(row).not.toHaveClass('hover:bg-accent')
+      expect(row.previousElementSibling).toHaveAttribute('data-slot', 'separator')
       await user.click(row)
 
       await waitFor(() => {

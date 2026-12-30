@@ -773,12 +773,17 @@ pub(crate) async fn append_block_resolving_names_in_tx(
 /// are resolved as [`append_block_resolving_names`] resolves them; a page's
 /// title and a tag's name are kept as written. Returns the block and the
 /// warnings the name pass gave.
+///
+/// `base` is the text the agent read. A block that holds another text by now
+/// is not written ([`refuse_a_block_changed_since`]); with `None` the block is
+/// overwritten whatever it holds.
 pub(crate) async fn edit_block_resolving_names(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
     block_id: &BlockId,
     content: String,
+    base: Option<String>,
 ) -> Result<(BlockRow, Vec<String>), AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "edit_block").await?;
     // Rollback-safe engine apply (rewind on tx abort).
@@ -789,6 +794,7 @@ pub(crate) async fn edit_block_resolving_names(
         device_id,
         block_id,
         content,
+        base,
     ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
@@ -803,13 +809,15 @@ pub(crate) async fn edit_block_resolving_names_in_tx(
     device_id: &str,
     block_id: &BlockId,
     content: String,
+    base: Option<String>,
 ) -> Result<(CommandTx, BlockRow, Vec<String>), AppError> {
     // A missing or deleted block is left to `edit_block_in_tx`, which refuses
     // it as the edit always has.
-    let is_content = matches!(
-        agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, block_id.as_str()).await,
-        Ok(block) if block.block_type == "content"
-    );
+    let block = agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, block_id.as_str()).await;
+    let is_content = matches!(&block, Ok(block) if block.block_type == "content");
+    if let (Some(base), Ok(block)) = (base, block) {
+        refuse_a_block_changed_since(&mut tx, block, &base).await?;
+    }
     let (mut tx, content, warnings) = if is_content {
         Box::pin(resolve_block_names(
             tx,
@@ -832,6 +840,38 @@ pub(crate) async fn edit_block_resolving_names_in_tx(
     )
     .await?;
     Ok((tx, row, warnings))
+}
+
+/// Refuse the edit an agent made from `base` when `block` holds another text:
+/// the user typed, or a sync or another agent wrote, after the agent read it,
+/// or `base` is not the block's whole content. The error gives the text it
+/// holds, as the read tools write it ([`name_refs_on`]), which is also how
+/// `base` is read. The stored text passes too: a write tool's result and
+/// `search` with offsets give that.
+async fn refuse_a_block_changed_since(
+    conn: &mut sqlx::SqliteConnection,
+    block: BlockRow,
+    base: &str,
+) -> Result<(), AppError> {
+    let mut held = block.content.unwrap_or_default();
+    if held == base {
+        return Ok(());
+    }
+    if block.block_type == "content"
+        && let Some(space) = agaric_store::space::resolve_block_space(&mut *conn, &block.id).await?
+    {
+        name_refs_on(conn, space.as_str(), vec![&mut held]).await?;
+    }
+    if held == base {
+        return Ok(());
+    }
+    Err(AppError::validation_coded(
+        agaric_core::error::ValidationCode::RequiresRefresh,
+        format!(
+            "block '{}' does not hold the text given as `base`, so nothing was written. It holds:\n{held}",
+            block.id
+        ),
+    ))
 }
 
 /// `content`, one block's text, with the names it writes resolved in

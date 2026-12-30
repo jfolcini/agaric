@@ -142,6 +142,11 @@ pub struct ActivityEntry {
     /// Serialised as `additionalOpRefs`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub additional_op_refs: Vec<agaric_store::op::OpRef>,
+    /// The page the call read or wrote, when it was one. The feed looks its
+    /// title up by this id: the entry itself holds no title. Serialised as
+    /// `pageId`; omitted from the wire payload when `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_id: Option<String>,
 }
 
 impl fmt::Debug for ActivityEntry {
@@ -170,6 +175,7 @@ impl fmt::Debug for ActivityEntry {
             // shape, just a list. Render the full Vec so multi-op
             // tools are debuggable end-to-end.
             .field("additional_op_refs", &self.additional_op_refs)
+            .field("page_id", &self.page_id)
             .finish()
     }
 }
@@ -458,6 +464,8 @@ pub struct ToolCompletionEvent<'a> {
     /// task-local in the dispatch scope and assigning index 0 to
     /// `op_ref` and the tail here.
     pub additional_op_refs: Vec<agaric_store::op::OpRef>,
+    /// The page the call was about, see [`ActivityEntry::page_id`].
+    pub page_id: Option<String>,
 }
 
 /// Convenience wrapper that builds an [`ActivityEntry`] with `Utc::now()`
@@ -475,6 +483,7 @@ pub fn emit_tool_completion(ctx: &ActivityContext, event: ToolCompletionEvent<'_
         session_id: event.session_id.to_string(),
         op_ref: event.op_ref,
         additional_op_refs: event.additional_op_refs,
+        page_id: event.page_id,
     };
     emit_activity(&ctx.ring, ctx.emitter.as_ref(), entry);
 }
@@ -546,6 +555,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         }
     }
 
@@ -694,6 +704,7 @@ mod tests {
                 session_id: "SESSION-1",
                 op_ref: None,
                 additional_op_refs: Vec::new(),
+                page_id: None,
             },
         );
         let after = Utc::now();
@@ -735,6 +746,7 @@ mod tests {
                 session_id: "SESSION-2",
                 op_ref: Some(op_ref.clone()),
                 additional_op_refs: Vec::new(),
+                page_id: None,
             },
         );
 
@@ -859,6 +871,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let rendered = format!("{entry:?}");
         assert!(
@@ -883,6 +896,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let rendered = format!("{entry:?}");
         assert!(
@@ -915,6 +929,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let v = serde_json::to_value(&entry).unwrap();
         assert_eq!(v["toolName"], "get_block");
@@ -936,6 +951,7 @@ mod tests {
             session_id: "SESSION".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let v = serde_json::to_value(&entry).unwrap();
         assert!(
@@ -962,6 +978,7 @@ mod tests {
                 seq: 7,
             }),
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let v = serde_json::to_value(&entry).unwrap();
         assert_eq!(v["sessionId"], "01JABCDEFGHJKMNPQRSTVWXYZ0");
@@ -985,6 +1002,7 @@ mod tests {
             session_id: "SESS".to_string(),
             op_ref: None,
             additional_op_refs: Vec::new(),
+            page_id: None,
         };
         let v = serde_json::to_value(&entry).unwrap();
         assert!(
@@ -1030,6 +1048,7 @@ mod tests {
                     seq: 3,
                 },
             ],
+            page_id: None,
         };
         let v = serde_json::to_value(&entry).unwrap();
         let arr = v["additionalOpRefs"]

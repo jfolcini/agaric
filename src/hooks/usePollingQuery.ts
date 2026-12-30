@@ -30,7 +30,7 @@ export interface UsePollingQueryOptions {
 interface UsePollingQueryResult<T> {
   data: T | null
   loading: boolean
-  error: string | null
+  error: UiCopy | null
   /**
    * Manually re-run the query. By default this respects `document.hidden`
    * the same way the polling loop does — calls made while the page is hidden

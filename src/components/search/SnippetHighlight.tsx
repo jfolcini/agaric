@@ -34,6 +34,8 @@
 
 import type React from 'react'
 
+import { findFoldedMatch } from '@/lib/fold-for-search'
+
 /** A parsed snippet fragment. `marked` = wrap in `<mark>`. */
 export interface SnippetFragment {
   text: string
@@ -93,6 +95,22 @@ export function parseSnippet(snippet: string | null | undefined): SnippetFragmen
     if (f.text.length > 0) return true
     return i !== 0 && i !== fragments.length - 1
   })
+}
+
+/** `text` as a snippet with `typed` marked, or each of its words where they do not stand together. */
+export function markWords(text: string, typed: string): string {
+  const whole = findFoldedMatch(text, typed)
+  const found = whole
+    ? [whole]
+    : typed.split(/\s+/).flatMap((word) => findFoldedMatch(text, word) ?? [])
+  let marked = ''
+  let end = 0
+  for (const { start, length } of found.toSorted((a, b) => a.start - b.start)) {
+    if (start < end || length === 0) continue
+    marked += text.slice(end, start) + OPEN + text.slice(start, start + length) + CLOSE
+    end = start + length
+  }
+  return marked + text.slice(end)
 }
 
 /** A Chinese, Japanese or Korean letter, and an emoji, is as wide as two others. */

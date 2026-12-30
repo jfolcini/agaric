@@ -234,6 +234,22 @@ test.describe('Keyboard-only UI on a phone with no keyboard (#7040) @mobile @set
     await expect(list.getByRole('button', { name: 'Keyboard', exact: true })).toBeVisible()
   })
 
+  test('a checkbox stands on the edge of the fields over it, and takes a finger beside it', async ({
+    page,
+  }) => {
+    await navigateMobile(page, 'Settings')
+    await sectionList(page).getByRole('button', { name: 'Properties', exact: true }).tap()
+    const box = page.getByRole('checkbox', { name: 'Holds several values' })
+    await box.scrollIntoViewIfNeeded()
+    const at = await box.boundingBox()
+    const field = await page.getByRole('textbox', { name: 'Property key' }).boundingBox()
+    if (!at || !field) throw new Error('no box')
+    expect(at.x).toBe(field.x)
+
+    await page.touchscreen.tap(at.x - 10, at.y - 10)
+    await expect(box).toBeChecked()
+  })
+
   test('Search names its filter syntax with no key to press', async ({ page }) => {
     await navigateMobile(page, 'Search')
     const hint = page.locator('#search-filter-hint')
