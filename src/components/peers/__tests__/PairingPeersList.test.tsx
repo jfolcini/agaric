@@ -21,7 +21,6 @@ import { axe } from 'vitest-axe'
 
 import { PairingPeersList } from '@/components/peers/PairingPeersList'
 import type { PeerRef } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -160,12 +159,16 @@ describe('PairingPeersList', () => {
     expect(screen.getByText(/Never synced/)).toBeInTheDocument()
   })
 
-  it('shows last synced time for peers with synced_at', () => {
+  it('shows when it last received from a peer and last sent to it', () => {
     // Counted here, not when this file is read, which is minutes earlier on a busy machine.
     const synced_at = Date.now() - 5 * 60_000
-    render(<PairingPeersList peers={[{ ...firstPeer, synced_at }]} onUnpair={vi.fn()} />)
+    const streamed_at = Date.now() - 2 * 60 * 60_000
+    const peer = { ...firstPeer, synced_at, streamed_at }
+    const { container } = render(<PairingPeersList peers={[peer]} onUnpair={vi.fn()} />)
 
-    expect(screen.getByText(/Last: 5m ago/)).toBeInTheDocument()
+    expect(container.querySelector('.peer-sync-times')).toHaveTextContent(
+      /^Received 5m ago · Sent 2h ago$/,
+    )
   })
 
   describe('with a fake clock', () => {
@@ -177,18 +180,16 @@ describe('PairingPeersList', () => {
       vi.useRealTimers()
     })
 
-    it('ages the last-synced time as time passes', () => {
+    it('ages the sync times as time passes', () => {
       render(
         <PairingPeersList peers={[{ ...firstPeer, synced_at: Date.now() }]} onUnpair={vi.fn()} />,
       )
-      const lastSynced = screen.getByText(t('device.lastSyncedAt', { time: t('sidebar.justNow') }))
+      const received = screen.getByText(/^Received just now/)
 
       act(() => {
         vi.advanceTimersByTime(5 * 60_000)
       })
-      expect(lastSynced).toHaveTextContent(
-        t('device.lastSyncedAt', { time: t('sidebar.minutesAgo', { count: 5 }) }),
-      )
+      expect(received).toHaveTextContent('Received 5m ago')
     })
   })
 
@@ -267,9 +268,8 @@ describe('PairingPeersList', () => {
 })
 
 /**
- * The pairing dialog's peer list uses the same
- * `MAX(synced_at, streamed_at)` reading as the device list, so the two never
- * disagree about whether a responder-only peer has ever synced.
+ * The pairing dialog's peer list shows the same times as the device list, so
+ * the two never disagree about whether a responder-only peer has ever synced.
  */
 describe('PairingPeersList — last-sync activity (#4084)', () => {
   const responderOnly = [
@@ -294,6 +294,7 @@ describe('PairingPeersList — last-sync activity (#4084)', () => {
     render(<PairingPeersList peers={responderOnly} onUnpair={vi.fn()} />)
 
     expect(screen.queryByText(/Never synced/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Nothing received yet/)).toBeInTheDocument()
   })
 
   it('keeps Unpair working for such a peer', async () => {
@@ -321,7 +322,7 @@ describe('PairingPeersList — last-sync activity (#4084)', () => {
  * synced_at DESC`; SQLite sorts NULLs LAST under DESC, so a responder-only
  * peer (`synced_at IS NULL`, `streamed_at` recent) arrives at the very bottom
  * of the backend's list, interleaved with the peers that genuinely never
- * synced. Rendering that order unchanged showed such a peer "Last: 5m ago"
+ * synced. Rendering that order unchanged showed such a peer "Sent 5m ago"
  * while placing it below a peer labelled "Never synced" — the exact split
  * `comparePeers` exists to close on the device list.
  *

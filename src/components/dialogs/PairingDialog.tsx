@@ -71,7 +71,11 @@ import { pairingMutations } from '@/lib/pairing-mutations'
 // referring to the BINDING: a re-inlined literal would satisfy the
 // cross-language guard's value comparison while the matcher itself drifted, so
 // the guard checks for the reference too.
-import { PAIRING_PROOF_REQUIRED_MESSAGE, PEER_NOT_PAIRED_MESSAGE } from '@/lib/pairing-rejections'
+import {
+  isPairingWindowRejection,
+  PAIRING_PROOF_REQUIRED_MESSAGE,
+  PEER_NOT_PAIRED_MESSAGE,
+} from '@/lib/pairing-rejections'
 import { isMobilePlatform } from '@/lib/platform'
 import { useSyncStore } from '@/stores/sync'
 
@@ -227,7 +231,9 @@ export function PairingDialog({
     [],
   )
 
-  const syncSetState = useSyncStore((s) => s.setState)
+  const dropPeerErrors = useSyncStore((s) => s.dropPeerErrors)
+  const dropPairingRejections = () =>
+    dropPeerErrors((_peerId, message) => isPairingWindowRejection(message))
   // A device rejects a bad pairing proof with `PAIRING_PROOF_REQUIRED_MESSAGE`
   // (sync_daemon/server.rs); that reaches this dialog via the generic
   // `sync:error` Tauri event → `useSyncStore.setState('error', message)`
@@ -422,8 +428,8 @@ export function PairingDialog({
   // Failure: the responder's wire-level proof rejection reaches this device as a
   // generic `sync:error` → `useSyncStore` error string (see `syncError` above).
   // A stale pre-existing store error cannot be mistaken for a fresh rejection:
-  // `call` (below) runs `syncSetState('idle')` right after `confirm_pairing`
-  // resolves, clearing `error` before waiting begins.
+  // `call` (below) drops the rejections the store holds right after
+  // `confirm_pairing` resolves, before waiting begins.
   //
   // `PEER_NOT_PAIRED_MESSAGE` (a host whose window lapsed) ends the wait only
   // when it comes from the host this device scanned: during a pairing window the
@@ -594,7 +600,7 @@ export function PairingDialog({
       // ref false, tear nothing down, and let the arm land behind it.
       backendArmedRef.current = true
       await pairingMutations.confirm(passphrase, scannedPeerRef.current)
-      syncSetState('idle')
+      dropPairingRejections()
     },
     module: 'PairingDialog',
     errorLogMessage: 'Pairing failed',
@@ -692,6 +698,9 @@ export function PairingDialog({
   useTauriEventListener(
     EVENT_SYNC_PAIRED,
     () => {
+      // The two devices refuse each other's dials until both hold the code. A host
+      // has that refusal as the new device's error, and only answers its first sync.
+      dropPairingRejections()
       if (!backendArmedRef.current) return
       backendArmedRef.current = false
       resetRoleState()

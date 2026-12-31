@@ -3,7 +3,7 @@ use crate::mdns;
 use crate::sync_events::RecordingEventSink;
 use crate::sync_events::{SyncEvent, SyncEventSink};
 use crate::sync_protocol::{DeviceHead, SyncMessage, SyncOrchestrator};
-use crate::sync_scheduler::SyncScheduler;
+use crate::sync_scheduler::{PeerMembership, SyncScheduler};
 use crate::transport::SecretKey;
 use crate::transport::session::{recv_sync_message, send_sync_message};
 use crate::transport::test_support::{ServiceHarness, TestSide, quic_pair};
@@ -1501,6 +1501,21 @@ async fn a_cancel_during_the_dial_ends_it_and_books_nothing_5739() {
         scheduler.take_channel(PEER).is_none(),
         "the channel was used, not left behind"
     );
+
+    // Mid-streak: the cancel takes the reported failure off the screen, so the
+    // same failure is news again, and the backoff stays.
+    scheduler.record_failure_and_take_report(PEER, "cause A", false, PeerMembership::Known, None);
+    scheduler.expire_backoff(PEER);
+    tokio::time::timeout(crate::sync_constants::CONNECT_TIMEOUT, async {
+        tokio::join!(try_sync_with_peer(&ctx, &peer, &refs, None), async {
+            until_dialling(&base, 1).await;
+            scheduler.request_cancel(&cancel)
+        })
+    })
+    .await
+    .expect("a cancel must end the dial before its connect budget does");
+    assert_eq!(scheduler.reported_failure_count(PEER), 0);
+    assert_eq!(scheduler.failure_count(PEER), 1);
 
     materializer.shutdown();
 }
@@ -6794,6 +6809,17 @@ fn wire_roundtrip_602(msg: &SyncMessage) -> SyncMessage {
     serde_json::from_str(&json).expect("deserialize SyncMessage")
 }
 
+/// `pulled` of every [`SyncEvent::Complete`] in `sink`.
+fn completes_pulled(sink: &RecordingEventSink) -> Vec<bool> {
+    sink.events()
+        .iter()
+        .filter_map(|e| match e {
+            SyncEvent::Complete { pulled, .. } => Some(*pulled),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Drive one full initiator↔responder session at the protocol layer,
 /// mirroring the message loops of `run_sync_session` (initiator) and
 /// `handle_incoming_sync` (responder): each side feeds incoming
@@ -9139,22 +9165,32 @@ async fn issue4084_responder_only_device_records_streamed_at() {
 
     let before_ms = agaric_store::db::now_ms();
 
+    let sink_a = Arc::new(RecordingEventSink::new());
+    let sink_b = Arc::new(RecordingEventSink::new());
     let mut init_a = SyncOrchestrator::new(
         pool_a.clone(),
         DEV_A.into(),
         std::sync::Arc::new(mat_a.clone()),
     )
-    .with_expected_remote_id(DEV_B.into());
+    .with_expected_remote_id(DEV_B.into())
+    .with_event_sink(Box::new(sink_a.clone()));
     let mut resp_b = SyncOrchestrator::new(
         pool_b.clone(),
         DEV_B.into(),
         std::sync::Arc::new(mat_b.clone()),
     )
-    .with_expected_remote_id(DEV_A.into());
+    .with_expected_remote_id(DEV_A.into())
+    .with_event_sink(Box::new(sink_b.clone()));
     pump_full_session_602(&mut init_a, &mut resp_b).await;
 
     assert_eq!(init_a.session().state, SyncState::Complete);
     assert_eq!(resp_b.session().state, SyncState::Complete);
+    assert_eq!(completes_pulled(&sink_a), [true], "A received from B");
+    assert_eq!(
+        completes_pulled(&sink_b),
+        [false],
+        "B only answered A, so its own failed pull stays shown"
+    );
 
     let after_ms = agaric_store::db::now_ms();
 
@@ -9361,18 +9397,22 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
 
     let before_ms = agaric_store::db::now_ms();
 
+    let sink_a = Arc::new(RecordingEventSink::new());
+    let sink_b = Arc::new(RecordingEventSink::new());
     let mut init_a = SyncOrchestrator::new(
         pool_a.clone(),
         DEV_A.into(),
         std::sync::Arc::new(mat_a.clone()),
     )
-    .with_expected_remote_id(DEV_B.into());
+    .with_expected_remote_id(DEV_B.into())
+    .with_event_sink(Box::new(sink_a.clone()));
     let mut resp_b = SyncOrchestrator::new(
         pool_b.clone(),
         DEV_B.into(),
         std::sync::Arc::new(mat_b.clone()),
     )
-    .with_expected_remote_id(DEV_A.into());
+    .with_expected_remote_id(DEV_A.into())
+    .with_event_sink(Box::new(sink_b.clone()));
     pump_full_session_602(&mut init_a, &mut resp_b).await;
 
     assert_eq!(
@@ -9382,6 +9422,12 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
          without a completed session there is no bookkeeping question to answer"
     );
     assert_eq!(init_a.session().state, SyncState::Complete);
+    assert_eq!(completes_pulled(&sink_a), [true], "A received from B");
+    assert_eq!(
+        completes_pulled(&sink_b),
+        [false],
+        "B only answered A, so its own failed pull stays shown"
+    );
     assert_eq!(
         init_a.session().ops_received,
         0,

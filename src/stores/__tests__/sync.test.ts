@@ -44,16 +44,15 @@ describe('useSyncStore', () => {
       expect(useSyncStore.getState().error).toBeNull()
     })
 
-    it('records the device that raised an error, and every other state forgets it', () => {
+    it('forgets an error no device was named for on any other state', () => {
       const { setState, setWaiting } = useSyncStore.getState()
-      setState('error', 'peer not paired with this device', 'PEER1')
-      expect(useSyncStore.getState().errorPeerId).toBe('PEER1')
+      setState('error', 'Connection refused')
       setState('idle')
-      expect(useSyncStore.getState().errorPeerId).toBeNull()
+      expect(useSyncStore.getState().state).toBe('idle')
 
-      setState('error', 'peer not paired with this device', 'PEER1')
+      setState('error', 'Connection refused')
       setWaiting('PEER2')
-      expect(useSyncStore.getState().errorPeerId).toBeNull()
+      expect(useSyncStore.getState()).toMatchObject({ state: 'waiting', error: null })
     })
 
     it('accepts all valid sync states', () => {
@@ -63,6 +62,84 @@ describe('useSyncStore', () => {
         useSyncStore.getState().setState(s)
         expect(useSyncStore.getState().state).toBe(s)
       }
+    })
+  })
+
+  // ---------------------------------------------------------------------------
+  // peerErrors
+  // ---------------------------------------------------------------------------
+  describe('the error of one device', () => {
+    const FAILURE = 'peer did not answer within 10s'
+    const shown = () => {
+      const { state, error, errorPeerId, waitingFor } = useSyncStore.getState()
+      return { state, error, errorPeerId, waitingFor }
+    }
+    const failed = (errorPeerId: string, error = FAILURE) => ({
+      state: 'error',
+      error,
+      errorPeerId,
+      waitingFor: null,
+    })
+    const QUIET = { state: 'idle', error: null, errorPeerId: null, waitingFor: null }
+    const listed = (peerId: string) => ({ peerId, lastSyncedAt: null, resetCount: 0, name: null })
+
+    beforeEach(() => {
+      useSyncStore.getState().setState('error', FAILURE, 'PHONE')
+    })
+
+    it('stays through a sync with another device', () => {
+      useSyncStore.getState().setState('syncing')
+      expect(shown()).toEqual({ ...QUIET, state: 'syncing' })
+      expect(useSyncStore.getState().peerErrors).toEqual({ PHONE: FAILURE })
+
+      useSyncStore.getState().setState('idle')
+      expect(shown()).toEqual(failed('PHONE'))
+    })
+
+    it('stays when a wait for another device starts', () => {
+      useSyncStore.getState().setWaiting('LAPTOP')
+      expect(shown()).toEqual(failed('PHONE'))
+    })
+
+    it('ends when that device is only away', () => {
+      useSyncStore.getState().setWaiting('PHONE')
+      expect(shown()).toEqual({ ...QUIET, state: 'waiting', waitingFor: 'PHONE' })
+      expect(useSyncStore.getState().peerErrors).toEqual({})
+    })
+
+    it('ends alone, and the overall status falls back to what is left', () => {
+      const { setState, dropPeerErrors } = useSyncStore.getState()
+      setState('error', 'the database is full', 'LAPTOP')
+      expect(shown()).toEqual(failed('LAPTOP', 'the database is full'))
+
+      dropPeerErrors((peerId) => peerId === 'LAPTOP')
+      expect(shown()).toEqual(failed('PHONE'))
+
+      dropPeerErrors((_peerId, message) => message === FAILURE)
+      expect(shown()).toEqual(QUIET)
+    })
+
+    it('shows the device that failed last, a repeat included', () => {
+      const { setState } = useSyncStore.getState()
+      setState('error', 'the database is full', 'LAPTOP')
+      setState('error', 'the disk is full', 'PHONE')
+      setState('idle')
+      expect(shown()).toEqual(failed('PHONE', 'the disk is full'))
+    })
+
+    it('does not end a running sync when it goes', () => {
+      useSyncStore.getState().setState('syncing')
+      useSyncStore.getState().dropPeerErrors(() => true)
+      expect(shown()).toEqual({ ...QUIET, state: 'syncing' })
+    })
+
+    it('ends when the device is no longer paired, and only then', () => {
+      useSyncStore.getState().setPeers([listed('PHONE'), listed('LAPTOP')])
+      expect(shown()).toEqual(failed('PHONE'))
+
+      useSyncStore.getState().setPeers([listed('LAPTOP')])
+      expect(shown()).toEqual(QUIET)
+      expect(useSyncStore.getState().peerErrors).toEqual({})
     })
   })
 
@@ -240,7 +317,7 @@ describe('useSyncStore', () => {
   describe('reset', () => {
     it('resets all state to initial values', () => {
       // Set various state
-      useSyncStore.getState().setState('error', 'Something broke')
+      useSyncStore.getState().setState('error', 'Something broke', 'peer-1')
       useSyncStore
         .getState()
         .setPeers([
@@ -265,6 +342,7 @@ describe('useSyncStore', () => {
       expect(state.peers).toEqual([])
       expect(state.lastSyncedAt).toBeNull()
       expect(state.peerProgress).toEqual({})
+      expect(state.peerErrors).toEqual({})
     })
   })
 

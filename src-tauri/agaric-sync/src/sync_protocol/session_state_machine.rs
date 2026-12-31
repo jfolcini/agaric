@@ -1140,6 +1140,7 @@ impl SyncOrchestrator {
             // message count and is a non-zero constant on exactly
             // that session.
             changed_blocks: Some(self.session.changed_blocks),
+            pulled: !self.streamed_to_peer,
         });
         Ok(None)
     }
@@ -1731,8 +1732,8 @@ impl SyncOrchestrator {
     /// shipped nothing of substance. The column means "a peer completed a pull
     /// session against us this recently", and that is exactly as true here.
     ///
-    /// That matters because `streamed_at` has one consumer beyond the device
-    /// list's `MAX(synced_at, streamed_at)`: `peer_pulled_from_us_recently`,
+    /// That matters because `streamed_at` has one consumer beyond what the
+    /// frontend shows and sorts by: `peer_pulled_from_us_recently`,
     /// which suppresses *repeat* reports of an *already-reported*
     /// outbound pull failure while the peer is still pulling from us. Stamping
     /// here feeds that window, and deliberately so — a peer completing sessions
@@ -1803,6 +1804,7 @@ impl SyncOrchestrator {
             // Read from the session rather than hardcoded so the field cannot
             // drift from the accumulator the other sites report.
             changed_blocks: Some(self.session.changed_blocks),
+            pulled: false,
         });
         Ok(Some(SyncMessage::SyncComplete { last_hash }))
     }
@@ -1943,6 +1945,7 @@ impl SyncOrchestrator {
             // Blocks this pull actually moved. A pull that imported
             // only an empty delta reports `Some(0)` and is silent.
             changed_blocks: Some(self.session.changed_blocks),
+            pulled: true,
         });
         Ok(Some(SyncMessage::SyncComplete { last_hash }))
     }

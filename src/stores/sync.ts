@@ -70,6 +70,12 @@ interface SyncStore {
   error: string | null
   /** The device whose `sync:error` set `error`; `null` when none was named. */
   errorPeerId: string | null
+  /**
+   * The failure of each device whose last sync failed, the latest one last. It
+   * stays through every other device's syncs: `dropPeerErrors`, `setWaiting` for
+   * that device and `setPeers` without it are what end it.
+   */
+  peerErrors: Record<string, string>
   /** The peer the `waiting` state waits for; `null` in every other state. */
   waitingFor: string | null
   peers: PeerInfo[]
@@ -77,8 +83,12 @@ interface SyncStore {
   lastSyncedAt: string | null
   peerProgress: Record<string, PeerSyncProgress>
 
+  /** `idle` reads as `error` while a device has one; an `error` naming a device is kept for it. */
   setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => void
   setWaiting: (peerId: string) => void
+  /** Forgets the device errors `matches` picks. */
+  dropPeerErrors: (matches: (peerId: string, message: string) => boolean) => void
+  /** Also forgets the error of a device that is not in `peers`. */
   setPeers: (peers: PeerInfo[]) => void
   updateLastSynced: (timestamp: string) => void
   /** Also sets `waiting` for a peer the daemon says it did not find. */
@@ -90,27 +100,79 @@ const INITIAL_STATE = {
   state: 'idle' as SyncState,
   error: null as string | null,
   errorPeerId: null as string | null,
+  peerErrors: {} as Record<string, string>,
   waitingFor: null as string | null,
   peers: [] as PeerInfo[],
   lastSyncedAt: null as string | null,
   peerProgress: {} as Record<string, PeerSyncProgress>,
 }
 
+type PeerErrors = SyncStore['peerErrors']
+
+function withoutErrors(
+  peerErrors: PeerErrors,
+  matches: (peerId: string, message: string) => boolean,
+): PeerErrors {
+  return Object.fromEntries(Object.entries(peerErrors).filter(([id, text]) => !matches(id, text)))
+}
+
+/** What the store reads with nothing running: a device's error, then a wait, then idle. */
+function atRest(peerErrors: PeerErrors, waitingFor: string | null = null) {
+  const latest = Object.entries(peerErrors).at(-1)
+  if (latest !== undefined) {
+    const [errorPeerId, error] = latest
+    return { peerErrors, state: 'error' as const, error, errorPeerId, waitingFor: null }
+  }
+  const state: SyncState = waitingFor === null ? 'idle' : 'waiting'
+  return { peerErrors, state, error: null, errorPeerId: null, waitingFor }
+}
+
+/** `peerErrors` replaces the store's; a shown error that is not in it any more goes too. */
+function replacePeerErrors(s: SyncStore, peerErrors: PeerErrors) {
+  const shownIsGone = s.errorPeerId !== null && !(s.errorPeerId in peerErrors)
+  return shownIsGone ? atRest(peerErrors) : { peerErrors }
+}
+
 export const useSyncStore = create<SyncStore>((set, get) => ({
   ...INITIAL_STATE,
 
   setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => {
-    set({ state, error: error ?? null, errorPeerId: errorPeerId ?? null, waitingFor: null })
+    set((s) => {
+      if (state === 'idle') return atRest(s.peerErrors)
+      const shown = {
+        state,
+        error: error ?? null,
+        errorPeerId: errorPeerId ?? null,
+        waitingFor: null,
+      }
+      if (error == null || errorPeerId == null) return shown
+      const others = withoutErrors(s.peerErrors, (id) => id === errorPeerId)
+      return { ...shown, peerErrors: { ...others, [errorPeerId]: error } }
+    })
   },
 
   setWaiting: (peerId: string) => {
-    set({ state: 'waiting', error: null, errorPeerId: null, waitingFor: peerId })
+    set((s) =>
+      atRest(
+        withoutErrors(s.peerErrors, (id) => id === peerId),
+        peerId,
+      ),
+    )
+  },
+
+  dropPeerErrors: (matches) => {
+    set((s) => replacePeerErrors(s, withoutErrors(s.peerErrors, matches)))
   },
 
   setPeers: (peers: PeerInfo[]) => {
     // A peer's stored sync time outlives a restart; this session's
     // `lastSyncedAt` starts empty.
+    const listed = new Set(peers.map((p) => p.peerId))
     set((s) => ({
+      ...replacePeerErrors(
+        s,
+        withoutErrors(s.peerErrors, (id) => !listed.has(id)),
+      ),
       peers,
       lastSyncedAt: peers.reduce(
         (latest, { lastSyncedAt }) =>

@@ -55,7 +55,8 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   On a phone the drawer button carries a coloured dot once a device is paired:
   - *5m ago*, green dot: idle, and when it last synced; *Never* until a first sync has finished.
   - *Syncing...*, spinning glyph, amber dot: syncing now.
-  - *Failed* in red, with an alert glyph and the error in the tooltip, red dot: last attempt failed.
+  - *Failed* in red, with an alert glyph and the error in the tooltip, red dot: the last sync with a device failed.
+    It stays while any device has a failure; with several, the tooltip gives the latest.
     A toast says so only when you pressed Sync.
   - *Waiting*, grey dot: the other device is away (off, asleep or on another network); the tooltip names it: *Waiting for Pixel 8, last synced 2h ago*.
     This is not a failure.
@@ -64,7 +65,12 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   - *Offline*, strikethrough WiFi, grey dot: offline.
 - **"Last synced N ago"** survives a restart: it is the last sync stored with the paired devices, not *Never synced*.
 - **Settings › Sync & devices**, at the top once a device is paired: the overall sync state, the last successful sync, and the number of devices.
-  To retry, use a device's *Sync now* (or *Sync all*, shown with two or more devices); the device whose sync failed last says *Last sync failed*.
+  To retry, use a device's *Sync now* (or *Sync all*, shown with two or more devices).
+- **Each paired device** says when this device last received from it and last sent to it: *Received 5m ago · Sent just now*, or *Received and sent just now* when the two read the same.
+  The two run on their own, so a device can keep sending while it receives nothing: *Received 21d ago · Sent just now*, or *Nothing received yet*.
+- **A failed sync stays with its device**: its row says *Last sync failed* until this device receives from that one, you cancel a sync with it, or you unpair it.
+  A sync with another device, or one where this device only sent, does not clear it.
+  A device that is merely away shows as *Waiting* instead; a failure it still has shows again once it is back.
 - **Warnings in Sync & devices**: one when automatic discovery is unavailable (pair by QR code instead), and one when sync listens on a public internet address.
   A public address is expected on some home routers; on a server, block inbound UDP or turn sync off.
   *Got it* hides that warning until the address changes.
@@ -134,7 +140,7 @@ Each paired device's row in Settings › Sync & devices offers:
 
 - **Rename** the device.
   Until you do, it shows the name the other device gives itself (its computer name), or a short ID.
-- **Sync now**, and its status (last sync, last error).
+- **Sync now**, and its status (last received, last sent, and whether the last sync failed).
 - **Set a manual address** (an IP address and port, `192.168.1.7:4455`; a device name is not accepted) for a paired device on your own network that has not been found automatically, for example right after it restarted.
   Enter the address the other device shows as *This device's address* at the foot of its Sync & devices tab; it stays the same across restarts.
   It does not reach a device on another network: use the internet fallback for that.
