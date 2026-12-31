@@ -152,9 +152,9 @@ function openPage(loc: Extract<NavLocation, { kind: 'page' }>): void {
     useNavigationStore.getState().setView('page-editor')
     return
   }
-  // Forward to a page Back popped, a page deeper in the stack, or one whose
-  // tab was closed, with an empty one left: open it in the active tab, under its current title in
-  // case it was renamed since.
+  // Forward to a page Back popped, a page deeper in the stack, or one whose tab was closed, with
+  // an empty one left: open it in the active tab, under its current title in case it was renamed
+  // since.
   const resolve = useResolveStore.getState()
   const title = resolve.has(loc.pageId) ? resolve.resolveTitle(loc.pageId) : loc.title
   useTabsStore.getState().navigateToPage(loc.pageId, title)
