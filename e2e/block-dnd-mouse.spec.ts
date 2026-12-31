@@ -284,7 +284,7 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
   test('the drop indicator renders at the projected depth when nudged right', async ({ page }) => {
     await openSeededPage(page)
     const ids = await blockIds(page)
-    const gs4 = ids[3] as string
+    const [, , gs3, gs4] = ids
 
     // The per-row drop indicator only renders on the OVER row, never on the
     // active drag row itself (`SortableBlockWrapper`: `overId === block.id &&
@@ -319,12 +319,8 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     const overRow = page.locator(`li[data-block-id="${gs4}"]`)
     const bar = overRow.locator('.drop-indicator').first()
     await expect(bar).toBeVisible()
-    // marginLeft is `var(--indent-width) * depth`; at depth ≥ 1 it is indented
-    // from the gutter (non-zero left margin).
-    const marginLeft = await bar.evaluate(
-      (el) => Number.parseFloat(getComputedStyle(el).marginLeft) || 0,
-    )
-    expect(marginLeft).toBeGreaterThan(0)
+    // It starts where the text will, read once the block has landed.
+    const barLeft = (await bar.boundingBox())?.x ?? Number.NaN
 
     // The whole over-row carries the committed faint tint (Notion/Logseq
     // landing-row idiom), not just the 5px bar. The class resolves to a
@@ -335,5 +331,16 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
 
     // …and the tint is dropped once the drag ends (no over-target).
     await expect(overRow).not.toHaveClass(/bg-\(--accent-blue\)\/5/)
+
+    const landed = page.locator(`li[data-block-id="${gs3}"]`)
+    await expect(landed).toHaveAttribute('aria-level', '2')
+    await expect
+      .poll(() =>
+        landed.getByTestId('block-static').evaluate((el) => {
+          const inset = Number.parseFloat(getComputedStyle(el).paddingLeft)
+          return el.getBoundingClientRect().left + inset
+        }),
+      )
+      .toBeCloseTo(barLeft, 0)
   })
 })

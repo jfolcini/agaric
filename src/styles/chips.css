@@ -391,6 +391,8 @@
    out of an embed. */
 .embed-tree {
   @apply py-0.5;
+  /* An embed is a box of its own, whose lines all take its `px-3`. */
+  --block-inset: 0.75rem;
 }
 /* The dot hangs beside the first line, so every line starts under the first one's text. The
    editor in an unlocked row keeps the text's size and place. */

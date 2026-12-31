@@ -18,8 +18,7 @@
  *
  * A task is a list kind too: a block holding a task state shows its
  * checkbox and no marker, whatever style it stores, and is numbered and keyed
- * as a plain block (`shownStyleOf`). The blocks under it start past its
- * checkbox, as its text does (`tasksOf`).
+ * as a plain block (`shownStyleOf`).
  *
  * Ctrl+Z here is the editor's history, which gives back text only. A style a
  * block's leaving its list took off comes back with the undo of that change
@@ -48,7 +47,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { listMarkerText } from '@/lib/list-marker-glyph'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { type ListStyle, listStyleFromRows, shownListStyle } from '@/lib/list-style'
-import { countTasksAtOrAbove, type FlatBlock } from '@/lib/tree-utils'
+import type { FlatBlock } from '@/lib/tree-utils'
 
 /** A block in the page's order, and whether it shows a list marker (`docShowsListMarker`). */
 type OutlineItem = Pick<FlatBlock, 'id' | 'depth'> & { marked: boolean }
@@ -91,7 +90,6 @@ export class PageLists {
   /** The document `items` were taken from; none before the first `layout`. */
   private laidOut: PMNode | null = null
   private markers = new Map<string, string>()
-  private tasksAbove = new Map<string, number>()
   private readonly listeners = new Map<string, Set<() => void>>()
   /** The style each block last left its list with, and the editor's undo depth just after. */
   private readonly left = new Map<string, { style: ListStyle; depth: number }>()
@@ -124,7 +122,7 @@ export class PageLists {
     return shownListStyle(this.styleOf(id), this.isTask(id))
   }
 
-  /** A block's task state may have changed: its marker, the numbering and the blocks under it follow. */
+  /** A block's task state may have changed: its marker and the numbering follow. */
   tasksChanged(): void {
     this.redraw()
   }
@@ -132,11 +130,6 @@ export class PageLists {
   /** The marker block `id` shows: `•`, `N.`, or nothing. */
   markerOf(id: string): string {
     return this.markers.get(id) ?? ''
-  }
-
-  /** How many of block `id`'s ancestors are tasks: its text starts past that many checkboxes. */
-  tasksOf(id: string): number {
-    return this.tasksAbove.get(id) ?? 0
   }
 
   /** Hold the styles a read of the page found. */
@@ -233,7 +226,7 @@ export class PageLists {
     return back
   }
 
-  /** Call `listener` when the marker block `id` shows, or the tasks above it, change. */
+  /** Call `listener` when the marker block `id` shows changes. */
   subscribe(id: string, listener: () => void): () => void {
     let set = this.listeners.get(id)
     if (set === undefined) {
@@ -245,7 +238,7 @@ export class PageLists {
     return () => set.delete(listener)
   }
 
-  /** Work the markers and the tasks above out again, and tell the blocks where either changed. */
+  /** Work the markers out again, and tell the blocks where theirs changed. */
   private redraw(): void {
     // A block that shows no marker breaks a run of numbered siblings, as a plain one does.
     const unmarked = new Set(this.items.filter((item) => !item.marked).map((item) => item.id))
@@ -261,13 +254,6 @@ export class PageLists {
     )
     for (const id of this.markers.keys()) if (!next.has(id)) changed.add(id)
     this.markers = next
-    const above = countTasksAtOrAbove(this.items, ({ id }) => this.isTask(id))
-    for (const [id, count] of above) {
-      const tasksAbove = count - (this.isTask(id) ? 1 : 0)
-      if (tasksAbove !== this.tasksOf(id)) changed.add(id)
-      above.set(id, tasksAbove)
-    }
-    this.tasksAbove = above
     for (const id of changed) for (const listener of this.listeners.get(id) ?? []) listener()
   }
 }

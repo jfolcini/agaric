@@ -4,27 +4,26 @@
  * Wraps EditableBlock with sortable behavior. A row's first glyph, its task
  * checkbox or its text, starts the column's edge, and what leads it hangs left
  * of that edge (`--block-hang`, `index.css`). Layout:
- * - Desktop: a narrow control lane (grip handle, hover-gated; the multi-select
- *   checkbox while a selection is active), then a parent's collapse chevron,
- *   just left of the edge, then the task checkbox, then the text.
- * - Touch: no lane. The chevron, the task checkbox, then the text; on a phone a
- *   top-level parent's chevron ends the row instead, as the margin left of its
- *   text cannot hold a 44 px target. The row itself takes the one touch
+ * - Each of what leads the text takes one cell of the block grid
+ *   (`--block-cell`, `layout.css`), and none is left empty between them.
+ * - Desktop: the grip (hover-gated; the multi-select checkbox while a
+ *   selection is active), then a parent's collapse chevron, then the edge.
+ * - Touch: no grip. A tablet's chevron stands before the edge; a phone's ends
+ *   the row, as the margin left of a top-level block's text cannot hold a
+ *   44 px target. The row itself takes the one touch
  *   gesture: hold, then drag to move or release to open the menu.
  * - Below-block metadata row: priority badge, due / scheduled chips, repeat
  *   indicator, property chips and the attachment badge, left-aligned under the
  *   text and always visible.
- * - A faint indent guide per nesting level, down from the bullet of the block it
- *   hangs from.
- * - One frame around all of it, which draws the editing box: it holds the grip
- *   and the chevron, as page mode's frame does.
+ * - A faint indent guide per nesting level, down from the centre of the first
+ *   box of the block it hangs from.
+ * - One frame around all of it, which draws the editing box: it starts at the
+ *   first of them, and holds no empty cell.
  *
- *   Desktop:          ( [grip] [chevron?] | [checkbox] [content]          )
- *                     (                                [metadata row]     )
- *   Touch:            (        [chevron?] | [checkbox] [content]          )
- *                     (                                [metadata row]     )
- *   Phone, top level: (                   | [checkbox] [content] [chevron?] )
- *                     (                                [metadata row]     )
+ *   Desktop, parent: ( [grip] [chevron] | [checkbox?] [content]           )
+ *   Desktop, leaf:            ( [grip]  | [checkbox?] [content]           )
+ *   Tablet, parent:         ( [chevron] | [checkbox?] [content]           )
+ *   Phone, parent:                    ( | [checkbox?] [content] [chevron] )
  *
  * History, Delete, Zoom and the indent/dedent + move ops live in the
  * right-click / long-press context menu (touch-friendly), not the gutter.
@@ -236,29 +235,28 @@ type PropertyEditorProps = Pick<
 >
 
 /**
- * One faint line per ancestor (`guides`), each down from that ancestor's
- * bullet (`--bullet-center`, past its first glyph's x), so the line joins a
- * parent to its children; that x starts past the ancestor's hang, depth and
- * the tasks above it.
+ * One faint line per level above the row, down from the centre of that ancestor's first box: its
+ * checkbox, bullet or number, or under its first letter. A level is a cell wide, so each passes
+ * through the centre of a cell of this row (`.indent-guide`, which leaves it out where a glyph or
+ * the row's frame shows). `frameCells`: how many cells left of its edge that frame spans.
  */
-function IndentGuides({ guides }: { guides: string }): React.ReactElement | null {
-  if (guides === '') return null
-  return (
-    <>
-      {guides.split(' ').map((tasks, level) => (
-        <span
-          // oxlint-disable-next-line react/no-array-index-key -- a level is its position; the list only grows or shrinks at its end
-          key={level}
-          aria-hidden="true"
-          data-testid="indent-guide"
-          className="indent-guide"
-          style={{
-            left: `calc(var(--block-hang) + var(--indent-width) * ${level} + var(--block-tree-task-shift) * ${tasks} + var(--bullet-center) - 0.5px)`,
-          }}
-        />
-      ))}
-    </>
-  )
+function IndentGuides({ depth, frameCells }: { depth: number; frameCells: number }) {
+  return Array.from({ length: depth }, (_, level) => {
+    const cell = depth - level
+    return (
+      <span
+        key={level}
+        aria-hidden="true"
+        data-testid="indent-guide"
+        data-cell={cell}
+        data-frame={cell <= frameCells ? 'in' : cell === frameCells + 1 ? 'beside' : undefined}
+        className="indent-guide"
+        style={{
+          left: `calc(var(--block-hang) + var(--indent-width) * ${level} + var(--block-mark-center) - 0.5px)`,
+        }}
+      />
+    )
+  })
 }
 
 interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
@@ -266,9 +264,8 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   content: string
   isFocused: boolean
   isTouchDevice: boolean
-  /** Touch in a phone's layout: a top-level row's chevron ends the row (`BlockCollapseControl`'s `atRowEnd`). */
+  /** Touch in a phone's layout: a parent's chevron ends the row (`BlockCollapseControl`'s `atRowEnd`). */
   isPhone: boolean
-  depth: number
   swipeTranslateX: number
   /** Its menu is open: the row keeps the hover's tint while the pointer is on the menu. */
   menuOpen: boolean
@@ -306,6 +303,19 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
 }
 
 /**
+ * Where a row's frame starts and its text lands (`--block-hang` in all): just left of the outermost
+ * cell the row fills, so no frame holds an empty one. With a mouse that cell is the grip's, before
+ * a parent's chevron or beside a leaf's text; with a finger, which has no grip, the chevron's on a
+ * tablet. Any other row's starts at the text box.
+ */
+function frameEdgeClass(isTouch: boolean, chevronBeside: boolean): string {
+  if (!isTouch) return cn('pl-(--block-frame-pad)', !chevronBeside && 'ml-(--block-cell)')
+  return chevronBeside
+    ? 'pl-[calc(var(--block-hang)-var(--block-inset))]'
+    : 'ml-[calc(var(--block-hang)-var(--block-inset))]'
+}
+
+/**
  * The sliding content wrapper: narrow gutter + inline controls +
  * property editor + editor body + collapsible attachment list. Extracted to a
  * pure subcomponent so its branchy presentational logic (slide transform,
@@ -322,7 +332,6 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     isFocused,
     isTouchDevice,
     isPhone,
-    depth,
     swipeTranslateX,
     menuOpen,
     hasChildren,
@@ -372,7 +381,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
   const restingDay = isFocused || keyboardInside ? null : pageRestingDay
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
-  const chevronAtRowEnd = isPhone && depth === 0
+  const chevronBeside = hasChildren && !isPhone
   const isClosedTask = isClosedTaskState(todoState)
   const textId = useId()
   const { t } = useTranslation()
@@ -402,7 +411,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
       className={cn(
         // `items-start` + the controls' `min-h-block-line` (the first text
         // line box) keep the leading controls on the FIRST text line.
-        'relative flex items-start gap-(--block-gap) w-full max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-1.5 min-w-0',
+        'relative flex items-start gap-1 w-full max-sm:flex-wrap max-sm:gap-y-1.5 min-w-0',
         // Token-driven transition (respects prefers-reduced-motion).
         isSliding && 'swipe-content-sliding',
       )}
@@ -422,7 +431,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     >
       {/* The row's frame: everything the block shows, the grip and the chevron
             that hang left of its text included, so the editing box holds them
-            and starts where page mode's frame does (`page-mode-frame`). It
+            and no empty cell (`frameEdgeClass`). It
             draws the editing box while the block is edited and the cursor
             row's ring; a selected block shows only its checked selection
             checkbox. The ring shows on `:focus` once a key was pressed
@@ -435,22 +444,19 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the frame only hands a press on its empty places to the text, which has the keys */}
       <div
         className={cn(
-          'relative flex flex-1 min-w-0 items-start gap-(--block-gap) rounded-md transition-colors ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
+          'block-frame relative flex flex-1 min-w-0 items-start rounded-md transition-colors ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
           // The hover mark is the editing box's shape, the grip and the chevron inside it.
           isFocused ? 'block-editing' : menuOpen ? 'bg-accent/50' : 'hover:bg-accent/50',
-          // A phone's top-level frame would start at the screen's edge, its
-          // chevron ending the row: it moves right, its content where it was,
-          // and on the right it stops at the pane's padding, as far from the
-          // scrollbar, which overlays that padding, as from the left edge.
-          isPhone && depth === 0 && 'ml-2 [&>:first-child]:-ml-2',
+          frameEdgeClass(isTouchDevice, chevronBeside),
           isDragOver && FILE_DROP_RING,
         )}
         data-testid="block-frame"
+        data-menu-open={menuOpen || undefined}
         onMouseDown={pressEmptyPlace}
         onClick={pressEmptyPlace}
       >
         {/* ── Leading control lane (desktop) — drag handle ── */}
-        {/* `justify-end` keeps the grip hugging the chevron's slot. Touch
+        {/* A parent's chevron stands in the cell after it. Touch
             reserves nothing: the row is the drag activator, so only the
             multi-select checkbox renders here, and only while a selection is
             active. */}
@@ -462,7 +468,12 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             onSelect={onSelect}
           />
         ) : (
-          <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
+          <div
+            className={cn(
+              'block-control-lane relative z-10 flex flex-shrink-0 items-center justify-center min-h-block-line w-(--block-box) text-[length:var(--block-box)]',
+              chevronBeside && 'mr-(--block-cell)',
+            )}
+          >
             <BlockGutterControls
               blockId={blockId}
               content={content}
@@ -474,12 +485,18 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           </div>
         )}
 
-        {/* ── Collapse chevron — out of flow, in the text box's inset just left
-            of the first glyph (`--block-hang`), on the first line. A touch
-            row's selection checkbox sits in flow before the text and moves it
-            right by its touch-target slot and the gap, so the chevron moves with it. ── */}
-        {hasChildren && !chevronAtRowEnd && (
-          <div className="pointer-events-none absolute top-0 z-10 left-[calc(var(--block-hang)-1rem)] [.touch-select-slot~&]:left-[calc(var(--block-hang)-1rem+var(--touch-target)+var(--block-gap))] flex min-h-block-line items-center">
+        {/* ── Collapse chevron — out of flow, in the cell beside the text, on the first
+            line. A tablet's is the frame's first, centred as the larger checkbox of the
+            row above is (`--block-mark-center`). ── */}
+        {chevronBeside && (
+          <div
+            className={cn(
+              'pointer-events-none absolute top-0 z-10 flex min-h-block-line items-center text-[length:var(--block-box)]',
+              isTouchDevice
+                ? 'left-[calc(var(--block-frame-pad)+var(--block-mark-center)-var(--block-box)/2)]'
+                : 'left-[calc(var(--block-frame-pad)+var(--block-cell))]',
+            )}
+          >
             <BlockCollapseControl
               blockId={blockId}
               isCollapsed={isCollapsed}
@@ -566,9 +583,9 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           />
         </div>
 
-        {/* ── Collapse chevron (a phone's top-level row) — the row's right end,
+        {/* ── Collapse chevron (a phone's row) — the row's right end,
             first text line, after the text in the tab order as on screen ── */}
-        {hasChildren && chevronAtRowEnd && (
+        {hasChildren && isPhone && (
           <BlockCollapseControl
             blockId={blockId}
             isCollapsed={isCollapsed}
@@ -595,13 +612,6 @@ interface SortableBlockProps {
   isFocused: boolean
   /** Depth in the block tree (0 = root level). */
   depth?: number | undefined
-  /** How many of its ancestors are tasks: its text starts past that many checkboxes. */
-  tasksAbove?: number | undefined
-  /**
-   * Its ancestors' `tasksAbove`, outermost first, space-separated: one indent
-   * guide each, down from that ancestor's bullet. Empty at the root.
-   */
-  guides?: string | undefined
   rovingEditor: RovingEditorHandle
   /** Whether this block has something to fold: children, or a heading's section (#7040). */
   hasChildren?: boolean | undefined
@@ -647,8 +657,6 @@ function SortableBlockInner({
   content,
   isFocused,
   depth = 0,
-  tasksAbove,
-  guides = '',
   rovingEditor,
   hasChildren = false,
   isCollapsed = false,
@@ -901,10 +909,7 @@ function SortableBlockInner({
     transition,
     // The row being dragged is an empty place of its own height: its text is on the ghost.
     opacity: isDragging ? 0 : 1,
-    paddingLeft:
-      depth > 0
-        ? `calc(var(--indent-width) * ${depth} + var(--block-tree-task-shift) * ${tasksAbove})`
-        : undefined,
+    paddingLeft: depth > 0 ? `calc(var(--indent-width) * ${depth})` : undefined,
   }
 
   return (
@@ -1002,7 +1007,10 @@ function SortableBlockInner({
         />
       )}
 
-      <IndentGuides guides={guides} />
+      <IndentGuides
+        depth={depth}
+        frameCells={(isTouchDevice ? 0 : 1) + (hasChildren && !isPhone ? 1 : 0)}
+      />
 
       {/* Sliding content wrapper (gutter + inline controls + editor body +
           attachment list). Extracted to a pure subcomponent so its branchy
@@ -1013,7 +1021,6 @@ function SortableBlockInner({
         isFocused={isFocused}
         isTouchDevice={isTouchDevice}
         isPhone={isPhone}
-        depth={depth}
         swipeTranslateX={swipeTranslateX}
         menuOpen={contextMenu !== null}
         hasChildren={hasChildren}

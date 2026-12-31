@@ -245,15 +245,15 @@ describe('PageModeEditor', () => {
     [true, false, false],
     [false, true, false],
   ])(
-    'narrows the lane (`index.css`) on a phone only: touch %s, narrow %s, narrowed %s, with no a11y violations',
-    async (isTouch, isMobile, narrowed) => {
+    'takes the phone layout (`editor.css`) on a phone only: touch %s, narrow %s, phone %s, with no a11y violations',
+    async (isTouch, isMobile, phone) => {
       touch = isTouch
       mobile = isMobile
       const { pageId } = seedPage(['first'])
       const { container } = renderPageMode(pageId)
       const editor = await editorIn(container)
 
-      expect(editor.view.dom.parentElement?.classList.contains('page-mode-phone')).toBe(narrowed)
+      expect(editor.view.dom.parentElement?.classList.contains('page-mode-phone')).toBe(phone)
       await waitFor(async () => {
         expect(await axe(container)).toHaveNoViolations()
       })

@@ -140,7 +140,7 @@ describe('BlockDndOverlay', () => {
     )
 
     expect(screen.getByTestId('sortable-block-overlay').style.paddingLeft).toBe(
-      'calc(var(--indent-width) * 2)',
+      'calc(var(--block-hang) + var(--indent-width) * 2 - 0.75rem - 1px)',
     )
   })
 

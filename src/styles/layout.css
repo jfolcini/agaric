@@ -26,9 +26,16 @@
   }
 }
 
-/* ── Indent width (responsive) ─────────────────────────────────────── */
+/* ── Indent width ──────────────────────────────────────────────────── */
+/* Registered so that a drag reads it in px (`resolveIndentWidth`). */
+@property --indent-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 24px;
+}
 :root {
-  --indent-width: 24px;
+  /* One cell of the block grid (`--block-cell`, below). */
+  --indent-width: var(--block-cell);
   /* How far an indent guide (`.indent-guide`) reaches above its row. Block rows
    * sit flush; the name stays because the custom CSS token list promises it
    * (`docs/features/appearance.md`). */
@@ -37,13 +44,6 @@
 :root {
   @variant coarse {
     --block-row-gap: 0.375rem;
-  }
-}
-/* A phone's window (`usePhoneLayout`'s width) spares less per level, but still
- * room for a child's chevron between its parent's guide and its text. */
-@media (width < 48rem) {
-  :root {
-    --indent-width: 20px;
   }
 }
 
@@ -62,61 +62,60 @@
   }
 }
 
-/* A block's leading controls, in block mode's row (`SortableBlock`) and page
- * mode's gutter alike, so a line's text lands at one x in both. The text starts
- * the column's edge, and what leads it hangs left of that edge
- * (`--block-hang`): the lane, which holds the grip (a 1em glyph and `p-0.5`)
- * and keeps 0.25rem clear of the box it starts; the gap; the text box's own
- * inset (`.ProseMirror`, `StaticBlock`), where the chevron sits. A
- * task's checkbox (`task-marker`) starts on the edge, its `p-0.5` hanging, so
- * its text sits the checkbox, the gap and the inset further in
- * (`--block-task-shift`), and so does each block under a task, once per task
- * above it (`countTasksAtOrAbove`): a child starts one indent step past its
- * parent's text. A coarse pointer has no lane, and block mode there adds no
- * shift per task (`--block-tree-task-shift`): a phone's narrow column cannot
- * spare it once per nested task. The column keeps room for what hangs
- * (`--block-room`, `outline-column`): the lane, and the grip left of it while
- * the selection checkbox takes the lane. */
+/* The block grid, in block mode's row (`SortableBlock`) and page mode's alike.
+ * What leads a line of text stands in cells as wide as a line is high
+ * (`--block-cell`): a box of one text size (`--block-box`) and the air after it
+ * (`--block-inset`, which the text box pads by). The text starts on a cell's
+ * edge, the column's edge. In the cell that starts there stands a task's
+ * checkbox, a bullet or a number, whose text starts the next cell. With a
+ * mouse, what hangs left of the edge packs towards the text: a parent's chevron
+ * beside it and the grip before that, or a leaf's grip beside it, so no row
+ * keeps an empty cell between what it shows. A child starts one cell in,
+ * whatever its parent is, so the line down from the centre of a block's first
+ * box (`--block-mark-center`) passes through the centre of a cell in every row
+ * under it.
+ *
+ * `--block-hang` is how far the widest row's frame starts left of the edge, and
+ * `--block-room` what the column keeps free there (`outline-column`): a cell
+ * more, for the grip while the selection checkbox takes its cell. */
 :root {
-  --block-lane: calc(var(--agaric-font-size, 1rem) + 0.5rem);
-  --block-checkbox: calc(var(--agaric-font-size, 1rem) + 0.25rem);
-  --block-chip-height: calc(var(--agaric-font-size, 1rem) * 1.25);
-  --block-gap: 0.25rem;
-  --block-inset: 0.75rem;
-  --block-hang: calc(var(--block-lane) + var(--block-gap) + var(--block-inset));
-  --block-room: calc(var(--block-hang) + var(--block-lane));
-  /* How far before the edge the checkbox's box (`BlockInlineControls`) starts. */
-  --block-controls-lead: var(--block-inset);
-  --block-task-shift: calc(
-    var(--block-checkbox) - 0.125rem + var(--block-gap) + var(--block-inset)
-  );
-  --block-tree-task-shift: var(--block-task-shift);
-  /* What the chevron leaves clear of the first glyph, a heading's or a bullet's. */
-  --chevron-clearance: 0.125rem;
-  /* A bullet's dot (`.list-marker`), and the x of its centre past the text's edge,
-   * which the indent guides drop from. */
-  --bullet-size: calc(var(--agaric-font-size, 1rem) * 0.375);
-  --bullet-lead: calc(var(--agaric-font-size, 1rem) * 0.1875);
-  --bullet-center: calc(var(--bullet-lead) + var(--bullet-size) / 2);
+  --block-box: var(--agaric-font-size, 1rem);
+  --block-cell: calc(1.5 * var(--block-box));
+  --block-inset: calc(var(--block-cell) - var(--block-box));
+  --block-frame-pad: calc(0.25 * var(--block-box));
+  --block-hang: calc(var(--block-frame-pad) + 2 * var(--block-cell));
+  --block-room: calc(var(--block-hang) + var(--block-cell));
+  --block-mark-center: calc(var(--block-box) / 2);
+  --block-chip-height: calc(1.25 * var(--block-box));
+  /* How far past the edge the text of a task, a bullet or a number starts. */
+  --block-task-shift: var(--block-cell);
+  /* A bullet's dot (`.list-marker`), centred where a checkbox would be. */
+  --bullet-size: calc(0.375 * var(--block-box));
+  --bullet-lead: calc(var(--block-mark-center) - var(--bullet-size) / 2);
   /* A list marker's box and the space after it, which a list item's lines hang past. */
-  --list-marker-width: 1.25em;
-  --list-marker-gap: 0.375rem;
-}
-:root {
-  @variant coarse {
-    --block-hang: calc(var(--block-gap) + var(--block-inset));
-    /* A top-level chevron's 44 px hit area, which ends `--chevron-clearance` short
-     * of its block's first glyph, so a tablet's pane does not clip it against the sidebar. */
-    --block-room: calc(var(--block-hang) + 1.75rem + var(--chevron-clearance));
-    --block-controls-lead: var(--block-hang);
-    --block-tree-task-shift: 0px;
+  --list-marker-width: 1em;
+  --list-marker-gap: 0.5em;
 
-    /* A phone's top-level chevron ends its row instead (`SortableBlock`, `.page-mode-phone`). */
-    @media (width < 48rem) {
-      --block-room: var(--block-hang);
+  /* A whole pixel, or the dot is drawn oval. */
+  @supports (width: round(1px, 1px)) {
+    --bullet-size: round(0.375 * var(--block-box), 1px);
+  }
+  @variant coarse {
+    /* No grip. A phone's chevron ends the row, as the margin there is too narrow
+     * for a 44 px target, so nothing hangs left of the text. */
+    --block-hang: var(--block-inset);
+    --block-room: var(--block-hang);
+    /* The checkbox is drawn an eighth larger for a finger (`TaskCheckbox`). */
+    --block-mark-center: calc(0.5625 * var(--block-box));
+
+    /* A tablet's stands beside the text, and the column keeps its hit area clear. */
+    @media (width >= 48rem) {
+      --block-hang: calc(var(--block-frame-pad) + var(--block-cell));
+      --block-room: calc(var(--block-inset) + var(--touch-target));
     }
   }
 }
+
 /* Block mode's checkbox sits on the text edge (`BlockInlineControls`); its hit
  * area ends where the text box starts, so a tap just left of the text edits
  * the block instead of ticking the task. */
@@ -124,7 +123,7 @@
   @variant coarse {
     &::before {
       left: auto;
-      right: calc(-1 * var(--block-gap));
+      right: 0;
       transform: translateY(-50%);
     }
   }
@@ -149,6 +148,7 @@
     }
   }
 }
+
 /* The chevron's hit area ends with the chevron, short of the block's first glyph,
  * so a tap there edits the text or ticks the task rather than folding. */
 .collapse-toggle {
@@ -161,12 +161,96 @@
   }
 }
 
-/* A faint line down each nesting level of block mode's tree (`SortableBlock`),
- * from the bullet of the block it hangs from (`--bullet-center`). The border
- * token's hairline, which `prefers-contrast` darkens. */
+/* A faint line down each nesting level, from the centre of the first box of the
+ * block it hangs from (`--block-mark-center`): block mode's (`SortableBlock`) and
+ * page mode's (`page-tasks.ts`). `data-cell` counts the cells from its row's edge
+ * out to it. The border token's hairline, which `prefers-contrast` darkens. */
 .indent-guide {
   @apply pointer-events-none absolute bottom-0 w-px bg-border/70;
-  top: calc(-1 * (var(--block-row-gap) + var(--heading-room, 0px)));
+  /* Up over the space above its row. */
+  --reach: calc(var(--block-row-gap) + var(--heading-room, 0px));
+  top: calc(-1 * var(--reach));
+}
+/* The middle of its row's first line, where the chevron and the grip stand. */
+.sortable-block {
+  --mark-y: calc(
+    var(--block-pad) + var(--block-first-line) / 2 + var(--marker-drop) - var(--frame-lift)
+  );
+}
+.page-mode-editor [data-page-block] {
+  --mark-y: calc(var(--block-first-line) / 2 + var(--marker-drop));
+}
+
+/* No line runs through a glyph: it breaks around the chevron or the grip its cell
+ * holds while that shows. In block mode those are the cells the row's frame spans
+ * (`data-frame='in'`), or, while the selection checkbox has the grip's, the one
+ * beside it. A collapsed bullet's chevron hides at rest (`.list-marker`). */
+.sortable-block:is(:hover, :focus-within, .block-active) > .indent-guide[data-frame='in'],
+.sortable-block:is(:hover, :focus-within, .block-active):has(.drag-handle-beside)
+  > .indent-guide[data-frame='beside'],
+li[aria-expanded='false']
+  > .sortable-block:not(:has(.list-marker[data-list-style='bullet']))
+  > .indent-guide[data-frame='in'][data-cell='1'],
+[data-touch] .sortable-block > .indent-guide[data-frame='in'],
+:not(.page-mode-phone)
+  > .page-mode-editor
+  > :is(
+    [data-page-grip-on],
+    :has(> .page-block-gutter):is(:hover, :focus-within, .block-active),
+    :has(> .page-block-gutter > [data-collapsed='true']):not(
+      :has(> .list-marker[data-list-style='bullet'])
+    )
+  )
+  > .indent-guide[data-cell='1'],
+:not(.page-mode-phone)
+  > .page-mode-editor
+  > [data-page-grip-on]:has(> .page-block-gutter)
+  > .indent-guide[data-cell='2'],
+[data-touch]
+  :not(.page-mode-phone)
+  > .page-mode-editor
+  > :has(> .page-block-gutter)
+  > .indent-guide[data-cell='1'] {
+  --break: calc(var(--reach) + var(--mark-y) - var(--block-box) / 2);
+  mask-image: linear-gradient(
+    #000 var(--break),
+    transparent var(--break) calc(var(--break) + var(--block-box)),
+    #000 0
+  );
+}
+
+/* Nor inside a frame that shows: the fill under the mouse or behind an open menu,
+ * the editing box, the keyboard's ring. Its row's lines stop at the frame's top,
+ * and the next row's start at its bottom. They are left out, not covered: the fill
+ * is translucent, and a journal day has a picture behind it. */
+.sortable-block:has(> * > .block-frame:is(.block-editing, [data-menu-open])),
+:root:not([data-touch]) .sortable-block:has(> * > .block-frame:hover),
+:root:not([data-pointer], [data-touch]:not([data-keyboard])) li:focus > .sortable-block {
+  & > .indent-guide[data-frame='in'] {
+    bottom: 100%;
+    mask-image: none;
+  }
+}
+li:has(> .sortable-block > * > .block-frame:is(.block-editing, [data-menu-open])),
+:root:not([data-touch]) li:has(> .sortable-block > * > .block-frame:hover),
+:root:not([data-pointer], [data-touch]:not([data-keyboard])) li:focus {
+  & + li > .sortable-block > .indent-guide {
+    --block-row-gap: 0px;
+  }
+}
+
+/* A row's frame is centred on the capitals of its first line, where the marks
+ * stand too: a face that sits low on its line (`--marker-drop`) is lifted by a
+ * whole pixel, so its letters stay sharp. */
+.sortable-block {
+  --frame-lift: min(1px, var(--marker-drop));
+}
+.block-frame {
+  padding-bottom: var(--frame-lift);
+
+  & > * {
+    margin-top: calc(-1 * var(--frame-lift));
+  }
 }
 
 /* A column the outline's text starts (`PageHeader`, `PageEditor`, `JournalPage`):

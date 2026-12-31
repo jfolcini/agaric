@@ -14,7 +14,6 @@ import { metaChipVariants } from '@/components/ui/meta-chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useIsTouch } from '@/hooks/useIsTouch'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import { dueDateColor, formatCompactDate } from '@/lib/date-utils'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
@@ -109,15 +108,14 @@ export interface BlockMetadataRowProps {
 }
 
 /**
- * The collapse chevron's classes, page mode's chevron's too: the glyph's own
- * width, a rem less `--chevron-clearance`, so it fits the text box's inset and
- * stops short of the block's first glyph, and a
+ * The collapse chevron's classes, page mode's chevron's too: a grid box wide
+ * (`--block-box`), and a
  * 44 px hit area that adds no width (`touch-hit-area`, ending with the chevron,
  * `index.css`). It takes the pointer though its frame does not, so a hidden one
- * leaves a click in the inset to the text box.
+ * leaves a click there to what is under it.
  */
 export const COLLAPSE_TOGGLE_BASE =
-  'collapse-toggle pointer-events-auto flex w-[calc(1rem-var(--chevron-clearance))] flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition-opacity focus-ring-visible active:scale-95 touch-hit-area'
+  'collapse-toggle pointer-events-auto flex w-(--block-box) flex-shrink-0 items-center justify-center text-muted-foreground hover:text-foreground transition-opacity focus-ring-visible active:scale-95 touch-hit-area'
 
 /**
  * An expanded parent's chevron on a fine pointer: hidden at rest (see `BlockCollapseControl`).
@@ -131,19 +129,19 @@ export interface BlockCollapseControlProps {
   isCollapsed: boolean
   /** Coarse pointer: the chevron is always visible. */
   isTouch: boolean
-  /** A phone's top-level parent: the chevron ends the row, a 44 px box (`SortableBlock`). */
+  /** A phone's parent: the chevron ends the row, a 44 px box (`SortableBlock`). */
   atRowEnd?: boolean | undefined
   onToggleCollapse?: ((blockId: string) => void) | undefined
 }
 
 /**
  * The collapse chevron of a block with children (the caller renders none for
- * a leaf). It sits just clear of the block's first glyph (`--chevron-clearance`),
- * in the text box's inset, centred on the first text line. A collapsed bullet's
+ * a leaf). It stands in the cell beside the block's first glyph, centred on the
+ * first text line. A collapsed bullet's
  * hides at rest, its dot's ring saying it is collapsed (`index.css`).
  * Desktop: hover-revealed while expanded. Touch: always visible; the row itself
- * is the touch drag activator, so the chevron only toggles. On a phone a
- * top-level parent's ends the row instead (`atRowEnd`): the margin left of its
+ * is the touch drag activator, so the chevron only toggles. On a phone it
+ * ends the row instead (`atRowEnd`): the margin left of a top-level block's
  * text is too narrow for a 44 px target.
  */
 export function BlockCollapseControl({
@@ -186,7 +184,8 @@ export function BlockCollapseControl({
             // collapsed block ALSO stays visible at rest (above): it is the
             // only affordance to reveal the hidden children.
             isCollapsed && 'text-foreground',
-            atRowEnd && 'touch-target h-block-line',
+            // Its glyph ends where the row's text ends, the text box's inset short of the frame.
+            atRowEnd && 'touch-target h-block-line justify-end pr-(--block-inset)',
           )}
           data-testid="collapse-toggle"
           data-collapsed={isCollapsed}
@@ -458,37 +457,25 @@ export const BlockInlineControls = React.memo(
     todoState,
     onSetTodo,
   }: BlockInlineControlsProps): React.ReactElement | null => {
-    const isTouch = useIsTouch()
-
     // Only a task has a checkbox, so a plain line keeps no room for one: a
-    // task is set by `/todo`, Ctrl+Enter or the block menu. On touch the empty
-    // box stays, as the row gap after it lines a plain line's text up with the
-    // heading (`BlockListRenderer`).
+    // task is set by `/todo`, Ctrl+Enter or the block menu.
     const task = todoState || null
-    if (task === null && !isTouch) return null
+    if (task === null) return null
 
     return (
       <div
-        className={cn(
-          // `min-h-block-line` is the first text line box, so the checkbox
-          // centres on the first line of a wrapped block.
-          'inline-controls flex items-center flex-shrink-0 gap-1 min-h-block-line max-sm:flex-shrink max-sm:w-auto max-sm:gap-x-1',
-          // The checkbox starts on the text edge of a plain line (the text box's
-          // `--block-inset`), its own `p-0.5` hanging before it (`--block-controls-lead`).
-          task !== null && 'pl-[calc(var(--block-controls-lead)-0.125rem)]',
-          // Touch: its larger box takes the right padding, and the row's gap is all
-          // that parts it from the text box, so the editing frame starts clear of it.
-          isTouch && task !== null && '[&>.task-marker]:pr-0',
-        )}
+        // `min-h-block-line` is the first text line box, so the checkbox centres on the first
+        // line of a wrapped block. It starts on the text edge of a plain line (the text box's
+        // `--block-inset`), its own `p-0.5` hanging before it, and the text box starts a cell on.
+        // On touch its larger box takes the right padding.
+        className="inline-controls flex w-(--block-cell) flex-shrink-0 items-center min-h-block-line pl-[calc(var(--block-inset)-0.125rem)] coarse:[&>.task-marker]:pr-0"
       >
-        {task !== null && (
-          <TaskMarkerButton
-            blockId={blockId}
-            textId={textId}
-            todoState={task}
-            onSetTodo={onSetTodo}
-          />
-        )}
+        <TaskMarkerButton
+          blockId={blockId}
+          textId={textId}
+          todoState={task}
+          onSetTodo={onSetTodo}
+        />
       </div>
     )
   },

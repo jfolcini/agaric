@@ -248,10 +248,7 @@ export function WeekColumns({
   const tabStop = (entries.find((e) => e.dateStr === headInUse) ?? entries[0])?.dateStr
   return (
     <div ref={weekRef} data-week-columns="" className="flex flex-1 gap-6">
-      <div
-        // A narrower indent than the notes' leaves a title more of its column.
-        className="grid [--block-task-shift:1.625rem] min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-clip rounded-lg border border-border"
-      >
+      <div className="grid min-w-0 flex-1 grid-cols-7 divide-x divide-border overflow-clip rounded-lg border border-border">
         {entries.map((entry) => {
           const tasks = byDay.get(entry.dateStr) ?? []
           const first = entry.pageId ? firstBlocks[entry.pageId] : undefined

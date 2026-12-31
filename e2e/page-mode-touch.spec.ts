@@ -440,12 +440,13 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
       },
       { selector: EDITOR, id: task },
     )
-    // The checkbox starts the column's edge, the margin before it the frame's
-    // (`--block-hang`, `index.css`).
-    expect(lane.offset).toBeCloseTo(16, 0)
+    // The checkbox starts the column's edge, the margin before it the text box's
+    // inset (`--block-hang`, `layout.css`).
+    expect(lane.offset).toBeCloseTo(8, 0)
     // The margin is too narrow for the chevron's 44 px, so it ends the line, right of the text.
     expect(lane.chevron.pastText, 'chevron right of the text').toBeGreaterThanOrEqual(0)
-    expect(lane.chevron.beforeEnd, 'chevron ends the line').toBeCloseTo(0, 0)
+    // Where block mode's row ends, the text box's inset past the text.
+    expect(lane.chevron.beforeEnd, 'chevron ends the line').toBeCloseTo(-8, 0)
     expect(lane.chevron.width, 'chevron hit area width').toBeGreaterThanOrEqual(44)
     expect(lane.chevron.height, 'chevron hit area height').toBeGreaterThanOrEqual(44)
     expect(lane.hits).toEqual([

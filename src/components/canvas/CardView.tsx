@@ -380,7 +380,12 @@ function CardViewInner({
           Over the diamond's polygon. */}
         <div
           ref={far ? undefined : measure}
-          className={cn('relative', textBox(shape, titleOnly), nested > 0 && !far && 'pb-9')}
+          // A card is a box of its own, wider inside than a row's frame.
+          className={cn(
+            'relative [--block-inset:0.75rem]',
+            textBox(shape, titleOnly),
+            nested > 0 && !far && 'pb-9',
+          )}
           style={{ width: `${INSCRIBED[shape] * 100}%` }}
           data-testid="canvas-card-text"
         >
