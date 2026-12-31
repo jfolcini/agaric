@@ -358,7 +358,7 @@ describe('MirrorSection', () => {
       const failed = screen.getByRole('list', { name: t('data.mirrorFailedHeading') })
       expect(within(failed).getAllByRole('listitem')).toHaveLength(2)
       expect(failed).toHaveTextContent(/A\.md.*Agaric darf/)
-      expect(failed).toHaveTextContent(/B\.md.*rückgängig/)
+      expect(failed).toHaveTextContent(/B\.md.*zu viel auf einmal/)
       expect(failed).not.toHaveTextContent('too many ops')
     } finally {
       await i18n.changeLanguage('en')
