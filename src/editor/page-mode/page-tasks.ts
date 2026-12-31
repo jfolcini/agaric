@@ -86,6 +86,7 @@ import {
   type PageBlockMetadataProps,
 } from '@/editor/page-mode/PageBlockMetadata'
 import { pastedFiles } from '@/editor/pasted-input'
+import { tableCaret } from '@/editor/table-edit'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
@@ -905,7 +906,7 @@ const PageTaskKeys = Extension.create<
         const { $from, empty } = state.selection
         if (pickerOpen(state) || !empty) return false
         if ($from.pos !== firstTokenPos($from.node(1), $from.before(1))) return false
-        if (isUnderEdge(state)) return false
+        if (isUnderEdge(state) || tableCaret(state) !== null) return false
         return leaveTask(blockIdOf($from.node(1)))
       }),
       ...onDeletes(

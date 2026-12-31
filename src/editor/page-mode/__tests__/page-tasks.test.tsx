@@ -1450,6 +1450,19 @@ describe('Backspace and Delete at a task', () => {
     },
   )
 
+  it('Backspace at the start of a table leaves its task one', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { editor } = mount([[A, 0, '| h |\n| --- |\n| x |']], tasks)
+    act(() => {
+      editor.commands.setTextSelection(Selection.atStart(editor.state.doc).from)
+    })
+
+    pressIn(editor, 'Backspace')
+
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
   it('inside the text, or with text selected, both are the editor’s', () => {
     const { tasks, editor } = taskBetween()
     act(() => caret(editor, 1, 1))

@@ -26,8 +26,10 @@ last):
 The review found the Delete half of the second, which had been left open, and the Backspace half of the
 first: at the start of a task that is a list, the task joined the line above and its checkbox was lost.
 Both are fixed (`page-tasks.test.tsx` for the second; red: `setTask` was not called). It also found that
-the last one failed when the old line had been edited in an undo step of its own; it no longer does. A
-line edited in the same step as the typing beside it, or after it, still leaves the empty line.
+the last one still leaves the empty line when the old line had been edited here. That stays: asking at
+each step of the history, not only at its oldest, which line is still there whole joined two lines at
+the undo of a break typed after a bold word or a chip, a worse and more common fault, and it has a test
+now.
 
 Code no test could tell was there is deleted instead of tested: the second history close in
 `landNodes`, the early return of `caretAtJoin`, `isEmptyLine`'s case for an empty code block, the

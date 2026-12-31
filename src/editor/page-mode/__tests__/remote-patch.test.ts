@@ -331,6 +331,7 @@ describe('a block changed elsewhere', () => {
 describe('an undo of a line a commit took off', () => {
   const HOME = 'context:: home'
   const BREAK: JSONContent = { type: 'hardBreak' }
+  const BOLD: JSONContent = { type: 'text', text: 'x', marks: [{ type: 'bold' }] }
   const words = (text: string): JSONContent => ({ type: 'text', text })
   const step = (ed: Editor) => ed.view.dispatch(closeHistory(ed.state.tr))
 
@@ -424,20 +425,21 @@ describe('an undo of a line a commit took off', () => {
     expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
   })
 
-  it.each<[string, string, number, JSONContent[], string, string]>([
-    ['above', 'one\nmil', 8, [BREAK, words('call mum')], 'one\ncall mum', 'one'],
-    ['below', 'mil\ncall mum', 0, [words('one'), BREAK], 'one\ncall mum', 'call mum'],
-  ])('edited, then deleted elsewhere %s what was typed leaves no empty line', async (...args) => {
-    const [, text, at, typed, merged, left] = args
-    const page = open([[A, 0, text]])
-    page.ed.commands.insertContentAt(posIn(page.ed, 0, text.indexOf('mil') + 3), 'k')
+  // Bold text keeps to itself where plain text runs into what follows it, so with the break gone
+  // the line is still there, beside a break that is not its own.
+  it.each<[string, number, JSONContent, number]>([
+    ['at the start of the line below', 4, BOLD, 5],
+    ['at the end of the line above', 3, BOLD, 3],
+  ])('whose break was typed %s in a step of its own joins no lines', async (_, at, value, brk) => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), value)
     step(page.ed)
-    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), typed)
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, brk), BREAK)
 
-    await commit(page, merged)
+    await commit(page, 'one\ncall mum')
     page.ed.commands.undo()
 
-    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
   })
 
   it('is looked for in the history alone: no other plugin hears of an undo', async () => {
