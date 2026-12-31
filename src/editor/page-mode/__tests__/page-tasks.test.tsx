@@ -51,7 +51,7 @@ import {
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { toggleFold } from '@/editor/page-mode/page-collapse'
-import { REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
+import { REKEYED, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED } from '@/editor/page-mode/page-rendered'
@@ -1662,6 +1662,75 @@ describe('a task marker typed at a block’s start', () => {
     pressIn(editor, 'Backspace')
     expect(tasks.setTask).not.toHaveBeenCalled()
     expect(text()).toBe('milk')
+  })
+
+  describe('in a block no save makes', () => {
+    /** The marker typed before `milk`, and its task's save, to refuse. */
+    function refusable(marker = '[ ] ') {
+      const opened = open('milk')
+      const { tasks, editor, type } = opened
+      let settleWrite = (): void => {}
+      tasks.setTask.mockImplementation(() => new Promise<void>((done) => (settleWrite = done)))
+      type(marker)
+      const block = (index = 0) => editor.state.doc.child(index).textContent
+      return { ...opened, block, refuse: () => act(async () => settleWrite()) }
+    }
+
+    it.each(['[ ] ', '[/] ', '[x] ', '[-] '])(
+      '%j is text again, the caret after it',
+      async (marker) => {
+        const { editor, block, refuse } = refusable(marker)
+        expect(block()).toBe('milk')
+        await refuse()
+        expect(block()).toBe(`${marker}milk`)
+        expect(editor.state.selection.$head.parentOffset).toBe(marker.length)
+      },
+    )
+
+    it('goes to the block under the new ids it was given', async () => {
+      const { editor, block, refuse } = refusable()
+      for (const [was, now] of [
+        [A, C],
+        [C, blockId(4)],
+      ] as const) {
+        const rekeyed = new Map([[was, now]])
+        act(() =>
+          editor.view.dispatch(
+            editor.state.tr
+              .setNodeAttribute(0, 'blockId', now)
+              .setMeta(REMOTE_PATCH, true)
+              .setMeta(REKEYED, rekeyed),
+          ),
+        )
+      }
+      await refuse()
+      expect(block()).toBe('[ ] milk')
+    })
+
+    it.each<[string, (editor: Editor) => unknown]>([
+      [
+        'is gone',
+        (editor) => editor.commands.deleteRange({ from: 0, to: startOf(editor.state.doc, 1) }),
+      ],
+      ['is a heading by then', (editor) => editor.commands.setNode('heading', { level: 1 })],
+    ])('leaves the text as it is where the block %s', async (_, change) => {
+      const { editor, refuse } = refusable()
+      act(() => {
+        change(editor)
+      })
+      const { doc } = editor.state
+      await refuse()
+      expect(editor.state.doc.eq(doc)).toBe(true)
+    })
+
+    it('is let go with the editor', async () => {
+      const { editor, refuse } = refusable()
+      const { view } = editor
+      const written = vi.spyOn(view, 'dispatch')
+      editor.destroy()
+      await refuse()
+      expect(written).not.toHaveBeenCalled()
+    })
   })
 })
 
