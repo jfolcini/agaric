@@ -1454,9 +1454,6 @@ function PageModeDocument({
         const loaded = typedIn.get(id)
         if (loaded !== undefined) typedIn.set(now, loaded)
         typedIn.delete(id)
-        if (pastedTasks.delete(id)) pastedTasks.add(now)
-        // The caret has not left the block.
-        if (caretIn === id) caretIn = now
       }
     }
 

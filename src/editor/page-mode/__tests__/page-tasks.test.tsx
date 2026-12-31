@@ -1665,6 +1665,9 @@ describe('a task marker typed at a block’s start', () => {
   })
 
   describe('in a block no save makes', () => {
+    const editorListeners = (editor: Editor) =>
+      (editor as unknown as { callbacks: { transaction: unknown[] } }).callbacks.transaction
+
     /** The marker typed before `milk`, and its task's save, to refuse. */
     function refusable(marker = '[ ] ') {
       const opened = open('milk')
@@ -1672,7 +1675,7 @@ describe('a task marker typed at a block’s start', () => {
       let settleWrite = (): void => {}
       tasks.setTask.mockImplementation(() => new Promise<void>((done) => (settleWrite = done)))
       type(marker)
-      const block = (index = 0) => editor.state.doc.child(index).textContent
+      const block = () => editor.state.doc.child(0).textContent
       return { ...opened, block, refuse: () => act(async () => settleWrite()) }
     }
 
@@ -1680,12 +1683,36 @@ describe('a task marker typed at a block’s start', () => {
       '%j is text again, the caret after it',
       async (marker) => {
         const { editor, block, refuse } = refusable(marker)
+        const waiting = editorListeners(editor).length
         expect(block()).toBe('milk')
         await refuse()
+        expect(editorListeners(editor)).toHaveLength(waiting - 1)
         expect(block()).toBe(`${marker}milk`)
         expect(editor.state.selection.$head.parentOffset).toBe(marker.length)
       },
     )
+
+    it('stays as it was typed where an undo took the task back, which leaves the text', async () => {
+      const { tasks, editor, block, refuse } = refusable()
+      // The store has no row to show it on.
+      tasks.setKind.mockImplementation(() => {})
+      act(() => void editor.commands.undo())
+      expect(block()).toBe('[ ] milk')
+      await refuse()
+      expect(block()).toBe('[ ] milk')
+    })
+
+    it('is the last one typed', async () => {
+      const { tasks, editor, type } = open('milk')
+      const settles: Array<() => void> = []
+      tasks.setTask.mockImplementation(() => new Promise<void>((done) => settles.push(done)))
+      type('[ ] ')
+      type('[x] ')
+      await act(async () => {
+        for (const settleOne of settles) settleOne()
+      })
+      expect(editor.state.doc.child(0).textContent).toBe('[x] milk')
+    })
 
     it('goes to the block under the new ids it was given', async () => {
       const { editor, block, refuse } = refusable()

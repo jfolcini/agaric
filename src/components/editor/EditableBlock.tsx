@@ -565,7 +565,10 @@ function EditableBlockInner({
       const land = (): void => {
         const { editor } = rovingEditorRef.current
         if (editor === null) return
-        flushSync(() => handleFocus(blockId, caret ?? undefined))
+        // Open already, it holds what was dropped just before.
+        if (rovingEditorRef.current.activeBlockId !== blockId) {
+          flushSync(() => handleFocus(blockId, caret ?? undefined))
+        }
         // A divider or a formula opens selected, and a paste would replace it.
         if (!editor.state.selection.empty) editor.commands.createParagraphNear()
         editor.view.focus()

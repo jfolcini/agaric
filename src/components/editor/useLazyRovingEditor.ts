@@ -176,8 +176,9 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
         }
         if (pendingMountRef.current?.blockId !== blockId) {
           typeAheadRef.current?.drop()
-          typeAheadRef.current = startTypeAhead()
-          typeAheadRef.current.handOver()
+          // A field being typed in keeps its keys.
+          typeAheadRef.current = focusIsInUse() ? null : startTypeAhead()
+          typeAheadRef.current?.handOver()
         }
         pendingMountRef.current = { blockId, markdown, opts, asker: document.activeElement }
         requestLoad()
