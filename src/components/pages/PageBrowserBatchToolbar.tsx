@@ -461,7 +461,6 @@ export function PageBrowserBatchToolbar({
       listRef={listRef}
       onClear={onClearSelection}
       className="page-browser-batch-toolbar"
-      suppressRangeSelectHint
     >
       <Button
         variant="outline"

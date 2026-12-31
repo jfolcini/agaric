@@ -705,6 +705,8 @@ function pageCommands(): PaletteCommandSpec[] {
   const { availableSpaces, currentSpaceId } = useSpaceStore.getState()
   const isSpace = availableSpaces.some((space) => space.id === page.pageId)
   const targets = isSpace ? [] : availableSpaces.filter((space) => space.id !== currentSpaceId)
+  // `PageHeader` marks a page as it shows its menu's two rows.
+  const foldsHeadings = document.querySelector('[data-folds-headings="true"]') !== null
   return [
     command('rename', 'palette.cmdRenamePage', TextCursorInput),
     command('add-alias', 'pageHeader.menuAddAlias', Link),
@@ -712,8 +714,12 @@ function pageCommands(): PaletteCommandSpec[] {
     command('properties', 'pageHeader.menuProperties', Settings2),
     command('set-icon', 'pageHeader.setIcon', Smile),
     command('outline', 'pageHeader.openOutline', List),
-    command('fold-headings', 'pageHeader.foldHeadings', ListChevronsDownUp),
-    command('unfold-headings', 'pageHeader.unfoldHeadings', ListChevronsUpDown),
+    ...(foldsHeadings
+      ? [
+          command('fold-headings', 'pageHeader.foldHeadings', ListChevronsDownUp),
+          command('unfold-headings', 'pageHeader.unfoldHeadings', ListChevronsUpDown),
+        ]
+      : []),
     command('history', 'pageHeader.pageHistory', Clock),
     command('copy-app-link', 'pageHeader.copyAppLink', Link2),
     command('save-markdown', 'pageHeader.saveMarkdownFile', FileDown),

@@ -16,7 +16,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.createBusy':
     'No se ha podido crear la página. Agaric está ocupado; inténtalo de nuevo en un momento.',
   'pageBrowser.duplicateName': 'Ya existe una página con ese nombre.',
-  'pageBrowser.deleteFailed': 'No se ha podido eliminar la página: {{error}}',
   'pageBrowser.spaceNotReady': 'Cargando espacios… inténtalo de nuevo en un momento',
   'pageBrowser.searchPlaceholder': 'Buscar páginas...',
   'pageBrowser.noMatches': 'No hay páginas que coincidan',

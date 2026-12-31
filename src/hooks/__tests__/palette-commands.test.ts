@@ -8,7 +8,7 @@
  * `useAppDialogs` listens for to open the sheet) and close the palette.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock('@/lib/platform/window', () => ({ quitApp: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -462,8 +462,6 @@ describe('the page menu’s rows as commands', () => {
       'page-properties',
       'page-set-icon',
       'page-outline',
-      'page-fold-headings',
-      'page-unfold-headings',
       'page-history',
       'page-copy-app-link',
       'page-save-markdown',
@@ -472,6 +470,17 @@ describe('the page menu’s rows as commands', () => {
       'page-delete',
     ])
     expect(getPaletteCommand('page-move-WORK')?.labelName?.()).toBe('Work')
+  })
+
+  it('fold and unfold the headings only where the page menu does', () => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    const folds = () => ids().filter((id) => id.endsWith('fold-headings'))
+    expect(folds()).toEqual([])
+    const header = document.createElement('div')
+    header.dataset['foldsHeadings'] = 'true'
+    document.body.append(header)
+    onTestFinished(() => header.remove())
+    expect(folds()).toEqual(['page-fold-headings', 'page-unfold-headings'])
   })
 
   it('stand after going to a space, whose name both hold', () => {

@@ -226,7 +226,7 @@ function SortableBlockWrapperInner({
         className="block-placeholder list-none m-0 p-0"
         // As measured when it was last drawn, or an estimate from its text.
         style={{
-          minHeight: viewport.getHeight(block.id) ?? estimatedRowHeight(block.content),
+          minHeight: viewport.getHeight(block.id) ?? estimatedRowHeight(block.content, block.depth),
         }}
       />
     )

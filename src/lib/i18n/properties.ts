@@ -866,9 +866,6 @@ export const properties: Record<string, string> = {
   'group.collapseGroup': 'Collapse group',
   'group.expandGroup': 'Expand group',
 
-  // Translators: Selection toolbar of Trash, History and Pages: hint about range selection.
-  'list.rangeSelectHint': 'Tip: Shift+click to select a range',
-
   // Translators: Query block: screen-reader name of its results list.
   'query.resultsListLabel': 'Query results',
 

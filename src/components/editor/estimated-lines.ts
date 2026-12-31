@@ -8,6 +8,8 @@
 const LINE = 84
 /** The room a character takes in a window narrower than the column: 45 characters on a phone. */
 const CHARACTER_PX = 8.6
+/** `--indent-width`, which each level takes from the line. */
+const INDENT_PX = 24
 
 /** A heading's letters are larger than the text's, and it has room above it. */
 const HEADING_LINES = 1.6
@@ -16,8 +18,11 @@ const TABLE_ROW_LINES = 1.4
 /** The frame and the bar of a code block. */
 const CODE_FRAME_LINES = 2
 
-export function estimatedLines(content: string, windowWidth: number): number {
-  const perLine = Math.min(LINE, windowWidth / CHARACTER_PX)
+export function estimatedLines(content: string, windowWidth: number, depth: number): number {
+  const perLine = Math.max(
+    1,
+    Math.min(LINE, windowWidth / CHARACTER_PX) - (depth * INDENT_PX) / CHARACTER_PX,
+  )
   let lines = 0
   let inCode = false
   for (const line of content.split('\n')) {
@@ -40,7 +45,7 @@ export function estimatedLines(content: string, windowWidth: number): number {
 }
 
 /** The height of a row of `content` in the window as it is, in the text's own measures. */
-export function estimatedRowHeight(content: string | null): string {
-  const lines = estimatedLines(content ?? '', window.innerWidth)
+export function estimatedRowHeight(content: string | null, depth: number): string {
+  const lines = estimatedLines(content ?? '', window.innerWidth, depth)
   return `calc(var(--block-first-line) * ${lines} + 2 * var(--block-pad))`
 }

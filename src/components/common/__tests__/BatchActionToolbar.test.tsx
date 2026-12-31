@@ -115,37 +115,6 @@ describe('BatchActionToolbar', () => {
     expect(toolbar).toHaveAccessibleName('4 selected')
   })
 
-  it('wires the range-select hint to the toolbar via aria-describedby', () => {
-    render(
-      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={2}>
-        <button type="button">Action</button>
-      </BatchActionToolbar>,
-    )
-
-    const toolbar = screen.getByRole('toolbar')
-    expect(toolbar.getAttribute('aria-describedby')).toBe('batch-range-select-hint')
-
-    const hint = screen.getByTestId('batch-range-select-hint')
-    expect(hint.getAttribute('id')).toBe('batch-range-select-hint')
-  })
-
-  it('omits aria-describedby when the range-select hint is suppressed', () => {
-    render(
-      <BatchActionToolbar
-        onClear={vi.fn()}
-        listRef={NO_LIST}
-        selectedCount={2}
-        suppressRangeSelectHint
-      >
-        <button type="button">Action</button>
-      </BatchActionToolbar>,
-    )
-
-    const toolbar = screen.getByRole('toolbar')
-    expect(toolbar.getAttribute('aria-describedby')).toBeNull()
-    expect(screen.queryByTestId('batch-range-select-hint')).not.toBeInTheDocument()
-  })
-
   it('forwards click events on child buttons', async () => {
     const user = userEvent.setup()
     const onClick = vi.fn()

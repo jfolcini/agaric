@@ -116,7 +116,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'App-Link in die Zwischenablage kopiert',
   'pageHeader.appLinkCopyFailed': 'Der App-Link konnte nicht kopiert werden',
 
-  'pageHeader.deleteFailed': 'Seite konnte nicht gelöscht werden',
   'pageHeader.addBookmark': 'Lesezeichen für diese Seite setzen',
   'pageHeader.removeBookmark': 'Diese Seite aus den Lesezeichen entfernen',
   'pageDeleteAction.trashed': '„{{text}}“ in den Papierkorb verschoben',

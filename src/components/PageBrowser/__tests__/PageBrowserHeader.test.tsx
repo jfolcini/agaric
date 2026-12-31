@@ -337,9 +337,14 @@ describe('PageBrowserHeader', () => {
     const { container } = render(<PageBrowserHeader {...makeProps({ totalCount: 12 })} />)
     vi.mocked(usePaneAtLeast).mockReturnValue(true)
 
-    expect(container.querySelectorAll('.page-browser-header > div')).toHaveLength(1)
-    expect(screen.queryByTestId('page-browser-count')).toBeNull()
+    const rows = container.querySelectorAll<HTMLElement>('.page-browser-header > div')
+    expect(rows).toHaveLength(1)
+    expect(within(rows[0] as HTMLElement).queryByTestId('page-browser-count')).toBeNull()
     expect(screen.getByRole('button', { name: t('pageBrowser.moreMenu') })).toBeInTheDocument()
+    // The number of pages has room beside the title.
+    expect(within(screen.getByRole('banner')).getByTestId('page-browser-count')).toHaveTextContent(
+      '12 pages',
+    )
     // No capture button stands under it, so New page stays the filled one.
     expect(screen.getByRole('button', { name: t('pageBrowser.newPage') })).toHaveClass('bg-primary')
   })
@@ -380,6 +385,8 @@ describe('PageBrowserHeader', () => {
         )
       }
       expect(screen.queryByTestId('page-browser-count')).toBeNull()
+      // With nothing beside the title, which the phone's bar shows, its row takes no room.
+      expect(screen.getByRole('banner')).toHaveClass('absolute')
       expect(screen.queryByRole('button', { name: t('pageBrowser.savedViews.trigger') })).toBeNull()
       expect(screen.queryByRole('button', { name: t('sidebar.templates') })).toBeNull()
     })

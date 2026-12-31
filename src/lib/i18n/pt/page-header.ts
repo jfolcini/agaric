@@ -114,7 +114,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'Link do aplicativo copiado para a área de transferência',
   'pageHeader.appLinkCopyFailed': 'Não foi possível copiar o link do aplicativo',
 
-  'pageHeader.deleteFailed': 'Não foi possível excluir a página',
   'pageHeader.addBookmark': 'Adicionar esta página aos favoritos',
   'pageHeader.removeBookmark': 'Remover esta página dos favoritos',
   'pageDeleteAction.trashed': 'Movida para a Lixeira: “{{text}}”',
