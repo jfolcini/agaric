@@ -147,7 +147,7 @@ describe('PageHeaderMenu rendering', () => {
     expect(screen.getByText(/Use as template/i)).toBeInTheDocument()
     expect(screen.getByText(/Set as journal template/i)).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: t('pageHeader.exportMenu') })).toBeInTheDocument()
-    expect(screen.getByText(/Delete page/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Move to Trash$/)).toBeInTheDocument()
   })
 
   it('offers a tag’s own page no template rows, and the arrows pass over them', async () => {
@@ -439,7 +439,7 @@ describe('PageHeaderMenu interaction', () => {
 
     renderMenu({ kebabOpen: true, onDeleteRequest })
 
-    await user.click(screen.getByText(/Delete page/i))
+    await user.click(screen.getByText(/^Move to Trash$/))
     expect(onDeleteRequest).toHaveBeenCalledOnce()
   })
 
@@ -549,7 +549,7 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
     )
     expect(
       within(menu)
-        .getByText(/Delete page/i)
+        .getByText(/^Move to Trash$/)
         .closest('button'),
     ).toHaveAttribute('role', 'menuitem')
   })
@@ -626,7 +626,7 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
     await user.keyboard('{ArrowUp}')
     expect(
       within(menu)
-        .getByText(/Delete page/i)
+        .getByText(/^Move to Trash$/)
         .closest('button'),
     ).toHaveFocus()
   })
@@ -643,7 +643,7 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
     await user.keyboard('{End}')
     expect(
       within(menu)
-        .getByText(/Delete page/i)
+        .getByText(/^Move to Trash$/)
         .closest('button'),
     ).toHaveFocus()
 
@@ -707,8 +707,8 @@ describe('PageHeaderMenu ARIA menu semantics (CR-A11Y #151)', () => {
     expect(within(topMenu).getAllByRole('menuitem')).toHaveLength(14)
 
     // Expand the sub-menu and pick a target.
-    await user.click(within(topMenu).getByText(/move to/i))
-    const subMenu = screen.getByRole('group', { name: /move to/i })
+    await user.click(within(topMenu).getByText(/^move to space/i))
+    const subMenu = screen.getByRole('group', { name: /^move to space/i })
     // A long space name is cut to the menu's width, as TruncatedText.
     expect(within(subMenu).getByText('Space One')).toHaveAttribute('data-slot', 'truncated-text')
     const [one] = within(subMenu).getAllByRole('menuitem')
@@ -735,7 +735,7 @@ describe('PageHeaderMenu delete button danger zone', () => {
   it('is a row of the menu like the others, with no box round it', () => {
     renderMenu({ kebabOpen: true })
 
-    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    const deleteButton = screen.getByText(/^Move to Trash$/).closest('button')
     expect(deleteButton).toHaveClass(cn(menuRowVariants({ tone: 'destructive' })))
     expect(deleteButton?.parentElement).toBe(screen.getByRole('menu'))
   })
@@ -743,7 +743,7 @@ describe('PageHeaderMenu delete button danger zone', () => {
   it('uses destructive hover background (not bg-accent)', () => {
     renderMenu({ kebabOpen: true })
 
-    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    const deleteButton = screen.getByText(/^Move to Trash$/).closest('button')
     expect(deleteButton?.className).toContain('hover:bg-destructive/10')
     expect(deleteButton?.className).not.toContain('hover:bg-accent')
   })
@@ -752,7 +752,7 @@ describe('PageHeaderMenu delete button danger zone', () => {
   it('keeps the opaque focus ring, with no half-alpha ring colour over it', () => {
     renderMenu({ kebabOpen: true })
 
-    const deleteButton = screen.getByText(/Delete page/i).closest('button')
+    const deleteButton = screen.getByText(/^Move to Trash$/).closest('button')
     expect(deleteButton).toHaveClass('focus-ring-visible')
     expect(deleteButton?.className).not.toMatch(/ring-[a-z-]+\/\d+/)
   })

@@ -57,6 +57,19 @@ describe('HighlightMatch', () => {
     expect(mark?.textContent).toBe('$5.0')
   })
 
+  it.each([
+    ['notes meeting', ['Meeting', 'notes']],
+    ['meeting notes', ['Meeting notes']],
+    // Of two that start together, the longer.
+    ['meet meeting', ['Meeting']],
+  ])('marks the words of %j', (filterText, marks) => {
+    const { container } = render(
+      <HighlightMatch text="Meeting notes, June" filterText={filterText} />,
+    )
+    expect([...container.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(marks)
+    expect(container).toHaveTextContent('Meeting notes, June')
+  })
+
   it('only highlights the first occurrence', () => {
     const { container } = render(<HighlightMatch text="abcabcabc" filterText="abc" />)
     const marks = container.querySelectorAll('mark')

@@ -1,6 +1,6 @@
 /**
- * HighlightMatch — highlights the first occurrence of a filter string
- * within a text string using a <mark> element.
+ * HighlightMatch — marks a filter string within a text string, or each of its
+ * words where they do not stand together.
  *
  * Extracted from PageBrowser for reuse in any search/filter context.
  * Uses Unicode-aware folding so the highlight triggers for
@@ -11,7 +11,7 @@
 
 import type React from 'react'
 
-import { findFoldedMatch } from '@/lib/fold-for-search'
+import { findFoldedWords } from '@/lib/fold-for-search'
 
 export function HighlightMatch({
   text,
@@ -25,16 +25,21 @@ export function HighlightMatch({
   // not `filterText.length`. When the fold changes character length
   // (e.g. ß → ss in `Straße` matched against `strasse`) the two are
   // not equal, and using `filterText.length` mis-bounds the `<mark>`.
-  const match = findFoldedMatch(text, filterText)
-  if (match === null) return <>{text}</>
-  const { start, length } = match
+  const parts: React.ReactNode[] = []
+  let end = 0
+  for (const { start, length } of findFoldedWords(text, filterText)) {
+    parts.push(
+      text.slice(end, start),
+      <mark key={start} className="bg-highlight text-highlight-foreground rounded-sm">
+        {text.slice(start, start + length)}
+      </mark>,
+    )
+    end = start + length
+  }
   return (
     <>
-      {text.slice(0, start)}
-      <mark className="bg-highlight text-highlight-foreground rounded-sm">
-        {text.slice(start, start + length)}
-      </mark>
-      {text.slice(start + length)}
+      {parts}
+      {text.slice(end)}
     </>
   )
 }

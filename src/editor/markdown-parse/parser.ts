@@ -36,6 +36,7 @@ import {
   BULLET_TASK_RE,
   buildCodeBlock,
   CALLOUT_RE,
+  codeSpanClose,
   createInlineState,
   currentMarks,
   flushBuf,
@@ -1244,34 +1245,23 @@ export function scanCodeSpan(st: InlineState): boolean {
   if (peek(s) !== '`') return false
   let runLen = 1
   while (peek(s, runLen) === '`') runLen++
-  // Find the next backtick run of exactly `runLen` (longer/shorter runs are
-  // content, per CommonMark).
   const src = s.src
-  let i = s.pos + runLen
-  while (i < src.length) {
-    if (src[i] !== '`') {
-      i++
-      continue
+  const close = codeSpanClose(src, s.pos + runLen, runLen)
+  if (close !== -1) {
+    let content = src.slice(s.pos + runLen, close)
+    if (content.startsWith(' ') && content.endsWith(' ') && content.trim() !== '') {
+      content = content.slice(1, -1)
     }
-    let closeLen = 1
-    while (src[i + closeLen] === '`') closeLen++
-    if (closeLen === runLen) {
-      let content = src.slice(s.pos + runLen, i)
-      if (content.startsWith(' ') && content.endsWith(' ') && content.trim() !== '') {
-        content = content.slice(1, -1)
-      }
-      flushBuf(st, currentMarks(st))
-      if (content.length > 0) {
-        st.nodes.push({
-          type: 'text',
-          text: content,
-          marks: [...currentMarks(st), { type: 'code' }],
-        })
-      }
-      s.pos = i + closeLen
-      return true
+    flushBuf(st, currentMarks(st))
+    if (content.length > 0) {
+      st.nodes.push({
+        type: 'text',
+        text: content,
+        marks: [...currentMarks(st), { type: 'code' }],
+      })
     }
-    i += closeLen
+    s.pos = close + runLen
+    return true
   }
   // No closer: the rest of the line is literal text (delimiter included).
   st.buf += src.slice(s.pos)
@@ -1460,14 +1450,14 @@ export function scanExternalLinkToken(st: InlineState): boolean {
 
 /**
  * Footnote reference: `[^label]`, the label one or more characters
- * other than whitespace, `[`, `]` and `\`: a `[` or a trailing `\` would pair the
- * reference's bracket with a later `]` as a link's text, so the reference would
- * not read back as written. Runs after `scanExternalLinkToken`, so
- * `[^x](url)` stays the link it also is; the serializer escapes a `(` written
- * right after a reference. A literal `\[^1\]` never reaches here: `scanEscape`
- * runs first.
+ * other than whitespace, a bracket, `\` and a backtick: a `[`, a trailing `\`
+ * or code that starts in it would pair the reference's bracket with a later `]`
+ * as a link's text, so the reference would not read back as written. Runs after
+ * `scanExternalLinkToken`, so `[^x](url)` stays the link it also is; the
+ * serializer escapes a `(` written right after a reference. A literal `\[^1\]`
+ * never reaches here: `scanEscape` runs first.
  */
-const FOOTNOTE_REF_RE = /\[\^([^\s[\]\\]+)\]/y
+const FOOTNOTE_REF_RE = /\[\^([^\s[\]\\`]+)\]/y
 
 function scanFootnoteRef(st: InlineState): boolean {
   const s = st.scanner

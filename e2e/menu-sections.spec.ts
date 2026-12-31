@@ -31,7 +31,7 @@ async function expectSectionsAndDeleteLast(page: Page): Promise<void> {
   for (const [i, name] of SECTIONS.entries()) {
     await expect(menu.getByRole('group').nth(i)).toHaveAccessibleName(name)
   }
-  await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName('Delete page')
+  await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName('Move to Trash')
 }
 
 test.describe('Page ⋮ menu sections on a desktop @pages @markdown', () => {

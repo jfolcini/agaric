@@ -5,6 +5,7 @@ import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { atTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
@@ -95,6 +96,34 @@ describe('typed math', () => {
 describe('the pickers', () => {
   const active = (key: typeof slashCommandPluginKey) =>
     (key.getState(editor.state) as { active: boolean }).active
+
+  it('what is typed in the menu a chord opened is no step of the history', async () => {
+    editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        UndoRedo,
+        SlashCommand.configure({ items: (query) => searchSlashCommands(query, []) }),
+      ],
+      content: '<p>plain</p>',
+    })
+    caret(editor, 0, 5)
+    type(editor, '!')
+    openSlashPicker(editor, 'turn')
+    type(editor, 'zzz')
+    const { dom } = editor.view
+    await vi.waitFor(() => expect(dom.getAttribute('aria-expanded')).toBe('false'))
+    const enter = new KeyboardEvent('keydown', { key: 'Enter' })
+    editor.view.someProp('handleKeyDown', (on) => on(editor.view, enter))
+    expect(editor.state.doc.textContent).toBe('plain!')
+
+    editor.commands.undo()
+    expect(editor.state.doc.textContent).toBe('plain')
+    editor.commands.redo()
+    expect(editor.state.doc.textContent).toBe('plain!')
+  })
 
   it.each([
     ['in text', '', 'see @t', true],

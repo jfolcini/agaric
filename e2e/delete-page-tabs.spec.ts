@@ -51,7 +51,7 @@ test.describe('deleting a page open in several tabs @pages @spaces', () => {
     await expect(tabs(page)).toHaveCount(2)
 
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Delete page', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()

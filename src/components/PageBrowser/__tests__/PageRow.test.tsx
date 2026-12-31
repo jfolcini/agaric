@@ -152,7 +152,7 @@ describe('PageRow', () => {
   })
 
   it.each([
-    ['[data-metadata-inbound]', '5 inbound links'],
+    ['[data-metadata-inbound]', '5 incoming links'],
     ['[data-metadata-children]', '12 child blocks'],
     ['[data-metadata-relative]', 'Last modified 3 days ago'],
   ])('names the %s value in a tooltip', async (selector, label) => {

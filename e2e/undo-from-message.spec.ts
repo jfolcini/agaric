@@ -107,12 +107,12 @@ test('Ctrl+Z on the list brings a deleted page back, and Ctrl+Y deletes it again
   // Opened from the list, which is then what comes up.
   await openPage(page, TITLE)
   await page.getByRole('button', { name: 'Page actions' }).click()
-  await page.getByRole('menuitem', { name: 'Delete page' }).click()
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
   await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash' }).click()
   const row = page.getByRole('row').filter({ hasText: TITLE })
   await expect(page.getByRole('grid')).toBeVisible()
   await expect(row).toHaveCount(0)
-  const message = toast(page, `Deleted “${TITLE}”`)
+  const message = toast(page, `Moved “${TITLE}” to Trash`)
   await expect(undoIn(message)).toBeVisible()
 
   await page.keyboard.press('Control+z')

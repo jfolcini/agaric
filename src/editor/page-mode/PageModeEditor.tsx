@@ -1133,7 +1133,7 @@ function PageModeDocument({
       stopTimer()
       return enqueue(async () => {
         await runSave(closing)
-      })
+      }).finally(holdUndo(save.pageId))
     }
     // Its callers close page mode: the mode switch, source mode, a blocker, a link away.
     flushRef.current = () =>

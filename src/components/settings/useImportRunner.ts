@@ -467,7 +467,7 @@ export function announceRun(
     const message = upToDate
       ? t('data.importUpToDate')
       : t(notes ? 'data.importedNotesMessage' : 'data.importedMessage', {
-          totalBlocks,
+          blocks: t('data.importedBlocks', { count: totalBlocks }),
           count: succeededFiles,
         })
     const action =

@@ -99,11 +99,7 @@ export class FeatureErrorBoundary extends React.Component<
               section: this.props.nameKey ? i18n.t(this.props.nameKey) : this.props.name,
             })}
           </p>
-          <p className="max-w-xs text-center text-xs">
-            {this.state.error?.message ?? i18n.t('error.unexpected')}
-          </p>
-          {/* reassure the user that retrying is non-destructive so the
-              raw error.message above doesn't read as data loss. */}
+          {/* The error's own words are for the report, which `handleReportBug` fills with them. */}
           <p className="max-w-xs text-center text-sm">{i18n.t('errorBoundary.dataSafe')}</p>
           <div className="flex flex-wrap gap-2 justify-center">
             <Button variant="alert" size="sm" onClick={this.handleRetry}>

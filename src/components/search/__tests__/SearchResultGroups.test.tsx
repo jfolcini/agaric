@@ -102,6 +102,7 @@ function setup({ groups: groupDefs, focusedIndex = 0, expanded = {} }: SetupOpts
   const onToggleGroup = vi.fn()
   const utils = render(
     <SearchResultGroups
+      hasMore={false}
       groups={groups}
       flatRows={flatRows}
       focusedIndex={focusedIndex}
@@ -291,6 +292,7 @@ describe('SearchResultGroups (virtualized)', () => {
   it('renders null for an empty group set', () => {
     const { container } = render(
       <SearchResultGroups
+        hasMore={false}
         groups={[]}
         flatRows={[]}
         focusedIndex={0}
@@ -409,6 +411,7 @@ describe('SearchResultGroups (virtualized)', () => {
       ]
       rerender(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={1} // now B1 is active
@@ -463,6 +466,7 @@ describe('SearchResultGroups (virtualized)', () => {
       const { a1, b1, groups } = makeGroups()
       const { rerender } = render(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={0} // A1 active → PAGE_A owns the active row
@@ -483,6 +487,7 @@ describe('SearchResultGroups (virtualized)', () => {
       // Arrow down crosses into PAGE_B: focusedIndex now points at B1.
       rerender(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={1} // B1 active → PAGE_B owns the active row
@@ -513,6 +518,7 @@ describe('SearchResultGroups (virtualized)', () => {
 
       render(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={0}
@@ -534,6 +540,7 @@ describe('SearchResultGroups (virtualized)', () => {
       const { a1, b1, groups } = makeGroups()
       const { rerender } = render(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={0}
@@ -547,6 +554,7 @@ describe('SearchResultGroups (virtualized)', () => {
       screen.getByTestId('search-result-group-PAGE_A').focus()
       rerender(
         <SearchResultGroups
+          hasMore={false}
           groups={groups}
           flatRows={[a1, b1]}
           focusedIndex={1}

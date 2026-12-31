@@ -380,7 +380,7 @@ describe('SearchPanel invalid-regex announcement', () => {
         Promise.reject({
           kind: 'validation',
           code: 'InvalidRegex',
-          message: 'unclosed group at position 0',
+          message: 'regex parse error:\n    (?i)(?:()\n        ^\nerror: unclosed group',
         }),
     })
     render(<SearchPanel />)
@@ -389,10 +389,10 @@ describe('SearchPanel invalid-regex announcement', () => {
     const input = screen.getByPlaceholderText(t('search.searchPlaceholderRegex'))
     typeAndSubmit(input, '(')
 
-    // The inline regex error owns the failure.
-    await waitFor(() => {
-      expect(screen.getByTestId('search-inline-error')).toBeInTheDocument()
-    })
+    // The inline regex error owns the failure, without the pattern the engine was given.
+    expect(await screen.findByTestId('search-inline-error')).toHaveTextContent(
+      /^This pattern is not valid: unclosed group$/,
+    )
     expect(input).toHaveAccessibleDescription(
       expect.stringContaining(screen.getByTestId('search-inline-error').textContent ?? ''),
     )
@@ -577,7 +577,7 @@ describe('SearchPanel history dropdown aria parity', () => {
     expect(await screen.findByText(t('search.noResultsRegexScope'))).toBeInTheDocument()
     // The generic copy — which asserts the text is not in the vault — must not
     // be what a regex user is shown.
-    expect(screen.queryByText(t('search.noResultsFound'))).toBeNull()
+    expect(screen.queryByText(/^No matches for/)).toBeNull()
   })
 
   it('#3315 item 1: the scan-scope notice is suppressed while the pattern is invalid', async () => {

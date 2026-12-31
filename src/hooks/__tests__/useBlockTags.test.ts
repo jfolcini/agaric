@@ -536,7 +536,7 @@ describe('useBlockTags handleRemoveTag', () => {
       await result.current.handleRemoveTag('TAG_1')
     })
 
-    expect(mockedToastError).toHaveBeenCalledWith('Failed to delete tag')
+    expect(mockedToastError).toHaveBeenCalledWith("Couldn't remove the tag")
     // Tag should still be in the set (no removal on failure)
     expect(result.current.appliedTagIds.has('TAG_1')).toBe(true)
   })
@@ -594,7 +594,7 @@ describe('useBlockTags handleRemoveTag', () => {
       await result.current.handleRemoveTag('TAG_1')
     })
 
-    expect(mockedToastError).toHaveBeenCalledWith('Failed to delete tag')
+    expect(mockedToastError).toHaveBeenCalledWith("Couldn't remove the tag")
     expect(onNewActionSpy).not.toHaveBeenCalled()
   })
 })

@@ -32,13 +32,13 @@ test.describe('a trashed page in the recents (#5243) @pages', () => {
     await openPage(page, 'Quick Notes')
     await openPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Page actions', exact: true }).click()
-    await activeMenu(page).getByRole('menuitem', { name: 'Delete page', exact: true }).click()
+    await activeMenu(page).getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
     await activeAlertDialog(page)
       .getByRole('button', { name: 'Move to Trash', exact: true })
       .click()
     const deleted = page
       .locator('[data-sonner-toast]')
-      .filter({ hasText: 'Deleted “Getting Started”' })
+      .filter({ hasText: 'Moved “Getting Started” to Trash' })
     // Under the other message the press would wait the 4 s that one stays.
     await deleted.getByRole('button', { name: 'Undo' }).click({ timeout: 3000 })
     await expect(deleted).toHaveCount(0)

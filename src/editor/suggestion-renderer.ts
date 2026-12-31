@@ -250,11 +250,13 @@ export function createSuggestionRenderer(
   /**
    * Restore the contenteditable's resting `role="textbox"` and drop the
    * combobox attrs. Guards against a destroyed/absent view so it is safe to call
-   * from any teardown path. Idempotent.
+   * from any teardown path. Idempotent. An undone pick opens its list before the
+   * one it had opened closes: the editor is that list's by then.
    */
   function teardownCombobox() {
     const dom = editorRef?.view?.dom
-    if (dom instanceof HTMLElement) closeCombobox(dom)
+    const others = [...document.querySelectorAll('.suggestion-popup')].some((el) => el !== popup)
+    if (dom instanceof HTMLElement && !others) closeCombobox(dom)
   }
 
   function cleanupListener() {

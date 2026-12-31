@@ -76,7 +76,7 @@ test.describe('Interaction states: one keyboard ring @pages @editor', () => {
   test('a destructive button keeps the opaque ring', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await page.getByRole('button', { name: 'Page actions' }).click()
-    await page.getByRole('menuitem', { name: 'Delete page' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
     const confirm = activeAlertDialog(page).getByRole('button', { name: 'Move to Trash' })
     await expect(confirm).toBeVisible()
     await tabTo(page, confirm)

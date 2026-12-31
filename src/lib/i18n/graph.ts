@@ -74,20 +74,22 @@ export const graph: Record<string, string> = {
   'graph.filter.edgesTruncated': 'Showing {{shown}} of {{total}} links — large graph truncated',
   // Sibling of `edgesTruncated`: when the edge cap fires
   // the backend drops the weakest edges first, so per-node backlink counts
-  // (and therefore the "Has backlinks" filter dimension) are unreliable
+  // (and therefore the "Has incoming links" filter dimension) are unreliable
   // too, not just the raw edge count. Rendered alongside `edgesTruncated`.
   'graph.filter.backlinksUnavailableTruncated':
-    'Backlink counts are unavailable while the graph is truncated.',
+    'Incoming links are not counted while the graph is truncated.',
 
   // Translators: Graph filter types: rows of the "Add filter" menu, legends of their forms and
   // filter chip labels. On a chip the code adds ": " and the chosen values (e.g. "State: TODO,
   // DONE", "Has due date: Yes"); Yes/No are those values.
+  // tagsMore stands for the values when there are three tags or more.
   'graph.filter.tag': 'Tag',
+  'graph.filter.tagsMore': '{{name}} and {{more}} more',
   'graph.filter.status': 'State',
   'graph.filter.priority': 'Priority',
   'graph.filter.hasDueDate': 'Has due date',
   'graph.filter.hasScheduledDate': 'Has scheduled date',
-  'graph.filter.hasBacklinks': 'Has backlinks',
+  'graph.filter.hasBacklinks': 'Has incoming links',
   'graph.filter.excludeTemplates': 'Exclude templates',
   'graph.filter.excludeJournal': 'Exclude journal pages',
   'graph.filter.yes': 'Yes',

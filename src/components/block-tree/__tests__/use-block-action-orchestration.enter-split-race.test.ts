@@ -129,6 +129,7 @@ function renderOnA(handle: RovingEditorHandle, setFocused: (id: string | null) =
       // derivation returns the page list verbatim; stand in for it.
       collapsedVisible: store.getState().blocks as unknown as MountedBlocks,
       blocks: store.getState().blocks,
+      revealLast: () => null,
       rovingEditor: handle,
       listStyleOf: () => 'none',
       setFocused,
@@ -346,6 +347,7 @@ describe('#5272 — a caret split is one split_block, all or nothing (#6531)', (
         focusedBlockId: BLOCK_GS_1,
         collapsedVisible: pageStore.getState().blocks as unknown as MountedBlocks,
         blocks: pageStore.getState().blocks,
+        revealLast: () => null,
         rovingEditor: handle,
         listStyleOf: () => 'none',
         setFocused,
@@ -487,6 +489,7 @@ describe('a block chord pressed while Enter is creating acts on the block Enter 
         focusedBlockId: BLOCK_GS_2,
         collapsedVisible: pageStore.getState().blocks as unknown as MountedBlocks,
         blocks: pageStore.getState().blocks,
+        revealLast: () => null,
         rovingEditor: makeHandle(BLOCK_GS_2, 'second'),
         listStyleOf: () => 'none',
         setFocused: (id) => useBlockStore.getState().setFocused(id),

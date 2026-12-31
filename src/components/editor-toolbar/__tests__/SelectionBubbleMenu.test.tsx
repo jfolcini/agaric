@@ -22,7 +22,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
@@ -543,11 +543,24 @@ describe('SelectionBubbleMenu', () => {
   // (schema excludes the strike mark there); the button must grey out
   // rather than render as an available-but-inert control.
   describe('disabled marks (#2995)', () => {
-    it('disables strikethrough when editor.can().toggleStrike() is false (code context)', () => {
-      mockEditorState.canStrike = false
+    it.each([
+      ['canBold', t('toolbar.bold')],
+      ['canItalic', t('toolbar.italic')],
+      ['canCode', t('toolbar.code')],
+      ['canStrike', t('toolbar.strikethrough')],
+      ['canHighlight', t('toolbar.highlight')],
+      ['canUnderline', t('toolbar.underline')],
+    ])('without %s only %s is greyed out', (can, label) => {
+      const state: Record<string, boolean> = mockEditorState
+      state[can] = false
+      onTestFinished(() => {
+        state[can] = true
+      })
       render(<SelectionBubbleMenu editor={makeEditor()} />)
-      const btn = screen.getByRole('button', { name: t('toolbar.strikethrough') })
-      expect(btn).toBeDisabled()
+      const greyed = screen
+        .getAllByRole('button')
+        .filter((button) => button.matches('[aria-pressed]:disabled'))
+      expect(greyed).toEqual([screen.getByRole('button', { name: label })])
     })
 
     it('enables strikethrough when editor.can().toggleStrike() is true (normal text)', () => {
@@ -555,20 +568,6 @@ describe('SelectionBubbleMenu', () => {
       render(<SelectionBubbleMenu editor={makeEditor()} />)
       const btn = screen.getByRole('button', { name: t('toolbar.strikethrough') })
       expect(btn).not.toBeDisabled()
-    })
-
-    it('does not disable the other mark toggles when strikethrough is disabled', () => {
-      mockEditorState.canStrike = false
-      render(<SelectionBubbleMenu editor={makeEditor()} />)
-      for (const label of [
-        t('toolbar.bold'),
-        t('toolbar.italic'),
-        t('toolbar.code'),
-        t('toolbar.highlight'),
-        t('toolbar.underline'),
-      ]) {
-        expect(screen.getByRole('button', { name: label })).not.toBeDisabled()
-      }
     })
 
     it('passes axe audit with strikethrough disabled', async () => {

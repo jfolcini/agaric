@@ -324,6 +324,12 @@ mod desktop {
             }
             end(&page);
         });
+        // The palette's *Quit Agaric*, and its key.
+        let quitting = app.clone();
+        app.listen(QUIT, move |_event| {
+            let app = quitting.clone();
+            main_thread::run(&quitting, move || quit(&app));
+        });
         #[cfg(any(not(target_os = "macos"), test))]
         app.manage(Saved::default());
         #[cfg(unix)]
@@ -471,7 +477,11 @@ mod desktop {
         let shown = app
             .get_webview_window("main")
             .is_some_and(|window| window.is_visible().unwrap_or(false));
-        if shown && let Err(e) = app.save_window_state(StateFlags::all()) {
+        if !shown {
+            return;
+        }
+        crate::window_start::keep_size(app);
+        if let Err(e) = app.save_window_state(StateFlags::all()) {
             tracing::warn!(error = %e, "could not keep the window's state");
         }
     }

@@ -129,6 +129,7 @@ function makeDefaultParams(
         makeBlock({ id: 'C', depth: 0, content: 'Charlie' }),
       ],
     ),
+    revealLast: () => null,
     // Full flat tree (default mirrors collapsedVisible; tests of a
     // block with children override this with a tree that has them).
     blocks: [

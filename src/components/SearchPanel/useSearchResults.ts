@@ -26,8 +26,10 @@ import { useTranslation } from 'react-i18next'
 
 import { groupResultsByPage, type SearchResultGroup } from '@/components/search/SearchResultGroups'
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
+import { parseSnippet } from '@/components/search/SnippetHighlight'
 import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/searchFilterParams'
 import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
+import { findTextOf } from '@/components/SearchPanel/useSearchReplace'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -43,6 +45,7 @@ import {
 import { commands } from '@/lib/bindings'
 import type { BlockRow, PageResponse, SearchBlockRow } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { findFoldedMatch } from '@/lib/fold-for-search'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -52,6 +55,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { astToFilterProjection, type SearchQueryAST } from '@/lib/search-query'
 import { pageTitleOf, searchTree } from '@/lib/search-query/compile-filter'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
+import { markOnLanding } from '@/stores/mark-on-landing'
 import {
   type RecentPage,
   selectRecentPagesForSpace,
@@ -60,7 +64,9 @@ import {
 } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { resolveTitles } from '@/stores/resolve-titles'
+import { useSearchHistoryStore } from '@/stores/search-history'
 import { useTabsStore } from '@/stores/tabs'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 /** The accumulated-results ceiling. See the capped derive below. */
 const MAX_ITEMS = 5000
@@ -106,6 +112,22 @@ export interface UseSearchResultsValue {
   handleRecentClick: (page: RecentPage) => void
 }
 
+/**
+ * Mark the words that found `block` where it opens, and let find open with them: the typed ones
+ * where they stand together in it, else the first it was found by.
+ */
+function showWhatFound(block: BlockRow | SearchBlockRow, freeText: string): void {
+  const typed = findTextOf(freeText)
+  const marked = 'snippet' in block ? parseSnippet(block.snippet).find((part) => part.marked) : null
+  const content = block.content ?? ''
+  // As the block spells them: search ignores accents, find does not.
+  const at = typed === '' ? null : findFoldedMatch(content, typed)
+  const words = at ? content.slice(at.start, at.start + at.length) : marked?.text
+  if (!words) return
+  useInPageFindStore.getState().setQuery(words)
+  markOnLanding(block.id, words)
+}
+
 export function useSearchResults({
   debouncedAst,
   debouncedQuery,
@@ -117,6 +139,7 @@ export function useSearchResults({
 }: UseSearchResultsOptions): UseSearchResultsValue {
   const { t } = useTranslation()
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const pushHistory = useSearchHistoryStore((s) => s.push)
   const openTag = useTagClickHandler()
   // Recent pages now come from the reactive zustand store (single
   // source of truth, shared with QuickAccessBar/CommandPalette). The
@@ -399,9 +422,8 @@ export function useSearchResults({
     if (!toggles.isRegex) return null
     if (errorDetail == null) return null
     if (validationCode(errorDetail) !== ValidationCode.InvalidRegex) return null
-    // Coded validation errors carry the bare human reason in `message`
-    // (no display decoration, no machine prefix — see `error.rs`).
-    return t('search.invalidRegex', { message: errorDetail.message })
+    // The engine draws the pattern it was given, which is not the one typed, over "error: <reason>".
+    return t('search.invalidRegex', { message: errorDetail.message.split('error: ').at(-1) })
   }, [errorDetail, t, toggles.isRegex])
 
   // Every page_id ever fed into `resolveTitles` for
@@ -454,6 +476,7 @@ export function useSearchResults({
     async (block: BlockRow | SearchBlockRow) => {
       const gen = ++navGenerationRef.current
       setLoadingResultId(block.id)
+      pushHistory(currentSpaceId, debouncedQuery)
       try {
         if (block.block_type === 'tag') {
           openTag(block.id)
@@ -466,6 +489,7 @@ export function useSearchResults({
         }
         // `page_id`, not `parent_id`: an indented block's parent is a block.
         if (block.page_id) {
+          showWhatFound(block, debouncedAst.freeText)
           const resolve = useResolveStore.getState()
           if (resolve.isResolved(block.page_id)) {
             const title = resolve.resolveTitle(block.page_id)
@@ -494,7 +518,16 @@ export function useSearchResults({
         if (navGenerationRef.current === gen) setLoadingResultId(null)
       }
     },
-    [addRecentPage, navigateToPage, openTag, t],
+    [
+      addRecentPage,
+      currentSpaceId,
+      debouncedAst.freeText,
+      debouncedQuery,
+      navigateToPage,
+      openTag,
+      pushHistory,
+      t,
+    ],
   )
 
   // Page-group results. Groups are derived from the flat

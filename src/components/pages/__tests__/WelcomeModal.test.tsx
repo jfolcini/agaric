@@ -151,7 +151,7 @@ const exampleOutline = (today: string, touch = false): string[] => [
   touch
     ? "  Deleted something? Undo is in the toolbar's ⋯, and the Trash keeps it too."
     : '  Deleted something? Undo brings it back, and the Trash keeps it too.',
-  '  Done? Delete this page and Ideas, each from its ⋮ menu.',
+  '  Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
 ]
 
 afterEach(() => {
@@ -639,7 +639,7 @@ describe('WelcomeModal', () => {
       await waitFor(() => expect(navigateToPageSpy).toHaveBeenCalledTimes(2))
       expect(vault.blocks[due]).toMatchObject({ todo_state: 'DONE', due_date: '2020-01-01' })
       expect(vault.blocks.at(-1)?.content).toBe(
-        'Done? Delete this page and Ideas, each from its ⋮ menu.',
+        'Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
       )
     })
 

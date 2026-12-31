@@ -1355,7 +1355,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await page.keyboard.press('e')
       await page.keyboard.press('Backspace')
       await paste(page, 'pasted')
-      await page.getByRole('menuitem', { name: 'Delete page' }).click()
+      await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toBeVisible()
       await page.keyboard.press('x')
@@ -1380,6 +1380,16 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       // Korean ends one and starts the next in one key, which Chrome's interface does not send so.
       await page.evaluate(() => {
         const host = document.activeElement as HTMLElement
+        // WebKit sends the key that starts a word before it, with its letter.
+        host.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ㅎ',
+            // oxlint-disable-next-line typescript/no-deprecated -- the code under test reads keyCode 229, WebKit's only mark
+            keyCode: 229,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
         for (const syllable of ['한', '글']) {
           host.dispatchEvent(new CompositionEvent('compositionstart'))
           host.querySelector('.fixed')?.append(syllable)

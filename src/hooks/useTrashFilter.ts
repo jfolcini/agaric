@@ -3,9 +3,10 @@
  * 300 ms debounced echo, trimmed, which the search runs on.
  */
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { retainText, useRetainedText } from '@/hooks/useRetainedText'
 
 export interface UseTrashFilterReturn {
   filterText: string
@@ -15,8 +16,10 @@ export interface UseTrashFilterReturn {
 }
 
 export function useTrashFilter(): UseTrashFilterReturn {
-  const [filterText, setFilterTextState] = useState('')
-  const [debouncedFilter, setDebouncedFilter] = useState('')
+  // The words Search sends along count for one visit: kept, they would hide what was deleted since.
+  const [filterText, setFilterTextState] = useRetainedText('trash')
+  useEffect(() => () => retainText('trash', ''), [])
+  const [debouncedFilter, setDebouncedFilter] = useState(filterText.trim())
   const debounced = useDebouncedCallback((value: string) => {
     setDebouncedFilter(value.trim())
   }, 300)
@@ -28,14 +31,14 @@ export function useTrashFilter(): UseTrashFilterReturn {
       setFilterTextState(value)
       debounced.schedule(value)
     },
-    [debounced],
+    [debounced, setFilterTextState],
   )
 
   const clearFilter = useCallback(() => {
     setFilterTextState('')
     setDebouncedFilter('')
     debounced.cancel()
-  }, [debounced])
+  }, [debounced, setFilterTextState])
 
   return { filterText, setFilterText, debouncedFilter, clearFilter }
 }

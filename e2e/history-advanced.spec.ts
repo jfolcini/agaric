@@ -74,9 +74,9 @@ test.describe('HistoryView — restore to here @pages', () => {
   test('confirming fires restore_page_to_op with the entry target and shows a toast', async ({
     page,
   }) => {
-    await openPage(page, 'Getting Started')
-    await page.getByRole('button', { name: 'Add block' }).click()
-    await expect(page.locator('[data-testid="sortable-block"]').last()).toBeVisible()
+    // An empty block added on the page would be deleted on leaving it, perhaps after History
+    // was read, and the entry chosen below would not be the newest one.
+    await ipc(page, 'edit_block', { blockId: SEED_IDS.BLOCK_GS_1, toText: 'the newest change' })
 
     await navigateToView(page, 'History')
     const firstItem = page.locator('[data-history-item]').first()
@@ -105,7 +105,7 @@ test.describe('HistoryView — restore to here @pages', () => {
     // This restores to the NEWEST entry, so the sweep finds no op newer than
     // its target and reverts nothing. The rollback path itself is pinned by
     // `restore_page_to_op.json`, which targets an older op.
-    await expect(page.getByText('0 operations reverted successfully')).toBeVisible()
+    await expect(page.getByText('0 changes undone')).toBeVisible()
   })
 })
 
@@ -146,7 +146,7 @@ test('restoring to an edit takes back every later op of the space, durably @page
     .locator('.restore-to-here-btn')
     .click()
   await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
-  await expect(page.getByText(/operations reverted successfully/)).toBeVisible()
+  await expect(page.getByText(/changes undone/)).toBeVisible()
 
   await openPage(page, 'Getting Started')
   const row = (id: string) => page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
@@ -213,7 +213,7 @@ test.describe('HistoryView — filter bar @pages', () => {
     const createBadges = page.locator(`${badges}[data-op-type="create_block"]`)
     await expect(createBadges.first()).toBeVisible()
 
-    await chooseSelectOption(page, 'Filter by operation type', 'Edit')
+    await chooseSelectOption(page, 'Filter by kind of change', 'Edit')
     await expect(createBadges).toHaveCount(0)
     await expect(page.locator(`${badges}:not([data-op-type="edit_block"])`)).toHaveCount(0)
     await expect(
@@ -331,7 +331,7 @@ for (const [name, options] of [
     await navigateToView(page, 'History')
 
     const badges = '[data-history-item] [data-testid="history-type-badge"]'
-    const pick = (label: string) => chooseSelectOption(page, 'Filter by operation type', label)
+    const pick = (label: string) => chooseSelectOption(page, 'Filter by kind of change', label)
     for (const [label, opType] of options) {
       await test.step(label, async () => {
         await pick(label)

@@ -17,9 +17,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
-import { setCustomShortcut } from '@/lib/keyboard-config'
+import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { quitApp } from '@/lib/platform/window'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -34,6 +35,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
+vi.mock('@/lib/platform/window', () => ({ quitApp: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -89,6 +91,11 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () => {
+  // A page is on screen to find in.
+  beforeEach(() => {
+    useInPageFindStore.setState({ container: document.createElement('div') })
+  })
+
   it('Ctrl+F (findInPage,) opens the in-page find toolbar', () => {
     // Reset the find store explicitly so prior test runs don't leak state.
     useInPageFindStore.setState({ open: false, query: '', lastQuery: '' })
@@ -130,6 +137,23 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     }
     expect(useInPageFindStore.getState().open).toBe(false)
     dialog.remove()
+  })
+
+  it('Ctrl+F in a view with no page goes to its own search field, and opens no bar without one', () => {
+    useInPageFindStore.setState({ open: false, query: '', container: null })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
+    expect(useInPageFindStore.getState().open).toBe(false)
+
+    const view = document.createElement('div')
+    view.innerHTML = '<div data-slot="search-input"><input value="milk" /></div>'
+    document.body.append(view)
+    const field = view.querySelector('input') as HTMLInputElement
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4])
+    expect(useInPageFindStore.getState().open).toBe(false)
+    view.remove()
   })
 
   it('Ctrl+Shift+F (focusSearch) sets navigation view to "search"', () => {
@@ -185,6 +209,28 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     } finally {
       input.remove()
     }
+  })
+
+  it('the key of Quit ends the app, over a dialog too, but not one that holds unsaved work', () => {
+    setCustomShortcut('quitApp', 'Ctrl + Q')
+    const dialog = document.createElement('div')
+    document.body.append(dialog)
+    dialog.setAttribute('role', 'dialog')
+    dialog.dataset['state'] = 'open'
+    onTestFinished(() => {
+      dialog.remove()
+      resetAllShortcuts()
+    })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const event = new KeyboardEvent('keydown', { key: 'q', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(quitApp).toHaveBeenCalledExactlyOnceWith()
+
+    // As a voice note being recorded is marked: nothing has saved it.
+    dialog.dataset['unsaved'] = 'true'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', ctrlKey: true }))
+    expect(quitApp).toHaveBeenCalledOnce()
   })
 
   // The chord opens the New page dialog; the page is made there.

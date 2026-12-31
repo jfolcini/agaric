@@ -154,8 +154,12 @@ export function isLeakedEmptyCandidate({
   return true
 }
 
-/** The properties that go with a block's being a list item or a task. */
-const KIND_KEYS: ReadonlySet<string> = new Set([LIST_STYLE_KEY, 'created_at', 'completed_at'])
+/** The properties that go with a block's being a list item or a task, its days made and done. */
+export const KIND_KEYS: ReadonlySet<string> = new Set([
+  LIST_STYLE_KEY,
+  'created_at',
+  'completed_at',
+])
 
 /**
  * Guards 5 and 6, in parallel: `true` only when the block provably carries

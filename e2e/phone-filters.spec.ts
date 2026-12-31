@@ -96,7 +96,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     const sheet = await openFiltersSheet(page)
     await addPagesFilterInSheet(page, sheet, 'No links in or out')
     await addPagesFilterInSheet(page, sheet, 'Empty page')
-    await addPagesFilterInSheet(page, sheet, 'No inbound links')
+    await addPagesFilterInSheet(page, sheet, 'No incoming links')
     await closeSheet(sheet)
     await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 active')
     // The button is as wide as its number asks.
@@ -105,7 +105,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     expect(await filtersButton(page).getByText('3').evaluate(right)).toBeLessThan(button)
 
     const chips = chipLine(page).locator('[data-slot="filter-pill"]')
-    await expect(chips).toHaveText(['No links in or out', 'Empty page', 'No inbound links'])
+    await expect(chips).toHaveText(['No links in or out', 'Empty page', 'No incoming links'])
     // One line, wider than the screen, that scrolls by itself.
     const tops = await chips.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
     expect(new Set(tops).size).toBe(1)
@@ -184,7 +184,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     const sheet = await openFiltersSheet(page)
     await sheet.getByRole('switch', { name: 'Exclude journal pages', exact: true }).tap()
     await expect(nodes).toHaveCount(6)
-    const menu = await pickFilterRow(page, 'Has backlinks', sheet)
+    const menu = await pickFilterRow(page, 'Has incoming links', sheet)
     await menu.getByRole('button', { name: 'Yes', exact: true }).tap()
     await expect(sheet.getByTestId('graph-filter-count')).toBeVisible()
     await closeSheet(sheet)
@@ -196,7 +196,7 @@ test.describe("a phone's filters @mobile @pages @search @graph", () => {
     await expect(nodes).toHaveCount(2)
     await expect(filtersButton(page)).toHaveAccessibleName('Filters, 1 active')
     const chip = chipLine(page).locator('[data-slot="filter-pill"]')
-    await expect(chip).toHaveText('Has backlinks: Yes')
+    await expect(chip).toHaveText('Has incoming links: Yes')
     await chip.getByRole('button').tap()
     await expect(nodes).toHaveCount(6)
   })

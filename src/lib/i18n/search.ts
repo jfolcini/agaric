@@ -44,14 +44,14 @@ export const search: Record<string, string> = {
   'findInPage.replacing': 'Replacing',
 
   // Translators: status text of the Replace row (also in the Search view's replace bar);
-  // {{count}} = number of matches. "Replaced …" and "… left as it is" are joined with " · ".
+  // {{count}} = number of matches. "… replaced" and "… left as it is" are joined with " · ".
   'findInPage.replaceUnavailable': 'Replace is not available in this view',
   'findInPage.unreplaceable_one':
     '{{count}} match is in a link, tag or block reference and will be left as it is',
   'findInPage.unreplaceable_other':
     '{{count}} matches are in a link, tag or block reference and will be left as they are',
-  'findInPage.replaced_one': 'Replaced {{count}} match',
-  'findInPage.replaced_other': 'Replaced {{count}} matches',
+  'findInPage.replaced_one': '{{count}} replaced',
+  'findInPage.replaced_other': '{{count}} replaced',
   'findInPage.replaceSkipped_one': '{{count}} in a link, tag or reference left as it is',
   'findInPage.replaceSkipped_other': '{{count}} in links, tags or references left as they are',
   'findInPage.replaceFailed_one': 'A save failed: stopped after {{count}} replaced',
@@ -129,9 +129,9 @@ export const search: Record<string, string> = {
   // empty.
   'search.recentTitle': 'Recent',
 
-  // Translators: Search view: empty state headline and description when nothing matches.
+  // Translators: Search view: empty state headline when nothing matches a search by filters alone
+  // (words get palette.noResults).
   'search.noResultsHeadline': 'No results',
-  'search.noResultsFound': 'No results found. Try different keywords or check your spelling.',
 
   // Regex mode scans only a bounded window of the newest blocks,
   // so an empty regex result set does NOT mean the pattern is absent from the
@@ -146,6 +146,9 @@ export const search: Record<string, string> = {
 
   // Translators: Search view: button in the empty state that removes all filter chips.
   'search.clearFilters': 'Clear filters',
+  // Translators: Search view: link in the empty state that opens the Trash view with the words
+  // filled in.
+  'search.lookInTrash': 'Look in the Trash',
 
   // Translators: Search view: loading text and the "Load more" button under the results.
   'search.loadingMessage': 'Loading...',
@@ -175,7 +178,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Scheduled date',
   'search.filterCategory.lastEdited': 'Last edited',
   'search.filterCategory.prop': 'Property',
-  'search.filterCategoryTip': 'Type `tag:` or `path:` directly to skip this menu',
+  'search.filterCategoryTip': 'Type tag: or path: directly to skip this menu',
 
   // Translators: Search view: aria-label of a filter chip's remove button; {{token}} = the chip
   // text, e.g. "tag:#work".
@@ -311,22 +314,17 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Search results',
 
   // Translators: Search view: summary line above the results; {{count}} = matching blocks;
-  // {{pages}} = the search.pageCount text (e.g. "3 pages"). The *InGroup* keys are the small count
+  // {{pages}} = the search.pageCount text (e.g. "3 pages"). firstMatches stands there while more
+  // can be loaded. The *InGroup* keys are the small count
   // beside each page group heading.
   'search.matchCount_one': '{{count}} match in {{pages}}',
   'search.matchCount_other': '{{count}} matches in {{pages}}',
+  'search.firstMatches_one': 'First {{count}} match',
+  'search.firstMatches_other': 'First {{count}} matches',
   'search.pageCount_one': '{{count}} page',
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 match',
   'search.matchCountInGroupPlural': '{{count}} matches',
-  /**
-   * Page-name-only hits surface as
-   * "1 match (in name)" so users understand why a content-less group
-   * appears. Used when a group has exactly one block that is a
-   * page-type hit on the title rather than the content.
-   */
-  // Translators: Group count when the only match is the page's title, not its content.
-  'search.matchCountInGroupNameOnly': '1 match (in name)',
 
   // Translators: Search view: tooltip and aria-label of the ? button beside the input; also the
   // title of the Search help dialog.
@@ -419,9 +417,9 @@ export const search: Record<string, string> = {
   // Translators: Search view: screen-reader name of a valid filter chip; {{value}} = the chip text.
   'search.filterGroupLabel': 'Filter: {{value}}',
 
-  // Translators: Search view, regex mode: only passes {{message}} (the error text) through; keep it
-  // as is.
-  'search.invalidRegex': '{{message}}',
+  // Translators: Search view, regex mode: the pattern typed cannot be read; {{message}} = what is
+  // wrong with it, in English from the search engine, e.g. "unclosed group".
+  'search.invalidRegex': 'This pattern is not valid: {{message}}',
 
   // Generic (non-regex) search failure: announced in the live
   // region and shown as a visible inline error state.
@@ -460,7 +458,7 @@ export const search: Record<string, string> = {
   // path:GLOB, state:VALUE, …) is shown beside it. `name`, NAME, VALUE, KEY, none, TODO, OR and
   // the other words of the syntax are literal: keep them.
   'search.help.filter.cell.tagName':
-    'Blocks with the tag `name` or one nested under it (`name/sub`). Written twice, both tags.',
+    'Blocks with the tag name or one nested under it (name/sub). Written twice, both tags.',
   'search.help.filter.cell.bareTag': 'The same as tag:#name.',
   'search.help.filter.cell.underTag':
     'The same, and also blocks that get the tag from their page or a parent block.',

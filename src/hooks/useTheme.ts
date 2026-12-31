@@ -53,6 +53,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
+import { rememberWindowBackground } from '@/lib/platform/window'
 import { type Look, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { PRINT_FILL } from '@/lib/print-fill'
 
@@ -327,6 +328,7 @@ export function useTheme(): UseThemeReturn {
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
+    rememberWindowBackground()
     // For a print the webview starts itself. `beforeprint` runs before it lays
     // the page out.
     const printLight = () => applyTheme('light', 'plain')

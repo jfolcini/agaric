@@ -66,7 +66,7 @@ export const markdownReference: Record<string, string> = {
   'markdownReference.divider.description': 'Desenha uma linha horizontal.',
   'markdownReference.query.title': 'Consulta',
   'markdownReference.query.description':
-    'Lista os blocos com a etiqueta project ou com uma etiqueta que comece com ela. Precisa ser o único texto do bloco.',
+    'Lista os blocos com a etiqueta project ou com uma etiqueta aninhada nela. Precisa ser o único texto do bloco.',
 
   'markdownReference.link.title': 'Link',
   'markdownReference.link.description': 'Vincula o texto a um endereço web.',

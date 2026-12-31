@@ -98,6 +98,8 @@ export function SearchSheet(): React.ReactElement {
   const inPagePinHandlers = useLongPress({ onLongPress: () => pinScope('in-page') })
   const allPagesPinHandlers = useLongPress({ onLongPress: () => pinScope('all-pages') })
 
+  const findsInPage = mode === 'in-page' && inPageContainer !== null
+
   const handleOpenChange = (next: boolean) => {
     if (!next) close()
   }
@@ -125,7 +127,8 @@ export function SearchSheet(): React.ReactElement {
   }
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
+    // Find in a page leaves the page free: no scrim, and it scrolls behind the sheet.
+    <Sheet open={open} onOpenChange={handleOpenChange} modal={!findsInPage}>
       <SheetContent
         side="bottom"
         // Deliberately lower than SheetContent's shared viewport-minus-2rem
@@ -140,9 +143,17 @@ export function SearchSheet(): React.ReactElement {
         // The menu row that opened find is gone, so the page takes the focus. The match is not
         // selected in its block, as it is on a desktop: that would bring the keyboard up.
         onCloseAutoFocus={(e: Event) => {
-          if (mode !== 'in-page') return
+          // Still open, the other segment took the content's place, and the focus to its field.
+          const switched = useSearchSheetStore.getState().open
+          if (mode !== 'in-page' && !switched) return
           e.preventDefault()
-          document.getElementById('main-content')?.focus({ preventScroll: true })
+          if (!switched) document.getElementById('main-content')?.focus({ preventScroll: true })
+        }}
+        // The page may take the focus then: a tap in a block goes on writing there.
+        {...(findsInPage && { onBlur: undefined })}
+        // A tap on the page does not end the search there; a pull on the sheet does.
+        onInteractOutside={(e) => {
+          if (findsInPage && e.type !== 'sheet.pull') e.preventDefault()
         }}
         // Its × is in the row of the segments.
         showCloseButton={false}

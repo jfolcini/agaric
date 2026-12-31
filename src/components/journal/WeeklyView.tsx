@@ -20,12 +20,13 @@ import { SectionCount } from '@/components/ui/section-count'
 import type { PlacedTask } from '@/hooks/task-dates'
 import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { NO_DATE } from '@/hooks/useDropDay'
+import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
-import { getWeekDays } from '@/lib/date-utils'
+import { formatDayWithoutYear, getWeekDays } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 
@@ -118,6 +119,13 @@ function WeekList({
   Pick<WeeklyViewProps, 'onPageDeleted'>): React.ReactElement {
   const { t } = useTranslation()
   const { agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
+  // The view's title names the week's year; a format the person picked is kept whole.
+  const { journalDateFormat } = useJournalDateFormat()
+  const days = useMemo(() => {
+    const oneYear = new Set(entries.map((e) => e.date.getFullYear())).size === 1
+    if (journalDateFormat !== 'locale' || !oneYear) return entries
+    return entries.map((e) => ({ ...e, displayDate: formatDayWithoutYear(e.date) }))
+  }, [entries, journalDateFormat])
 
   // A task written in one of the week's notes is there already.
   const notes = new Set(entries.map((e) => e.pageId))
@@ -128,7 +136,7 @@ function WeekList({
 
   return (
     <div ref={weekRef} className="space-y-6">
-      {entries.map((entry) => {
+      {days.map((entry) => {
         const { dateStr, displayDate, pageId } = entry
         const dayTasks = (byDay.get(dateStr) ?? []).filter(
           ({ task }) => pageId == null || task.page_id !== pageId,
@@ -163,7 +171,7 @@ function WeekList({
           </RescheduleDropZone>
         )
       })}
-      <div data-slot="below-notes" className="space-y-6 empty:hidden">
+      <div data-slot="below-notes" data-find-skip className="space-y-6 empty:hidden">
         {lateElsewhere.length > 0 && (
           <FoldedTasks
             heading={t('duePanel.tabOverdue')}

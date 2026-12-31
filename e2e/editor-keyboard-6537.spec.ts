@@ -277,6 +277,23 @@ test.describe('Arrow Up/Down between blocks keeps the column (#6537) @editor @jo
     expect(Math.abs((await caret(page)).offset - 10)).toBeLessThanOrEqual(2)
   })
 
+  test('down from the title, the arrows go on from the text’s start, not the column before it', async ({
+    page,
+  }) => {
+    await setTexts(page, TEXTS)
+    await focusBlockById(page, GS1)
+    await placeCaret(page, 10)
+    await page.keyboard.press('ArrowUp')
+    await expect(page.locator('h1 [role="textbox"]')).toBeFocused()
+
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => editingBlockId(page)).toBe(GS1)
+    await expect.poll(async () => (await caret(page)).offset).toBe(0)
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => editingBlockId(page)).toBe(GS2)
+    await expect.poll(async () => (await caret(page)).offset).toBe(0)
+  })
+
   test('in the journal, one ArrowDown keeps column 10', async ({ page }) => {
     await navigateToView(page, 'Journal')
     const notes = page.getByTestId('block-static')

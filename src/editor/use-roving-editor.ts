@@ -117,6 +117,7 @@ import { tipTapShortcutMap } from '@/lib/keyboard-config'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { curatedLowlight } from '@/lib/lowlight-curated'
+import { NO_CHOICES, type PropertyChoices } from '@/lib/property-fit'
 import type { TodoState } from '@/lib/task-states'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 import { picturesEntered, picturesLeft } from '@/stores/removed-pictures'
@@ -817,7 +818,7 @@ export interface RovingEditorOptions {
   /** Return property keys matching query (for :: picker). Without it `::` opens none. */
   searchPropertyKeys?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** The fixed values of a property, offered after its `key:: `. */
-  propertyChoices?: (key: string) => string[]
+  propertyChoices?: (key: string) => PropertyChoices
   /** Called when a property is selected from the :: picker. */
   onPropertySelect?: (item: PickerItem) => void
   /** Return blocks matching query (for (( picker). */
@@ -968,7 +969,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     nextBlock,
     listInputRules = true,
     searchPropertyKeys = () => [],
-    propertyChoices = () => [],
+    propertyChoices = () => NO_CHOICES,
     onPropertySelect,
   } = options
 
@@ -1148,6 +1149,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
             // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `onCheckboxRef` fires when a typed markdown checkbox pattern (`[ ]`, `[/]`, `[x]`, `[-]`) completes; see #4406
             CheckboxInputRule.configure({
               onCheckbox: (state: TodoState | null) => onCheckboxRef.current?.(state),
+              onListStyle: (style: ListStyle) => onListStyleRef.current?.(style),
             }),
             // Block-level `1. ` / `- ` list-marker syntax. Its
             // bullet rule excludes a leading `[` precisely so it never competes

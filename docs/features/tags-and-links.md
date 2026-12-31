@@ -202,7 +202,7 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 
 ### Current limitations
 
-- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else.
+- **No restructuring in place**: only a row's text is editable, and its list or task state by typing their marker, inside an embed; use **Open source** for anything else, as the message says when you pick a slash command there.
 - **Arrow keys do not enter an embed**: Down from the row above lands on the row below it.
   The edit toggle gets you in, and a click moves between rows.
 - **Collapse applies to the whole container**, not to branches inside it, and never touches the source page's own collapsed state.
@@ -282,7 +282,7 @@ Each filter stands as a chip above the table: a press on it changes it in the sa
 The sort and the filters are saved in the block, as its columns are.
 An older text query that compares a priority or a state with anything but `=` has headings that do not sort or filter.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value, which its type picks or types) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value, which its type picks or types) or **Incoming links** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*.
 Wherever the dialog asks for a page, *This page* comes first: the page the block is on.
 A date condition there can also be *in* a named stretch, such as *this week*, which is read anew each time the query runs.

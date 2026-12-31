@@ -120,6 +120,9 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     await confirmReplace(page, 'Replace in 2 blocks across 2 pages')
     await expect.poll(() => stored(page, alpha)).toEqual(['first quivex', 'second needle'])
     await expect(toast).toContainText('Replaced in 2 blocks across 2 pages')
+    await expect(
+      page.getByRole('heading', { name: 'Replaced in 2 blocks across 2 pages' }),
+    ).toBeVisible()
     await toast.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => stored(page, alpha)).toEqual(['first zorbex', 'second needle'])
     expect(await stored(page, beta)).toEqual(['third **zorbex**', `see [[${beta}|needle link]]`])

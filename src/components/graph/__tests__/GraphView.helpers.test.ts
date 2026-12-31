@@ -300,7 +300,7 @@ describe('fetchGraphData', () => {
   // first, so a page with one inbound link can be cut entirely and get
   // miscounted as a true zero rather than "unknown". The fix: when the
   // fetch was truncated, every node's `backlink_count` is `undefined`
-  // instead of computed, so the "Has backlinks" filter dimension is
+  // instead of computed, so the "Has incoming links" filter dimension is
   // disabled (pass-through) rather than lying.
   it('leaves backlink_count undefined on every node when the edge fetch is truncated', async () => {
     mockedInvoke.mockImplementation(
@@ -353,7 +353,7 @@ describe('fetchGraphData', () => {
     expect(byId.get('page-2')?.backlink_count).toBe(1)
   })
 
-  it('an undefined backlink_count disables the "Has backlinks" filter dimension (pass-through)', async () => {
+  it('an undefined backlink_count disables the "Has incoming links" filter dimension (pass-through)', async () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_all_pages_in_space: () => [

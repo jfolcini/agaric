@@ -13,7 +13,7 @@ You add a chip from the **Add filter** menu, on a phone in the **Filters** sheet
 Every page shown satisfies every chip.
 
 The menu has a row per filter, with an example of what it takes at its end.
-*No links in or out*, *Empty page*, *No inbound links* and *Exclude journal pages* add their chip at once; the others turn into a small form with an arrow back to the menu.
+*No links in or out*, *Empty page*, *No incoming links* and *Exclude journal pages* add their chip at once; the others turn into a small form with an arrow back to the menu.
 *Tag*, *Has property* and *Priority* test the page itself (its own tags, properties and priority), not the blocks on it.
 
 Your chips are kept per space on this device.
@@ -26,17 +26,17 @@ Each filter adds one chip.
 
 | Chip label | What it matches | Example |
 |---|---|---|
-| **No links in or out** | A page with **no inbound and no outbound links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
+| **No links in or out** | A page with **no incoming and no outgoing links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
 | **Empty page** | A named page with **no content blocks** under its title. | Find the placeholders you created and never filled in. |
-| **No inbound links** | A page **nothing links to**; its own outbound links don't count. The looser sibling of *No links in or out*. | Find pages not yet woven into your link graph. |
+| **No incoming links** | A page **nothing links to**; its own outgoing links don't count. The looser sibling of *No links in or out*. | Find pages not yet woven into your link graph. |
 | **Exclude journal pages** | Hides every page titled exactly `YYYY-MM-DD` (so `2026-10-08 notes` stays). **On by default** in a space with no saved chips; remove it like any chip and the removal is remembered. *Reveal in Pages view* on a journal page removes it. | Keep the daily pages from burying the pages you curate. |
 
 The ⓘ beside one of the first three chips explains it.
 
-- **"Inbound" counts links to the page or any block on it.** A page is not "No inbound links" if a block inside it is referenced from elsewhere, even when nothing links to the title.
-  This matches the inbound count on each row and the *Most linked* sort.
+- **"Incoming" counts links to the page or any block on it.** A page is not "No incoming links" if a block inside it is referenced from elsewhere, even when nothing links to the title.
+  This matches the count of incoming links on each row and the *Most linked* sort.
   Links from within the page itself do not count.
-- *No links in or out* implies *No inbound links*, so adding both is the same as the first alone.
+- *No links in or out* implies *No incoming links*, so adding both is the same as the first alone.
 
 ### Last-edited buckets
 

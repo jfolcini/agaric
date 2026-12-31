@@ -8693,7 +8693,7 @@ describe('BlockTree structural chords are confined to owned blocks (#4550)', () 
     expect(capturedBlockKeyboardEditor).not.toBeNull()
   })
 
-  it('drops a slash command aimed at a block this page does not own', async () => {
+  it('drops a slash command aimed at a block this page does not own, and says why', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'B1', content: 'mine' })], loading: false })
     renderBlockTree({ autoCreateFirstBlock: false })
 
@@ -8720,6 +8720,7 @@ describe('BlockTree structural chords are confined to owned blocks (#4550)', () 
       capturedOnSlashCommand?.({ id: 'link', label: 'LINK — Insert page link' })
     })
     expect(mockInsertContent).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith('Text edits only — open the source to restructure')
   })
 })
 

@@ -131,7 +131,7 @@ describe('InPageFind replace row', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('in-page-replace-status')).toHaveTextContent(
-        'Replaced 3 matches · 1 in a link, tag or reference left as it is',
+        '3 replaced · 1 in a link, tag or reference left as it is',
       ),
     )
     const expected = ['bar and **bar**', 'nothing here', `a [[${LINKED}|foo link]] then bar`]

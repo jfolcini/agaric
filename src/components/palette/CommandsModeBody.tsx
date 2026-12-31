@@ -107,9 +107,9 @@ function useOfferedCommands(
   }, [t, onEscalate, onClose, speech, reading, keyboard, phoneLayout, online, syncing, bookmarked])
 }
 
-/** Remembers the command for the recents before it closes the palette. */
+/** Remembers the command for the recents before it closes the palette; Quit would lead them at the next start. */
 function runTracked(c: RenderedCommand): void {
-  addRecentCommand(c.id)
+  if (c.id !== 'quit') addRecentCommand(c.id)
   c.run()
 }
 

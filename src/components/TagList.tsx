@@ -349,6 +349,12 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         setTags((prev) =>
           prev.map((tag) => (tag.tag_id === renameTarget.id ? { ...tag, name: trimmed } : tag)),
         )
+        // Else the row leaves the list with the name that was searched for.
+        setTyped((prev) =>
+          prev.text === '' || matchesSearchFolded(trimmed, prev.text.trim().replace(/^#/, ''))
+            ? prev
+            : { ...prev, text: trimmed },
+        )
         // A tag opens as a page, so its tab label and recents entry
         // hold the name too.
         renamePage(renameTarget.id, trimmed, spaceId)
@@ -359,7 +365,6 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         if (renamed.op_refs.length > 1) {
           void renameTagPagePartner('tag', renameTarget.name, trimmed, spaceId)
         }
-        notify.success(t('tags.renameSuccess'))
         void renameNested({ blockType: 'tag', from: renameTarget.name, to: trimmed, spaceId })
       } catch (error) {
         logger.warn(
@@ -388,9 +393,11 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   )
 
   const renameProblem = (name: string): string | null => {
+    // The dialog closes after a rename with the new name still in its field.
+    if (renameTarget === null) return null
     if (dashedTagName(name) !== name) return t('tags.nameHasWhitespace')
     const key = tagKey(name)
-    const taken = tags.some((tag) => tag.tag_id !== renameTarget?.id && tagKey(tag.name) === key)
+    const taken = tags.some((tag) => tag.tag_id !== renameTarget.id && tagKey(tag.name) === key)
     return taken ? t('tags.duplicateName') : null
   }
 
