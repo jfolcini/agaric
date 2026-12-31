@@ -30,8 +30,6 @@ export interface DateFieldProps {
   inSheet?: boolean
   /** The shown date is not saved yet (`unsaved-field.ts`). */
   unsaved?: boolean | undefined
-  /** The editor has closed and the focus has gone back to the button, or where the user pressed. */
-  onClosed?: (() => void) | undefined
   id?: string
   testId?: string | undefined
   className?: string
@@ -44,7 +42,6 @@ export function DateField({
   onClear,
   inSheet = false,
   unsaved,
-  onClosed,
   id,
   testId,
   className,
@@ -65,8 +62,15 @@ export function DateField({
           aria-describedby={valueId}
           data-testid={testId}
           data-unsaved={unsaved || undefined}
-          // WebKit takes the focus from the fields on a press of a button, which would end the edit.
-          onMouseDown={unsaved ? (e) => e.preventDefault() : undefined}
+          // WebKit gives a pressed button no focus, and the fields would lose it.
+          onMouseDown={
+            unsaved
+              ? (e) => {
+                  e.preventDefault()
+                  e.currentTarget.focus()
+                }
+              : undefined
+          }
         >
           <span id={valueId} className={cn('truncate', value === '' && 'text-muted-foreground')}>
             {isIsoDate(value) ? formatCompactDate(value) : value || t('taskRow.menuPickDate')}
@@ -75,13 +79,7 @@ export function DateField({
       </PopoverTrigger>
       {/* Outside the content so the popover's shell and the editor appear together. */}
       <Suspense fallback={null}>
-        <PopoverContent
-          align="start"
-          className="w-auto"
-          aria-label={ariaLabel}
-          // Radix moves the focus after this handler.
-          onCloseAutoFocus={onClosed && (() => queueMicrotask(onClosed))}
-        >
+        <PopoverContent align="start" className="w-auto" aria-label={ariaLabel}>
           <DateEditor
             value={value}
             onPick={(date) => {

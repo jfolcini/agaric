@@ -526,29 +526,41 @@ describe('ListEditor', () => {
       expect(writes()).toBe(0)
       expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
 
-      act(() => void window.dispatchEvent(new Event('pagehide')))
-      await waitFor(() => expect(writes()).toBe(1))
+      // Nor does the browser send one as the field is left then.
+      vi.spyOn(HTMLElement.prototype, 'blur').mockImplementationOnce(() => {})
+      let answer = () => {}
+      stubInvoke({
+        set_property: () => new Promise((resolve) => (answer = () => resolve(written))),
+      })
+      let ended = false
+      const end = saveBeforeExit().then(() => {
+        ended = true
+      })
+      await flushed()
+      expect(writes()).toBe(1)
+      expect(ended).toBe(false)
+      await act(async () => {
+        answer()
+        await end
+      })
       await user.tab()
       await user.tab()
       await flushed()
       expect(writes()).toBe(1)
     })
 
-    it('is written when a press elsewhere closes the editor opened on it again', async () => {
+    it('waits while its button opens and shuts the calendar, which keeps the focus', async () => {
       const user = await pickDay()
-      const elsewhere = document.createElement('button')
-      document.body.append(elsewhere)
-      onTestFinished(() => elsewhere.remove())
-      await user.click(date())
-      await user.click(elsewhere)
-      await waitFor(() =>
-        expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '14:05')]),
-      )
-    })
-
-    it('keeps the focus on a press of its button, which a Mac takes away', async () => {
-      await pickDay()
-      expect(fireEvent.mouseDown(date())).toBe(false)
+      for (const expanded of ['true', 'false']) {
+        // A Mac gives a pressed button no focus of its own.
+        expect(fireEvent.mouseDown(date())).toBe(false)
+        expect(date()).toHaveFocus()
+        await user.click(date())
+        expect(date()).toHaveAttribute('aria-expanded', expanded)
+      }
+      await flushed()
+      expect(writes()).toBe(0)
+      expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
     })
 
     it('goes on Escape, and waits while another is picked', async () => {

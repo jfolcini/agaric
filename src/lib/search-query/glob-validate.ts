@@ -196,7 +196,7 @@ function spellOutCases(glob: string): string {
   let inClass = false
   return Array.from(glob, (c) => {
     inClass = inClass ? c !== ']' : c === '['
-    const cases = inClass || c < '\u0080' ? c : spellings(c)
+    const cases = inClass ? c : spellings(c)
     return cases === c ? c : `[${cases}]`
   }).join('')
 }

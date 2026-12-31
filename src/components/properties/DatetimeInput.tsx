@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
 import { TimeInput } from '@/components/ui/time-input'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useSavedDraft } from '@/hooks/useSavedDraft'
 import { datetimeToLocalParts, localPartsToDatetime } from '@/lib/datetime-value'
 
@@ -73,6 +74,7 @@ export function DatetimeInput({
     if (lone.current !== '') commit(lone.current, localTimeNow())
   }
   const fieldsRef = useRef<HTMLDivElement>(null)
+  const phoneLayout = usePhoneLayout()
   const onBlur = (e: React.FocusEvent<HTMLElement>): void => {
     const fields = e.currentTarget
     if (!fields.contains(e.target) || fields.contains(e.relatedTarget)) return
@@ -84,10 +86,22 @@ export function DatetimeInput({
   }
   // The end of the app blurs nothing while another window has the focus.
   const onPageHide = useEffectEvent(writeLoneDay)
+  // A press outside the open date editor takes the focus from there, and not from the fields. Heard
+  // before the click, which can delete the property. A phone's editor is a sheet, which gives the
+  // focus back to its button.
+  const onMouseDown = useEffectEvent((e: MouseEvent) => {
+    const opener = fieldsRef.current?.querySelector('[aria-expanded="true"]')
+    if (!opener || phoneLayout) return
+    const editor = document.getElementById(opener.getAttribute('aria-controls') ?? '')
+    const pressed = e.target as Node
+    if (!fieldsRef.current?.contains(pressed) && !editor?.contains(pressed)) writeLoneDay()
+  })
   useEffect(() => {
-    const write = () => onPageHide()
-    window.addEventListener('pagehide', write)
-    return () => window.removeEventListener('pagehide', write)
+    const listeners = new AbortController()
+    const { signal } = listeners
+    window.addEventListener('pagehide', () => onPageHide(), { signal })
+    window.addEventListener('mousedown', (e) => onMouseDown(e), { signal, capture: true })
+    return () => listeners.abort()
   }, [])
 
   return (
@@ -112,9 +126,6 @@ export function DatetimeInput({
           commit(picked, time.value === '' && dayAlone === 'at-once' ? localTimeNow() : time.value)
         }
         unsaved={waiting}
-        onClosed={() => {
-          if (!fieldsRef.current?.contains(document.activeElement)) writeLoneDay()
-        }}
       />
       <TimeInput
         size="sm"

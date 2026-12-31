@@ -96,6 +96,35 @@ test.describe('A property that holds several values @editor', () => {
   })
 })
 
+/** The items of the `visits` list of block `GS_1`, or `null` when it has none. */
+async function visitsOf(page: Page): Promise<string[] | null> {
+  const rows = await ipc<Array<{ key: string; value_list?: string[] | null }>>(
+    page,
+    'get_properties',
+    { blockId: GS_1 },
+  )
+  return rows.find((row) => row.key === 'visits')?.value_list ?? null
+}
+
+/** Define `visits`, a list of dates with times, and pick a day for it in the drawer, with no time. */
+async function pickVisit(page: Page): Promise<Locator> {
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'visits',
+    valueType: 'datetime',
+    options: null,
+    multiple: true,
+  })
+  await openPage(page, 'Getting Started')
+  const sheet = await openBlockDrawer(page, GS_1)
+  await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
+  await activePopover(page)
+    .getByRole('button', { name: /^Visits/ })
+    .click()
+  await typeDate(page, sheet.getByRole('button', { name: /Visits, date$/ }), '2030-01-10')
+  return sheet
+}
+
 test.describe('A list of dates with times @editor', () => {
   for (const leave of [
     'the next field',
@@ -103,28 +132,8 @@ test.describe('A list of dates with times @editor', () => {
     'closing the drawer',
   ] as const) {
     test(`a day picked alone is kept by ${leave}`, async ({ page }) => {
-      await ipc(page, 'create_property_def', {
-        spaceId: SEED_IDS.SPACE_PERSONAL,
-        key: 'visits',
-        valueType: 'datetime',
-        options: null,
-        multiple: true,
-      })
-      const visits = async () => {
-        const rows = await ipc<Array<{ key: string; value_list?: string[] | null }>>(
-          page,
-          'get_properties',
-          { blockId: GS_1 },
-        )
-        return rows.find((row) => row.key === 'visits')?.value_list ?? []
-      }
-      await openPage(page, 'Getting Started')
-      const sheet = await openBlockDrawer(page, GS_1)
-      await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
-      await activePopover(page)
-        .getByRole('button', { name: /^Visits/ })
-        .click()
-      await typeDate(page, sheet.getByRole('button', { name: /Visits, date$/ }), '2030-01-10')
+      const sheet = await pickVisit(page)
+      const visits = async () => (await visitsOf(page)) ?? []
       const time = sheet.getByLabel(/Visits, time$/)
       expect(await visits()).toEqual([])
       if (leave === 'the next field') {
@@ -145,6 +154,24 @@ test.describe('A list of dates with times @editor', () => {
       await expect(blockRow(page, GS_1).getByTestId('property-chip')).toContainText('2030')
     })
   }
+
+  test('the list deleted while the calendar is open stays deleted', async ({ page }) => {
+    const sheet = await pickVisit(page)
+    const time = sheet.getByLabel(/Visits, time$/)
+    await time.fill('09:30')
+    await time.press('Tab')
+    await expect.poll(() => visitsOf(page)).toHaveLength(1)
+
+    const date = sheet.getByRole('button', { name: /Visits, date$/ })
+    await typeDate(page, date, '2030-01-11')
+    await date.click()
+    await expect(activePopover(page)).toBeVisible()
+    await sheet.getByRole('button', { name: 'Delete property Visits', exact: true }).click()
+    await expect(date).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+    await reopenPage(page, 'Getting Started')
+    expect(await visitsOf(page)).toBeNull()
+  })
 })
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }

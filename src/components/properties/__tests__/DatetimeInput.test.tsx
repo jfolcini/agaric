@@ -144,3 +144,27 @@ it('a time changed and put back before the change is saved is saved again', () =
   }
   expect(onCommit.mock.calls).toEqual([[at('2026-11-14', '11:15')], [at('2026-11-14', '09:30')]])
 })
+
+it.each(['MouseLeft', 'TouchA'])(
+  'a day waiting for its time is written before what a press outside its calendar does (%s)',
+  async (key) => {
+    const user = userEvent.setup()
+    const order: string[] = []
+    const onCommit = vi.fn(() => void order.push('written'))
+    render(
+      <>
+        <DatetimeInput ariaLabel="standup" value={null} onCommit={onCommit} dayAlone="on-leaving" />
+        <button type="button" onClick={() => order.push('pressed')}>
+          Delete property
+        </button>
+      </>,
+    )
+    await typeDate(user, dateField(), '2026-11-14')
+    await user.click(dateField())
+    // The calendar is no outside.
+    await user.pointer({ keys: `[${key}]`, target: screen.getByRole('grid') })
+    expect(order).toEqual([])
+    await user.pointer({ keys: `[${key}]`, target: screen.getByText('Delete property') })
+    expect(order).toEqual(['written', 'pressed'])
+  },
+)
