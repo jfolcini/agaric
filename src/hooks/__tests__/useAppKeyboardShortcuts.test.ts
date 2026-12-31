@@ -17,9 +17,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import type { UiCopy } from '@/lib/i18n'
-import { setCustomShortcut } from '@/lib/keyboard-config'
+import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { quitApp } from '@/lib/platform/window'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -34,6 +35,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
+vi.mock('@/lib/platform/window', () => ({ quitApp: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
   return {
@@ -207,6 +209,28 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     } finally {
       input.remove()
     }
+  })
+
+  it('the key of Quit ends the app, over a dialog too, but not one that holds unsaved work', () => {
+    setCustomShortcut('quitApp', 'Ctrl + Q')
+    const dialog = document.createElement('div')
+    document.body.append(dialog)
+    dialog.setAttribute('role', 'dialog')
+    dialog.dataset['state'] = 'open'
+    onTestFinished(() => {
+      dialog.remove()
+      resetAllShortcuts()
+    })
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    const event = new KeyboardEvent('keydown', { key: 'q', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(quitApp).toHaveBeenCalledExactlyOnceWith()
+
+    // As a voice note being recorded is marked: nothing has saved it.
+    dialog.dataset['unsaved'] = 'true'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', ctrlKey: true }))
+    expect(quitApp).toHaveBeenCalledOnce()
   })
 
   // The chord opens the New page dialog; the page is made there.

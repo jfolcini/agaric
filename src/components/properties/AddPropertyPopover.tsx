@@ -34,7 +34,6 @@ import { commands } from '@/lib/bindings'
 import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
 import { knownPropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inline-property-parse'
-import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import {
@@ -356,7 +355,6 @@ export function AddPropertyPopover({
         align="start"
         className="space-y-2 p-3"
         aria-label={t('pageProperty.pickerLabel')}
-        onCloseAutoFocus={keepFocusThatMovedOn}
       >
         {pickerBody}
       </MenuPopoverContent>

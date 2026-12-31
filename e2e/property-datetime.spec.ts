@@ -75,10 +75,11 @@ test.describe('Datetime property @editor @pages', () => {
     await holdAnswer(page, 'set_property')
     await page.keyboard.press('Enter')
     const time = sheet.getByLabel('Standup value, time', { exact: true })
-    await time.fill('09:30')
+    // WebKit's own time field made 1:00 of these figures.
+    await time.fill('930')
     await answerHeld(page)
     await settleBackend(page)
-    await expect(time).toHaveValue('09:30')
+    await expect(time).toHaveValue('930')
     await time.press('Enter')
     await expect
       .poll(

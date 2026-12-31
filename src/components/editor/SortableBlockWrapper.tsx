@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
+import { estimatedRowHeight } from '@/components/editor/estimated-lines'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { useRowDragState } from '@/components/editor/use-row-drag-state'
@@ -222,11 +223,11 @@ function SortableBlockWrapperInner({
         // `data-placeholder` is read by `useViewportObserver` when this row
         // attaches: a row that mounts as a placeholder starts off-screen.
         data-placeholder=""
-        // The min-height is the estimate for a row never measured: the
-        // shortest a `StaticBlock` row can be, in both pointer modes. A cached
-        // measurement in `style` overrides it.
-        className="block-placeholder list-none m-0 p-0 min-h-[1.75rem] coarse:min-h-(--touch-target)"
-        style={{ minHeight: viewport.getHeight(block.id) }}
+        className="block-placeholder list-none m-0 p-0"
+        // As measured when it was last drawn, or an estimate from its text.
+        style={{
+          minHeight: viewport.getHeight(block.id) ?? estimatedRowHeight(block.content),
+        }}
       />
     )
   }

@@ -210,7 +210,7 @@ test('a property defined differently in the target is dropped once confirmed, an
     .locator('.restore-to-here-btn')
     .click()
   await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
-  await expect(page.getByText(/reverted successfully/)).toBeVisible()
+  await expect(page.getByText(/changes? undone/)).toBeVisible()
 
   await switchToSpace(page, 'Personal')
   await openFromPages(page, 'Moving page')

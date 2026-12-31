@@ -138,7 +138,7 @@ function countChip(page: Page): Locator {
 /** Add a filter whose row applies at once. */
 async function addBooleanFacet(
   page: Page,
-  label: 'No links in or out' | 'Empty page' | 'No inbound links',
+  label: 'No links in or out' | 'Empty page' | 'No incoming links',
 ) {
   await pickFilterRow(page, label)
 }
@@ -255,7 +255,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     page,
   }) => {
     await bootPages(page)
-    await addBooleanFacet(page, 'No inbound links')
+    await addBooleanFacet(page, 'No incoming links')
     // Same four for this seed (no page has inbound-only without also being a
     // full orphan), but the chip is the looser inbound-only sibling.
     await expect(grid(page).getByText('Getting Started', { exact: true })).toHaveCount(0)
@@ -716,17 +716,17 @@ test.describe('sort @pages', () => {
   })
 
   // Alphabetical and Created order every page on the server, so past
-  // the first 50 the rows continue the global order. The seed's bulk pages
+  // the first 100 the rows continue the global order. The seed's bulk pages
   // take ids after the six canonical ones, in title order.
-  test('alphabetical and created order every page past the first 50', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+  test('alphabetical and created order every page past the first 100', async ({ page }) => {
+    await bootPages(page, { extraPages: 130 })
     const daily = localDateStr(new Date())
 
-    // Created: the first row is the newest page, `Bulk Page 080`, which an id
+    // Created: the first row is the newest page, `Bulk Page 130`, which an id
     // ASC first page would not even hold; the oldest canonical page ends it.
     await selectSort(page, 'Created')
-    await expect(pageTitleLocator(page).first()).toHaveText('Bulk Page 080')
-    await expect(page.getByTestId('load-more-progress')).toHaveText('Loaded 50 of 86')
+    await expect(pageTitleLocator(page).first()).toHaveText('Bulk Page 130')
+    await expect(page.getByTestId('load-more-progress')).toHaveText('Loaded 100 of 136')
     await expect
       .poll(
         async () => {
@@ -790,7 +790,7 @@ test.describe('sort @pages', () => {
 // ===========================================================================
 test.describe('pagination / virtualization @pages', () => {
   test('load-more footer is a valid grid row (role=row > gridcell)', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     await expect(grid(page).getByText('Bulk Page 001', { exact: true })).toBeVisible()
     // The footer button lives inside a role=row > role=gridcell so the
     // virtualized grid keeps a valid child structure.
@@ -801,10 +801,10 @@ test.describe('pagination / virtualization @pages', () => {
   })
 
   test('clicking the load-more button fetches the next page (a11y fallback)', async ({ page }) => {
-    // 86 total pages; the first page loads 50, so one explicit click of the
+    // 136 total pages; the first page loads 100, so one explicit click of the
     // load-more button (the keyboard / no-JS fallback) pulls the rest.
-    await bootPages(page, { extraPages: 80 })
-    await expect(page.getByTestId('load-more-progress')).toHaveText('Loaded 50 of 86')
+    await bootPages(page, { extraPages: 130 })
+    await expect(page.getByTestId('load-more-progress')).toHaveText('Loaded 100 of 136')
 
     // Dispatched, not clicked: a click first scrolls the button into view, and
     // reaching the bottom auto-loads the rest, which can unmount the button
@@ -817,18 +817,18 @@ test.describe('pagination / virtualization @pages', () => {
       .poll(
         async () => {
           await scrollGridToBottom(page)
-          return grid(page).getByText('Bulk Page 080', { exact: true }).count()
+          return grid(page).getByText('Bulk Page 130', { exact: true }).count()
         },
         { timeout: 8000 },
       )
       .toBeGreaterThan(0)
-    await expect(grid(page).getByText('Bulk Page 080', { exact: true })).toHaveCount(1)
+    await expect(grid(page).getByText('Bulk Page 130', { exact: true })).toHaveCount(1)
   })
 
   test('DOM windowing caps rendered rows well below the full set', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     await expect(grid(page).getByText('Bulk Page 001', { exact: true })).toBeVisible()
-    // 86 total pages, but the virtualizer keeps only a small window in the DOM.
+    // 136 total pages, but the virtualizer keeps only a small window in the DOM.
     expect(await grid(page).getByRole('row').count()).toBeLessThan(40)
   })
 })
@@ -946,7 +946,7 @@ test.describe('chip-row + page rows @pages', () => {
 test.describe('metadata badges @pages', () => {
   test('inbound / children / last-modified render on page rows', async ({ page }) => {
     await bootPages(page)
-    // Getting Started: 1 inbound link, 5 child blocks, a relative-time stamp.
+    // Getting Started: 1 incoming link, 5 child blocks, a relative-time stamp.
     const row = grid(page).locator('[data-page-item]:has-text("Getting Started")')
     await expect(row.locator('[data-metadata-inbound]')).toBeVisible()
     await expect(row.locator('[data-metadata-inbound] > [aria-hidden="true"]')).toHaveText('1')
@@ -986,14 +986,14 @@ test.describe('metadata badges @pages', () => {
 
   test('zero-inbound pages suppress the inbound badge', async ({ page }) => {
     await bootPages(page)
-    // Projects has no inbound links → the inbound badge is omitted, but it
+    // Projects has no incoming links → the inbound badge is omitted, but it
     // has children so the children badge stays.
     const row = grid(page).locator('[data-page-item]:has-text("Projects")')
     await expect(row.locator('[data-metadata-inbound]')).toHaveCount(0)
     await expect(row.locator('[data-metadata-children]')).toBeVisible()
   })
 
-  test('cross-page inbound links render the inbound badge', async ({ page }) => {
+  test('cross-page incoming links render the inbound badge', async ({ page }) => {
     await bootPages(page)
     // Quick Notes has exactly one cross-page inbound edge (from BLOCK_GS_2 on
     // Getting Started), so its inbound badge reads 1. (The same-page
@@ -1011,7 +1011,7 @@ test.describe('metadata badges @pages', () => {
 // ===========================================================================
 test.describe('cursor robustness @pages', () => {
   test('changing sort mid-session re-paginates without dupes or drops', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     await expect(grid(page).getByText('Bulk Page 001', { exact: true })).toBeVisible()
     // Paginate a couple of pages under the default sort.
     await scrollGridToBottom(page)
@@ -1164,15 +1164,15 @@ test.describe('cursor IPC contract (E12) @pages', () => {
     // The UI half of that: page 1 sets the count, the load-more cursor page
     // returns null total_count, and `PageBrowser`'s `displayTotalCount`
     // retains the page-1 value — so the chip never blanks or resets.
-    await bootPages(page, { extraPages: 80 })
-    await expect(countChip(page)).toHaveText('86 pages')
+    await bootPages(page, { extraPages: 130 })
+    await expect(countChip(page)).toHaveText('136 pages')
 
     // Dispatched for the reason the a11y-fallback test above gives.
     await page.getByRole('button', { name: /load more/i }).dispatchEvent('click')
     // Even though the cursor page reported total_count = null, the chip holds
     // the retained first-page total (it does not vanish or change).
     await expect(page.getByRole('button', { name: /load more/i })).toHaveCount(0)
-    await expect(countChip(page)).toHaveText('86 pages')
+    await expect(countChip(page)).toHaveText('136 pages')
   })
 })
 

@@ -3296,7 +3296,7 @@ describe('TrashView  batch restore threshold tooltip', () => {
     await user.hover(batchRestoreBtn)
 
     const tooltip = await screen.findByRole('tooltip')
-    expect(tooltip).toHaveTextContent('Confirms restore for more than 5 items')
+    expect(tooltip).toHaveTextContent('Asks first when you restore more than 5 items')
   })
 })
 

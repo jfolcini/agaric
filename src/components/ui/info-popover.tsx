@@ -28,7 +28,7 @@
 
 import { cva } from 'class-variance-authority'
 import { Info, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import type * as React from 'react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -70,13 +70,7 @@ let closeOpenInfoPopover: (() => void) | null = null
 function InfoPopover(props: InfoPopoverProps): React.ReactElement {
   const triggerId = useId()
   const [open, setOpen] = useState(false)
-  // Closed by another opening: focus stays on the trigger just pressed, as
-  // focus back on this one would be a focus outside the other and close it.
-  const closedByAnother = useRef(false)
-  const close = useCallback(() => {
-    closedByAnother.current = true
-    setOpen(false)
-  }, [])
+  const close = useCallback(() => setOpen(false), [])
   useEffect(
     () => () => {
       if (closeOpenInfoPopover === close) closeOpenInfoPopover = null
@@ -85,7 +79,6 @@ function InfoPopover(props: InfoPopoverProps): React.ReactElement {
   )
   const handleOpenChange = (next: boolean) => {
     if (next) {
-      closedByAnother.current = false
       closeOpenInfoPopover?.()
       closeOpenInfoPopover = close
     } else if (closeOpenInfoPopover === close) {
@@ -120,9 +113,6 @@ function InfoPopover(props: InfoPopoverProps): React.ReactElement {
       <PopoverContent
         aria-labelledby={triggerId}
         className="w-auto max-w-xs text-sm"
-        onCloseAutoFocus={(e) => {
-          if (closedByAnother.current) e.preventDefault()
-        }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') e.stopPropagation()

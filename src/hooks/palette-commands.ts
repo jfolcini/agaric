@@ -50,6 +50,7 @@ import {
   Network,
   PanelLeftIcon,
   PenLine,
+  Power,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -89,6 +90,7 @@ import {
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
 import { isAndroid, isMobilePlatform } from '@/lib/platform'
+import { quitApp } from '@/lib/platform/window'
 import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
@@ -410,6 +412,18 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     },
   },
   {
+    id: 'quit',
+    labelKey: 'palette.cmdQuit',
+    category: 'action',
+    icon: Power,
+    shortcutId: 'quitApp',
+    requires: 'desktop',
+    run: ({ onClose }) => {
+      onClose()
+      quitApp()
+    },
+  },
+  {
     id: 'go-to-today',
     labelKey: 'palette.cmdGoToToday',
     category: 'action',
@@ -702,7 +716,10 @@ function pageCommands(): PaletteCommandSpec[] {
     // As in the menu: printing on Android is out of scope.
     ...(isAndroid() ? [] : [command('print', 'pageHeader.print', Printer)]),
     ...targets.map((space) => command('move', 'palette.cmdMovePage', FolderInput, space)),
-    command('delete', 'pageHeader.deletePage', Trash2),
+    {
+      ...command('delete', 'pageHeader.deletePage', Trash2),
+      keywordsKey: 'palette.keywords.deletePage',
+    },
   ]
 }
 

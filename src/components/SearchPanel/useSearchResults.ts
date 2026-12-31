@@ -427,9 +427,8 @@ export function useSearchResults({
     if (!toggles.isRegex) return null
     if (errorDetail == null) return null
     if (validationCode(errorDetail) !== ValidationCode.InvalidRegex) return null
-    // Coded validation errors carry the bare human reason in `message`
-    // (no display decoration, no machine prefix — see `error.rs`).
-    return t('search.invalidRegex', { message: errorDetail.message })
+    // The engine draws the pattern it was given, which is not the one typed, over "error: <reason>".
+    return t('search.invalidRegex', { message: errorDetail.message.split('error: ').at(-1) })
   }, [errorDetail, t, toggles.isRegex])
 
   // Every page_id ever fed into `resolveTitles` for

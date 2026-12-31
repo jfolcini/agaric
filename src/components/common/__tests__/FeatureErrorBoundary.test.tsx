@@ -62,8 +62,8 @@ describe('FeatureErrorBoundary', () => {
 
     // Should show error alert
     expect(screen.getByRole('alert')).toHaveClass('bg-alert-error', 'text-alert-error-foreground')
-    // Should show the error message
-    expect(screen.getByText('Boom!')).toBeInTheDocument()
+    // The error's own words go to the log and the report, not on the screen
+    expect(screen.queryByText('Boom!')).not.toBeInTheDocument()
     // Child should NOT be rendered
     expect(screen.queryByTestId('child')).not.toBeInTheDocument()
 
@@ -285,7 +285,7 @@ describe('FeatureErrorBoundary', () => {
     })
   })
 
-  it('renders the data-safety reassurance copy alongside the raw error message', () => {
+  it('renders the data-safety reassurance copy', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     shouldThrow = true
 
@@ -295,8 +295,6 @@ describe('FeatureErrorBoundary', () => {
       </FeatureErrorBoundary>,
     )
 
-    // Raw error.message — kept for diagnostics.
-    expect(screen.getByText('Boom!')).toBeInTheDocument()
     // Reassurance copy so users know retry is non-destructive.
     expect(screen.getByText('Your data is safe — Retry reloads this panel.')).toBeInTheDocument()
 

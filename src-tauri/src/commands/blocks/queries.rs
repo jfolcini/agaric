@@ -1027,7 +1027,19 @@ mod tests {
         assert_eq!(second.items[0].block.id.as_str(), "BEFORE_PAGE");
         assert_eq!(second.items[0].inside, None);
         assert!(!second.has_more);
-        assert_eq!(search("ferry", None).await.unwrap().total_count, Some(0));
+        // Its words in any order, on one line or on two, but all of them.
+        for (query, line) in [
+            ("rome night", "The Night Tráin to Rome"),
+            ("rome packing", "Packing"),
+        ] {
+            let found = search(query, None).await.unwrap();
+            assert_eq!(found.total_count, Some(1), "{query}");
+            assert_eq!(found.items[0].inside.as_deref(), Some(line), "{query}");
+        }
+        assert_eq!(
+            search("rome ferry", None).await.unwrap().total_count,
+            Some(0)
+        );
     }
 
     #[tokio::test]

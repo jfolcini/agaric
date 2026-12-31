@@ -8,9 +8,9 @@
  *  - `sheetTitle`: a bottom sheet on a phone, an anchored popover elsewhere
  */
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import * as React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
@@ -91,6 +91,38 @@ describe('PopoverContent', () => {
 
     const content = await screen.findByText('Content here')
     expect(content.closest('[data-slot="popover-content"]')).toBeInTheDocument()
+  })
+
+  it('leaves the focus with a popover opened just after it closed, which would close otherwise', async () => {
+    render(
+      <>
+        <Popover>
+          <PopoverTrigger>First</PopoverTrigger>
+          <PopoverContent aria-label="First">First body</PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger>Second</PopoverTrigger>
+          <PopoverContent aria-label="Second">
+            <input aria-label="Field" />
+          </PopoverContent>
+        </Popover>
+      </>,
+    )
+    const first = screen.getByRole('button', { name: 'First' })
+    fireEvent.click(first)
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+
+    fireEvent.keyDown(screen.getByText('First body'), { key: 'Escape' })
+    expect(screen.queryByText('First body')).not.toBeInTheDocument()
+    // Before the timer that gives the first trigger the focus back.
+    fireEvent.click(screen.getByRole('button', { name: 'Second' }))
+    act(() => void vi.runAllTimers())
+    expect(screen.getByLabelText('Field')).toHaveFocus()
+
+    fireEvent.keyDown(screen.getByLabelText('Field'), { key: 'Escape' })
+    act(() => void vi.runAllTimers())
+    expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus()
   })
 
   // The cap is Radix's collision-aware available height, with the old

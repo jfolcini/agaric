@@ -19,7 +19,7 @@
  *     `requestDelete()` to any number of trigger buttons. Only ONE dialog
  *     instance ever renders, so there's no double-confirm risk when the same
  *     host has multiple delete entry points (e.g. PageHeader's dedicated
- *     trash button AND its kebab "Delete page" item).
+ *     trash button AND its kebab "Move to Trash" item).
  *
  * The hook does NOT mutate any list state. Callers that need post-delete
  * or post-restore side effects pass `onDeleted(pageId)` / `onRestored(pageId)`
@@ -190,7 +190,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // After `removePages`: the view that comes up then is to find the delete its newest change.
         recordOffPage([id], op_refs)
         offerUndo(
-          t('undo.deleted', { text: clampText(displayPageTitle(target.title), 40) }),
+          t('pageDeleteAction.trashed', { text: clampText(displayPageTitle(target.title), 40) }),
           op_refs,
           () => void takeBack([id], op_refs).then((undone) => undone && onRestored?.(id)),
           { kind: 'success' },

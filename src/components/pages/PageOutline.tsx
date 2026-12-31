@@ -95,7 +95,7 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
     // Under a fold: the page opens it, as for a match of find in page.
     setRevealBlockId(blockId)
     // Jump to the top, not a smooth scroll to the center: rows never scrolled
-    // into view are placeholders of estimated height that grow as they
+    // into view are placeholders of estimated height that take their own as they
     // hydrate, so a smooth scroll lands short by every row it passes, and a
     // centered target is pushed down by the rows above it.
     stopFollowing.current = follow(find, { block: 'start' }, () => {

@@ -6,7 +6,9 @@
  * opens the New page dialog; below it, the named buttons that open Templates and Advanced query.
  * Tags, Graph and Trash are in the app sidebar.
  * A phone gets one row: search, Filters, sort as an icon, a ⋮ menu holding
- * saved views and the view buttons, and New page as an outlined icon.
+ * saved views and the view buttons, and New page as an outlined icon. So does a
+ * narrow pane beside the sidebar, where the full row would wrap; its filters
+ * keep their row and its New page is filled.
  * The search input is the view's primary focus only with a fine pointer, so
  * entering the view on a phone does not raise the keyboard over the list.
  * The list state lives in the orchestrator (`PageBrowser`) and is passed in
@@ -34,6 +36,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SortOption } from '@/hooks/usePageBrowserSort'
+import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRegisterSearchFocus } from '@/hooks/usePrimaryFocus'
 import { NAV_ITEMS } from '@/lib/nav-items'
@@ -41,6 +44,9 @@ import { openNewPageDialog } from '@/lib/overlay-events'
 import type { SavedPagesView } from '@/lib/saved-pages-views'
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
+
+/** The pane, in px, whose full row fits; German and French need a little more. */
+const FULL_ROW_MIN_PANE_WIDTH = 800
 
 const VIEW_BUTTONS = (['templates', 'query'] as const).flatMap((view) =>
   NAV_ITEMS.filter((item) => item.id === view),
@@ -127,6 +133,7 @@ export function PageBrowserHeader({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
+  const shortRow = !usePaneAtLeast(FULL_ROW_MIN_PANE_WIDTH, true) || phoneLayout
   // Where the bottom bar's filled capture button shows, it is the one filled create.
   const captureButtonShown = isTouch && phoneLayout
   useRegisterSearchFocus(searchInputRef)
@@ -199,13 +206,13 @@ export function PageBrowserHeader({
   const newPageButton = (
     <Button
       variant={captureButtonShown ? 'outline' : 'default'}
-      // On a phone it pairs with the sort button: the same box, glyph and fill.
-      className={cn(phoneLayout && 'ml-auto w-9 px-0 coarse:[&_svg]:size-5')}
+      // In a short row it pairs with the sort button: the same box, glyph and fill.
+      className={cn(shortRow && 'ml-auto w-9 px-0 coarse:[&_svg]:size-5')}
       aria-label={t('pageBrowser.newPage')}
       onClick={() => openNewPageDialog()}
     >
       <Plus />
-      <span className={cn(phoneLayout && 'sr-only')}>{t('pageBrowser.newPage')}</span>
+      <span className={cn(shortRow && 'sr-only')}>{t('pageBrowser.newPage')}</span>
     </Button>
   )
   return (
@@ -213,16 +220,16 @@ export function PageBrowserHeader({
     // scrolls under it (`data-sticky-search`, read by the outlet in App.tsx).
     <div className="page-browser-header space-y-2" data-sticky-search="">
       <FeaturePageHeader title={t('sidebar.pages')} className="mb-4 md:mt-3" />
-      {/* On desktop `flex-wrap` lets the controls stack onto a second line
+      {/* With room, `flex-wrap` lets the controls stack onto a second line
           instead of overflowing, and the search field keeps a width it can be
-          typed in. A phone keeps one row: the search field shrinks, and the
+          typed in. The short row stays one: the search field shrinks, and the
           count, saved views and view buttons go. */}
-      <div className={cn('flex items-center gap-2', !phoneLayout && 'flex-wrap')}>
+      <div className={cn('flex items-center gap-2', !shortRow && 'flex-wrap')}>
         <SearchInput
           ref={searchInputRef}
           // A narrow phone's field has no room for it beside the text.
           searchIcon={!phoneLayout}
-          wrapperClassName={cn('flex-1', phoneLayout ? 'min-w-0' : 'min-w-[12rem]')}
+          wrapperClassName={cn('flex-1', shortRow ? 'min-w-0' : 'min-w-[12rem]')}
           value={filterText}
           onChange={(e) => onFilterTextChange(e.target.value)}
           onKeyDown={onSearchKeyDown}
@@ -234,7 +241,7 @@ export function PageBrowserHeader({
         {filters}
         {showSortAndViews && (
           <>
-            {countLabel != null && !phoneLayout && (
+            {countLabel != null && !shortRow && (
               <span
                 className="text-xs text-muted-foreground whitespace-nowrap"
                 data-testid="page-browser-count"
@@ -246,19 +253,19 @@ export function PageBrowserHeader({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <SelectTrigger
-                    // An icon button on a phone, filled like the outlined New
+                    // An icon button in a short row, filled like the outlined New
                     // page beside it; the chevron goes with the label.
                     className={
-                      phoneLayout
+                      shortRow
                         ? 'w-9 justify-center bg-background px-0 dark:bg-input/30 [&>svg:last-child]:hidden'
                         : 'w-auto min-w-[7rem]'
                     }
                     aria-label={t('pageBrowser.sortLabel')}
                   >
-                    {phoneLayout && (
+                    {shortRow && (
                       <ArrowUpDown className="size-4 coarse:size-5" aria-hidden="true" />
                     )}
-                    <span className={cn(phoneLayout && 'sr-only')}>
+                    <span className={cn(shortRow && 'sr-only')}>
                       <SelectValue />
                     </span>
                   </SelectTrigger>
@@ -280,10 +287,10 @@ export function PageBrowserHeader({
         )}
         {/* With no pages there is no view to save, but the saved ones stay
             reachable: a filter that matches nothing is how you leave one. */}
-        {!phoneLayout && (showSortAndViews || savedViews.length > 0) && (
+        {!shortRow && (showSortAndViews || savedViews.length > 0) && (
           <SavedViewsDropdown {...savedViewsProps} canSaveCurrentView={showSortAndViews} />
         )}
-        {phoneLayout && (
+        {shortRow && (
           <SavedViewsDropdown
             {...savedViewsProps}
             canSaveCurrentView={showSortAndViews}
@@ -298,7 +305,7 @@ export function PageBrowserHeader({
       {/* The names show once the row has room for them (a container query,
           since the sidebar takes part of a tablet's width); below that the
           buttons are icons, their names visually hidden and in the tooltip. */}
-      {!phoneLayout && (
+      {!shortRow && (
         <div className="@container">
           <div className="flex items-center gap-1">
             {VIEW_BUTTONS.map(({ id: view, icon: Icon, labelKey }) => {
