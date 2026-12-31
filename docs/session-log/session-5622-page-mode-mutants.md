@@ -5,8 +5,9 @@ modules of `src/editor`: `page-keys` #8096, `remote-patch` #7978, `page-tasks` #
 `html-paste` #7976, `page-save` #5962, `page-block-ids` #5960, `page-gutter` #6108, `page-properties`
 #5961, `page-tags` #5963, `page-lists` #5977, `page-collapse` #6107 and `markdown-reveal` #8008.
 
-Three showed a fault of the app, each fixed with its test red first
-(`npx vitest run src/editor/page-mode/__tests__/page-keys.test.ts`):
+Four showed a fault of the app, each fixed with its test red first
+(`npx vitest run src/editor/page-mode/__tests__/page-keys.test.ts`, and `remote-patch.test.ts` for the
+last):
 
 - Delete at the end of a quote or a list joined the next task in one press, and its checkbox was gone
   without a word. The checkbox goes first now, as `docs/features/keyboard.md` says. Red: `setTask` was
@@ -16,6 +17,9 @@ Three showed a fault of the app, each fixed with its test red first
   were `[E]`, not none.
 - Backspace on an empty line put a sub-line back to a depth another device had changed, where the
   line stays. Red: the sub-line was at depth 1, not 0.
+- A line deleted on another device right above or below a line just typed went with the break typed
+  next to it, so an undo of the typing left an empty line. A line that was there first goes with the
+  break that was there with it. Red: the block read `one\` and an empty line, not `one`.
 
 Code no test could tell was there is deleted instead of tested: the second history close in
 `landNodes`, the early return of `caretAtJoin`, `isEmptyLine`'s case for an empty code block, the

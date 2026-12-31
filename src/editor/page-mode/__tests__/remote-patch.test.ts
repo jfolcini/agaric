@@ -376,6 +376,21 @@ describe('an undo of a line a commit took off', () => {
     expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
   })
 
+  it('goes with the line it was typed before, and joins no lines', async () => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    const ASSIGNEE = 'assignee:: a'
+    for (const text of [ASSIGNEE, HOME]) {
+      page.ed.commands.insertContentAt(posIn(page.ed, 0, 4), [words(text), BREAK])
+      step(page.ed)
+    }
+
+    await commit(page, `one\n${HOME}\n${ASSIGNEE}\ncall mum`, 'one\ncall mum')
+    page.ed.commands.undo()
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
   it('that was there when the page opened leaves the lines around it as they were', async () => {
     const page = open([[A, 0, `one\n${HOME}\ncall mum`]])
     page.ed.commands.insertContentAt(posIn(page.ed, 0, 3), '!')
@@ -384,6 +399,29 @@ describe('an undo of a line a commit took off', () => {
     page.ed.commands.undo()
 
     expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
+  // The line was there before the typing, so the break typed next to it is the one to keep.
+  it.each<[string, string, number, JSONContent[], string, string]>([
+    ['above', 'one\nmilk', 8, [BREAK, words('call mum')], 'one\ncall mum', 'one'],
+    [
+      'with the line above it, in',
+      'one\neggs\nmil',
+      12,
+      [words('k'), BREAK, words('call mum')],
+      'one\ncall mum',
+      'one',
+    ],
+    ['below', 'milk\neggs\ncall mum', 0, [words('one'), BREAK], 'one\ncall mum', 'call mum'],
+  ])('deleted elsewhere %s what was typed leaves no empty line', async (...args) => {
+    const [, text, at, typed, merged, left] = args
+    const page = open([[A, 0, text]])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), typed)
+
+    await commit(page, merged)
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
   })
 
   it('is looked for in the history alone: no other plugin hears of an undo', async () => {

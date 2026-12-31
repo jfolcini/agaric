@@ -74,26 +74,26 @@ function atLineEdge(block: PMNode, at: number): boolean {
   return [nodeBefore, nodeAfter].some((node) => node.type.name === 'hardBreak')
 }
 
-function hardBreaksIn(content: Fragment): Set<PMNode> {
-  const breaks = new Set<PMNode>()
+function nodesIn(content: Fragment): Set<PMNode> {
+  const nodes = new Set<PMNode>()
   content.descendants((node) => {
-    if (node.type.name === 'hardBreak') breaks.add(node)
+    nodes.add(node)
   })
-  return breaks
+  return nodes
 }
 
 /**
- * Where the one of `ranges`, each a line of `block` and the break on one side of it, that was typed
- * last in `state` starts: undoing takes its break away first. The other's break is one the line was
- * typed next to, and with that one gone an undo of the line would join its two neighbours.
- * Undefined where none was typed here.
+ * Where the one of `ranges` starts, each a line of `block` and the break on one side of it, whose
+ * break is the line's own. A line typed in `state` was typed with it, so undoing takes both away; a
+ * line from before has the break that was there with it. With the other's gone, an undo of what was
+ * typed would join two lines or leave an empty one. Undefined where the history does not tell.
  */
-function typedLast(
+function ownRange(
   state: EditorState,
   block: PMNode,
   ranges: Array<[start: number, end: number]>,
 ): number | undefined {
-  const breaks = ranges.map(([start, end]) => [...hardBreaksIn(block.slice(start, end).content)])
+  const nodes = ranges.map(([start, end]) => [...nodesIn(block.slice(start, end).content)])
   // The history alone: no other plugin is to hear of these undos.
   let past: EditorState | null = state.reconfigure({
     // Its key is not exported; `use-roving-editor.test.ts` fails should it change.
@@ -101,9 +101,10 @@ function typedLast(
       (plugin as unknown as { key: string }).key.startsWith('history$'),
     ),
   })
+  let there = new Set<PMNode>()
   while (past !== null) {
-    const there = hardBreaksIn(past.doc.content)
-    const typed = ranges[breaks.findIndex((own) => !own.some((node) => there.has(node)))]
+    there = nodesIn(past.doc.content)
+    const typed = ranges[nodes.findIndex((own) => !own.some((node) => there.has(node)))]
     if (typed !== undefined) return typed[0]
     const now: EditorState = past
     past = null
@@ -111,7 +112,7 @@ function typedLast(
       past = now.apply(tr)
     })
   }
-  return undefined
+  return ranges[nodes.findIndex((own) => own.every((node) => there.has(node)))]?.[0]
 }
 
 /** Replace the content of the block at `pos` in `tr` with `content`, touching only what differs. */
@@ -129,7 +130,7 @@ function replaceContent(state: EditorState, tr: Transaction, pos: number, conten
   )
   const typed =
     edges.length > 1
-      ? typedLast(
+      ? ownRange(
           state,
           block,
           edges.map((at) => [at, end.a + at - first]),
