@@ -104,6 +104,8 @@ interface Box {
 const middle = (box: Box | null | undefined): number =>
   box ? (box.left + box.right) / 2 : Number.NaN
 
+const middleY = (box: Box | null): number => (box ? (box.top + box.bottom) / 2 : Number.NaN)
+
 /** The boxes that hold a row's glyphs, null for one it does not show, and its text's size. */
 function boxes(row: Locator) {
   return row.evaluate((el) => {
@@ -369,13 +371,52 @@ for (const [name, size] of [
           0,
         )
         const inside = at.middle(depth - 1)
-        const { line } = await painted(page, {}, [
-          { x: inside, y: frame.top - 3 },
-          { x: inside, y: frame.top + 3 },
-          { x: inside, y: frame.bottom - 3 },
-        ])
-        // The first row under a parent has no line above it at its own level.
+        const across = (within: number) =>
+          [frame.top - 3, frame.top + within, frame.bottom - within].map((y) => ({ x: inside, y }))
+        const { line } = await painted(page, {}, across(3))
         expect(line, `"${text}": the line stops at the box`).toEqual([true, false, false])
+        await page.keyboard.press('Escape')
+        await expect(page.locator('li:focus').filter({ has: row })).toBeVisible()
+        // Inside the ring's own stroke.
+        const { line: ringed } = await painted(page, {}, across(5))
+        expect(ringed, `"${text}": and at the keyboard's ring`).toEqual([true, false, false])
+      }
+    })
+
+    test('no line through a folded chevron, nor a grip beside a selection checkbox', async ({
+      page,
+    }) => {
+      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), name)
+      await waitForBoot(page)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const ids = await seed(page, 'Grid', ROWS)
+      await openPage(page, 'Grid')
+      const at = grid((await boxes(blockRow(page, ids.at(-1)))).letter.left, size, 'mouse')
+      const selected = blockRow(page, ids[2])
+      await selected.getByTestId('block-static').click({ modifiers: ['Control'] })
+      await selected.hover()
+      await expect(selected.getByTestId('drag-handle')).toHaveCSS('opacity', '1')
+      const { grip } = await boxes(selected)
+      expect(Math.abs(middle(grip) - at.middle(0)), 'the grip, a cell further out').toBeLessThan(1)
+      const beside = { x: at.middle(0), y: middleY(grip) - 0.13 * size }
+      expect((await painted(page, {}, [beside])).line, 'no line through it').toEqual([false])
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('batch-toolbar')).toHaveCount(0)
+
+      const folded = blockRow(page, ids[1])
+      await folded.hover()
+      await folded.getByTestId('collapse-toggle').click()
+      for (const mode of ['Blocks', 'Page'] as const) {
+        await setMode(page, mode)
+        await page.mouse.move(1270, 790)
+        const { letter, chevron } = await boxes(rowOf(page, mode, ids[1]))
+        expect(chevron, `${mode}: a folded chevron shows at rest`).not.toBeNull()
+        // Just above the chevron's arms, and above the gap they stand in.
+        const { line } = await painted(page, {}, [
+          { x: at.middle(0), y: middleY(chevron) - 0.4 * size },
+          { x: at.middle(0), y: letter.top - 4 },
+        ])
+        expect(line, `${mode}: the line breaks around it`).toEqual([false, true])
       }
     })
   })

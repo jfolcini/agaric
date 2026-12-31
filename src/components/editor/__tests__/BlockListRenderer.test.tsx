@@ -419,6 +419,24 @@ describe('BlockListRenderer', () => {
     expect(sentinelLi).toHaveClass('bg-(--accent-blue)/5')
   })
 
+  it('starts the landing line after the last block where the dropped text will', () => {
+    const blocks = [makeBlock({ id: 'BLK001', content: 'First' })]
+    const { container } = render(
+      <BlockListRenderer
+        {...makeProps({
+          visibleItems: blocks,
+          blocks,
+          activeId: 'BLK001',
+          overId: '__drop-after-last__',
+          projected: { depth: 2, parentId: null, maxDepth: 2, minDepth: 0 },
+        })}
+      />,
+    )
+
+    const line = container.querySelector<HTMLElement>('li[aria-hidden] > div')
+    expect(line?.style.marginLeft).toBe('calc(var(--block-hang) + var(--indent-width) * 2)')
+  })
+
   it('does not tint the sentinel drop zone when it is not the over-target (#991)', () => {
     const blocks = [makeBlock({ id: 'BLK001', content: 'First' })]
     const { container } = render(

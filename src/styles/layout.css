@@ -116,14 +116,14 @@
   }
 }
 
-/* Block mode's checkbox sits on the text edge (`BlockInlineControls`); its hit
- * area ends where the text box starts, so a tap just left of the text edits
- * the block instead of ticking the task. */
+/* A block's checkbox sits on the text edge (`BlockInlineControls`); its hit area
+ * ends in the gap before the text, so a tap on the first letter edits the block
+ * instead of ticking the task. */
 .inline-controls > .task-marker {
   @variant coarse {
     &::before {
       left: auto;
-      right: 0;
+      right: -0.25rem;
       transform: translateY(-50%);
     }
   }

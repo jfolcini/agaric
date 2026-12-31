@@ -65,7 +65,10 @@ export function EditorSurface({
       <TableHandles editor={ed} />
       <EditorContent editor={ed} id={textId} />
       {isDragOver && (
-        <p className="px-3 pb-1 text-xs text-muted-foreground select-none" aria-live="polite">
+        <p
+          className="px-(--block-inset) pb-1 text-xs text-muted-foreground select-none"
+          aria-live="polite"
+        >
           {t('block.attachDropZoneCaption')}
         </p>
       )}
