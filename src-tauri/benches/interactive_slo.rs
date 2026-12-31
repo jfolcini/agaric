@@ -7215,7 +7215,7 @@ mod page_heavy {
 
 /// One space's Loro engine where a user waits on it: the export a save and a
 /// snapshot catch-up write, the rehydrate boot runs per space, the cold first
-/// sync one dispatch must finish inside `HANDSHAKE_TIMEOUT`, and two devices
+/// sync, which is one dispatch, and two devices
 /// editing one block between syncs. The 100K scale, the heap and snapshot
 /// sizes, the attachment scan and the pulled vault stay unbudgeted criterion
 /// groups in `engine_bench` (`loro_snapshot`, `pulled_vault`).
@@ -7248,7 +7248,6 @@ mod loro_engine {
     const MERGE_ROUNDS: usize = 1_000;
     const EXPORT_BUDGET_MS: f64 = 10.0;
     const REHYDRATE_BUDGET_MS: f64 = 500.0;
-    /// Far inside the `HANDSHAKE_TIMEOUT` a dispatch must finish in.
     const COLD_FIRST_SYNC_BUDGET_MS: f64 = 10_000.0;
     const MERGE_BUDGET_MS: f64 = 500.0;
 

@@ -43,6 +43,7 @@
 
 use sqlx::SqlitePool;
 
+use crate::recovery::owed_rows::UntilWritten;
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
 use agaric_engine::draft::{DraftOverRow, merge_arrived_drafts, settle_arrived_drafts};
@@ -455,6 +456,7 @@ pub async fn apply_remote(
     // no import is attempted there, so there is nothing to replay.
     // `agaric_store::db::now_ms()` — wall-clock epoch-ms, same helper the rest of
     // the ms-timestamp schema uses (0079/0082).
+    let _no_replay = crate::recovery::owed_rows::no_replay_meanwhile(pool).await;
     let created_at = agaric_store::db::now_ms();
     let space_id_str = space_id.as_str();
     let inbox_id: i64 = sqlx::query_scalar!(
@@ -1368,6 +1370,7 @@ async fn clear_inbox_slots(
 /// commit, so they are owed whether or not the caller lives to run them.
 async fn commit_projection(
     mut tx: agaric_store::db::WriteTx,
+    owed: UntilWritten,
     pool: &SqlitePool,
     doc_key: &DocKey,
     block_states: &[ProjectedBlockState],
@@ -1380,7 +1383,7 @@ async fn commit_projection(
         purged_blocks,
     )
     .await?;
-    if let Err(err) = tx.commit().await {
+    if let Err(err) = owed.commit(tx).await {
         let parent_edges: Vec<(&str, &str)> = block_states
             .iter()
             .filter_map(|(snapshot, _)| {
@@ -2335,6 +2338,10 @@ async fn import_and_project_saving(
     // the inherited-tag cache — falling back to a whole-tree enumeration +
     // global rebuild on any diff shape it cannot resolve.
     let mut tx = begin_projection_tx(pool).await?;
+    // After `tx`, so that a drop marks the rows owed before the write lock is
+    // released: the command that takes it next reads the mark. Before the
+    // import, which can fail with part of it in the engine.
+    let owed = UntilWritten::of(pool, delivery == InboundDeliveryKind::Live);
     let agaric_engine::loro::engine::ImportDelta {
         changed: changed_blocks,
         // The subset of `changed_blocks` whose ONLY altered projected
@@ -2380,7 +2387,7 @@ async fn import_and_project_saving(
     let (mut changed_blocks, rank_only_blocks, tag_scope, def_keys) = if noop_diff {
         if noop_import_is_trusted(&mut tx, doc_key, inbox_ids, delivery).await? {
             clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
-            tx.commit().await?;
+            owed.commit(tx).await?;
             *unsaved = Unsaved::default();
             // A purge that changed no row still kept what this device wrote.
             let projected = Projected {
@@ -2416,7 +2423,7 @@ async fn import_and_project_saving(
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
 
     let changed = with_reprojected(changed_blocks, retyped, also_changed);
-    commit_projection(tx, pool, doc_key, &block_states, &changed, &purged).await?;
+    commit_projection(tx, owed, pool, doc_key, &block_states, &changed, &purged).await?;
     *unsaved = Unsaved::default();
 
     // A `((ref))` to a purged block no longer shows its text.
@@ -2754,6 +2761,7 @@ async fn replay_accepted_slots_individually(
                             slot.id,
                             &screen.declared_end_vv,
                             &reason,
+                            true,
                             out,
                         )
                         .await?;
@@ -2785,6 +2793,7 @@ async fn replay_accepted_slots_individually(
                     slot.id,
                     &screen.declared_end_vv,
                     &reason,
+                    true,
                     out,
                 )
                 .await?;
@@ -2808,6 +2817,7 @@ async fn account_batch_survivors(
     device_id: &str,
     space: &DocKey,
     declared_end_vv: &[(i64, Vec<(PeerID, Counter)>)],
+    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     for (id, declared) in declared_end_vv {
@@ -2832,7 +2842,8 @@ async fn account_batch_survivors(
                          reports no shortfall (#3194/#535)"
                             .to_string()
                     });
-                account_unresolved_slot(pool, space.as_str(), *id, declared, &reason, out).await?;
+                account_unresolved_slot(pool, space.as_str(), *id, declared, &reason, charged, out)
+                    .await?;
             }
         }
     }
@@ -2966,6 +2977,7 @@ pub async fn replay_inbox_batch(
     registry: &LoroEngineRegistry,
     device_id: &str,
     slots: Vec<InboxSlot>,
+    charged: bool,
 ) -> Result<BatchReplayOutcome, AppError> {
     let mut out = BatchReplayOutcome::default();
     if slots.is_empty() {
@@ -3017,11 +3029,21 @@ pub async fn replay_inbox_batch(
                 device_id,
                 &space,
                 &declared_end_vv,
+                charged,
                 &mut out,
             )
             .await?;
             out.changed.extend(projected.changed);
             out.purged.extend(projected.purged);
+            Ok(out)
+        }
+        // The running app leaves the batch as it failed: one slot more after
+        // each failed session, each retried alone with a pass over the whole
+        // vault, would hold up the next command and the next session longer
+        // every time. The start isolates a poison slot.
+        Err(batch_err) if !charged => {
+            out.errors
+                .push(format!("{} slot(s) kept: {batch_err}", inbox_ids.len()));
             Ok(out)
         }
         Err(batch_err) => {
@@ -3056,17 +3078,27 @@ pub async fn replay_inbox_batch(
 /// It leaves the `errors` list — the "still stuck, will retry" channel — for the
 /// dedicated `quarantined` counter, because the retrying has stopped and the
 /// blob has moved to a surface a user can actually query.
+///
+/// A walk the running app makes (`charged` false) reports the slot and leaves
+/// the count to the boots: the start says what it moved to the quarantine.
 async fn account_unresolved_slot(
     pool: &SqlitePool,
     space_id: &str,
     inbox_id: i64,
     declared_end_vv: &[(PeerID, Counter)],
     reason: &str,
+    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     use super::loro_sync_quarantine::{
         QUARANTINE_AFTER_BOOTS, SlotDisposition, note_unresolved_slot,
     };
+
+    if !charged {
+        out.errors
+            .push(format!("inbox {inbox_id}: kept — {reason}"));
+        return Ok(());
+    }
 
     match note_unresolved_slot(pool, inbox_id, declared_end_vv, reason).await? {
         SlotDisposition::Kept { unresolved_boots } => {

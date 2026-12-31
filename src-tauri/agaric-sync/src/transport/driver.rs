@@ -9,18 +9,25 @@
 //! send + drain }`. QUIC authenticates the peer in the handshake, so `EndpointId` is
 //! known at accept time and the roles differ only in who speaks first.
 //!
-//! # Two clocks
+//! # The receive clock
 //!
-//! * **Per-dispatch**, [`SessionLimits::dispatch`]: `sync_constants::HANDSHAKE_TIMEOUT`.
-//! * **Per-receive**, [`SessionLimits::recv`]: [`RECV_TIMEOUT`]. QUIC has no built-in
-//!   equivalent: `RecvStream::read_exact` on a peer that simply stops talking waits
-//!   forever. It is also the number the responder's permit accounting is written
-//!   against ("the permit is held for the entire responder session … which can live up
-//!   to `RECV_TIMEOUT`").
+//! [`SessionLimits::recv`], [`RECV_TIMEOUT`], bounds each wait for a peer that owes a
+//! message it has only to send. QUIC has no built-in equivalent:
+//! `RecvStream::read_exact` on a peer that simply stops talking waits forever.
 //!
-//!   One timeout wraps a whole frame, which `MAX_FRAME_SIZE` caps at 256 MB, so a
-//!   maximum-size frame needs roughly 1.5 MB/s sustained to survive. On a LAN the
-//!   margin is large; a slow Android WiFi link is where it would fail first.
+//! One timeout wraps a whole frame, which `MAX_FRAME_SIZE` caps at 256 MB, so a
+//! maximum-size frame needs roughly 1.5 MB/s sustained to survive. On a LAN the
+//! margin is large; a slow Android WiFi link is where it would fail first.
+//!
+//! Two waits have no clock:
+//!
+//! * **A dispatch.** `handle_message` is this device's own work, the import of what
+//!   came and the write of its rows among it, and a first sync of a large vault takes
+//!   minutes of it. Cut there, the document has the import and the rows do not, and
+//!   the retry does the same work to the same end.
+//! * **The responder's wait for the device that pulls.** All that device still owes
+//!   is its `SyncComplete`, after that same work. The wait ends with the frame, a
+//!   cancel, or the connection: QUIC's keep-alive closes it under a peer that is gone.
 //!
 //! # What this module does NOT do
 //!
@@ -66,7 +73,7 @@ use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream};
 
 use agaric_core::error::AppError;
 
-use crate::sync_constants::{CANCEL_POLL_INTERVAL, HANDSHAKE_TIMEOUT};
+use crate::sync_constants::CANCEL_POLL_INTERVAL;
 use crate::sync_protocol::{SyncMessage, SyncOrchestrator, SyncState};
 use crate::transport::session::{
     RECV_TIMEOUT, recv_first_reply, recv_sync_message, send_first_reply, send_sync_message,
@@ -111,24 +118,20 @@ pub enum Role {
     },
 }
 
-/// The two clocks a session runs on.
+/// The clocks a session runs on.
 ///
 /// A struct rather than two constants so tests can drive the bounds directly. A
 /// timeout that only fires after 180 s is a timeout no test asserts, and an unasserted
 /// bound is how the receive clock would go missing in the first place.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionLimits {
-    /// Longest wait for the peer's next message, [`RECV_TIMEOUT`] by default. See the
-    /// module docs.
+    /// Longest wait for a message the peer has only to send, [`RECV_TIMEOUT`] by
+    /// default. See the module docs.
     pub recv: Duration,
-    /// Longest single `handle_message` dispatch, from `HANDSHAKE_TIMEOUT`.
-    pub dispatch: Duration,
     /// Longest wait for the peer to close after we have finished sending.
     ///
-    /// Deliberately *not* [`Self::recv`]. The responder's permit accounting says a
-    /// session "can live up to `RECV_TIMEOUT`"; charging the close-wait to the same
-    /// clock would let a peer that vanishes without closing cost session + that, and
-    /// quietly double the budget the accounting promises.
+    /// Deliberately *not* [`Self::recv`]: a peer that vanishes without closing
+    /// would hold the session for that clock again.
     pub close_wait: Duration,
 }
 
@@ -141,7 +144,6 @@ impl Default for SessionLimits {
     fn default() -> Self {
         Self {
             recv: RECV_TIMEOUT,
-            dispatch: HANDSHAKE_TIMEOUT,
             close_wait: CLOSE_WAIT,
         }
     }
@@ -237,25 +239,6 @@ pub enum Shutdown {
     PeerVanished,
 }
 
-/// Bound one `handle_message` dispatch, mapping the elapsed case to the same error the
-/// old loops produced.
-///
-/// A free function rather than an inline `timeout` so it can be tested against a future
-/// whose duration is known: with a zero budget, `timeout` polls the inner future first,
-/// so whether it fires through a live session depends on whether `handle_message` ever
-/// returns `Pending`.
-async fn dispatch_within<T>(
-    budget: Duration,
-    fut: impl Future<Output = Result<T, AppError>>,
-) -> Result<T, AppError> {
-    tokio::time::timeout(budget, fut).await.map_err(|_| {
-        AppError::InvalidOperation(format!(
-            "handle_message timed out after {}s",
-            budget.as_secs()
-        ))
-    })?
-}
-
 /// `wait`'s output, or `None` once `cancel` is set, at once if it already is.
 ///
 /// For waits on the peer, the dial and each receive, so a cancel does not sit out
@@ -288,9 +271,8 @@ pub(crate) async fn unless_cancelled<T>(
 /// conflating them is how a handshake test comes to accept a failure.
 ///
 /// # Errors
-/// If a frame fails to send or receive, a dispatch exceeds
-/// [`SessionLimits::dispatch`], the session is cancelled, or the peer goes quiet for
-/// longer than [`SessionLimits::recv`].
+/// If a frame fails to send or receive, a dispatch fails, the session is cancelled,
+/// or a peer that owes a message goes quiet for longer than [`SessionLimits::recv`].
 ///
 /// **Every one of those paths returns with the connection open and `send` unfinished.**
 /// That is the caller's to clean up: [`finish_session`] runs only on the success path,
@@ -315,6 +297,31 @@ pub async fn run_session(
     end
 }
 
+/// The peer's next frame, and how a first reply says its sender was admitted.
+/// Within `clock`, where the peer has only to send it.
+async fn next_frame(
+    recv: &mut RecvStream,
+    first_reply: bool,
+    clock: Option<Duration>,
+) -> Result<(SyncMessage, Option<bool>), AppError> {
+    let frame = async {
+        if first_reply {
+            recv_first_reply(recv).await
+        } else {
+            recv_sync_message(recv).await.map(|msg| (msg, None))
+        }
+    };
+    let Some(clock) = clock else {
+        return frame.await;
+    };
+    tokio::time::timeout(clock, frame).await.map_err(|_| {
+        AppError::InvalidOperation(format!(
+            "[transport::driver] peer sent nothing for {}s",
+            clock.as_secs()
+        ))
+    })?
+}
+
 async fn drive_to_terminal(
     role: Role,
     orch: &mut SyncOrchestrator,
@@ -325,6 +332,8 @@ async fn drive_to_terminal(
 ) -> Result<SessionEnd, AppError> {
     let mut spoke_last = false;
     let mut awaits_first_reply = role == Role::Initiator;
+    // What the responder waits for is the puller's own import and save.
+    let recv_clock = (role == Role::Initiator).then_some(limits.recv);
 
     match role {
         Role::Initiator => {
@@ -339,12 +348,7 @@ async fn drive_to_terminal(
             // The caller received this frame and authorized it. Dispatching it here
             // rather than receiving it here is what makes an unauthorized opening frame
             // unable to reach `handle_message` at all — see [`Role`].
-            //
-            // It rides the same dispatch budget as every later frame, and it is the
-            // heaviest dispatch of the session: the Loro export, a vault-wide
-            // soft-deleted read and VV decodes, all while holding a responder permit
-            // and the per-peer lock.
-            let reply = dispatch_within(limits.dispatch, orch.handle_message(opening)).await?;
+            let reply = orch.handle_message(opening).await?;
             let mut first = Some(admitted_by_proof);
             let answers = reply
                 .into_iter()
@@ -361,8 +365,8 @@ async fn drive_to_terminal(
 
     while !orch.is_terminal() {
         // Every receive races the cancel: otherwise a cancel waits for the peer's next
-        // frame, pinning the responder permit and the per-peer lock for up to the
-        // receive clock. A cancelled session never reads this stream again, so the
+        // frame, pinning the responder permit and the per-peer lock until it comes.
+        // A cancelled session never reads this stream again, so the
         // receive it drops loses nothing.
         //
         // The daemon's own shared flag, not a wrapper around it: `sync_daemon` keys its
@@ -370,31 +374,20 @@ async fn drive_to_terminal(
         // second representation bridged to it could fail as a cancel that silently
         // does not land.
         let first_reply = std::mem::take(&mut awaits_first_reply);
-        let receive = tokio::time::timeout(limits.recv, async {
-            if first_reply {
-                recv_first_reply(recv).await
-            } else {
-                recv_sync_message(recv).await.map(|msg| (msg, None))
-            }
-        });
+        let receive = next_frame(recv, first_reply, recv_clock);
         let Some(received) = unless_cancelled(cancel, receive).await else {
             return Err(AppError::InvalidOperation(
                 "[transport::driver] session cancelled".to_owned(),
             ));
         };
-        let (incoming, admitted_by_proof) = received.map_err(|_| {
-            AppError::InvalidOperation(format!(
-                "[transport::driver] peer sent nothing for {}s",
-                limits.recv.as_secs()
-            ))
-        })??;
+        let (incoming, admitted_by_proof) = received?;
         // Before the frame is dispatched, so a reply this device declines is
         // one it has merged nothing of.
         if first_reply {
             orch.accept_admission(admitted_by_proof)?;
         }
 
-        let reply = dispatch_within(limits.dispatch, orch.handle_message(incoming)).await?;
+        let reply = orch.handle_message(incoming).await?;
         spoke_last = false;
 
         if let Some(reply) = reply {
@@ -498,7 +491,7 @@ mod tests {
     //! two real `SyncOrchestrator`s and asserts `is_succeeded` on both — never
     //! `is_terminal`, which `Failed` also satisfies.
     //!
-    //! The two bound tests exist because [`SessionLimits`] exists. A 180 s timeout that
+    //! The bound tests exist because [`SessionLimits`] exists. A 180 s timeout that
     //! no test drives is indistinguishable from a missing one, and the receive bound is
     //! precisely the thing this port could have dropped without any symptom until a
     //! peer went quiet in production.
@@ -573,10 +566,7 @@ mod tests {
     /// * With the barrier, the driver dispatches what it was given, reaches a terminal
     ///   state, and never receives at all.
     /// * Without it, the driver receives — and there is nothing left on the wire, so it
-    ///   sits until [`SessionLimits::recv`] elapses and returns an error.
-    ///
-    /// The receive bound is driven at 250 ms so the failure is a fast, specific
-    /// assertion rather than the harness's hang detector.
+    ///   sits until the hang detector ends the test.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_responder_dispatches_the_opening_it_was_given_and_never_recvs_one() {
         let (responder_pool, _responder_dir) = test_pool().await;
@@ -623,10 +613,7 @@ mod tests {
                     &mut send,
                     &mut recv,
                     None,
-                    SessionLimits {
-                        recv: Duration::from_millis(250),
-                        ..SessionLimits::default()
-                    },
+                    SessionLimits::default(),
                 )
                 .await
             }
@@ -651,13 +638,12 @@ mod tests {
 
         let end = tokio::time::timeout(TEST_TIMEOUT, responder_task)
             .await
-            .expect("the responder task finishes well inside the hang detector")
-            .expect("the responder task does not panic")
             .expect(
-                "the driver must reach a terminal state from the frame it was handed; an \
-                 error here means it went to the wire for an opening frame instead, which \
-                 is the barrier being gone",
-            );
+                "the driver went to the wire for an opening frame instead of dispatching \
+                 the one it was handed, which is the barrier being gone",
+            )
+            .expect("the responder task does not panic")
+            .expect("the driver reaches a terminal state from the frame it was handed");
 
         assert!(
             end.needs_snapshot_catchup(),
@@ -1015,36 +1001,151 @@ mod tests {
         connector.close().await;
     }
 
-    /// The dispatch clock must bound the dispatch itself, and map the elapsed case to
-    /// the timeout error.
-    ///
-    /// Driven against a future of known duration rather than a live session: a real
-    /// dispatch's duration is not controllable, and asserting on it produced a flaky
-    /// test (a zero budget only fires if `handle_message` returns `Pending` at least
-    /// once, which a warm pool makes untrue).
-    #[tokio::test]
-    async fn a_dispatch_that_exceeds_its_budget_is_mapped_to_a_timeout_error() {
-        let err = dispatch_within(Duration::from_millis(10), async {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok::<(), AppError>(())
-        })
-        .await
-        .expect_err("a dispatch past its budget must fail");
-
-        assert!(
-            err.to_string().contains("handle_message timed out"),
-            "expected the dispatch bound to fire, got: {err}"
-        );
+    /// A host whose fan-out, the last local work of a pull, waits to be let go.
+    #[derive(Debug)]
+    struct HeldSave {
+        host: RecordingApplyHost,
+        let_go: tokio::sync::Semaphore,
     }
 
-    /// The complement: a dispatch inside its budget must pass its value through
-    /// untouched. A guard that always timed out would satisfy the test above.
-    #[tokio::test]
-    async fn a_dispatch_inside_its_budget_passes_its_value_through() {
-        let value = dispatch_within(Duration::from_secs(30), async { Ok::<u8, AppError>(7) })
+    #[async_trait::async_trait]
+    impl ApplyHost for HeldSave {
+        fn loro_state(&self) -> Arc<agaric_engine::loro::shared::LoroState> {
+            self.host.loro_state()
+        }
+        async fn enqueue_inbound_sync_rebuilds(
+            &self,
+            changed: &[agaric_core::ulid::BlockId],
+            purged: &[agaric_core::ulid::BlockId],
+        ) -> Result<(), AppError> {
+            self.let_go.acquire().await.expect("never closed").forget();
+            self.host
+                .enqueue_inbound_sync_rebuilds(changed, purged)
+                .await
+        }
+        fn fire_pending_inbound_rebuild(&self) {
+            self.host.fire_pending_inbound_rebuild();
+        }
+        async fn flush(&self) -> Result<(), AppError> {
+            self.host.flush().await
+        }
+    }
+
+    /// A first sync of a very large vault: the device that pulls saves for longer
+    /// than any clock of the session. It is not cut while it saves, and the device
+    /// it pulls from, which is sent nothing meanwhile, waits for it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_save_longer_than_the_receive_clock_ends_the_session_on_both_devices() {
+        const BLOCK: &str = "01HZSAVE0BLKXXXXXXXXXXXXXX";
+        /// Long enough for every frame of a session between two idle endpoints.
+        const CLOCK: Duration = Duration::from_secs(1);
+        let limits = SessionLimits {
+            recv: CLOCK,
+            ..SessionLimits::default()
+        };
+        let vault = agaric_engine::loro::doc_key::DocKey::vault();
+
+        let responder_host = Arc::new(RecordingApplyHost::new());
+        (responder_host.loro_state().registry)
+            .for_doc(&vault, "device-responder")
+            .expect("the responder's engine")
+            .engine_mut()
+            .apply_create_block(BLOCK, "content", "what the pull brings", None, 1)
+            .expect("seed the block");
+        let (responder_pool, _responder_dir) = test_pool().await;
+        let (initiator_pool, _initiator_dir) = test_pool().await;
+
+        let listener = lan_builder()
+            .alpns(vec![SYNC_ALPN.to_vec()])
+            .bind()
             .await
-            .expect("a dispatch inside its budget must succeed");
-        assert_eq!(value, 7, "the guard must not alter the dispatch result");
+            .expect("responder endpoint binds");
+        let listener_addr = listener.addr();
+        let connector = lan_builder()
+            .bind()
+            .await
+            .expect("initiator endpoint binds");
+
+        let responder = tokio::spawn({
+            let listener = listener.clone();
+            async move {
+                let mut orch = orchestrator(
+                    &responder_pool,
+                    "device-responder",
+                    "device-initiator",
+                    &responder_host,
+                );
+                let conn = (listener.accept().await.expect("an inbound connection"))
+                    .await
+                    .expect("QUIC handshake completes");
+                let (mut send, mut recv) = conn.accept_bi().await.expect("a bi-stream");
+                let opening = recv_sync_message(&mut recv)
+                    .await
+                    .expect("the opening frame");
+                let role = Role::Responder {
+                    opening,
+                    admitted_by_proof: false,
+                };
+                let end = run_session(role, &mut orch, &mut send, &mut recv, None, limits).await?;
+                finish_session(end.spoke_last, &mut send, &conn, limits).await?;
+                Ok::<_, AppError>(orch.is_succeeded())
+            }
+        });
+
+        let saving = Arc::new(HeldSave {
+            host: RecordingApplyHost::new(),
+            let_go: tokio::sync::Semaphore::new(0),
+        });
+        let initiator = tokio::spawn({
+            let host: Arc<dyn ApplyHost> = saving.clone();
+            let pool = initiator_pool.clone();
+            async move {
+                let mut orch = SyncOrchestrator::new(pool, "device-initiator".to_owned(), host)
+                    .with_expected_remote_id("device-responder".to_owned());
+                let conn = (connector.connect(listener_addr, SYNC_ALPN).await).expect("connects");
+                let (mut send, mut recv) = conn.open_bi().await.expect("a bi-stream");
+                let end = run_session(
+                    Role::Initiator,
+                    &mut orch,
+                    &mut send,
+                    &mut recv,
+                    None,
+                    limits,
+                )
+                .await?;
+                finish_session(end.spoke_last, &mut send, &conn, limits).await?;
+                Ok::<_, AppError>(orch.is_succeeded())
+            }
+        });
+
+        tokio::time::sleep(CLOCK * 3).await;
+        assert!(
+            !initiator.is_finished(),
+            "the device that pulls was cut while it saved: {:?}",
+            initiator.await
+        );
+        assert!(
+            !responder.is_finished(),
+            "the device pulled from did not wait for the save: {:?}",
+            responder.await
+        );
+        saving.let_go.add_permits(1);
+
+        let ended =
+            tokio::time::timeout(TEST_TIMEOUT, async { (initiator.await, responder.await) })
+                .await
+                .expect("the session must not hang");
+        assert!(
+            matches!(ended, (Ok(Ok(true)), Ok(Ok(true)))),
+            "both devices complete the session, got {ended:?}"
+        );
+        let saved: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+            .bind(BLOCK)
+            .fetch_optional(&initiator_pool)
+            .await
+            .expect("read the row");
+        assert_eq!(saved.as_deref(), Some("what the pull brings"));
+        listener.close().await;
     }
 
     /// A cancelled session must stop at the next receive, not at the receive clock.
@@ -1198,9 +1299,8 @@ mod tests {
 
     /// The close-wait must be its own, shorter clock.
     ///
-    /// Charging it to `limits.recv` would let a peer that vanishes without closing cost
-    /// session + `RECV_TIMEOUT`, quietly doubling the budget the responder's permit
-    /// accounting promises. The assertion is on elapsed
+    /// Charging it to `limits.recv` would let a peer that vanishes without closing
+    /// hold the session for `RECV_TIMEOUT` more. The assertion is on elapsed
     /// time because that is the property — the returned `PeerDidNotClose` is identical
     /// either way.
     #[tokio::test(flavor = "multi_thread")]
@@ -1282,10 +1382,6 @@ mod tests {
             "carried from SyncConnection::RECV_TIMEOUT"
         );
         assert_eq!(
-            limits.dispatch, HANDSHAKE_TIMEOUT,
-            "the dispatch bound is the crate's existing HANDSHAKE_TIMEOUT"
-        );
-        assert_eq!(
             limits.close_wait,
             Duration::from_secs(10),
             "the close-wait is its own, shorter clock — asserted as a literal, because \
@@ -1294,16 +1390,8 @@ mod tests {
         );
         assert!(
             limits.close_wait < limits.recv,
-            "a close-wait at or above the receive clock doubles the session budget the \
-             responder's permit accounting promises"
-        );
-        // If a single dispatch may take up to `dispatch`, a receive clock at or below
-        // it kills sessions that are working. `SessionLimits` has public fields, so
-        // the invariant needs an assertion, not a convention.
-        assert!(
-            limits.dispatch < limits.recv,
-            "the receive clock must exceed the dispatch clock, or a peer that is merely \
-             slow is indistinguishable from one that has stopped"
+            "a close-wait at or above the receive clock lets a peer that never closes \
+             hold the session for that clock again"
         );
     }
 

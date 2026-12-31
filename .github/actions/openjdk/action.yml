@@ -12,7 +12,9 @@ runs:
         set -euo pipefail
         mkdir "$RUNNER_TEMP/openjdk"
         for package in jre jdk; do
-          bash scripts/pins.sh fetch openjdk-17 "linux-x86_64-$package" "$RUNNER_TEMP/openjdk/$package.deb"
+          deb="$RUNNER_TEMP/openjdk/$package.deb"
+          bash scripts/pins.sh fetch openjdk-17 "linux-x86_64-$package" "$deb" ||
+            bash scripts/pins.sh fetch openjdk-17 "linux-x86_64-$package-launchpad" "$deb"
         done
 
     - name: Prepare apt

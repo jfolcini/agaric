@@ -21,6 +21,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerPropertyBack } from '@/hooks/undo-message'
+import { useHeldDuringPress } from '@/hooks/useEditorBlur'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
@@ -193,18 +194,23 @@ export function PagePropertyTable({
    * `BlockPropertyDrawer.handleSaveField`.
    */
   const doSaveProperty = useCallback(
-    async (key: string, def: PropertyDefinition | undefined, rawValue: string) => {
+    async (
+      key: string,
+      def: PropertyDefinition | undefined,
+      rawValue: string,
+    ): Promise<boolean> => {
       const valueType = def?.value_type ?? 'text'
       const isDraft = draftKeys.has(key)
       if (isDraft) {
         if (rawValue.trim() === '') {
           dropDraft(key)
-          return
+          return false
         }
         forgetDraft(key)
       }
       const written = await doSave(key, rawValue, valueType)
       if (isDraft && !written) setDraftKeys((prev) => new Set(prev).add(key))
+      return written
     },
     [doSave, draftKeys, dropDraft, forgetDraft],
   )
@@ -213,12 +219,14 @@ export function PagePropertyTable({
   // for a key the page never held appends an op whose undo fails, which
   // aborts the page's undo group.
   const handleRemove = useCallback(
-    (key: string) => {
-      if (draftKeys.has(key)) dropDraft(key)
-      // `usePropertySave` toasts and logs its own failure; never rejects.
-      else void doDeleteProperty(key)
+    async (key: string, lastWrite?: Promise<boolean>) => {
+      // A draft left empty is dropped as the press begins, and its row goes with the press.
+      if (!properties.some((p) => p.key === key)) return
+      // This press may have written a draft's first item.
+      if (draftKeys.has(key) && !(await lastWrite)) dropDraft(key)
+      else await doDeleteProperty(key)
     },
-    [doDeleteProperty, draftKeys, dropDraft],
+    [properties, doDeleteProperty, draftKeys, dropDraft],
   )
 
   const addDraftRow = useCallback((def: PropertyDefinition) => {
@@ -285,7 +293,8 @@ export function PagePropertyTable({
     [pageId, t, addDraftRow, properties, focusAddedRow, recordWrite],
   )
 
-  const listed = properties.filter((p) => isListedPropertyKey(p.key))
+  const shownRows = useHeldDuringPress(properties)
+  const listed = shownRows.filter((p) => isListedPropertyKey(p.key))
 
   // Definitions available for the add-property popover:
   // exclude already-set keys, task-only properties, and system-managed builtin keys.
@@ -349,7 +358,11 @@ export function PagePropertyTable({
                       def={def}
                       onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
                       forceSaveOnBlur={draftKeys.has(prop.key)}
-                      onDelete={canDelete ? () => handleRemove(prop.key) : undefined}
+                      onDelete={
+                        canDelete
+                          ? (lastWrite) => void handleRemove(prop.key, lastWrite)
+                          : undefined
+                      }
                       onDefUpdated={(updatedDef) => {
                         updateDefinitions((prev) =>
                           prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
@@ -373,8 +386,9 @@ export function PagePropertyTable({
                 blockId={pageId}
                 suggestions={suggestions}
                 definitions={definitions}
-                shownKeys={new Set(properties.map((p) => p.key))}
-                onSave={(key, def, raw) => void doSaveProperty(key, def, raw)}
+                shownKeys={new Set(shownRows.map((p) => p.key))}
+                onSave={doSaveProperty}
+                onDelete={(key) => void doDeleteProperty(key)}
                 onWritten={(refs) => {
                   recordWrite(refs)
                   void commands

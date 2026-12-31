@@ -50,7 +50,6 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use crate::apply_host::ApplyHost;
-use crate::sync_constants::HANDSHAKE_TIMEOUT;
 use crate::sync_events::{SyncEvent, SyncEventSink};
 use crate::sync_protocol::{SyncMessage, SyncOrchestrator, SyncState, clamp_device_name};
 use crate::sync_scheduler::SyncScheduler;
@@ -59,26 +58,6 @@ use crate::transport::service::InboundSession;
 use crate::transport::session::{RECV_TIMEOUT, recv_sync_message_within, send_sync_message};
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
-
-/// Bound a single `SyncOrchestrator::handle_message` dispatch by
-/// [`HANDSHAKE_TIMEOUT`], mapping the elapsed case to an `InvalidOperation` error.
-///
-/// Both session loops run inside [`run_session`], which applies this bound itself via
-/// [`SessionLimits::dispatch`], so the remaining consumers are the unit tests that pin
-/// the timeout and error shape. The bound wraps `orch.handle_message`, which is
-/// database and engine work, not I/O.
-pub async fn dispatch_with_handshake_timeout<T>(
-    fut: impl std::future::Future<Output = Result<T, AppError>>,
-) -> Result<T, AppError> {
-    tokio::time::timeout(HANDSHAKE_TIMEOUT, fut)
-        .await
-        .map_err(|_| {
-            AppError::InvalidOperation(format!(
-                "handle_message timed out after {}s",
-                HANDSHAKE_TIMEOUT.as_secs()
-            ))
-        })?
-}
 
 /// The rejection text for [`Rejection::PairingProofMissing`] — the first of the
 /// two strings in this file with a **machine** consumer as well as a human one.
@@ -249,8 +228,8 @@ impl Rejection {
 /// `cancel` is the daemon's shared cancellation `AtomicBool` — the SAME flag the
 /// initiator path and the shutdown path observe. A shutdown or user-cancel that flips it
 /// aborts this session at its next receive of the message loop (each receive races the
-/// flag) and releases the per-peer lock and the concurrency permit, rather than letting a
-/// slow initiator pin both for up to `RECV_TIMEOUT` per recv.
+/// flag) and releases the per-peer lock and the concurrency permit, rather than letting an
+/// initiator that is still saving what it pulled pin both until it is done.
 ///
 /// # Errors
 /// If the session loop, a sub-flow, or the shutdown fails. A *rejection* is not an

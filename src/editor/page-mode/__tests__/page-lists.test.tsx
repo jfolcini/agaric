@@ -444,23 +444,26 @@ describe('the list keys and input rules', () => {
     expect(setStyle.mock.calls).toEqual([[B, 'none']])
   })
 
-  it('a change to more than one block finds the list block among them that left its list', () => {
+  it('a change to more than one block finds the list block among them that left its list, and no plain one', () => {
     const { editor, lists, setStyle } = open(
       [
         [A, 0, 'one'],
         [B, 0, 'two'],
+        [C, 0, 'three'],
       ],
       { [A]: style('bullet'), [B]: style('bullet') },
     )
+    const heading = editor.schema.nodes['heading']
 
     editor.view.dispatch(
       editor.state.tr
-        .setNodeMarkup(posIn(editor, 0, 0) - 1, editor.schema.nodes['heading'], { level: 1 })
+        .setNodeMarkup(posIn(editor, 0, 0) - 1, heading, { level: 1 })
+        .setNodeMarkup(posIn(editor, 2, 0) - 1, heading, { level: 1 })
         .insertText('!', posIn(editor, 1, 3)),
     )
 
-    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual(['# one', 'two!'])
-    expect(styles(editor, lists)).toEqual(['none', 'bullet'])
+    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual(['# one', 'two!', '# three'])
+    expect(styles(editor, lists)).toEqual(['none', 'bullet', 'none'])
     expect(setStyle.mock.calls).toEqual([[A, 'none']])
   })
 

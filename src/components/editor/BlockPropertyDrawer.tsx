@@ -35,6 +35,7 @@ import { rescheduleTask } from '@/hooks/task-dates'
 import { offerPropertyBack } from '@/hooks/undo-message'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useBlockPropertyIpc } from '@/hooks/useBlockPropertyIpc'
+import { useHeldDuringPress } from '@/hooks/useEditorBlur'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
@@ -373,11 +374,14 @@ export function BlockPropertyDrawer({
   // for a key the block never held appends an op whose undo fails, which
   // aborts the page's undo group.
   const handleRemove = useCallback(
-    (key: string) => {
-      if (draftKeys.has(key)) dropDraft(key)
-      else void handleDelete(key)
+    async (key: string, lastWrite?: Promise<boolean>) => {
+      // A draft left empty is dropped as the press begins, and its row goes with the press.
+      if (!properties.some((p) => p.key === key)) return
+      // This press may have written a draft's first item.
+      if (draftKeys.has(key) && !(await lastWrite)) dropDraft(key)
+      else await handleDelete(key)
     },
-    [draftKeys, dropDraft, handleDelete],
+    [properties, draftKeys, dropDraft, handleDelete],
   )
 
   // Definitions available for the add-property popover:
@@ -390,7 +394,8 @@ export function BlockPropertyDrawer({
       !isInternalPropertyKey(d.key),
   )
 
-  const listed = properties.filter((p) => isListedPropertyKey(p.key))
+  const shownRows = useHeldDuringPress(properties)
+  const listed = shownRows.filter((p) => isListedPropertyKey(p.key))
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -451,7 +456,7 @@ export function BlockPropertyDrawer({
                         onSave={(v) => void handleSaveField(prop.key, v, propType)}
                         onDelete={
                           !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                            ? () => handleRemove(prop.key)
+                            ? (lastWrite) => void handleRemove(prop.key, lastWrite)
                             : undefined
                         }
                         onRefSaved={(refs) => {
@@ -470,7 +475,7 @@ export function BlockPropertyDrawer({
                         onSave={(v) => void handleSaveField(prop.key, v, propType)}
                         onRemove={
                           !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                            ? () => handleRemove(prop.key)
+                            ? () => void handleRemove(prop.key)
                             : undefined
                         }
                       />
@@ -484,8 +489,9 @@ export function BlockPropertyDrawer({
                 blockId={blockId}
                 suggestions={suggestions}
                 definitions={definitions}
-                shownKeys={existingKeys}
-                onSave={(key, def, raw) => void handleSave(key, raw, def?.value_type ?? 'text')}
+                shownKeys={new Set(shownRows.map((p) => p.key))}
+                onSave={(key, def, raw) => handleSave(key, raw, def?.value_type ?? 'text')}
+                onDelete={(key) => void handleDelete(key)}
                 onWritten={(refs) => {
                   recordWrite(refs)
                   void reloadProperties()

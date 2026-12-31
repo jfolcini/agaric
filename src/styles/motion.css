@@ -16,6 +16,12 @@
   [class*='animate-out'] {
     --tw-duration: var(--duration-normal);
   }
+  /* A closing overlay holds its last frame until Radix removes it on `animationend`: WebKitGTK
+   * paints a frame between the two. Only while closing: an open one would keep the filled
+   * transform, a containing block for what is inside it. */
+  [class*='animate-out'][data-state='closed'] {
+    --tw-animation-fill-mode: forwards;
+  }
 }
 
 @utility duration-fast {

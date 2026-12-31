@@ -306,7 +306,7 @@ jobs:
           if refused; then
             # The Store looks at the pictures only now, and the release goes out
             # with or without them.
-            echo "::warning title=Microsoft Store pictures::The Store did not take the submission (its answer is above), so the release is sent again without new pictures."
+            echo "::warning title=Microsoft Store pictures::The submission failed or never reached the Store (its answer is above), so the release is sent again without new pictures."
             draft
             submit
             ! refused || exit 1

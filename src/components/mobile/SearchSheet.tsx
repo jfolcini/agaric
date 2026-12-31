@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { InPageFind } from '@/components/query/InPageFind'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Sheet,
   SheetBody,
@@ -239,9 +240,9 @@ export function SearchSheet(): React.ReactElement {
             </IconButton>
           </div>
         </SheetHeader>
-        <SheetBody>
-          {mode === 'in-page' ? (
-            inPageContainer == null ? (
+        {mode === 'in-page' ? (
+          <SheetBody>
+            {inPageContainer == null ? (
               <div data-testid="search-sheet-in-page-empty">
                 <EmptyState
                   icon={FileSearch}
@@ -264,15 +265,25 @@ export function SearchSheet(): React.ReactElement {
               // the find store). The bridge's cleanup closes the find store as
               // part of the sheet-close transition.
               <InPageFind variant="embedded" onCloseRequest={close} />
-            )
-          ) : (
-            // PaletteBody is the inner cmdk surface. The escalation
-            // footer it renders runs `setPendingViewQuery → onClose →
-            // setView('search')`; our `handlePaletteClose` closes the
-            // sheet too.
+            )}
+          </SheetBody>
+        ) : (
+          // Not a SheetBody, which takes its content's height: here the results take the room
+          // the field and the escalation card leave above the keyboard. In a window too low
+          // for three of them beside the card, the sheet scrolls to it.
+          //
+          // PaletteBody is the inner cmdk surface. The escalation
+          // footer it renders runs `setPendingViewQuery → onClose →
+          // setView('search')`; our `handlePaletteClose` closes the
+          // sheet too.
+          <ScrollArea
+            className="min-h-0 flex-1"
+            viewportClassName="[&>div]:block! [&>div]:h-full [&_[data-slot=command]]:overflow-visible [&_[data-slot=command-list]]:min-h-[min(8rem,var(--cmdk-list-height))]"
+            data-testid="search-sheet-all-pages"
+          >
             <PaletteBody onClose={handlePaletteClose} onResultOpened={handleResultOpened} />
-          )}
-        </SheetBody>
+          </ScrollArea>
+        )}
       </SheetContent>
     </Sheet>
   )

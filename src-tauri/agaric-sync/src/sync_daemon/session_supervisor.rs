@@ -724,9 +724,9 @@ async fn run_select_loop(
                     event, ctx.device_id, discovered, &refs, pairing_pending,
                 ) {
                     tracing::info!(peer_id = %peer.device_id, "discovered new peer via mDNS");
-                    // KNOWN: the session is awaited inline, and it is not bounded by
-                    // HANDSHAKE_TIMEOUT: `run_sync_session` also runs snapshot catch-up
-                    // and attachment transfer, bounded only by per-read idle timeouts.
+                    // KNOWN: the session is awaited inline, and nothing bounds it as a
+                    // whole: its dispatches run to their end, and snapshot catch-up and
+                    // attachment transfer are bounded only by per-read idle timeouts.
                     // Branch B (local-edit rounds) and the other arms of this select
                     // wait until it returns. `run_change_round`'s `JoinSet` is the
                     // spawned alternative; the per-peer lock already makes concurrent

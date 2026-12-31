@@ -31,7 +31,8 @@ const PAGES_DEF: PropertyDefinition = {
 }
 const DEFS = [PAGES_DEF]
 
-const onSave = vi.fn()
+const onSave = vi.fn(async () => true)
+const onDelete = vi.fn()
 const onWritten = vi.fn()
 
 function renderRows(shownKeys: string[] = []) {
@@ -43,6 +44,7 @@ function renderRows(shownKeys: string[] = []) {
       shownKeys={new Set(shownKeys)}
       onSave={onSave}
       onWritten={onWritten}
+      onDelete={onDelete}
     />,
   )
 }
@@ -79,6 +81,34 @@ describe('SuggestedPropertyRows', () => {
     expect(onSave).toHaveBeenCalledWith('isbn', undefined, '978')
   })
 
+  it('takes off what a removed row wrote, once it is written, and nothing a failed write left out', async () => {
+    const user = userEvent.setup()
+    const removeIsbn = () =>
+      user.click(
+        screen.getByRole('button', {
+          name: t('pageProperty.deletePropertyLabel', { key: 'Isbn' }),
+        }),
+      )
+    const write = deferred<boolean>()
+    onSave.mockReturnValueOnce(write.promise)
+    const { unmount } = renderRows()
+    await user.type(input('isbn'), '978')
+    await removeIsbn()
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onDelete).not.toHaveBeenCalled()
+    await act(async () => write.resolve(true))
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith('isbn')
+    unmount()
+
+    onDelete.mockClear()
+    onSave.mockResolvedValueOnce(false)
+    renderRows()
+    await user.type(input('isbn'), '978')
+    await removeIsbn()
+    expect(onSave).toHaveBeenCalledTimes(2)
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
   it('hides a row its remove button dismisses, and a key already shown', async () => {
     const user = userEvent.setup()
     renderRows(['pages'])
@@ -110,8 +140,13 @@ describe('SuggestedPropertyRows', () => {
             { ...PAGES_DEF, key: 'genre', value_type: 'text', multiple: true },
           ]}
           shownKeys={held}
-          onSave={(key) => void write.then(() => setHeld((prev) => new Set(prev).add(key)))}
+          onSave={async (key) => {
+            await write
+            setHeld((prev) => new Set(prev).add(key))
+            return true
+          }}
           onWritten={() => setHeld((prev) => new Set(prev).add('genre'))}
+          onDelete={onDelete}
         />
         <button type="button">Add property</button>
       </>

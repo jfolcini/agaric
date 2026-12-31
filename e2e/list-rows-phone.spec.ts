@@ -184,6 +184,28 @@ test.describe('List rows on a phone @pages @mobile', () => {
     await expectFlushTouchRows(page.locator('[data-slot="list-item"]'), 3)
   })
 
+  test('a Trash row keeps both its actions inside it at the largest text size of Android', async ({
+    page,
+  }) => {
+    await ipc(page, 'delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+    await navigateToView(page, 'Trash')
+    const row = page.getByTestId('trash-item')
+    await expect(row).toHaveCount(1)
+    // As the web view does it: the text of every element twice as large, and nothing else.
+    await row.evaluate((el) => {
+      const all = [...el.querySelectorAll<HTMLElement>('*')]
+      const sizes = all.map((child) => parseFloat(getComputedStyle(child).fontSize))
+      for (const [i, child] of all.entries()) child.style.fontSize = `${(sizes[i] ?? 0) * 2}px`
+    })
+    const [end, restore, purge] = await Promise.all(
+      [row, page.getByTestId('trash-restore-btn'), page.getByTestId('trash-purge-btn')].map((el) =>
+        el.evaluate((node) => node.getBoundingClientRect().right),
+      ),
+    )
+    expect(restore).toBeLessThanOrEqual(end ?? 0)
+    expect(purge).toBeLessThanOrEqual(end ?? 0)
+  })
+
   test('a list is one card, and its last row draws no divider against it', async ({ page }) => {
     await navigateToView(page, 'Tags')
     const rows = page.locator('[data-slot="list-item"]')

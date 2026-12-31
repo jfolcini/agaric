@@ -23,7 +23,8 @@
  *      `useBlockZoom` at `BACK_PRIORITY_ZOOM` while zoomed; a page's zoom
  *      is a history step, walked in step 4); selected blocks,
  *      rows or a graph node → the selection ends (`BlockTree`,
- *      `BatchActionToolbar`, `GraphView`, same band); a Settings
+ *      `BatchActionToolbar`, `GraphView`, same band); *Edit as Markdown* →
+ *      the page (`PageSourceEditor`, same band); a Settings
  *      section on a phone → the section list (`SettingsView`, same band)
  *   3. Focus mode on → leave it (`FocusModeProvider`), unless the history's
  *      last step is the page's zoom

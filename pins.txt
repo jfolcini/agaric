@@ -161,10 +161,13 @@ asset   type2-runtime linux-x86_64  2fca8b443c92510f1483a883f60061ad09b46b978b26
 version ubuntu-jammy  sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f docker:library/ubuntu@22.04
 
 # --- Java, to build and sign for Android ---
-# Launchpad keeps every version; the Ubuntu mirrors drop superseded ones.
+# Launchpad keeps every version; the Ubuntu archive drops superseded ones. The
+# openjdk action takes the archive's copy and turns to Launchpad's without it.
 version openjdk-17    17.0.21.1+2-1~24.04.1  ubuntu:noble/openjdk-17-jdk-headless
-asset   openjdk-17 linux-x86_64-jre  e7c01b78a2cbbafbb2f7ca9e03b85b4553db2c090ccb3175d8aff00ea47a2d63 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jre-headless_{version}_amd64.deb
-asset   openjdk-17 linux-x86_64-jdk  288c75d61943a1d7284868fae125118aa4b25c31294f090e209f4b0c614f2719 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jdk-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jre            e7c01b78a2cbbafbb2f7ca9e03b85b4553db2c090ccb3175d8aff00ea47a2d63 https://archive.ubuntu.com/ubuntu/pool/main/o/openjdk-17/openjdk-17-jre-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jre-launchpad  e7c01b78a2cbbafbb2f7ca9e03b85b4553db2c090ccb3175d8aff00ea47a2d63 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jre-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jdk            288c75d61943a1d7284868fae125118aa4b25c31294f090e209f4b0c614f2719 https://archive.ubuntu.com/ubuntu/pool/main/o/openjdk-17/openjdk-17-jdk-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jdk-launchpad  288c75d61943a1d7284868fae125118aa4b25c31294f090e209f4b0c614f2719 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jdk-headless_{version}_amd64.deb
 
 # --- Toolchains ---
 # The versions of rust, node and npm are in the files their own tools read.

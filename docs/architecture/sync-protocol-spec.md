@@ -84,10 +84,9 @@ transport owns, in `src-tauri/agaric-sync/src/transport/`:
 | `OP_LOG_BATCH_INLINE_MAX_BYTES` | 2,400,000 bytes | The size `batch_ops_for_wire` partitions the outgoing op records by; a lone record above it ships in a batch of its own (see [`OpLogBatch`](#syncmessageoplogbatch)). |
 | `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` | 256 MB | Batches serialising larger than this are dropped from the reply entirely (state still converges via `LoroSync`). |
 | `MAX_LORO_SYNC_PAYLOAD_SIZE` | 256 MB | The crate's answer to "the largest protocol payload we will allocate for before we have seen the bytes": the most raw Loro bytes one `LoroSync` may announce, refused as a validation error before any read. `MAX_FRAME_SIZE` is deliberately this value rather than a new number. |
-| `HANDSHAKE_TIMEOUT` | 120 s | Per-`handle_message` budget, applied by `SessionLimits::dispatch` in `transport/driver.rs`. |
-| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`; `SessionLimits::recv`, the session driver's default, is this constant. |
+| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`; `SessionLimits::recv`, the session driver's default, is this constant. The driver applies it to the initiator's receives only: the responder waits for the initiator's `SyncComplete` without a clock, and a `handle_message` call has none on either side ([sync-and-network.md](sync-and-network.md), Timeouts). |
 | `CONNECTION_SETUP_TIMEOUT` | 10 s | Budget for the QUIC handshake alone (`transport/service.rs`), spent in a spawned `AdmittedConnection::establish` so one stalled peer costs one slot rather than the whole accept queue. |
-| `FIRST_FRAME_TIMEOUT` | 180 s | Budget for the peer's *first* frame, which it cannot send until `orch.start()` has read local heads and version vectors out of the database. Deliberately not the handshake budget. |
+| `FIRST_FRAME_TIMEOUT` | 180 s | Budget for the peer's *first* frame, which it cannot send until `orch.start()` has written the rows an earlier sync left owed and read local heads and version vectors out of the database. Deliberately not the handshake budget. |
 | `CLOSE_WAIT` | 10 s | How long the side that wrote the final frame waits for the peer's close (`transport/driver.rs`). |
 | `BULK_IDLE_TIMEOUT` | 180 s | **Idle** bound on bulk transfer, reset per read (`transport/bulk.rs`) — not a bound on the whole transfer. |
 | `CONNECT_TIMEOUT` | 10 s | Whole-dial budget on the initiator. iroh races every candidate path, so one budget covers all of them — but UDP gives no `ECONNREFUSED`, so a dial to a departed peer burns the full 10 s (#3515). |
@@ -579,7 +578,7 @@ and post-`Complete` sub-flows.
 The initiator side is driven by `run_sync_session`
 (`sync_daemon/session_supervisor.rs`); the responder side by `handle_incoming_sync`
 (`sync_daemon/server.rs`). Both share the same exchange-until-terminal loop
-with a `HANDSHAKE_TIMEOUT` per `handle_message` call.
+(`transport/driver.rs`).
 
 ### Normal (delta) flow
 

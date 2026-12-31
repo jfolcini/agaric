@@ -5,6 +5,11 @@
  *
  * The exits are held at their first frame and ended by hand, so nothing here
  * depends on catching a fifth of a second.
+ *
+ * Every closing overlay also holds its last frame: WebKitGTK paints a frame
+ * between an animation's end and `animationend`, and the overlay came back at
+ * full strength in it. Chromium paints no such frame, so what is pinned here is
+ * the fill mode that prevents it, not the flash.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
@@ -16,6 +21,7 @@ import {
   emitMockEvent,
   expect,
   focusBlock,
+  navigateToView,
   openPage,
   openSearchSheet,
   replaceEditorText,
@@ -26,9 +32,9 @@ import {
 } from './helpers'
 import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
-const holdExits = (page: Page) =>
+const holdExits = (page: Page, what = '[role="dialog"]') =>
   page.addStyleTag({
-    content: '[role="dialog"][data-state="closed"] { animation-play-state: paused !important; }',
+    content: `${what}[data-state="closed"] { animation-play-state: paused !important; }`,
   })
 
 const endExit = (dialog: Locator) =>
@@ -322,6 +328,80 @@ test.describe('Closing a window opened from a note @editor @pages', () => {
     await expect(sheet).toHaveAttribute('data-state', 'open')
     await expect(edit).toHaveCount(0)
   })
+})
+
+const escape = (page: Page) => page.keyboard.press('Escape')
+
+const overlays: ReadonlyArray<{
+  name: string
+  slots: ReadonlyArray<string>
+  open: (page: Page) => Promise<unknown>
+  close: (page: Page) => Promise<unknown>
+}> = [
+  {
+    name: 'a dialog and its scrim',
+    slots: ['dialog-content', 'dialog-overlay'],
+    open: (page) => page.keyboard.press('Control+n'),
+    close: escape,
+  },
+  {
+    name: 'a sheet and its scrim',
+    slots: ['sheet-content', 'sheet-overlay'],
+    open: openBlockHistory,
+    close: escape,
+  },
+  {
+    name: 'a menu in a popover',
+    slots: ['popover-content'],
+    open: async (page) => {
+      await openPage(page, 'Getting Started')
+      await page.getByRole('button', { name: 'Page actions' }).click()
+    },
+    close: escape,
+  },
+  {
+    name: 'a right-click menu',
+    slots: ['context-menu-content'],
+    open: async (page) => {
+      await navigateToView(page, 'Pages')
+      await page.locator('[id^="page-row-"]').first().click({ button: 'right' })
+    },
+    close: escape,
+  },
+  {
+    name: "a Select's list",
+    slots: ['select-content'],
+    open: (page) => page.getByRole('combobox', { name: 'Switch space' }).click(),
+    close: escape,
+  },
+  {
+    name: 'a tooltip',
+    slots: ['tooltip-content'],
+    open: (page) => page.getByTestId('header-search-button').hover(),
+    close: escape,
+  },
+]
+
+test.describe('A closing overlay holds its last frame @editor @pages @search @settings', () => {
+  for (const { name, slots, open, close } of overlays) {
+    test(`${name}: only once it is closing`, async ({ page }) => {
+      await waitForBoot(page)
+      await open(page)
+      const parts = slots.map((slot) => page.locator(`[data-slot="${slot}"]`))
+      for (const part of parts) {
+        await expect(part).toHaveCSS('animation-name', 'enter')
+        await expect(part).toHaveCSS('animation-fill-mode', 'none')
+      }
+
+      await holdExits(page, '')
+      await close(page)
+      for (const part of parts) {
+        await expect(part).toHaveAttribute('data-state', 'closed')
+        await expect(part).toHaveCSS('animation-name', 'exit')
+        await expect(part).toHaveCSS('animation-fill-mode', 'forwards')
+      }
+    })
+  }
 })
 
 const phone = devices['Pixel 7']

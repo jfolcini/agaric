@@ -5,7 +5,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
@@ -60,6 +60,18 @@ const lit = () =>
     .map((b) => b.textContent)
 
 describe('PhoneNavBar', () => {
+  // Android's web view multiplies `html`'s 16 px by its text size, and so every rem of text.
+  it.each([
+    ['as they are at the usual text size', '16px', '0.75rem'],
+    ['with a text size of 1.15', '18.4px', '0.75rem'],
+    ['no further than 1.15 times at 2', '32px', '0.43125rem'],
+  ])('its names grow %s', (_name, root, size) => {
+    document.documentElement.style.fontSize = root
+    onTestFinished(() => document.documentElement.removeAttribute('style'))
+    render(<PhoneNavBar setQuickCaptureOpen={vi.fn()} />)
+    expect(bar().style.fontSize).toBe(size)
+  })
+
   it('lists Journal, Agenda, Quick capture, Pages and Search', () => {
     render(<PhoneNavBar setQuickCaptureOpen={vi.fn()} />)
     expect(

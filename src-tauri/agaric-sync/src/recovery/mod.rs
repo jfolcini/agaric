@@ -44,6 +44,7 @@ mod attachment_hash_backfill;
 mod boot;
 mod cache_refresh;
 mod draft_recovery;
+pub mod owed_rows;
 pub mod replay;
 mod sync_inbox;
 #[cfg(test)]

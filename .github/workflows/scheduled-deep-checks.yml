@@ -1060,6 +1060,10 @@ jobs:
             histories: 3000
           - devices: 3
             histories: 2000
+          # A sync now and then takes its document in and fails at its rows.
+          - devices: 2
+            histories: 2000
+            failed_writes: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1120,10 +1124,11 @@ jobs:
           EVERYDAY_DEVICES: ${{ matrix.devices }}
           EVERYDAY_HISTORIES: ${{ matrix.histories }}
           EVERYDAY_MOVES: '1'
+          EVERYDAY_FAILED_WRITES: ${{ matrix.failed_writes || '0' }}
         # The run number keeps two runs' seeds apart; a re-run repeats them.
         run: |
           export EVERYDAY_FIRST_SEED=$((GITHUB_RUN_NUMBER * 10000))
-          echo "$EVERYDAY_DEVICES devices, $EVERYDAY_HISTORIES histories from seed $EVERYDAY_FIRST_SEED" >> "$GITHUB_STEP_SUMMARY"
+          echo "$EVERYDAY_DEVICES devices, $EVERYDAY_HISTORIES histories from seed $EVERYDAY_FIRST_SEED, failed writes $EVERYDAY_FAILED_WRITES" >> "$GITHUB_STEP_SUMMARY"
           cargo nextest run -p agaric --run-ignored=only --no-capture \
             -E 'test(=spaces::everyday_history_tests::search_random_histories)'
 
