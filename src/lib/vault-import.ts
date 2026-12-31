@@ -652,8 +652,14 @@ function noteExtension(name: string): string | null {
   return NOTE_EXTENSIONS.find((ext) => lower.endsWith(ext)) ?? null
 }
 
-/** Whether a pick is a Notion export, as the names of its Markdown files tell. */
+/**
+ * Whether a pick is a Notion export, as the names of its Markdown files tell. A Logseq graph
+ * may hold pages copied from one, and its `config.edn` is no export's.
+ */
 export function isNotionPick(files: readonly VaultEntry[]): boolean {
+  if (files.some((file) => vaultRelativePath(file.webkitRelativePath) === LOGSEQ_CONFIG)) {
+    return false
+  }
   const mdNames = files.filter((file) => noteExtension(file.name) === '.md')
   return isNotionExport(mdNames.map((file) => file.name))
 }
@@ -705,12 +711,15 @@ function importPath(file: VaultEntry, extension: string, notion: boolean): strin
 
 /** `path` below the folder `from` as it is below `to`; one outside `from` as it is. */
 function movedPath(path: string, from: string, to: string): string {
-  if (from === to || !path.startsWith(`${from}/`)) return path
+  if (!path.startsWith(`${from}/`)) return path
   return to === '' ? path.slice(from.length + 1) : `${to}${path.slice(from.length)}`
 }
 
-/** A note's first heading, after any front matter: group 1 is all before it, group 2 its text. */
-const FIRST_HEADING_RE = /^((?:---\r?\n(?:.*\r?\n)*?---\r?\n)?\s*)# (.+?)[ \t]*(?=\r?\n|$)/
+/**
+ * The heading a note opens with, or its front matter is followed by: group 1 is all before it,
+ * group 2 its text. Under a blank line the backend keeps it, so it is none here.
+ */
+const FIRST_HEADING_RE = /^((?:---\r?\n(?:.*\r?\n)*?---\r?\n[\r\n]*)?)# (.+?)[ \t]*(?=\r?\n|$)/
 
 /**
  * `content` with a first heading that repeats the file name of the note at
@@ -765,8 +774,8 @@ async function noteText(file: VaultEntry): Promise<string | null> {
 /**
  * Name a pick's `notes`, each keyed by its file stem as Obsidian links it. A
  * Logseq graph's pages and journals are titled as Logseq titles them,
- * by the `title::` a page names itself by (not in a Notion export) or else its
- * file name, a Markdown page the graph makes a tag as that tag's page, and only
+ * by the `title::` a page names itself by or else its file name, a Markdown
+ * page the graph makes a tag as that tag's page, and only
  * one outside a namespace is keyed, since a Logseq link names a whole title.
  * Every note of a graph is read here, for those titles, its tags and its
  * pages' aliases, of which a page's own title is none. A
@@ -784,20 +793,19 @@ async function nameNotes(
     ? files.find((file) => vaultRelativePath(file.webkitRelativePath) === LOGSEQ_CONFIG)
     : undefined
   const graph = logseq ? logseqGraph((await config?.text()) ?? null, relPaths) : null
-  const pages =
-    notion && graph === null
-      ? notionPick(
-          new Map(
-            await Promise.all(
-              notes.flatMap(({ file, extension }, index) =>
-                extension === '.md'
-                  ? [noteText(file).then((text) => [relPaths[index] as string, text] as const)]
-                  : [],
-              ),
+  const pages = notion
+    ? notionPick(
+        new Map(
+          await Promise.all(
+            notes.flatMap(({ file, extension }, index) =>
+              extension === '.md'
+                ? [noteText(file).then((text) => [relPaths[index] as string, text] as const)]
+                : [],
             ),
           ),
-        )
-      : null
+        ),
+      )
+    : null
   const tags = new Set<string>()
   const aliasesOf: string[][] = []
   const properties: string[] = []
@@ -812,7 +820,7 @@ async function nameNotes(
       if (text === null) return fallback
       for (const tag of logseqTagNames(text)) tags.add(tag)
       properties[index] = logseqPropertyLines(text)
-      if (extension === '.org' || notion) return fallback
+      if (extension === '.org') return fallback
       aliasesOf[index] = logseqAliases(text)
       return logseqTitleProperty(text) ?? fallback
     }),
@@ -832,10 +840,10 @@ async function nameNotes(
       aliases.set(name, (paths[index] as string).slice(0, -'.md'.length))
     }
   })
-  const refKeys =
-    graph === null
-      ? new Set<string>()
-      : logseqRefKeys(properties.map((lines) => graph.rewrite(lines, tagPages, aliases)))
+  // Only a graph's notes have any.
+  const refKeys = logseqRefKeys(
+    properties.map((lines) => (graph as LogseqGraph).rewrite(lines, tagPages, aliases)),
+  )
   const notesByName = new Map<string, string[]>()
   for (const path of paths) {
     // The backend matches a shipped note by its leaf name: beside `[[a/b]]`,
@@ -915,7 +923,8 @@ export function mdFilesToUnits(
     !inPlace &&
     !notion &&
     !files.some((file) => vaultRelativePath(file.webkitRelativePath) === SPACE_FILE_PATH)
-  const logseq = isLogseqGraph(files.map((file) => vaultRelativePath(file.webkitRelativePath)))
+  const logseq =
+    !notion && isLogseqGraph(files.map((file) => vaultRelativePath(file.webkitRelativePath)))
   const notes = files.flatMap((file) => {
     const extension = noteExtension(file.name)
     const relative = vaultRelativePath(file.webkitRelativePath)
@@ -986,7 +995,7 @@ export function mdFilesToUnits(
         content = queries.content
         if (keptQueries) keptQueries.count += queries.kept
         content = graph.rewrite(content, tagPages, aliases)
-      } else if (repeatsNames && extension === '.md') content = wholeTitleHeading(content, path)
+      } else if (repeatsNames) content = wholeTitleHeading(content, path)
       const references = logseqReferences(content, refKeys)
       typedKeys.push(...references.keys.map((key) => ({ key, type: 'ref' as const })))
       // On a vault/folder import, ship matched sibling bytes; a

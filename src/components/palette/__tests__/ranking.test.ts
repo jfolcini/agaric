@@ -102,7 +102,7 @@ describe('mergeAndRankGroups', () => {
     expect(out).toHaveLength(8)
   })
 
-  it('orders by the 4-band rule: exact title outranks prefix outranks contains', () => {
+  it('orders by band: exact title outranks prefix outranks contains', () => {
     const pages = [
       pageRow('CONTAINS', 'xx report yy'),
       pageRow('EXACT', 'report'),
@@ -147,6 +147,18 @@ describe('mergeAndRankGroups', () => {
       {},
     )
     expect(out.map((g) => g.pageId)).toEqual(['LEAF', 'HOLDS'])
+  })
+
+  it('keeps a page of the very name before those that have it in a folder', () => {
+    const inFolders = Array.from({ length: 8 }, (_, i) => pageRow(`C${i}`, `Client ${i}/HR`))
+    const recent = new Set(['C0'])
+    for (const whole of [pageRow('HR', 'HR'), pageRow('HR', 'hr')]) {
+      const out = mergeAndRankGroups([...inFolders, whole], [], 'hr', {}, [], recent)
+      expect(out.map((g) => g.pageId).slice(0, 2)).toEqual(['HR', 'C0'])
+    }
+    const aliased = [{ id: 'STAFF', alias: 'HR', title: 'Staff' }]
+    const out = mergeAndRankGroups(inFolders, [], 'hr', {}, aliased)
+    expect(out[0]?.pageId).toBe('STAFF')
   })
 
   it('puts a recent page before the others it matches as well as, and no higher', () => {

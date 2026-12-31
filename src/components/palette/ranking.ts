@@ -1,6 +1,6 @@
 /**
  * Palette result ranking — merge the two FTS partitions into capped,
- * 4-band-ordered palette groups. Extracted from CommandPalette.tsx;
+ * band-ordered palette groups. Extracted from CommandPalette.tsx;
  * migrated verbatim so the visual contract stays
  * stable across the rewrite. Re-exported from CommandPalette.tsx for
  * the existing test import path.
@@ -24,8 +24,8 @@ import { holdsWithoutMarks, withoutMarks } from '@/lib/word-starts'
  *   `pageTitles` (a block row carries only its page's id).
  * - Each `aliases` row names its page's group, and seeds one when nothing else did; a page is
  *   ranked by the better of its title, its title without the folders, and its alias.
- * Groups are ordered by **4-band rule** (grouping"):
- *   exact title → prefix title → contains-in-title → content-only,
+ * Groups are ordered by band:
+ *   exact name → exact name in a folder → prefix → contains → content-only,
  *   within a band the pages in `recentIds` first, then by the fuzzy score.
  * - Group count capped at `MAX_PAGE_GROUPS` (8).
  * - Matches per group capped at `MAX_MATCHES_PER_GROUP` (2); surplus
@@ -125,20 +125,20 @@ function scoreGroup(group: PaletteGroup, lowerQuery: string): number {
   if (lowerQuery.length === 0) return 0
   const byTitle = Math.max(
     scoreName(group.pageTitle, lowerQuery),
-    scoreName(lastPart(group.pageTitle), lowerQuery),
+    scoreName(lastPart(group.pageTitle), lowerQuery, 4),
   )
   return group.alias === undefined ? byTitle : Math.max(byTitle, scoreName(group.alias, lowerQuery))
 }
 
-function bandOf(name: string, query: string): number {
-  if (name === query) return 4
+function bandOf(name: string, query: string, exact: number): number {
+  if (name === query) return exact
   if (name.startsWith(query)) return 3
   return name.includes(query) ? 2 : 1
 }
 
-function scoreName(name: string, lowerQuery: string): number {
+function scoreName(name: string, lowerQuery: string, exact = 5): number {
   const band = holdsWithoutMarks(name, lowerQuery)
-    ? bandOf(withoutMarks(name), withoutMarks(lowerQuery))
-    : bandOf(name.toLowerCase(), lowerQuery)
+    ? bandOf(withoutMarks(name), withoutMarks(lowerQuery), exact)
+    : bandOf(name.toLowerCase(), lowerQuery, exact)
   return 0.7 * band + 0.3 * jaroWinkler(name, lowerQuery)
 }

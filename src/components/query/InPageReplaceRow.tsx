@@ -16,6 +16,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
+/** As wide as the strip, and never what makes it wider: the margin takes back the strip's gap. */
+export const UNDER_THE_ROW = '-mr-1.5 w-0 min-w-full'
+
 function outcomeText(t: TFunction, outcome: ReplaceOutcome): string {
   if (outcome.kind === 'failed') return t('findInPage.replaceFailed', { count: outcome.replaced })
   const replaced = t('findInPage.replaced', { count: outcome.replaced })
@@ -82,10 +85,7 @@ export function InPageReplaceRow({
 
   return (
     <div
-      className={cn(
-        'flex flex-wrap items-center gap-1.5',
-        embedded ? 'w-full' : '-mr-1.5 w-0 min-w-full',
-      )}
+      className={cn('flex flex-wrap items-center gap-1.5', embedded ? 'w-full' : UNDER_THE_ROW)}
       data-testid="in-page-replace-row"
     >
       <Input

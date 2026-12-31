@@ -496,12 +496,11 @@ export function useBlockDnD({
       // Not on a line that has left.
       if (day !== null || !over) {
         const edited = preDragFocusedIdRef.current
-        const left =
-          day !== null &&
-          liftedLines.some(
-            (id) => id === edited || getDragDescendants(blocks, id).has(edited ?? ''),
-          )
-        if (edited && !left) setFocused(edited)
+        if (edited) {
+          const hasLeft = (line: string) =>
+            day !== null && (line === edited || getDragDescendants(blocks, line).has(edited))
+          if (!liftedLines.some(hasLeft)) setFocused(edited)
+        }
         preDragFocusedIdRef.current = null
         return
       }

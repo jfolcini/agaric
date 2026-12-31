@@ -54,6 +54,21 @@ describe('SearchResultBlockRow', () => {
     expect(option.tagName).toBe('LI')
   })
 
+  it('names a journal page as the lists do, not as it is stored', () => {
+    const row = makeRow({
+      block_type: 'page',
+      content: '2026-05-01',
+      snippet: `${OPEN}2026-05-01${CLOSE}`,
+    })
+    render(
+      <ul>
+        <SearchResultBlockRow row={row} isFocused={false} onClick={() => {}} />
+      </ul>,
+    )
+    expect(screen.getByText('Fri, May 1, 2026')).toBeInTheDocument()
+    expect(screen.queryByText('2026-05-01')).toBeNull()
+  })
+
   it('names a query block, whose text is code', () => {
     const content = '{{query tag:#garden}}'
     render(

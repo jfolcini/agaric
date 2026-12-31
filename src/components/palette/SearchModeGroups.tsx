@@ -9,7 +9,7 @@ import type { useTranslation } from 'react-i18next'
 import { PageIcon } from '@/components/common/PageIcon'
 import type { PaletteGroup } from '@/components/palette/types'
 import { renderRichContent } from '@/components/RichContentRenderer'
-import { markWords, SnippetHighlight } from '@/components/search/SnippetHighlight'
+import { markWords, SnippetHighlight, widthOf } from '@/components/search/SnippetHighlight'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -43,6 +43,10 @@ export function SearchModeGroups({
 }): React.ReactElement {
   const richCallbacks = useRichContentCallbacks()
   const phoneLayout = usePhoneLayout()
+  // About what a row shows of a title. Only a longer one is cut, to show a mark further on.
+  const titleRoom = phoneLayout ? 36 : 90
+  const maxTitleLead = (title: string) =>
+    widthOf(Array.from(title)) > titleRoom ? titleRoom - 12 : undefined
   return (
     <>
       {groups.map((group) => (
@@ -64,6 +68,7 @@ export function SearchModeGroups({
             />
             <SnippetHighlight
               snippet={markWords(displayPageTitle(group.pageTitle), query)}
+              maxLead={maxTitleLead(displayPageTitle(group.pageTitle))}
               className="flex-1 truncate bidi-plaintext"
             />
             {!group.hasPageNameMatch && group.alias !== undefined && (

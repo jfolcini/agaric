@@ -6,11 +6,11 @@ There is no account, and your notes are on no server. The two devices talk to ea
 
 ## Set it up
 
-You need Agaric on both, in the same version, and both on the same WiFi. Keep the app open on the phone until you are done.
+You need Agaric on both, up to date, and both on the same WiFi. Keep the app open on the phone until you are done.
 
 1. On the computer, open *Settings*, then *Sync & devices*, and press *Pair new device*. It shows a QR code and four words.
 2. On the phone, open the same place and press *Pair new device*, then *Have a code from the other device?*.
-3. Choose *Scan QR code* and point the camera at the computer. With no camera, choose *Type passphrase* and type the four words.
+3. The camera opens: point it at the computer. With no camera, choose *Type passphrase* and type the four words.
 4. Press *Pair*, and wait until both say *Device paired successfully*.
 
 The first sync starts by itself and brings over everything. The later ones take a moment, because they carry only what changed.
@@ -40,7 +40,7 @@ If your devices are seldom on the same WiFi, turn on *Local network, with an int
 A **space** is a separate set of pages with a journal, tags and tasks of its own. You start with two: *Personal* and *Work*.
 
 - Change space with the button at the top of the sidebar. On a phone, open the sidebar first, with the button at the top left of *Journal*.
-- With a keyboard, press `Alt+1` for the first and `Alt+2` for the second (`⌥1` and `⌥2` on a Mac).
+- With a keyboard, press `Alt+1` for the first and `Alt+2` for the second (on a Mac `⌥1` and `⌥2`, while you are not writing).
 - A page in the wrong space: open it, then *Page actions* (⋮), *Move to space*.
 - *Manage spaces…*, at the end of the list, is where you add one, or give it another name and colour.
 

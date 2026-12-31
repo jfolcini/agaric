@@ -83,7 +83,7 @@ export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       blockId !== null &&
       blockId === changedBlockId(newest)
     ) {
-      group?.push(entry)
+      ;(group as HistoryEntry[]).push(entry)
     } else groups.push([entry])
   }
   return groups
@@ -206,13 +206,8 @@ export function getPayloadRawContent(entry: HistoryEntry): string | null {
   }
   const propertyKeyLabel = PROPERTY_KEY_OP_LABELS[entry.op_type]
   if (propertyKeyLabel) return propertyKeyLabel(parsed)
-  return tagToken(entry, parsed)
-}
-
-/** The tag that `add_tag` or `remove_tag` was about, as a block's text names one. */
-function tagToken(entry: HistoryEntry, { tag_id: id }: Record<string, unknown>): string | null {
-  const aboutTag = entry.op_type === 'add_tag' || entry.op_type === 'remove_tag'
-  return aboutTag && typeof id === 'string' ? `#[${id}]` : null
+  // The tag that an `add_tag` or `remove_tag` was about, as a block's text names one.
+  return typeof parsed['tag_id'] === 'string' ? `#[${parsed['tag_id']}]` : null
 }
 
 /**
@@ -254,11 +249,7 @@ export function getPropertyPayload(
  */
 export function getRestorableText(entry: HistoryEntry): string | null {
   const parsed = parsePayloadObject(entry.payload)
-  const text =
-    entry.op_type === 'edit_block'
-      ? parsed?.['to_text']
-      : entry.op_type === 'create_block' && parsed?.['content'] !== '' && parsed?.['content']
-  return typeof text === 'string' ? text : null
+  return (parsed?.['to_text'] ?? (parsed?.['content'] || null)) as string | null
 }
 
 /** `getPayloadRawContent`, with a created page's title as `displayPageTitle` shows it. */

@@ -51,7 +51,7 @@ The table is the summary. [The feature matrix](COMPARISON-LOGSEQ-MATRIX.md) has 
 | Zotero and Org-mode | File version only; both dropped from the DB version | BibTeX / CSL-JSON import; Org files import as an outline and are not an editing format |
 | Publishing | Export public pages as a site; the DB version also has Logseq Publish, hosted and paid, or self-hosted | None |
 | Agents and automation | An MCP server and HTTP API on a local port with a token, a REST API with graph-scoped tokens, a `logseq` CLI, scripting | An MCP server on a local socket: an agent per client with its own token and spaces, each read-only or read-write; edits attributed in History; `agaric-mcp call` for scripts ([a guide](docs/guides/second-brain-with-an-agent.md)) |
-| History | File version: page history with Logseq Sync, or Git auto-commit. DB version: a history of property values, on for task status and priority, and deleted pages kept 30 days; no history of text was found | Every change is an operation: per-block and per-page history, restore to a point, undo across a page. Old operations are compacted after a retention period |
+| History | File version: page history with Logseq Sync, or Git auto-commit. DB version: a history of property values, on for task status and priority, and deleted pages kept 30 days; no history of text was found | Every change is an operation: per-block and per-page history, restore to a point, undo across pages. Old operations are compacted after a retention period |
 | Platforms | Desktop on Electron, ARM64 included; mobile as above; a browser build | Desktop on Tauri (the system webview); Android. No browser build |
 
 ## Where Logseq is the better tool
@@ -61,7 +61,7 @@ The table is the summary. [The feature matrix](COMPARISON-LOGSEQ-MATRIX.md) has 
 - **You write queries.** Datalog reaches joins and transforms that Agaric's builder cannot express.
 - **You depend on plugins**, custom JS, flashcards, a whiteboard to draw on (file version), publishing or time tracking.
 - **You want sync that does not need both devices open at once**, you need an iPhone, or you work with other people.
-- **You work with several pages open side by side.** The right sidebar holds several pages and blocks; Agaric's side pane holds one page, read-only.
+- **You work with several pages open side by side.** The right sidebar holds several pages and blocks; Agaric's side pane holds one page, to read and tick tasks in, not to write in.
 - **You want a team behind the tool.**
 
 ## Where Agaric is the better tool
@@ -87,7 +87,7 @@ Pick a graph folder in Settings › Data. [docs/features/import-export.md](docs/
 - Custom task keywords fold into the four fixed states (`WAITING` becomes `TODO`, `NOW` becomes `DOING`); the set is fixed by decision (#1431).
 - `:LOGBOOK:` clock entries are dropped, with a warning (#6745).
 - A page the graph also uses as a tag becomes that tag's notes, titled `Tag/project`, and the graph's `[[project]]` links point there; `#[[project]]` stays the tag (#6755).
-- A `{{query}}` simple query whose every clause has a filter becomes a query block; any other stays as a code block, counted in one warning, and advanced (Datalog) queries stay as text (#6754). `(between …)`, a `[[page]]` that is no tag, `namespace`, `sort-by` and the result options (`query-table::` and the rest) have no equivalent.
+- A `{{query}}` simple query whose every clause has a filter becomes a query block; any other stays as a code block, counted in one warning, and advanced (Datalog) queries stay as text (#6754). `(between …)`, a `[[page]]` that is no tag, `namespace`, `sort-by` and the result options (`query-table::` and the rest) are not translated.
 - Whiteboards and the `logseq/` config folder are not imported.
 - A `((uuid))` to a block outside the import is stripped and counted in the warnings.
 - Blocks nested past the import's depth cap (`MAX_IMPORT_DEPTH`) are flattened to it.
@@ -104,7 +104,7 @@ Import on one device and let sync carry the result; two devices that each import
 - **Some queries need rebuilding.** Simple queries of tasks, priorities, tags, properties and pages import as query blocks (#6754); other clauses and Datalog arrive as text. The builder, or `{{query tag:#work state:TODO}}`, covers filters (#6742, #7858); nothing covers custom views or result transforms (#6757).
 - **Task habits change.** `LATER`, `NOW` and `WAITING` become `TODO` and `DOING`, there are no keywords of your own (#1431), and clock entries are dropped (#6745).
 - **Links and tags are picked, not typed as text you can edit later.** In a block they are chips; *Edit as Markdown* is where a page reads as `[[Title]]` again.
-- **Folding is per device** (#6756), and the side pane that shows one page beside the first is read-only and desktop only (#6550).
+- **Folding is per device** (#6756), and the side pane that shows one page beside the first cannot be written in, and a phone has none (#6550).
 - **No plugins, themes from a marketplace, flashcards or drawing.** Past the built-in themes, looks and note typefaces, styling is a stylesheet of your own.
 - **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network, pairing by QR code or pairing code, and syncing, go through an opt-in relay a third party runs (#6519, #7414). There is no iPhone app (#6739).
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from '@/lib/search-query/classify'
 import {
   addFilter,
+  plainWords,
   quoteOperatorWords,
   quoteValueIfNeeded,
   removeFilterAt,
@@ -446,8 +447,25 @@ describe('quoteOperatorWords', () => {
     ['not today', '"not" today'],
     ['salt AND pepper Or', 'salt "AND" pepper "Or"'],
     ['notes on oranges, android', 'notes on oranges, android'],
-    ['"salt and pepper" not', '"salt and pepper" not'],
+    ['"salt and pepper" not', '"salt and pepper" "not"'],
+    ['a 5" pipe and tape', 'a 5" pipe "and" tape'],
+    // Not closed yet, or never: the search reads the words after it.
+    ['say "not today', 'say "not" today'],
+    ['"cats and dogs', 'cats "and" dogs'],
   ])('%j looks for %j', (typed, query) => {
     expect(quoteOperatorWords(typed)).toBe(query)
+  })
+})
+
+describe('plainWords', () => {
+  it.each([
+    ['salt pepper', 'salt pepper'],
+    ['salt AND "black or white"', 'salt black or white'],
+    ['a 5" pipe', 'a 5" pipe'],
+    ['salt or pepper', null],
+    ['salt NOT pepper', null],
+    ['"salt', 'salt'],
+  ])('%j has the words %j', (query, words) => {
+    expect(plainWords(query)).toBe(words)
   })
 })

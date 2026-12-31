@@ -5,12 +5,12 @@ At the end the passages you marked in a PDF are lines in your notes, each with a
 ## Set it up
 
 1. Make a page for what you are reading, for example "Companion planting", with *New page*.
-2. On its first line, type `/attach`, press `Enter`, and pick the PDF. On a phone, press *More* (⋯) on the toolbar, then *Attach file…*. Click beside the line, and the file appears under it. You can also drop the file on the line.
+2. On its first line, type `/attach`, press `Enter`, and pick the PDF. On a phone, press *More* (⋯) on the toolbar, then *Attach file…*. The file appears under the line. You can also drop the file on the line.
 3. Click the file. It opens in the reader.
 4. Press *Highlight*, then drag over a passage. Do this as often as you like.
 5. Press *Save*. The reader closes, and each passage is a line under the file, with the file's name and the page number. Click those, and the reader opens there.
 
-*Comment* works in the same way: click where it belongs and write, then click beside it and press *Save*.
+*Comment* works in the same way: click where it belongs, write, and press *Save*.
 
 If you keep your sources in Zotero or a similar program:
 

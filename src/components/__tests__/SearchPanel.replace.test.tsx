@@ -325,6 +325,20 @@ describe('SearchPanel replace across pages', () => {
     expect(screen.queryByText('Replaced in 3 blocks across 2 pages')).toBeNull()
   })
 
+  it('says it no more once a filter makes it another search', async () => {
+    stubVault()
+    const { user, run } = await openReplace('needle', 'pin')
+    await waitFor(() => expect(run()).toHaveTextContent(runLabel(3, 2)))
+    await user.click(run())
+    await user.click(await screen.findByTestId('search-replace-confirm'))
+    await screen.findByRole('heading', { name: 'Replaced in 3 blocks across 2 pages' })
+
+    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    fireEvent.change(input, { target: { value: 'needle state:TODO ' } })
+    expect(await screen.findByTestId('search-no-results-clear-filters')).toBeInTheDocument()
+    expect(screen.queryByText('Replaced in 3 blocks across 2 pages')).toBeNull()
+  })
+
   it('says how many blocks changed since the search and were left alone', async () => {
     // The search keeps answering what it read, however often the panel asks again.
     const read = structuredClone(vault)

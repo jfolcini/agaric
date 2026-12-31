@@ -470,6 +470,14 @@ describe('SearchPanel', () => {
     expect(renderHook(() => useTrashFilter()).result.current.filterText).toBe('')
   })
 
+  it('does not send there a search whose OR or NOT the Trash cannot read', async () => {
+    stubInvoke()
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'roses or tulips')
+    await screen.findByTestId('search-no-results-create-page')
+    expect(screen.queryByRole('button', { name: 'Look in the Trash' })).toBeNull()
+  })
+
   it('shows skeleton loaders while loading', () => {
     // Never resolve to keep loading state
     stubInvoke({ search_blocks: () => new Promise<SearchPage>(() => {}) })

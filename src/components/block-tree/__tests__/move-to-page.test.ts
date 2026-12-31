@@ -15,6 +15,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { moveToPage, moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
@@ -320,7 +321,7 @@ describe('moveToPage', () => {
 
   describe('Turn into › Page', () => {
     const made = vi.fn((): Promise<string> => Promise.resolve(OTHER))
-    const turn = (content: string) => turnIntoPage(source, idOf(content), made)
+    const turn = (content: string) => turnIntoPage(source, idOf(content), made, [])
     const rewrite = async (text: string, toText: string) => {
       dispatch('edit_block', { blockId: idOf(text), toText, baseText: null })
       await source.getState().load()
@@ -346,6 +347,54 @@ describe('moveToPage', () => {
       await waitFor(() =>
         expect(shown(other)).toEqual(['already there', 'See **the** [map](https://example.com)']),
       )
+      expect(other.getState().blocks[1]?.block_type).toBe('content')
+
+      await performPageUndo(SOURCE)
+      await waitFor(() => expect(shown(other)).toEqual(['already there']))
+      expect(shown(source)[3]).toBe('## See **the** [map](https://example.com)\nand more')
+    })
+
+    it('gives the page a title without the spaces around it, and no line for them', async () => {
+      await rewrite('three', 'Plans  ')
+      await turn('Plans  ')
+      expect(made).toHaveBeenCalledExactlyOnceWith('Plans')
+      expect(shown(source)[3]).toBe(link)
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce())
+      expect(shown(other)).toEqual(['already there'])
+    })
+
+    it('keeps what another device wrote in the block meanwhile', async () => {
+      await rewrite('three', 'three\nbelow')
+      made.mockImplementationOnce(async () => {
+        dispatch('edit_block', {
+          blockId: idOf('three\nbelow'),
+          toText: 'three\nbelow, from the phone',
+          baseText: null,
+        })
+        return OTHER
+      })
+      await turn('three\nbelow')
+      expect(shown(source)[3]).toBe(`${link}\nbelow, from the phone`)
+    })
+
+    it('leaves the typing saved just before it out of its undo', async () => {
+      await source.getState().edit(idOf('two'), 'two, edited')
+      await turn('two, edited')
+      await performPageUndo(SOURCE)
+      expect(shown(source)).toEqual(['one', 'two, edited', '  under two', 'three', 'four'])
+    })
+
+    it('does nothing before a space is chosen', async () => {
+      useSpaceStore.setState({ currentSpaceId: null })
+      await turn('two')
+      expect(made).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('makes no page of a block deleted meanwhile', async () => {
+      await turnIntoPage(source, 'GONE', made, [])
+      expect(made).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('turnIntoPage.noTitle'))
     })
 
     it.each([
@@ -358,6 +407,7 @@ describe('moveToPage', () => {
       '$$E = mc^2$$',
       '> ![pic](https://example.com/p.png)',
       `- [[${OTHER}]]`,
+      `[[${OTHER}]] ((${OTHER})) #[${OTHER}]`,
     ])('makes no page of %j', async (content) => {
       await rewrite('three', content)
       await turn(content)
@@ -372,10 +422,15 @@ describe('moveToPage', () => {
       await waitFor(() => expect(shown(other)).toEqual(['already there', 'under two', 'three']))
     })
 
-    it('takes a line that has words beside its equation', async () => {
-      await rewrite('three', '$$E$$ is energy')
-      await turn('$$E$$ is energy')
-      expect(made).toHaveBeenCalledTimes(1)
+    it.each([
+      '$$E$$ is energy',
+      'Open {{query tag:x}}',
+      'See ![pic](https://example.com/p.png)',
+      `Ask [[${OTHER}]]`,
+    ])('takes a line that has words beside something else: %j', async (content) => {
+      await rewrite('three', content)
+      await turn(content)
+      expect(made).toHaveBeenCalledOnce()
     })
 
     it('leaves a line with the name of the page it is on', async () => {
@@ -397,8 +452,18 @@ describe('moveToPage', () => {
     })
 
     it('can be undone as far as it came when the link is refused', async () => {
-      answer({ edit_block: () => Promise.reject({ kind: 'database', message: 'disk I/O error' }) })
+      const error = vi.spyOn(logger, 'error')
+      const failure = { kind: 'database', message: 'disk I/O error' }
+      answer({ edit_block: () => Promise.reject(failure) })
+      const blockId = idOf('two')
       await turn('two')
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        'move-to-page',
+        'Failed to turn a block into a page',
+        { blockId },
+        expect.objectContaining(failure),
+      )
+      error.mockRestore()
       expect(toast.error).toHaveBeenCalledExactlyOnceWith(t('slash.turnIntoFailed'))
       expect(shown(source)).toEqual(['one', 'two', 'three', 'four'])
       answer()

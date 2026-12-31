@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { i18n, t } from '@/lib/i18n'
 import { classify, parse } from '@/lib/search-query/classify'
+import { unknownKeyWords } from '@/lib/search-query/classify-word'
 import { ensureRegistered } from '@/lib/search-query/register'
 import type { RawToken } from '@/lib/search-query/tokenize'
 
@@ -916,5 +917,42 @@ describe('classify / parse', () => {
     expect(ast.filters[0]).toMatchObject({ kind: 'tag', value: 'x' })
     expect(ast.filters[1]).toMatchObject({ kind: 'pathExclude', value: 'Arch/**' })
     expect(ast.freeText).toBe('"lead  in" "middle  gap" "trail  ing"')
+  })
+})
+
+describe('unknownKeyWords', () => {
+  it.each<[string, [string, number, number][]]>([
+    ['foo:bar', [['foo:bar', 0, 7]]],
+    ['tag:#a foo:bar due:today', [['foo:bar', 7, 14]]],
+    // Already a chip that says what is wrong with it.
+    ['stat:todo foo:bar', [['foo:bar', 10, 17]]],
+    ['"foo:bar" foo:"bar roof', []],
+    // In parentheses that make no group, or beside one, a word is text as it stands.
+    ['(foo:bar)', []],
+    ['roof NOT wall (foo:bar)', []],
+    ['(roof foo:bar)', [['foo:bar)', 6, 14]]],
+    ['NOT foo:bar)', [['foo:bar)', 4, 12]]],
+    ['NOT (roof) (foo:bar)', []],
+    // Those of a group are not part of its words.
+    ['not (foo:bar)', [['foo:bar', 5, 13]]],
+    ['NOT (roof foo:bar)', [['foo:bar', 10, 18]]],
+    [
+      'NOT ((foo:bar) baz:c) (a:b)',
+      [
+        ['foo:bar', 6, 14],
+        ['baz:c', 15, 21],
+      ],
+    ],
+    ['NOT ((foo:bar))', [['foo:bar', 6, 15]]],
+    ['(roof OR foo:"my tag")', [['foo:"my tag"', 9, 22]]],
+    ['foo:a(b)c OR roof', [['foo:a(b)c', 0, 9]]],
+  ])('of %j are %j', (input, words) => {
+    expect(unknownKeyWords(input, parse(input))).toEqual(
+      words.map(([source, start, end]) => ({
+        source,
+        error: `unknown filter key '${source.slice(0, source.indexOf(':'))}:'`,
+        span: [start, end],
+      })),
+    )
   })
 })

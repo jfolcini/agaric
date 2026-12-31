@@ -54,7 +54,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
-import { InPageReplaceRow } from '@/components/query/InPageReplaceRow'
+import { InPageReplaceRow, UNDER_THE_ROW } from '@/components/query/InPageReplaceRow'
 import { type ReplaceCursor, useInPageReplace } from '@/components/query/use-in-page-replace'
 import { SearchToggleRow } from '@/components/search/SearchToggleRow'
 import { IconButton } from '@/components/ui/icon-button'
@@ -136,9 +136,6 @@ function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
 }
 
 export type InPageFindVariant = 'pane' | 'overlay' | 'embedded'
-
-/** As wide as the strip, and never what makes it wider: the margin takes back the strip's gap. */
-const UNDER_THE_ROW = '-mr-1.5 w-0 min-w-full'
 
 interface InPageFindProps {
   /**

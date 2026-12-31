@@ -1507,25 +1507,36 @@ describe('useBlockDnD', () => {
       { move: 'moveToParent', parentId: 'A', selectedBlockIds: [] },
       { move: 'reorder', parentId: null, selectedBlockIds: [] },
       { move: 'moveBlocks', parentId: null, selectedBlockIds: ['B', 'C'] },
-    ] as const)('sets no focus when $move answers false', async ({ move, parentId, ...rest }) => {
-      const failed = vi.fn(async () => false)
-      const params = makeDefaultParams({
-        selectedBlockIds: [...rest.selectedBlockIds],
-        [move]: failed,
-      })
-      mockedComputeSelectionRoots.mockReturnValue([...rest.selectedBlockIds])
-      mockedGetProjection.mockReturnValue({ depth: 0, parentId, maxDepth: 1, minDepth: 0 })
-      const { result } = renderHook(() => useBlockDnD(params))
-      await act(async () => {
-        result.current.handleDragStart(makeDragStartEvent('B') as never)
-      })
-      await act(async () => {
-        result.current.handleDragEnd(makeDragEndEvent('B', 'A') as never)
-      })
+    ] as const)(
+      'neither edits nor scrolls to a block $move left in place',
+      async ({ move, parentId, ...rest }) => {
+        const row = document.createElement('div')
+        row.setAttribute('data-block-id', 'B')
+        const scrollIntoView = vi.fn()
+        row.scrollIntoView = scrollIntoView
+        document.body.append(row)
+        onTestFinished(() => row.remove())
+        const failed = vi.fn(async () => false)
+        const params = makeDefaultParams({
+          selectedBlockIds: [...rest.selectedBlockIds],
+          [move]: failed,
+        })
+        mockedComputeSelectionRoots.mockReturnValue([...rest.selectedBlockIds])
+        mockedGetProjection.mockReturnValue({ depth: 0, parentId, maxDepth: 1, minDepth: 0 })
+        const { result } = renderHook(() => useBlockDnD(params))
+        await act(async () => {
+          result.current.handleDragStart(makeDragStartEvent('B') as never)
+        })
+        await act(async () => {
+          result.current.handleDragEnd(makeDragEndEvent('B', 'A') as never)
+        })
 
-      expect(failed).toHaveBeenCalledOnce()
-      expect(params.setFocused).not.toHaveBeenCalled()
-    })
+        expect(failed).toHaveBeenCalledOnce()
+        expect(params.setFocused).not.toHaveBeenCalled()
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        expect(scrollIntoView).not.toHaveBeenCalled()
+      },
+    )
 
     it.each([
       { move: 'moveToParent', parentId: 'A', selectedBlockIds: [] },
@@ -2255,6 +2266,23 @@ describe('a drag to another day (#7616)', () => {
     vi.mocked(drag.params.setFocused).mockClear()
     dropOver(day(THU), drag, 'LINE')
     expect(vi.mocked(drag.params.setFocused).mock.calls).toEqual(back ? [[edited]] : [])
+  })
+
+  it('puts the caret back in the dragged line when it is let go off every day', () => {
+    capturePreDragFocus('LINE')
+    const drag = lift('LINE')
+    dropOver(document.body, drag, 'LINE')
+    expect(moveToDay).not.toHaveBeenCalled()
+    expect(drag.params.setFocused).toHaveBeenLastCalledWith('LINE')
+  })
+
+  it('takes a task’s date away on No date', () => {
+    day(THU).dataset['dropDate'] = NO_DATE
+    dropOver(day(THU), lift('A'))
+    expect(moveTasks).toHaveBeenCalledExactlyOnceWith(
+      [{ task: blocks[0], fields: ['due_date'] }],
+      NO_DATE,
+    )
   })
 
   it('takes no tasks where no day does', () => {

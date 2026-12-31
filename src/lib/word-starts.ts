@@ -1,4 +1,4 @@
-import { foldForSearch } from '@/lib/fold-for-search'
+import { findFoldedMatch, foldForSearch } from '@/lib/fold-for-search'
 
 function wordsOf(text: string): string[] {
   return foldForSearch(text)
@@ -38,4 +38,18 @@ export function holdsWithoutMarks(text: string, typed: string): boolean {
   return (
     /\p{L}/u.test(bare) && letterCount(bare) >= MIN_LETTERS && withoutMarks(text).includes(bare)
   )
+}
+
+/** Where in `text` stands what `holdsWithoutMarks` finds, the marks in it included. */
+export function findWithoutMarks(
+  text: string,
+  typed: string,
+): { start: number; length: number } | null {
+  if (!holdsWithoutMarks(text, typed)) return null
+  const kept = [...text.matchAll(/[\p{L}\p{N}\p{M}\s]/gu)]
+  const places = kept.flatMap(({ 0: letter, index }) => letter.split('').map((_, i) => index + i))
+  const match = findFoldedMatch(kept.map(([letter]) => letter).join(''), withoutMarks(typed))
+  const start = match && places[match.start]
+  const last = match && places[match.start + match.length - 1]
+  return start == null || last == null ? null : { start, length: last + 1 - start }
 }

@@ -249,6 +249,20 @@ html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
   }
 }
 
+/* A toast is too narrow for its words beside two buttons, so they go below. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true']:has(> [data-cancel]) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0.75rem;
+  & > [data-content] {
+    flex-basis: calc(100% - 4rem);
+  }
+  & > [data-button] {
+    order: 2;
+    margin-inline-start: 0;
+  }
+}
+
 /* A row's secondary control that a mouse finds by hovering the row (`group`).
  * Touch has no hover, so the control shows at rest there (`coarse`); otherwise
  * it shows on hover, or when the keyboard focuses into the row. A

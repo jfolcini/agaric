@@ -397,6 +397,55 @@ test.describe('The Sync row @sync @mobile', () => {
   }
 })
 
+/** A message with two buttons has them below its words, which no language leaves room beside. */
+test.describe('A message with two buttons @journal @mobile', () => {
+  const phone = (width: number) => ({ ...pixel, viewport: { width, height: 700 } })
+  const english = { said: "Captured to today's journal", open: 'Open', undo: 'Undo' }
+  const german = { said: 'Im heutigen Journal erfasst', open: 'Öffnen', undo: 'Rückgängig' }
+
+  for (const [where, use, language, names] of [
+    ['320 px phone', phone(320), 'en', english],
+    ['412 px phone, in German', phone(412), 'de', german],
+    ['computer, in German', {}, 'de', german],
+  ] as const) {
+    test.describe(where, () => {
+      test.use(use)
+
+      test('keeps its words on a line of their own, above its buttons', async ({ page }) => {
+        await page.addInitScript((l) => localStorage.setItem('agaric-language', l), language)
+        await waitForBoot(page)
+        await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Call the dentist' })
+        await expect(page.getByTestId('quick-capture-dialog').getByRole('textbox')).toHaveValue(
+          'Call the dentist',
+        )
+        await page.keyboard.press('Control+Enter')
+        const message = page.locator('[data-sonner-toast]').filter({ hasText: names.said })
+        const words = message.getByText(names.said)
+        const open = message.getByRole('button', { name: names.open, exact: true })
+        const undo = message.getByRole('button', { name: names.undo, exact: true })
+        const close = message.locator('[data-close-button]')
+        for (const part of [message, words, open, undo, close]) await expect(part).toBeInViewport()
+        // It slides in while it is measured.
+        await expect(async () => {
+          const [said, first, second, shut] = [
+            await boxOf(words),
+            await boxOf(open),
+            await boxOf(undo),
+            await boxOf(close),
+          ]
+          expect(said.height, 'the words stand on one line').toBeLessThan(30)
+          expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
+          expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
+          expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
+          expect(second.x - first.right).toBeLessThan(20)
+          expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
+          expect(shut.y).toBeLessThan(first.y)
+        }).toPass({ timeout: 3000 })
+      })
+    })
+  }
+})
+
 /** A page's title reads in the full width of its page, and its buttons stand together. */
 test.describe('A longer page title @pages', () => {
   const LONG = 'Quarterly planning review for the garden project with every neighbour in it'

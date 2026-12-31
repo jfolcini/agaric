@@ -248,7 +248,15 @@ describe('useImportRunner', () => {
     })
 
     expect(created).toEqual([
-      [expect.objectContaining({ spaceId: 'SPACE', key: 'met-on', valueType: 'date' }), 0],
+      [
+        expect.objectContaining({
+          spaceId: 'SPACE',
+          key: 'met-on',
+          valueType: 'date',
+          multiple: null,
+        }),
+        0,
+      ],
     ])
     // A refused declaration costs the key its type, never the note.
     expect(result.current.importResult).toMatchObject({
@@ -333,6 +341,28 @@ describe('useImportRunner', () => {
       warnings: ['skipped 1 encrypted item'],
       failures: [{ name: 'broken.enex', reason: 'not valid' }],
     })
+  })
+
+  it.each([
+    { propertiesSet: 1, nothing: false, view: { title: 'Note' } },
+    { propertiesSet: 0, nothing: true, view: null },
+  ])('offers a page of no blocks to view when it was given properties: %o', async (note) => {
+    mockImportMarkdown.mockResolvedValueOnce({
+      page_title: 'Note',
+      blocks_created: 0,
+      properties_set: note.propertiesSet,
+      page_id: 'PAGE',
+      collapsed: [],
+      anchors: [],
+      deferred: [],
+      warnings: [],
+    })
+    const outcome = await run({
+      activeSpaceId: 'SPACE',
+      units: [unit('Note.md')],
+      loggerFailLabel: 'file import failed',
+    })
+    expect(outcome).toMatchObject({ nothing: note.nothing, view: note.view })
   })
 
   it("reads the space's tags again when a scan begun before the import is still under way", async () => {

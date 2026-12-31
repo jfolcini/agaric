@@ -15,6 +15,7 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import {
   buildInlinePropertySetParams,
   foldPropertyKey,
+  isBeyondPlainKey,
   knownSpelling,
   INLINE_PROPERTY_RESERVED_KEYS,
   isInlinePropertyKey,
@@ -576,6 +577,7 @@ describe('a property name beyond a to z', () => {
     for (const key of ['', 'two words', 'a.b', '🎵', 'ü'.repeat(65)]) {
       expect(isPropertyKeyShaped(key)).toBe(false)
     }
+    expect(['Größe', 'status', 'two words'].map(isBeyondPlainKey)).toEqual([true, false, false])
     expect(isInlinePropertyKey('Größe')).toBe(false)
   })
 

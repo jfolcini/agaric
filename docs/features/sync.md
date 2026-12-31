@@ -68,7 +68,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Warnings in Sync & devices**: one when automatic discovery is unavailable (pair by QR code instead), and one when sync listens on a public internet address.
   A public address is expected on some home routers; on a server, block inbound UDP or turn sync off.
   *Got it* hides that warning until the address changes.
-- **Different versions of Agaric** do not sync.
+- **Versions of Agaric with different sync formats** do not sync; the release notes say when an update brings a new one.
   Both devices say which one to update, in the Sync & devices card, on the Sync button, and in a toast when you press Sync: *Pixel 8 runs an older version of Agaric.
   Update Agaric on Pixel 8, then sync again.*
   On Android the toast links the releases page when the phone is the one to update.

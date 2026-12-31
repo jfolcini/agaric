@@ -99,8 +99,6 @@ export interface SearchReplaceMode {
   /** The row is open and the search can be replaced in. */
   active: boolean
   find: string
-  /** The search as typed, which a tick and what was replaced belong to. */
-  key: string
   /** The in-page matcher for `find`, under the case and whole-word toggles. */
   scan: ScanQuery | null
   /** The search to run for candidates, in place of the typed one. */
@@ -195,7 +193,6 @@ export function useSearchReplaceMode(
     unavailable,
     active,
     find,
-    key: tickKey,
     scan,
     searchAst,
     searchToggles: active ? CANDIDATE_TOGGLES : toggles,
@@ -240,6 +237,7 @@ function pageIdsOf(rows: SearchBlockRow[]): string[] {
 /** The preview over the loaded candidates, and the run that writes it. */
 export function useSearchReplace({
   mode,
+  search,
   toggles,
   candidates,
   searchLoading,
@@ -249,6 +247,8 @@ export function useSearchReplace({
   reload,
 }: {
   mode: SearchReplaceMode
+  /** The whole search and its space, which what was replaced belongs to. */
+  search: string
   toggles: SearchToggleState
   /** Every row the candidate search has loaded. */
   candidates: SearchBlockRow[]
@@ -260,7 +260,7 @@ export function useSearchReplace({
 }): SearchReplace {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
-  const [last, setLast] = useState({ key: '', message: '' })
+  const [last, setLast] = useState({ search: '', message: '' })
   const { matchesOf, isNameMatch, isTicked, active } = mode
   const replaceable = active ? candidates.filter((row) => matchesOf(row).ranges.length > 0) : []
   const skippedMatches = active ? candidates.reduce((n, row) => n + matchesOf(row).skipped, 0) : 0
@@ -313,7 +313,7 @@ export function useSearchReplace({
         notify.info(message)
       } else {
         recordOffPage(pageIds, op_refs)
-        setLast({ key: mode.key, message: t('search.replace.done', counts(written)) })
+        setLast({ search, message: t('search.replace.done', counts(written)) })
         const undo = () => void takeBack(pageIds, op_refs).then(reload)
         offerUndo(message, op_refs, undo, { kind: 'success' })
       }
@@ -330,7 +330,7 @@ export function useSearchReplace({
     skippedMatches,
     skippedNames,
     busy,
-    replaced: last.key === mode.key ? last.message : null,
+    replaced: last.search === search ? last.message : null,
     run,
   }
 }

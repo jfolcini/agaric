@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 
 export interface FileFieldProps {
-  /** For the field's `Label`. */
-  id: string
+  /** For the field's `Label`, where it has one. */
+  id?: string
   /** The field's name, as its label says it. */
   label: string
   /** The button's text while no file is chosen. */
