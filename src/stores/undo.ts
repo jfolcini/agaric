@@ -570,9 +570,18 @@ export const useUndoStore = create<UndoStore>((set, get) => {
   ): Promise<HistoryStep | null> {
     const refs = entry.refs as OpRef[]
     // Other pages can hold the same action. Reverting it would take what is newer there with it.
-    const others = [...get().pages].filter(
-      ([id, page]) => id !== pageId && withoutRefs(page.undoStack, refs) !== page.undoStack,
-    )
+    const holders = () =>
+      [...get().pages].filter(
+        ([id, page]) => id !== pageId && withoutRefs(page.undoStack, refs) !== page.undoStack,
+      )
+    // What is being saved there is newer too.
+    const saving = holders().flatMap(([id]) => undoHolds(id))
+    if (saving.length > 0) {
+      await Promise.all(saving)
+      // A newer change here, or the view left: this is no longer the step to take back.
+      if (get().pages.get(pageId)?.undoStack[0] !== entry) return null
+    }
+    const others = holders()
     if (others.some(([, page]) => withoutRefs(page.undoStack.slice(0, 1), refs).length > 0)) {
       notify.warning(t('undo.otherPageFirst'))
       return null
@@ -690,6 +699,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     redo: (pageId: string) =>
       enqueuePageHistory(pageId, async () => {
+        const next = get().pages.get(pageId)?.redoStack[0]
+        const wroteTo = (next && redoOtherPages.get(next)) ?? []
+        // What is being saved on another of its pages ends this redo once it is recorded.
+        const saving = wroteTo.flatMap((id) => undoHolds(id))
+        if (saving.length > 0) await Promise.all(saving)
         const pageState = getOrCreatePage(get().pages, pageId)
         if (pageState.redoStack.length === 0) return null
         const { visitStart } = pageState
