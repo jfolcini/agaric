@@ -20,7 +20,6 @@ import { describe, expect, it } from 'vitest'
 
 import { JOURNAL_PAGE_GLOB } from '@/lib/date-utils'
 import { globToRegExp, pageGlobFilterMatches, prepareGlobs } from '@/lib/search-query/glob-validate'
-import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 
 interface Row {
   id: string
@@ -116,9 +115,8 @@ describe('prepareGlobs pipeline shape', () => {
     expect(prepareGlobs([''])).toEqual([])
   })
 
-  it('folds ASCII case only, preserving non-ASCII letters (#381)', () => {
-    expect(prepareGlobs(['CAFÉ'])).toEqual(['*cafÉ*'])
-    expect(foldAsciiUppercase('CAFÉ')).toBe('cafÉ')
+  it('folds ASCII case, and writes another letter in each of its cases (#381)', () => {
+    expect(prepareGlobs(['CAFÉ'])).toEqual(['*caf[éÉ]*'])
   })
 })
 

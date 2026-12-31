@@ -86,4 +86,6 @@ export const errors: Record<string, string> = {
     'Dieser Ordner ist der Spiegel eines anderen Geräts. Jedes Gerät braucht einen eigenen Ordner.',
   'errorCode.mirrorFolderHoldsData':
     'Dieser Ordner enthält Agarics eigene Daten oder liegt darin. Wähle einen anderen.',
+  'errorCode.batchTooLarge':
+    'Das ist mehr, als sich mit einem Schritt rückgängig machen lässt, deshalb wurde nichts geändert. Mach es in kleineren Teilen.',
 }

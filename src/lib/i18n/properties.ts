@@ -333,8 +333,9 @@ export const properties: Record<string, string> = {
   'queryBuilder.showAsTable': 'Show results as table',
   'queryBuilder.preview': 'Preview',
 
-  // Translators: Build Query dialog preview: the query read out in plain words. {{expr}} = tag
-  // names typed, {{key}} / {{value}} = property key / value, {{target}} = a page ID, {{op}} = one
+  // Translators: the query read out in plain words, in the Build Query dialog's preview and over a
+  // query block's results. {{expr}} = tag names typed, {{key}} / {{value}} = property key / value,
+  // {{target}} = a page's title or "This page" (a page ID in the preview), {{op}} = one
   // of the readable.op.* phrases below (inserted mid-sentence, lowercase).
   'queryBuilder.readable.tag': 'Blocks tagged with {{expr}}',
   'queryBuilder.readable.propertyKeyOnly': 'Blocks with property "{{key}}" set to anything',
@@ -865,9 +866,6 @@ export const properties: Record<string, string> = {
   // group's chevron button.
   'group.collapseGroup': 'Collapse group',
   'group.expandGroup': 'Expand group',
-
-  // Translators: Selection toolbar of Trash, History and Pages: hint about range selection.
-  'list.rangeSelectHint': 'Tip: Shift+click to select a range',
 
   // Translators: Query block: screen-reader name of its results list.
   'query.resultsListLabel': 'Query results',

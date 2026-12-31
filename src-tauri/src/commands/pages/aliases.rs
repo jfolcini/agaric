@@ -22,6 +22,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::{BlockId, PageId};
 use agaric_engine::loro::engine::page_alias_key;
+use agaric_store::fts::glob_spellings;
 use agaric_store::op::{AddPageAliasPayload, OpPayload, RemovePageAliasPayload};
 use agaric_store::op_log;
 use agaric_store::space::SpaceScope;
@@ -225,6 +226,8 @@ pub async fn get_page_aliases_inner(
 }
 
 /// Look up a page by one of its aliases. Returns `(page_id, title)` if found.
+/// `Ärger` and `ärger` can be the aliases of two pages, so the other case of a
+/// letter outside ASCII finds a page only when no alias is spelled as asked.
 ///
 /// `scope` restricts the match to aliases pointing at pages whose
 /// `b.space_id` equals the scope's [`SpaceId`](agaric_store::space::SpaceId)
@@ -250,7 +253,25 @@ pub async fn resolve_page_by_alias_inner(
     .fetch_optional(pool)
     .await?
     .map(|r| (r.page_id, r.content));
-    Ok(result)
+    let glob = glob_spellings(alias, false);
+    let (None, Some(glob)) = (&result, &glob) else {
+        return Ok(result);
+    };
+    let whole = glob.trim_matches('*');
+    Ok(sqlx::query!(
+        r#"SELECT pa.page_id AS "page_id!", b.content
+         FROM page_aliases pa
+         JOIN blocks b ON b.id = pa.page_id
+         WHERE pa.alias GLOB ?1
+           AND b.deleted_at IS NULL
+           AND (?2 IS NULL OR b.space_id = ?2)
+         ORDER BY pa.alias"#,
+        whole,
+        space_filter,
+    )
+    .fetch_optional(pool)
+    .await?
+    .map(|r| (r.page_id, r.content)))
 }
 
 /// Soft cap on the number of alias-prefix matches the picker may surface
@@ -270,8 +291,8 @@ struct PageAliasPrefixRow {
 }
 
 /// List page aliases whose alias *contains* `prefix` as a substring
-/// (case-insensitive, `COLLATE NOCASE` matches the index on
-/// `page_aliases.alias`).
+/// (case-insensitive; a letter outside ASCII, which `LIKE` does not fold, by
+/// a `GLOB` that spells out its cases).
 ///
 /// The `prefix` parameter name is historical — the function originally
 /// did prefix-only matching (`LIKE 'q%'`). It now uses substring
@@ -302,6 +323,7 @@ pub async fn list_page_aliases_by_prefix_inner(
     scope: &SpaceScope,
 ) -> Result<Vec<(String, String, Option<String>)>, AppError> {
     let like_pattern = format!("%{}%", agaric_core::sql_utils::escape_like(prefix));
+    let glob_pattern = glob_spellings(prefix, false);
     // R1: reject out-of-range `limit` instead of silently passing
     // an unbounded value to SQLite. Matches the `list_blocks` / `list_trash`
     // contract (`pagination::PageParams::new`): a supplied limit must be in
@@ -321,7 +343,7 @@ pub async fn list_page_aliases_by_prefix_inner(
         r#"SELECT pa.page_id AS "page_id!: PageId", pa.alias AS "alias!", b.content AS "title?"
          FROM page_aliases pa
          JOIN blocks b ON b.id = pa.page_id
-         WHERE pa.alias LIKE ?1 ESCAPE '\' COLLATE NOCASE
+         WHERE (pa.alias LIKE ?1 ESCAPE '\' COLLATE NOCASE OR pa.alias GLOB ?4)
            AND b.deleted_at IS NULL
            AND (?3 IS NULL OR b.space_id = ?3)
          ORDER BY length(pa.alias), pa.alias
@@ -329,6 +351,7 @@ pub async fn list_page_aliases_by_prefix_inner(
         like_pattern,
         effective_limit,
         space_filter,
+        glob_pattern,
     )
     .fetch_all(pool)
     .await?;

@@ -143,6 +143,42 @@ test('Open History on pages a sync renamed opens History @sync @pages', async ({
   await expect(notice).toHaveCount(0)
 })
 
+test('a press that a toast slides in under still reaches the control pressed @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  // Where toasts come up, a button of the page.
+  await page.evaluate(() => {
+    const button = document.createElement('button')
+    button.textContent = 'Under the toast'
+    button.style.cssText = 'position:fixed;right:0;bottom:0;width:380px;height:160px'
+    button.addEventListener('click', () => (button.textContent = 'Pressed'))
+    document.querySelector('main')?.append(button)
+  })
+  const button = page.getByRole('button', { name: 'Under the toast' })
+  const at = await button.boundingBox()
+  if (!at) throw new Error('the button has no box')
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height - 50)
+  await page.mouse.down()
+  await emitMockEvent(page, 'pages:renamed', [
+    { page_id: SEED_IDS.PAGE_PROJECTS, from: 'Projects', to: 'Projects (2)' },
+  ])
+  const notice = toast(page, 'Renamed “Projects” to “Projects (2)”')
+  await expect
+    .poll(async () => {
+      const box = await notice.boundingBox()
+      return (
+        box !== null && box.y < at.y + at.height - 50 && box.y + box.height > at.y + at.height - 50
+      )
+    })
+    .toBe(true)
+
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Pressed' })).toBeVisible()
+  await notice.getByRole('button', { name: 'Open History', exact: true }).click()
+  await expectViewLoaded(page, 'History')
+})
+
 /** The page's blocks cannot be read until the returned function is called. */
 async function failPageLoads(page: Page): Promise<() => Promise<void>> {
   await page.evaluate(() => {

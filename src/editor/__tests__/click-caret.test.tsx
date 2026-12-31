@@ -491,6 +491,9 @@ describe('endOfChange', () => {
     ['repeated letters', 'aaa', 'aa', { textOffset: 2, bias: 'after' }],
     ['a sentence taken off the end', 'One. Two.', 'One.', { textOffset: 4, bias: 'after' }],
     ['a sentence put back at the end', 'One.', 'One. Two.', { textOffset: 9, bias: 'after' }],
+    ['a sentence taken out of the middle', 'A. B. C.', 'A. C.', { textOffset: 2, bias: 'before' }],
+    ['a sentence put back in the middle', 'A. C.', 'A. B. C.', { textOffset: 5, bias: 'before' }],
+    ['a bracket taken from before another', 'x(b)(c)', 'x(c)', { textOffset: 1, bias: 'before' }],
     ['all of it taken', 'one', '', { textOffset: 0, bias: 'after' }],
     ['text after a mark', '**bold** and x', '**bold** and', { textOffset: 8, bias: 'after' }],
     [

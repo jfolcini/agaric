@@ -215,7 +215,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
 
     // The draft should have been recovered
     assert_eq!(report.drafts_recovered, vec!["BLOCK-A"]);
-    assert_eq!(report.drafts_already_flushed, 0);
+    assert_eq!(report.drafts_not_written, 0);
 
     // A synthetic edit_block op should exist in op_log
     let bid_upper = block_id.to_ascii_uppercase();
@@ -541,7 +541,7 @@ async fn already_flushed_draft_just_gets_deleted() {
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
 
     assert!(report.drafts_recovered.is_empty());
-    assert_eq!(report.drafts_already_flushed, 1);
+    assert_eq!(report.drafts_not_written, 1);
 
     // No new op should have been created
     let after: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM op_log")
@@ -603,7 +603,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
         report.drafts_recovered.is_empty(),
         "same-ms real edit must not trigger draft recovery; report={report:?}"
     );
-    assert_eq!(report.drafts_already_flushed, 1);
+    assert_eq!(report.drafts_not_written, 1);
 
     // No synthetic op appended → the newer edit content is preserved.
     let after: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM op_log")
@@ -703,7 +703,7 @@ async fn backward_clock_step_does_not_resurrect_stale_draft_1256() {
         "monotonic anchor must treat the seq>anchor flush as superseding even \
          under a backward clock step; report={report:?}"
     );
-    assert_eq!(report.drafts_already_flushed, 1);
+    assert_eq!(report.drafts_not_written, 1);
 
     // No synthetic clobbering op was appended.
     let after: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM op_log")
@@ -762,7 +762,7 @@ async fn unflushed_draft_with_no_newer_seq_is_still_recovered_1256() {
 
     // No op with seq > anchor exists → the draft is recovered.
     assert_eq!(report.drafts_recovered, vec![block_id.to_owned()]);
-    assert_eq!(report.drafts_already_flushed, 0);
+    assert_eq!(report.drafts_not_written, 0);
 
     // The recovered content is now reflected in blocks.content.
     let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
@@ -820,7 +820,7 @@ async fn recovery_with_no_drafts_returns_empty_report() {
     let report = recover_at_boot_test(&pool, "dev-1").await.unwrap();
 
     assert!(report.drafts_recovered.is_empty());
-    assert_eq!(report.drafts_already_flushed, 0);
+    assert_eq!(report.drafts_not_written, 0);
     assert!(report.draft_errors.is_empty());
 }
 
@@ -968,7 +968,7 @@ async fn recovery_with_multiple_unflushed_drafts() {
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
 
     assert_eq!(report.drafts_recovered.len(), 3);
-    assert_eq!(report.drafts_already_flushed, 0);
+    assert_eq!(report.drafts_not_written, 0);
     assert!(report.draft_errors.is_empty());
 
     // All 3 synthetic ops should be in the op_log
@@ -1028,7 +1028,7 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
             .drafts_recovered
             .contains(&"BLOCK-UNFLUSHED".to_owned())
     );
-    assert_eq!(report.drafts_already_flushed, 1);
+    assert_eq!(report.drafts_not_written, 1);
 
     // All drafts should be deleted
     let drafts = agaric_engine::draft::get_all_drafts(&pool).await.unwrap();
@@ -1054,7 +1054,7 @@ async fn recovery_idempotency_second_run_is_noop() {
     // Second recovery — everything was already cleaned up
     let r2 = recover_at_boot_test(&pool, device_id).await.unwrap();
     assert!(r2.drafts_recovered.is_empty());
-    assert_eq!(r2.drafts_already_flushed, 0);
+    assert_eq!(r2.drafts_not_written, 0);
     assert!(r2.draft_errors.is_empty());
 }
 
@@ -1141,7 +1141,7 @@ async fn recovery_report_counts_are_accurate() {
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
 
     assert_eq!(report.drafts_recovered.len(), 3);
-    assert_eq!(report.drafts_already_flushed, 2);
+    assert_eq!(report.drafts_not_written, 2);
     assert!(report.draft_errors.is_empty());
 }
 
@@ -1369,7 +1369,7 @@ async fn recovery_leaves_blocks_content_unchanged_for_already_flushed_draft() {
     append_local_op(&pool, device_id, op).await.unwrap();
 
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
-    assert_eq!(report.drafts_already_flushed, 1);
+    assert_eq!(report.drafts_not_written, 1);
 
     let row: String = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
         .fetch_one(&pool)

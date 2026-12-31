@@ -541,7 +541,6 @@ export const properties: Record<string, string> = {
   'filter.clearAll': 'Limpar tudo',
   'group.collapseGroup': 'Recolher grupo',
   'group.expandGroup': 'Expandir grupo',
-  'list.rangeSelectHint': 'Dica: Shift+clique para selecionar um intervalo',
   'query.resultsListLabel': 'Resultados da consulta',
   'queryResult.sortBy': 'Ordenar por {{column}}',
   'queryResult.sortByNth': 'Ordenar por {{column}}, {{place}} de {{total}}',

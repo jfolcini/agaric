@@ -36,7 +36,12 @@ import {
 import { nameKey, normalizeTagName } from '@/lib/name-tokens'
 import { cleanPath } from '@/lib/page-tree'
 import { joinListItems, RUST_F64, splitListItems } from '@/lib/property-list'
-import { compareNocase, compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import {
+  compareNocase,
+  compareUtf8Bytes,
+  foldAsciiUppercase,
+  foldCase,
+} from '@/lib/sqlite-collation'
 import { RUST_TRIM } from '@/lib/tauri-mock/coerce'
 import { withoutEvents } from '@/lib/tauri-mock/events'
 import { blocksHandlers, holdsSomething } from '@/lib/tauri-mock/handlers/blocks'
@@ -2010,21 +2015,24 @@ export const pagesHandlers = {
 
   resolve_page_by_alias: (args) => {
     const a = args as Record<string, unknown>
-    const alias = foldAsciiUppercase(a['alias'] as string)
+    const alias = a['alias'] as string
     // Backend now takes `scope: SpaceScope`. Mirror
     // the `list_page_aliases_by_prefix` mock (sibling below) so an
     // alias pointing at a foreign-space page does not surface.
     const spaceId = readActiveSpaceScope('resolve_page_by_alias', a)
-    for (const [pid, aliases] of pageAliases.entries()) {
-      if (aliases.some((al) => foldAsciiUppercase(al) === alias)) {
-        const page = blocks.get(pid)
-        if (!page) continue
-        // `b.deleted_at IS NULL`: a soft-deleted page keeps its alias rows
-        // (only a purge cascades them) but stops resolving.
-        if (page['deleted_at']) continue
-        // `b.space_id = ?`.
-        if (page['space_id'] !== spaceId) continue
-        return [pid, (page['content'] as string) ?? null]
+    // An alias spelled as asked first, then one in another case of its letters.
+    for (const fold of [foldAsciiUppercase, foldCase]) {
+      for (const [pid, aliases] of pageAliases.entries()) {
+        if (aliases.some((al) => fold(al) === fold(alias))) {
+          const page = blocks.get(pid)
+          if (!page) continue
+          // `b.deleted_at IS NULL`: a soft-deleted page keeps its alias rows
+          // (only a purge cascades them) but stops resolving.
+          if (page['deleted_at']) continue
+          // `b.space_id = ?`.
+          if (page['space_id'] !== spaceId) continue
+          return [pid, (page['content'] as string) ?? null]
+        }
       }
     }
     return null
@@ -2041,7 +2049,7 @@ export const pagesHandlers = {
   // `list_page_aliases_by_prefix_inner` shape.
   list_page_aliases_by_prefix: (args) => {
     const a = args as Record<string, unknown>
-    const query = foldAsciiUppercase((a['prefix'] as string) ?? '')
+    const query = foldCase((a['prefix'] as string) ?? '')
     const limit = (a['limit'] as number | null) ?? 50
     const spaceId = readActiveSpaceScope('list_page_aliases_by_prefix', a)
 
@@ -2054,7 +2062,7 @@ export const pagesHandlers = {
       if (page['space_id'] !== spaceId) continue
       const title = (page['content'] as string | null) ?? null
       for (const alias of aliases) {
-        if (foldAsciiUppercase(alias).includes(query)) {
+        if (foldCase(alias).includes(query)) {
           rows.push([pid, alias, title])
         }
       }

@@ -313,8 +313,10 @@ describe('useAdvancedQuery — grouped mode', () => {
                 key: 'PAGE_1',
                 members: [{ id: 'B1', page_id: 'PAGE_2' } as QueryGroup['members'][number]],
               }),
+              // The rows on no page.
+              makeGroup({ key: '' }),
             ],
-            groupCount: 1,
+            groupCount: 2,
           }),
         ],
       }),

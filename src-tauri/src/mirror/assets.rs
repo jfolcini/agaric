@@ -20,6 +20,7 @@ use sqlx::SqlitePool;
 
 use agaric_core::error::AppError;
 
+use super::failure::FailureReason;
 use super::store::StateDir;
 use crate::commands::pages::PageFile;
 
@@ -356,7 +357,7 @@ impl Copies {
         root: &Path,
         space: &str,
         ids: Vec<String>,
-    ) -> Result<(Vec<(String, String)>, Vec<(String, String)>), AppError> {
+    ) -> Result<(Vec<(String, String)>, Vec<(String, FailureReason)>), AppError> {
         let found = attachments(pool, ids).await?;
         let mut placed = Vec::new();
         let mut failed = Vec::new();
@@ -376,7 +377,7 @@ impl Copies {
                     Copy::changed(id.clone())
                 } else {
                     if !present && let Err(e) = copy_file(root, &path, &stored) {
-                        failed.push((path, e.to_string()));
+                        failed.push((path, e.into()));
                         continue;
                     }
                     Copy::written(id.clone(), &target)

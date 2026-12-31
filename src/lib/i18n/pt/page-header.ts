@@ -31,6 +31,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} páginas renomeadas',
   'nestedRename.tagsDone_one': '{{count}} etiqueta renomeada',
   'nestedRename.tagsDone_other': '{{count}} etiquetas renomeadas',
+  'nestedRename.doneWithout': '{{done}}. Sem renomear: {{left}}, por alterações entretanto',
   'nestedRename.pagesTaken':
     'As páginas por baixo mantêm os nomes: um dos títulos novos já está em uso',
   'nestedRename.tagsTaken':
@@ -114,7 +115,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'Link do aplicativo copiado para a área de transferência',
   'pageHeader.appLinkCopyFailed': 'Não foi possível copiar o link do aplicativo',
 
-  'pageHeader.deleteFailed': 'Não foi possível excluir a página',
   'pageHeader.addBookmark': 'Adicionar esta página aos favoritos',
   'pageHeader.removeBookmark': 'Remover esta página dos favoritos',
   'pageDeleteAction.trashed': 'Movida para a Lixeira: “{{text}}”',

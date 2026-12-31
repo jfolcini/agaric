@@ -64,6 +64,7 @@ import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { unwrap } from '@/lib/app-error'
 import {
   commands,
+  type FailureReason,
   type MirrorPending,
   type MirrorPendingKind,
   type MirrorStatus,
@@ -103,6 +104,29 @@ function pauseReason(t: TFunction, pause: Pause, { folder, adopted_space }: Mirr
     folder,
     error: 'error' in pause ? pause.error : '',
   })
+}
+
+/** Why a file could not be written or read, for the kinds this section words itself. */
+const FAILED_BY = {
+  no_access: 'data.mirrorFailedByNoAccess',
+  disk_full: 'data.mirrorFailedByDiskFull',
+  disk: 'data.mirrorFailedByDisk',
+  not_utf8: 'data.mirrorFailedByNotUtf8',
+  empty: 'data.mirrorFailedByEmpty',
+  title_taken: 'data.mirrorFailedByTitleTaken',
+  outside_spaces: 'data.mirrorFailedByOutsideSpaces',
+  moved_outside_spaces: 'data.mirrorFailedByMovedOutsideSpaces',
+  space_not_mirrored: 'data.mirrorFailedBySpaceNotMirrored',
+  loses_properties: 'data.mirrorFailedByLosesProperties',
+} as const satisfies Record<Exclude<FailureReason['kind'], 'held' | 'refused'>, string>
+
+function failureLine(t: TFunction, path: string, reason: FailureReason): string {
+  if (reason.kind === 'held') return t('data.mirrorHeld', { spaces: path })
+  const message =
+    reason.kind === 'refused'
+      ? formatErrorForDisplay({ kind: 'validation', message: reason.error, code: reason.code })
+      : t(FAILED_BY[reason.kind], reason)
+  return t('data.mirrorFailedItem', { path, message })
 }
 
 export function MirrorSection(): React.ReactElement {
@@ -501,13 +525,8 @@ export function MirrorSection(): React.ReactElement {
               <ul aria-labelledby={failedHeadingId} className="space-y-1 text-sm">
                 {status.failed.map((failure) => (
                   <li key={failure.path} className="break-all">
-                    {status.held.includes(failure.path)
-                      ? t('data.mirrorHeld', { spaces: failure.path })
-                      : t('data.mirrorFailedItem', {
-                          path: failure.path,
-                          message: failure.message,
-                        })}
-                    {status.held.includes(failure.path) && (
+                    {failureLine(t, failure.path, failure.reason)}
+                    {failure.reason.kind === 'held' && (
                       <Button
                         variant="outline"
                         size="sm"

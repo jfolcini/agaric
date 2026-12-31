@@ -448,7 +448,7 @@ expression: wire
         description: Opaque pagination cursor from a prior response.
         type: string
       group_by:
-        description: "{type: Page|Tag|State|Priority|BlockType}, {type: Property, key} or {type: DateBucket, source: due|scheduled|created|lastEdited, unit: day|week|month}."
+        description: "{type: Page|Tag|State|Priority|BlockType}, {type: Property, key} or {type: DateBucket, source: due|scheduled|created|lastEdited, unit: day|week|month}. Blocks without the value are the group with the key \"\"."
         type: object
       limit:
         description: Max rows or groups per response (capped at 100).

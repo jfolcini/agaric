@@ -1554,11 +1554,7 @@ pub(crate) async fn refuse_new_definition_key(
     space_id: &str,
     key: &str,
 ) -> Result<(), AppError> {
-    if agaric_store::op::is_plain_property_key(key)
-        || PropertyNames::of_space(conn, Some(space_id))
-            .await?
-            .holds(key)
-    {
+    if PropertyNames::space_takes(conn, space_id, key).await? {
         return Ok(());
     }
     Err(refused_definition_key())

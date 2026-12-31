@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import type { HistoryEntry } from '@/lib/bindings'
+import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 
@@ -61,8 +62,9 @@ export function changedBlockId(entry: HistoryEntry): string | null {
 const EDIT_GROUP_MS = 5 * 60_000
 
 /**
- * `entries`, newest first, with the edits that one spell of typing saved put together. Those of a
- * revert stay apart: a row that held them and what they reverted would revert to no change.
+ * `entries`, newest first, with the edits that one spell of typing saved put together, and those of
+ * one revert, written at once. A row that held a revert and what it reverted, itself a revert or
+ * not, would revert to no change.
  */
 export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
   const groups: HistoryEntry[][] = []
@@ -76,7 +78,8 @@ export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       newest.device_id === entry.device_id &&
       newest.agent === entry.agent &&
       newest.is_undo === entry.is_undo &&
-      newest.created_at - entry.created_at <= EDIT_GROUP_MS &&
+      newest.created_at - entry.created_at <=
+        (entry.is_undo ? UNDO_GROUP_WINDOW_MS : EDIT_GROUP_MS) &&
       blockId !== null &&
       blockId === changedBlockId(newest)
     ) {

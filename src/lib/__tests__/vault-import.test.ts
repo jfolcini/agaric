@@ -491,7 +491,7 @@ describe('mdFilesToUnits', () => {
       folderFile([page], 'Dash.md', 'Graph/pages/Dash.md'),
     ]
     const keptQueries = { count: 0 }
-    const units = mdFilesToUnits(files, null, false, new Map(), keptQueries)
+    const units = mdFilesToUnits(files, null, false, { keptQueries })
 
     const { content, dialect } = await (units[0] as ImportUnit).load()
 
@@ -518,7 +518,7 @@ describe('mdFilesToUnits', () => {
       folderFile(['- see [[Project]]'], 'Other.md', 'Graph/pages/Other.md'),
     ]
     const keptQueries = { count: 0 }
-    const units = mdFilesToUnits(files, null, false, new Map(), keptQueries)
+    const units = mdFilesToUnits(files, null, false, { keptQueries })
 
     expect((await (units[0] as ImportUnit).load()).content).toContain('```logseq-query')
     expect(keptQueries.count).toBe(1)
@@ -527,7 +527,7 @@ describe('mdFilesToUnits', () => {
   it('leaves a query of a note outside a Logseq graph as written', async () => {
     const files = [new File(['- {{query (task TODO)}}'], 'note.md', { type: 'text/markdown' })]
     const keptQueries = { count: 0 }
-    const [unit] = mdFilesToUnits(files, null, false, new Map(), keptQueries)
+    const [unit] = mdFilesToUnits(files, null, false, { keptQueries })
 
     expect((await (unit as ImportUnit).load()).content).toBe('- {{query (task TODO)}}')
     expect(keptQueries.count).toBe(0)
@@ -621,7 +621,9 @@ describe('restoring an export', () => {
       folderFile(['- body'], 'a_b.md', 'Export/a_b.md'),
       folderFile(['- see [[a:b]]'], 'home.md', 'Export/home.md'),
     ]
-    const units = mdFilesToUnits(files, indexVaultFiles(files), false, new Map([['a_b.md', 'a:b']]))
+    const units = mdFilesToUnits(files, indexVaultFiles(files), false, {
+      titles: new Map([['a_b.md', 'a:b']]),
+    })
 
     const loaded = await Promise.all(units.map((unit) => unit.load()))
     expect(loaded.map((unit) => unit.path)).toEqual(['a:b.md', 'home.md'])
@@ -2403,14 +2405,7 @@ describe('a heading that repeats the file name', () => {
       folderFile([text], path.slice(path.lastIndexOf('/') + 1), `Vault/${path}`),
       ...extra,
     ]
-    const units = mdFilesToUnits(
-      files,
-      indexVaultFiles(files),
-      false,
-      new Map(),
-      undefined,
-      inPlace,
-    )
+    const units = mdFilesToUnits(files, indexVaultFiles(files), false, { inPlace })
     return (await units[0]?.load())?.content
   }
 

@@ -59,7 +59,11 @@ impl Vault {
         line_ids: Vec<Option<String>>,
     ) -> Vec<OpRef> {
         let merge = false;
-        let flags = SourceSaveFlags { merge, line_ids };
+        let flags = SourceSaveFlags {
+            merge,
+            front_block: false,
+            line_ids,
+        };
         let (pool, mat) = (&self.pool, &self.mat);
         let save = apply_page_source_inner(pool, self.dev, mat, page.as_str(), text, base, flags);
         let saved = capture_op_refs(Box::pin(save)).await.unwrap();

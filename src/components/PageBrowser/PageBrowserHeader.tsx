@@ -8,7 +8,7 @@
  * A phone gets one row: search, Filters, sort as an icon, a ⋮ menu holding
  * saved views and the view buttons, and New page as an outlined icon. So does a
  * narrow pane beside the sidebar, where the full row would wrap; its filters
- * keep their row and its New page is filled.
+ * keep their row, its count is beside the title and its New page is filled.
  * The search input is the view's primary focus only with a fine pointer, so
  * entering the view on a phone does not raise the keyboard over the list.
  * The list state lives in the orchestrator (`PageBrowser`) and is passed in
@@ -170,6 +170,15 @@ export function PageBrowserHeader({
     // (a) Unfiltered → the grand total.
     return t('pageBrowser.countAll', { count: totalCount })
   })()
+  const count =
+    showSortAndViews && countLabel !== null ? (
+      <span
+        className="text-xs text-muted-foreground whitespace-nowrap"
+        data-testid="page-browser-count"
+      >
+        {countLabel}
+      </span>
+    ) : null
   const moreTrigger = (
     <IconButton
       variant="ghost"
@@ -219,11 +228,15 @@ export function PageBrowserHeader({
     // On a phone the header is one row, and it stays pinned while the list
     // scrolls under it (`data-sticky-search`, read by the outlet in App.tsx).
     <div className="page-browser-header space-y-2" data-sticky-search="">
-      <FeaturePageHeader title={t('sidebar.pages')} className="mb-4 md:mt-3" />
+      <FeaturePageHeader
+        title={t('sidebar.pages')}
+        actions={shortRow && !phoneLayout ? count : null}
+        className="mb-4 md:mt-3"
+      />
       {/* With room, `flex-wrap` lets the controls stack onto a second line
           instead of overflowing, and the search field keeps a width it can be
           typed in. The short row stays one: the search field shrinks, and the
-          count, saved views and view buttons go. */}
+          count, saved views and view buttons go elsewhere. */}
       <div className={cn('flex items-center gap-2', !shortRow && 'flex-wrap')}>
         <SearchInput
           ref={searchInputRef}
@@ -241,14 +254,7 @@ export function PageBrowserHeader({
         {filters}
         {showSortAndViews && (
           <>
-            {countLabel != null && !shortRow && (
-              <span
-                className="text-xs text-muted-foreground whitespace-nowrap"
-                data-testid="page-browser-count"
-              >
-                {countLabel}
-              </span>
-            )}
+            {!shortRow && count}
             <Select value={sortOption} onValueChange={(v) => onSortChange(v as SortOption)}>
               <Tooltip>
                 <TooltipTrigger asChild>

@@ -291,7 +291,7 @@ fn groups_and_summaries_are_the_references(part: Part) {
             }
             let spec = request.group_by.clone().unwrap();
             assert_order(&groups, spec.sort.as_ref())?;
-            groups.sort_by_key(|g| (g.key == "none", Reverse(g.count), g.key.clone()));
+            groups.sort_by_key(|g| (g.key.is_empty(), Reverse(g.count), g.key.clone()));
             prop_assert_eq!(labels(&groups), expected_labels(&expected), "{:?}", request);
             for (group, (_, slots)) in groups.iter().zip(&expected) {
                 assert_summaries(&group.aggregates, &summary(slots), &summaries)?;
@@ -373,8 +373,10 @@ fn assert_order(groups: &[QueryGroup], sort: Option<&GroupSort>) -> Result<(), T
             (Some(x), Some(y)) => x.total_cmp(&y),
             (x, y) => x.is_none().cmp(&y.is_none()),
         };
-        let order = (a.key == "none")
-            .cmp(&(b.key == "none"))
+        let order = a
+            .key
+            .is_empty()
+            .cmp(&b.key.is_empty())
             .then(by_number)
             .then_with(|| b.count.cmp(&a.count))
             .then_with(|| a.key.cmp(&b.key));

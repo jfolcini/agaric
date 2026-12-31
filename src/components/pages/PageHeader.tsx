@@ -830,7 +830,10 @@ export function PageHeader({
       <ViewHeader>
         {/* As wide as `.page-editor`, so the title and its actions line up with the column, or
             the canvas, below the outlet. */}
-        <div className={cn('page-header outline-column space-y-2', widthOver(canvasView))}>
+        <div
+          className={cn('page-header outline-column space-y-2', widthOver(canvasView))}
+          data-folds-headings={handleFoldHeadings !== undefined}
+        >
           <Breadcrumb
             items={breadcrumbItems}
             endsAtParent

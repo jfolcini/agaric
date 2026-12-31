@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT pa.page_id AS \"page_id!\", b.content\n         FROM page_aliases pa\n         JOIN blocks b ON b.id = pa.page_id\n         WHERE pa.alias GLOB ?1\n           AND b.deleted_at IS NULL\n           AND (?2 IS NULL OR b.space_id = ?2)\n         ORDER BY pa.alias",
+  "describe": {
+    "columns": [
+      {
+        "name": "page_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page_aliases",
+            "name": "page_id"
+          }
+        }
+      },
+      {
+        "name": "content",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "b094ff965c86ded079010bd9cb01630b3d7eab234b639a9b3aa2ea48eaf29f2c"
+}

@@ -58,6 +58,7 @@ import { withoutStep } from '@/stores/undo'
 const opKey = (ref: OpRef): string => `${ref.device_id}:${ref.seq}`
 
 interface FeedPage {
+  id: string
   title: string
   spaceId: string
   deleted: boolean
@@ -80,7 +81,7 @@ function useFeedPages(entries: ActivityEntry[]): ReadonlyMap<string, FeedPage> {
         spaces.map(async ({ id: spaceId }) => {
           const rows = unwrap(await commands.batchResolve(ids, requireActiveScope(spaceId)))
           for (const { id, title, deleted } of rows) {
-            if (title !== null) found.set(id, { title, spaceId, deleted })
+            if (title !== null) found.set(id, { id, title, spaceId, deleted })
           }
         }),
       )
@@ -96,9 +97,9 @@ function useFeedPages(entries: ActivityEntry[]): ReadonlyMap<string, FeedPage> {
 }
 
 /** Tabs are partitioned per space, so the switch comes first. */
-function openFeedPage(pageId: string, { title, spaceId }: FeedPage): void {
+function openFeedPage({ id, title, spaceId }: FeedPage): void {
   useSpaceStore.getState().setCurrentSpace(spaceId)
-  useTabsStore.getState().navigateToPage(pageId, title)
+  useTabsStore.getState().navigateToPage(id, title)
 }
 
 export interface ActivityFeedProps {
@@ -356,12 +357,12 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
                         {page?.deleted === true && (
                           <span className="block break-words">{displayPageTitle(page.title)}</span>
                         )}
-                        {entry.pageId !== undefined && page?.deleted === false && (
+                        {page?.deleted === false && (
                           <Button
                             variant="link"
                             size="sm"
                             className="h-auto max-w-full justify-start p-0"
-                            onClick={() => openFeedPage(entry.pageId ?? '', page)}
+                            onClick={() => openFeedPage(page)}
                           >
                             <span className="truncate">{displayPageTitle(page.title)}</span>
                           </Button>

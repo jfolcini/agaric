@@ -500,7 +500,7 @@ async fn recovery_on_empty_database_is_noop() {
     .unwrap();
 
     assert!(report.drafts_recovered.is_empty(), "no drafts to recover");
-    assert_eq!(report.drafts_already_flushed, 0, "no flushed drafts");
+    assert_eq!(report.drafts_not_written, 0, "no flushed drafts");
     assert!(report.draft_errors.is_empty(), "no errors");
 
     let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
@@ -554,7 +554,7 @@ async fn recovery_flushes_unflushed_draft_as_edit_op() {
         vec!["DRAFT-BLOCK-001"],
         "draft should be recovered"
     );
-    assert_eq!(report.drafts_already_flushed, 0);
+    assert_eq!(report.drafts_not_written, 0);
 
     let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
         .await
@@ -632,10 +632,7 @@ async fn recovery_skips_already_flushed_draft_without_duplicate() {
     .unwrap();
 
     assert!(report.drafts_recovered.is_empty(), "no new recovery needed");
-    assert_eq!(
-        report.drafts_already_flushed, 1,
-        "one draft already flushed"
-    );
+    assert_eq!(report.drafts_not_written, 1, "one draft already flushed");
 
     let ops_after = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
         .await

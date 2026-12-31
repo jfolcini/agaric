@@ -16,6 +16,7 @@
 //! - `search_fts` — FTS5 MATCH query with cursor-based pagination
 
 mod filter_builder;
+pub use filter_builder::glob_spellings;
 pub mod glob_filter;
 mod index;
 pub mod metadata_filter;
@@ -59,7 +60,7 @@ pub use toggle_filter::search_with_toggles_partitioned;
 pub use search::sanitize_fts_query;
 // The backlink `Contains` filter and the query engine's text filter
 // answer a term under the trigram floor with the search path's predicate.
-pub(crate) use filter_builder::{glob_spellings, shown_text_contains};
+pub(crate) use filter_builder::shown_text_contains;
 pub(crate) use search::{ParsedQuery, parse_query};
 // The partitioned IPC command validates its
 // `page_limit` / `block_limit` against this ceiling and rejects an

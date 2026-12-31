@@ -74,6 +74,13 @@ describe('groupEdits', () => {
   ])('keeps the change of %s apart, and what it stands between', (_, other) => {
     expect(seqs([op(2), other, op(0)])).toEqual([[2], [1], [0]])
   })
+
+  it('puts the edits of one revert together, and keeps the revert of it apart', () => {
+    const second = 1 / 60
+    const undo = (seq: number, minutes: number) =>
+      op(seq, { is_undo: true, created_at: 1704067200000 + minutes * MINUTE })
+    expect(seqs([undo(4, 2 * second), undo(3, second / 100), undo(2, 0)])).toEqual([[4], [3, 2]])
+  })
 })
 
 describe('getPayloadRawContent', () => {

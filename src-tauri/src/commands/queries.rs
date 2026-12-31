@@ -17,7 +17,7 @@ use agaric_store::backlink::{
     self, BacklinkFilter, BacklinkSort, GroupedBacklinkResponse, LinkKind,
 };
 use agaric_store::filters::datetime_operand::LocalDay;
-use agaric_store::filters::primitive::text_is;
+use agaric_store::filters::primitive::{like_test, text_is};
 use agaric_store::fts;
 use agaric_store::pagination::{
     self, ActiveBlockRow, BlockRow, Cursor, OutgoingLinkRow, PageRequest, PageResponse,
@@ -81,7 +81,7 @@ pub struct TagFilterExpr {
     /// Explicit tag-block ULIDs.
     #[serde(default)]
     pub tag_ids: Vec<String>,
-    /// Tag-name prefixes (resolved via `tags_cache.name LIKE ?`).
+    /// Tag-name prefixes (resolved in `tags_cache.name`).
     #[serde(default)]
     pub prefixes: Vec<String>,
     /// `"and"` for intersection across all tag matches, anything else
@@ -1605,26 +1605,26 @@ fn tag_filter_sql(tf: &TagFilterExpr, next_param: &mut usize, binds: &mut Vec<St
     for prefix in &tf.prefixes {
         let p = *next_param;
         *next_param += 1;
-        // LIKE-escape the user-supplied prefix and append `%` —
-        // mirrors `tag_query::resolve_tag_prefix_leaves`.
-        binds.push(format!("{}%", agaric_core::sql_utils::escape_like(prefix)));
+        // As `tag_query::resolve_tag_prefix_leaves` tests it.
+        let (op, escape, pattern) = like_test(prefix, false);
+        binds.push(pattern);
         let mut arms = vec![
             format!(
                 "SELECT bt.block_id FROM tags_cache tc \
                      JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-                     WHERE tc.name LIKE ?{p} ESCAPE '\\'"
+                     WHERE tc.name {op} ?{p}{escape}"
             ),
             format!(
                 "SELECT btr.source_id FROM tags_cache tc \
                      JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-                     WHERE tc.name LIKE ?{p} ESCAPE '\\'"
+                     WHERE tc.name {op} ?{p}{escape}"
             ),
         ];
         if tf.include_inherited {
             arms.push(format!(
                 "SELECT bti.block_id FROM tags_cache tc \
                      JOIN block_tag_inherited bti ON bti.tag_id = tc.tag_id \
-                     WHERE tc.name LIKE ?{p} ESCAPE '\\'"
+                     WHERE tc.name {op} ?{p}{escape}"
             ));
         }
         id_sets.push(arms.join(" UNION ALL "));

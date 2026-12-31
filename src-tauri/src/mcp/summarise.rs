@@ -1588,7 +1588,7 @@ mod tests {
     fn query_counts_rows_or_groups() {
         let rows = json!({ "rows": [{}, {}], "groups": [], "has_more": true });
         assert_eq!(summarise_query(&json!({}), &rows), "query — 2 rows (more)");
-        let groups = json!({ "rows": [], "groups": [{ "key": "none", "count": 3 }] });
+        let groups = json!({ "rows": [], "groups": [{ "key": "", "count": 3 }] });
         assert_eq!(summarise_query(&json!({}), &groups), "query — 1 group");
     }
 

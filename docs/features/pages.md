@@ -3,7 +3,7 @@
 Browse every page in the active space.
 Its filter chips are detailed in [../PAGES.md](../PAGES.md).
 The first row is search, then sort, saved views and a **New page** button.
-In a narrow window, and beside the sidebar in half a screen, sort and **New page** are icons, and a **⋮** menu holds the saved views, *Templates* and *Advanced query*.
+In a narrow window, and beside the sidebar in half a screen, sort and **New page** are icons, and a **⋮** menu holds the saved views, *Templates* and *Advanced query*. Beside the sidebar the number of pages is on the title's line; a narrow window has no room for it.
 Search takes focus when you open the view with a mouse or trackpad, never on a touch screen, so a phone's keyboard does not cover the list.
 Search finds a title that holds every word typed, in any order.
 It looks through every page, loading the rest of the list while it finds few or none.
@@ -22,7 +22,7 @@ Once an opened view's sort or filters are changed, *Save changes to …* at the 
   A middle click or `Ctrl`+click on a folder that is a page opens it in a tab behind.
   The folder then stands in place of your own filter chips; they are back when you close its chip or leave *Pages*.
   A `+` on a folder creates a page in it through the New page dialog.
-  The folder's menu, by right-click or a hold, does the same, and *Rename* there renames every page in the folder, with Undo; when one of the new titles is taken, none is renamed.
+  The folder's menu, by right-click or a hold, does the same, and *Rename* there renames every page in the folder, with Undo; when one of the new titles is taken, none is renamed. A page whose title was changed elsewhere in that moment keeps it, and the message counts it.
 - **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where the page's title stands above the rows and *Select* comes first.
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
   Every sort orders all the pages in the space, not just the loaded ones.

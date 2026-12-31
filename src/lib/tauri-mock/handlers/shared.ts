@@ -1208,7 +1208,7 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   Priority: (r, f) => inOrNullMatches(r.priority, f),
   PathGlob: (r, f) => {
     // SQLite-`GLOB` dialect parity: brace expansion, `[class]`
-    // ranges, validation and ASCII-only folding — see `pageGlobFilterMatches`.
+    // ranges, validation and case folding — see `pageGlobFilterMatches`.
     // On the title of the row's page (`page_id IN (SELECT … pages_cache)`), which
     // for a page row is its own. A row on no page, or on one absent from the
     // cache, is in no set.
@@ -2295,16 +2295,16 @@ export function refreshDescendantPageIds(rootBlockId: string): void {
 // -- filtered_blocks_query helpers ------------------------------------------
 
 /** Resolve prefix strings to tag-block ids by content prefix-match (mirrors the
- *  backend's `tags_cache.name LIKE ?`; the mock walks tag blocks instead). */
+ *  backend's `like_test` on `tags_cache.name`; the mock walks tag blocks instead). */
 export function fbqResolvePrefixTagIds(prefixes: string[]): string[] {
   const out: string[] = []
   for (const prefix of prefixes) {
-    const lp = foldAsciiUppercase(prefix)
+    const lp = foldCase(prefix)
     for (const [, blk] of blocks) {
       if (
         blk['block_type'] === 'tag' &&
         !blk['deleted_at'] &&
-        foldAsciiUppercase((blk['content'] as string) ?? '').startsWith(lp)
+        foldCase((blk['content'] as string) ?? '').startsWith(lp)
       ) {
         out.push(blk['id'] as string)
       }

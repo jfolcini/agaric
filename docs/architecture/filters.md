@@ -57,7 +57,8 @@ other groups are surface specialties.
 - **`State`, `Priority`** with no value and no `is_null` filter nothing. A
   **`BlockType`** with no value finds nothing, and with `exclude` everything.
 - **`PathGlob`** takes the pattern as typed. Every surface reads it with
-  `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
+  `prepare_globs`: the case of letters folded (outside a `[class]`, by spelling
+  out each case of a letter `LOWER()` leaves), anywhere in the title when it holds no
   wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
   pattern. A pattern with nothing in it filters nothing. A block on no page (a
   tag) has no title: no pattern finds it, and `exclude` keeps it.

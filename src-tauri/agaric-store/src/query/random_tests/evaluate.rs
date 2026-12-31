@@ -406,8 +406,8 @@ impl Vault {
 pub(super) type Group = (String, Vec<usize>);
 
 impl Vault {
-    /// `slots` by `key`, the largest group first, then by label, and `none`
-    /// last. A row sits once in the group of each value it has, and in `none`
+    /// `slots` by `key`, the largest group first, then by label, and `""`
+    /// last. A row sits once in the group of each value it has, and in `""`
     /// when it has none:
     /// but a row with no tag is in no group of a grouping by tag.
     pub(super) fn grouped(&self, slots: &[usize], key: &GroupKey) -> Vec<Group> {
@@ -415,14 +415,14 @@ impl Vault {
         for slot in slots {
             let labels = self.labels(*slot, key);
             if labels.is_empty() && !matches!(key, GroupKey::Tag) {
-                groups.entry("none".to_owned()).or_default().push(*slot);
+                groups.entry(String::new()).or_default().push(*slot);
             }
             for label in labels {
                 groups.entry(label).or_default().push(*slot);
             }
         }
         let mut groups: Vec<Group> = groups.into_iter().collect();
-        groups.sort_by_key(|(label, slots)| (label == "none", std::cmp::Reverse(slots.len())));
+        groups.sort_by_key(|(label, slots)| (label.is_empty(), std::cmp::Reverse(slots.len())));
         groups
     }
 

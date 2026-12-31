@@ -883,7 +883,7 @@ pub async fn bind_socket(pipe_path: &Path) -> Result<SocketKind, AppError> {
         // warn-level "already bound" swallow that silently yielded the name.
         // Return a loud error instead so the surface refuses to attach to a
         // potentially foreign pipe.
-        if matches!(e.raw_os_error(), Some(5) | Some(183)) {
+        if matches!(e.raw_os_error(), Some(5 | 183)) {
             AppError::Io(std::io::Error::new(
                 e.kind(),
                 format!(

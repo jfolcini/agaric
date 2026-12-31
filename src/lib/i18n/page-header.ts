@@ -25,7 +25,8 @@ export const pageHeader: Record<string, string> = {
   // Translators: The question after a page or tag is renamed while others stand under the old name
   // ("Health/Meal plan" under "Health"; "it" is the renamed one), its two buttons, and what is said
   // after it. `line` shows an old and a new name; `keeps` and `keepsSpaced` one that is left out; `more` closes a list
-  // that was cut short.
+  // that was cut short. `doneWithout` adds to a "Done" text ({{done}}) how many names were left as they
+  // are, because another device or window changed them first.
   'nestedRename.pagesTitle_one': 'Rename the page under it too?',
   'nestedRename.pagesTitle_other': 'Rename the {{count}} pages under it too?',
   'nestedRename.tagsTitle_one': 'Rename the tag under it too?',
@@ -45,6 +46,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} pages renamed',
   'nestedRename.tagsDone_one': '{{count}} tag renamed',
   'nestedRename.tagsDone_other': '{{count}} tags renamed',
+  'nestedRename.doneWithout': '{{done}}. Not renamed: {{left}}, changed in the meantime',
   'nestedRename.pagesTaken': 'The pages under it keep their names: one of the new titles is taken',
   'nestedRename.tagsTaken': 'The tags under it keep their names: one of the new names is taken',
   'nestedRename.tagsSpaced':
@@ -180,10 +182,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'App link copied to clipboard',
   'pageHeader.appLinkCopyFailed': 'Could not copy the app link',
 
-  // Translators: Page deletion: a toast, the body of the delete confirmation dialog (PageHeader
-  // and Pages view), and the tooltip and aria-label of the bookmark button next to the page title
-  // or on a journal day. "trash" = the Trash view.
-  'pageHeader.deleteFailed': 'Failed to delete page',
+  // Translators: Tooltip and aria-label of the bookmark button next to the page title or on a
+  // journal day.
   'pageHeader.addBookmark': 'Bookmark this page',
   'pageHeader.removeBookmark': 'Remove this page from bookmarks',
 

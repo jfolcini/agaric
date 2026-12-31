@@ -15,7 +15,7 @@
  * parser) as the more user-friendly "path: value required".
  */
 
-import { foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { foldAsciiUppercase, spellings } from '@/lib/sqlite-collation'
 
 export interface GlobValidationError {
   message: string
@@ -191,14 +191,25 @@ function wrapSubstring(input: string): string {
   return /[*?[]/.test(input) ? input : `*${input}*`
 }
 
+/** `spell_out_cases`: each letter outside ASCII as the class of its cases, but as written in a `[class]`. */
+function spellOutCases(glob: string): string {
+  let inClass = false
+  return Array.from(glob, (c) => {
+    inClass = inClass ? c !== ']' : c === '['
+    const cases = inClass || c < '\u0080' ? c : spellings(c)
+    return cases === c ? c : `[${cases}]`
+  }).join('')
+}
+
 const UTF8 = new TextEncoder()
 
 /**
  * Port of `prepare_globs` (`src-tauri/agaric-store/src/fts/glob_filter.rs`): turn raw glob
- * entries into the SQL-ready, ASCII-lowercased GLOB pattern list the backend
- * would bind into `LOWER(title) GLOB ?`. Each entry is split on top-level
- * commas; each non-empty trimmed sub-entry is length-checked, validated
- * (`validateGlob`), brace-expanded, substring-wrapped, then ASCII-lowercased.
+ * entries into the SQL-ready GLOB pattern list the backend would bind into
+ * `LOWER(title) GLOB ?`. Each entry is split on top-level commas; each
+ * non-empty trimmed sub-entry is length-checked, validated (`validateGlob`),
+ * brace-expanded, substring-wrapped, ASCII-lowercased, then has each other
+ * letter written in every case ({@link spellOutCases}).
  *
  * Throws an {@link Error} saying what is wrong with a malformed pattern (the
  * backend rejects the same inputs with an `InvalidGlob`-coded
@@ -219,7 +230,7 @@ export function prepareGlobs(entries: string[]): string[] {
       if (invalid) throw new Error(invalid.message)
       const patterns = expandBraces(trimmed)
       for (const pat of patterns) {
-        out.push(foldAsciiUppercase(wrapSubstring(pat)))
+        out.push(spellOutCases(foldAsciiUppercase(wrapSubstring(pat))))
       }
     }
     if (out.length > EXPANSION_CAP) {
@@ -231,7 +242,7 @@ export function prepareGlobs(entries: string[]): string[] {
 
 /**
  * Compile ONE already-prepared (brace-expanded, substring-wrapped,
- * ASCII-lowercased) GLOB pattern into an anchored `RegExp` mirroring SQLite's
+ * case-folded) GLOB pattern into an anchored `RegExp` mirroring SQLite's
  * `GLOB` operator:
  *   - `*` → any run of chars (incl. empty), `?` → exactly one char;
  *   - `[…]` is a character class — a leading `^` negates (SQLite uses `^`,
@@ -239,9 +250,9 @@ export function prepareGlobs(entries: string[]): string[] {
  *   - every other char is a literal; GLOB has NO escape char, so a backslash
  *     is itself a literal.
  * GLOB is case-SENSITIVE and whole-string-anchored; case-insensitivity is
- * obtained upstream by ASCII-lowercasing BOTH the pattern (in
- * {@link prepareGlobs}) and the title (via {@link foldAsciiUppercase}), so the
- * compiled regex carries no `i` flag.
+ * obtained upstream by ASCII-lowercasing BOTH the pattern and the title (via
+ * {@link foldAsciiUppercase}) and spelling out the pattern's other letters
+ * ({@link prepareGlobs}), so the compiled regex carries no `i` flag.
  */
 export function globToRegExp(glob: string): RegExp {
   let src = '^'

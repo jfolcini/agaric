@@ -547,7 +547,6 @@ export const properties: Record<string, string> = {
   'filter.clearAll': 'Tout effacer',
   'group.collapseGroup': 'Réduire le groupe',
   'group.expandGroup': 'Développer le groupe',
-  'list.rangeSelectHint': 'Astuce\u00A0: Maj+clic pour sélectionner une plage',
   'query.resultsListLabel': 'Résultats de la requête',
   'queryResult.sortBy': 'Trier par {{column}}',
   'queryResult.sortByNth': 'Trier par {{column}}, {{place}} sur {{total}}',

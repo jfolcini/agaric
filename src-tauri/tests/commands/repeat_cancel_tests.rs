@@ -258,6 +258,7 @@ impl Vault {
                 let flags = SourceSaveFlags {
                     line_ids: base.line_ids,
                     merge: false,
+                    front_block: false,
                 };
                 let save = apply_page_source_inner(
                     pool,

@@ -167,15 +167,36 @@ pub(super) async fn new_block_ids(
     Ok(fresh
         .iter()
         .map(|named| {
-            let mut holders = blocks.iter().filter(|block| block.content == named.content);
-            match (holders.next(), holders.next()) {
-                (Some(block), None) => block
+            let holding = |test: fn(&str) -> bool| -> Vec<_> {
+                let rest = |block: &&import::ParsedBlock| {
+                    let rest = block.content.strip_prefix(&named.content);
+                    rest.is_some_and(test)
+                };
+                blocks.iter().filter(rest).collect()
+            };
+            let mut holders = holding(str::is_empty);
+            if holders.is_empty() {
+                holders = holding(is_kept_lines);
+            }
+            match holders[..] {
+                [block] => block
                     .line
                     .and_then(|line| buffer.line_ids.get(line - 1).cloned().flatten()),
                 _ => None,
             }
         })
         .collect())
+}
+
+/// Whether `rest`, what a block's text holds past the file's, is property
+/// lines the save kept as text ([`PropertyLines::keep_refused_as_text`]).
+fn is_kept_lines(rest: &str) -> bool {
+    rest.strip_prefix('\n').is_some_and(|lines| {
+        lines.split('\n').all(|line| {
+            line.split_once("::")
+                .is_some_and(|(key, _)| !key.contains(' '))
+        })
+    })
 }
 
 /// Replace `token` with `with` in each block of the page whose text holds it.

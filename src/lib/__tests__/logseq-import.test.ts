@@ -262,6 +262,13 @@ describe("logseqGraph markup of Logseq's own", () => {
 
   it('parts the address of a video from text right after it', () => {
     expect(rewrite('- {{video https://youtu.be/x}}now')).toBe('- https://youtu.be/x now')
+    expect(rewrite('- {{video https://youtu.be/x}}-now')).toBe('- https://youtu.be/x -now')
+  })
+
+  it('leaves the mark that closes a phrase on the address of its video', () => {
+    expect(rewrite('- **{{video https://youtu.be/x}}**, ({{video https://youtu.be/y}})')).toBe(
+      '- **https://youtu.be/x**, (https://youtu.be/y)',
+    )
   })
 
   it("keeps a page's dates as `created` and `updated`, but no block's", () => {

@@ -17,6 +17,7 @@ import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { parseQueryExpression } from '@/lib/query-utils'
 import { useNavigationStore } from '@/stores/navigation'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -268,7 +269,7 @@ describe('QueryResult', () => {
     await screen.findByText(/Result/)
 
     // The chevron collapses, named by the header it is in
-    const chevron = screen.getByRole('button', { name: /expr: test/ })
+    const chevron = screen.getByRole('button', { name: /tagged with test/ })
     expect(chevron).toHaveAttribute('aria-expanded', 'true')
     await user.click(chevron)
 
@@ -300,15 +301,15 @@ describe('QueryResult', () => {
         </PageBlockContext.Provider>,
       )
     const { unmount } = page()
-    await user.click(screen.getByRole('button', { name: /expr: one/ }))
+    await user.click(screen.getByRole('button', { name: /tagged with one/ }))
     unmount()
 
     page()
-    expect(screen.getByRole('button', { name: /expr: one/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /tagged with one/ })).toHaveAttribute(
       'aria-expanded',
       'false',
     )
-    expect(screen.getByRole('button', { name: /expr: two/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /tagged with two/ })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
@@ -427,6 +428,32 @@ describe('QueryResult', () => {
       expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
     },
   )
+
+  it('offers the form for a stored query that the backend refuses', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'run_advanced_query') {
+        return Promise.reject(
+          Object.assign(new Error('filter expression too deep'), {
+            kind: 'validation',
+            code: 'InvalidFilter',
+          }),
+        )
+      }
+      return []
+    })
+    const filter = { type: 'And' as const, children: [] }
+    render(
+      <QueryResult
+        expression={encodeInlineQueryPayload({ filter, table: false })}
+        blockId="BLOCK1"
+      />,
+    )
+    const alert = await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    await user.click(within(alert).getByRole('button', { name: 'Edit query' }))
+    expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
+  })
 
   it('renders backlinks query results (reroutes to LinksTo via run_advanced_query)', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -1571,27 +1598,22 @@ describe('QueryResult – pagination', () => {
 /* ------------------------------------------------------------------ */
 
 describe('QueryResult – expression pills', () => {
-  it('renders query expression as Badge pills', async () => {
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'query_by_tags') {
-        return { items: [], next_cursor: null, has_more: false, total_count: null }
-      }
-      return null
-    })
-
-    render(<QueryResult expression="type:tag expr:project" />)
-
-    await waitFor(() => {
-      // Type badge (variant="default")
-      const typeBadge = screen.getByText('tag')
-      expect(typeBadge).toHaveAttribute('data-slot', 'badge')
-      expect(typeBadge).toHaveAttribute('data-variant', 'default')
-
-      // Param badge (variant="secondary")
-      const paramBadge = screen.getByText('expr: project')
-      expect(paramBadge).toHaveAttribute('data-slot', 'badge')
-      expect(paramBadge).toHaveAttribute('data-variant', 'secondary')
-    })
+  it.each([
+    ['type:tag expr:project', 'Blocks tagged with project'],
+    ['type:backlinks target:this-page table:true', 'Blocks that link to This page'],
+    ['type:backlinks target:TARGET1', 'Blocks that link to Meetings'],
+    ['type:property key:context', 'Blocks with property "Context" set to anything'],
+    [
+      'type:property key:context value:@office operator:neq',
+      'Blocks where property "Context" is not "@office"',
+    ],
+  ])('says the older query %s in words', async (expression, words) => {
+    mockedInvoke.mockImplementation(async (cmd: string) =>
+      cmd === 'run_advanced_query' ? { rows: [], next_cursor: null, has_more: false } : [],
+    )
+    useResolveStore.getState().set('TARGET1', 'Meetings', false)
+    render(<QueryResult expression={expression} />)
+    expect(await screen.findByText(words)).toBeInTheDocument()
   })
 
   it('renders property filter pills for filtered queries', async () => {
@@ -1634,7 +1656,7 @@ describe('QueryResult – expression pills', () => {
     })
   })
 
-  it('shows the expression as pills, with no native title repeating it', async () => {
+  it('shows the expression in words, with no native title repeating it', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'query_by_tags') {
         return { items: [], next_cursor: null, has_more: false, total_count: null }
@@ -1644,7 +1666,7 @@ describe('QueryResult – expression pills', () => {
 
     render(<QueryResult expression="type:tag expr:project" />)
 
-    const pill = await screen.findByText('expr: project')
+    const pill = await screen.findByText('Blocks tagged with project')
     expect(pill.parentElement).not.toHaveAttribute('title')
   })
 

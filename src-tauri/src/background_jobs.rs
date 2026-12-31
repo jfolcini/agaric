@@ -463,7 +463,7 @@ mod page_ids_backstop_tests {
     fn healthy_report() -> recovery::RecoveryReport {
         recovery::RecoveryReport {
             drafts_recovered: Vec::new(),
-            drafts_already_flushed: 0,
+            drafts_not_written: 0,
             duration_ms: 0,
             draft_errors: Vec::new(),
             ops_replayed: 0,

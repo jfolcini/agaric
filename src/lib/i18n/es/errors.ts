@@ -90,4 +90,6 @@ export const errors: Record<string, string> = {
     'Esa carpeta es el espejo de otro dispositivo. Cada dispositivo necesita su propia carpeta.',
   'errorCode.mirrorFolderHoldsData':
     'Esa carpeta contiene los datos de Agaric o está dentro de ellos. Elige otra.',
+  'errorCode.batchTooLarge':
+    'Eso es más de lo que se puede deshacer de una vez, así que no se ha cambiado nada. Hazlo por partes más pequeñas.',
 }

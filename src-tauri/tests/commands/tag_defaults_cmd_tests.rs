@@ -439,6 +439,7 @@ async fn a_tag_narrowed_to_a_nested_one_gives_no_parents_default_7857() {
             buffer.source,
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids: buffer.line_ids,
             },
         ))
@@ -734,6 +735,7 @@ async fn every_write_that_tags_a_block_gives_the_default_7857() {
     let buffer = get_page_buffer_inner(pool, sourced.as_str()).await.unwrap();
     let flags = SourceSaveFlags {
         merge: false,
+        front_block: false,
         line_ids: buffer.line_ids,
     };
     let source = buffer.text.replace("first", "first #book");

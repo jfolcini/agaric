@@ -135,10 +135,13 @@ pub async fn delete_draft(pool: &SqlitePool, block_id: &str) -> Result<(), AppEr
 }
 
 /// Whether a sync can bring this device a block: it has a peer.
-async fn has_peer(conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
+async fn has_peer<'e, E>(executor: E) -> Result<bool, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
     let has_peer =
         sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM peer_refs) AS "has_peer!: bool""#)
-            .fetch_one(conn)
+            .fetch_one(executor)
             .await?;
     Ok(has_peer)
 }
@@ -156,7 +159,7 @@ pub async fn discard_draft(
 ) -> Result<(), AppError> {
     let id = block_id.as_str();
     let held = crate::apply::loro_apply::engine_block_content(state, device_id, block_id)?;
-    if held.is_some() || !has_peer(&mut *pool.acquire().await?).await? {
+    if held.is_some() || !has_peer(pool).await? {
         return delete_draft(pool, id).await;
     }
     sqlx::query!(
@@ -361,7 +364,7 @@ pub async fn write_draft_in_tx(
 
     let engine_text =
         crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
-    let waits = engine_text.is_none() && has_peer(tx).await?;
+    let waits = engine_text.is_none() && has_peer(&mut **tx).await?;
     let current = match engine_text {
         Some(text) => text,
         None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)

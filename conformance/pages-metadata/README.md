@@ -52,7 +52,7 @@ cursor slot, so the whole decoded cursor is compared.
 the Pages **page-path glob** filter. The backend moved this surface to the
 SQLite `GLOB` dialect in #1320-A; the mock had drifted to a stale LIKE
 translation (`globMatchesTitle`), so brace expansion, `[class]` ranges,
-validation and ASCII-only folding all diverged silently (#1910).
+validation and case folding all diverged silently (#1910).
 
 - **Rust** — `src-tauri/tests/commands/pages_path_glob_conformance_tests.rs`
   seeds `pages_cache` titles and drives the real `list_pages_with_metadata_inner`

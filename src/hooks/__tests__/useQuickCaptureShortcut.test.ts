@@ -32,6 +32,14 @@ const appWindow = vi.hoisted(() => ({
 }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }))
 
+const listeners = vi.hoisted(() => new Map<string, (event: { payload: string }) => void>())
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, handler: (event: { payload: string }) => void) => {
+    listeners.set(name, handler)
+    return () => listeners.delete(name)
+  },
+}))
+
 vi.mock('@/lib/platform/global-shortcut', () => ({
   registerGlobalShortcut: vi.fn(),
   unregisterGlobalShortcut: vi.fn(),
@@ -287,6 +295,24 @@ describe('useQuickCaptureShortcut', () => {
     expect(appWindow.minimize).not.toHaveBeenCalled()
     show()
     await vi.waitFor(() => expect(appWindow.minimize).toHaveBeenCalledTimes(1))
+  })
+
+  it('leaves it on the screen when the user closed it to the tray in between and opened it again', async () => {
+    appWindow.isVisible.mockResolvedValueOnce(false)
+    const { rerender } = renderHook(({ open }) => useQuickCaptureShortcut(open, vi.fn()), {
+      initialProps: { open: false },
+    })
+    await flush()
+    const press = mockedRegister.mock.calls[0]?.[1] as () => void
+    press()
+    rerender({ open: true })
+    await vi.waitFor(() => expect(appWindow.setFocus).toHaveBeenCalledTimes(1))
+    listeners.get('tray')?.({ payload: 'hide' })
+
+    rerender({ open: false })
+    await flush()
+    await flush()
+    expect(appWindow.hide).not.toHaveBeenCalled()
   })
 
   it('on Linux it keeps its place, which X11 forgets for a hidden window', async () => {

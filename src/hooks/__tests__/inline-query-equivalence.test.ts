@@ -216,6 +216,15 @@ describe('legacy ↔ rich inline-query equivalence', () => {
     expect(res.items.map((b) => b.id)).toEqual([referrer])
   })
 
+  it('compares by the operator that `type:property` names on a key kept on the legacy path', async () => {
+    const res = await resolveInlineQuery(
+      'type:property key:todo_state value:TODO operator:neq',
+      undefined,
+      SPACE,
+    )
+    expect(res.items.map((b) => b.id)).toEqual([B5])
+  })
+
   it('keeps genuinely non-translatable shapes on the legacy path (fallback)', async () => {
     // Comparison on a reserved membership column has no engine primitive.
     const nonEq = await resolveLegacyQueryToFilterExpr(

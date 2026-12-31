@@ -213,6 +213,12 @@ body:has(
   pointer-events: auto;
 }
 
+/* A toast that slides in under a press takes no part in it, or the button pressed
+   would hear no click. `:active` is on every element around the one pressed. */
+html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
+  pointer-events: none;
+}
+
 /* A toast's close button is an icon button inside it, last on its row and
    centred on its text, not a badge on its corner. Sonner injects its sheet at
    run time, after this one, so these selectors outrank its own (the doubled

@@ -31,6 +31,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} pages renommées',
   'nestedRename.tagsDone_one': '{{count}} étiquette renommée',
   'nestedRename.tagsDone_other': '{{count}} étiquettes renommées',
+  'nestedRename.doneWithout': '{{done}}. Sans changement : {{left}}, nom modifié entre-temps',
   'nestedRename.pagesTaken':
     'Les pages en dessous gardent leur nom : l’un des nouveaux titres est déjà pris',
   'nestedRename.tagsTaken':
@@ -115,7 +116,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'Lien de l’application copié dans le presse-papiers',
   'pageHeader.appLinkCopyFailed': 'Impossible de copier le lien de l’application',
 
-  'pageHeader.deleteFailed': 'Impossible de supprimer la page',
   'pageHeader.addBookmark': 'Ajouter cette page aux favoris',
   'pageHeader.removeBookmark': 'Retirer cette page des favoris',
   'pageDeleteAction.trashed': 'Déplacée dans la corbeille\u00A0: «\u00A0{{text}}\u00A0»',

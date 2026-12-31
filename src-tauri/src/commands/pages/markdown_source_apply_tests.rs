@@ -250,6 +250,7 @@ async fn save(
         base.to_owned(),
         SourceSaveFlags {
             merge: false,
+            front_block: false,
             line_ids,
         },
     )
@@ -637,6 +638,7 @@ fn a_pages_own_document_with_every_kind_of_block_appends_no_op() {
             buffer.source.clone(),
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids: buffer.line_ids.clone(),
             },
         )
@@ -951,6 +953,7 @@ fn a_ticked_repeat_that_cannot_be_shifted_names_its_line() {
             buffer.source,
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids: buffer.line_ids,
             },
         )
@@ -1053,6 +1056,7 @@ fn a_save_whose_ended_series_is_over_one_undo_of_ops_is_refused() {
                 done.source.clone(),
                 SourceSaveFlags {
                     merge: false,
+                    front_block: false,
                     line_ids: done.line_ids.clone(),
                 },
                 None,

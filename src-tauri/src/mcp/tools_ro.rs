@@ -1366,7 +1366,8 @@ fn tool_desc_query() -> ToolDescription {
                     "type": "object",
                     "description": "{type: Page|Tag|State|Priority|BlockType}, {type: Property, \
                                     key} or {type: DateBucket, source: due|scheduled|created|\
-                                    lastEdited, unit: day|week|month}.",
+                                    lastEdited, unit: day|week|month}. Blocks without the \
+                                    value are the group with the key \"\".",
                 },
                 "aggregate": {
                     "type": "array",
@@ -2471,7 +2472,7 @@ async fn query_titles(
         .filter_map(|r| r.block.page_id.as_ref().map(|id| id.as_str().to_owned()))
         .collect();
     if groups_name_blocks {
-        // The `none` bucket is not an id.
+        // The bucket of blocks without one has the key "", which is no id.
         ids.extend(
             resp.groups
                 .iter()

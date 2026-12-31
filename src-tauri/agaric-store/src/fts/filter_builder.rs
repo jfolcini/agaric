@@ -118,7 +118,8 @@ static ACCENTED_FORMS: LazyLock<HashMap<char, String>> = LazyLock::new(|| {
 /// The `GLOB` pattern for a text holding `term` in any case of its letters
 /// and, with `accents`, in any spelling the index reads as the same letters,
 /// or `None` when `LIKE` alone finds them all.
-pub(crate) fn glob_spellings(term: &str, accents: bool) -> Option<String> {
+#[must_use]
+pub fn glob_spellings(term: &str, accents: bool) -> Option<String> {
     let mut beyond_like = false;
     let mut pattern = String::from("*");
     for c in term.chars() {

@@ -49,7 +49,6 @@ export function HistorySelectionToolbar({
       listRef={listRef}
       onClear={onClearSelection}
       className="history-selection-toolbar"
-      suppressRangeSelectHint
     >
       <Button
         variant="outline"

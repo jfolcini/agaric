@@ -154,7 +154,11 @@ export function PropertyForm({
   const op = ops.some((o) => o.value === pickedOp) ? pickedOp : (ops[0]?.value ?? 'Exists')
   const text = typed.kind === kind ? typed.text : ''
   const setText = (next: string): void => setTyped({ text: next, kind })
-  const predicate = key === '' ? null : buildPredicate(op, kind, text.trim())
+  // Spaces around a value that was written in quotes are part of it.
+  const written =
+    initial && 'value' in initial.predicate ? String(initial.predicate.value.value) : ''
+  const value = text === written ? text : text.trim()
+  const predicate = key === '' ? null : buildPredicate(op, kind, value)
 
   return (
     <FilterForm

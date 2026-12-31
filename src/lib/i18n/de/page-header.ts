@@ -32,6 +32,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} Seiten umbenannt',
   'nestedRename.tagsDone_one': '{{count}} Tag umbenannt',
   'nestedRename.tagsDone_other': '{{count}} Tags umbenannt',
+  'nestedRename.doneWithout': '{{done}}. Nicht umbenannt: {{left}}, inzwischen geändert',
   'nestedRename.pagesTaken':
     'Die Seiten darunter behalten ihre Namen: Einer der neuen Titel ist schon vergeben',
   'nestedRename.tagsTaken':
@@ -116,7 +117,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'App-Link in die Zwischenablage kopiert',
   'pageHeader.appLinkCopyFailed': 'Der App-Link konnte nicht kopiert werden',
 
-  'pageHeader.deleteFailed': 'Seite konnte nicht gelöscht werden',
   'pageHeader.addBookmark': 'Lesezeichen für diese Seite setzen',
   'pageHeader.removeBookmark': 'Diese Seite aus den Lesezeichen entfernen',
   'pageDeleteAction.trashed': '„{{text}}“ in den Papierkorb verschoben',

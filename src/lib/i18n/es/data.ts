@@ -236,6 +236,20 @@ export const data: Record<string, string> = {
   'data.mirrorIngestedWarningsFiles_one': '{{count}} archivo se ha leído con advertencias',
   'data.mirrorIngestedWarningsFiles_other': '{{count}} archivos se han leído con advertencias',
   'data.mirrorFailedItem': '{{path}}: {{message}}',
+  'data.mirrorFailedByNoAccess': 'Agaric no tiene permiso para leerlo o escribirlo',
+  'data.mirrorFailedByDiskFull': 'el disco está lleno',
+  'data.mirrorFailedByDisk': 'no se ha podido leer o escribir: {{error}}',
+  'data.mirrorFailedByNotUtf8': 'no es texto UTF-8; guárdalo como UTF-8',
+  'data.mirrorFailedByEmpty': 'está vacío, así que su página conserva sus bloques',
+  'data.mirrorFailedByTitleTaken': 'el espacio ya tiene una página titulada «{{title}}»',
+  'data.mirrorFailedByOutsideSpaces':
+    'solo se leen los archivos que están dentro de la carpeta de un espacio',
+  'data.mirrorFailedByMovedOutsideSpaces':
+    'se ha movido fuera de las carpetas de los espacios; vuelve a ponerlo en una',
+  'data.mirrorFailedBySpaceNotMirrored':
+    'se ha movido a un espacio que no está entre los reflejados',
+  'data.mirrorFailedByLosesProperties':
+    'ese espacio define sus propiedades de otra forma, así que moverlo quitaría valores; mueve la página en Agaric',
   'data.mirrorReadBackTrashed':
     '{{path}} se ha borrado de la carpeta del espejo, así que su página ha pasado a la Papelera',
   'data.mirrorReadBackRenamed':

@@ -68,6 +68,10 @@ const OBSIDIAN_INPUT_ID = 'import-obsidian-input'
 const ENEX_INPUT_ID = 'import-enex-input'
 const JEX_INPUT_ID = 'import-jex-input'
 
+/** A button naming a file format can be wider than its card on a tablet: it wraps. */
+const FORMAT_BUTTON =
+  'h-auto min-h-8 max-w-full py-1 whitespace-normal coarse:h-auto coarse:min-h-9'
+
 /**
  * Import each space of an all-spaces export into the live space of its name,
  * created when there is none, once the user agrees to the list. Null when the
@@ -495,6 +499,7 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
+              className={FORMAT_BUTTON}
               onClick={() => enexInputRef.current?.click()}
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
@@ -522,6 +527,7 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
+              className={FORMAT_BUTTON}
               onClick={() => jexInputRef.current?.click()}
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
@@ -547,6 +553,7 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
+              className={FORMAT_BUTTON}
               onClick={() => bibInputRef.current?.click()}
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}

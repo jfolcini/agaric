@@ -6,10 +6,14 @@
 import { useCallback, useMemo } from 'react'
 
 import { useSavedViews } from '@/hooks/useSavedViews'
+import { useSpaceTags } from '@/hooks/useSpaceTags'
 import {
+  filtersOnTags,
   findMatchingSavedPagesView,
+  isTagChip,
   type PagesViewTuple,
   type SavedPagesView,
+  viewMatchesTuple,
 } from '@/lib/saved-pages-views'
 import { saveView } from '@/lib/saved-views'
 import { selectLoadedView, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
@@ -23,6 +27,7 @@ export interface UseSavedPagesViewsReturn {
    * The saved view (if any) whose captured tuple structurally matches
    * `currentTuple`, or `null` when the current sort/filters combo
    * doesn't match any saved view. `null` when `currentTuple` was omitted.
+   * The view last opened matches without its chips of deleted tags too: opening it drops them.
    */
   activeView: SavedPagesView | null
   /** The view last opened or saved, once `currentTuple` no longer matches it or any other. */
@@ -45,10 +50,25 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
     [all],
   )
 
-  const activeView = currentTuple ? findMatchingSavedPagesView(views, currentTuple) : null
-
   const loadedId = usePageBrowserFiltersStore((s) => selectLoadedView(s, spaceId))
-  const changedView = activeView ? null : (views.find((view) => view.id === loadedId) ?? null)
+  const loadedView = views.find((view) => view.id === loadedId) ?? null
+  const { tags, loading, error } = useSpaceTags(
+    spaceId,
+    loadedView?.filters.some(isTagChip) ?? false,
+  )
+  const isAsOpened =
+    !loading &&
+    error === null &&
+    loadedView !== null &&
+    currentTuple !== undefined &&
+    viewMatchesTuple(
+      { ...loadedView, filters: filtersOnTags(loadedView.filters, tags) },
+      currentTuple,
+    )
+  const activeView =
+    (currentTuple && findMatchingSavedPagesView(views, currentTuple)) ??
+    (isAsOpened ? loadedView : null)
+  const changedView = activeView || loading ? null : loadedView
   const keepLoadedView = useCallback(
     (id: string) =>
       usePageBrowserFiltersStore.getState().setLoadedView(spaceId ?? LEGACY_SPACE_KEY, id),

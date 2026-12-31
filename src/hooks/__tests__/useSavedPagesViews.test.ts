@@ -96,6 +96,25 @@ describe('useSavedPagesViews', () => {
     expect(result.current.changedView?.name).toBe('First')
   })
 
+  it('does not call the opened view changed for a tag that is deleted since', async () => {
+    const tag = { type: 'Tag', tag: 'DELETED' } as const
+    await saveView(SPACE, 'Work', { kind: 'pages', sort: 'recent', filters: [tag] })
+    const opened: PagesViewTuple = { sort: 'recent', filters: [] }
+    const { result, rerender } = renderHook((tuple: PagesViewTuple) => useSavedPagesViews(tuple), {
+      initialProps: opened,
+    })
+    await waitFor(() => expect(names(result.current.views)).toEqual(['Work']))
+    // Not opened from the view, the same list is no view.
+    expect(result.current.activeView).toBeNull()
+
+    act(() => result.current.keepLoadedView(result.current.views[0]?.id ?? ''))
+    await waitFor(() => expect(result.current.activeView?.name).toBe('Work'))
+    expect(result.current.changedView).toBeNull()
+
+    rerender({ sort: 'alphabetical', filters: [] })
+    expect(result.current.changedView?.name).toBe('Work')
+  })
+
   it('drops a view once it is deleted, and lists it again once the delete is undone', async () => {
     await saveView(SPACE, 'Doomed', { kind: 'pages', ...BASE_TUPLE })
     const { result } = renderHook(() => useSavedPagesViews(BASE_TUPLE))
