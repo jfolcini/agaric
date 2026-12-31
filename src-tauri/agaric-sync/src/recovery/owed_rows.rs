@@ -6,8 +6,8 @@
 //! start replays it, before the next command opens its transaction and when
 //! the next session starts. A replay that fails is tried again at each
 //! session's start, and the commands in between write from the old rows.
-//! While the cause lasts, each session whose import fails holds up one more
-//! command for one more replay.
+//! While the cause lasts, each session whose import fails holds up the next
+//! command and the next session for one replay of the batch.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -335,6 +335,61 @@ mod tests {
         import.await.unwrap().expect("the import");
         assert!(replaying.try_lock().is_ok());
         assert_eq!(row(&pool).await.as_deref(), Some(TEXT));
+    }
+
+    /// A change listed as stuck is tried again at a start, as its list says.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_replay_in_the_app_leaves_the_quarantine_as_it_is() {
+        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
+        let (pool, _dir, host) = owing().await;
+        for _boot in 0..QUARANTINE_AFTER_BOOTS {
+            crate::recovery::replay_sync_inbox(&pool, &host.loro_state().registry, "HERE", &*host)
+                .await
+                .unwrap();
+        }
+
+        write_as_a_session_starts(&pool, &host, "HERE").await;
+
+        let listed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_quarantine")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(listed, 1);
+    }
+
+    /// While the cause lasts, each failed session leaves a slot more. Retried
+    /// one by one, each with its pass over the vault, they would hold up the
+    /// next command longer every time.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_batch_that_fails_in_the_app_is_not_retried_slot_by_slot() {
+        use crate::sync_protocol::loro_sync::{InboxSlot, replay_inbox_batch};
+        let (pool, _dir, host) = owing().await;
+        sqlx::query(
+            "INSERT INTO loro_sync_inbox (space_id, bytes, created_at) \
+             SELECT space_id, bytes, created_at FROM loro_sync_inbox",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let slots: Vec<(i64, Vec<u8>)> =
+            sqlx::query_as("SELECT id, bytes FROM loro_sync_inbox ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let slots = (slots.into_iter())
+            .map(|(id, bytes)| InboxSlot {
+                id,
+                bytes,
+                tombstone_purged: Vec::new(),
+            })
+            .collect();
+
+        let registry = &host.loro_state().registry;
+        let outcome = replay_inbox_batch(&pool, registry, "HERE", slots, false)
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
     }
 
     /// A command is held up by one replay, not by a cause that lasts, and the

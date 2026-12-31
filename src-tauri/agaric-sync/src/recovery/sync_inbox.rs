@@ -90,7 +90,8 @@ pub async fn replay_sync_inbox(
 
 /// [`replay_sync_inbox`] as the running app makes it
 /// ([`owed_rows`](super::owed_rows)): a slot it does not clear is not charged
-/// a boot.
+/// a boot, the quarantine is left as it is, and a batch that fails is not
+/// retried slot by slot.
 pub(crate) async fn replay_sync_inbox_uncharged(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -107,10 +108,13 @@ async fn walk(
     materializer: &dyn crate::apply_host::ApplyHost,
     charged: bool,
 ) -> Result<u64, AppError> {
-    crate::sync_protocol::loro_sync_quarantine::readmit_slots_the_engine_holds(
-        pool, registry, device_id,
-    )
-    .await?;
+    // A change listed as stuck is tried again at a start, as the list says.
+    if charged {
+        crate::sync_protocol::loro_sync_quarantine::readmit_slots_the_engine_holds(
+            pool, registry, device_id,
+        )
+        .await?;
+    }
 
     let mut tally = InboxReplayTally::default();
     // FIFO by the AUTOINCREMENT id (authoritative insert order). Start below

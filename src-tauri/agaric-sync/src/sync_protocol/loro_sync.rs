@@ -2647,8 +2647,6 @@ async fn stamped_tombstone(
 /// the batch path does. Ask the table rather than assuming, so `replayed` stays
 /// truthful and each survivor is reported for a later boot (same probe as the
 /// batch success arm).
-// `charged` is the eighth; the other seven are the batch's own.
-#[allow(clippy::too_many_arguments)]
 async fn replay_accepted_slots_individually(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -2656,7 +2654,6 @@ async fn replay_accepted_slots_individually(
     space: &DocKey,
     accepted: &[InboxSlot],
     blobs: &[Vec<u8>],
-    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     for (slot, bytes) in accepted.iter().zip(blobs) {
@@ -2712,7 +2709,7 @@ async fn replay_accepted_slots_individually(
                             slot.id,
                             &screen.declared_end_vv,
                             &reason,
-                            charged,
+                            true,
                             out,
                         )
                         .await?;
@@ -2744,7 +2741,7 @@ async fn replay_accepted_slots_individually(
                     slot.id,
                     &screen.declared_end_vv,
                     &reason,
-                    charged,
+                    true,
                     out,
                 )
                 .await?;
@@ -2988,6 +2985,15 @@ pub async fn replay_inbox_batch(
             out.purged.extend(projected.purged);
             Ok(out)
         }
+        // The running app leaves the batch as it failed: one slot more after
+        // each failed session, each retried alone with a pass over the whole
+        // vault, would hold up the next command and the next session longer
+        // every time. The start isolates a poison slot.
+        Err(batch_err) if !charged => {
+            out.errors
+                .push(format!("{} slot(s) kept: {batch_err}", inbox_ids.len()));
+            Ok(out)
+        }
         Err(batch_err) => {
             // No slot was deleted — fall back to the per-row path so one
             // poison blob cannot strand the rest of the slots.
@@ -2998,7 +3004,7 @@ pub async fn replay_inbox_batch(
                  retrying the batch one slot at a time to isolate the poison blob"
             );
             replay_accepted_slots_individually(
-                pool, registry, device_id, &space, &accepted, &blobs, charged, &mut out,
+                pool, registry, device_id, &space, &accepted, &blobs, &mut out,
             )
             .await?;
             Ok(out)
