@@ -80,7 +80,7 @@ pub async fn resolve_tag_leaves(
 /// The prefix, honouring the inline-ref union semantics.
 ///
 /// See [`resolve_tag_leaves`] for the shared semantics. The leaf SQL is
-/// [`prefix_leaf_subquery`]'s; both `resolve_expr` (here) and
+/// `prefix_leaf_subquery`'s; both `resolve_expr` (here) and
 /// `BacklinkFilter::HasTagPrefix` (`backlink/filters.rs`) call this.
 ///
 /// **`tags_cache` lookup contract.** The query joins
