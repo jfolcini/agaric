@@ -190,7 +190,7 @@ export function TemplatesView(): React.ReactElement {
         if (isTemplate) await withoutStep(commands.deleteProperty(id, 'template').then(unwrap))
         if (isJournalTemplate)
           await withoutStep(commands.deleteProperty(id, 'journal-template').then(unwrap))
-        queryClient.setQueriesData<ListedTemplate[]>({ queryKey: TEMPLATES_KEY }, (listed) =>
+        queryClient.setQueryData<ListedTemplate[]>([...TEMPLATES_KEY, currentSpaceId], (listed) =>
           listed?.filter((tpl) => tpl.id !== id),
         )
         notify.success(t('templates.templateRemoved', { name }))
@@ -198,7 +198,7 @@ export function TemplatesView(): React.ReactElement {
         reportIpcError('TemplatesView', 'templates.removeTemplateFailed', err, t, { id, name })
       }
     },
-    [t],
+    [currentSpaceId, t],
   )
 
   // Unicode-aware fold.
