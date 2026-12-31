@@ -5,11 +5,13 @@ import {
   expect,
   focusBlockById,
   openPage,
+  renderedFrame,
   reopenPage,
   seedSearchBlocks,
   test,
   waitForBoot,
 } from './helpers'
+import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
 /**
  * A due or scheduled chip on a block's metadata row opens the date picker for
@@ -87,3 +89,29 @@ for (const { kind, label } of [
     await expect(row(page, editedId).getByTestId('block-metadata-row')).toHaveCount(0)
   })
 }
+
+test('in page mode the picker closes once its chip is scrolled away @editor', async ({ page }) => {
+  const lines = Array.from({ length: 60 }, (_, i) => ({
+    content: `Line ${i}`,
+    parentId: QUICK_NOTES,
+  }))
+  const [chipId] = await seedSearchBlocks(page, [
+    { content: 'Chip block', parentId: QUICK_NOTES, due: '2026-03-20' },
+    ...lines,
+  ])
+  await openPage(page, 'Quick Notes')
+  await modeSwitch(page, 'Page').click()
+  const chip = page.locator(`[data-page-block-id="${chipId}"] .due-date-chip`)
+  await chip.click()
+  const picker = page.getByTestId('date-picker-popup')
+  await expect(picker.getByRole('textbox', { name: 'Type a date' })).toBeFocused()
+
+  const box = await picker.boundingBox()
+  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) + 100, 600)
+  await page.mouse.wheel(0, 1000)
+  await expect(picker).toHaveCount(0)
+  // The text has the focus again, without a scroll to the chip.
+  await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+  await renderedFrame(page)
+  await expect(chip).not.toBeInViewport()
+})

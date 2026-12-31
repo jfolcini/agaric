@@ -337,6 +337,15 @@ test.describe('while the editor of a page without text loads @pages @editor', ()
     await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toBeFocused()
   })
 
+  test('the line has what was typed before it was there', async ({ page }) => {
+    const release = await holdBack(page, 'RovingEditorHost')
+    await openEmptyPage(page)
+    await expect(waitingLine(page)).toHaveCount(1)
+    await page.keyboard.type('first line')
+    release()
+    await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toHaveText('first line')
+  })
+
   test('a menu opened then stays open', async ({ page }) => {
     const release = await holdBack(page, 'RovingEditorHost')
     await openEmptyPage(page)
