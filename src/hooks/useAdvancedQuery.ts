@@ -232,7 +232,7 @@ function titleSources(
   const nested = groups.map((g) => titleSources(g.groups ?? [], inner))
   const own =
     key?.type === 'Tag' || key?.type === 'Page'
-      ? groups.map((g) => g.key).filter((k) => k !== 'none')
+      ? groups.map((g) => g.key).filter((k) => k !== '')
       : []
   return {
     members: [...groups.flatMap((g) => g.members), ...nested.flatMap((n) => n.members)],

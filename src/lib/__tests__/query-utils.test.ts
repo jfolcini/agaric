@@ -134,9 +134,9 @@ describe('parseQueryExpression', () => {
 
   // --- Operator parsing tests ---
 
-  it('takes a property name beyond a to z', () => {
-    const result = parseQueryExpression('property:Größe=5')
-    expect(result.propertyFilters).toEqual([{ key: 'Größe', value: '5', operator: 'eq' }])
+  it.each(['Größe', 'due-date', 'due_date'])('takes a property named %s', (key) => {
+    const result = parseQueryExpression(`property:${key}=5`)
+    expect(result.propertyFilters).toEqual([{ key, value: '5', operator: 'eq' }])
   })
 
   it('parses property:key>value with operator gt', () => {

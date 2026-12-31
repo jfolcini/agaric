@@ -3,7 +3,7 @@
  *
  * The engine's `QueryGroup.key` is a RAW value: a ULID/block id for Tag/Page
  * dimensions, a display string for State/BlockType/Priority, and the literal
- * `"none"` for the NULL/absent bucket. These tests pin the display-only header
+ * `""` for the NULL/absent bucket. These tests pin the display-only header
  * mapping the component applies on top of that raw key:
  *   - Tag / Page  → resolved title from `pageTitles` (the same `batchResolve`
  *                   map the member rows use), falling back to the raw id.
@@ -11,7 +11,7 @@
  *   - Priority    → the bare level `1`/`2`/`3` shown as the `P1`–`P3` badge.
  *   - DateBucket  → a week's Monday as its name, a day or a month verbatim.
  *   - State       → the engine key verbatim (the canonical app-wide token).
- *   - "none"      → the friendly "No value" i18n string.
+ *   - ""          → the friendly "No value" i18n string.
  *
  * The component is presentational (titles arrive via the `pageTitles` prop), so
  * these tests drive it directly. The IPC-driven resolution path — the hook
@@ -53,7 +53,7 @@ function makeRow(overrides: Partial<ActiveBlockRow> = {}): ActiveBlockRow & { sc
 }
 
 function makeGroup(over: Partial<QueryGroup> = {}): QueryGroup {
-  return { key: 'none', count: 1, members: [makeRow()], ...over }
+  return { key: '', count: 1, members: [makeRow()], ...over }
 }
 
 const QUERY: GroupedQuery = { filterExpr: { type: 'And', children: [] }, fulltext: '', sort: [] }
@@ -200,11 +200,11 @@ describe('GroupedResults header labels (#1447)', () => {
     expect(groupKeyText()).toBe('Content')
   })
 
-  it('renders the "none" key as the friendly "No value" label', () => {
+  it('renders the empty key as the friendly "No value" label', () => {
     render(
       <GroupedResults
         query={QUERY}
-        groups={[makeGroup({ key: 'none', count: 5 })]}
+        groups={[makeGroup({ key: '', count: 5 })]}
         aggregates={[]}
         groupBy={{ key: { type: 'State' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -214,15 +214,15 @@ describe('GroupedResults header labels (#1447)', () => {
   })
 
   it('renders "No value" even under a Tag/Page (id-keyed) dimension', () => {
-    // The NULL bucket is always the literal "none" — it must never be treated
+    // The NULL bucket is always the empty key — it must never be treated
     // as an id to resolve, regardless of the grouping dimension.
     render(
       <GroupedResults
         query={QUERY}
-        groups={[makeGroup({ key: 'none', count: 2 })]}
+        groups={[makeGroup({ key: '', count: 2 })]}
         aggregates={[]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
-        pageTitles={new Map([['none', 'WRONG']])}
+        pageTitles={new Map([['', 'WRONG']])}
       />,
     )
     expect(groupKeyText()).toBe('No value')
@@ -235,7 +235,7 @@ describe('GroupedResults header labels (#1447)', () => {
         query={QUERY}
         groups={[
           makeGroup({ key: tagId, count: 3, members: [makeRow({ content: 'A member' })] }),
-          makeGroup({ key: 'none', count: 1, members: [makeRow({ content: 'B member' })] }),
+          makeGroup({ key: '', count: 1, members: [makeRow({ content: 'B member' })] }),
         ]}
         aggregates={[]}
         groupBy={{ key: { type: 'Tag' } } satisfies GroupSpec}
@@ -260,7 +260,7 @@ describe('GroupedResults header labels (#1447)', () => {
             members: [],
             groups: [
               makeGroup({ key: '1', count: 3, members: [makeRow({ content: 'Urgent row' })] }),
-              makeGroup({ key: 'none', count: 1, members: [makeRow({ content: 'Other row' })] }),
+              makeGroup({ key: '', count: 1, members: [makeRow({ content: 'Other row' })] }),
             ],
             groupCount: 3,
           }),
@@ -293,7 +293,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const { container } = render(
       <GroupedResults
         query={{ ...QUERY, fulltext: 'budget' }}
-        groups={[makeGroup({ key: 'none', count: 3, members: [], groups: [inner], groupCount: 1 })]}
+        groups={[makeGroup({ key: '', count: 3, members: [], groups: [inner], groupCount: 1 })]}
         aggregates={[]}
         groupBy={{ key: { type: 'Page' }, inner: { type: 'Priority' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -313,7 +313,7 @@ describe('GroupedResults header labels (#1447)', () => {
       request: expect.objectContaining({
         fulltext: 'budget',
         inGroups: [
-          { by: { type: 'Page' }, key: 'none' },
+          { by: { type: 'Page' }, key: '' },
           { by: { type: 'Priority' }, key: '1' },
         ],
       }),

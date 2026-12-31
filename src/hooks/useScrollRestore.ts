@@ -34,7 +34,8 @@ interface Left {
  * never re-fires an effect, which previously left the very first view
  * without a scroll listener until the first navigation.
  *
- * The place of the view on screen when the app was last hidden is kept for one restart.
+ * The place of the view on screen when the app was last hidden is kept for one restart, the
+ * journal's aside.
  *
  * `landing`: the view opens on a place of its own (a block, a day), so it starts at the top and
  * scrolls there itself. A place already on screen scrolls nothing, so it could not be told apart
@@ -59,8 +60,9 @@ export function useScrollRestore(
   const holding = useRef(false)
 
   // The app may be closed for good while it is hidden, and only this outlives it.
+  // The journal starts at its top, or on today.
   const save = useEffectEvent((top: number) => {
-    if (!holding.current)
+    if (!holding.current && !isJournal(viewKey))
       writePreference(PREFERENCES.lastPlace, { viewKey, place: scrollPlace(), top })
   })
   useEffect(() => {

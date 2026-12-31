@@ -23,14 +23,15 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
 export function useTrashBreadcrumbs(blocks: BlockRow[]): {
-  /** The row's "from" line, or null when it has none. */
-  getPageLabel: (block: BlockRow) => string | null
+  /** The row's "from" line, null when it has none, undefined while its page's name is being read. */
+  getPageLabel: (block: BlockRow) => string | null | undefined
   /** The title of the page a restored block is back on, or null when unknown. */
   getPageTitle: (block: BlockRow) => string | null
 } {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { t } = useTranslation()
   const [pageMap, setPageMap] = useState<Map<string, ResolvedBlock | null>>(new Map())
+  const [failed, setFailed] = useState(false)
 
   const pageIds = useMemo(() => {
     const ids = new Set<string>()
@@ -57,8 +58,10 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): {
           if (!map.has(id)) map.set(id, null)
         }
         setPageMap(map)
+        setFailed(false)
       })
       .catch((err) => {
+        if (!cancelled) setFailed(true)
         logger.warn('TrashView', 'breadcrumb resolution failed', undefined, err)
       })
     return () => {
@@ -67,11 +70,11 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): {
   }, [pageIds, currentSpaceId])
 
   const getPageLabel = useCallback(
-    (block: BlockRow): string | null => {
+    (block: BlockRow): string | null | undefined => {
       // A page is its own owning page: it was deleted from nowhere.
       if (!block.page_id || block.page_id === block.id) return null
       const resolved = pageMap.get(block.page_id)
-      if (resolved === undefined) return null // not yet loaded
+      if (resolved === undefined) return failed ? null : undefined
       // A page in the Trash too still has its title; only a purged one is unnamed.
       if (resolved === null || (resolved.deleted && resolved.title === null)) {
         return t('trash.deletedPage')
@@ -79,7 +82,7 @@ export function useTrashBreadcrumbs(blocks: BlockRow[]): {
       const title = displayPageTitle(resolved.title ?? t('common.untitled'))
       return resolved.deleted ? t('trash.deletedPageNamed', { page: title }) : title
     },
-    [pageMap, t],
+    [pageMap, failed, t],
   )
   const getPageTitle = useCallback(
     (block: BlockRow): string | null => {

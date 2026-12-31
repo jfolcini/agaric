@@ -9,17 +9,30 @@
 
 import { useMemo } from 'react'
 
-import { openDatePicker } from '@/components/block-tree/use-block-slash-commands/helpers'
-import type { SlashHandlerTables } from '@/components/block-tree/use-block-slash-commands/types'
+import {
+  openDatePicker,
+  saveTyping,
+} from '@/components/block-tree/use-block-slash-commands/helpers'
+import type {
+  DatePickerMode,
+  SlashCommandContext,
+  SlashHandlerTables,
+} from '@/components/block-tree/use-block-slash-commands/types'
+
+/** The date is a value of the block. `/date` writes into its text instead, an editor's step. */
+async function pickValue(ctx: SlashCommandContext, mode: DatePickerMode): Promise<void> {
+  await saveTyping(ctx)
+  openDatePicker(ctx, mode)
+}
 
 export function useSlashCommandDate(): SlashHandlerTables {
   return useMemo<SlashHandlerTables>(
     () => ({
       exact: {
         date: (ctx, { word }) => openDatePicker(ctx, 'date', word),
-        due: (ctx) => openDatePicker(ctx, 'due'),
-        schedule: (ctx) => openDatePicker(ctx, 'schedule'),
-        'repeat-until': (ctx) => openDatePicker(ctx, 'repeat-until'),
+        due: (ctx) => pickValue(ctx, 'due'),
+        schedule: (ctx) => pickValue(ctx, 'schedule'),
+        'repeat-until': (ctx) => pickValue(ctx, 'repeat-until'),
       },
       prefix: [],
     }),

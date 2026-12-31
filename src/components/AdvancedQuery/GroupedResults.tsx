@@ -75,8 +75,8 @@ function headerLabel(
   t: TFunction,
 ): string {
   const keyType = groupedBy?.type
-  // The engine maps the NULL/absent bucket (via COALESCE) to the literal `"none"`.
-  if (key === 'none') return t('advancedQuery.board.noValue')
+  // The blocks without a value: no value is empty, and one can be spelled `none`.
+  if (key === '') return t('advancedQuery.board.noValue')
   // Tag/Page: render the resolved title, falling back to the raw id when it
   // could not be resolved (e.g. a foreign-space or deleted target).
   if (keyType === 'Tag' || keyType === 'Page') return displayPageTitle(pageTitles.get(key) ?? key)
@@ -268,7 +268,7 @@ export function GroupedResults({
   const keys = groupKeys(groupBy)
   return (
     <div
-      // Another grouping's groups are not these, though a key such as `none` is in both.
+      // Another grouping's groups are not these, though a key, the empty one for one, can be in both.
       key={JSON.stringify(keys)}
       className="advanced-query-groups flex flex-col gap-4"
       data-testid="advanced-query-groups"

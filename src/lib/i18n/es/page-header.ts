@@ -31,6 +31,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} páginas renombradas',
   'nestedRename.tagsDone_one': '{{count}} etiqueta renombrada',
   'nestedRename.tagsDone_other': '{{count}} etiquetas renombradas',
+  'nestedRename.doneWithout': '{{done}}. Sin renombrar: {{left}}, por cambios mientras tanto',
   'nestedRename.pagesTaken':
     'Las páginas que hay debajo conservan su nombre: uno de los títulos nuevos ya está en uso',
   'nestedRename.tagsTaken':

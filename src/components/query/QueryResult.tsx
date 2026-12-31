@@ -24,9 +24,11 @@ import { useQueryExecution } from '@/hooks/useQueryExecution'
 import type { SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { withoutKeys } from '@/lib/column-sort'
+import { displayPageTitle } from '@/lib/date-utils'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { formatPropertyName } from '@/lib/property-utils'
 import {
   queryMatches,
   readQueryColumns,
@@ -46,6 +48,7 @@ import {
   tokenSource,
 } from '@/lib/search-query'
 import { chipPageId } from '@/lib/search-query/compile-filter'
+import { THIS_PAGE } from '@/lib/search-query/property-value'
 import { useBlockStore } from '@/stores/blocks'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
@@ -139,9 +142,36 @@ function QueryTextPills({ expression }: { expression: string }): React.ReactElem
   )
 }
 
-/** Render query expression as styled filter pills. */
+/** A `type:` query in the words of the form that writes it; `null` for one that lacks what it looks for. */
+function olderQueryWords(
+  { type, params }: ReturnType<typeof parseQueryExpression>,
+  t: TFunction,
+  resolveTitle: (id: string) => string,
+): string | null {
+  const { expr, target } = params
+  if (type === 'tag' && expr) return t('queryBuilder.readable.tag', { expr })
+  if (type === 'backlinks' && target) {
+    const page =
+      target === THIS_PAGE ? t('filters.thisPage') : displayPageTitle(resolveTitle(target))
+    return t('queryBuilder.readable.backlinks', { target: page })
+  }
+  if (type !== 'property' || !params['key']) return null
+  const key = formatPropertyName(params['key'], t)
+  const value = params['date'] ?? params['value']
+  if (!value) return t('queryBuilder.readable.propertyKeyOnly', { key })
+  const operator = params['operator'] ?? 'eq'
+  const op = t(`queryBuilder.readable.op.${operator in OPERATOR_SYMBOLS ? operator : 'eq'}`)
+  return t('queryBuilder.readable.propertyKeyValue', { key, op, value })
+}
+
+/** The query in words, or as styled filter pills. */
 function QueryExpressionPills({ expression }: { expression: string }): React.ReactElement {
   const { t } = useTranslation()
+  const older = useResolveStore((s) =>
+    isLegacyQueryText(expression)
+      ? olderQueryWords(parseQueryExpression(expression), t, s.resolveTitle)
+      : null,
+  )
 
   // A structured (`v2:`) query has an opaque base64 payload, so the legacy text
   // pills don't apply — show a single labelled badge with the condition count.
@@ -156,6 +186,7 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
     )
   }
   if (!isLegacyQueryText(expression)) return <QueryTextPills expression={expression} />
+  if (older !== null) return <span className="min-w-0 flex-1 break-words">{older}</span>
 
   const parsed = parseQueryExpression(expression)
   const pills: React.ReactNode[] = []
@@ -402,10 +433,11 @@ export function QueryResult({
     [blockId, editPageBlock, held, onSave],
   )
 
-  // The form cannot hold a search text that does not read, so that opens as the block's text.
+  // The form cannot hold a search text that is wrong, so that opens as the block's text.
   const editQuery = (id: string): void => {
     const empty = readQueryText(expression).source.trim() === ''
-    if (empty || isLegacyQueryText(expression)) setBuilderOpen(true)
+    const structured = decodeInlineQueryPayload(expression) !== null
+    if (structured || empty || isLegacyQueryText(expression)) setBuilderOpen(true)
     else useBlockStore.getState().setFocused(id)
   }
 

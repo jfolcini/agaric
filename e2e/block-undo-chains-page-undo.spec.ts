@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { runSlashCommand } from './domain'
+import { pickDate, runSlashCommand } from './domain'
 import {
   answerHeld,
   expect,
@@ -207,6 +207,59 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expect.poll(() => stored(page, GS_3)).toBe(heading)
     await expectEditing(page, GS_3)
   })
+
+  const dateColumn = (column: 'due_date' | 'scheduled_date') => async (page: Page) =>
+    (await ipc<Record<typeof column, string | null>>(page, 'get_block', { blockId: GS_3 }))[column]
+  for (const { command, query, option, read } of [
+    {
+      command: 'due',
+      query: 'due',
+      option: 'DUE — Set due date on block',
+      read: dateColumn('due_date'),
+    },
+    {
+      command: 'schedule',
+      query: 'schedule',
+      option: 'SCHEDULED — Set scheduled date on block',
+      read: dateColumn('scheduled_date'),
+    },
+    {
+      command: 'repeat-until',
+      query: 'repeat',
+      option: 'REPEAT UNTIL — Stop repeating after a date',
+      read: async (page: Page) => {
+        const args = { blockId: GS_3, key: 'repeat-until' }
+        return (
+          (await ipc<{ value_date: string } | null>(page, 'get_property', args))?.value_date ?? null
+        )
+      },
+    },
+  ]) {
+    test(`after /${command}, the date is undone first and then the text typed before it`, async ({
+      page,
+    }) => {
+      const date = () => read(page)
+      await focusBlockById(page, GS_3)
+      await page.keyboard.press('End')
+      await page.keyboard.type(' typed')
+      await runSlashCommand(page, query, option)
+      // The date is looked for in the picker, longer than an undo group lasts.
+      await passUndoGroupWindow()
+      await pickDate(page, await page.evaluate(() => new Date().toLocaleDateString('sv')))
+      await expect.poll(date).not.toBeNull()
+      const typed = await stored(page, GS_3)
+      expect(typed).toMatch(/ typed\s*$/)
+
+      await editor(page).focus()
+      await page.keyboard.press('Control+z')
+      await expect.poll(date).toBeNull()
+      expect(await stored(page, GS_3)).toBe(typed)
+      await expect(editor(page)).not.toContainText(`/${query}`)
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
+      await expect(editor(page)).toHaveText(GS_3_TEXT)
+    })
+  }
 
   test('after /p1, the priority is undone first and then the text typed before it', async ({
     page,

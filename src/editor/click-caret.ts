@@ -70,7 +70,13 @@ export function endOfChange(before: string, after: string): TextPoint | null {
   const replaced = !was.startsWith(is.slice(0, shorter - kept))
   const inWord = (text: string) => /[\p{L}\p{N}\p{M}]{2}/u.test(text.slice(-kept - 1).slice(0, 2))
   while (replaced && kept > 0 && (inWord(was) || inWord(is))) kept -= 1
-  const textOffset = is.length - kept
+  let textOffset = is.length - kept
+  // A sentence taken from between two others can have ended with either full stop: with its own,
+  // and the caret is past the one that stays.
+  let end = 0
+  while (end < shorter && was[end] === is[end]) end += 1
+  end += Math.max(0, is.length - was.length)
+  while (textOffset < end && /[\p{Po}\p{Pe}\p{Pf}]/u.test(is.charAt(textOffset))) textOffset += 1
   return { textOffset, bias: textOffset === 0 ? 'after' : 'before' }
 }
 

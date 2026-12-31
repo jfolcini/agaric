@@ -2,7 +2,7 @@
 
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands, type OpRef, type SpaceScope } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notifyTagRenamed } from '@/lib/name-change-bus'
 import { tagOfPageTitle } from '@/lib/name-tokens'
@@ -48,7 +48,7 @@ async function writeNames(
   from: string,
   to: string,
   spaceId: string | null,
-): Promise<{ written: NestedRename[]; opRefs: OpRef[] }> {
+): Promise<{ written: NestedRename[]; left: number; opRefs: OpRef[] }> {
   // The backend checks each title in turn, so one that moves onto another's old title goes second.
   const inOrder = renames.toSorted((a, b) =>
     to.length > from.length ? b.from.length - a.from.length : a.from.length - b.from.length,
@@ -60,7 +60,13 @@ async function writeNames(
   )
   const written = renames.filter(({ id }) => !skipped.includes(id))
   for (const rename of written) renamePage(rename.id, rename.to, spaceId)
-  return { written, opRefs: op_refs }
+  return { written, left: renames.length - written.length, opRefs: op_refs }
+}
+
+/** What is said after a rename of `count` names, with `left` that something else changed first. */
+export function renamedMessage(kind: Kind, count: number, left: number): UiCopy {
+  const done = t(`nestedRename.${kind}Done`, { count })
+  return left === 0 ? done : t('nestedRename.doneWithout', { done, left })
 }
 
 async function write(
@@ -70,7 +76,7 @@ async function write(
 ): Promise<void> {
   const recorded = holdUndo(undo?.pageId ?? null)
   try {
-    const { written, opRefs } = await writeNames(plan, from, to, spaceId)
+    const { written, left, opRefs } = await writeNames(plan, from, to, spaceId)
     if (undo) useUndoStore.getState().onNewAction(undo.pageId, opRefs, undo.coalesceKey)
     for (const rename of written) {
       if (kind === 'tags' && spaceId !== null) {
@@ -78,7 +84,7 @@ async function write(
         void renameTagPagePartner('tag', rename.from, rename.to, spaceId)
       }
     }
-    notify.success(t(`nestedRename.${kind}Done`, { count: written.length + 1 }))
+    notify.success(renamedMessage(kind, written.length + 1, left))
   } catch (err) {
     const code = validationCode(err)
     if (code === ValidationCode.DuplicatePageTitle || code === ValidationCode.TagPageTitleTaken) {
@@ -101,14 +107,14 @@ export async function renameFolder(
   from: string,
   to: string,
   spaceId: string,
-): Promise<{ ids: string[]; opRefs: OpRef[]; taken: boolean }> {
+): Promise<{ ids: string[]; left: number; opRefs: OpRef[]; taken: boolean }> {
   const recorded = holdUndo(null)
   try {
     const plan = await planFor('pages', from, to, requireActiveScope(spaceId), true)
-    if (plan.taken.length > 0) return { ids: [], opRefs: [], taken: true }
-    if (plan.renames.length === 0) return { ids: [], opRefs: [], taken: false }
-    const { written, opRefs } = await writeNames(plan, from, to, spaceId)
-    return { ids: written.map(({ id }) => id), opRefs, taken: false }
+    if (plan.taken.length > 0) return { ids: [], left: 0, opRefs: [], taken: true }
+    if (plan.renames.length === 0) return { ids: [], left: 0, opRefs: [], taken: false }
+    const { written, left, opRefs } = await writeNames(plan, from, to, spaceId)
+    return { ids: written.map(({ id }) => id), left, opRefs, taken: false }
   } finally {
     recorded()
   }

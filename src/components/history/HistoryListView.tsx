@@ -188,13 +188,25 @@ export function HistoryListView({
   }, [cursorMounted, focusedIndex, listRef])
   const totalSize = virtualizer.getTotalSize()
 
+  const loadMoreButton = (
+    <LoadMoreButton
+      hasMore={hasMore}
+      loading={loading}
+      onLoadMore={onLoadMore}
+      className="history-load-more"
+    />
+  )
+
   return (
     <>
-      {entries.length > 0 && (
+      {entries.length === 0 ? (
+        loadMoreButton
+      ) : (
         <ViewListScrollArea
           className={listCardVariants()}
           viewportRef={listRef}
           viewportClassName="history-list p-0 m-0 focus:outline-none"
+          after={loadMoreButton}
           // ARIA grid pattern for history list — no semantic HTML
           // equivalent for a non-tabular interactive grid. Lives on the
           // scroll viewport (the focusable element keyboard nav drives).
@@ -249,13 +261,6 @@ export function HistoryListView({
           </div>
         </ViewListScrollArea>
       )}
-
-      <LoadMoreButton
-        hasMore={hasMore}
-        loading={loading}
-        onLoadMore={onLoadMore}
-        className="history-load-more"
-      />
 
       <output className="sr-only" aria-live="polite">
         {loadMoreAnnouncement}

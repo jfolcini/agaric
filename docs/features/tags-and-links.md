@@ -296,10 +296,10 @@ A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box, its first column staying in view; a long title there ends in "…", and with room takes a second line first.
 While you type, the block shows its text; once you leave it, the query runs.
-A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error that names it, with *Edit query*; a query that failed for another reason has *Retry*.
+A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error that names it, with *Edit query*, and so does a query in the coded form that is refused; a query that failed for another reason has *Retry*.
 A block that looks for words never finds itself or another query block.
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date the form does not list, such as `edited:7d`, or an `edited:` date); otherwise it is edited as text in the block.
-The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
+The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs, with a `type:` query said in words over its results; in it `tag:work`, without `#`, lists blocks whose tags start with `work`, and a property's name may hold letters of any alphabet, digits, `_` and `-` (`property:due-date=2026-11-14`).
 
 A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.

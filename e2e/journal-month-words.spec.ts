@@ -212,3 +212,43 @@ test('Month fills a wide window, scrolls in a low one, and keeps every day in it
   await expect(grid.locator(`[data-date="${DAY}"]`)).toHaveCount(0)
   expect.soft(Math.min(...(await layout()).rowHeights)).toBeGreaterThanOrEqual(96)
 })
+
+test('a day in Month with more tasks than fit is full to its last line, and no fuller @journal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await waitForBoot(page)
+  const journalId = await createDayPage(page, DAY)
+  await seedSearchBlocks(page, [
+    { content: 'What happened on that day', parentId: journalId },
+    ...Array.from({ length: 12 }, (_, n) => ({ content: `Task ${n}`, todo: 'TODO', due: DAY })),
+  ])
+  const grid = await openNextMonth(page)
+  const cell = grid.locator(`[data-date="${DAY}"]`)
+  await expect(cell).toContainText(/\d more/)
+
+  // A week grows by one line over about a hundred pixels of the window.
+  for (let height = 900; height <= 1000; height += 20) {
+    await page.setViewportSize({ width: 1440, height })
+    const room = () =>
+      cell.evaluate((el) => {
+        const pane = el.closest('#main-content')
+        const texts = [...el.querySelectorAll('p, li, span')].map(
+          (line) => line.getBoundingClientRect().bottom,
+        )
+        const { paddingBottom } = getComputedStyle(el)
+        const spare =
+          el.getBoundingClientRect().bottom - Number.parseFloat(paddingBottom) - Math.max(...texts)
+        return {
+          paneScrolls: (pane?.scrollHeight ?? 0) > (pane?.clientHeight ?? 0),
+          spare: Math.round(spare),
+        }
+      })
+    await expect
+      .poll(room, `${height} px high`)
+      .toEqual({ paneScrolls: false, spare: expect.any(Number) })
+    const { spare } = await room()
+    expect.soft(spare, `room left at ${height} px`).toBeGreaterThanOrEqual(0)
+    expect.soft(spare, `room left at ${height} px`).toBeLessThan(17)
+  }
+})

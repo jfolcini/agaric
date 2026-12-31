@@ -71,7 +71,7 @@ interface TrashListViewProps {
   onToggleSelection: (id: string) => void
   onRestore: (block: BlockRow) => void
   onRequestPurge: (id: string) => void
-  getPageLabel: (block: BlockRow) => string | null
+  getPageLabel: (block: BlockRow) => string | null | undefined
   /**
    * Ref to the scroll viewport (the element that actually scrolls). The
    * orchestrator (`TrashView`) reads `[data-trash-item]` rows under this
@@ -175,69 +175,67 @@ export function TrashListView({
       }
     >
       {() => (
-        <>
-          <ViewListScrollArea
-            className={listCardVariants()}
-            viewportRef={(node: HTMLDivElement | null) => {
-              scrollParentRef.current = node
-              if (typeof ref === 'function') ref(node)
-              else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
-            }}
-            viewportClassName="trash-view-scroll"
-            viewportProps={{
-              className: 'trash-view-list',
-              role: 'grid',
-              'aria-label': t('trash.listLabel'),
-              tabIndex: 0,
-              ...(focusedIndex >= 0 && blocks[focusedIndex]
-                ? { 'aria-activedescendant': `trash-item-${blocks[focusedIndex].id}` }
-                : {}),
-            }}
+        <ViewListScrollArea
+          className={listCardVariants()}
+          viewportRef={(node: HTMLDivElement | null) => {
+            scrollParentRef.current = node
+            if (typeof ref === 'function') ref(node)
+            else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
+          }}
+          viewportClassName="trash-view-scroll"
+          after={<LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />}
+          viewportProps={{
+            className: 'trash-view-list',
+            role: 'grid',
+            'aria-label': t('trash.listLabel'),
+            tabIndex: 0,
+            ...(focusedIndex >= 0 && blocks[focusedIndex]
+              ? { 'aria-activedescendant': `trash-item-${blocks[focusedIndex].id}` }
+              : {}),
+          }}
+        >
+          {/* Sized spacer: total height of all rows so the scrollbar
+              reflects the full list while only the windowed slice is
+              mounted. Each `TrashRowItem` is itself absolutely
+              positioned at its virtual offset (mirrors DonePanel /
+              PageBrowser, where the `role="row"` element IS the
+              positioned + measured node so it stays a direct grid child). */}
+          <div
+            ref={rowsRef}
+            className="trash-view-list-inner relative"
+            style={{ height: `${virtualizer.getTotalSize()}px`, width: '100%' }}
           >
-            {/* Sized spacer: total height of all rows so the scrollbar
-                  reflects the full list while only the windowed slice is
-                  mounted. Each `TrashRowItem` is itself absolutely
-                  positioned at its virtual offset (mirrors DonePanel /
-                  PageBrowser, where the `role="row"` element IS the
-                  positioned + measured node so it stays a direct grid child). */}
-            <div
-              ref={rowsRef}
-              className="trash-view-list-inner relative"
-              style={{ height: `${virtualizer.getTotalSize()}px`, width: '100%' }}
-            >
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const block = blocks[virtualRow.index]
-                if (!block) return null
-                return (
-                  <TrashRowItem
-                    key={virtualRow.key}
-                    block={block}
-                    isSelected={selectedIds.has(block.id)}
-                    isFocused={virtualRow.index === focusedIndex}
-                    pageLabel={getPageLabel(block)}
-                    descendantCount={descendantCounts[block.id] ?? 0}
-                    callbacks={callbacks}
-                    onTagClick={onTagClick}
-                    onRowClick={onRowClick}
-                    onToggleSelection={onToggleSelection}
-                    onRestore={onRestore}
-                    onRequestPurge={onRequestPurge}
-                    rowRef={virtualizer.measureElement}
-                    dataIndex={virtualRow.index}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  />
-                )
-              })}
-            </div>
-          </ViewListScrollArea>
-          <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />
-        </>
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const block = blocks[virtualRow.index]
+              if (!block) return null
+              return (
+                <TrashRowItem
+                  key={virtualRow.key}
+                  block={block}
+                  isSelected={selectedIds.has(block.id)}
+                  isFocused={virtualRow.index === focusedIndex}
+                  pageLabel={getPageLabel(block)}
+                  descendantCount={descendantCounts[block.id] ?? 0}
+                  callbacks={callbacks}
+                  onTagClick={onTagClick}
+                  onRowClick={onRowClick}
+                  onToggleSelection={onToggleSelection}
+                  onRestore={onRestore}
+                  onRequestPurge={onRequestPurge}
+                  rowRef={virtualizer.measureElement}
+                  dataIndex={virtualRow.index}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                />
+              )
+            })}
+          </div>
+        </ViewListScrollArea>
       )}
     </ListViewState>
   )

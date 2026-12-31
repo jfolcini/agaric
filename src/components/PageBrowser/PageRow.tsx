@@ -210,8 +210,8 @@ const METADATA_SLOT = 'flex w-12 shrink-0 justify-end'
 const AGE_SLOT = 'flex w-24 shrink-0 justify-end whitespace-nowrap max-sm:w-auto'
 
 /**
- * With a mouse the row's checkbox and bookmark take a press on the row's whole height and 32 px of
- * its width, whatever their size: the insets are the control's own.
+ * A press just beside the row's checkbox or bookmark would open the page. With a mouse each takes
+ * more than its own size, by insets it sets itself; on touch the primitives see to that.
  */
 const MOUSE_PRESS_AREA =
   "not-coarse:relative not-coarse:before:absolute not-coarse:before:content-['']"

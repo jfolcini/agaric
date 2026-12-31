@@ -32,6 +32,7 @@ export const pageHeader: Record<string, string> = {
   'nestedRename.pagesDone_other': '{{count}} Seiten umbenannt',
   'nestedRename.tagsDone_one': '{{count}} Tag umbenannt',
   'nestedRename.tagsDone_other': '{{count}} Tags umbenannt',
+  'nestedRename.doneWithout': '{{done}}. Nicht umbenannt: {{left}}, inzwischen geändert',
   'nestedRename.pagesTaken':
     'Die Seiten darunter behalten ihre Namen: Einer der neuen Titel ist schon vergeben',
   'nestedRename.tagsTaken':

@@ -45,6 +45,34 @@ impl PropertyNames {
         self.0.iter().map(String::as_str)
     }
 
+    /// Whether `block` may take a value under `key`: an ASCII name, whose form
+    /// the write itself checks, or one its space has.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Database`] when the read fails.
+    pub async fn block_takes(
+        conn: &mut sqlx::SqliteConnection,
+        block: &BlockId,
+        key: &str,
+    ) -> Result<bool, AppError> {
+        Ok(key.is_ascii() || Self::of_block(conn, block).await?.holds(key))
+    }
+
+    /// Whether `space_id` may take a value or a definition under `key`, as
+    /// [`Self::block_takes`].
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Database`] when the read fails.
+    pub async fn space_takes(
+        conn: &mut sqlx::SqliteConnection,
+        space_id: &str,
+        key: &str,
+    ) -> Result<bool, AppError> {
+        Ok(key.is_ascii() || Self::of_space(conn, Some(space_id)).await?.holds(key))
+    }
+
     /// The names the space of `block` has.
     ///
     /// # Errors
