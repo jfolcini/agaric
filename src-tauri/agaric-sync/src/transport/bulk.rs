@@ -19,7 +19,7 @@
 //! attachment move without a multi-gigabyte `Vec<u8>`.
 //!
 //! And it sets the granularity of `on_progress`, at
-//! [`BINARY_FRAME_CHUNK_SIZE`](crate::sync_constants::BINARY_FRAME_CHUNK_SIZE).
+//! [`BINARY_FRAME_CHUNK_SIZE`].
 //! Widening it is a UI-smoothness decision that costs memory; it is not a protocol
 //! change and needs no agreement from the peer.
 //!
@@ -27,7 +27,7 @@
 //!
 //! `total_size` is a number the peer said, and a wrong one (corruption or version
 //! skew) must not become a resource commitment, which is the same
-//! discipline [`session`] applies to an oversized length
+//! discipline [`session`](super::session) applies to an oversized length
 //! prefix.
 //! [`recv_bulk`] therefore rejects `total_size > max_size` **before** it reads or
 //! allocates anything, and the cap is the caller's, because only the caller knows

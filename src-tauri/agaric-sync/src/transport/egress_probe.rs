@@ -43,7 +43,7 @@
 //! `br0` bridge both on the LAN routinely selects the bridge's `prefsrc` for a peer
 //! our WiFi-bound socket reaches perfectly well; address equality called that a
 //! capture and told the user a VPN was eating their LAN when nothing was. See
-//! [`compare`](crate::transport::egress_probe::compare).
+//! [`compare`].
 //!
 //! # Why this and not a VPN interrogation
 //!
@@ -53,20 +53,20 @@
 //! it catches the whole class rather than one vendor: split-tunnel VPNs, corporate
 //! clients, a second link on a different subnet, a mis-scoped default route. (A
 //! second link on the *same* subnet is not in that class and is not reported — see
-//! [`compare`](crate::transport::egress_probe::compare).) It also catches the case the
+//! [`compare`].) It also catches the case the
 //! original bug turned on, which a "is
 //! this RFC1918?" heuristic would have missed entirely — a route comparison does
 //! not care what the numbers look like.
 //!
 //! # What a verdict claims
 //!
-//! [`EgressVerdict::RoutedElsewhere`](crate::transport::egress_probe::EgressVerdict::RoutedElsewhere)
+//! [`EgressVerdict::RoutedElsewhere`]
 //! claims exactly one thing: the system would
 //! send traffic for this peer out of a source address that is not on the link this
 //! device bound. It does **not** claim a VPN — that is a hypothesis for the log
 //! line and a hedged "may" in the user-facing text, not a finding. Every failure,
 //! every ambiguity and every comparison between unlike things answers
-//! [`EgressVerdict::Inconclusive`](crate::transport::egress_probe::EgressVerdict::Inconclusive),
+//! [`EgressVerdict::Inconclusive`],
 //! because the cost of a wrong "your network is
 //! broken" is a user chasing a network that is fine.
 //!

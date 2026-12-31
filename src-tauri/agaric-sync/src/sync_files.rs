@@ -5,7 +5,7 @@
 //! don't exist locally.  This module provides the file transfer phase that
 //! sends the actual attachment bytes over the session's already-open iroh
 //! QUIC bi-stream: framed
-//! [`SyncMessage`](crate::sync_protocol::SyncMessage)s via
+//! [`SyncMessage`]s via
 //! [`crate::transport::session`], attachment payloads via
 //! [`crate::transport::bulk`].
 //!

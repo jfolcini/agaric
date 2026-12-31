@@ -1,6 +1,6 @@
 //! Sync event types and emission infrastructure.
 //!
-//! The [`SyncEventSink`](crate::sync_events::SyncEventSink) trait decouples the
+//! The [`SyncEventSink`] trait decouples the
 //! [`SyncOrchestrator`](crate::sync_protocol::SyncOrchestrator)
 //! from Tauri, allowing tests to capture events without an `AppHandle`.
 

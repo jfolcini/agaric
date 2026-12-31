@@ -170,7 +170,7 @@ asset   openjdk-17 linux-x86_64-jdk  288c75d61943a1d7284868fae125118aa4b25c31294
 # The versions of rust, node and npm are in the files their own tools read.
 # rust's asset is the channel manifest, which has the sha256 of every component:
 # rustup installs, then `pins.sh verify-rust` compares what it installed from.
-asset   rust any  5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273 https://static.rust-lang.org/dist/channel-rust-{version}.toml
+asset   rust any  b750ac42a1da37e4f7cb272b27926dccfd7832a5c502ec5706a4bb9c6e1f441f https://static.rust-lang.org/dist/channel-rust-{version}.toml
 version rust-nightly  2026-12-09  rust-nightly
 asset   rust-nightly any  cbe888c568b4c1863398a39cfafa8ea5df94e8fe4263dde3169bbc02f2bdc8fd https://static.rust-lang.org/dist/{version}/channel-rust-nightly.toml
 
