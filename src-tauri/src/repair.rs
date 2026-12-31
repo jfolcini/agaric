@@ -77,17 +77,6 @@ impl Repair {
         Self::CompletedAt,
         Self::PageAliases,
     ];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Orphans => "repair_orphans",
-            Self::JournalDuplicates => "repair_journal_duplicates",
-            Self::CompletedAt => "repair_completed_at",
-            Self::PageAliases => "repair_page_aliases",
-            Self::PropertyDefinitions => "repair_property_definitions",
-            Self::Attachments => "hydrate_attachments_into_engine",
-        }
-    }
 }
 
 /// Run every repair, logging each outcome. Never fails: an error is logged
@@ -207,7 +196,7 @@ async fn run_or_log(
     if let Err(e) = run(pool, device_id, materializer, repair).await {
         tracing::error!(
             error = %e,
-            repair = repair.label(),
+            ?repair,
             "content repair failed — boot continues; the next boot retries it \
              (#4728 / #4715 / #5074 / #5608)"
         );
@@ -222,7 +211,7 @@ async fn run(
     repair: Repair,
 ) -> Result<(), AppError> {
     let state = materializer.loro_state();
-    let mut tx = CommandTx::begin_immediate(pool, repair.label()).await?;
+    let mut tx = CommandTx::begin_immediate(pool, "content_repair").await?;
     tx.arm_engine_rollback(state);
 
     let mut restored = Vec::new();
@@ -278,7 +267,7 @@ async fn run(
     crate::materializer::reindex_restored_cohort_links(pool, &restored).await;
     crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
 
-    tracing::info!(repair = repair.label(), %summary, "content repair complete");
+    tracing::info!(?repair, %summary, "content repair complete");
     Ok(())
 }
 

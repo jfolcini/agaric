@@ -355,52 +355,6 @@ async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
     );
 }
 
-/// Disaster recovery keeps a ref to a block it projects later, here in another
-/// space: the holder, first, finds no row for the target, and the FK guard
-/// drops the ref.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_ref_to_a_block_it_projects_later_6236() {
-    const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
-    const TARGET_SPACE: &str = "01HZ00000000000000000000S2";
-    const HOLDER: &str = "01HZ0000000000000000000H01";
-    const TARGET: &str = "01HZ0000000000000000000T01";
-    let (pool, _dir) = test_pool().await;
-    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
-    let ref_def = agaric_store::op::PropertyDefState {
-        value_type: "ref".into(),
-        options: None,
-        multiple: false,
-        description: None,
-    };
-    engine
-        .apply_set_property_def(HOLDER_SPACE, "link", Some(&ref_def))
-        .unwrap();
-    add_space(&mut engine, HOLDER_SPACE, &[(HOLDER, "page", "Holder")]);
-    engine
-        .apply_set_property(HOLDER, "link", Some(TARGET))
-        .unwrap();
-    add_space(&mut engine, TARGET_SPACE, &[(TARGET, "page", "Target")]);
-    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
-
-    assert!(
-        reproject_blocks_from_engine(&pool).await.unwrap(),
-        "reprojection fired"
-    );
-
-    let link: Option<(Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT value_ref, value_text FROM block_properties WHERE block_id = ? AND key = 'link'",
-    )
-    .bind(HOLDER)
-    .fetch_optional(&pool)
-    .await
-    .unwrap();
-    assert_eq!(
-        link,
-        Some((Some(TARGET.to_owned()), None)),
-        "the holder keeps its ref to the target"
-    );
-}
-
 /// Disaster recovery rebuilds a list and the definition that holds
 /// it from the engine's saved snapshot: the definition's `multiple`, and
 /// the list's items in the order written, numbers as numbers.
@@ -472,11 +426,10 @@ async fn recovery_restores_a_list_and_its_definition_from_the_engine_6741() {
     );
 }
 
-/// Disaster recovery keeps the item of a ref list whose target it
-/// projects later, as it keeps a single ref, and leaves out the one whose
-/// target the doc does not hold.
+/// Disaster recovery keeps the item of a ref list whose target is in another
+/// space, and leaves out the one whose target the doc does not hold.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_ref_list_item_whose_target_it_projects_later_6741() {
+async fn recovery_keeps_a_ref_list_item_whose_target_is_in_another_space_6741() {
     use agaric_engine::loro::engine::PropertyValue;
     use agaric_store::op::{PropertyList, PropertyListItem};
     const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
@@ -527,15 +480,61 @@ async fn recovery_keeps_a_ref_list_item_whose_target_it_projects_later_6741() {
     assert_eq!(
         held,
         Some(format!(r#"["{TARGET}","{NEAR}"]"#)),
-        "the item projected later is kept, in order; the dangling one is not"
+        "the item in the other space is kept, in order; the dangling one is not"
     );
 }
 
-/// Disaster recovery keeps a tag it projects later, here in another space, and
-/// the holder's child inherits it: the holder, first, finds no row for the tag,
-/// and the FK guard drops the edge.
+/// Disaster recovery keeps what a space's own block holds: spaces are projected
+/// before every other block, so the FK guard finds no row yet for its tag, nor
+/// for the target of its ref.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_tag_it_projects_later_6236() {
+async fn recovery_keeps_the_tag_and_the_ref_of_a_spaces_own_block() {
+    const SPACE: &str = "01HZ00000000000000000000S1";
+    const TAG: &str = "01HZ0000000000000000000T01";
+    const TARGET: &str = "01HZ0000000000000000000P01";
+    let (pool, _dir) = test_pool().await;
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
+    let ref_def = agaric_store::op::PropertyDefState {
+        value_type: "ref".into(),
+        options: None,
+        multiple: false,
+        description: None,
+    };
+    engine
+        .apply_set_property_def(SPACE, "link", Some(&ref_def))
+        .unwrap();
+    add_space(
+        &mut engine,
+        SPACE,
+        &[(TAG, "tag", "urgent"), (TARGET, "page", "Target")],
+    );
+    engine.apply_add_tag(SPACE, TAG).unwrap();
+    engine
+        .apply_set_property(SPACE, "link", Some(TARGET))
+        .unwrap();
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
+
+    assert!(
+        reproject_blocks_from_engine(&pool).await.unwrap(),
+        "reprojection fired"
+    );
+
+    let held: (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT (SELECT tag_id FROM block_tags WHERE block_id = ?1), \
+                (SELECT value_ref FROM block_properties WHERE block_id = ?1 AND key = 'link')",
+    )
+    .bind(SPACE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(held, (Some(TAG.to_owned()), Some(TARGET.to_owned())));
+    assert!(!engine_reproject_pending(&pool).await.unwrap());
+}
+
+/// Disaster recovery keeps a tag of another space, and the holder's child
+/// inherits it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recovery_keeps_a_tag_of_another_space_6236() {
     const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
     const TAG_SPACE: &str = "01HZ00000000000000000000S2";
     const HOLDER: &str = "01HZ0000000000000000000H01";
@@ -575,7 +574,7 @@ async fn recovery_keeps_a_tag_it_projects_later_6236() {
     );
     assert!(
         !engine_reproject_pending(&pool).await.unwrap(),
-        "a rebuild whose tag maps all read is complete, so no retry is armed"
+        "a rebuild that skipped no block is complete, so no retry is armed"
     );
 }
 

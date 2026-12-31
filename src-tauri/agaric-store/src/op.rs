@@ -2061,6 +2061,24 @@ mod tests {
         }
     }
 
+    /// An undo's notice names the property it put back by this key, and an op of
+    /// anything else by its own words.
+    #[test]
+    fn only_a_set_and_a_delete_of_a_property_name_it() {
+        let named: Vec<(String, String)> = all_test_payloads()
+            .iter()
+            .filter_map(|op| Some((op.op_type_str().to_owned(), op.property_key()?.to_owned())))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                ("set_property", "priority"),
+                ("delete_property", "priority")
+            ]
+            .map(|(op, key)| (op.to_owned(), key.to_owned()))
+        );
+    }
+
     // -----------------------------------------------------------------------
     // 6. Deserialization from raw JSON (simulating DB reads)
     // -----------------------------------------------------------------------

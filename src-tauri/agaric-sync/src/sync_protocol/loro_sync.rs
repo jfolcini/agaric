@@ -615,9 +615,7 @@ pub async fn resolve_changed_page_ids(
         .map(|b| b.as_str().to_string())
         .collect();
     let mut visited: std::collections::HashSet<String> = frontier.iter().cloned().collect();
-    let mut rounds: u32 = 0;
     while !frontier.is_empty() {
-        rounds += 1;
         let payload = serde_json::Value::from(std::mem::take(&mut frontier)).to_string();
         // dynamic-sql: recursive ancestor CTE with a json_each seed list;
         // not expressible as a compile-checked `query!` form.
@@ -635,15 +633,6 @@ pub async fn resolve_changed_page_ids(
                 frontier.push(cur_id);
             }
         }
-    }
-    if rounds > 1 {
-        tracing::warn!(
-            rounds,
-            changed = changed_blocks.len(),
-            "changed-page resolution crossed the depth-100 ancestor-CTE cap; \
-             continued in batches (merged sync tree deeper than the local \
-             depth bound — R27)",
-        );
     }
     Ok(page_ids)
 }
@@ -850,9 +839,7 @@ where
 /// i.e. pre-transaction) `blocks` table.
 ///
 /// Split from [`report_parent_fk_violation`] so the counting is assertable
-/// without a tracing subscriber: the logging half needs a live 787 to reach,
-/// which the caller's whole tx has to produce, while what matters here is
-/// what the probe loop concludes.
+/// without a tracing subscriber.
 ///
 /// One batched [`absent_block_ids`] statement, not one `SELECT` per
 /// edge. The set this runs over is `block_states`, which on the untrusted
@@ -3170,6 +3157,42 @@ mod tests {
             before,
             "an empty id list must not reach the database"
         );
+    }
+
+    /// SQLite's own error names no row, so the log line is the only place a
+    /// failed import says which block points at nothing. A commit that fails for
+    /// another reason has no such edge to name.
+    #[tokio::test]
+    async fn a_foreign_key_failure_logs_the_dangling_edge_and_no_other_failure_does_4083() {
+        let (pool, dir) = test_pool().await;
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("PRAGMA defer_foreign_keys = ON")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+             VALUES ('child', 'content', '', 'nowhere', 1)",
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        let dangling = tx.commit().await.expect_err("the parent has no row");
+
+        let log = dir.path().join("log");
+        let _guard = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer(std::sync::Arc::new(std::fs::File::create(&log).unwrap()))
+                .finish(),
+        );
+        let edges = [("child", "nowhere")];
+        report_parent_fk_violation(&pool, &DocKey::vault(), &edges, &sqlx::Error::PoolClosed).await;
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "");
+
+        report_parent_fk_violation(&pool, &DocKey::vault(), &edges, &dangling).await;
+        let logged = std::fs::read_to_string(&log).unwrap();
+        assert!(logged.contains("child -> nowhere"), "got {logged:?}");
     }
 
     /// The 787 diagnostic probes once for the whole edge set, not once
