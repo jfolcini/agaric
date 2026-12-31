@@ -13,9 +13,10 @@
  * toolbar button), the pick inserts at the roving editor's caret, so taking
  * focus must not unmount that editor (`useEditorBlur`).
  *
- * The search box takes the focus as the first control in the shell. With an `autoFocus` of its own
- * it had it before the shell's focus trap listened, which then could not give it back when an
- * editor opened together with the picker took it a frame later.
+ * On touch without a keyboard the shell itself takes the focus: in the search box it would bring up
+ * the soft keyboard, over the emoji. Else the search box does, as the first control in the shell.
+ * With an `autoFocus` of its own it had it before the shell's focus trap listened, which then could
+ * not give it back when an editor opened together with the picker took it a frame later.
  */
 
 import { useCallback } from 'react'
@@ -36,6 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 
 export interface EmojiPickerDialogProps {
@@ -58,6 +60,12 @@ export function EmojiPickerDialog({
 }: EmojiPickerDialogProps) {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
+  const hasKeyboard = useKeyboardHints()
+  const focusShell = (event: Event) => {
+    if (hasKeyboard) return
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).focus()
+  }
 
   const handleSelect = useCallback(
     (char: string) => {
@@ -70,7 +78,7 @@ export function EmojiPickerDialog({
   if (phoneLayout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" data-editor-portal="">
+        <SheetContent side="bottom" data-editor-portal="" onOpenAutoFocus={focusShell}>
           <SheetHeader>
             <SheetTitle>{heading ?? t('emojiPicker.title')}</SheetTitle>
             <SheetDescription className="sr-only">
@@ -87,7 +95,11 @@ export function EmojiPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Mouse: just wider than the 8-column grid. Touch keeps the room its
           44px category tabs and skin-tone buttons need. */}
-      <DialogContent className="sm:max-w-sm coarse:sm:max-w-md" data-editor-portal="">
+      <DialogContent
+        className="sm:max-w-sm coarse:sm:max-w-md"
+        data-editor-portal=""
+        onOpenAutoFocus={focusShell}
+      >
         <DialogHeader>
           <DialogTitle>{heading ?? t('emojiPicker.title')}</DialogTitle>
           <DialogDescription className="sr-only">

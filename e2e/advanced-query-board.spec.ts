@@ -179,6 +179,24 @@ test('the board scrolls sideways inside a phone-width view @search @mobile', asy
   await expect(column(page, 'No value')).toBeInViewport()
 })
 
+test("a long address wraps inside its card, clear of the card's menu @search @mobile", async ({
+  page,
+}) => {
+  const address = `https://example.org/${'a/very/long/address/'.repeat(4)}`
+  await seedSearchBlocks(page, [{ content: address, todo: 'TODO' }])
+  await page.setViewportSize({ width: 412, height: 815 })
+  await openStateBoard(page)
+  const long = card(page, 'TODO', address)
+  await expect(long).toHaveCount(1)
+  const past = await long.evaluate((el) => {
+    const text = document.createRange()
+    text.selectNodeContents(el)
+    const rights = [...text.getClientRects()].map((r) => r.right)
+    return Math.max(...rights) - el.getBoundingClientRect().right
+  })
+  expect(past).toBeLessThanOrEqual(0)
+})
+
 test('a card dragged onto another column moves there, and the toast takes it back @search', async ({
   page,
 }) => {

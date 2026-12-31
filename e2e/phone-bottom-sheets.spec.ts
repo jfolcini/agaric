@@ -250,6 +250,22 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
     await expectBottomSheet(page, page.getByTestId('date-picker-popup'))
   })
 
+  test('the emoji picker opens without the keyboard, on its emoji, and a tap in its field brings it', async ({
+    page,
+  }) => {
+    // Chromium reports a keyboard layout even when emulating a phone; a bare phone has none.
+    await page.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, 'keyboard'))
+    await waitForBoot(page)
+    await openPageMobile(page, PAGE)
+    await page.getByRole('button', { name: 'Page actions' }).tap()
+    await page.getByRole('menuitem', { name: 'Set icon…' }).tap()
+    const picker = page.getByRole('dialog', { name: 'Page icon' })
+    await expect(picker).toBeFocused()
+    const field = picker.getByRole('searchbox', { name: 'Search emoji' })
+    await field.tap()
+    await expect(field).toBeFocused()
+  })
+
   test('the search sheet has one close button and no grab bar', async ({ page }) => {
     const sheet = await openFindInPageMobile(page)
     await expect(sheet.getByRole('button', { name: /^Close/ })).toHaveCount(1)
@@ -268,25 +284,24 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
       page.getByTestId('search-sheet').evaluate((sheet) => {
         const group = sheet.querySelector('[data-slot="toggle-group"]') as HTMLElement
         const item = group.querySelector('[data-slot="toggle-group-item"]') as HTMLElement
-        const body = sheet.querySelector('[data-slot="sheet-body"]') as HTMLElement
+        const body = sheet.querySelector('[data-testid="search-sheet-all-pages"]')
         const cs = getComputedStyle(group)
         const frame = ['borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom']
           .map((k) => parseFloat(cs[k as keyof CSSStyleDeclaration] as string))
           .reduce((a, b) => a + b, 0)
         const g = group.getBoundingClientRect()
         const s = sheet.getBoundingClientRect()
-        const b = body.getBoundingClientRect()
+        const b = body?.getBoundingClientRect()
         return {
           groupOverSegment: Math.round(g.height - item.getBoundingClientRect().height - frame),
-          gapToBody: Math.round(b.top - g.bottom),
-          bodyToSheetEnd: Math.round(
-            s.bottom - parseFloat(getComputedStyle(sheet).paddingBottom) - b.bottom,
-          ),
+          gapToBody: b && Math.round(b.top - g.bottom),
+          bodyToSheetEnd:
+            b &&
+            Math.round(s.bottom - parseFloat(getComputedStyle(sheet).paddingBottom) - b.bottom),
         }
       })
     // All pages: a fixed-height sheet, which once stretched the toggle down to the palette.
-    // The body's -my-1 overhangs the sheet's padding by 4 px.
-    expect(await layout()).toEqual({ groupOverSegment: 0, gapToBody: 12, bodyToSheetEnd: -4 })
+    expect(await layout()).toEqual({ groupOverSegment: 0, gapToBody: 16, bodyToSheetEnd: 0 })
 
     await page.getByTestId('search-sheet-segment-in-page').click()
     await expect(page.getByTestId('search-sheet-in-page-empty')).toBeVisible()

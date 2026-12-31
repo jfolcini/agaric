@@ -233,7 +233,7 @@ export function TrashRowItem({
       <div
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell in a CSS-grid aria grid; <td> requires table ancestry and breaks the flex layout
         role="gridcell"
-        className="trash-item-actions flex items-center gap-2"
+        className="trash-item-actions flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >

@@ -58,6 +58,10 @@ function hold(ms = LONG_PRESS_DELAY) {
   })
 }
 
+/** Whether the web view may start a selection on `target`. */
+const selectionStarts = (target: Element): boolean =>
+  target.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))
+
 describe('useBlockTouchLongPress', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -178,6 +182,31 @@ describe('useBlockTouchLongPress', () => {
     hook.unmount()
   })
 
+  // Android takes the touch away once the word its long press selects shows.
+  it('lets no selection start from the touch until its release', () => {
+    const hook = setup()
+    expect(selectionStarts(document.body)).toBe(true)
+    touchStart(hook, [{ x: 100, y: 200 }])
+    expect(selectionStarts(document.body)).toBe(false)
+    hold()
+    expect(selectionStarts(document.body)).toBe(false)
+    touchEnd(hook)
+    expect(selectionStarts(document.body)).toBe(true)
+    hook.unmount()
+  })
+
+  it.each<[string, (hook: Hook) => void]>([
+    ['a scroll', (hook) => touchMove(hook, [{ x: 100, y: 240 }])],
+    ['a touchcancel', (hook) => hook.result.current.handleTouchCancel()],
+    ['the unmount', (hook) => hook.unmount()],
+  ])('lets a selection start again after %s', (_name, end) => {
+    const hook = setup()
+    touchStart(hook, [{ x: 100, y: 200 }])
+    end(hook)
+    expect(selectionStarts(document.body)).toBe(true)
+    hook.unmount()
+  })
+
   // ── Before the hold ─────────────────────────────────────────────────
 
   it('does not open the menu if the touch ends before the hold', () => {
@@ -264,20 +293,15 @@ describe('useBlockTouchLongPress', () => {
       const word = document.createElement('span')
       editorEl.append(word)
       document.body.append(editorEl)
-      const removeAllRanges = vi.fn()
-      const getSelectionSpy = vi
-        .spyOn(window, 'getSelection')
-        .mockReturnValue({ removeAllRanges } as unknown as Selection)
 
       touchStart(hook, [{ x: 100, y: 200 }], { target: word })
+      expect(selectionStarts(word)).toBe(true)
       hold()
       touchEnd(hook)
 
       expect(mockedHaptic).not.toHaveBeenCalled()
-      expect(removeAllRanges).not.toHaveBeenCalled()
       expect(hook.openContextMenu).not.toHaveBeenCalled()
 
-      getSelectionSpy.mockRestore()
       editorEl.remove()
       hook.unmount()
     })
@@ -395,6 +419,34 @@ describe('useBlockTouchLongPress', () => {
     act(() => {
       hook.result.current.handleContextMenu({
         nativeEvent: new PointerEvent('contextmenu', { pointerType }),
+        preventDefault,
+        clientX: 1,
+        clientY: 2,
+        target: text,
+      } as unknown as React.MouseEvent)
+    })
+    expect(preventDefault).toHaveBeenCalledTimes(opens ? 1 : 0)
+    expect(hook.openContextMenu).toHaveBeenCalledTimes(opens ? 1 : 0)
+    hook.unmount()
+  })
+
+  // Android sends the `contextmenu` of a double tap, which selects a word, as a mouse's.
+  it.each([
+    ['of a double tap opens nothing', 18, false],
+    ['of a mouse, later on, opens the menu', LONG_PRESS_DELAY, true],
+  ])('in the open editor’s text a mouse contextmenu %s', (_name, after, opens) => {
+    const hook = setup()
+    const text = document.createElement('div')
+    text.contentEditable = 'true'
+    const preventDefault = vi.fn()
+    act(() => {
+      hook.result.current.handleTouchEnd({
+        target: text,
+        timeStamp: 1000,
+      } as unknown as React.TouchEvent)
+      hook.result.current.handleContextMenu({
+        nativeEvent: new PointerEvent('contextmenu', { pointerType: 'mouse' }),
+        timeStamp: 1000 + after,
         preventDefault,
         clientX: 1,
         clientY: 2,

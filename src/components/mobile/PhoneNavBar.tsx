@@ -28,6 +28,12 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const CELL = 'group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 outline-none'
 
+/** How far the names grow with Android's text size: the longest still fits a cell of a 360 px phone. */
+const MAX_NAME_SCALE = 1.3
+
+/** Android's text size, by which its web view multiplies every font size, `html`'s 16 px too. */
+const systemTextScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+
 /**
  * The look of a cell under a finger. `:active` alone is too late: a touch gets it after a moment,
  * and by then a tap may have begun to draw the next view, which nothing is painted before.
@@ -71,7 +77,7 @@ function NavCell({
       >
         <Icon className="size-6" aria-hidden="true" />
       </span>
-      <span className={short ? 'sr-only' : 'max-w-full truncate text-xs leading-4'}>{label}</span>
+      <span className={short ? 'sr-only' : 'max-w-full truncate leading-[calc(4/3)]'}>{label}</span>
     </button>
   )
 }
@@ -90,6 +96,8 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
   const currentView = useNavigationStore((s) => s.currentView)
   const setView = useNavigationStore((s) => s.setView)
   const capturePressed = usePressed()
+  // A change of it starts the web view anew.
+  const [nameSize] = useState(() => 0.75 * Math.min(1, MAX_NAME_SCALE / systemTextScale()))
   const [journal, agenda] = useJournalNavRows(currentView, setView)
   const shown = !typing && !toolbarPinned && (scrolledUp || !short)
 
@@ -125,6 +133,7 @@ function PhoneNavBarContent({ setQuickCaptureOpen }: PhoneNavBarProps): React.Re
     <nav
       aria-label={t('phoneNav.label')}
       data-testid="phone-nav-bar"
+      style={{ fontSize: `${nameSize}rem` }}
       // `invisible` takes a hidden bar out of the tab order and the accessibility tree too.
       className={cn(
         'fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--nav-bar-h)+var(--safe-area-bottom))] border-t bg-background pb-(--safe-area-bottom)',

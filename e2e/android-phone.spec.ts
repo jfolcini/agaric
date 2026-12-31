@@ -417,6 +417,42 @@ test("a connected keyboard's Shift+Enter at a line's end adds one line break, al
   await expect(lines).toHaveText([first as string, 'end', ...rest])
 })
 
+test('Back closes Edit as Markdown, asking first about unsaved text, before it leaves the page @mobile @editor @markdown', async ({
+  page,
+}) => {
+  await keepBackChannel(page)
+  await waitForBoot(page)
+  await openPageMobile(page, 'Quick Notes')
+  const source = page.getByRole('textbox', { name: 'Markdown source', exact: true })
+  const editAsMarkdown = async () => {
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).tap()
+    await expect(source).toBeFocused()
+  }
+  await editAsMarkdown()
+  await pressBack(page)
+  await expect(source).toHaveCount(0)
+  await expect(pageTitle(page)).toHaveText('Quick Notes')
+
+  await editAsMarkdown()
+  await page.keyboard.type('Unsaved ')
+  // The keyboard's own Back comes first on a phone, and leaves the text without the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await pressBack(page)
+  const question = page.getByRole('dialog')
+  await expect(question).toBeVisible()
+  await pressBack(page)
+  await expect(question).toHaveCount(0)
+  await expect(source).toContainText('Unsaved ')
+  await pressBack(page)
+  await question.getByRole('button', { name: 'Discard', exact: true }).tap()
+  await expect(source).toHaveCount(0)
+  await expect(pageTitle(page)).toHaveText('Quick Notes')
+
+  await pressBack(page)
+  await expect(pageTitle(page)).toHaveCount(0)
+})
+
 test('Back ends a selection of blocks before it leaves the page @mobile @editor', async ({
   page,
 }) => {
