@@ -85,7 +85,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
     if (!settles.current || pending) return
     settles.current = false
     if (focusIsFree()) row.current?.querySelector<HTMLElement>('input, [data-edit]')?.focus()
-  })
+  }, [pending, editing])
 
   const handleEdit = useCallback(() => {
     setDraft(localKeys(shortcut, t))
