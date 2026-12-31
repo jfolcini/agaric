@@ -4,7 +4,7 @@
 
 ## Global stores
 
-Singletons (`useBlockStore`, `useNavigationStore`, …): `getState()` / `setState()` directly, no rendering. Reset in `beforeEach` — they leak between tests.
+Singletons (`useBlockStore`, `useNavigationStore`, …): `getState()` / `setState()` directly, no rendering. `src/test-setup.ts` resets every store and empties storage before each test.
 
 ```ts
 beforeEach(() => {
