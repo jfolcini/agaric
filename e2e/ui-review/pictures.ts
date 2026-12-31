@@ -12,7 +12,6 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 import { ipc, navigateToView } from '../helpers'
 import { goToPage, type JournalMode, journalMode, type Scene } from './app'
-import { demo } from './demo'
 import { seeded, writer } from './seed'
 import type { SetName } from './sets'
 
@@ -58,11 +57,6 @@ async function search({ page }: Scene): Promise<void> {
   await box.press('Enter')
   await expect(page.getByText(/matches in/)).toBeVisible()
   await box.blur()
-}
-
-async function graph({ page }: Scene): Promise<void> {
-  await navigateToView(page, 'Graph')
-  await expect(page.getByTestId('graph-svg')).toBeVisible()
 }
 
 /** The day in Fly agaric, light, and past a slanted cut, between the notes and the tasks, in Foxfire, dark. */
@@ -130,24 +124,19 @@ export const PICTURES: Record<'readme' | 'appimagehub' | 'stores', readonly Pict
     { name: 'agenda', set: 'appimagehub-light', open: journal('Agenda') },
     { name: 'week', set: 'appimagehub-wide-light', open: fullWeek },
   ],
-  // The Snap Store and the Microsoft Store: uploaded by hand, so not kept here.
+  // The Snap Store's and the Microsoft Store's, which each release uploads. Their
+  // order and captions are in `packaging/msstore/listing.md`; the banner is the Snap Store's.
   stores: [
     { name: 'day', set: 'store-light', open: journal('Day') },
     { name: 'week', set: 'store-wide-light', open: fullWeek },
-    { name: 'month', set: 'store-dark', open: journal('Month') },
-    { name: 'agenda', set: 'store-dark', open: journal('Agenda') },
-    { name: 'graph', set: 'store-dark', open: graph },
     { name: 'page', set: 'store-dark', open: garden },
-    { name: 'search', set: 'store-dracula', open: search },
     { name: 'looks', set: 'store-fly-agaric-light', open: looks },
     { name: 'banner', set: 'banner-light', open: banner },
-    { name: 'demo', set: 'demo-light', open: demo },
   ],
 }
 
 export async function pictures(scene: Scene): Promise<void> {
-  await seedGarden(scene.page, scene.set !== 'demo-light')
-  if (scene.set === 'demo-light') return demo(scene)
+  await seedGarden(scene.page)
   for (const { name, set, open } of Object.values(PICTURES).flat()) {
     if (set === scene.set) await scene.shot(name, () => open(scene))
   }
@@ -156,9 +145,8 @@ export async function pictures(scene: Scene): Promise<void> {
 /**
  * A month of one person's notes, in place of the mock's: a kitchen garden, a
  * trip to Lisbon and a reading list. Written in time order, as `seedShowcase`.
- * Without the `evening`, today's page ends where the demo's window does.
  */
-async function seedGarden(page: Page, evening: boolean): Promise<void> {
+async function seedGarden(page: Page): Promise<void> {
   const { at, tag, block, blocks, pageOf, prop, task, trash } = writer(page)
   const today = SEED_IDS.PAGE_DAILY
   // A page takes its blocks along. The app has today's open, so only its blocks go.
@@ -325,14 +313,12 @@ async function seedGarden(page: Page, evening: boolean): Promise<void> {
     tags: [home],
   })
   await task(today, 'Return the library books', { state: 'DONE', due: '2026-11-25' })
-  if (evening) {
-    await block(today, '## Evening')
-    await blocks(
-      today,
-      `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up. Something to try in May.`,
-      '> All flourishing is mutual.',
-      `Ask [[${maya}]] for squash seeds. #[${gardenTag}]`,
-    )
-  }
+  await block(today, '## Evening')
+  await blocks(
+    today,
+    `Two more chapters of *Braiding Sweetgrass*. The part about the three sisters belongs in bed 2: beans, squash and corn hold each other up. Something to try in May.`,
+    '> All flourishing is mutual.',
+    `Ask [[${maya}]] for squash seeds. #[${gardenTag}]`,
+  )
   await seeded(page)
 }
