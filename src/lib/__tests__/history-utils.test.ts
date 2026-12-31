@@ -10,6 +10,7 @@ import {
   getPayloadDisplayContent,
   getPayloadRawContent,
   getPropertyPayload,
+  getRestorableText,
   groupEdits,
   OP_TYPE_LABEL_KEYS,
   opTypeLabel,
@@ -75,6 +76,11 @@ describe('groupEdits', () => {
     expect(seqs([op(2), other, op(0)])).toEqual([[2], [1], [0]])
   })
 
+  it('keeps edits apart whose payload does not say which block they changed', () => {
+    const payload = 'not json'
+    expect(seqs([op(1, { payload }), op(0, { payload })])).toEqual([[1], [0]])
+  })
+
   it('puts the edits of one revert together, and keeps the revert of it apart', () => {
     const second = 1 / 60
     const undo = (seq: number, minutes: number) =>
@@ -108,6 +114,14 @@ describe('getPayloadRawContent', () => {
   it('returns null when no text fields exist', () => {
     const entry = makeEntry(JSON.stringify({ other: 'value' }))
     expect(getPayloadRawContent(entry)).toBeNull()
+  })
+
+  it('names the tag of a tag op as a block does', () => {
+    for (const op of ['add_tag', 'remove_tag']) {
+      expect(getPayloadRawContent(makeEntry('{"block_id":"B1","tag_id":"TAG1"}', op))).toBe(
+        '#[TAG1]',
+      )
+    }
   })
 
   it('preserves ULID tokens in raw content', () => {
@@ -554,6 +568,20 @@ describe('getPropertyPayload', () => {
  *   true arm and returns `parsed`, which is that same `null`. The operand stays:
  *   it narrows `object | null` to `object`, so the cast does not hide a `null`.
  */
+describe('getRestorableText', () => {
+  it.each([
+    ['edit_block', '{"block_id":"B1","to_text":"new words"}', 'new words'],
+    ['edit_block', '{"block_id":"B1","to_text":""}', ''],
+    ['create_block', '{"block_id":"B1","content":"first words"}', 'first words'],
+    // Every block starts out empty: there is nothing in that to go back to.
+    ['create_block', '{"block_id":"B1","content":""}', null],
+    ['set_property', '{"block_id":"B1","key":"effort","value_text":"2h"}', null],
+    ['edit_block', 'not json', null],
+  ])('gives back from %s %s: %j', (opType, payload, text) => {
+    expect(getRestorableText(makeEntry(payload, opType))).toBe(text)
+  })
+})
+
 describe('parsePayloadObject', () => {
   it('returns the parsed object for an object payload', () => {
     expect(parsePayloadObject('{"block_id":"B1"}')).toEqual({ block_id: 'B1' })
