@@ -20,7 +20,7 @@ Asked: five faults seen on GNOME 46 under Wayland with the packaged app, fixed f
 - The table uses the `::-webkit-scrollbar` rules every `ScrollArea` has (`controls.css`).
 - `PageModeEditor` holds the place (`holdScroll`) instead of setting it once. `holdScroll` takes the mode whose rows it looks for, because block mode's tree is still on screen as page mode opens. A wheel, a press or a key ends the hold.
 - The tooltip: Radix closes on the next `pointermove` after the pointer has left the trigger, and outside the window there is none. The shared `Tooltip` listens for `mouseleave` on the document's root while it is open.
-- Quit: a page still starting has `listen` calls that hold every worker until the main thread runs their script, and at quit the main thread waited for the compaction check, which needs a worker. It now waits 5 s at most. Skipping the check loses nothing: every engine write is durable without it. `durability_cost` puts a snapshot pass of 10K blocks under 0.2 s in a debug build. Tauri's `tracing` feature is what makes `listen` wait; the IPC traces need it, so it stays.
+- Quit: a page still starting has `listen` calls that hold every worker until the main thread runs their script, and at quit the main thread waited for the compaction check, which needs a worker. It now waits 5 s at most. A check cut short costs no more than a kill does: a snapshot pass is one transaction, and the next boot repeats the index work of a cursor left behind. `durability_cost` puts a snapshot pass of 10K blocks under 0.2 s in a debug build. Tauri's `tracing` feature is what makes `listen` wait; the IPC traces need it, so it stays.
 
 ## Traps
 
@@ -42,7 +42,7 @@ The size under Wayland and the colour of the first frame: every lane runs under 
 
 ## Review
 
-An independent reviewer read the branch and ran its reds again. Two findings, both fixed here: the closed table lacked `table-bar-room`, so the next block moved 10 px when a wide table was opened and left; and the hang at quit.
+An independent reviewer read the branch and ran its reds again. Two findings, both fixed here: the closed table lacked `table-bar-room`, so the next block moved 10 px when a wide table was opened and left; and the hang at quit. A second look at the two fixes found nothing.
 
 ## Ran
 
