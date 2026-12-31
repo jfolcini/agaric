@@ -101,7 +101,7 @@ async function main() {
   start()
   await choose(PASTE)
   await waitFor(`'${PASTE}' did not read the HTML another run of the app copied`, (nodes) =>
-    nodes.find((n) => n.label.includes(lead + link)),
+    nodes.find((n) => n.label === lead + link),
   )
   console.log(`OK: '${PASTE}' reads a copy with HTML that is not this run's own`)
 }

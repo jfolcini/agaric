@@ -23,8 +23,8 @@ export interface AndroidShareBridge {
   takePendingAction: () => string | null
   setShortcutLabels: (capture: string, today: string, search: string) => void
   showKeyboard: () => void
-  /** The clipboard's text, empty where it holds none. */
-  readClipboard: () => string
+  /** The clipboard's text, or `null` where it holds none. */
+  readClipboard: () => string | null
   /** Offers `text` to the other apps; a mail takes `title` as its subject. */
   shareText: (title: string, text: string) => void
 }
@@ -83,7 +83,7 @@ export function showKeyboard(): void {
 }
 
 /**
- * The text on Android's clipboard, or `null` off Android. The clipboard plugin
+ * The text on Android's clipboard, or `null` where it has none and off Android. The clipboard plugin
  * refuses a clip that has HTML there, our own copies and a browser's, and the
  * web view may not read the clipboard at all.
  */

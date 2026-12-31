@@ -352,13 +352,12 @@ class MainActivity : TauriActivity() {
     }
 
     /**
-     * The clipboard's text, empty where it holds none. A clip with HTML carries its text
+     * The clipboard's text, null where it holds none. A clip with HTML carries its text
      * without naming the `text/plain` type, for which the clipboard plugin refuses it.
      */
     @JavascriptInterface
-    fun readClipboard(): String =
-      getSystemService(ClipboardManager::class.java).primaryClip
-        ?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString().orEmpty()
+    fun readClipboard(): String? =
+      getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
 
     /** Offers [text] to the other apps; a mail takes [title] as its subject. */
     @JavascriptInterface

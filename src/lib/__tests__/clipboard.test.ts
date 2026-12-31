@@ -239,11 +239,11 @@ describe('writeCopy, and readText of what it wrote', () => {
       expect(await readPlainText()).toBe(COPY.text)
     })
 
-    it("another app's reads as its text, and an empty clipboard as none", async () => {
+    it("another app's reads as its text, and a picture is refused, for the paste to say so", async () => {
       const { readText } = await import('@/lib/clipboard')
-      readClipboard.mockReturnValueOnce('from Chrome').mockReturnValueOnce('')
+      readClipboard.mockReturnValueOnce('from Chrome').mockReturnValueOnce(null)
       expect(await readText()).toBe('from Chrome')
-      expect(await readText()).toBe('')
+      await expect(readText()).rejects.toThrow('Read permission denied')
     })
   })
 
