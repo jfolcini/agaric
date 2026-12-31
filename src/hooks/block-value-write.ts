@@ -152,10 +152,6 @@ function taskStateMessage(task: RowTask, state: TodoState | null): UiCopy {
   return t('taskRow.set', { text, state })
 }
 
-/** `message`, and the day a repeating task is back. */
-const withNext = (message: UiCopy, nextDate: string | null | undefined): UiCopy =>
-  nextDate ? t('taskRow.withNext', { message, day: dayInSentence(nextDate) }) : message
-
 function taskDatesMessage(task: Pick<BlockRow, 'content'>, dates: TaskDates): UiCopy {
   const text = nameOf(task)
   const { due_date: due, scheduled_date: scheduled } = dates
@@ -229,7 +225,13 @@ export function setRowTaskState(task: RowTask, to: TodoState | 'next'): Promise<
           return { refs: set.op_refs }
         },
         {
-          done: () => withNext(taskStateMessage(drawn, state), nextDate),
+          done: () => {
+            const message = taskStateMessage(drawn, state)
+            // The day a repeating task is back.
+            return nextDate
+              ? t('taskRow.withNext', { message, day: dayInSentence(nextDate) })
+              : message
+          },
           failed: t('blockTree.setTaskStateFailed'),
         },
       )

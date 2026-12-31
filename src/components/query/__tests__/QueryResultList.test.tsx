@@ -432,6 +432,41 @@ describe('QueryResultList', () => {
     expect(within(rowA).getByTestId('priority-badge')).toHaveAttribute('tabindex', '-1')
   })
 
+  it('No date in a task’s menu takes its date away, and a task without one has no such row', async () => {
+    stubInvoke(vi.mocked(invoke), { set_property_batch: () => ({ updated: 1, op_refs: [] }) })
+    render(
+      <QueryResultList
+        results={[
+          makeBlock({ id: 'A', content: 'Task A', todo_state: 'TODO', page_id: 'P1' }),
+          makeBlock({
+            id: 'B',
+            content: 'Task B',
+            todo_state: 'TODO',
+            page_id: 'P1',
+            due_date: '2099-08-09',
+          }),
+        ]}
+        pageTitles={new Map([['P1', 'Roadmap']])}
+      />,
+    )
+    const [undated, dated] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    fireEvent.contextMenu(undated)
+    await screen.findByRole('menuitem', { name: t('taskRow.menuPickDate') })
+    expect(screen.queryByRole('menuitem', { name: t('agenda.noDate') })).toBeNull()
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+    fireEvent.contextMenu(dated)
+    fireEvent.click(await screen.findByRole('menuitem', { name: t('agenda.noDate') }))
+    await waitFor(() =>
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('set_property_batch', {
+        blockIds: ['B'],
+        key: 'due_date',
+        value: null,
+      }),
+    )
+  })
+
   it('goes on from the row whose date was clicked, not from the cursor', async () => {
     stubInvoke(vi.mocked(invoke), {})
     const user = userEvent.setup()

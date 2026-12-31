@@ -17,9 +17,9 @@
 use super::datetime_operand::LocalDay;
 use crate::db::IGNORE_CASE;
 use crate::fts::glob_spellings;
+use agaric_core::date_validation::{is_valid_iso_date, local_day_start};
 use agaric_core::error::{AppError, ValidationCode};
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
 use std::collections::HashSet;
 
 // ── Primitive enum ────────────────────────────────────────────────────────
@@ -351,19 +351,18 @@ impl LastEditedSpec {
     /// accepted. The error carries `ValidationCode::InvalidDateFilter`, the
     /// code the frontend keys on.
     ///
-    /// This runs `last_edited_bound_ms` — the same parse the compiler runs,
-    /// on the same derived string — so anything this accepts, the compiler can
-    /// parse. Checking a looser grammar here would let a bound through that
-    /// aborts there.
+    /// This runs `last_edited_bound_ms` — the same parse the compiler runs, so
+    /// anything this accepts, the compiler can parse. Checking a looser grammar
+    /// here would let a bound through that aborts there.
     pub fn validate(&self) -> Result<(), AppError> {
         let Self::Range { start, end } = self else {
             return Ok(());
         };
-        for (label, value, anchor) in [
-            ("range start", start, DAY_START),
-            ("range end", end, DAY_END),
+        for (label, value, edge) in [
+            ("range start", start, DayEdge::Start),
+            ("range end", end, DayEdge::End),
         ] {
-            if last_edited_bound_ms(value, anchor).is_none() {
+            if last_edited_bound_ms(value, edge).is_none() {
                 return Err(AppError::validation_coded(
                     ValidationCode::InvalidDateFilter,
                     format!("{label} expected YYYY-MM-DD or RFC 3339, got '{value}'"),
@@ -419,29 +418,32 @@ impl DatePredicate {
     }
 }
 
-/// Time-of-day appended to a bare-date `start` bound: midnight, at or before
-/// any same-day edit.
-const DAY_START: &str = "T00:00:00Z";
-/// Time-of-day appended to a bare-date `end` bound: the last instant of the
-/// day, so daytime edits on the end day are included.
-const DAY_END: &str = "T23:59:59.999Z";
+/// Which end of a bare date a `Range` bound is: its first instant on this
+/// device, or its last, so that daytime edits on the end day are included.
+#[derive(Clone, Copy)]
+enum DayEdge {
+    Start,
+    End,
+}
 
 /// Epoch-ms for one `LastEdited` `Range` bound, or `None` when the bound is not
 /// a timestamp this can parse.
 ///
 /// A bound that already carries a `T` is a full RFC 3339 instant and converts
-/// verbatim; a bare calendar date is anchored with `anchor` first. Both
+/// verbatim; a bare calendar date is that `edge` of the day. Both
 /// [`LastEditedSpec::validate`] and [`compile_last_edited_against`] go
 /// through here, so the set of strings they accept cannot drift apart.
-fn last_edited_bound_ms(value: &str, anchor: &str) -> Option<i64> {
-    let ts = if value.contains('T') {
-        Cow::Borrowed(value)
-    } else {
-        Cow::Owned(format!("{value}{anchor}"))
-    };
-    chrono::DateTime::parse_from_rfc3339(&ts)
-        .ok()
-        .map(|d| d.timestamp_millis())
+fn last_edited_bound_ms(value: &str, edge: DayEdge) -> Option<i64> {
+    if !is_valid_iso_date(value) {
+        let instant = chrono::DateTime::parse_from_rfc3339(value).ok()?;
+        return Some(instant.timestamp_millis());
+    }
+    let day: chrono::NaiveDate = value.parse().ok()?;
+    let start_ms = |day| Some(local_day_start(day, &chrono::Local)?.timestamp_millis());
+    match edge {
+        DayEdge::Start => start_ms(day),
+        DayEdge::End => Some(start_ms(day.succ_opt()?)? - 1),
+    }
 }
 
 /// SQL for the creation time (epoch-ms) embedded in a block id: a ULID's
@@ -479,10 +481,9 @@ pub fn last_edited_ms_sql(id_expr: &str) -> String {
 ///
 /// **End-of-day inclusivity:** the Range `end` bound is a *user-facing
 /// calendar window* — selecting `… AND 2026-03-01` means "up to and including
-/// all of March 1st". A bare (`YYYY-MM-DD`, no `T`) `end` is extended to the
-/// last instant of that day (`T23:59:59.999Z`) before conversion to epoch-ms;
-/// a bare `start` converts to midnight, already at/before any same-day edit.
-/// A bound that carries a `T` (full RFC 3339, also accepted by
+/// all of March 1st". A bare (`YYYY-MM-DD`) `end` is the last instant of that
+/// day on this device, a bare `start` its first.
+/// A full RFC 3339 bound (also accepted by
 /// [`LastEditedSpec::validate`]) is converted verbatim.
 ///
 /// The "now − N days" boundary is computed in SQLite as epoch-ms:
@@ -493,8 +494,8 @@ fn compile_last_edited_against(spec: &LastEditedSpec, last_edited: &str) -> Wher
     // against this same function, so `None` here means a validation bypass.
     // An epoch-0 bound matches nothing, so the user's filter would quietly
     // return the wrong rows — fail loudly in every build instead.
-    fn to_ms(value: &str, anchor: &str) -> i64 {
-        last_edited_bound_ms(value, anchor).unwrap_or_else(|| {
+    fn to_ms(value: &str, edge: DayEdge) -> i64 {
+        last_edited_bound_ms(value, edge).unwrap_or_else(|| {
             panic!(
                 "last_edited Range bound must be a timestamp \
                  `LastEditedSpec::validate` accepts, got '{value}'"
@@ -513,8 +514,8 @@ fn compile_last_edited_against(spec: &LastEditedSpec, last_edited: &str) -> Wher
         LastEditedSpec::Range { start, end } => WhereClause::new(
             format!("{last_edited} >= ? AND {last_edited} <= ?"),
             vec![
-                Bind::Int(to_ms(start, DAY_START)),
-                Bind::Int(to_ms(end, DAY_END)),
+                Bind::Int(to_ms(start, DayEdge::Start)),
+                Bind::Int(to_ms(end, DayEdge::End)),
             ],
         ),
     }
@@ -2505,8 +2506,13 @@ mod tests {
         // A bare `YYYY-MM-DD` end is extended to the last
         // instant of that day so daytime edits on the end day are INCLUDED.
         // Bounds are converted to INTEGER epoch-ms (matching
-        // `op_log.created_at`); a bare `start` is anchored at
-        // midnight. The clause is `>= start_ms AND <= end_ms`.
+        // `op_log.created_at`); a bare `start` is the day's midnight. Both
+        // are this device's. The clause is `>= start_ms AND <= end_ms`.
+        let local = |text: &str| {
+            let at: chrono::NaiveDateTime = text.parse().unwrap();
+            let at = at.and_local_timezone(chrono::Local).unwrap();
+            Bind::Int(at.timestamp_millis())
+        };
         let p = PagesProjection;
         let bare = p.compile(&FilterPrimitive::LastEdited {
             spec: LastEditedSpec::Range {
@@ -2522,8 +2528,8 @@ mod tests {
         assert_eq!(
             bare.binds,
             vec![
-                Bind::Int(1_769_904_000_000), // 2026-02-01T00:00:00Z (midnight)
-                Bind::Int(1_772_409_599_999), // 2026-03-01T23:59:59.999Z (end of day)
+                local("2026-02-01T00:00:00"),
+                local("2026-03-01T23:59:59.999"),
             ],
             "a bare-date end must be extended to end-of-day; bare start anchored at midnight"
         );

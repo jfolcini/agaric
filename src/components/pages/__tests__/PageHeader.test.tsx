@@ -2619,7 +2619,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Properties' })
     expect(
-      within(dialog).getByLabelText(t('pageProperty.valueLabel', { key: 'status' })),
+      within(dialog).getByLabelText(t('pageProperty.valueLabel', { key: 'Status' })),
     ).toHaveValue('active')
   })
 

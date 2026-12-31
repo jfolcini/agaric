@@ -1255,7 +1255,7 @@ describe('the task keys', () => {
     expect(tasks.cycle).not.toHaveBeenCalled()
   })
 
-  it('a key set for the due date opens its picker for the caret’s block', () => {
+  it('a key set for the due date opens its picker for the caret’s block, or for every selected one', () => {
     setCustomShortcut('setDueDate', 'Ctrl + Alt + U')
     onTestFinished(() => resetShortcut('setDueDate'))
     const tasks = new FakeTasks()
@@ -1270,6 +1270,13 @@ describe('the task keys', () => {
 
     expect(pressIn(editor, 'u', { ctrlKey: true, altKey: true })).toBe(true)
     expect(tasks.openDatePicker.mock.calls).toEqual([[B, 'due']])
+
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 1), to: posIn(editor, 1, 1) })
+    })
+    expect(pressIn(editor, 'u', { ctrlKey: true, altKey: true })).toBe(true)
+    expect(tasks.openDatesPicker.mock.calls).toEqual([[[A, B], 'due']])
+    expect(tasks.openDatePicker).toHaveBeenCalledTimes(1)
   })
 
   it('over several blocks act on each: a priority, TODO, and none once all are tasks', () => {

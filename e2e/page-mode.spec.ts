@@ -1143,7 +1143,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
 
     // The repeat chip opens the block's properties on the rule.
     await inBlock(ids[0], '.repeat-indicator').click()
-    await expect(page.getByRole('textbox', { name: 'repeat value' })).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'Repeat value' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
 

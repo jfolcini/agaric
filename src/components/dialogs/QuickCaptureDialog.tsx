@@ -169,8 +169,11 @@ export function QuickCaptureDialog({
         ...(first && {
           cancel: {
             label: t('refPeek.open'),
-            onClick: () =>
-              useTabsStore.getState().navigateToPage(page.id, page.content ?? '', first.id),
+            onClick: () => {
+              // The message can outlast a change of space, and each space has a Today of its own.
+              useSpaceStore.getState().setCurrentSpace(spaceId)
+              useTabsStore.getState().navigateToPage(page.id, page.content ?? '', first.id)
+            },
           },
         }),
       })

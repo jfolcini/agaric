@@ -5,6 +5,7 @@ import { blockRow } from './domain'
 import {
   activeMenu,
   expect,
+  focusBlockById,
   ipc,
   openPage,
   readClipboard,
@@ -104,5 +105,27 @@ test.describe('block context menu rows @editor', () => {
     await expect(child).toBeVisible()
     await reopenPage(page, TITLE)
     await expect(child).toBeVisible()
+  })
+
+  test('the link the caret is beside is the menu’s from the keys, not from a right click on other words', async ({
+    page,
+  }) => {
+    await ipc(page, 'edit_block', {
+      blockId: seeded.sibling,
+      toText: `some words, then [[${seeded.pageId}]]`,
+    })
+    await reopenPage(page, TITLE)
+    const editor = await focusBlockById(page, seeded.sibling)
+    await page.keyboard.press('End')
+    const link = activeMenu(page).getByRole('menuitem', { name: 'Open in new tab', exact: true })
+
+    await page.keyboard.press('Shift+F10')
+    await expect(link).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(activeMenu(page)).toHaveCount(0)
+
+    await editor.click({ button: 'right', position: { x: 12, y: 8 } })
+    await expect(activeMenu(page)).toBeVisible()
+    await expect(link).toHaveCount(0)
   })
 })

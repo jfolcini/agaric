@@ -277,7 +277,7 @@ test.describe('/repeat remove (#5160) @editor @journal', () => {
     await openPage(page, 'Getting Started')
     const block = page.locator(`[data-block-id="${id}"]`)
     await block.getByRole('button', { name: 'Repeats daily' }).click()
-    const rule = page.getByRole('textbox', { name: 'repeat value' })
+    const rule = page.getByRole('textbox', { name: 'Repeat value' })
     await expect(rule).toBeFocused()
     await rule.fill('Every 2 weeks')
     await rule.press('Tab')

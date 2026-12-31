@@ -48,6 +48,12 @@ function rowOf(element: Element): HTMLElement | null {
   return row
 }
 
+/** The ids of `rows`: the rows shown, which `MountedIds` stands for, across every mounted page. */
+function shownIds(rows: readonly HTMLElement[]): MountedIds {
+  const ids: readonly string[] = rows.map(idOf)
+  return ids as MountedIds
+}
+
 /** Every page's blocks shown in `area`, in order: a drag can cross the journal's days. */
 export function rowsIn(area: ParentNode): HTMLElement[] {
   const owned = new Set<string>()
@@ -60,16 +66,17 @@ export function rowsIn(area: ParentNode): HTMLElement[] {
 }
 
 /**
- * The rows a range from or to block `id` goes through: those of its own page, `own`, and in a
- * journal view of several days those of every day.
+ * The rows a range from or to block `id` goes through: all that are shown around it, those of a
+ * journal view's other days and of a tag's notes included. `own`, its page's, where they are not
+ * all among those.
  */
 export function rowsAround(id: string | null, own: MountedIds): MountedIds {
   const row =
     id === null ? null : document.querySelector<HTMLElement>(`${ROW}[data-block-id="${id}"]`)
   if (row === null) return own
-  const shown = rowsIn(scrollParentY(row) ?? document).map(idOf)
-  // The rows shown, which is what `MountedIds` stands for, across every mounted page.
-  return shown.length > own.length ? (shown as unknown as MountedIds) : own
+  const shown = shownIds(rowsIn(scrollParentY(row) ?? document))
+  const among = new Set(shown)
+  return own.every((other) => among.has(other)) ? shown : own
 }
 
 /** The last of `rows` that starts above `y`, else the first. */
@@ -174,7 +181,15 @@ function follow({ press, area, distance, escapes, track, end }: Drag): () => voi
     if (event.key !== 'Escape' || !dragging) return
     overBlocks = false
     stop()
-    window.addEventListener('pointerup', () => takeClick(swallowClick), { once: true })
+    const held = new AbortController()
+    const { signal } = held
+    const release = (): void => {
+      held.abort()
+      takeClick(swallowClick)
+    }
+    window.addEventListener('pointerup', release, { signal })
+    // The window lost the release: the next press, and its click, are not this drag's.
+    window.addEventListener('pointerdown', () => held.abort(), { capture: true, signal })
   }
 
   const stop = (): void => {
@@ -278,10 +293,9 @@ function blocksDrag(id: string, press: PointerEvent, area: HTMLElement | null): 
     if (state.selectionAnchorId === id && state.selectionFocusId === overId) return true
     if (state.selectionAnchorId !== id) {
       state.clearSelected()
-      state.rangeSelect(id, [] as unknown as MountedIds)
+      state.rangeSelect(id, shownIds([]))
     }
-    // The rows shown, which is what `MountedIds` stands for, across every mounted page.
-    if (overId !== id) state.rangeSelect(overId, rows.map(idOf) as unknown as MountedIds)
+    if (overId !== id) state.rangeSelect(overId, shownIds(rows))
     return true
   }
   const end = (): void => {

@@ -40,7 +40,7 @@ describe('PageTaskRows', () => {
       <PageTaskRows pageId="P1" definitions={[]} onWritten={onWritten} />,
     )
     const remove = await screen.findByRole('button', {
-      name: t('pageProperty.deletePropertyLabel', { key: 'due_date' }),
+      name: t('pageProperty.deletePropertyLabel', { key: formatPropertyName('due_date', t) }),
     })
     expect(await axe(container)).toHaveNoViolations()
 
@@ -79,7 +79,7 @@ describe('PageTaskRows', () => {
     )
     const user = userEvent.setup()
     render(<PageTaskRows pageId="P1" definitions={[]} onWritten={vi.fn()} />)
-    const name = t('pageProperty.deletePropertyLabel', { key: 'due_date' })
+    const name = t('pageProperty.deletePropertyLabel', { key: formatPropertyName('due_date', t) })
 
     await user.click(await screen.findByRole('button', { name }))
     await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull())

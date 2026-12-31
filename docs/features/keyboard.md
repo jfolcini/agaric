@@ -79,7 +79,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state; in the Agenda, the journal's task lists and a page's reference sections, that of the task whose row has the keyboard |
 | `Ctrl+Shift+1` / `2` / `3` (`⌘⌥⇧1` / `2` / `3` on macOS) | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
-| `Ctrl+Shift+D` | Insert a date at the cursor. A due date has no key until you set one for *Set due date* in Settings → Keyboard; until then, and for a scheduled date, use the toolbar's *Date* menu or `/due` / `/schedule` |
+| `Ctrl+Shift+D` | Insert a date at the cursor. A due date has no key until you set one for *Set due date* in Settings → Keyboard; until then, and for a scheduled date, use the toolbar's *Date* menu or `/due` / `/schedule`. In page mode that key dates every selected block |
 | `Ctrl+Shift+Y` | Open block history |
 | `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties; in page mode every selected block, after the last |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
@@ -127,7 +127,7 @@ With the cursor inside a word and nothing selected, a mark's key and `Ctrl+\` ac
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` (`⌘⇧Enter` on macOS) | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
-| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead; in the journal's Week and Stream these keys and `Shift+↑` / `Shift+↓` go on into the next day |
+| `↑` / `↓` | With blocks selected and none being edited: select the block above / below instead; in the journal's Week and Stream these keys, `Shift+↑` / `Shift+↓` and `Ctrl+↑` / `Ctrl+↓` go on into the next day, and on a tag's page into the notes listed under it |
 | `Delete` / `Backspace` | With blocks selected and none being edited: delete them; the toast offers *Undo* |
 | `Tab` / `Shift+Tab` | With blocks selected and none being edited: indent / outdent them (follows *Tab indents blocks*) |
 | The block menu's keys | With blocks selected and none being edited, they act on all of them: indent, move, fold, task state, priority, headings, lists and *Turn into*. With one selected, also duplicate, zoom in, properties and history. One `Ctrl+Z` takes a key back for all the blocks, also where they are on several days of the journal, and so do the menu's own rows, of which *Move to page…* and *Read aloud* are then left out |

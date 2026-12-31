@@ -370,10 +370,10 @@ test.describe('Context menu actions @editor @pages @journal @search', () => {
     // Right-click block
     await firstBlock.click({ button: 'right' })
 
-    // Click "Set priority 1" in context menu
+    // Click "Set priority P1" in context menu
     const menu = page.locator('[role="menu"]')
     await expect(menu).toBeVisible()
-    await menu.locator('[role="menuitem"]', { hasText: 'Set priority 1' }).click()
+    await menu.locator('[role="menuitem"]', { hasText: 'Set priority P1' }).click()
 
     // Verify priority badge with "P1" appears — the PriorityBadge renders a
     // "P{priority}" label regardless of the underlying priority value

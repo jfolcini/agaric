@@ -495,9 +495,9 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Delete',
   'blockContext.deleteConfirmTitle_one': 'Move {{count}} block to the Trash?',
   'blockContext.deleteConfirmTitle_other': 'Move {{count}} blocks to the Trash?',
-  // Translators: below the question; "them" is the selected blocks.
-  'blockContext.deleteConfirmInside_one': 'The {{count}} block inside them goes too.',
-  'blockContext.deleteConfirmInside_other': 'The {{count}} blocks inside them go too.',
+  // Translators: below the question; inside the selected blocks, which can be one.
+  'blockContext.deleteConfirmInside_one': 'The {{count}} block inside goes too.',
+  'blockContext.deleteConfirmInside_other': 'The {{count}} blocks inside go too.',
 
   // Translators: "No task state" value, lower case: inserted as {{state}} in
   // blockTree.setStateMessage when the selected blocks' task state is cleared.

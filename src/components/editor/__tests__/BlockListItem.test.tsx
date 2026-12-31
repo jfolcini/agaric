@@ -1224,7 +1224,7 @@ describe('BlockListItem — one task row (#7040)', () => {
         'Next week Mon, Mar 16',
         'Pick a date…',
         'No date',
-        'Priority 1 → 2',
+        'Priority P1 → P2',
         'No priority',
         'Cancel task',
         'Open in new tab',
@@ -1259,7 +1259,7 @@ describe('BlockListItem — one task row (#7040)', () => {
 
     it('has one entry for no priority where the next step is that', async () => {
       await openMenu({ priority: '3' })
-      expect(labels()).toContain('Priority 3 → Clear')
+      expect(labels()).toContain('Priority P3 → Clear')
       expect(labels()).not.toContain('No priority')
     })
 
@@ -1358,7 +1358,7 @@ describe('BlockListItem — one task row (#7040)', () => {
         list_spaces: () => [],
       })
       const user = await openMenu()
-      await user.click(screen.getByRole('menuitem', { name: 'Priority 1 → 2' }))
+      await user.click(screen.getByRole('menuitem', { name: 'Priority P1 → P2' }))
       await waitFor(() => expect(mockSet.mock.calls).toEqual([[['BLOCK1'], 'priority', '2']]))
 
       await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Ship it') })

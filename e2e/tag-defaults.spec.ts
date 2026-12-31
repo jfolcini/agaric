@@ -84,12 +84,12 @@ async function openFields(page: Page): Promise<Locator> {
   const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
   const header = section.getByRole('button', { name: /^(Expand|Collapse) Fields and bulk edit$/ })
   if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
-  await expect(section.getByRole('group', { name: 'Default for stage' })).toBeVisible()
+  await expect(section.getByRole('group', { name: 'Default for Stage' })).toBeVisible()
   return section
 }
 
 async function pickStageDefault(page: Page, section: Locator, option: string): Promise<void> {
-  await section.getByRole('combobox', { name: 'Default for stage', exact: true }).click()
+  await section.getByRole('combobox', { name: 'Default for Stage', exact: true }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
@@ -105,10 +105,10 @@ test('a default set on the tag is written on the block #book is typed in, and is
   let section = await openFields(page)
   await pickStageDefault(page, section, 'draft')
   await expect(
-    page.getByText('Blocks that get this tag now get the default for stage'),
+    page.getByText('Blocks that get this tag now get the default for Stage'),
   ).toBeVisible()
   await section.getByRole('button', { name: 'Day tagged', exact: true }).click()
-  await expect(section.getByRole('button', { name: 'Default for begun', exact: true })).toHaveText(
+  await expect(section.getByRole('button', { name: 'Default for Begun', exact: true })).toHaveText(
     'Day tagged',
   )
 
@@ -124,8 +124,8 @@ test('a default set on the tag is written on the block #book is typed in, and is
   await reopenPage(page, PAGE)
   await expect(blockRow(page, GS1).getByTestId('property-chip')).toContainText(['Stage:draft'])
   section = await openFields(page)
-  await expect(section.getByRole('combobox', { name: 'Default for stage' })).toHaveText('draft')
-  await expect(section.getByRole('button', { name: 'Default for begun', exact: true })).toHaveText(
+  await expect(section.getByRole('combobox', { name: 'Default for Stage' })).toHaveText('draft')
+  await expect(section.getByRole('button', { name: 'Default for Begun', exact: true })).toHaveText(
     'Day tagged',
   )
 })
@@ -195,7 +195,7 @@ test('pages tagged together get the default where they have no value @pages', as
 
   await openPage(page, 'Batch one')
   await page.getByRole('button', { name: 'Properties 1', exact: true }).click()
-  await expect(page.getByRole('combobox', { name: 'stage value', exact: true })).toHaveText('draft')
+  await expect(page.getByRole('combobox', { name: 'Stage value', exact: true })).toHaveText('draft')
 })
 
 test('a renamed property keeps its place and default on the tag, and Undo renames both back @pages @settings', async ({
@@ -212,10 +212,10 @@ test('a renamed property keeps its place and default on the tag, and Undo rename
 
   await openTag(page)
   const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
-  await expect(section.getByRole('combobox', { name: 'Default for phase' })).toHaveText('draft')
-  await expect(section.getByRole('group', { name: 'Default for stage' })).toHaveCount(0)
+  await expect(section.getByRole('combobox', { name: 'Default for Phase' })).toHaveText('draft')
+  await expect(section.getByRole('group', { name: 'Default for Stage' })).toHaveCount(0)
 
   await renamed.getByRole('button', { name: 'Undo' }).click()
-  await expect(section.getByRole('combobox', { name: 'Default for stage' })).toHaveText('draft')
-  await expect(section.getByRole('group', { name: 'Default for phase' })).toHaveCount(0)
+  await expect(section.getByRole('combobox', { name: 'Default for Stage' })).toHaveText('draft')
+  await expect(section.getByRole('group', { name: 'Default for Phase' })).toHaveCount(0)
 })

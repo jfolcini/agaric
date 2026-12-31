@@ -154,7 +154,7 @@ The case, whole-word and regex toggles belong to the search box alone.
 | `due:RANGE` | The block's due date matches `RANGE` ([Date predicates](#date-predicates)). | |
 | `scheduled:RANGE` | The block's scheduled date matches `RANGE`. | A repeating task matches on its stored date, not on its future occurrences. |
 | `edited:RANGE` | The block itself last changed in `RANGE` ([Last edited](#last-edited)). | |
-| `created:RANGE` | The block was created in `RANGE`: a date, a comparison or two dates, as in [Date predicates](#date-predicates). | Counts days in UTC. A block keeps its creation date when it is edited or moved. |
+| `created:RANGE` | The block was created in `RANGE`: a date, a comparison or two dates, as in [Date predicates](#date-predicates). | Counts days in your device's time zone. A block keeps its creation date when it is edited or moved. |
 | `prop:KEY=VALUE` | The block has property `KEY` with that value ([Property filter typing](#property-filter-typing)). | Repeats AND-combine. `prop:KEY=` matches any block with the key. |
 | `prop:KEY>=VALUE` | The value compares so: `<`, `<=`, `>`, `>=`, `~=` (contains) or `^=` (starts with). | `prop:KEY=FROM..TO` is a range, both ends included. |
 | `not-prop:KEY=VALUE` | The block does not have that property value. | Takes every comparison `prop:` takes. |

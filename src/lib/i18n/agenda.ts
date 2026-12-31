@@ -146,6 +146,9 @@ export const agenda: Record<string, string> = {
   'agendaFilter.scheduledDate': 'Scheduled date',
   'agendaFilter.completedDate': 'Completed date',
   'agendaFilter.createdDate': 'Created date',
+  'agendaFilter.thisMonth': 'This month',
+  'agendaFilter.nextDays': 'Next {{days}} days',
+  'agendaFilter.lastDays': 'Last {{days}} days',
   'agendaFilter.tag': 'Tag',
   'agendaFilter.property': 'Property',
 

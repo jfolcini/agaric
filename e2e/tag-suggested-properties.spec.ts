@@ -13,6 +13,7 @@ import {
   openPage,
   reopenPage,
   settleBackend,
+  shownPropertyName,
   test,
   waitForBoot,
 } from './helpers'
@@ -63,14 +64,16 @@ async function offerEffortOnWork(page: Page): Promise<Locator> {
   await activePopover(page)
     .getByRole('button', { name: /^Effort/ })
     .click()
-  await expect(section.getByRole('button', { name: 'Remove effort', exact: true })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Remove Effort', exact: true })).toBeVisible()
   // The tag's first field brings in its table above the section, which pushes an open list off the screen.
   await expect(page.getByTestId('tagged-table')).toBeVisible()
   return section
 }
 
 async function pickOption(page: Page, scope: Locator, key: string, option: string): Promise<void> {
-  await scope.getByRole('combobox', { name: `${key} value`, exact: true }).click()
+  await scope
+    .getByRole('combobox', { name: `${shownPropertyName(key)} value`, exact: true })
+    .click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
@@ -130,7 +133,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await expect(blockRow(page, PROJ_1).getByTestId('property-chip')).toContainText(['Effort:1h'])
     sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByTestId('suggested-property-effort')).toHaveCount(0)
-    await expect(sheet.getByRole('combobox', { name: 'effort value' })).toHaveText('1h')
+    await expect(sheet.getByRole('combobox', { name: 'Effort value' })).toHaveText('1h')
   })
 
   test('properties created on the tag are its fields, and Tab goes from one to the next', async ({
@@ -144,17 +147,17 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
       await picker.getByRole('button', { name: new RegExp(`^Create "${key}"`) }).click()
       await picker.getByRole('button', { name: 'Create property', exact: true }).click()
       await expect(
-        section.getByRole('button', { name: `Remove ${key}`, exact: true }),
+        section.getByRole('button', { name: `Remove ${shownPropertyName(key)}`, exact: true }),
       ).toBeVisible()
     }
 
     await openPage(page, 'Projects')
     let sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByText('From #work', { exact: true })).toHaveCount(1)
-    await sheet.getByLabel('shelf value', { exact: true }).fill('Basement')
+    await sheet.getByLabel('Shelf value', { exact: true }).fill('Basement')
     await page.keyboard.press('Tab')
     await expect(sheet.getByTestId('suggested-property-shelf')).toHaveCount(0)
-    await expect(sheet.getByLabel('isbn value', { exact: true })).toBeFocused()
+    await expect(sheet.getByLabel('Isbn value', { exact: true })).toBeFocused()
     await page.keyboard.type('978')
     await page.keyboard.press('Tab')
     await expect(sheet.getByTestId('suggested-property-isbn')).toHaveCount(0)
@@ -179,7 +182,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     const dialog = activeAlertDialog(page)
     await expect(dialog.getByText('Blocks that will get it: 4.')).toBeVisible()
     await dialog.getByRole('button', { name: 'Set', exact: true }).click()
-    const toast = page.locator('[data-sonner-toast]', { hasText: 'effort set on tagged blocks: 4' })
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Effort set on tagged blocks: 4' })
     await expect(toast).toBeVisible()
     await expect.poll(() => effortOf(page, PROJ_1)).toBe('2h')
     await expect.poll(() => effortOf(page, SEED_IDS.BLOCK_MTG_1)).toBe('2h')
@@ -234,7 +237,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     ).toBeVisible()
     await dialog.getByRole('button', { name: 'Set', exact: true }).click()
     await expect(
-      page.locator('[data-sonner-toast]', { hasText: 'effort set on tagged blocks: 5' }),
+      page.locator('[data-sonner-toast]', { hasText: 'Effort set on tagged blocks: 5' }),
     ).toBeVisible()
 
     await reopenPage(page, 'Projects')

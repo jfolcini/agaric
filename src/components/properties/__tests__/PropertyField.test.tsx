@@ -50,3 +50,22 @@ it('offers a text that was refused once, until it is edited', async () => {
   await user.tab()
   expect(onSave).toHaveBeenCalledTimes(2)
 })
+
+it.each([
+  ['a text', false, 'first', 'second'],
+  ['a number', true, '1', '2'],
+])(
+  '%s changed and put back before the change is saved is saved again',
+  async (_, number, first, second) => {
+    const user = userEvent.setup()
+    onSave.mockReset()
+    render(
+      <PropertyField label="p" value={first} number={number} ariaLabel="Value" onSave={onSave} />,
+    )
+    await user.clear(field())
+    await user.type(field(), `${second}{Enter}`)
+    await user.clear(field())
+    await user.type(field(), `${first}{Enter}`)
+    expect(onSave.mock.calls).toEqual([[second], [first]])
+  },
+)

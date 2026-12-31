@@ -280,6 +280,41 @@ describe('InlinePropertyChip', () => {
       expect(held.find((p) => p.key === 'billable')?.value_bool).toBe(1)
     })
 
+    it('a second press, before the first is read back, takes the first back', async () => {
+      seedBlocks()
+      vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
+        dispatch(cmd, args),
+      )
+      const user = userEvent.setup()
+      const onWritten = vi.fn()
+      render(
+        <InlinePropertyChip
+          blockId={SEED_IDS.BLOCK_GS_1}
+          property={{ key: 'billable', value: 'false', kind: 'boolean' }}
+          onEditProp={vi.fn()}
+          onWritten={onWritten}
+        />,
+      )
+
+      await user.dblClick(screen.getByRole('checkbox'))
+
+      await waitFor(() => expect(onWritten).toHaveBeenCalledTimes(2))
+      const held = unwrap(await commands.getProperties(SEED_IDS.BLOCK_GS_1))
+      expect(held.find((p) => p.key === 'billable')?.value_bool).toBe(0)
+      expect(screen.getByRole('checkbox', { checked: false })).toBeInTheDocument()
+    })
+
+    it('a press that is refused is taken back', async () => {
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({ set_property: () => Promise.reject(new Error('refused')) }),
+      )
+      const onWritten = vi.fn()
+      renderChip({ key: 'billable', value: 'false', kind: 'boolean' }, { onWritten })
+      await userEvent.click(screen.getByRole('checkbox'))
+      await waitFor(() => expect(onWritten).toHaveBeenCalledOnce())
+      expect(await screen.findByRole('checkbox', { checked: false })).toBeInTheDocument()
+    })
+
     it('has no a11y violations (boolean)', async () => {
       const { container } = renderChip(
         { key: 'billable', value: 'false', kind: 'boolean' },

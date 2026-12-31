@@ -87,6 +87,9 @@ export class FakeTasks implements PageTaskSource {
   setTask = vi.fn<PageTaskSource['setTask']>((id, state) => {
     this.setBlock(id, { todo_state: state })
   })
+  setKind = vi.fn<PageTaskSource['setKind']>((id, { task }) => {
+    void this.setTask(id, task)
+  })
   cyclePriority = vi.fn((id: string) => {
     this.setBlock(id, { priority: NEXT_PRIORITY[this.blocks.get(id)?.priority ?? ''] ?? '1' })
   })
@@ -101,6 +104,7 @@ export class FakeTasks implements PageTaskSource {
   })
   duplicate = vi.fn<(ids: string[]) => void>()
   openDatePicker = vi.fn<(id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) => void>()
+  openDatesPicker = vi.fn<(ids: string[], mode: 'due' | 'schedule') => void>()
   openDateLinkPicker = vi.fn<() => void>()
   openPropertyDrawer = vi.fn<(id: string, key?: string) => void>()
   openHistory = vi.fn<(id: string) => void>()

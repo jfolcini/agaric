@@ -273,7 +273,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
                 <button
                   type="button"
                   className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
-                  aria-label={t('propertiesView.editLabel', { key: def.key })}
+                  aria-label={t('propertiesView.editLabel', { key: name })}
                   aria-describedby={description !== null ? descriptionId : undefined}
                 >
                   {name}

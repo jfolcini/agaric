@@ -30,6 +30,7 @@ import { dispatchBlockCommand } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { addRecentCommand, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
+import { useRecentPagesStore } from '@/stores/recent-pages'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -8913,5 +8914,41 @@ describe('the bar of several selected blocks', () => {
       .setup()
       .click(await screen.findByRole('button', { name: t('contextMenu.moveToPage') }))
     expect(await screen.findByRole('dialog', { name: t('moveToPage.title') })).toBeInTheDocument()
+  })
+
+  it('moves the other days’ blocks when the first day’s move is refused, and keeps that day’s selected', async () => {
+    const nextDay = createPageBlockStore('PAGE_2')
+    nextDay.setState({ blocks: [makeBlock({ id: 'N' })], loading: false })
+    useBlockStore.setState({ selectedBlockIds: ['A', 'B', 'N'] })
+    const space = useSpaceStore.getState().currentSpaceId as string
+    useRecentPagesStore.setState({
+      recentPagesBySpace: { [space]: [{ pageId: 'TARGET', title: 'Target' }] },
+    })
+    onTestFinished(() => void useRecentPagesStore.setState({ recentPagesBySpace: {} }))
+    const asked: unknown[] = []
+    stubBlockTree({
+      list_spaces: () => useSpaceStore.getState().availableSpaces,
+      move_blocks_batch: (args) => {
+        const ids = args['blockIds'] as string[]
+        asked.push(ids)
+        if (ids.includes('A')) throw new Error('locked')
+        return { moves: [], op_refs: [] }
+      },
+    })
+    render(
+      <>
+        <PageBlockContext.Provider value={pageStore}>
+          <BlockTree />
+        </PageBlockContext.Provider>
+        <PageBlockContext.Provider value={nextDay}>
+          <BlockTree />
+        </PageBlockContext.Provider>
+      </>,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: t('contextMenu.moveToPage') }))
+    await user.click(await screen.findByRole('option', { name: 'Target' }))
+    await waitFor(() => expect(asked).toEqual([['A', 'B'], ['N']]))
+    await waitFor(() => expect(useBlockStore.getState().selectedBlockIds).toEqual(['A', 'B']))
   })
 })

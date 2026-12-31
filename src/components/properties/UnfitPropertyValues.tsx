@@ -46,7 +46,7 @@ import { isInternalPropertyKey } from '@/lib/block-utils'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { valueTypeName } from '@/lib/property-utils'
+import { formatPropertyName, valueTypeName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -217,7 +217,10 @@ export function UnfitPropertyValues({
         <button
           ref={triggerRef}
           type="button"
-          aria-label={t('propertiesView.unfitLabel', { count: live, key })}
+          aria-label={t('propertiesView.unfitLabel', {
+            count: live,
+            key: formatPropertyName(key, t),
+          })}
           data-testid={`property-unfit-${key}`}
           onClick={() => setOpen(true)}
         >

@@ -47,7 +47,7 @@ async function openBlockDrawer(page: Page, blockId: string): Promise<Locator> {
 
 /** Pick `option` in the list's add control, which goes back to its placeholder once added. */
 async function addItem(page: Page, sheet: Locator, option: string): Promise<void> {
-  await sheet.getByRole('combobox', { name: 'Add an item to stages', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Add an item to Stages', exact: true }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
   await expect(sheet.getByRole('button', { name: `Remove ${option}`, exact: true })).toBeVisible()
 }
@@ -88,7 +88,7 @@ test.describe('A property that holds several values @editor', () => {
       'Stages:draft, review',
     ])
     sheet = await openBlockDrawer(page, GS_1)
-    const items = sheet.getByRole('group', { name: 'stages value', exact: true })
+    const items = sheet.getByRole('group', { name: 'Stages value', exact: true })
     await expect(items.getByRole('button', { name: /^Remove / })).toHaveCount(2)
     await expect(items.getByRole('button', { name: 'Remove draft', exact: true })).toBeVisible()
     await expect(items.getByRole('button', { name: 'Remove review', exact: true })).toBeVisible()

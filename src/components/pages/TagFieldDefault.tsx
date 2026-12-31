@@ -19,6 +19,7 @@ import { EditorSlot } from '@/components/properties/PropertyRowEditor'
 import { usePropertyRowEditor } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { Button } from '@/components/ui/button'
 import type { PropertyDefinition } from '@/lib/bindings'
+import { formatPropertyName } from '@/lib/property-utils'
 import { cn } from '@/lib/utils'
 
 export interface TagFieldDefaultProps {
@@ -49,7 +50,8 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
   }
   const prop = rowOf(propKey, value ?? '', valueType)
   const bag = usePropertyRowEditor({ blockId: tagId, prop, def, onSave: save })
-  const label = t('tagProperties.defaultLabel', { key: propKey })
+  const name = formatPropertyName(propKey, t)
+  const label = t('tagProperties.defaultLabel', { key: name })
   const isToday = value === TODAY_DEFAULT
 
   return (
@@ -78,7 +80,7 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
           variant="ghost"
           size="icon-xs"
           className="shrink-0 text-muted-foreground hover:text-destructive"
-          aria-label={t('tagProperties.removeDefault', { key: propKey })}
+          aria-label={t('tagProperties.removeDefault', { key: name })}
           onClick={() => void write(propKey, null)}
         >
           <X className="h-3 w-3" />

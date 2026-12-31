@@ -190,13 +190,16 @@ describe('NewTaggedPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('leaves an Enter that ends a composition to the input method', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.type(await findField(), 'Dune')
-    fireEvent.keyDown(await findField(), { key: 'Enter', isComposing: true })
-    expect(await findField()).toHaveValue('Dune')
-  })
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'leaves an Enter that ends a composition to the input method: %o',
+    async (sign) => {
+      const user = userEvent.setup()
+      show()
+      await user.type(await findField(), 'Dune')
+      fireEvent.keyDown(await findField(), { key: 'Enter', ...sign })
+      expect(await findField()).toHaveValue('Dune')
+    },
+  )
 
   it('says when the page had the tag already', async () => {
     const user = userEvent.setup()

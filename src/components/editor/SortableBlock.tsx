@@ -383,11 +383,16 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
 
   // The frame lights up as one row, so its empty places are its text's: a press beside the chips
   // is one on the text next to it, or leaves the caret where it is while the block is edited.
+  const pressedControl = useRef(false)
   const pressEmptyPlace = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as Element
     const text = document.getElementById(textId)
-    if (e.button !== 0 || text === null || target === text) return
-    if (!target.contains(text) && !target.matches('.block-metadata-row')) return
+    if (e.button !== 0 || text === null) return
+    const onText = text.contains(target)
+    const onEmptyPlace = !onText && (target.contains(text) || target.matches('.block-metadata-row'))
+    if (e.type === 'mousedown') pressedControl.current = !onText && !onEmptyPlace
+    // Let go beside the control it was pressed on, a press makes its click on the frame.
+    if (!onEmptyPlace || pressedControl.current) return
     e.stopPropagation()
     if (isFocused || !text.dispatchEvent(new MouseEvent(e.type, e.nativeEvent))) e.preventDefault()
   }
@@ -684,9 +689,6 @@ function SortableBlockInner({
   // 2nd+ selected block — without a stale snapshot and without the per-row
   // cascade. This row's own visual selected state arrives via the `isSelected`
   // prop (computed once by the parent list).
-  // Zoom is reached only via the context menu. It is available for EVERY
-  // block, including leaves, so `onZoomIn` flows through the action bag
-  // ungated.
   const {
     resolveBlockTitle,
     resolveTagName,
@@ -843,9 +845,13 @@ function SortableBlockInner({
       const text =
         clicked instanceof Element ? clicked.closest('[data-testid="block-static"]') : null
       const caret = text === null ? null : textPointAtClick(text, content, x, y)
-      // The Menu key's event is on the editor, whatever the caret is on.
+      // The Menu key's event is on the editor, at the caret; a click elsewhere in it is not on the
+      // caret's link.
       const editor = clicked && isInsideEditableText(clicked) ? rovingEditor.editor : null
-      const link = pageLinkId ?? (editor && linkAtCaret(editor.state)) ?? undefined
+      const at = editor?.view.posAtCoords({ left: x, top: y })?.pos
+      const { from, to } = editor?.state.selection ?? { from: 0, to: 0 }
+      const atCaret = editor !== null && at !== undefined && from <= at && at <= to
+      const link = pageLinkId ?? (atCaret ? linkAtCaret(editor.state) : null) ?? undefined
       openContextMenu(x, y, linkUrl, link, caret ?? undefined)
     },
     [openContextMenu, swipeReset, content, blockId, rovingEditor.editor],
@@ -1060,9 +1066,7 @@ function SortableBlockInner({
           position={contextMenu}
           onClose={closeContextMenu}
           triggerRef={blockRef}
-          // Forward the whole action bag instead of re-drilling
-          // each callback. `onZoomIn` flows through ungated: zoom is a
-          // menu-only action available for every block, including leaves.
+          // Forward the whole action bag instead of re-drilling each callback.
           actions={{
             ...menuActions,
             onInsertEmoji:

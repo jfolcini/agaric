@@ -72,6 +72,16 @@ export function PagePropertyTable({
   // backend call) if the user leaves it empty or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
 
+  // The table stays mounted while closed: a draft left unfilled is gone when it opens again.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open && draftKeys.size > 0) {
+      setProperties((shown) => shown.filter((p) => !draftKeys.has(p.key)))
+      setDraftKeys(new Set())
+    }
+  }
+
   const { data: storedRows, error: storedRowsError, isPending } = usePageProperties(pageId)
   // Keys the page's tags offer it, shown as empty rows.
   // Read once the table opens, not on every page open (a test pins that IPC).
@@ -152,7 +162,7 @@ export function PagePropertyTable({
     },
     logTag: 'PagePropertyTable',
     onWritten: recordWrite,
-    onDeleted: (key, refs) => offerPropertyBack(pageId, key, refs),
+    onDeleted: (key, refs) => offerPropertyBack(pageId, pageId, key, refs),
   })
 
   const forgetDraft = useCallback((key: string) => {
@@ -179,20 +189,22 @@ export function PagePropertyTable({
    * means "nothing entered": drop the draft locally without a backend call
    * (an empty `value_text` would be rejected). A non-empty value clears the
    * draft flag and persists via the shared save hook (the reload then
-   * replaces the draft with the stored row). Mirrors
+   * replaces the draft with the stored row); refused, it is a draft again. Mirrors
    * `BlockPropertyDrawer.handleSaveField`.
    */
   const doSaveProperty = useCallback(
     async (key: string, def: PropertyDefinition | undefined, rawValue: string) => {
       const valueType = def?.value_type ?? 'text'
-      if (draftKeys.has(key)) {
+      const isDraft = draftKeys.has(key)
+      if (isDraft) {
         if (rawValue.trim() === '') {
           dropDraft(key)
           return
         }
         forgetDraft(key)
       }
-      await doSave(key, rawValue, valueType)
+      const written = await doSave(key, rawValue, valueType)
+      if (isDraft && !written) setDraftKeys((prev) => new Set(prev).add(key))
     },
     [doSave, draftKeys, dropDraft, forgetDraft],
   )

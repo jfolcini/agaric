@@ -27,7 +27,7 @@ test('the header select offers an option added to the definition elsewhere @page
   })
   await openPage(page, 'Getting Started')
   await page.getByRole('button', { name: /^Properties/ }).click()
-  const select = page.getByRole('combobox', { name: 'project value', exact: true })
+  const select = page.getByRole('combobox', { name: 'Project value', exact: true })
 
   await select.click()
   await expect(page.getByRole('option', { name: 'gamma', exact: true })).toBeVisible()

@@ -217,9 +217,9 @@ export function PageBrowserBatchToolbar({
 
   /** Record a change of the selected pages as one step, held by the first, and say `message`. */
   const offerPageUndo = useCallback(
-    (message: string, refs: OpRef[]) => {
+    (message: string, refs: OpRef[], pages?: { deleted: boolean }) => {
       const holder = selectedIds.slice(0, 1)
-      recordOffPage(holder, refs)
+      recordOffPage(holder, refs, pages)
       if (refs.length === 0) notify.success(message)
       else {
         const undo = () => void takeBack(holder, refs).then(onMutated)
@@ -283,7 +283,7 @@ export function PageBrowserBatchToolbar({
       onMutated()
       // Pages, not `deleted_count`: that counts every block the cascade trashed.
       const count = new Set([...ids, ...cascadedPageIds]).size
-      offerPageUndo(t('pageBrowser.batch.trashed', { count }), op_refs)
+      offerPageUndo(t('pageBrowser.batch.trashed', { count }), op_refs, { deleted: true })
     } catch (err) {
       logger.error('PageBrowserBatchToolbar', 'bulk trash failed', { count: ids.length }, err)
       // Retry re-opens the confirm rather than re-firing `ids` directly: the

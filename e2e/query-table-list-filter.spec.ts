@@ -91,7 +91,7 @@ test('a list cell adds an item with the list editor, and the list holds it after
 
   await ship.getByRole('button', { name: 'Edit Authors: Ann, Bob' }).click()
   const list = activePopover(page)
-  const add = list.getByRole('textbox', { name: 'Add an item to authors', exact: true })
+  const add = list.getByRole('textbox', { name: 'Add an item to Authors', exact: true })
   await expect(add).toBeFocused()
   await page.keyboard.type('Dee')
   await page.keyboard.press('Enter')
