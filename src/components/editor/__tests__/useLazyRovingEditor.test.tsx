@@ -203,6 +203,15 @@ describe('useLazyRovingEditor (#2939)', () => {
       expect(editor.getText()).toBe('eggs')
     })
 
+    it('goes to the field it is typed in, where one has the focus', async () => {
+      const field = document.createElement('input')
+      document.body.append(field)
+      onTestFinished(() => field.remove())
+      field.focus()
+      await openBlock()
+      expect(fireEvent.keyDown(field, { key: 'm' })).toBe(true)
+    })
+
     it.each<[string, (view: { unmount: () => void }) => void]>([
       ['the block is left', () => latest?.rovingEditor.unmount()],
       ['the page is left', ({ unmount }) => unmount()],

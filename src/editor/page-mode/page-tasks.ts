@@ -794,11 +794,11 @@ export function selectionTodo(
 function makeTask(
   editor: Editor,
   tasks: PageTaskSource,
-  pending: Set<string>,
+  pending: Map<string, TodoState>,
   id: string,
   todoState: TodoState,
 ): void {
-  pending.add(id)
+  pending.set(id, todoState)
   let now = id
   const follow = ({ transaction }: { transaction: Transaction }): void => {
     now = (transaction.getMeta(REKEYED) as Map<string, string> | undefined)?.get(now) ?? now
@@ -806,8 +806,10 @@ function makeTask(
   editor.on('transaction', follow)
   void Promise.resolve(tasks.setTask(id, todoState)).finally(() => {
     editor.off('transaction', follow)
-    // Taken off meanwhile, it stays off.
-    if (!pending.delete(id) || editor.isDestroyed || tasks.blockOf(id) !== undefined) return
+    // Taken off meanwhile, or another put there, it stays so.
+    if (pending.get(id) !== todoState) return
+    pending.delete(id)
+    if (editor.isDestroyed || tasks.blockOf(id) !== undefined) return
     const { doc, tr } = editor.state
     const index = blockIndex(doc, now)
     if (index === null || doc.child(index).child(0).type.name !== 'paragraph') return
@@ -830,7 +832,7 @@ function makeTask(
 // Configured only through `pageTasks`, so its options are always set.
 const PageTaskKeys = Extension.create<
   { tasks: PageTaskSource; lists: PageLists },
-  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TaskOrList> }
+  { pending: Map<string, TodoState>; before: MarkerBefore; given: GivenByMarker<TaskOrList> }
 >({
   name: 'pageTaskKeys',
   // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
@@ -838,7 +840,7 @@ const PageTaskKeys = Extension.create<
   priority: 1002,
   addStorage: () => ({
     // The tasks made here whose state waits for the save that makes the block.
-    pending: new Set(),
+    pending: new Map(),
     before: new MarkerBefore((state) => checkboxLength(state) > 0),
     given: new GivenByMarker(),
   }),
@@ -879,7 +881,10 @@ const PageTaskKeys = Extension.create<
       const index = blockIndex(doc, id)
       return index !== null && leadingTask(doc.child(index)) !== null
     })
-    for (const [id, kind] of given) this.options.tasks.setKind(id, kind)
+    for (const [id, kind] of given) {
+      if (kind.task === null) this.storage.pending.delete(id)
+      this.options.tasks.setKind(id, kind)
+    }
   },
   addKeyboardShortcuts() {
     const { tasks } = this.options

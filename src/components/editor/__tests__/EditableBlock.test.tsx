@@ -2209,12 +2209,20 @@ describe('EditableBlock', () => {
       dom.addEventListener('paste', ({ clipboardData }) => {
         pasted.push(clipboardData?.getData('text/plain') ?? '')
       })
+      let activeBlockId: string | null = null
+      const mount = vi.fn((id: string) => {
+        activeBlockId = id
+      })
+      const rovingEditor = (editor: unknown) =>
+        Object.defineProperty(makeRovingEditor({ editor, mount }), 'activeBlockId', {
+          get: () => activeBlockId,
+        })
       const block = (editor: unknown) => (
         <EditableBlock
           blockId="B1"
           content="see"
           isFocused={false}
-          rovingEditor={makeRovingEditor({ editor }) as never}
+          rovingEditor={rovingEditor(editor) as never}
         />
       )
       const { rerender } = render(block(null))
@@ -2236,6 +2244,8 @@ describe('EditableBlock', () => {
       expect(mockSetFocused).toHaveBeenCalledWith('B1')
       await act(async () => rerender(block(live())))
       expect(pasted).toEqual(['hello', 'there'])
+      // A second mount would put `see` back over the first.
+      expect(mount).toHaveBeenCalledTimes(1)
     })
 
     it('logs a link the write failed to save', async () => {

@@ -14,7 +14,7 @@ Every test named here is red on the old sources and green on the new.
 - **A property line taken from the middle of a list in one block** left its `\` behind.
 - **A block menu opened again before *Copy* answered** was closed by it.
 - **The date picker of a chip scrolled away** stayed open in page mode, with the focus out of sight. Block mode closes it when it lets go of the row, 200 px out, so the picker watches the chip by the same measure. `date-chip-target.spec.ts`.
-- **What is typed in a block before the editor's code has loaded** was lost, and so was the first of two texts dropped on one line. `menus-popovers.spec.ts` "the line has what was typed before it was there".
+- **What is typed in a block before the editor's code has loaded** was lost, and so was the first of two texts dropped on one line. A field that has the focus keeps its keys. `menus-popovers.spec.ts` "the line has what was typed before it was there", and `paste-from-programs.spec.ts` for the two drops: the first version pasted both but opened the block again in between, which put the old text back, and only a real editor shows that.
 - **All of a block's text dragged onto an empty line** went under that line's id, and the block's own was deleted with its dates and links. It moves the block now, as cut and paste does and as the source buffer already did (`dragAway`, moved to `token-ids.ts`).
 - **`Backspace` or `Delete` beside code that holds only blank lines or spaces** took the code away. Someone made that room, so it stays; code with nothing in it still goes.
 - **`restoredIds`**: the guard `before === id` is back, as the reviewer's case mints a second id without it. The other, `before !== null`, changed no id in 6,000 random runs, so it stays out.
@@ -22,6 +22,7 @@ Every test named here is red on the old sources and green on the new.
 
 ## Struck
 
+- **A list marker (`- `, `1. `) in a new block whose first save is refused** is lost as the task marker was. A save reads a task's marker out of the text and never a list's, so putting it back would leave `- ` as text for good; following the block to its next save is a mechanism of its own, for a save that was refused and said so.
 - **`Shift+↓` back from a table `Shift+↑` took** (`extendPastTable`): the selection is then the same as one made upwards inside the table, which that key must shrink. Telling them apart needs a memory of where it began.
 - **Undo of *Turn into › Page* leaves the empty page**: `onCreatePage` returns an id alone, and an undo entry is a fixed list of ops with no "if still blank", so undoing the creation could delete what was written there since. The guide says the page stays.
 - **`placeToOpen`, `caretAfter`, `gainsTask`**: the first has tests of its own, the second keeps its caller under the complexity limit, and the third's null means something else to each of its two callers.
