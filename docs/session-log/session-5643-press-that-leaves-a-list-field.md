@@ -1,4 +1,4 @@
-# Session 5639: a press that leaves a list's fields still reaches its button
+# Session 5643: a press that leaves a list's fields still reaches its button
 
 `main` went red on 839cfaa in `bridge-specs (5)`: "the list deleted while the calendar is open stays deleted" (`e2e/property-list-drawer.spec.ts`, added in #8228) found the property still there. The failing test found a real fault; #8239, the merge it went red on, touches none of this.
 
