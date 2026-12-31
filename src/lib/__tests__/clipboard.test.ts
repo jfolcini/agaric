@@ -241,7 +241,8 @@ describe('writeCopy, and readText of what it wrote', () => {
 
     it("another app's reads as its text, and a picture is refused, for the paste to say so", async () => {
       const { readText } = await import('@/lib/clipboard')
-      readClipboard.mockReturnValueOnce('from Chrome').mockReturnValueOnce(null)
+      // Kotlin's null reaches the page as undefined.
+      readClipboard.mockReturnValueOnce('from Chrome').mockReturnValueOnce(undefined)
       expect(await readText()).toBe('from Chrome')
       await expect(readText()).rejects.toThrow('Read permission denied')
     })

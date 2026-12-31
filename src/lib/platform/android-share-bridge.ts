@@ -23,8 +23,8 @@ export interface AndroidShareBridge {
   takePendingAction: () => string | null
   setShortcutLabels: (capture: string, today: string, search: string) => void
   showKeyboard: () => void
-  /** The clipboard's text, or `null` where it holds none. */
-  readClipboard: () => string | null
+  /** The clipboard's text. Where it holds none, Kotlin's `null`, which the web view gives as `undefined`. */
+  readClipboard: () => string | undefined
   /** Offers `text` to the other apps; a mail takes `title` as its subject. */
   shareText: (title: string, text: string) => void
 }
@@ -88,7 +88,7 @@ export function showKeyboard(): void {
  * web view may not read the clipboard at all.
  */
 export function readAndroidClipboard(): string | null {
-  return callBridge('reading the clipboard failed', (b) => b.readClipboard())
+  return callBridge('reading the clipboard failed', (b) => b.readClipboard()) ?? null
 }
 
 /** Open Android's list of apps to share `text` with. Whether it did. */

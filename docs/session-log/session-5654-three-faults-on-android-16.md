@@ -16,7 +16,10 @@ Red before the fix, green after:
 
 The whole vitest suite ran, and 92 specs on phones, search, touch and copying on the mock.
 
-Review, both fixed:
+**Trap:** a Kotlin method bound with `addJavascriptInterface` that returns `null` gives the page `undefined`. Only `== null`, `??` or `||` sees both.
+
+Review, all fixed:
 
 - The bridge gave an empty text for a clipboard with a picture alone, by `coerceToText`, so *Paste* did nothing and said nothing. It reads the item's own text now.
+- The first fix for that tested the answer with `!== null`, so page mode would have pasted a block that reads "undefined". The unit test's stub gives `undefined` now and was red (`promise resolved "undefined" instead of rejecting`).
 - The device check after the restart looked for a line that contains the pasted text, which dnd-kit's announcement of the hold does too. It wants the exact line now.
