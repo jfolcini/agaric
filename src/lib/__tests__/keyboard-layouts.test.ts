@@ -363,6 +363,7 @@ describe('the defaults a Mac has of its own', () => {
   it('are found by the keys as typed, and clash with a key set to the same press', () => {
     const nextTab = getCurrentShortcuts().find((s) => s.id === 'nextTab')
     expect(shortcutMatcher('⌃Tab', t)(nextTab as ShortcutBinding)).toBe(true)
+    expect(shortcutMatcher('ctrl+tab', t)(nextTab as ShortcutBinding)).toBe(true)
     expect(shortcutMatcher('/', t)(nextTab as ShortcutBinding)).toBe(false)
     expect(editableKeys('Control + Shift + Tab')).toBe('⌃ + ⇧ + Tab')
     setCustomShortcut('reopenClosedTab', '⌃Tab')

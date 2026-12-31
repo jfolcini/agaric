@@ -19,8 +19,9 @@ interface Held {
  * The ref of a list whose rows hold buttons that take their row away, as *Restore* does. Once a key
  * has done so, the same button of the row now in that place takes the focus: another of its
  * buttons might delete for good. The next row that has it switched on stands in for one that has
- * not, the last row for one past the end, and the list's first button for a row where none is
- * left. A row that goes while the dialog that asked is still open counts once the dialog has closed.
+ * not, the last row for one past the end, and for a row where none is left the list's search
+ * field, else its first button. A row that goes while the dialog that asked is still open counts
+ * once the dialog has closed.
  *
  * A list that draws only the rows in view passes `isListed`, which tells a row that was scrolled
  * out from one that is gone.
@@ -78,7 +79,10 @@ export function useFocusNear<T extends HTMLElement>(
         const next = [...now.slice(index), ...now.slice(0, index).toReversed()]
           .map((other) => stopsOf(other)[stop])
           .find(isOn)
-        const beside = now[Math.min(index, now.length - 1)] ?? list
+        const beside =
+          now[Math.min(index, now.length - 1)] ??
+          list.querySelector('[data-slot="search-input"]') ??
+          list
         ;(next ?? stopsOf(beside).find(isOn))?.focus()
       }
       const observer = new MutationObserver(moveOn)

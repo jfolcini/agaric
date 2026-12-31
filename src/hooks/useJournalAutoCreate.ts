@@ -66,7 +66,6 @@ const probe = (dateStr: string, spaceId: string) =>
 async function writeLines(dateStr: string, spaceId: string, text: string): Promise<void> {
   const page = await probe(dateStr, spaceId)
   if (page === null) return
-  await getPageStore(page.id)?.getState().seeding
   const lines = text.split('\n')
   const blank = await lastBlankLine(page.id, spaceId)
   if (blank !== null) unwrap(await editBlock(blank, lines.shift() ?? '', { base: '' }))
@@ -96,8 +95,8 @@ interface DayStart {
   space: string
   /** The day's page, where it has one: `true` for one the journal shows by now. */
   findPage: () => Promise<{ id: string } | true | null>
-  /** The days are not read yet: a page is no news, and what is typed is not for its last line. */
-  unread?: boolean
+  /** The days are read, and this one has no page: one found now is a sync's, made since. */
+  looksEmpty?: boolean
   /** The letter that starts it. */
   typed?: string
 }
@@ -127,12 +126,12 @@ function makeDay({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: string
  */
 async function begin(
   starts: Starts,
-  { dateStr, space, findPage, unread = false, typed }: DayStart,
+  { dateStr, space, findPage, looksEmpty = false, typed }: DayStart,
 ): Promise<void> {
   const { typeAheadRef } = starts
   const made = findPage().then((page) => {
     if (page === null) return makeDay(starts, dateStr)
-    if (page === true || unread || !typeAheadRef.current?.typed()) return false
+    if (page === true || !looksEmpty || !typeAheadRef.current?.typed()) return false
     return makeDay(starts, dateStr, page.id)
   })
   // The user left, or no line took the caret: the text is the day's last line all the same.
@@ -210,7 +209,7 @@ export function useJournalAutoCreate({
       const page = await probe(dateStr, spaceId)
       return page ?? (cancelled || hasCreatedPage(dateStr) || null)
     }
-    void startDay({ dateStr, space: spaceId, findPage })
+    void startDay({ dateStr, space: spaceId, findPage, looksEmpty: !hasMappedPage(dateStr) })
     return () => {
       cancelled = true
     }
@@ -236,7 +235,8 @@ export function useJournalAutoCreate({
       e.preventDefault()
       // Asked per press: the page map can be older than the day.
       const findPage = () => probe(dateStr, spaceId)
-      void startDay({ dateStr, space: spaceId, findPage, unread: loading, typed: letter ?? '' })
+      const looksEmpty = !loading && !hasMappedPage(dateStr)
+      void startDay({ dateStr, space: spaceId, findPage, looksEmpty, typed: letter ?? '' })
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)

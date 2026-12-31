@@ -6,7 +6,7 @@ import { useJournalStore } from '@/stores/journal'
 /** Whether the week is scrolled to where the name of `day` is off the screen. */
 function isOffScreen(day: string): boolean {
   const heading = document.querySelector(`#journal-${day} h2`)
-  const pane = heading?.closest('[data-slot="main-content"]')
+  const pane = heading?.closest('#main-content')
   if (!heading || !pane) return false
   // What a phone's bottom bar covers.
   const covered = Number.parseFloat(getComputedStyle(pane).scrollPaddingBottom) || 0

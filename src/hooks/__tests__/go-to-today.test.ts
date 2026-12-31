@@ -54,7 +54,7 @@ describe('goToToday', () => {
         el.getBoundingClientRect = () => box as DOMRect
       }
       document.body.innerHTML =
-        '<main data-slot="main-content"><section id="journal-2026-06-10"><h2></h2></section></main>'
+        '<main id="main-content"><section id="journal-2026-06-10"><h2></h2></section></main>'
       const pane = document.querySelector('main') as HTMLElement
       pane.style.scrollPaddingBottom = `${bar}px`
       rect(pane, { top: 50, bottom: 650 })

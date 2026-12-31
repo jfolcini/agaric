@@ -590,9 +590,9 @@ describe('TemplatesView', () => {
       expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
-    it('by key hands the focus to the next template, and after the last to the new name', async () => {
+    it('by key hands the focus to the next template, the search that found no other, and after the last to the new name', async () => {
       const user = userEvent.setup()
-      const templates = ['Alpha', 'Beta', 'Gamma'].map((name) => makeTemplate(name, name))
+      const templates = ['Alpha', 'Beta', 'Gamma', 'Delta'].map((name) => makeTemplate(name, name))
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) =>
         cmd === 'query_by_property' &&
         (args as { request: { key: string } }).request.key === 'template'
@@ -609,6 +609,13 @@ describe('TemplatesView', () => {
         await user.keyboard('{Enter}')
       }
       await screen.findByText('Alpha')
+      const search = screen.getByLabelText('Search templates…')
+      await user.type(search, 'Delta')
+      act(() => remove('Delta').focus())
+      await removeByKey()
+      await waitFor(() => expect(search).toHaveFocus())
+      await user.clear(search)
+
       act(() => remove('Alpha').focus())
       await removeByKey()
       await waitFor(() => expect(remove('Beta')).toHaveFocus())

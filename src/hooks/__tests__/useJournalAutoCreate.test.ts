@@ -691,6 +691,20 @@ describe('useJournalAutoCreate', () => {
       expect(editor.getText()).toBe('hi!')
     })
 
+    it.each([
+      ['on arrival', new Date(), ['W']],
+      ['after Enter', pastDate, ['Enter', 'W']],
+    ] as const)('goes nowhere %s at a day the journal shows', async (_, currentDate, keys) => {
+      const day = format(currentDate, 'yyyy-MM-dd')
+      journalPageProbe = makePage({ id: 'P_DAY', content: day })
+      const opts = makeOptions({ currentDate, pageMap: new Map([[day, 'P_DAY']]) })
+      renderHook(() => useJournalAutoCreate(opts))
+      type(...keys)
+      await act(async () => {})
+      expect(probeCalls()).toHaveLength(1)
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+    })
+
     it('starts nothing while the days cannot be read, and leaves the key', () => {
       renderHook(() => useJournalAutoCreate(makeOptions({ loading: true, failed: true })))
       type('x')

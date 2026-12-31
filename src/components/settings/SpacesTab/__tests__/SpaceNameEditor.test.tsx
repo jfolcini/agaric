@@ -158,6 +158,21 @@ describe('SpaceNameEditor', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
   })
 
+  it('keeps what is typed on while a save that fails is out', async () => {
+    let fail = (_: Error) => {}
+    const save = new Promise((_, reject) => {
+      fail = reject
+    })
+    mockedInvoke.mockImplementation(async (cmd: string) => (cmd === 'edit_block' ? save : null))
+    const user = userEvent.setup()
+    render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
+    const input = screen.getByDisplayValue('Personal')
+    await user.type(input, ' 2{Enter}3')
+    await act(async () => fail(new Error('IPC offline')))
+    expect(toast.error).toHaveBeenCalled()
+    expect(input).toHaveValue('Personal 23')
+  })
+
   it('surfaces toast.error with a Retry of the typed name, and reverts, on IPC failure', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'edit_block') throw new Error('IPC offline')
