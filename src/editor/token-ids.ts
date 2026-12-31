@@ -106,7 +106,7 @@ export function idsAfter(
   return ids
 }
 
-export function holdsId(doc: PMNode, id: string): boolean {
+export function holdsId(doc: PMNode, id: string | null): boolean {
   return doc.children.some((node) => blockIdOf(node) === id)
 }
 

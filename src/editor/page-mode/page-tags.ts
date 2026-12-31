@@ -28,7 +28,7 @@ export async function commitPageTags(
   const tags = tagsWrittenAsText(markdown)
   if (tags.length === 0) return []
   const refs: OpRef[] = []
-  let steps: string[] = []
+  let steps: string[]
   await commitTypedTags({
     blockId: id,
     content: markdown,

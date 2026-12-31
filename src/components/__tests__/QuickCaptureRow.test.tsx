@@ -19,7 +19,8 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -271,5 +272,44 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     await waitFor(() => {
       expect(vi.mocked(notify.error)).toHaveBeenCalledWith(t('settings.quickCapture.saveFailed'))
     })
+  })
+})
+
+describe('QuickCaptureRow — the focus', () => {
+  const button = (name: string) => screen.getByRole('button', { name })
+  const edit = () => button(t('settings.quickCapture.editButton'))
+  const field = () => screen.getByTestId('quick-capture-shortcut-input')
+
+  it('goes back to the edit button after a save, a cancel and a reset', async () => {
+    const user = userEvent.setup()
+    render(<QuickCaptureRow />)
+
+    await user.click(edit())
+    fireEvent.keyDown(field(), { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(edit()).toHaveFocus())
+
+    await user.keyboard('{Enter}')
+    expect(field()).toHaveFocus()
+    await user.click(button(t('keyboard.settings.cancelButton')))
+    expect(edit()).toHaveFocus()
+
+    await user.tab({ shift: true })
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(loadQuickCaptureShortcut()).toBe('Ctrl+Alt+N'))
+    await waitFor(() => expect(edit()).toHaveFocus())
+  })
+
+  it('goes back to the field after a save from its button that failed', async () => {
+    vi.mocked(registerGlobalShortcut).mockRejectedValueOnce(new Error('taken'))
+    const user = userEvent.setup()
+    render(<QuickCaptureRow />)
+    await user.click(edit())
+    fireEvent.keyDown(field(), { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
+    // A browser takes the focus from what is switched off while the chord is tried; jsdom does not.
+    act(() => field().blur())
+    fireEvent.click(button(t('keyboard.settings.saveButton')))
+    await waitFor(() => expect(notify.error).toHaveBeenCalled())
+    await waitFor(() => expect(field()).toHaveFocus())
   })
 })

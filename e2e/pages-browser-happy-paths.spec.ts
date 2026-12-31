@@ -138,71 +138,74 @@ test('Ctrl+Click and Shift+Click on page titles select them instead of opening t
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
 })
 
-test('a saved view restores its sort and filter chips, takes changes, stays out of the list, and deletes to the Trash @pages', async ({
-  page,
-}) => {
-  const sort = page.getByRole('combobox', { name: 'Sort order' })
-  const orphanChip = page.getByRole('group', { name: 'Filter: No links in or out', exact: true })
-  const journalChip = page.getByRole('group', { name: 'Filter: Exclude journal pages' })
-  const savedViews = page.getByTestId('saved-views-trigger')
+test.describe('a saved view @pages', () => {
+  const VIEW = 'Orphans by size'
   // Orphans outside the journal, most child blocks first (`compareMetaRows`).
   const viewRows = ['Projects', 'Meeting Notes Template', 'Meetings']
+  const sort = (page: Page) => page.getByRole('combobox', { name: 'Sort order' })
+  const orphanChip = (page: Page) =>
+    page.getByRole('group', { name: 'Filter: No links in or out', exact: true })
+  const savedViews = (page: Page) => page.getByTestId('saved-views-trigger')
+  const pickInViews = async (page: Page, name: string) => {
+    await savedViews(page).click()
+    await activePopover(page).getByRole('button', { name, exact: true }).click()
+  }
+  const applied = `Saved views — ${VIEW} applied`
 
-  await selectSort(page, 'Most content')
-  await pickFilterRow(page, 'No links in or out')
-  await expect(orphanChip).toBeVisible()
-  await expect(flatPageTitles(page)).toHaveText(viewRows)
+  test.beforeEach(async ({ page }) => {
+    await selectSort(page, 'Most content')
+    await pickFilterRow(page, 'No links in or out')
+    await expect(flatPageTitles(page)).toHaveText(viewRows)
+    await pickInViews(page, 'Save current view…')
+    const dialog = activeDialog(page)
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(VIEW)
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(savedViews(page)).toHaveAccessibleName(applied)
+  })
 
-  await savedViews.click()
-  await activePopover(page).getByRole('button', { name: 'Save current view…' }).click()
-  const dialog = activeDialog(page)
-  await dialog.getByRole('textbox', { name: 'Name' }).fill('Orphans by size')
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
+  test('restores its sort and filter chips, and stays out of the list', async ({ page }) => {
+    const journalChip = page.getByRole('group', { name: 'Filter: Exclude journal pages' })
+    await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+    await selectSort(page, 'Alphabetical')
+    await expect(journalChip).toHaveCount(0)
+    // The six seeded pages, and not the view's own page.
+    await expect(flatPageTitles(page)).toHaveCount(6)
+    await expect(grid(page).getByText(VIEW, { exact: true })).toHaveCount(0)
+    await expect(savedViews(page)).toHaveAccessibleName('Saved views')
 
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
-  await selectSort(page, 'Alphabetical')
-  await expect(journalChip).toHaveCount(0)
-  // The six seeded pages, and not the view's own page.
-  await expect(flatPageTitles(page)).toHaveCount(6)
-  await expect(grid(page).getByText('Orphans by size', { exact: true })).toHaveCount(0)
-  await expect(savedViews).toHaveAccessibleName('Saved views')
+    await navigateToView(page, 'Journal')
+    await openPagesView(page)
+    await pickInViews(page, `Apply view ${VIEW}`)
 
-  await navigateToView(page, 'Journal')
-  await openPagesView(page)
-  await savedViews.click()
-  await activePopover(page).getByRole('button', { name: 'Apply view Orphans by size' }).click()
+    await expect(sort(page)).toHaveText('Most content')
+    await expect(orphanChip(page)).toBeVisible()
+    await expect(journalChip).toBeVisible()
+    await expect(flatPageTitles(page)).toHaveText(viewRows)
+    await expect(savedViews(page)).toHaveAccessibleName(applied)
+  })
 
-  await expect(sort).toHaveText('Most content')
-  await expect(orphanChip).toBeVisible()
-  await expect(journalChip).toBeVisible()
-  await expect(flatPageTitles(page)).toHaveText(viewRows)
-  await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
+  test('takes a change, also after leaving, and Undo gives its old sort back', async ({ page }) => {
+    await selectSort(page, 'Alphabetical')
+    await navigateToView(page, 'Journal')
+    await openPagesView(page)
+    await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+    await pickInViews(page, `Save changes to ${VIEW}`)
+    await expect(savedViews(page)).toHaveAccessibleName(applied)
+    await expect(sort(page)).toHaveText('Alphabetical')
+    await toast(page, `Saved changes to "${VIEW}"`)
+      .getByRole('button', { name: 'Undo', exact: true })
+      .click()
+    await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+    await pickInViews(page, `Apply view ${VIEW}`)
+    await expect(sort(page)).toHaveText('Most content')
+  })
 
-  // Changed, it takes the change, also after leaving; Undo gives its old sort back.
-  await selectSort(page, 'Alphabetical')
-  await navigateToView(page, 'Journal')
-  await openPagesView(page)
-  await expect(savedViews).toHaveAccessibleName('Saved views')
-  await savedViews.click()
-  await activePopover(page)
-    .getByRole('button', { name: 'Save changes to Orphans by size', exact: true })
-    .click()
-  await expect(savedViews).toHaveAccessibleName('Saved views — Orphans by size applied')
-  await expect(sort).toHaveText('Alphabetical')
-  await toast(page, 'Saved changes to "Orphans by size"')
-    .getByRole('button', { name: 'Undo', exact: true })
-    .click()
-  await expect(savedViews).toHaveAccessibleName('Saved views')
-  await savedViews.click()
-  await activePopover(page).getByRole('button', { name: 'Apply view Orphans by size' }).click()
-  await expect(sort).toHaveText('Most content')
-
-  await savedViews.click()
-  await activePopover(page).getByRole('button', { name: 'Delete view Orphans by size' }).click()
-  await expect(savedViews).toHaveAccessibleName('Saved views')
-  await navigateToView(page, 'Trash')
-  await expect(page.getByTestId('trash-item').filter({ hasText: 'Orphans by size' })).toHaveCount(1)
+  test('goes to the Trash when it is deleted', async ({ page }) => {
+    await pickInViews(page, `Delete view ${VIEW}`)
+    await expect(savedViews(page)).toHaveAccessibleName('Saved views')
+    await navigateToView(page, 'Trash')
+    await expect(page.getByTestId('trash-item').filter({ hasText: VIEW })).toHaveCount(1)
+  })
 })
 
 // A rename onto a free title is covered by `rename-invalidation.spec.ts`.

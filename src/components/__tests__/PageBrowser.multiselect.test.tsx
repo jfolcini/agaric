@@ -158,7 +158,7 @@ describe('PageBrowser multi-select', () => {
     render(<PageBrowser onPageSelect={onPageSelect} />)
     await screen.findByText('Alpha')
 
-    await user.keyboard('{ArrowDown} ')
+    await user.keyboard('{ArrowDown}{ArrowDown} ')
     expect(selectCheckbox('P2')).toBeChecked()
     expect(selectCheckbox('P1')).not.toBeChecked()
     await user.keyboard(' ')

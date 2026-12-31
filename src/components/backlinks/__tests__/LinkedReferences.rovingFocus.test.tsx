@@ -35,7 +35,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -223,6 +223,20 @@ describe('LinkedReferences — roving focus under windowing (#3316 item 3)', () 
       // the DOM lookup; LinkedReferences has no declarative fallback for it.
       expect(active).toHaveClass('list-cursor')
     })
+  })
+
+  it('marks its first row on focus, after it was closed and opened again too', async () => {
+    const user = userEvent.setup()
+    const { container } = await renderPanel()
+    const header = screen.getByRole('button', { name: /^Incoming links/ })
+    await user.click(header)
+    await user.click(header)
+    await screen.findByText('reference 0')
+
+    act(() => rovingContainer(container).focus())
+    expect(container.querySelector(`[data-backlink-item="${blockId(0)}"]`)).toHaveClass(
+      'list-cursor',
+    )
   })
 
   // The half the original #3730 tests could not reach: what

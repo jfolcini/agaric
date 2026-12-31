@@ -12,7 +12,6 @@ import { useEffect, useRef } from 'react'
 
 import { i18n, t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
-import { isMobilePlatform } from '@/lib/platform'
 import { setWebviewZoom } from '@/lib/platform/window'
 import {
   INTERFACE_ZOOM_LEVELS,
@@ -39,8 +38,6 @@ export function changeInterfaceZoom(direction: 1 | -1 | 0): void {
 
 /** Says the level the keys left the zoom at, in one message, with a way back to 100%. */
 export function sayInterfaceZoom(): void {
-  // The zoom is a desktop's.
-  if (isMobilePlatform()) return
   const zoom = readPreference(PREFERENCES.interfaceZoom)
   const level = new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(zoom)
   notify(t('settings.zoomLevel', { level }), {

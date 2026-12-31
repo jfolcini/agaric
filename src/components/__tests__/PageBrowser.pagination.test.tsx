@@ -377,7 +377,7 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText('Three')
       const grid = screen.getByRole('grid')
-      await user.keyboard('{ArrowDown}{ArrowDown}')
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
       expect(grid).toHaveAttribute('aria-activedescendant', 'page-row-P3')
 
       await act(async () => releasePage2())
@@ -413,7 +413,7 @@ describe('PageBrowser', () => {
       render(<PageBrowser />)
       await screen.findByText('Three')
       const grid = screen.getByRole('grid')
-      await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
       expect(grid).toHaveAttribute('aria-activedescendant', 'page-row-P3')
 
       await change()
@@ -446,7 +446,7 @@ describe('PageBrowser', () => {
       // are all untouched, so the memoized `estimateSize` returned by
       // `useCallback([groupedRows])` must be the same reference.
       const beforeCount = capturedEstimateSizes.length
-      await user.keyboard('{ArrowDown}')
+      await user.keyboard('{ArrowDown}{ArrowDown}')
       // Wait for at least one re-render to register a new captured ref.
       await waitFor(() => {
         expect(capturedEstimateSizes.length).toBeGreaterThan(beforeCount)

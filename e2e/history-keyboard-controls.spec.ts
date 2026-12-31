@@ -74,6 +74,8 @@ test.describe('Enter and Space press the focused control in the History view @pa
   }) => {
     await openHistory(page, 3)
     await page.getByRole('grid', { name: 'History entries' }).focus()
+    // The first shows the cursor on the first row.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Space')
     await expect(historyRow(page, 1)).toHaveAttribute('aria-selected', 'true')

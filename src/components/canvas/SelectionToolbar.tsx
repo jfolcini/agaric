@@ -31,6 +31,7 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -352,13 +353,14 @@ function Toolbar({
   const [open, setOpen] = useState(false)
   const [caret, setCaret] = useState<TextPoint | null>(null)
   // What the menu opens at in place of its button.
-  const [place, setPlace] = useState<{ current: { getBoundingClientRect: () => DOMRect } } | null>(
-    null,
+  const [place, setPlace] = useState<DOMRect | null>(null)
+  const placeRef = useMemo(
+    () => place && { current: { getBoundingClientRect: () => place } },
+    [place],
   )
   const openMenu: ToolbarHandle['openMenu'] = (point = null, at) => {
     setCaret(point)
-    const rect = at && new DOMRect(at.clientX, at.clientY, 0, 0)
-    setPlace(rect ? { current: { getBoundingClientRect: () => rect } } : null)
+    setPlace(at ? new DOMRect(at.clientX, at.clientY, 0, 0) : null)
     setOpen(true)
   }
   useImperativeHandle(ref, () => ({ openMenu }))
@@ -419,7 +421,7 @@ function Toolbar({
             <Ellipsis aria-hidden />
           </IconButton>
         </PopoverTrigger>
-        {place && <PopoverAnchor virtualRef={place} />}
+        {placeRef && <PopoverAnchor virtualRef={placeRef} />}
         <CardMenu
           align={place ? 'start' : 'end'}
           only={only === '' ? undefined : only}

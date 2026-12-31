@@ -8,7 +8,7 @@
  *    when focusedRowId becomes null or the row unmounts.
  */
 
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
@@ -210,5 +210,10 @@ describe('useFocusedRowEffect', () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
     const row = container.querySelector('[data-row-id="B"]') as HTMLElement
     for (const cls of FOCUS_CLASSES) expect(row.classList.contains(cls)).toBe(false)
+
+    // Entered later, it shows where the cursor is and stays where it was scrolled.
+    act(() => (row.parentElement as HTMLElement).focus())
+    for (const cls of FOCUS_CLASSES) expect(row.classList.contains(cls)).toBe(true)
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })

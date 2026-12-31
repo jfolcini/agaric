@@ -71,6 +71,7 @@ import {
 } from 'lucide-react'
 import { flushSync } from 'react-dom'
 
+import { goToToday } from '@/hooks/go-to-today'
 import { readOpenPageAloud } from '@/hooks/useReadAloud'
 import { setPageBookmarked } from '@/hooks/useStarredPages'
 import { cycleThemePreference } from '@/hooks/useTheme'
@@ -434,7 +435,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     run: ({ onClose }) => {
       onClose()
       useNavigationStore.getState().setView('journal')
-      useJournalStore.getState().goToToday()
+      goToToday()
     },
   },
   {

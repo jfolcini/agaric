@@ -94,7 +94,7 @@ export function pressedAccelerator(e: Parameters<typeof pressedBinding>[0]): str
   if (isMac() && /^[A-Z]$/i.test(key) && e.code !== `Key${key.toUpperCase()}`) return ''
   // A Mac's Control and Command are two keys to the system, and one mod key in the catalog.
   const mods = [e.ctrlKey && 'Ctrl', e.metaKey && 'Cmd'].filter(Boolean).join('+')
-  return keys.replace(/^Ctrl\b/, mods).replaceAll(' ', '')
+  return keys.replace(/^(?:Ctrl|Control)\b/, mods).replaceAll(' ', '')
 }
 
 /**

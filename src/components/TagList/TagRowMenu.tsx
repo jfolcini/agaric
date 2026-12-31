@@ -10,6 +10,7 @@ import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { accentTokenSwatches } from '@/lib/tag-colors'
 
 export type TagMenuShown = 'menu' | 'colors' | null
@@ -37,6 +38,7 @@ export function TagRowMenu({
   onDelete,
 }: TagRowMenuProps): React.ReactElement {
   const { t } = useTranslation()
+  const phoneLayout = usePhoneLayout()
   // A dialog waits for the menu to close and hand the focus back to the ⋮: a
   // dialog returns it to what held it as the dialog opened.
   const afterClose = useRef<(() => void) | null>(null)
@@ -67,6 +69,12 @@ export function TagRowMenu({
         align="end"
         className={shown === 'colors' ? 'w-auto' : 'w-48 p-1'}
         aria-label={title}
+        // A phone's Back is an Escape, and leaves the colours first.
+        onEscapeKeyDown={(e) => {
+          if (shown !== 'colors' || !phoneLayout) return
+          e.preventDefault()
+          onShownChange('menu')
+        }}
         // The row hears these through React's tree: a hold or a right click would open its
         // menu, and a middle click the tag in a new tab.
         onContextMenu={(e) => e.stopPropagation()}

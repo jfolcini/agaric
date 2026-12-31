@@ -196,6 +196,7 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
     isBulk,
     bulkIds,
     ownIds,
+    deleteCount,
     onClose,
     handleAction,
     handleBulkAction,
@@ -222,7 +223,7 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       id: 'delete',
       label:
         isBulk && bulkIds
-          ? t('contextMenu.deleteSelected', { count: ctx.deleteCount ?? bulkIds.length })
+          ? t('contextMenu.deleteSelected', { count: deleteCount ?? bulkIds.length })
           : t('contextMenu.delete'),
       icon: <Trash2 />,
       action: deleteAction,

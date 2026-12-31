@@ -240,6 +240,15 @@ describe('useStreamDates', () => {
     blankPages.mockResolvedValue(new Set())
   })
 
+  it('looks for blank days no more once the stream has closed', async () => {
+    let answer = (_: unknown) => {}
+    listJournalPagesInRange.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { unmount } = renderHook(() => useStreamDates(true))
+    unmount()
+    await act(async () => answer([{ id: 'p-19', content: '2026-06-19' }]))
+    expect(blankPages).not.toHaveBeenCalled()
+  })
+
   it('the growth after a failed one fetches the days that one missed too', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
     const { result } = renderHook(() => useStreamDates(false))

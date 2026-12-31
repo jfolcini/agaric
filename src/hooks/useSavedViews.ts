@@ -6,10 +6,13 @@
  * Advanced Query's), each taking its own kind, and the save and delete both offer.
  */
 import { useQuery } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
+import type { OpRef } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
@@ -46,9 +49,26 @@ export function useSavedViews(): UseSavedViewsReturn {
 }
 
 /**
- * Puts what is on screen in a view that is there. It asks nothing and what the view held is
- * nowhere else, so the toast offers it back.
+ * Neither change to a view asks first, and what the view held is nowhere else, so the toast offers
+ * it back.
  */
+function offerBack(
+  t: TFunction,
+  id: string,
+  change: Promise<OpRef[]>,
+  changed: UiCopy,
+  failedKey: string,
+): void {
+  change
+    .then((refs) => {
+      recordOffPage([id], refs)
+      offerUndo(changed, refs, () => void takeBack([id], refs), { kind: 'success' })
+    })
+    .catch((err: unknown) => reportIpcError('useSavedViews', failedKey, err, t, { id }))
+    .finally(holdUndo(null))
+}
+
+/** Puts what is on screen in a view that is there. */
 export function useUpdateSavedView(): (
   view: { id: string; name: string },
   payload: SavedViewPayload,
@@ -56,36 +76,20 @@ export function useUpdateSavedView(): (
   const { t } = useTranslation()
   return useCallback(
     ({ id, name }, payload) => {
-      updateSavedView(id, payload)
-        .then((refs) => {
-          recordOffPage([id], refs)
-          const message = t('pageBrowser.savedViews.changesSaved', { name })
-          offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
-        })
-        .catch((err: unknown) => {
-          reportIpcError('useSavedViews', 'pageBrowser.savedViews.saveFailed', err, t, { id })
-        })
-        .finally(holdUndo(null))
+      const saved = t('pageBrowser.savedViews.changesSaved', { name })
+      offerBack(t, id, updateSavedView(id, payload), saved, 'pageBrowser.savedViews.saveFailed')
     },
     [t],
   )
 }
 
-/** Moves a view to the Trash. It asks nothing, so the toast offers an Undo besides the Trash. */
+/** Moves a view to the Trash. */
 export function useDeleteSavedView(): (view: { id: string; name: string }) => void {
   const { t } = useTranslation()
   return useCallback(
     ({ id, name }) => {
-      deleteSavedView(id)
-        .then((refs) => {
-          recordOffPage([id], refs)
-          const message = t('pageBrowser.savedViews.deleted', { name })
-          offerUndo(message, refs, () => void takeBack([id], refs), { kind: 'success' })
-        })
-        .catch((err: unknown) => {
-          reportIpcError('useSavedViews', 'pageBrowser.savedViews.deleteFailed', err, t, { id })
-        })
-        .finally(holdUndo(null))
+      const deleted = t('pageBrowser.savedViews.deleted', { name })
+      offerBack(t, id, deleteSavedView(id), deleted, 'pageBrowser.savedViews.deleteFailed')
     },
     [t],
   )

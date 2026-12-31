@@ -51,6 +51,8 @@ test.describe('Space presses the focused control in the Trash view @pages', () =
     const grid = page.getByRole('grid', { name: 'Trash items' })
     const row = (index: number) => grid.locator(`[data-testid="trash-item"][data-index="${index}"]`)
     await grid.focus()
+    // The first shows the cursor on the first row.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Space')
     await expect(row(1)).toHaveAttribute('aria-selected', 'true')

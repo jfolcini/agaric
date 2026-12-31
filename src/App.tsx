@@ -720,11 +720,12 @@ function App() {
   // soon as the boot-gated viewport mounts, not on the first navigation.
   // Each journal mode has a place of its own, and in Day, Week and Month each period.
   const journalKey = useJournalStore((s) => journalPlaceKey(s.mode, s.currentDate))
+  const placeKey = currentView === 'journal' ? journalKey : viewKey
   const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
   const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
   useScrollRestore(
     mainContentEl,
-    currentView === 'journal' ? journalKey : viewKey,
+    placeKey,
     landsOnBlock || (currentView === 'journal' && landsInJournal),
   )
 
@@ -742,10 +743,10 @@ function App() {
 
   // The second press of a double click lands in the view its first one opened, where it would tick
   // a task or open a line for writing. The first can be on anything, a menu or the palette too.
-  const pressedView = useRef(viewKey)
+  const pressedView = useRef(placeKey)
   useEffect(() => {
     const noteFirstPress = (e: MouseEvent) => {
-      if (e.detail === 1) pressedView.current = viewKey
+      if (e.detail === 1) pressedView.current = placeKey
     }
     window.addEventListener('mousedown', noteFirstPress, true)
     window.addEventListener('click', noteFirstPress, true)
@@ -753,9 +754,9 @@ function App() {
       window.removeEventListener('mousedown', noteFirstPress, true)
       window.removeEventListener('click', noteFirstPress, true)
     }
-  }, [viewKey])
+  }, [placeKey])
   const dropPressOnNextView = (e: React.MouseEvent) => {
-    if (e.detail > 1 && pressedView.current !== viewKey) {
+    if (e.detail > 1 && pressedView.current !== placeKey) {
       e.preventDefault()
       e.stopPropagation()
     }

@@ -5,13 +5,14 @@
 
 import { fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { stepInterfaceZoom, useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import type { UiCopy } from '@/lib/i18n'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { INTERFACE_ZOOM_LEVELS } from '@/lib/preferences'
 
 const mockSetZoom = vi.fn()
@@ -116,6 +117,26 @@ describe('useInterfaceZoom', () => {
     // At 100% there is nothing to reset.
     fireEvent.keyDown(window, { key: '0', ctrlKey: true })
     expect(toast).toHaveBeenLastCalledWith('Zoom 100%', { id: 'interface-zoom' })
+  })
+
+  it('leaves the keys alone on a phone, which has no interface zoom', () => {
+    const phone = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36')
+    __resetPlatformCacheForTests()
+    onTestFinished(() => {
+      phone.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+    localStorage.setItem(KEY, '1.25')
+    mountShell()
+    vi.mocked(toast).mockClear()
+    for (const key of ['=', '-', '0']) {
+      // `true`: nobody prevented it.
+      expect(fireEvent.keyDown(window, { key, ctrlKey: true })).toBe(true)
+    }
+    expect(localStorage.getItem(KEY)).toBe('1.25')
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('follows a rebound shortcut instead of the default', () => {

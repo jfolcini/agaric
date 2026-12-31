@@ -11,7 +11,10 @@
  * full result and so this module has no React dependency.
  */
 
-import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar-config'
+import {
+  TURN_INTO_PRIORITY,
+  type ToolbarButtonConfig,
+} from '@/components/FormattingToolbar/toolbar-config'
 import type { ToolbarItem } from '@/hooks/useToolbarOverflow'
 
 export interface ToolbarItemGroups {
@@ -92,7 +95,7 @@ export function buildToolbarItems(
   // REPLACING the standalone Heading / Code-block / Callout / Blockquote /
   // Ordered-list / Divider buttons (now redundant). Sits just after Format at
   // near-top priority so both survive overflow collapse.
-  pushButton('toolbar.turnInto', 0, 94)
+  pushButton('toolbar.turnInto', 0, TURN_INTO_PRIORITY)
   for (const c of refsAndBlocks) pushButton(c.label, 0, c.priority ?? 0)
   out.push({ kind: 'separator', key: 'sep-0', group: 0, priority: 0 })
 

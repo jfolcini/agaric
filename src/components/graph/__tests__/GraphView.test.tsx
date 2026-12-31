@@ -2112,6 +2112,7 @@ describe('GraphView', () => {
     // overlay surfaces, and the simulation is torn down by the hook.
     it.each([
       { filters: [{ type: 'status', values: ['TODO'] }], message: 'graph.noMatches' },
+      { filters: [], message: 'graph.noMatches' },
       // The user set none: the graph starts out leaving the journal's days out.
       { filters: undefined, message: 'graph.onlyJournal' },
     ])(

@@ -27,7 +27,7 @@ interface PageBrowserFiltersState {
   /** Remove the chip at `index` from the space's list. */
   removeFilter: (spaceKey: string, index: number) => void
   /** Say which saved view the list on screen comes from. */
-  setLoadedView: (spaceKey: string, viewId: string) => void
+  setLoadedView: (spaceId: string | null, viewId: string) => void
   /** Clear every chip for the space, which then comes from no view (no-op when already empty). */
   clearFilters: (spaceKey: string) => void
   /**
@@ -182,13 +182,14 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
           const { [spaceKey]: _cleared, ...viewBySpace } = state.viewBySpace
           return { viewBySpace, ...withFilters(state, spaceKey, []) }
         }),
-      setLoadedView: (spaceKey, viewId) =>
-        set((state) =>
+      setLoadedView: (spaceId, viewId) =>
+        set((state) => {
+          const spaceKey = spaceId ?? LEGACY_SPACE_KEY
           // The space's own chips, back once the folder is left, do not come from its view.
-          state.folder?.spaceKey === spaceKey
+          return state.folder?.spaceKey === spaceKey
             ? state
-            : { viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } },
-        ),
+            : { viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } }
+        }),
       showFolder: (spaceKey, pattern) =>
         set((state) => {
           const nextAddId = state.nextAddId + 1

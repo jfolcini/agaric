@@ -39,6 +39,7 @@
 
 import { useEffect, useEffectEvent } from 'react'
 
+import { goToToday } from '@/hooks/go-to-today'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom, sayInterfaceZoom } from '@/hooks/useInterfaceZoom'
@@ -53,7 +54,7 @@ import {
   openNewPageDialog,
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
-import { isMac } from '@/lib/platform'
+import { isMac, isMobilePlatform } from '@/lib/platform'
 import { quitApp } from '@/lib/platform/window'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
@@ -127,7 +128,7 @@ interface JournalShortcut {
 const JOURNAL_SHORTCUTS: ReadonlyArray<JournalShortcut> = [
   { binding: 'prevDayWeekMonth', run: (s) => s.step(-1), inJournal: true },
   { binding: 'nextDayWeekMonth', run: (s) => s.step(1), inJournal: true },
-  { binding: 'goToToday', run: (s) => s.goToToday() },
+  { binding: 'goToToday', run: goToToday },
   { binding: 'journalDay', run: (s) => s.openMode('daily') },
   { binding: 'journalWeek', run: (s) => s.openMode('weekly') },
   { binding: 'journalMonth', run: (s) => s.openMode('monthly') },
@@ -431,6 +432,8 @@ function tryQuit(e: KeyboardEvent): boolean {
  * browser's zoom keys do.
  */
 function tryInterfaceZoom(e: KeyboardEvent): boolean {
+  // The zoom is a desktop's.
+  if (isMobilePlatform()) return false
   let direction: 1 | -1 | 0
   if (matchesShortcutBinding(e, 'interfaceZoomIn')) direction = 1
   else if (matchesShortcutBinding(e, 'interfaceZoomOut')) direction = -1

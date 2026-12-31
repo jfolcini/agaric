@@ -13,6 +13,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
+  answerHeld,
   carryOver,
   centerOf,
   chooseSelectOption,
@@ -20,6 +21,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   getInvokeCalls,
+  holdAnswer,
   installIpcRecorder,
   ipc,
   navigateToView,
@@ -304,6 +306,42 @@ test('New makes a page with the tag, or tags the page that has the title @pages'
   expect(await ipc<string[]>(page, 'list_tags_for_block', { blockId: old })).toEqual([])
   await undoToast(page, '#book').last().click()
   await expect(titles(table)).toHaveText(['Piranesi', 'Dune', 'Solaris'])
+})
+
+test('the first field brings in the table above and leaves the fields in view @pages', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await waitForBoot(page)
+  await ipc(page, 'create_property_def', {
+    spaceId: SPACE,
+    key: 'author',
+    valueType: 'text',
+    options: null,
+    multiple: false,
+  })
+  const book = await createTag(page, 'book', [])
+  for (let i = 1; i <= 14; i++) await tag(page, await createPage(page, `Book ${i}`), book)
+  await navigateToView(page, 'Tags')
+  await page.getByTestId('tag-item-book').click()
+  await expect(pageTitle(page)).toHaveText('book')
+  const fields = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
+  await fields.getByRole('button', { name: 'Expand Fields and bulk edit' }).click()
+  await fields.getByRole('button', { name: 'Add property' }).click()
+  await activePopover(page)
+    .getByRole('button', { name: /^Author/ })
+    .waitFor()
+
+  // The table comes once the focus is back on the button, as it does where reading takes a while.
+  await holdAnswer(page, 'get_properties')
+  await activePopover(page)
+    .getByRole('button', { name: /^Author/ })
+    .click()
+  await expect(fields.getByRole('button', { name: 'Add property' })).toBeFocused()
+  await answerHeld(page)
+  await expect(page.getByTestId('tagged-table')).toBeVisible()
+  await expect(fields.getByText('Author', { exact: true }).first()).toBeInViewport({ ratio: 1 })
+  await expect(fields.getByRole('button', { name: 'Add property' })).toBeInViewport({ ratio: 1 })
 })
 
 test('a nested tag also has its parents’ columns, and + adds one of its own @pages', async ({

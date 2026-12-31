@@ -201,22 +201,22 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
     documented: 12.06,
   },
   {
-    // index.css .theme-solarized-dark: 0.69 "clears 4.5:1 on every surface it sits on"
-    name: 'Solarized Dark — --muted-foreground on --popover ≈5.4:1',
+    // index.css .theme-solarized-dark: 0.71 "clears 4.5:1 on every surface it sits on"
+    name: 'Solarized Dark — --muted-foreground on --popover ≈5.8:1',
     selector: '.theme-solarized-dark',
     fg: 'muted-foreground',
     bg: 'popover',
     min: AA_NORMAL,
-    documented: 5.39,
+    documented: 5.81,
   },
   {
     // index.css .theme-one-dark-pro: "clears 4.5:1 on every surface it sits on"
-    name: 'One Dark Pro — --muted-foreground on --popover ≈5.5:1',
+    name: 'One Dark Pro — --muted-foreground on --popover ≈5.9:1',
     selector: '.theme-one-dark-pro',
     fg: 'muted-foreground',
     bg: 'popover',
     min: AA_NORMAL,
-    documented: 5.5,
+    documented: 5.9,
   },
   {
     // index.css .theme-solarized-light --muted-foreground: "5.9:1 on --background"
@@ -1213,12 +1213,22 @@ describe('the hovered and the open row show on their ground', () => {
       ).map(([fill, ground]) => ({ label: c.label, c, fill, ground })),
     ),
   )('$label — --$fill on --$ground', ({ c: { theme, highContrast }, fill, ground }) => {
-    // A row of a list wears half the fill (`listRowVariants`), which a dark ground swallows
-    // sooner. Solarized Light's sidebar has the faintest of the light ones.
+    // Solarized Light's sidebar has the faintest of the light ones.
     // More contrast is no step back from the theme's own fill; a look then shows Plain's.
     const own = theme.linkHue === undefined ? tokenRatio(theme, false, fill, ground) : 0
     const least = highContrast ? Math.max(1.24, own) : theme.dark ? 1.14 : 1.08
     expect(tokenRatio(theme, highContrast, fill, ground)).toBeGreaterThanOrEqual(least)
+  })
+
+  // A row of a list wears half the fill (`listRowVariants`), which a dark ground swallows sooner.
+  it.each(
+    THEME_CASES.flatMap(({ label, theme, highContrast }) =>
+      ['background', 'card'].map((ground) => ({ label, theme, highContrast, ground })),
+    ),
+  )('$label — a list’s hovered row on --$ground', ({ theme, highContrast, ground }) => {
+    const under = resolveToken(theme, highContrast, ground)
+    const row = mixOklab(resolveToken(theme, highContrast, 'accent'), 0.5, under)
+    expect(contrastRatio(row, under)).toBeGreaterThanOrEqual(theme.dark ? 1.12 : 1.05)
   })
 })
 

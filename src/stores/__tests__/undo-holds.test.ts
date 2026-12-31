@@ -200,18 +200,67 @@ it.each([
   expect((await storedRows()).map(([id]) => id)).toContain(NEW_ID)
 })
 
-it('an undo of a blank line already tidied leaves it gone, and so does the redo', async () => {
+it('an undo of a blank line as it is tidied away takes back the change before it', async () => {
   const page = await loadedPage()
   const before = await storedRows()
-  await page.getState().createBelow(FIRST, '', NEW_ID)
+  await page.getState().edit(FIRST, 'edited')
+  await page.getState().splitOff(FIRST, 'edited', '', NEW_ID)
+  await page.getState().indent(NEW_ID)
+  expect(page.getState().blocksById.get(NEW_ID)?.parent_id).toBe(FIRST)
+
   const tidied = page.getState().remove(NEW_ID, { undoable: false })
-  expect(await useUndoStore.getState().undo(PAGE)).toMatchObject({ changeType: 'create_block' })
+  expect(await useUndoStore.getState().undo(PAGE)).toMatchObject({ changeType: 'edit_block' })
   await tidied
   expect(await storedRows()).toEqual(before)
+  expect(entries()).toEqual([])
 
   await useUndoStore.getState().redo(PAGE)
-  expect(await storedRows()).toEqual(before)
+  expect((await storedRows()).map(([id, , content]) => [id, content])).toEqual(
+    before.map(([id, , content]) => [id, id === FIRST ? 'edited' : content]),
+  )
   expect(toast.error).not.toHaveBeenCalled()
+})
+
+it('a blank line that a redo made is tidied away with its step', async () => {
+  const page = await loadedPage()
+  await page.getState().createBelow(FIRST, '', NEW_ID)
+  await useUndoStore.getState().undo(PAGE)
+  await useUndoStore.getState().redo(PAGE)
+  await page.getState().load()
+  expect(entries()).toHaveLength(1)
+
+  await page.getState().remove(NEW_ID, { undoable: false })
+  expect(entries()).toEqual([])
+  expect((await storedRows()).map(([id]) => id)).not.toContain(NEW_ID)
+})
+
+it('a line written in and emptied keeps its steps as it is tidied away, and an undo brings its text back', async () => {
+  const page = await loadedPage()
+  // Every change is late enough, and one elsewhere is between, for the emptying to be its own step.
+  let now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += UNDO_GROUP_WINDOW_MS + 1))
+  onTestFinished(() => clock.mockRestore())
+  await page.getState().createBelow(FIRST, '', NEW_ID)
+  await page.getState().edit(NEW_ID, 'important')
+  await page.getState().edit(FIRST, 'edited')
+  await page.getState().edit(NEW_ID, '')
+  await page.getState().remove(NEW_ID, { undoable: false })
+  expect((await storedRows()).map(([id]) => id)).not.toContain(NEW_ID)
+
+  await useUndoStore.getState().undo(PAGE)
+  expect((await storedRows()).find(([id]) => id === NEW_ID)?.[2]).toBe('important')
+})
+
+it('a line that was there before keeps its steps when it is tidied away', async () => {
+  const page = await loadedPage()
+  await page.getState().edit(SECOND, '')
+  await page.getState().edit(FIRST, 'edited')
+  const steps = entries()
+  expect(steps.flatMap(({ refs }) => refs)).toHaveLength(2)
+
+  await page.getState().remove(SECOND, { undoable: false })
+  expect(entries()).toEqual(steps)
+  expect((await storedRows()).map(([id]) => id)).not.toContain(SECOND)
 })
 
 const translate = ((key: string) => key) as unknown as TFunction

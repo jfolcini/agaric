@@ -56,15 +56,18 @@ export function rememberFocus(): RememberedFocus {
       : null
   const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
   let release: (() => void) | null = null
+  let typeAhead: TypeAhead | null = null
+  let keeping = false
   const hold = () => {
+    // Open again after StrictMode's unmount, which started keeping what is typed.
+    typeAhead?.drop()
+    keeping = false
     if (blockId !== null) release ??= keepHeldBlock(blockId)
   }
   const letGo = () => {
     release?.()
     release = null
   }
-  let typeAhead: TypeAhead | null = null
-  let keeping = false
 
   const keepTyped = () => {
     // It has the focus again already, as after the menu's *Cut*, and hears the keys itself.

@@ -147,7 +147,9 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     const linkedRows = linkedList.locator('[data-backlink-item]')
     await expect(linkedRows).toHaveCount(3)
     await linkedList.focus()
-    // The cursor starts on the first row.
+    // The first shows the cursor on the first row.
+    await page.keyboard.press('ArrowDown')
+    await expectCursorAt(page, linkedRows, 0)
     await page.keyboard.press('ArrowDown')
     await expectCursorAt(page, linkedRows, 1)
     // The row's ring says it: the list around it draws none.
@@ -178,7 +180,9 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     const unlinkedRows = unlinkedList.locator('.unlinked-reference-item')
     await expect(unlinkedRows).toHaveCount(2)
     await unlinkedList.focus()
-    // The cursor starts on the first row and wraps at both ends.
+    // The first shows the cursor on the first row, and it wraps at both ends.
+    await page.keyboard.press('ArrowDown')
+    await expectCursorAt(page, unlinkedRows, 0)
     await page.keyboard.press('ArrowDown')
     await expectCursorAt(page, unlinkedRows, 1)
     await page.keyboard.press('ArrowDown')

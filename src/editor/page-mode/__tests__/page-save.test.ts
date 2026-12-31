@@ -24,6 +24,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
   createSaveState,
+  noteCommitted,
   type PageSaveState,
   type SaveResult,
   savePage,
@@ -189,6 +190,19 @@ describe('what a save writes', () => {
     const create = await savePage(ed.state.doc, state, backend)
 
     expect([state.writes, create.structural, [...create.edited]]).toEqual([2, true, []])
+  })
+
+  // A reread begun before a commit is stale (`writes`); one after it takes its texts in, in order.
+  it('counts a commit as a write, and keeps its texts after those of the commit before', () => {
+    const { state } = open([[A, 0, 'foo #a #b']])
+
+    noteCommitted(state, A, ['foo #a #[B]'])
+    noteCommitted(state, A, ['foo #[A] #[B]', 'foo'])
+    noteCommitted(state, B, ['a block deleted since'])
+
+    expect(state.saved.get(A)?.committed).toEqual(['foo #a #[B]', 'foo #[A] #[B]', 'foo'])
+    expect(state.saved.has(B)).toBe(false)
+    expect(state.writes).toBe(3)
   })
 
   it('deletes a block cut with its child once: the child goes with it', async () => {
