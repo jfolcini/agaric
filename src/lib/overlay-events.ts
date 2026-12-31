@@ -121,6 +121,21 @@ export function openNewMeetingDialog(): void {
  */
 export const TOGGLE_PAGE_MODE_EVENT = 'agaric:togglePageMode'
 
+/** Fold (`true`) or unfold (`false`) every heading of a page. */
+export interface FoldHeadingsRequest {
+  pageId: string
+  fold: boolean
+}
+
+/** The page menu's and the palette's *Collapse all headings* and *Expand all headings*: what shows the page's text answers it. */
+export const FOLD_HEADINGS_EVENT = 'agaric:foldHeadings'
+
+export function foldHeadings(pageId: string, fold: boolean): void {
+  window.dispatchEvent(
+    new CustomEvent<FoldHeadingsRequest>(FOLD_HEADINGS_EVENT, { detail: { pageId, fold } }),
+  )
+}
+
 /** Turns Focus mode on or off: its key and the command palette send it, `FocusModeProvider` answers. */
 export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
 
@@ -135,6 +150,8 @@ export type PageAction =
   | 'properties'
   | 'set-icon'
   | 'outline'
+  | 'fold-headings'
+  | 'unfold-headings'
   | 'history'
   | 'copy-app-link'
   | 'save-markdown'

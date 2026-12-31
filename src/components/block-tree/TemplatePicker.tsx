@@ -115,7 +115,9 @@ export function TemplatePicker({
                 <CommandItem key={page.id} value={page.id} onSelect={() => onSelect(page.id)}>
                   {/* One flex item, so the preview stacks under the title and truncates. */}
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{untitledOr(page.content)}</span>
+                    <span className="block truncate font-medium bidi-plaintext">
+                      {untitledOr(page.content)}
+                    </span>
                     {page.preview && (
                       <span className="block truncate font-note text-xs text-muted-foreground">
                         {renderRichContent(page.preview, { inline: true, ...richCallbacks })}

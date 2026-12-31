@@ -56,7 +56,8 @@ interface Room {
  * than `threshold` the view scrolls until `margin` is left. After a press only a caret out of sight
  * scrolls, so the line pressed stays under the pointer. In a window too low for both margins (a
  * phone on its side, its keyboard open) they share the height, or each key would scroll it back
- * and forth.
+ * and forth. In Focus mode a third of the window is kept below, so what is written stands clear of
+ * the edge.
  */
 export function caretRoom(): { threshold: Room; margin: Room } {
   const top = viewToolbarCover()
@@ -65,5 +66,11 @@ export function caretRoom(): { threshold: Room; margin: Room } {
   if (document.documentElement.hasAttribute('data-pointer'))
     return { threshold: past(0), margin: past(5) }
   const most = halfTheRoom(top + bottom)
-  return { threshold: past(Math.min(24, most)), margin: past(Math.min(48, most)) }
+  const [threshold, margin] = [past(Math.min(24, most)), past(Math.min(48, most))]
+  if (document.querySelector('[data-focus-mode]') !== null) {
+    const third = bottom + Math.min(window.innerHeight / 3, most)
+    threshold.bottom = Math.max(threshold.bottom, third)
+    margin.bottom = Math.max(margin.bottom, third)
+  }
+  return { threshold, margin }
 }

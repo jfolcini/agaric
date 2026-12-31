@@ -118,6 +118,7 @@ const mockEditorState = {
   underline: false,
   highlight: false,
   link: false,
+  words: 1,
 }
 
 vi.mock('@tiptap/react', () => ({
@@ -551,7 +552,7 @@ describe('SelectionBubbleMenu', () => {
       ['canHighlight', t('toolbar.highlight')],
       ['canUnderline', t('toolbar.underline')],
     ])('without %s only %s is greyed out', (can, label) => {
-      const state: Record<string, boolean> = mockEditorState
+      const state: Record<string, boolean | number> = mockEditorState
       state[can] = false
       onTestFinished(() => {
         state[can] = true

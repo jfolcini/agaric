@@ -91,7 +91,15 @@ test.describe('list views at 1440 px @pages @search @editor', () => {
     await expect(headerOutlet(page).locator('.page-header')).toBeVisible()
     // In the pane, whose scrollbar the outlet ends at.
     await expectCappedAndCentred(viewHeader(page), page.locator('#main-content'), 'page header')
-    await expect(viewHeader(page)).toHaveCSS('border-bottom-width', '1px')
+    // The line ends with the page's text, so it is not the header's border.
+    await expect
+      .poll(() =>
+        viewHeader(page).evaluate((el) => {
+          const { content, height } = getComputedStyle(el, '::after')
+          return { drawn: content !== 'none', height }
+        }),
+      )
+      .toEqual({ drawn: true, height: '1px' })
     await expect(headerOutlet(page)).toHaveCSS('border-bottom-width', '0px')
   })
 })

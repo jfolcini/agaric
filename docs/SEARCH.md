@@ -59,7 +59,7 @@ The palette has no filter chips and no toggles.
 
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` lists the tags used most, and searches them all once you type; `?` lists the keyboard shortcuts. `Backspace` in the empty box leads back from each.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, start a quick capture, a sync or an import, and more.
-With a page open they do to it what its *Page actions* menu does: rename it, add an alias or a tag, set its icon, show its properties, outline or history, copy its app link, save it as Markdown, print it, move it to another space or delete it; and bookmark it.
+With a page open they do to it what its *Page actions* menu does: rename it, add an alias or a tag, set its icon, show its properties, outline or history, collapse or expand its headings, copy its app link, save it as Markdown, print it, move it to another space or delete it; and bookmark it.
 Typed text also finds each row of Settings, below the commands.
 Some commands are also found by everyday words: the theme by `dark mode`, `light` or `colours`, *Open Month* by `calendar`, *Copy page as Markdown* by `export`, *Keyboard shortcuts* by `help`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
 The field's grey text says what the mode looks for.

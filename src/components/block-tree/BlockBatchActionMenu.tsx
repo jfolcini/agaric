@@ -92,6 +92,7 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
   const [tagOpen, setTagOpen] = useState(false)
   const [first] = shares
   const count = shares.reduce((n, share) => n + share.selectedBlockIds.length, 0)
+  const words = shares.reduce((n, share) => n + share.words, 0)
   const inside = shares.reduce((n, share) => n + share.countInside(), 0)
   const batchInProgress = shares.some((share) => share.batchInProgress)
   const setDate = (day: string | null) =>
@@ -102,6 +103,10 @@ function BlockSelectionBar({ shares }: { shares: SelectionShares }): React.React
       <SelectionBar className="batch-toolbar gap-2" data-testid="batch-toolbar">
         <span className="mr-auto text-sm font-medium tabular-nums">
           {count} {t('blockContext.selected')}
+          <span className="font-normal text-muted-foreground max-[400px]:hidden">
+            {' · '}
+            {t('metadata.wordCount', { count: words })}
+          </span>
         </span>
 
         <BarMenu label={t('blockContext.state')}>

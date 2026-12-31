@@ -80,8 +80,8 @@ const recents = (bookmarked: string[]) =>
 
 /** Each place, and whether the icon stands in for a glyph there. */
 const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
-  ['a page of the Pages tree', () => treeNode([]), false],
-  ['a page of the Pages tree with pages under it', () => treeNode(['Beds']), false],
+  ['a page of Pages inside', () => treeNode([]), false],
+  ['a page of Pages inside with pages under it', () => treeNode(['Beds']), false],
   [
     'a Pages row',
     () => (

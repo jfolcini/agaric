@@ -204,7 +204,7 @@ test.describe('Breadcrumb navigation — PageHeader namespace path @pages', () =
       return pathBox !== null && titleBox !== null && pathBox.y + pathBox.height <= titleBox.y
     }
     await expect.poll(aboveTitle).toBe(true)
-    await expect(path.locator('[aria-current="page"]')).toHaveText('Page A')
+    await expect(path.locator('[data-breadcrumb-crumb]')).toHaveText(['Work', 'Project'])
 
     await page.keyboard.press('F11')
     await expect(page.getByRole('button', { name: 'Exit Focus mode' })).toBeVisible()
@@ -242,7 +242,7 @@ test.describe('Breadcrumb navigation — PageHeader namespace path @pages', () =
     const parts = page
       .getByRole('navigation', { name: 'Page breadcrumb' })
       .locator('[data-breadcrumb-crumb]')
-    await expect(parts).toHaveCount(4)
+    await expect(parts).toHaveCount(3)
     await expect
       .poll(() =>
         parts.evaluateAll((els) => {

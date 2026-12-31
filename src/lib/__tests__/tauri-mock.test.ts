@@ -1021,7 +1021,9 @@ describe('property reads after a space move', () => {
     expectNoSpaceRow(work)
 
     const home = invoke('create_space', { name: 'Home', accentColor: null }) as string
-    expect(invoke('move_blocks_to_space', { blockIds: [page], spaceId: home })).toBe(1)
+    expect(invoke('move_blocks_to_space', { blockIds: [page], spaceId: home })).toMatchObject({
+      moved: 1,
+    })
     expectNoSpaceRow(home)
   })
 })
