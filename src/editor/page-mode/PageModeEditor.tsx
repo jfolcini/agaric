@@ -174,6 +174,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
+import { focusIsInUse } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
 import {
@@ -519,9 +520,9 @@ function unsavedText(doc: PMNode, save: PageSaveState): Array<{ id: string; mark
 
 /**
  * Put the cursor `pos` into block `id`'s own document, at its start by default, and show it;
- * false when the page has no such block.
+ * false when the page has no such block. Without `focus` the caret waits there for the focus.
  */
-function cursorInto(editor: Editor, id: string, pos = 0): boolean {
+function cursorInto(editor: Editor, id: string, pos = 0, focus = true): boolean {
   let at = -1
   editor.state.doc.forEach((node, start) => {
     if (at === -1 && blockIdOf(node) === id) at = start
@@ -529,15 +530,14 @@ function cursorInto(editor: Editor, id: string, pos = 0): boolean {
   const node = at === -1 ? null : editor.state.doc.nodeAt(at)
   if (node === null) return false
   const inBlock = Math.min(at + 1 + pos, at + node.nodeSize - 1)
-  editor
+  const placed = editor
     .chain()
     .command(({ tr }) => {
       tr.setSelection(Selection.near(tr.doc.resolve(inBlock)))
       return true
     })
     .scrollIntoView()
-    .focus()
-    .run()
+  ;(focus ? placed.focus() : placed).run()
   return true
 }
 
@@ -1507,17 +1507,18 @@ function PageModeDocument({
     // A block focused for block mode to edit, as a new journal day focuses its template's first.
     const takeFocused = (): void => {
       const { focusedBlockId, setFocused } = useBlockStore.getState()
-      if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
+      if (focusedBlockId !== null && cursorInto(editor, focusedBlockId, 0, !focusIsInUse()))
+        setFocused(null)
     }
     // The day can show before the journal knows that block, so one focused later is taken too, but
     // only until the text first has the focus: leaving for block mode focuses a block there.
     const unsubscribeFocused = useBlockStore.subscribe(takeFocused)
     editor.on('focus', unsubscribeFocused)
-    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos)
+    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos, !focusIsInUse())
     else {
       takeFocused()
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-      if (blocks.length <= 1 && !blocks[0]?.content) focusSoon(editor)
+      if (blocks.length <= 1 && !blocks[0]?.content && !focusIsInUse()) focusSoon(editor)
     }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()
