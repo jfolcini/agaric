@@ -32,7 +32,7 @@ import {
   type ShortcutBinding,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
-import { shortcutMatches } from '@/lib/keyboard-config/filter'
+import { shortcutMatcher } from '@/lib/keyboard-config/filter'
 import { storedKeys } from '@/lib/keyboard-config/key-names'
 // Imported from the submodule (not the barrel) so the validator is
 // the SAME tokenizer the matcher parses with; a separate one would accept
@@ -65,9 +65,10 @@ export function KeyboardTab(): React.ReactElement {
   const shortcuts = getCurrentShortcuts()
 
   const grouped = useMemo(() => {
+    const matches = shortcutMatcher(filter, t)
     const map = new Map<string, (ShortcutBinding & { isCustom: boolean })[]>()
     for (const s of shortcuts) {
-      if (s.id !== editingId && !shortcutMatches(s, filter, t)) continue
+      if (s.id !== editingId && !matches(s)) continue
       const existing = map.get(s.category) ?? []
       existing.push(s)
       map.set(s.category, existing)

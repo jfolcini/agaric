@@ -136,6 +136,18 @@ describe('PageBrowser', () => {
       expect(pageTitleSpan('Shopping list')).not.toBeInTheDocument()
     })
 
+    it('a finger that scrolls the list takes the focus off the search field', async () => {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () => pageList([makePage({ id: 'A', content: 'Alpha' })]),
+      })
+      render(<PageBrowser />)
+      const row = await screen.findByText('Alpha')
+      const search = screen.getByPlaceholderText('Search pages...')
+      act(() => search.focus())
+      fireEvent.touchMove(row)
+      expect(search).not.toHaveFocus()
+    })
+
     it('finds a match past the first loaded pages, and says "none" only once all are loaded', async () => {
       const user = userEvent.setup()
       const page2 = deferred<PageList>()
@@ -892,6 +904,45 @@ describe('PageBrowser search or create', () => {
     await search('groceries')
     await waitFor(() => expect(pageTitleSpan('Shopping list')).toBeInTheDocument())
     expect(createRow('groceries')).not.toBeInTheDocument()
+  })
+
+  it('finds a name by its words in any order, not by one of them alone', async () => {
+    stubWithPages()
+    await search('notes meet')
+    expect(pageTitleSpan('Meeting notes')).toBeInTheDocument()
+    await waitFor(() => expect(pageTitleSpan('Shopping list')).toBeNull())
+    fireEvent.change(screen.getByPlaceholderText(t('pageBrowser.searchPlaceholder')), {
+      target: { value: 'notes list' },
+    })
+    await waitFor(() => expect(pageTitleSpan('Meeting notes')).toBeNull())
+  })
+
+  it('offers to open the journal day typed, with a click and with Enter', async () => {
+    stubPageRowInvoke(mockedInvoke, {
+      list_pages_with_metadata: () => pageList([makePage({ id: 'P1', content: 'Meeting notes' })]),
+      resolve_page_by_alias: () => null,
+      get_journal_page_by_date: (args) =>
+        (args as { date: string }).date === '2026-11-20'
+          ? makePage({ id: 'DAY', content: '2026-11-20' })
+          : null,
+    })
+    const onPageSelect = vi.fn()
+    const user = userEvent.setup()
+    render(<PageBrowser onPageSelect={onPageSelect} />)
+    await screen.findByText('Meeting notes')
+    const field = screen.getByPlaceholderText(t('pageBrowser.searchPlaceholder'))
+    await user.type(field, '2026-11-20')
+    await user.click(await screen.findByRole('button', { name: 'Open “Fri, Nov 20, 2026”' }))
+    await user.type(field, '{Enter}')
+    expect(onPageSelect.mock.calls).toEqual([
+      ['DAY', '2026-11-20'],
+      ['DAY', '2026-11-20'],
+    ])
+    expect(createRow('2026-11-20')).not.toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, '2026-11-21')
+    await waitFor(() => expect(createRow('2026-11-21')).toBeInTheDocument())
   })
 
   it('offers no create row with an empty query', async () => {

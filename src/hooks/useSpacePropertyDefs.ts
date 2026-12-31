@@ -13,7 +13,7 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
-import { selectOptions } from '@/lib/property-fit'
+import { NO_CHOICES, type PropertyChoices, selectOptions } from '@/lib/property-fit'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
@@ -55,8 +55,8 @@ export function useSpacePropertyDefs(): ReadonlyMap<string, PropertyDefinition> 
  * has no hooks and no time to wait: none until the definitions this call loads
  * are there.
  */
-export function propertyChoices(key: string, spaceId: string | null): string[] {
-  if (spaceId === null) return []
+export function propertyChoices(key: string, spaceId: string | null): PropertyChoices {
+  if (spaceId === null) return NO_CHOICES
   const { queryKey } = defsQuery(spaceId)
   // `loadDefs` has logged a failure.
   void queryClient.query({ queryKey, queryFn: () => loadDefs(spaceId) }).catch(() => undefined)
@@ -64,6 +64,6 @@ export function propertyChoices(key: string, spaceId: string | null): string[] {
   const def = queryClient
     .getQueryData<PropertyDefinition[]>(queryKey)
     ?.find((known) => foldPropertyKey(known.key) === folded)
-  if (def?.value_type !== 'select' || !def.options) return []
-  return selectOptions(def.options).map(String)
+  if (def?.value_type !== 'select' || !def.options) return NO_CHOICES
+  return { values: selectOptions(def.options).map(String), multiple: def.multiple === true }
 }

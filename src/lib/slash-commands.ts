@@ -835,7 +835,8 @@ export function searchSlashCommands(
     // label is left out: a long one holds the letters of almost any word in order.
     return matchSorter(searched, q, { baseSort, keys: [(c) => commandName(c).replace(/ .*/, '')] })
   }
-  const word = DATE_WORDS.find((day) => day.startsWith(q))
+  const days = DATE_WORDS.filter((day) => day.startsWith(q))
+  const word = days.length === 1 ? days[0] : undefined
   return (
     hits
       // A parent's own name lists its rows, so the parent would only list them again.

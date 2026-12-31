@@ -17,6 +17,9 @@ Coming to the view again selects the words of the last search, so typing replace
 *Back* returns to the search as you left it.
 Case and accents are ignored: `cafe` finds *Café*, and `café` finds *cafe* ([Accents](#accents)).
 A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
+Above the results stands how many there are, or *First 50 matches* while more can be loaded.
+Where nothing matches, a button clears the filters, or creates a page of the words you searched for, and *Look in the Trash* opens the Trash with those words filled in.
+Opening a result marks the words that led there for two seconds, and `Ctrl+F` finds them again.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
 On a phone **Add filter** and the toggles are in the **Filters** sheet, behind the button beside the box.
@@ -73,12 +76,13 @@ Moving to a match expands and scrolls to it.
 The first match shown is the next one from your cursor, or from the top of what you see when the cursor is elsewhere; a match you step to is where the next words start from.
 Words that are not found, or deleted again, take the page back to where it was.
 In page mode and the journal's month grid it searches the visible text.
+What the app shows around your text (the pages that link here, statistics, hints) is not searched.
 
 ### Bindings
 
 | Key | Action |
 |---|---|
-| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. In the open bar it selects the words, to type new ones over. |
+| `Ctrl+F` | Open the find bar. The selected text, if any, becomes the query; otherwise the previous query comes back. In the open bar it selects the words, to type new ones over. In a view that has no text of its own it goes to the view's search box instead, or does nothing where there is none. |
 | `Ctrl+Shift+F` | Open the Search view. |
 | `F3` / `Shift+F3` | Next / previous match while the bar is open, even with focus outside it. |
 | `Enter` / `Shift+Enter` | Next / previous match from the bar's input. |
@@ -232,6 +236,8 @@ Suggestions: task states, priorities, date keywords and `edited:` windows from t
 - `Enter` or `Tab` applies the highlighted value and adds a space; a click does the same.
 - `Esc` closes the list; typing reopens it.
 
+While the list has a word still to complete, that word is not searched for and not marked as wrong; the results stay those of the rest.
+
 With the box empty and the list closed, `↑` / `↓` recall recent searches instead ([Tips](#tips)).
 On a phone the search sheet has no suggestions.
 
@@ -312,7 +318,8 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 - `path:[unclosed` → `unbalanced bracket`.
 - `path:{a,{b,c}}` → `brace nesting not supported`.
 - `tag:` (no value) → `tag: value required`.
-- `foo:bar` (unknown prefix) → `unknown filter key 'foo:'`.
+- `stat:todo` (a key one or two letters off a filter's) → `unknown filter key 'stat:'`.
+  Any other word with a colon, such as `Re:` or `localhost:3000`, is text to search for; in a query block it is an error, since that text is written as a query.
 - `due:tomorrowish` → `unknown date 'tomorrowish'`.
 - `due:>=2026-13-99` → `expected YYYY-MM-DD …`.
 - `edited:soon` → `unknown value 'soon': use today, this-week, …`.
@@ -350,6 +357,7 @@ A page title or tag name holding the text is counted and left too; rename the pa
 
 The run is all-or-nothing: every ticked block changes, or none does.
 A block edited or deleted since the search, on this device or through sync, is left alone and counted in the toast.
+Where nothing is left to find, the view says what was replaced until you change the search.
 The toast's **Undo** takes the whole run back on every page; after the toast is gone, `Ctrl+Z` on a page that was open during the run undoes that page's part, and History lists the run's edits.
 
 ## Regex syntax
@@ -421,6 +429,7 @@ Search finds such a term by scanning the indexed text for it instead:
 
 - **Recall recent searches** with `↑` / `↓` in the empty, focused box. `↑` walks back, `↓` forward, and going past the newest clears the box.
   While an entry is highlighted, `Delete` or `Backspace` removes it.
+- A search is remembered when you press `Enter` or open one of its results.
 - History is kept per space, and searching the same query again moves it to the front.
 - **Clear history** in the dropdown's footer empties this space's list.
 - **Turn history off** from the history dropdown; while it is off, searches are not recorded.
@@ -429,9 +438,10 @@ Search finds such a term by scanning the indexed text for it instead:
 
 On a touch device one sheet holds both searches, as two segments:
 
-- **This page**: the find bar, with the same matching and highlights.
+- **This page**: the find bar, with the same matching and highlights. The page scrolls behind it, and a tap on the page leaves it open.
 - **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query: above the list while the box is empty, below the results of what you typed.
 
+Scrolling the results puts the keyboard away.
 After you open a result, *Search* in the bottom bar has the same words again the next time, selected, so typing replaces them; closing the sheet yourself empties it.
 
 On a phone *Search* in the bottom bar opens it on All pages, and *Find in page* in the ⋮ menu of a page or a journal day on This page.

@@ -124,6 +124,7 @@ async function splitAndLeave(
         focusedBlockId: BLOCK_GS_1,
         collapsedVisible: pageStore.getState().blocks as unknown as MountedBlocks,
         blocks: pageStore.getState().blocks,
+        revealLast: () => null,
         rovingEditor: handle,
         listStyleOf: () => 'none',
         setFocused,

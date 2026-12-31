@@ -241,7 +241,10 @@ describe('the keys on a highlight', () => {
     }
     const shortcut = vi.fn()
     document.addEventListener('keydown', shortcut)
-    for (const init of [{ ctrlKey: true }, { metaKey: true }]) expect(press('a', init)).toBe(false)
+    // oxlint-disable-next-line typescript/no-deprecated -- the code under test reads keyCode 229, WebKit's only mark
+    const composed = { keyCode: 229 } as KeyboardEventInit
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { isComposing: true }, composed])
+      expect(press('a', init)).toBe(false)
     for (const key of ['Shift', 'Dead', 'Process', 'F5', 'ArrowDown', 'Tab'])
       expect(press(key)).toBe(false)
     expect(removeHighlight).not.toHaveBeenCalled()

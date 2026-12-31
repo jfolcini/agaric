@@ -10,6 +10,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 - **An empty block** (no text, children, files, properties, tags, task state, priority or dates) is not listed or counted; *Empty Trash* removes it with the rest.
 - **Search** looks through everything in the Trash, also the lines of a deleted page; a row found by one of those shows it (*Inside: …*).
   *Restore all* and *Empty Trash* take the whole Trash, so they wait until the search is cleared.
+  The Search view's *Look in the Trash* opens it with the words that were not found.
 - **Restore** or **Delete for good** a single item, or multi-select (*Select all* takes the whole list) and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
   Every delete asks first, and so does restoring more than five items at once.
   `Shift+R` restores the selected items or, with none selected, the one under the cursor.

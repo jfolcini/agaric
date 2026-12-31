@@ -15,6 +15,7 @@ import { canonicalToGraphFilters, type FilterPredicate } from '@/lib/filters/mod
 import type { GraphFilter } from '@/lib/graph-filters'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // Silence the logger.warn calls emitted by readPersistedFilters /
@@ -236,6 +237,22 @@ describe('GraphFilterBar', () => {
     expect(onFiltersChange).toHaveBeenCalledTimes(1)
     const nextFilters = onFiltersChange.mock.calls[0]?.[0] as GraphFilter[]
     expect(nextFilters).toHaveLength(1)
+  })
+
+  it.each([
+    [['T1'], 'Tag: garden'],
+    [['T1', 'T2'], 'Tag: garden, roses'],
+    [['T1', 'T2', 'T3'], 'Tag: garden and 2 more'],
+  ])('names the tags of %j', (tagIds, label) => {
+    useResolveStore.getState().batchSet(
+      ['garden', 'roses', 'herbs'].map((title, i) => ({
+        id: `T${i + 1}`,
+        title,
+        deleted: false,
+      })),
+    )
+    render(<GraphFilterBar filters={[{ type: 'tag', tagIds }]} onFiltersChange={onFiltersChange} />)
+    expect(screen.getByRole('group', { name: label })).toBeInTheDocument()
   })
 
   it('labels the excludeJournal pill, and removes it (#5370)', async () => {

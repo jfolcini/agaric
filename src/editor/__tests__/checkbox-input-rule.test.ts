@@ -8,6 +8,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
+import { ListMarkerDecoration, setListMarkerMeta } from '@/editor/extensions/list-marker-decoration'
 import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 
 describe('CheckboxInputRule extension', () => {
@@ -41,7 +42,11 @@ describe('CheckboxInputRule extension', () => {
 function rulesOf(onCheckbox: ((state: string | null) => void) | null) {
   const ext = CheckboxInputRule.configure({ onCheckbox })
   const storage = { before: new MarkerBefore(() => false), given: new GivenByMarker() }
-  const context = { options: ext.options, storage, editor: { state: {} } }
+  const context = {
+    options: ext.options,
+    storage,
+    editor: { state: { doc: { child: () => ({ textContent: '' }) } } },
+  }
   const rules = ext.config.addInputRules?.call(context as any)
   const direct = rules?.[0]
   const bare = rules?.[1]
@@ -563,6 +568,33 @@ describe('CheckboxInputRule — typed path under BulletList shadowing (#1494)', 
       expect([text(), asked()]).toEqual(['', ['TODO', null, 'TODO']])
     },
   )
+
+  it('the undo of a checkbox typed on a bullet gives the bullet back too, and a redo takes it', async () => {
+    const calls: unknown[] = []
+    editor = new Editor({
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        UndoRedo,
+        ListMarkerDecoration,
+        CheckboxInputRule.configure({
+          onCheckbox: (state) => calls.push(state),
+          onListStyle: (style) => calls.push(style),
+        }),
+      ],
+      content: '<p>milk</p>',
+    })
+    const { view } = editor
+    view.dispatch(setListMarkerMeta(view.state.tr, { style: 'bullet', ordinal: undefined }))
+    typeChars(editor, '[] ')
+    editor.commands.undo()
+    await flush()
+    expect(calls).toEqual(['TODO', null, 'bullet'])
+    editor.commands.redo()
+    await flush()
+    expect(calls).toEqual(['TODO', null, 'bullet', 'TODO'])
+  })
 
   it('typing "- [x] " char-by-char fires onCheckbox(DONE)', async () => {
     const onCheckbox = vi.fn()

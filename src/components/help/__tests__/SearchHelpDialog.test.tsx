@@ -74,6 +74,11 @@ describe('SearchHelpDialog', () => {
     expect(unexplained).toEqual([])
   })
 
+  it('shows none of the signs its texts are written with', () => {
+    render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('`')
+  })
+
   it('has no a11y violations', async () => {
     const { baseElement } = render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
     // Scope to the dialog content: Radix renders focus-guard <span> siblings

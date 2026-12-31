@@ -15,7 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,7 +30,9 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { SearchPanel } from '@/components/SearchPanel'
+import { useTrashFilter } from '@/hooks/useTrashFilter'
 import { t } from '@/lib/i18n'
+import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
 import { queryClient } from '@/lib/query-client'
 import { useNavigationStore } from '@/stores/navigation'
@@ -39,6 +41,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSearchHistoryStore } from '@/stores/search-history'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 // The per-group result listbox is now virtualized
 // (`@tanstack/react-virtual`). jsdom gives the scroll container zero
@@ -243,7 +246,7 @@ describe('SearchPanel', () => {
 
   it('shows no results before first search', () => {
     render(<SearchPanel />)
-    expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
     expect(screen.queryByText('Searching...')).not.toBeInTheDocument()
   })
 
@@ -257,7 +260,7 @@ describe('SearchPanel', () => {
 
     typeAndSubmit(input, 'test')
     await waitFor(() => expect(searchCalls()).toHaveLength(1))
-    expect(await screen.findByText(t('search.noResultsFound'))).toBeInTheDocument()
+    expect(await screen.findByText(/^No matches for/)).toBeInTheDocument()
 
     indexed = [makeSearchResult()]
     const form = input.closest('form')
@@ -377,17 +380,94 @@ describe('SearchPanel', () => {
     })
   })
 
-  it('shows "No results found." for empty results', async () => {
+  it('names the words that match nothing and offers a page of that name', async () => {
+    const asked = vi.fn()
+    window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, asked)
     stubInvoke()
-
     render(<SearchPanel />)
 
-    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
-    typeAndSubmit(input, 'nothing')
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'zebra')
 
-    await waitFor(() => {
-      expect(screen.getByText(t('search.noResultsFound'))).toBeInTheDocument()
+    expect(await screen.findByText('No matches for “zebra”.')).toBeInTheDocument()
+    expect(screen.queryByTestId('search-no-results-clear-filters')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create page “zebra”' }))
+    window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, asked)
+    expect(asked.mock.calls[0]?.[0].detail).toMatchObject({ title: 'zebra' })
+  })
+
+  it('offers to clear the filters where nothing passes them, and no page', async () => {
+    stubInvoke()
+    render(<SearchPanel />)
+    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    typeAndSubmit(input, 'zebra state:DONE')
+
+    fireEvent.click(await screen.findByTestId('search-no-results-clear-filters'))
+    expect(input).toHaveValue('zebra')
+    expect(await screen.findByTestId('search-no-results-create-page')).toBeInTheDocument()
+  })
+
+  it('opening a result remembers the search, without Enter', async () => {
+    stubInvoke({
+      search_blocks: () => ({
+        ...emptyPage,
+        items: [makeSearchResult({ id: 'B1', content: 'red roses', page_id: 'P1' })],
+      }),
+      get_block: () => makeBlockRow({ id: 'P1', block_type: 'page', content: 'Garden' }),
+      batch_resolve: () => [],
     })
+    render(<SearchPanel />)
+    fireEvent.change(screen.getByPlaceholderText(t('search.searchPlaceholder')), {
+      target: { value: 'roses' },
+    })
+    const row = await screen.findByText(textContent('red roses'))
+    expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST'] ?? []).toEqual([])
+
+    fireEvent.click(row)
+    await waitFor(() =>
+      expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual(['roses']),
+    )
+  })
+
+  it.each([
+    ['red roses', 'red roses in June', 'red roses'],
+    ['"red roses"', 'red roses in June', 'red roses'],
+    ['june red', 'red roses in June', 'red'],
+    // As the block spells them.
+    ['cancion', 'una red de Canción', 'Canción'],
+  ])('hands the words of %s to find with the block opened', async (typed, content, words) => {
+    stubInvoke({
+      search_blocks: () => ({
+        ...emptyPage,
+        items: [
+          {
+            ...makeSearchResult({ id: 'B1', content, page_id: 'P1' }),
+            snippet: content.replace('red', '\u{E000}red\u{E001}'),
+          },
+        ],
+      }),
+      get_block: () => makeBlockRow({ id: 'P1', block_type: 'page', content: 'Garden' }),
+      batch_resolve: () => [],
+    })
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), typed)
+    fireEvent.click(await screen.findByRole('option'))
+    await waitFor(() => expect(useInPageFindStore.getState().query).toBe(words))
+  })
+
+  it('looks in the Trash for the words that match nothing', async () => {
+    stubInvoke()
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), '"red roses" june')
+    fireEvent.click(await screen.findByRole('button', { name: 'Look in the Trash' }))
+    expect(useNavigationStore.getState().currentView).toBe('trash')
+    const visit = renderHook(() => useTrashFilter())
+    expect(visit.result.current).toMatchObject({
+      filterText: 'red roses june',
+      debouncedFilter: 'red roses june',
+    })
+    // For one visit: later it would hide what was deleted since.
+    visit.unmount()
+    expect(renderHook(() => useTrashFilter()).result.current.filterText).toBe('')
   })
 
   it('shows skeleton loaders while loading', () => {
@@ -434,6 +514,7 @@ describe('SearchPanel', () => {
 
     const loadMoreBtn = await screen.findByRole('button', { name: /Load more/i })
     expect(loadMoreBtn).toBeInTheDocument()
+    expect(screen.getByTestId('search-results-count')).toHaveTextContent('First 1 match')
 
     await user.click(loadMoreBtn)
 
@@ -543,7 +624,7 @@ describe('SearchPanel', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(textContent('test content'))).not.toBeInTheDocument()
-      expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+      expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
     })
   })
 
@@ -667,7 +748,7 @@ describe('SearchPanel', () => {
     })
 
     // No results shown
-    expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
   })
 
   // The generic search-failure card must offer a recovery
@@ -1100,7 +1181,7 @@ describe('SearchPanel', () => {
 
     expect(mockedInvoke).not.toHaveBeenCalled()
     // Should not show "No results found." since no search was performed
-    expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
   })
 
   it('handles very long search query (>500 chars)', async () => {
@@ -1142,7 +1223,7 @@ describe('SearchPanel', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText(t('search.noResultsFound'))).toBeInTheDocument()
+      expect(screen.getByText(/^No matches for/)).toBeInTheDocument()
     })
   })
 
@@ -2583,7 +2664,7 @@ describe('SearchPanel', () => {
       typeAndSubmit(input, 'tag:wip foo')
 
       await waitFor(() => {
-        expect(screen.getByText(t('search.noResultsFound'))).toBeInTheDocument()
+        expect(screen.getByText(/^No matches for/)).toBeInTheDocument()
       })
 
       // The recovery button is present because a filter chip is active.
@@ -2634,7 +2715,7 @@ describe('SearchPanel', () => {
       await waitFor(() => {
         expect(resultIds()).toEqual(['B_FOO'])
       })
-      expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+      expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
     })
 
     it('shows only the message (no button) when there are no active filters', async () => {
@@ -2645,7 +2726,7 @@ describe('SearchPanel', () => {
       typeAndSubmit(input, 'nothing')
 
       await waitFor(() => {
-        expect(screen.getByText(t('search.noResultsFound'))).toBeInTheDocument()
+        expect(screen.getByText(/^No matches for/)).toBeInTheDocument()
       })
 
       // No filters were typed → no recovery action; behavior identical to before.
@@ -2812,7 +2893,7 @@ describe('SearchPanel', () => {
         )
       })
       expect(resultIds()).toEqual([])
-      expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
+      expect(screen.queryByText(/^No matches for/)).not.toBeInTheDocument()
     })
 
     it('a chip removed while typed text is still debouncing is not undone by that debounce', async () => {

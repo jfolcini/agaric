@@ -36,7 +36,7 @@ export const palette: Record<string, string> = {
   'palette.moreInThisPage_one': '+{{count}} more in this page',
   'palette.moreInThisPage_other': '+{{count}} more in this page',
 
-  // Translators: Command palette: shown when nothing matches ({{query}} = typed text).
+  // Translators: Command palette and Search view: shown when nothing matches ({{query}} = typed text).
   'palette.noResults': 'No matches for “{{query}}”.',
 
   // Footer hint split into per-chord strings so each

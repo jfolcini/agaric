@@ -66,19 +66,23 @@ describe('classify / parse', () => {
     expect(ast.freeText).toBe('hello world')
   })
 
-  it('rejects unknown filter keys as invalid tokens', () => {
-    const ast = parse('foo:bar baz')
-    expect(ast.filters).toHaveLength(1)
-    const tok = ast.filters[0]
-    expect(tok).toMatchObject({
-      kind: 'invalid',
-      source: 'foo:bar',
-    })
-    if (tok && tok.kind === 'invalid') {
-      expect(tok.error).toContain("'foo:'")
-    }
-    expect(ast.freeText).toBe('baz')
-  })
+  it.each(['stat:todo', 'Tag:#work', 'tags:work', 'preority:1', 'stpae:x', 'parnet:(tag:#a)'])(
+    'rejects %s, a slip of a filter key, as an invalid token',
+    (word) => {
+      const ast = parse(`${word} baz`)
+      expect(ast.filters).toMatchObject([
+        { kind: 'invalid', source: word, error: `unknown filter key '${word.split(':')[0]}:'` },
+      ])
+      expect(ast.freeText).toBe('baz')
+    },
+  )
+
+  it.each(['Re: budget', 'foo:bar baz', 'Due: Friday', 'v2:x', 'localhost:3000', 'stat:'])(
+    'keeps the words of %j as text',
+    (words) => {
+      expect(parse(words)).toEqual({ filters: [], freeText: words })
+    },
+  )
 
   it('keeps a pasted URL as free text rather than an invalid chip', () => {
     // `http:` matches the unknown-prefix shape, but the `//` right after

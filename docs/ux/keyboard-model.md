@@ -10,7 +10,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   `Tab` / `Shift+Tab` indent / outdent by default; users can restore browser focus navigation in Settings → Editor, and give indent and outdent keys of their own.
   A chord every text field knows (`Ctrl+Shift+←` / `→`) stays the text's: no action takes it by default.
 - **Formatting** — bold / italic / strike / code / highlight + heading levels + code block.
-- **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
+- **Search and navigation** — `Ctrl+F` finds within the current page and goes to the search box of a view that has one, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
 - **Between the parts of the window** — `F6` / `Shift+F6` go round the sidebar, the page and the side pane (`focusPart`, `src/hooks/window-parts.ts`).
   A surface with parts of its own takes `F6` first and prevents the default, as a canvas does for its toolbar.

@@ -74,12 +74,6 @@ const clean = (s) =>
     .replace(/[^a-z0-9_]+/g, '_')
     .replace(/^_+|_+$/g, '')
 
-function shortcodesFor(hexcode) {
-  const raw = shortcodes[hexcode]
-  if (!raw) return []
-  return (Array.isArray(raw) ? raw : [raw]).map(clean).filter(Boolean)
-}
-
 /** Every name GitHub gives an emoji belongs to that emoji alone. */
 const githubOwner = new Map(
   Object.entries(githubNames).flatMap(([hexcode, names]) =>
@@ -87,12 +81,20 @@ const githubOwner = new Map(
   ),
 )
 
+/** @type {(name: string, hexcode: string) => boolean} */
+const isOwnName = (name, hexcode) => (githubOwner.get(name) ?? hexcode) === hexcode
+
+function shortcodesFor(hexcode) {
+  return [shortcodes[hexcode] ?? [], githubNames[hexcode] ?? []]
+    .flat()
+    .map(clean)
+    .filter((name) => name && isOwnName(name, hexcode))
+}
+
 /** The names of an emoji beside its canonical one, GitHub's first, as they are typed (`+1`). */
 function otherNames(hexcode, canonical) {
   const names = [githubNames[hexcode] ?? [], shortcodes[hexcode] ?? []].flat()
-  return [...new Set(names)].filter(
-    (name) => name !== canonical && (githubOwner.get(name) ?? hexcode) === hexcode,
-  )
+  return [...new Set(names)].filter((name) => name !== canonical && isOwnName(name, hexcode))
 }
 
 /** @type {Set<string>} */

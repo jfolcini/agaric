@@ -397,7 +397,7 @@ describe(' Phase 1 — SearchPanel page grouping', () => {
     })
   })
 
-  it("renders the page-name-only label for a hit on the page's name alone", async () => {
+  it('names a page found by its name once, on the row Enter takes', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'search_blocks') {
         return {
@@ -421,9 +421,12 @@ describe(' Phase 1 — SearchPanel page grouping', () => {
     render(<SearchPanel />)
     typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'alpha')
 
-    await waitFor(() => {
-      expect(screen.getByText(t('search.matchCountInGroupNameOnly'))).toBeInTheDocument()
-    })
+    const row = await screen.findByRole('option')
+    expect(row).toHaveTextContent('Project Alpha')
+    expect(row).toHaveAttribute('aria-selected', 'true')
+    const region = screen.getByTestId('search-result-region')
+    expect(region.textContent?.split('Project Alpha')).toHaveLength(2)
+    expect(within(region).queryByRole('button')).toBeNull()
   })
 
   it('outer region carries role=region and the localised aria-label', async () => {
