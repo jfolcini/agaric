@@ -249,8 +249,7 @@ export function getPropertyPayload(
  */
 export function getRestorableText(entry: HistoryEntry): string | null {
   const parsed = parsePayloadObject(entry.payload)
-  const text = parsed?.['to_text'] ?? (parsed?.['content'] || null)
-  return typeof text === 'string' ? text : null
+  return (parsed?.['to_text'] ?? (parsed?.['content'] || null)) as string | null
 }
 
 /** `getPayloadRawContent`, with a created page's title as `displayPageTitle` shows it. */
