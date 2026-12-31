@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import type { OutsideFile } from '@/lib/bindings'
+import { rememberCopy } from '@/lib/clipboard'
+import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { carriesFiles } from '@/lib/file-drag'
 import { filesOnClipboard, installGtkClipboard } from '@/lib/gtk-clipboard'
 
@@ -332,6 +334,21 @@ describe('a paste of a picture', () => {
     })
     paste(editor, { 'text/html': IMG })
     await vi.waitFor(() => expect(html).toEqual([IMG]))
+  })
+
+  it('is not pasted for what is being copied over it', async () => {
+    outside.files = [SCREENSHOT]
+    editor.className = 'ProseMirror'
+    editor.tabIndex = 0
+    editor.focus()
+    let copied = (): void => undefined
+    const copy = holdPastesUntil(new Promise<void>((resolve) => (copied = resolve)))
+    paste(editor, {})
+    rememberCopy({ documentText: '- new\n', html: '<p>new</p>', text: 'new' })
+    copied()
+    await copy
+    await vi.waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard[0]).toMatchObject({ text: 'new', files: [] })
   })
 
   it('is nothing on an empty clipboard', async () => {

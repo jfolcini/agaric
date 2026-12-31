@@ -14,6 +14,7 @@
 import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OutsideFile } from '@/lib/bindings'
+import { copyInFlight } from '@/lib/copy-in-flight'
 import { carriesFiles } from '@/lib/file-drag'
 import { base64ToBytes, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
@@ -236,7 +237,8 @@ export function installGtkClipboard(): () => void {
         middlePress = false
         stop(e)
         void pasteSelection(target)
-      } else if (!asText && mayHoldFiles(clipboardData)) {
+      } else if (!asText && copyInFlight() === null && mayHoldFiles(clipboardData)) {
+        // Not one pressed while a copy is under way, which waits for what that copies.
         stop(e)
         // Read now: a webview empties the clipboard of an event that is over.
         const forms = holdingText(
