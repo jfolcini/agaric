@@ -484,21 +484,24 @@ export function announceRun(
 }
 
 /**
- * The undo step and the folds `result` brings its page, and what the import
- * made of a page it found, null for one it created.
+ * Brings the page of `result` its undo step and its folds, and counts it in `pages` when the
+ * import found it.
  */
-function settleImported(result: ImportResult): 'updated' | 'unchanged' | null {
+function settleImported(result: ImportResult, pages: { updated: number; unchanged: number }): void {
   // Collapse is this device's layout, so the blocks a Logseq page
   // folded are folded here.
   if (result.collapsed.length > 0) {
     writePreference(PREFERENCES.blockCollapse, result.collapsed, result.page_id)
   }
-  if (!result.merged) return null
+  if (!result.merged) return
   // A merge that appended nothing left its page as it was.
-  if (result.merged.length === 0) return 'unchanged'
+  if (result.merged.length === 0) {
+    pages.unchanged += 1
+    return
+  }
   // Any other is the page's undo step, as an Edit as Markdown save is.
   notifyUndoNewAction(result.page_id, result.merged)
-  return 'updated'
+  pages.updated += 1
 }
 
 /** What View opens after `count` files, the last of them the page `title`; null brought nothing in. */
@@ -597,8 +600,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
           // Only a file that can merge needs the run's pages; the rest import as new pages anyway.
           unit.merges === undefined ? [] : [...importedPageIds],
         )
-        const found = settleImported(result)
-        if (found !== null) pages[found] += 1
+        settleImported(result, pages)
         totalBlocks += result.blocks_created
         totalProps += result.properties_set
         // The warnings of reading a note name it themselves.
