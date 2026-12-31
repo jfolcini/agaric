@@ -235,7 +235,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect.poll(top).toBeLessThan(before)
 
     const sheet = page.getByTestId('search-sheet')
-    await page.locator('#main-content').tap({ position: { x: 3, y: 120 } })
+    await page.getByRole('heading', { name: 'References' }).tap()
     await expect(counter).toContainText('of 3')
     await expect(sheet).toHaveAttribute('data-state', 'open')
 

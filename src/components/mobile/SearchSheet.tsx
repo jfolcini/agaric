@@ -105,7 +105,10 @@ export function SearchSheet(): React.ReactElement {
   const findsInPage = mode === 'in-page' && inPageContainer !== null
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) close()
+    if (next) return
+    // In the same step, or the page's own find bar shows for a moment and takes the focus.
+    if (findsInPage) useInPageFindStore.getState().close()
+    close()
   }
 
   // ToggleGroup's `onValueChange` may fire with `''` when the user
