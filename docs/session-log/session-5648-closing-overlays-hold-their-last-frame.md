@@ -7,3 +7,5 @@ Traps: the class string of an open overlay holds `data-[state=closed]:animate-ou
 Red: `npx playwright test e2e/windows-close.spec.ts -g "holds its last frame"` without the rule (`Expected: "forwards"`, `Received: "none"`); with `[data-state='closed']` dropped from the selector the open-state assertion fails instead.
 
 Ran: `windows-close.spec.ts` and `motion-speed.spec.ts`, typecheck, and the phone sheet, drawer, suggestion popup, space switcher and shortcut sheet specs. `just e2e-related` picks every e2e lane whole for this CSS file, which is left to CI.
+
+Review: three findings, all fixed here (how the e2e run was worded, what the live trial had covered, a second copy of `holdExits` in the spec).
