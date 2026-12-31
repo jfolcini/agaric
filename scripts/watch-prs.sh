@@ -26,12 +26,15 @@ while true; do
     sleep 60
     continue
   fi
-  # The newest red run on main, and every red one since the last green, for `test`.
-  main="" reds=""
-  { read -r main && read -r reds; } < <(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
+  # The newest red run on main, then every red one since the last green, for `test`.
+  if ! broken=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
     [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")]
     | .[:(map(.conclusion == "success") | index(true)) // length] | select(. != [])
-    | "\(.[0].id) at \(.[0].head_sha[0:7])", (map(.id | tostring) | join("|"))' 2>/dev/null)
+    | "\(.[0].id) at \(.[0].head_sha[0:7])", (map(.id | tostring) | join("|"))' 2>/dev/null); then
+    sleep 60
+    continue
+  fi
+  main=${broken%%$'\n'*} reds=${broken#*$'\n'}
   now=" " held=""
   while read -r n draft sha; do
     [ -n "$n" ] && [ "$n" = "${only:-$n}" ] || continue
@@ -49,7 +52,7 @@ while true; do
       | [$last[] | select(.conclusion == "cancelled")] as $stopped
       | if $jobs == [] and $failed != [] and $stopped != []
         then "cancelled", ($stopped[] | "\(.id) \(.name)")
-        else (if $jobs == [] then $failed else $jobs end) | map(.name) | join(", ") end' 2>/dev/null)
+        else (if $jobs == [] then $failed else $jobs end) | map(.name) | join(", ") end' 2>/dev/null) || continue
     if [[ "$red" == cancelled$'\n'* ]]; then
       late="" unread=""
       while read -r id name; do

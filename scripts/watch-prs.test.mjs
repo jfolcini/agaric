@@ -13,6 +13,8 @@ const R = 'repos/jfolcini/agaric'
 const NEWEST_RUN = 53020617850
 
 const FAKE_GH = `#!/usr/bin/env bash
+# As gh does for an error answer: its body, with no newline, and exit status 1.
+jq -e --arg p "$2" 'has($p)' "$ROUTES_FILE" >/dev/null || { printf '{"message":"Bad Gateway"}'; exit 1; }
 jq -r --arg p "$2" '.[$p]' "$ROUTES_FILE" | jq -r "$4"
 `
 
@@ -20,9 +22,9 @@ const check = (id, name, conclusion) => ({ id, name, conclusion })
 
 /**
  * The line the watch of PR 7 ends with.
- * @param {{ checks?: object[], annotations?: object, body?: string | null, main?: string[] }} github
+ * @param {{ checks?: object[], annotations?: object, body?: string | null, main?: string[], unread?: string }} github
  */
-function watch({ checks = [], annotations = {}, body = null, main = ['success'] }) {
+function watch({ checks = [], annotations = {}, body = null, main = ['success'], unread = '' }) {
   const routes = {
     [`${R}/pulls?state=open&per_page=100`]: [
       { number: 7, draft: false, head: { sha: 'abcdef0123' } },
@@ -42,6 +44,7 @@ function watch({ checks = [], annotations = {}, body = null, main = ['success'] 
   for (const [id, message] of Object.entries(annotations)) {
     routes[`${R}/check-runs/${id}/annotations`] = [{ message }]
   }
+  for (const path of Object.keys(routes)) if (unread && path.includes(unread)) delete routes[path]
   const dir = mkdtempSync(join(tmpdir(), 'watch-prs-'))
   try {
     writeFileSync(join(dir, 'routes.json'), JSON.stringify(routes))
@@ -107,4 +110,9 @@ void test('while main is red only the PR whose body names a run of that red can 
   // Red before main was last green.
   assert.equal(said(NEWEST_RUN - 4), '')
   assert.equal(watch({}), 'can merge: #7 at abcdef0')
+})
+
+void test('nothing is said of an answer that could not be read', () => {
+  assert.equal(watch({ unread: 'workflows/ci.yml' }), '')
+  assert.equal(watch({ unread: '/commits/' }), '')
 })
