@@ -20,6 +20,8 @@ All three are in a folder's import and were red first in `src/lib/__tests__/vaul
 
 *Open* and *Undo* after a capture left its words a column a few letters wide at 320 px. The buttons of such a message now always stand below its words (`src/styles/controls.css`), with no limit of width: the review measured German at 412 px, where *Seite öffnen* and *Rückgängig* left the words 72 px, and a message on a computer is narrower still. `e2e/nothing-cut-off.spec.ts` measures a 320 px phone, a 412 px one and a computer, the latter two in German, each red first.
 
+The message is taller for it, and at the end of a page on a phone it lay on the line just pasted, which could scroll no further: `e2e/paste-message-touch.spec.ts` showed it. A page of blocks on touch now scrolls 4 rem past its end (`App.tsx`), always and not only under a message, so that nothing moves when one goes.
+
 ## Checked, and nothing to change
 
 `QueryBoard`'s "gives each column three Tab stops" takes 0.3 to 0.4 s alone on a quiet machine, under the second it was to stay below: its 20 s were the machine's.
