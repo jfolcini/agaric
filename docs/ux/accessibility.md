@@ -19,6 +19,7 @@
 - **One focus ring.**
   Every focusable element, a bare `<button>`, a `tabIndex` row or a `role="link"` span included, draws `focus-ring-visible`: a 3 px outline of opaque `--ring` (each theme's `--primary`) 2 px off the control, the gap transparent so the ring stays apart from a control filled with the same ink (#7155).
   The browser's own outline is thinner and differs by engine.
+  An underline tab (`Tabs`) draws it round the rounded shape behind its label, which is also the mouse's fill.
   A variant or `aria-invalid` never tints the ring: a destructive button or an invalid field keeps it, and the field's red border says invalid (a ring at 20% alpha fell under 3:1).
   A focusable inside a box that clips (`truncate`, a scroller), a menu row or a list row draws it inside (`focus-visible:-outline-offset-3`), or takes 5 px of padding back with a negative margin, so the ring is not cut (#7040).
   A list that names its current row (`aria-activedescendant`) draws no ring of its own: the row has it.

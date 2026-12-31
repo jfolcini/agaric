@@ -261,6 +261,11 @@ test.describe(() => {
     await page.mouse.move(edge.x, edge.y, { steps: 3 })
     await expect(noDate).toBeInViewport({ ratio: 0.9 })
     await carryOver(edge, noDate, (x, y) => page.mouse.move(x, y), 2)
+    // The drop's box is all it shows: the mouse's fill, wider than the tab, would cross its edges.
+    await expect(noDate).toHaveAttribute('data-drop-over')
+    await expect
+      .poll(() => noDate.evaluate((el) => getComputedStyle(el, '::before').display))
+      .toBe('none')
     await letGo(page)
     await expect.poll(() => datesOf(page, third)).toEqual({ due_date: null, scheduled_date: null })
     expect(await datesOf(page, first)).toEqual({ due_date: null, scheduled_date: null })

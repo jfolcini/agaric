@@ -129,14 +129,27 @@ test('beside the notes the six tabs are two rows of three that arrow keys walk i
     await expect(tabs.nth(i)).toBeFocused()
   }
 
-  // The first row's focus ring clears the top of the scroller that clips it.
+  // The first tab's focus ring, round the layer behind its word, clears the scroller that
+  // clips it, and the line under the tab.
+  await tabs.first().focus()
   const room = await tabs.first().evaluate((tab) => {
-    const { outlineWidth, outlineOffset } = getComputedStyle(tab)
+    const layer = getComputedStyle(tab, '::before')
+    const px = Number.parseFloat
+    const out = px(layer.outlineOffset) + px(layer.outlineWidth)
+    const frame = tab.getBoundingClientRect()
     const clip = tab.closest('[data-slot="scroll-area-viewport"]') as HTMLElement
-    const above = tab.getBoundingClientRect().top - clip.getBoundingClientRect().top
-    return above - Number.parseFloat(outlineWidth) - Number.parseFloat(outlineOffset)
+    const view = clip.getBoundingClientRect()
+    return {
+      ring: layer.outlineStyle,
+      top: frame.top + px(layer.top) - out - view.top,
+      left: frame.left + px(layer.left) - out - view.left,
+      line: px(layer.bottom) - out,
+    }
   })
-  expect(room).toBeGreaterThanOrEqual(0)
+  expect(room.ring).toBe('solid')
+  expect(room.top).toBeGreaterThanOrEqual(0)
+  expect(room.left).toBeGreaterThanOrEqual(0)
+  expect(room.line).toBeGreaterThan(0)
 })
 
 test.describe('on a wide touch screen @journal @mobile', () => {
