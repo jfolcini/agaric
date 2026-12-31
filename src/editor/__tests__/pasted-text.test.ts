@@ -39,17 +39,65 @@ describe('outsideText', () => {
     expect(linesIn(blocks[0]?.content ?? '')).toBe(code)
   })
 
+  it('keeps the backslashes of Windows paths on several lines, and the Markdown beside them', () => {
+    const text = outsideText('C:\\.ssh\\a **now**\nD:\\_b\n\\\\srv\\_x\n- %APPDATA%\\_y\n\\*z\\*')
+    const read = parsePastedText(text).map((block) => linesIn(block.content))
+    expect(read).toEqual(['C:\\.ssh\\a now\nD:\\_b\n\\\\srv\\_x', '%APPDATA%\\_y\n*z*'])
+  })
+
+  it.each(['$$ Italian', '$$$ deals', 'x = $$\n1\n$$'])(
+    'reads the list and the path under %j, which is no equation',
+    (line) => {
+      expect(outsideText(`${line}\n• a\nC:\\.b`)).toBe(`${line}\n- a\nC:\\\\.b`)
+    },
+  )
+
+  it('keeps a Windows path beside code, and in a table’s row with a pipe in a cell', () => {
+    expect(outsideText('```\nC:\\.a\n```\nC:\\.b')).toBe('```\nC:\\.a\n```\nC:\\\\.b')
+    expect(outsideText('| a | b |\n| --- | --- |\n| C:\\.a | c \\| d |')).toBe(
+      '| a | b |\n| --- | --- |\n| C:\\\\.a | c \\| d |',
+    )
+  })
+
+  it('leaves the address in an HTML tag of an indented line as text', () => {
+    const html = '<ul>\n  <li><a href="https://a.b/d">text</a></li>\n  <li>https://a.b</li>\n</ul>'
+    const [block] = parsePastedText(outsideText(html))
+    expect(linesIn(block?.content ?? '')).toBe(html)
+    const links = JSON.stringify(parse(block?.content ?? '')).match(/"href":"[^"]*"/g)
+    expect(links).toEqual(['"href":"https://a.b"'])
+  })
+
+  it('makes a link of an address in an indented line', () => {
+    const address = 'https://a.b/c_d_e'
+    const [block] = parsePastedText(outsideText(`Links\n    x = ${address}, and\n\n    b_1()`))
+    const [paragraph] = parse(block?.content ?? '').content ?? []
+    const linked = (paragraph?.content ?? []).filter((node) => 'marks' in node && node.marks)
+    expect(linked).toEqual([
+      { type: 'text', text: address, marks: [{ type: 'link', attrs: { href: address } }] },
+    ])
+  })
+
   it.each([
     'a\n\nb',
     'one\ntwo\n  three',
     '- a\n  b\n\n  c\n  - d',
     'Step\n    1. a\n    2. b',
     '```\n• a\n```',
+    '~~~\ncd C:\\.a\n~~~\nb',
+    '> ```\n> C:\\.a\n> ```\nb',
+    '1. ```js\n   cd C:\\.a\n   ```\nb',
+    '- [ ] ```\n  cd C:\\.a\n  ```\nb',
+    '$$C:\\alpha$$\nb',
+    '- $$\n  C:\\alpha\n  $$\nb',
+    '```\nC:\\.a\nb',
     'note\n  a:: b\n  c:: d',
     '# Setup\n    npm i\n    npm start\n\n## Next',
     'Dear Ann,\n  thanks for the [link](https://a.b).\n  See you.',
     'Links:\n  https://a.b/c\n  https://a.b/d',
     'Note:\n  this **matters**\n  a lot',
+    'path:: C:\\.a\nb',
+    '$$\nC:\\alpha\n$$',
+    'C:\\\\.a\nb',
   ])('leaves %j as it is', (text) => {
     expect(outsideText(text)).toBe(text)
   })

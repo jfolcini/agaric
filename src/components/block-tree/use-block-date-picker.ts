@@ -5,6 +5,7 @@ import type { StoreApi } from 'zustand'
 import { useStore } from 'zustand'
 
 import { setColumnOnBlocks } from '@/components/block-tree/use-block-properties'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
@@ -226,8 +227,10 @@ async function linkInStore(
   if (!block) throw new Error('The block the date was picked for is gone')
   const text = block.content ?? ''
   const link = `[[${pageId}]]`
+  // Another program's table is written otherwise, and a space at the end of a cell is not stored.
+  const written = (words: string) => serialize(parse(words))
   const linked =
-    caret !== null && caret.before + caret.after === text
+    caret !== null && written(caret.before + caret.after) === written(text)
       ? caret.before + link + caret.after
       : `${text.trimEnd()} ${link}`
   await edit(blockId, linked, { baseText: text })
@@ -247,7 +250,7 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
   try {
     // The split deletes selected text, which has to stay until the link replaces it.
     const caret = rovingEditor.editor?.state.selection.empty
-      ? (rovingEditor.splitAtCaret?.() ?? null)
+      ? (rovingEditor.splitAtCaret?.(true) ?? null)
       : null
     // Date pages must own a `space` property to surface
     // in PageBrowser. The legacy `createBlock({ blockType: 'page' })`

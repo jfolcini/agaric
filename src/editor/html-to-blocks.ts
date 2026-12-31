@@ -502,6 +502,8 @@ export function htmlBodyToOutline(body: ParentNode, inline: InlineToMarkdown): O
   normalizeClipboardHtml(body)
   const out: OutlineBlock[] = []
   walkChildren(body, 0, inline, out)
+  // A selection that ends where the next list item starts copies that item empty.
+  while (out.length > 1 && out.at(-1)?.content === '') out.pop()
   return out
 }
 

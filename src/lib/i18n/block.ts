@@ -178,6 +178,8 @@ export const block: Record<string, string> = {
   'block.pastedBlocks_other': 'Pasted {{count}} blocks',
   'block.pasteAsText': 'Paste as text',
   'block.pasteUndoStale': 'The page changed after the paste, so it can no longer be undone here',
+  // The program copied from names its pictures by a file on its own disk, which cannot be read.
+  'block.picturesNotPasted': 'The pictures in this text could not be pasted. Copy each one alone.',
   'block.pasting': 'Pasting…',
 
   // Translators: *Move to page…* window, opened from a block's menu, the selection bar or /move:

@@ -7,6 +7,7 @@ import { renderMermaidBlock } from '@/components/RichContentRenderer/marks/merma
 import { IconButton } from '@/components/ui/icon-button'
 import type { CodeBlockNode } from '@/editor/types'
 import { copyCode } from '@/lib/copy-code'
+import { cn } from '@/lib/utils'
 
 // `curatedLowlight` bundles highlight.js grammars (~51 kB chunk). It is
 // imported DYNAMICALLY inside the idle-time highlight upgrade below, not
@@ -369,7 +370,7 @@ function CopyCodeButton({ code }: { readonly code: string }): React.ReactElement
   )
 }
 
-/** A code block, with a Copy button where the content is `interactive`. */
+/** A code block, with a Copy button, and room for it beside the code, where the content is `interactive`. */
 export function renderCodeBlock(
   block: CodeBlockNode,
   key: string,
@@ -385,7 +386,7 @@ export function renderCodeBlock(
       dir="ltr"
       className="group/code relative bg-muted rounded-md text-block-sm font-mono"
     >
-      <pre className="px-3 py-2 whitespace-pre-wrap wrap-anywhere">
+      <pre className={cn('px-3 py-2 whitespace-pre-wrap wrap-anywhere', interactive && 'pe-9')}>
         <code className={language ? `language-${language} hljs` : 'hljs'}>
           <HighlightedCode code={code} language={language} keyPrefix={`${key}-code`} />
         </code>

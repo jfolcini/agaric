@@ -717,9 +717,9 @@
   @apply bg-muted rounded-md px-3 py-2 text-block-sm font-mono;
   margin: 0;
 }
-/* Room for the Copy button of a code block at rest (`renderCodeBlock`), kept while it is edited
-   so that opening it moves no line. */
-.block-tree :is(.block-static, .ProseMirror) pre {
+/* The room a code block at rest keeps for its Copy button (`renderCodeBlock`), so that opening it
+   moves no line. */
+.block-tree .ProseMirror pre {
   padding-inline-end: 2.25rem;
 }
 .ProseMirror pre code {
