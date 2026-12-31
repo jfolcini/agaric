@@ -84,11 +84,13 @@ export function unknownKeyWords(
   const or = tokens.some(isOrWord)
   let depth = 0
   return tokens.flatMap((tok, i) => {
-    const opened = /^\(*/.exec(tok.text)?.[0].length ?? 0
+    const inner = tok.text.replace(/^\(+/, '')
+    const bare = inner.replace(/\)+$/, '')
+    const opened = tok.text.length - inner.length
     const negated = opened > 0 && tokens[i - 1]?.text.toUpperCase() === 'NOT'
     const grouped = or || negated || depth > 0
-    if (grouped) depth += opened - (/\)*$/.exec(tok.text)?.[0].length ?? 0)
-    const word = grouped ? tok.text.replace(/^\(+/, '').replace(/\)+$/, '') : tok.text
+    if (grouped) depth += opened - (inner.length - bare.length)
+    const word = grouped ? bare : tok.text
     const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(word) : null
     const [start, end] = tok.span
     if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
