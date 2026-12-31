@@ -293,7 +293,7 @@ test('a deleted block’s message names it in short, and goes once Ctrl+Z brough
   expect(await texts()).toEqual([TYPED, long])
 })
 
-test('a bookmark, a property and a move of the Pages list come before a page deleted there @pages', async ({
+test('a bookmark and a property set in the Pages list come before a page deleted there @pages', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -339,14 +339,27 @@ test('a bookmark, a property and a move of the Pages list come before a page del
     await expect.poll(read).toEqual(step)
   }
   expect(await texts()).toEqual([TYPED, 'Tail'])
+})
 
-  // A move cannot be undone, so it leaves nothing to take in its place.
+test('after a page moved to another space Ctrl+Z takes nothing older in its place @pages', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { pageId } = await seedPage(page, TITLE, [[0, 'The quay']])
+  await navigateToView(page, 'Pages')
+  const bookmarked = async () => {
+    const props = await ipc<{ key: string }[]>(page, 'get_properties', { blockId: pageId })
+    return props.some((prop) => prop.key === 'bookmark')
+  }
+  await pageRow(page, TITLE).getByRole('button', { name: 'Bookmark page' }).click()
+  await expect.poll(bookmarked).toBe(true)
+
   await pickInPageMenu(page, TITLE, 'Move to space…')
   await activeDialog(page).getByRole('button', { name: 'Work', exact: true }).click()
-  await expect(row(TITLE)).toHaveCount(0)
+  await expect(pageRow(page, TITLE)).toHaveCount(0)
   await page.keyboard.press('Control+z')
   await outlastUndoGroup(page)
-  expect(await read()).toEqual(steps[3])
+  expect(await bookmarked()).toBe(true)
 })
 
 test('a replace across pages comes back by Ctrl+Z, on both pages at once @search @pages', async ({

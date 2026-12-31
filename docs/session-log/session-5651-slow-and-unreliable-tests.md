@@ -14,9 +14,10 @@ There is no issue; the pull request carries the list. No app code changed: every
 
 - The tag table's 120 pages and the ticked blocks' lines are each written in one batch.
 - *New makes a page with the tag* waited out an older toast that also named the tag. It presses *Undo* on the message of the removal.
+- *A bookmark, a property and a move of the Pages list…* in `undo-from-message.spec.ts` was two tests in one, and is two now. The move is no step of undo, and Ctrl+Z after it takes nothing older.
 - The accessibility check of Settings › Keyboard runs over one shortcut; `KeyboardTab.test.tsx` checks the whole list.
 - The read-back of random filters runs its 3,000 in six parts instead of three. Each part asks that every form is drawn at all, since the rarest is too rare in a smaller part for the old floor of five.
-- The other unit tests on the list take under a second alone and are as they were.
+- The rest of the lists, unit, browser and Rust, is under its limit when run alone, and is as it was.
 
 **Scripts and texts.**
 
