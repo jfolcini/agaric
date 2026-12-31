@@ -177,8 +177,8 @@ export function JournalControls(): React.ReactElement {
     return isSameYear(start, end)
       ? either(
           text,
-          'not-coarse:max-[464px]:hidden coarse:max-[412px]:hidden coarse:md:max-[820px]:hidden',
-          'hidden not-coarse:max-[464px]:inline coarse:max-[412px]:inline coarse:md:max-[820px]:inline',
+          'not-coarse:max-[480px]:hidden coarse:max-[412px]:hidden coarse:md:max-[840px]:hidden',
+          'hidden not-coarse:max-[480px]:inline coarse:max-[412px]:inline coarse:md:max-[840px]:inline',
         )
       : either(text, 'max-sm:hidden', 'hidden max-sm:inline')
   }

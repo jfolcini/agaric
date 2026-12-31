@@ -809,7 +809,7 @@ function makeTask(
   pending: Map<string, TodoState>,
   id: string,
   todoState: TodoState,
-  written: Promise<void> | void = tasks.setTask(id, todoState),
+  written: Promise<void> | void,
 ): void {
   pending.set(id, todoState)
   let now = id
@@ -882,7 +882,7 @@ const PageTaskKeys = Extension.create<
             task: todoState,
             style: 'none',
           })
-          makeTask(editor, tasks, storage.pending, id, todoState)
+          makeTask(editor, tasks, storage.pending, id, todoState, tasks.setTask(id, todoState))
           return undefined
         },
       }),
@@ -943,7 +943,7 @@ const PageTaskKeys = Extension.create<
         // Ids follow the text, so the block without one before is the one Enter made.
         for (const made of idsIn(editor.state)) {
           if (before.has(made)) continue
-          makeTask(editor, tasks, pending, made, 'TODO')
+          makeTask(editor, tasks, pending, made, 'TODO', tasks.setTask(made, 'TODO'))
         }
         return true
       },

@@ -241,8 +241,8 @@ for (const [width, across] of [
   [361, LONG_DATES.pt.across],
   [380, LONG_DATES.pt.across],
   [390, LONG_DATES.pt.across],
-  [463, LONG_DATES.pt.across],
-  [464, LONG_DATES.pt.acrossLong],
+  [479, LONG_DATES.pt.across],
+  [480, LONG_DATES.pt.acrossLong],
 ] as const) {
   test(`a week over two months is whole in Portuguese in a ${width} px window with a mouse @journal`, async ({
     page,
@@ -279,6 +279,27 @@ test.describe(() => {
     await pickView(page, 2)
     await shows(LONG_DATES.en.month)
   })
+
+  for (const [width, across] of [
+    [820, LONG_DATES.fr.across],
+    [840, LONG_DATES.fr.acrossLong],
+  ] as const) {
+    test(`a week over two months is whole in French on a ${width} px tablet @mobile @journal`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => localStorage.setItem('agaric-language', 'fr'))
+      await page.setViewportSize({ width, height: 1180 })
+      await page.clock.setFixedTime(new Date('2026-09-30T10:00:00'))
+      await waitForBoot(page)
+      await topBar(page)
+        .getByRole('button', { name: /^Mode d/ })
+        .tap()
+      await page.locator('[data-slot="popover-content"] li button').nth(1).tap()
+      const date = page.getByTestId('date-display')
+      await expect(date).toHaveText(across, { useInnerText: true })
+      expect(await isWhole(date)).toBe(true)
+    })
+  }
 })
 
 /** A page of `count` one-line blocks; returns their ids. */
