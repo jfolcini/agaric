@@ -374,18 +374,12 @@ export function BlockPropertyDrawer({
   // for a key the block never held appends an op whose undo fails, which
   // aborts the page's undo group.
   const handleRemove = useCallback(
-    (key: string, lastWrite: Promise<boolean> | undefined) => {
+    async (key: string, lastWrite?: Promise<boolean>) => {
       // A draft left empty is dropped as the press begins, and its row goes with the press.
       if (!properties.some((p) => p.key === key)) return
-      if (!draftKeys.has(key)) void handleDelete(key)
-      else if (lastWrite === undefined) dropDraft(key)
-      // The first item of a list, written by this press.
-      else {
-        void lastWrite.then((written) => {
-          if (written) void handleDelete(key)
-          else dropDraft(key)
-        })
-      }
+      // This press may have written a draft's first item.
+      if (draftKeys.has(key) && !(await lastWrite)) dropDraft(key)
+      else await handleDelete(key)
     },
     [properties, draftKeys, dropDraft, handleDelete],
   )
@@ -462,7 +456,7 @@ export function BlockPropertyDrawer({
                         onSave={(v) => void handleSaveField(prop.key, v, propType)}
                         onDelete={
                           !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                            ? (lastWrite) => handleRemove(prop.key, lastWrite)
+                            ? (lastWrite) => void handleRemove(prop.key, lastWrite)
                             : undefined
                         }
                         onRefSaved={(refs) => {
@@ -481,7 +475,7 @@ export function BlockPropertyDrawer({
                         onSave={(v) => void handleSaveField(prop.key, v, propType)}
                         onRemove={
                           !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
-                            ? () => handleRemove(prop.key, undefined)
+                            ? () => void handleRemove(prop.key)
                             : undefined
                         }
                       />

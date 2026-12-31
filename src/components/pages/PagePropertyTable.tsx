@@ -219,18 +219,12 @@ export function PagePropertyTable({
   // for a key the page never held appends an op whose undo fails, which
   // aborts the page's undo group.
   const handleRemove = useCallback(
-    (key: string, lastWrite: Promise<boolean> | undefined) => {
+    async (key: string, lastWrite?: Promise<boolean>) => {
       // A draft left empty is dropped as the press begins, and its row goes with the press.
       if (!properties.some((p) => p.key === key)) return
-      if (!draftKeys.has(key)) void doDeleteProperty(key)
-      else if (lastWrite === undefined) dropDraft(key)
-      // The first item of a list, written by this press.
-      else {
-        void lastWrite.then((written) => {
-          if (written) void doDeleteProperty(key)
-          else dropDraft(key)
-        })
-      }
+      // This press may have written a draft's first item.
+      if (draftKeys.has(key) && !(await lastWrite)) dropDraft(key)
+      else await doDeleteProperty(key)
     },
     [properties, doDeleteProperty, draftKeys, dropDraft],
   )
@@ -365,7 +359,9 @@ export function PagePropertyTable({
                       onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
                       forceSaveOnBlur={draftKeys.has(prop.key)}
                       onDelete={
-                        canDelete ? (lastWrite) => handleRemove(prop.key, lastWrite) : undefined
+                        canDelete
+                          ? (lastWrite) => void handleRemove(prop.key, lastWrite)
+                          : undefined
                       }
                       onDefUpdated={(updatedDef) => {
                         updateDefinitions((prev) =>

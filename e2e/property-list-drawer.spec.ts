@@ -185,6 +185,14 @@ test.describe('A list of dates with times @editor', () => {
 /** As long as a person holds the button: a write the press makes comes back meanwhile. */
 const HELD = { delay: 200 }
 
+async function openPageProperties(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await activeMenu(page)
+    .getByRole('menuitem', { name: /^Properties/ })
+    .click()
+  return activeRoleDialog(page)
+}
+
 /**
  * Open the properties of `on` (Getting Started's first block, or the page), which hold a `zone`,
  * with an item typed in the new list `authors`: once stored, its row sorts before `zone`'s.
@@ -205,12 +213,8 @@ async function typeFirstItem(page: Page, on: 'block' | 'page'): Promise<Locator>
   }
   await ipc(page, 'set_property', { blockId: holder, key: 'zone', value: { value_text: 'north' } })
   await openPage(page, 'Getting Started')
-  let surface: Locator
-  if (on === 'block') surface = await openBlockDrawer(page, GS_1)
-  else {
-    await page.getByRole('button', { name: /^Properties \d+$/ }).click()
-    surface = activeRoleDialog(page)
-  }
+  const surface =
+    on === 'block' ? await openBlockDrawer(page, GS_1) : await openPageProperties(page)
   await surface.getByRole('button', { name: 'Add property', exact: true }).click()
   await activePopover(page)
     .getByRole('button', { name: /^Authors/ })
@@ -255,8 +259,14 @@ test.describe('A press right after an item is typed in a new list @editor @pages
   }
 
   test.describe('that a tag suggests', () => {
-    /** The drawer of a block tagged `work`, which offers `authors`, an item typed in its row. */
-    async function typeSuggested(page: Page): Promise<Locator> {
+    const PROJECTS = SEED_IDS.PAGE_PROJECTS
+    const PROJ_1 = SEED_IDS.BLOCK_PROJ_1
+
+    /** The properties of a block or page tagged `work`, which offers `authors`, an item typed in its row. */
+    async function typeSuggested(page: Page, on: 'block' | 'page'): Promise<Locator> {
+      if (on === 'page') {
+        await ipc(page, 'add_tag', { blockId: PROJECTS, tagId: SEED_IDS.TAG_WORK })
+      }
       await ipc(page, 'create_property_def', {
         spaceId: SEED_IDS.SPACE_PERSONAL,
         key: 'authors',
@@ -270,28 +280,33 @@ test.describe('A press right after an item is typed in a new list @editor @pages
         value: { value_list: ['authors'] },
       })
       await openPage(page, 'Projects')
-      const sheet = await openBlockDrawer(page, SEED_IDS.BLOCK_PROJ_1)
-      await sheet.getByLabel('Add an item to Authors', { exact: true }).fill('Ana')
-      return sheet
+      const surface =
+        on === 'block' ? await openBlockDrawer(page, PROJ_1) : await openPageProperties(page)
+      await surface.getByLabel('Add an item to Authors', { exact: true }).fill('Ana')
+      return surface
     }
 
-    for (const press of [HELD, {}]) {
-      test(`takes the item off again, ${press === HELD ? 'held' : 'quick'}`, async ({ page }) => {
-        const sheet = await typeSuggested(page)
+    for (const [on, holder, how, press] of [
+      ['block', PROJ_1, 'held', HELD],
+      ['block', PROJ_1, 'quick', {}],
+      ['page', PROJECTS, 'held', HELD],
+    ] as const) {
+      test(`takes the item off a ${on} again, ${how}`, async ({ page }) => {
+        const sheet = await typeSuggested(page, on)
         await deleteOf(sheet, 'Authors').click(press)
-        await expect.poll(() => heldKeys(page, SEED_IDS.BLOCK_PROJ_1)).toEqual([])
+        await expect.poll(() => heldKeys(page, holder)).toEqual([])
         await expect(deleteOf(sheet, 'Authors')).toHaveCount(0)
         await sheet.getByRole('button', { name: 'Close', exact: true }).click()
         await reopenPage(page, 'Projects')
-        expect(await heldKeys(page, SEED_IDS.BLOCK_PROJ_1)).toEqual([])
+        expect(await heldKeys(page, holder)).toEqual([])
       })
     }
 
     test('opens Add property, and keeps the item', async ({ page }) => {
-      const sheet = await typeSuggested(page)
+      const sheet = await typeSuggested(page, 'block')
       await sheet.getByRole('button', { name: 'Add property', exact: true }).click(HELD)
       await expect(activePopover(page)).toBeVisible()
-      await expect.poll(() => heldKeys(page, SEED_IDS.BLOCK_PROJ_1)).toEqual(['authors'])
+      await expect.poll(() => heldKeys(page, PROJ_1)).toEqual(['authors'])
     })
   })
 })
