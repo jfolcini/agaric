@@ -1069,12 +1069,14 @@ pub(super) async fn restart(dev: &mut Device, save: bool) {
     crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
     // What the inbox brought owes, a moment after the start.
     mat.flush_inbound_rebuilds().await.unwrap();
-    // The sweeper's first ticks, which run the rebuilds a kill left owed: also
-    // those an earlier start leased, which are due again within a minute.
-    sqlx::query("UPDATE materializer_retry_queue SET next_attempt_at = 0")
-        .execute(&dev.pool)
+    // The sweeper's first tick, which runs the rebuilds a kill left owed. Its
+    // recount comes first: over a count of 0 no row whose work is done is
+    // deleted, and the lease it keeps holds back the next start's.
+    let owed = sqlx::query_scalar("SELECT COUNT(*) FROM materializer_retry_queue")
+        .fetch_one(&dev.pool)
         .await
         .unwrap();
+    mat.metrics().seed_pending_retry_rows(owed);
     crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &mat)
         .await
         .unwrap();

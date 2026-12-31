@@ -10,7 +10,7 @@
 
 **The random histories.** `EVERYDAY_AT_ONCE=1` has a device go on right after an import's commit, with the rebuilds held back until its next whole sync or a restart, so the window does not hang on the clock. A purge by chance alone hardly ever fell into it (460 histories without the fix did not find the fault), so half of these pulls are followed by one. The weekly lane runs it in the job that also fails writes.
 
-**Trap.** With that option one history failed on a stale search row after two restarts within a minute. It was the harness: the first start's sweep leases the retry rows it runs, the lease outlives the work, and a row seeded again for the same work keeps the lease, so the second start's first tick skips it. In the app the next tick after the lease runs it. The harness's restart now stands for that minute too.
+**Trap.** With that option one history failed on a stale search row: "A deletes block2; B syncs from A and goes on at once; A deletes page0; B is saved and restarted; B syncs from A and goes on at once; B is killed and started again" (seed 82510224, before half of the pulls had a purge after them, so the seed gives another history now). It was the harness. The app's sweeper recounts the retry rows at each tick, and only over a count above 0 is a row deleted once its work is done. The harness's restart swept without the recount, so the rows stayed, leased for a minute, and the second start's sweep skipped the same work seeded again. The restart now recounts first.
 
 **Reds.**
 
@@ -18,4 +18,6 @@
 - The same test with the call made only `if bind.is_some()`: the same refusal for `all of the Trash`.
 - The search with the call taken out, two devices from seed 82550000: seed 82550154, "A deletes page1; B drags block3 to page0; A syncs from B and goes on at once; A deletes the last deleted for good", `FOREIGN KEY constraint failed`.
 
-**What ran.** `just check-be` (clippy, 9393 tests of the whole workspace). 1320 random histories with the option on and pages moving between spaces, half of them on two devices and half on three, none failing: from seeds 82550000 and 82560000 without failed writes, from 82570000, 82580000, 82600000 and 82610000 with them. The bridge and WebdriverIO picks were each the whole lane, left to CI.
+**What ran.** `just check-be` (clippy, 9393 tests of the whole workspace). On the harness as merged, 600 random histories with the option on, pages moving between spaces and failed writes, half of them on two devices (from seed 82620000) and half on three (from 82630000), none failing; 1320 more passed before the recount below. The bridge and WebdriverIO picks were each the whole lane, left to CI.
+
+**Review.** Two findings, both fixed. The new runtime query was missing from `dynamic-sql-baseline.txt`: the purge's member set is one of three query shapes, so no `query!` can read it, as with the two queries already counted in that file. The harness's restart first made every retry row due, for a wrong reason and hiding work that is really backed off; it now recounts as the app does.
