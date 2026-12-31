@@ -823,6 +823,15 @@ describe('MonthlyView', () => {
         expect(within(list).getAllByText(/Call/)).toHaveLength(1)
       })
 
+      it('goes on listing the day a tap chose when the journal follows today at midnight', () => {
+        render(<MonthlyView makeDayEntry={makeDayEntry} />)
+        fireEvent.click(cell('2025-01-10'))
+        act(() => {
+          useJournalStore.setState({ currentDate: new Date(2025, 0, 16) })
+        })
+        expect(screen.getByRole('region')).toHaveAccessibleName('Fri, Jan 10, 2025')
+      })
+
       it('lists the day that was opened from it, and in another month the same day of that', () => {
         useJournalStore.setState({ currentDate: new Date(2025, 0, 10) })
         render(<MonthlyView makeDayEntry={makeDayEntry} />)

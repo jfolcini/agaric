@@ -12,6 +12,8 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode, Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { goToToday } from '@/hooks/go-to-today'
+
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
     parentId: string
@@ -242,7 +244,7 @@ describe('DayPageEditor', () => {
       })
       renderDay()
       await loadDay()
-      if (asked) act(() => useJournalStore.getState().goToToday())
+      if (asked) act(() => goToToday())
     }
 
     it("puts the caret in today's blank line, and only then", async () => {
@@ -256,7 +258,7 @@ describe('DayPageEditor', () => {
       const [first] = dayOf(1).blocks
       act(() => {
         useBlockStore.getState().setFocused(first?.id ?? null)
-        useJournalStore.getState().goToToday()
+        goToToday()
       })
       expect(useBlockStore.getState().focusedBlockId).toBe(first?.id)
       expect(useJournalStore.getState().caretInBlankToday).toBe(false)
@@ -276,7 +278,7 @@ describe('DayPageEditor', () => {
       stubInvoke({ load_page_subtree: () => dayOf(2) })
       renderDay()
       await loadDay()
-      act(() => useJournalStore.getState().goToToday())
+      act(() => goToToday())
       expect(useBlockStore.getState().focusedBlockId).toBeNull()
       expect(useJournalStore.getState().caretInBlankToday).toBe(false)
     })

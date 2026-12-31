@@ -355,7 +355,11 @@ mod desktop {
         match id {
             OPEN => show_window(app),
             CAPTURE => {
-                show_window(app);
+                // A page that listens brings the window forward itself, to put it back after the
+                // capture (`useQuickCaptureShortcut`).
+                if !app.state::<PageListens>().0.load(Ordering::Relaxed) {
+                    show_window(app);
+                }
                 main_thread::emit(app, TRAY_EVENT, "capture");
             }
             TODAY => {

@@ -176,7 +176,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
 | `F6` / `Shift+F6` | Next / previous part of the window: the sidebar, the page and the side pane, each back to where the focus was; on a canvas `F6` is its toolbar's |
 | `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
-| `F11` | Focus mode on or off, also while typing |
+| `F11` (`⌘⇧R` on macOS) | Focus mode on or off, also while typing |
 | `F8` | Go to the message on screen, also while typing: `Tab` then reaches its ×, then its button, such as *Undo* |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+Q` | Quit Agaric (Linux; `⌘Q` is macOS's own, and elsewhere *Quit Agaric* has no key until you set one). It does nothing over a voice note or marks on a PDF that are not saved yet, and leaves the key to any other shortcut you set it for |

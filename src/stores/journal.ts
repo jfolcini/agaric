@@ -5,16 +5,7 @@
  * starts on today in `daily` mode.
  */
 
-import {
-  addDays,
-  addMonths,
-  addWeeks,
-  isAfter,
-  isBefore,
-  isSameMonth,
-  isWithinInterval,
-  startOfDay,
-} from 'date-fns'
+import { addDays, addMonths, addWeeks, isAfter, isBefore, startOfDay } from 'date-fns'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -55,12 +46,6 @@ interface JournalStore {
   goToDateAndScroll: (date: Date, scrollTarget: string) => void
   /** Navigate to daily view for a date and scroll to a specific panel. */
   goToDateAndPanel: (date: Date, panel: JournalPanel) => void
-  /**
-   * Jump to today. Week and Month go to the period today is in and scroll to it;
-   * with today on the screen, as from the agenda and the stream, which have no day to
-   * scroll to, Today lands on today's daily page, where the writing happens.
-   */
-  goToToday: () => void
   /** On a new day, move the date of every space that stood on today to the new today. */
   followToday: () => void
   clearScrollTarget: () => void
@@ -96,19 +81,6 @@ const JOURNAL_MODES: ReadonlySet<string> = new Set<JournalMode>([
   'agenda',
   'stream',
 ])
-
-/** Whether the week is scrolled to where the name of `day` is off the screen. */
-function isOffScreen(day: string): boolean {
-  const heading = document.querySelector(`#journal-${day} h2`)
-  const pane = heading?.closest('[data-slot="main-content"]')
-  if (!heading || !pane) return false
-  const { top, bottom } = pane.getBoundingClientRect()
-  const at = heading.getBoundingClientRect().top
-  return at < top - 1 || at > bottom - HEADING_HEIGHT
-}
-
-/** A day's heading, with the phone's bottom bar that can lie over it. */
-const HEADING_HEIGHT = 96
 
 const ADD_PERIOD: Partial<Record<JournalMode, (date: Date, amount: number) => Date>> = {
   daily: addDays,
@@ -275,21 +247,6 @@ export const useJournalStore = create<JournalStore>()(
           ...journalSlice.applyActive(state, { date, mode: 'daily' }),
           scrollToPanel: panel,
         })),
-      goToToday: () => {
-        const { mode, currentDate, navigateToDate, goToDateAndScroll, setCurrentDate } = get()
-        const today = new Date()
-        const elsewhere =
-          mode === 'weekly'
-            ? !isWithinInterval(today, getWeekRange(currentDate)) || isOffScreen(dateToISO(today))
-            : mode === 'monthly' && !isSameMonth(today, currentDate)
-        if (elsewhere) {
-          goToDateAndScroll(today, dateToISO(today))
-          return
-        }
-        if (mode === 'daily') setCurrentDate(today)
-        else navigateToDate(today, 'daily')
-        set({ caretInBlankToday: true })
-      },
       followToday: () =>
         set((state) => {
           const now = new Date()

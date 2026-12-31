@@ -1,7 +1,8 @@
 // @real-backend
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { answerHeld, expect, holdAnswer, ipc, navigateToView, test, waitForBoot } from './helpers'
 
 /** The editor takes the focus a frame after it shows, and a key sent before that goes nowhere. */
 async function typeOnceFocused(page: Page, text: string): Promise<void> {
@@ -51,6 +52,44 @@ test('Add block focuses the empty seed block of a fresh day @editor @journal', a
     seedId as string,
   )
   await expect(page.locator('[data-testid="block-static"]')).toHaveText('typed into the seed')
+})
+
+test('what is typed on a day that a sync has just made goes on in its blank line @editor @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Journal')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(page.getByRole('button', { name: 'Add your first block' })).toBeVisible()
+  // Another device's page for the day, which the journal has not read yet.
+  await holdAnswer(page, 'list_journal_pages_in_range')
+  const day = await page.locator('section[id^="journal-"]').getAttribute('id')
+  const parentId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: day?.replace('journal-', ''),
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  for (const content of ['from the other device', ''])
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content,
+      parentId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+
+  await page.keyboard.type('and from this one')
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toHaveText('and from this one')
+  await answerHeld(page)
+  await page.keyboard.press('Escape')
+
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Journal')
+  await expect(page.locator('[data-testid="block-static"]')).toHaveText([
+    'from the other device',
+    'and from this one',
+  ])
 })
 
 test('a click on the empty part below a day starts a line, or takes its empty last one @editor @journal', async ({

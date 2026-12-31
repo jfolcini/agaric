@@ -26,8 +26,9 @@ export function shortcutMatcher(
       : normalizeBinding(typedKeys)
   const typed = [needle, binding].map(withoutSpaces)
   return ({ description, keys, category, isCustom }) => {
-    // As stored, as `normalizeBinding` writes them, which has `Ctrl` for a Mac's `Control`, and as shown.
-    const spellings = [keys, normalizeBinding(keys), localKeys(keys, t)].map(withoutSpaces)
+    // As stored, as typed on another system, with `Ctrl` for a Mac's `Control`, and as shown.
+    const plain = normalizeBinding(keys).replaceAll('Control', 'Ctrl')
+    const spellings = [keys, plain, localKeys(keys, t)].map(withoutSpaces)
     const texts = [t(description), t(category)]
     if (isCustom) texts.push(t('keyboard.settings.customized'))
     return (

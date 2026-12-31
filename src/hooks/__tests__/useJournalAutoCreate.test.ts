@@ -8,7 +8,7 @@ import { format } from 'date-fns'
 import { useMemo } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makePage } from '@/__tests__/fixtures'
+import { makeBlockRow, makePage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import {
@@ -19,6 +19,7 @@ import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import type { BlockRow } from '@/lib/bindings'
 import { getCalendarMonthRange } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
+import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 
@@ -335,6 +336,8 @@ describe('useJournalAutoCreate', () => {
       act(() => {
         useJournalStore.setState({ currentDate: today })
       })
+      // Nor is a letter pressed before the answer a last line under what is there.
+      fireEvent.keyDown(document.body, { key: 'W' })
 
       expect(handleAddBlock).not.toHaveBeenCalled()
       await waitFor(() => {
@@ -679,6 +682,31 @@ describe('useJournalAutoCreate', () => {
       expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
     })
 
+    it('goes on on the page a sync has just made, which the journal has not read', async () => {
+      const opts = makeOptions({ currentDate: pastDate })
+      renderHook(() => useJournalAutoCreate(opts))
+      journalPageProbe = makePage({ id: 'P_PAST', content: pastDateStr })
+      type('h', 'i')
+      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, 'P_PAST'))
+      type('!')
+      await caretComes()
+      expect(editor.getText()).toBe('hi!')
+    })
+
+    it.each([
+      ['on arrival', new Date(), ['W']],
+      ['after Enter', pastDate, ['Enter', 'W']],
+    ] as const)('goes nowhere %s at a day the journal shows', async (_, currentDate, keys) => {
+      const day = format(currentDate, 'yyyy-MM-dd')
+      journalPageProbe = makePage({ id: 'P_DAY', content: day })
+      const opts = makeOptions({ currentDate, pageMap: new Map([[day, 'P_DAY']]) })
+      renderHook(() => useJournalAutoCreate(opts))
+      type(...keys)
+      await act(async () => {})
+      expect(probeCalls()).toHaveLength(1)
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+    })
+
     it('starts nothing while the days cannot be read, and leaves the key', () => {
       renderHook(() => useJournalAutoCreate(makeOptions({ loading: true, failed: true })))
       type('x')
@@ -691,6 +719,7 @@ describe('useJournalAutoCreate', () => {
       mockedInvoke.mockImplementation(
         mockInvokeCommands({
           get_journal_page_by_date: () => journalPageProbe,
+          load_page_subtree: () => ({ blocks: [], properties: {}, truncated: false, total: 0 }),
           create_block: ({ parentId, content }) => {
             written.push([parentId, content])
             return undefined
@@ -715,6 +744,42 @@ describe('useJournalAutoCreate', () => {
       )
       await caretComes()
       expect(editor.getText()).toBe('')
+    })
+
+    it('is written into the blank line its day was made with', async () => {
+      const written: unknown[] = []
+      const blank = makeBlockRow({ id: 'B_BLANK', content: '', parent_id: 'P_PAST' })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          get_journal_page_by_date: () => journalPageProbe,
+          load_page_subtree: () => ({
+            blocks: [blank],
+            properties: {},
+            truncated: false,
+            total: 1,
+          }),
+          edit_block: ({ blockId, toText, baseText }) =>
+            void written.push([blockId, toText, baseText]),
+          create_block: ({ parentId, content }) => void written.push([parentId, content]),
+        }),
+      )
+      const opts = makeOptions({
+        currentDate: pastDate,
+        handleAddBlock: vi.fn(async () => {
+          journalPageProbe = makePage({ id: 'P_PAST', content: pastDateStr })
+          useBlockStore.getState().setFocused('B_BLANK')
+          return true
+        }),
+      })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      type('n', 'o', 'Enter', 'w')
+      rerender({ ...opts, currentDate: new Date(2025, 5, 16) })
+      await waitFor(() =>
+        expect(written).toEqual([
+          ['B_BLANK', 'no', ''],
+          ['P_PAST', 'w'],
+        ]),
+      )
     })
 
     it('is not taken to another day opened meanwhile', async () => {

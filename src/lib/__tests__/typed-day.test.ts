@@ -38,7 +38,7 @@ it.each([
   ['20 nov', ['2027-11-20', '2026-11-20']],
   ['Fri, Nov 20', ['2027-11-20', '2026-11-20']],
   ['dec 24', ['2026-12-24', '2025-12-24']],
-  ['feb 29', ['2028-02-29']],
+  ['feb 29', ['2028-02-29', '2024-02-29']],
   ['Fri, Nov 20, 2026', ['2026-11-20']],
   ['nov 20 2026', ['2026-11-20']],
   ['tomorrow', ['2026-12-24']],
@@ -48,6 +48,11 @@ it.each([
   ['', []],
 ])('reads %j in a link as %j', (text, days) => {
   expect(linkedDays(text)).toEqual(days)
+})
+
+it('finds the last Feb 29 past a century without one', () => {
+  vi.setSystemTime(new Date(2103, 5, 1, 12))
+  expect(linkedDays('feb 29')).toEqual(['2104-02-29', '2096-02-29'])
 })
 
 it.each(['friday next week', 'sat tomorrow', 'monday today'])(

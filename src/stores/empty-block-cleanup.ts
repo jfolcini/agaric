@@ -40,17 +40,13 @@ import type { PageBlockState } from '@/stores/page-blocks-types'
 import { settlePendingSaves } from '@/stores/unmount-flush'
 
 /**
- * The page's last block when it is blank, childless and unfocused: "Add block"
- * puts the caret there, because a second blank block would strand it. The
- * blur cleanup only looks at the block focus leaves, so it never revisits this
- * one; a focused blank tail it drops when the new block takes focus. The flat
- * tree's tail is a direct child of the page only when it is childless.
+ * The page's last block when it is blank and childless. The flat tree's tail is a direct child of
+ * the page only when it is childless.
  */
-export function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string): string | null {
+export function blankTail(blocks: readonly FlatBlock[], pageId: string): string | null {
   const last = blocks.at(-1)
   if (
     last?.parent_id === pageId &&
-    last.id !== useBlockStore.getState().focusedBlockId &&
     last.block_type === 'content' &&
     (last.content ?? '').trim() === '' &&
     last.todo_state === null &&
@@ -61,6 +57,17 @@ export function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string)
     return last.id
   }
   return null
+}
+
+/**
+ * The page's blank last block, unless it has the focus: "Add block"
+ * puts the caret there, because a second blank block would strand it. The
+ * blur cleanup only looks at the block focus leaves, so it never revisits this
+ * one; a focused blank tail it drops when the new block takes focus.
+ */
+export function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string): string | null {
+  const blank = blankTail(blocks, pageId)
+  return blank === useBlockStore.getState().focusedBlockId ? null : blank
 }
 
 /**
@@ -76,9 +83,9 @@ export async function addBlockAtEnd(
   pageId: string,
 ): Promise<boolean> {
   const { focusedBlockId: editing, setFocused } = useBlockStore.getState()
-  const blankTail = unfocusedBlankTail(blocks, pageId)
-  if (blankTail !== null) {
-    setFocused(blankTail)
+  const blank = unfocusedBlankTail(blocks, pageId)
+  if (blank !== null) {
+    setFocused(blank)
     return true
   }
   // The last direct child of the page, not the flat tree's tail, which can be
