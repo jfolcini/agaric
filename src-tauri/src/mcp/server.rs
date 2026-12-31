@@ -445,11 +445,6 @@ where
     RO: ToolRegistry,
     RW: ToolRegistry,
 {
-    // The pipe path is threaded through from the bound listener
-    // (captured on the `SocketKind::Pipe` variant) so each successor
-    // instance is created on the namespace that was bound.
-    let pipe_path = pipe_path.as_str();
-
     // Consecutive connect-failure counter; see `serve_unix`.
     let mut accept_failure_count: u32 = 0;
 
@@ -524,77 +519,81 @@ where
         }
 
         let connected = pipe;
-        // Prepare the next server instance before handing off the current
-        // connection. Without this, the second client would fail to connect.
-        //
-        // Create the successor with the SAME explicit per-user
-        // security descriptor as the initial bind (via
-        // `create_secured_pipe_instance`) — never fall back to the default
-        // (Everyone/Anonymous-readable) named-pipe DACL on the successor
-        // path.
-        //
-        // Retry transient creation failures with the SAME
-        // log -> capped-backoff -> retry pattern used for `connect()` above,
-        // racing the disconnect signal. The previous code used `?`, so a
-        // single transient `CreateNamedPipe` failure propagated out of the
-        // loop and permanently killed the surface (the marker still reads
-        // "enabled" -> Settings shows the toggle on, yet nothing is
-        // listening). Mirrors the hardening applied to `connect()`.
-        //
-        // `first_pipe_instance(false)` — the initial bind in
-        // `bind_socket` (`mcp/mod.rs`) claimed namespace ownership with
-        // `first_pipe_instance(true)` as the per-process double-launch lock;
-        // successors must NOT re-claim it (re-claiming would either fail
-        // spuriously or, worse, race another instance into accepting a
-        // connection meant for us).
-        pipe = loop {
-            // Honor a disable that arrived while we were retrying.
-            if lifecycle_disabled(lifecycle.as_ref()) {
-                tracing::info!(
-                    target: "mcp",
-                    "MCP accept loop exiting during successor-instance creation (lifecycle.enabled cleared)",
-                );
-                return Ok(());
-            }
-
-            match super::win_security::create_secured_pipe_instance(pipe_path, false) {
-                Ok(next) => {
-                    accept_failure_count = 0;
-                    break next;
-                }
-                Err(e) => {
-                    accept_failure_count = accept_failure_count.saturating_add(1);
-                    let backoff = compute_accept_backoff_duration(accept_failure_count);
-                    tracing::warn!(
-                        target: "mcp",
-                        error = %e,
-                        failure_count = accept_failure_count,
-                        backoff_ms = u64::try_from(backoff.as_millis()).unwrap_or(u64::MAX),
-                        "MCP successor pipe create() failed; backing off and retrying",
-                    );
-                    match lifecycle.as_ref() {
-                        Some(lc) => {
-                            // Race the back-off `sleep` against the
-                            // level-triggered shutdown wake so a disable during
-                            // successor-pipe back-off tears the loop down
-                            // promptly (the wake cannot be missed even mid-FFI,
-                            // unlike the edge-triggered `disconnect_signal`).
-                            tokio::select! {
-                                () = tokio::time::sleep(backoff) => {}
-                                () = shutdown_requested(lc.shutdown_signal.subscribe()) => {}
-                            }
-                        }
-                        None => tokio::time::sleep(backoff).await,
-                    }
-                }
-            }
+        // Before handing off the current connection: without a successor, the
+        // second client would fail to connect.
+        let Some(next) = next_pipe(&pipe_path, lifecycle.as_ref()).await else {
+            return Ok(());
         };
+        pipe = next;
 
         let server = server.clone();
         let lifecycle = lifecycle.clone();
         tokio::spawn(async move {
             run_connection(connected, server, lifecycle).await;
         });
+    }
+}
+
+/// The pipe instance the next client connects to, or `None` once the surface is
+/// disabled. `pipe_path` is the bound listener's, so each successor is created
+/// on the namespace that was bound.
+///
+/// The successor takes the same per-user security descriptor as the initial
+/// bind (`create_secured_pipe_instance`), never the default named-pipe DACL,
+/// which Everyone and Anonymous can read.
+///
+/// A creation that fails is retried with a capped back-off, as `connect()` is in
+/// [`serve_pipe`]: ending the loop would leave Settings showing agent access on
+/// while nothing listens.
+///
+/// `first_pipe_instance(false)`: the initial bind in `bind_socket`
+/// (`mcp/mod.rs`) claimed the namespace with `true`, as the lock against a
+/// second launch. A successor that claimed it again would fail, or race another
+/// instance into accepting a connection meant for us.
+#[cfg(windows)]
+async fn next_pipe(
+    pipe_path: &str,
+    lifecycle: Option<&McpLifecycle>,
+) -> Option<tokio::net::windows::named_pipe::NamedPipeServer> {
+    let mut failure_count: u32 = 0;
+    loop {
+        // Honor a disable that arrived while we were retrying.
+        if lifecycle_disabled(lifecycle) {
+            tracing::info!(
+                target: "mcp",
+                "MCP accept loop exiting during successor-instance creation (lifecycle.enabled cleared)",
+            );
+            return None;
+        }
+
+        match super::win_security::create_secured_pipe_instance(pipe_path, false) {
+            Ok(next) => return Some(next),
+            Err(e) => {
+                failure_count = failure_count.saturating_add(1);
+                let backoff = compute_accept_backoff_duration(failure_count);
+                tracing::warn!(
+                    target: "mcp",
+                    error = %e,
+                    failure_count,
+                    backoff_ms = u64::try_from(backoff.as_millis()).unwrap_or(u64::MAX),
+                    "MCP successor pipe create() failed; backing off and retrying",
+                );
+                match lifecycle {
+                    Some(lc) => {
+                        // Race the back-off `sleep` against the
+                        // level-triggered shutdown wake so a disable during
+                        // successor-pipe back-off tears the loop down
+                        // promptly (the wake cannot be missed even mid-FFI,
+                        // unlike the edge-triggered `disconnect_signal`).
+                        tokio::select! {
+                            () = tokio::time::sleep(backoff) => {}
+                            () = shutdown_requested(lc.shutdown_signal.subscribe()) => {}
+                        }
+                    }
+                    None => tokio::time::sleep(backoff).await,
+                }
+            }
+        }
     }
 }
 

@@ -1068,8 +1068,8 @@ pub async fn project_remove_tag_to_sql(
 /// `page_aliases.alias` is unique across pages, so an alias another page
 /// already holds stays with it. The write path refuses such an alias before it
 /// appends the op, so only a replay of an older op lands here, and it must not
-/// take a row from a newer one; the losing claim is logged and stays in the
-/// engine. A merge settles a contest by page id instead, in
+/// take a row from a newer one; the losing claim stays in the engine. A merge
+/// settles a contest by page id instead, in
 /// [`reproject_page_aliases_from_engine`]. Re-adding a spelling of an alias the
 /// page holds respells its row. A page with no `blocks` row writes nothing.
 pub async fn project_add_page_alias_to_sql(
@@ -1078,38 +1078,15 @@ pub async fn project_add_page_alias_to_sql(
     alias: &str,
 ) -> Result<(), AppError> {
     let alias = alias.trim();
-    let holder = sqlx::query_scalar!("SELECT page_id FROM page_aliases WHERE alias = ?", alias)
-        .fetch_optional(&mut *conn)
-        .await?;
-    match holder {
-        None => {
-            sqlx::query!(
-                "INSERT INTO page_aliases (page_id, alias) \
-                 SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?1)",
-                page_id,
-                alias,
-            )
-            .execute(&mut *conn)
-            .await?;
-        }
-        Some(holder) if holder == page_id => {
-            sqlx::query!(
-                "UPDATE page_aliases SET alias = ?1 WHERE page_id = ?2 AND alias = ?1",
-                alias,
-                page_id,
-            )
-            .execute(&mut *conn)
-            .await?;
-        }
-        Some(holder) => {
-            tracing::warn!(
-                page_id,
-                alias,
-                holder = %holder,
-                "page alias is already another page's; that page keeps it (#5387)"
-            );
-        }
-    }
+    sqlx::query!(
+        "INSERT INTO page_aliases (page_id, alias) \
+         SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?1) \
+         ON CONFLICT DO UPDATE SET alias = excluded.alias WHERE page_id = excluded.page_id",
+        page_id,
+        alias,
+    )
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
