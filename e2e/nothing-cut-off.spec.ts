@@ -425,19 +425,22 @@ test.describe('A message with two buttons @journal @mobile', () => {
         const undo = message.getByRole('button', { name: names.undo, exact: true })
         const close = message.locator('[data-close-button]')
         for (const part of [message, words, open, undo, close]) await expect(part).toBeInViewport()
-        const [said, first, second, shut] = [
-          await boxOf(words),
-          await boxOf(open),
-          await boxOf(undo),
-          await boxOf(close),
-        ]
-        expect(said.height, 'the words stand on one line').toBeLessThan(30)
-        expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
-        expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
-        expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
-        expect(second.x - first.right).toBeLessThan(20)
-        expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
-        expect(shut.y).toBeLessThan(first.y)
+        // It slides in while it is measured.
+        await expect(async () => {
+          const [said, first, second, shut] = [
+            await boxOf(words),
+            await boxOf(open),
+            await boxOf(undo),
+            await boxOf(close),
+          ]
+          expect(said.height, 'the words stand on one line').toBeLessThan(30)
+          expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
+          expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
+          expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
+          expect(second.x - first.right).toBeLessThan(20)
+          expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
+          expect(shut.y).toBeLessThan(first.y)
+        }).toPass({ timeout: 3000 })
       })
     })
   }

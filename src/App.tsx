@@ -879,10 +879,8 @@ function App() {
               // `scroll-pb-[env(…)]` extends the scroll end so keyboard
               // scroll-into-view stops short of the inset as well.
               // `--phone-nav-h` keeps both clear of the phone's bottom bar.
-              // On touch a page scrolls on until its last line, being written, stands clear
-              // of a message with buttons below its words (`uncoverCursor`).
               // No ring: the pane is where the focus lands, not a control.
-              viewportClassName="p-(--pane-gutter) pr-(--pane-end) focus-visible:outline-none pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] in-data-focus-mode:pb-[33vh] coarse:not-in-data-focus-mode:has-[.block-tree]:pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom)+4rem)] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
+              viewportClassName="p-(--pane-gutter) pr-(--pane-end) focus-visible:outline-none pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--safe-area-bottom))] in-data-focus-mode:pb-[33vh] not-in-data-focus-mode:has-[.block-tree,.page-mode-editor]:pb-[calc(var(--pane-gutter)+var(--phone-nav-h)+var(--message-room)+var(--safe-area-bottom))] scroll-pb-[calc(var(--phone-nav-h)+var(--safe-area-bottom))]"
               data-slot="main-content"
             >
               <ViewHeaderOutletSlot insideScroller />

@@ -312,6 +312,8 @@ frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclar
 frontend	src/components/block-tree/use-block-action-orchestration.ts	ArrayDeclaration	1	1	[setFocused, t],
 # use-block-action-orchestration: the block was found at `idx` just above; the `?.` is for the indexed type.
 frontend	src/components/block-tree/use-block-action-orchestration.ts	OptionalChaining	33	1	const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
+# use-block-dnd: `liftedLines` is empty where there is no `moveToDay`, so the `?.` is for the type
+frontend	src/components/block-tree/use-block-dnd.ts	OptionalChaining	37	1	if (liftedLines.length > 0) moveToDay?.(liftedLines, day)
 # use-block-dnd: a view gives its trees drop days or not for as long as it is mounted, and a new `handleFlush` comes only with another page.
 frontend	src/components/block-tree/use-block-dnd.ts	ArrayDeclaration	1	1	[handleFlush, setFocused, takesTasks],
 # use-block-link-resolve: text that names nothing stands in for a title that is not there.
