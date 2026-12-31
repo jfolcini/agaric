@@ -353,6 +353,9 @@
 .page-mode-editor .page-block-metadata .block-metadata-row {
   @apply gap-x-3 px-0;
 }
+.page-mode-editor .page-block-metadata .attachment-section {
+  @apply px-0;
+}
 .page-mode-editor
   .page-block-metadata
   :is(

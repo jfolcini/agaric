@@ -610,13 +610,8 @@ export function GraphView(): React.ReactElement {
               totalCount={nodes.length}
               // The filters' count, which the neighbourhood drawn is only a part of.
               filteredCount={localActive ? undefined : filteredNodes.length}
-              /* #2298 — the notice says "Showing N of M links", so N must be
-                 the edge count that survives client-side dimension filtering
-                 (`filteredEdges`), not the raw fetched set: with a status/
-                 priority/has-* filter active, `edges.length` would overstate
-                 what is on screen. Mirrors `filteredCount` above, which also
-                 reports the post-filter (but pre-local-mode) count. */
-              edgesShown={filteredEdges.length}
+              // The notice says how many links are shown: those drawn, not those fetched.
+              edgesShown={displayEdges.length}
               edgesTotal={edgesTotal}
               edgesTruncated={edgesTruncated}
             />
