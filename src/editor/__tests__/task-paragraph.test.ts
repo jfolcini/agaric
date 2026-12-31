@@ -10,6 +10,7 @@
 
 import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
+import Heading from '@tiptap/extension-heading'
 import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -99,6 +100,18 @@ describe('TaskParagraph schema attribute (#1481)', () => {
     expect(html).toContain('data-todo-state="DONE"')
     // The plain paragraph must NOT gain a spurious attribute.
     expect(html.match(/data-todo-state/g) ?? []).toHaveLength(1)
+  })
+
+  // `turnIntoChord` makes a heading text and takes the list style off with it; the stock key acts first.
+  it('leaves Mod-Alt-0 on a heading to the block', () => {
+    const { view } = (editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [Document, TaskParagraph, Heading, Text],
+      content: '<h2>Plan</h2>',
+    }))
+    const event = new KeyboardEvent('keydown', { key: '0', ctrlKey: true, altKey: true })
+    expect(view.someProp('handleKeyDown', (handle) => handle(view, event))).toBeUndefined()
+    expect(editor.getHTML()).toBe('<h2>Plan</h2>')
   })
 
   it('serializes a parsed-attr task doc back to its GFM marker', () => {

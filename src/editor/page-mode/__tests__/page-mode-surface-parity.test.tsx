@@ -42,6 +42,7 @@ import {
   resetAllShortcuts,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
+import { NO_CHOICES } from '@/lib/property-fit'
 import {
   ASSIGNEE_COMMANDS,
   CALLOUT_COMMANDS,
@@ -244,7 +245,7 @@ function pageModeEditor(): Editor {
       commands: {
         searchSlashCommands: () => [],
         onSlashCommand: () => {},
-        propertyChoices: () => [],
+        propertyChoices: () => NO_CHOICES,
         searchPropertyKeys: noItems,
       },
     }),

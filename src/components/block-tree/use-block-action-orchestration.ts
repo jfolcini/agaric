@@ -274,7 +274,7 @@ export interface UseBlockActionOrchestrationParams {
    */
   revealNextMounted?: () => FlatBlock | null
   /** Mount every row past the mount cap and return the last: where Ctrl+End goes. */
-  revealLast?: () => FlatBlock | null
+  revealLast: () => FlatBlock | null
   rovingEditor: Pick<
     RovingEditorHandle,
     | 'editor'
@@ -635,8 +635,7 @@ export function useBlockActionOrchestration({
 
   const handleFocusEdge = useCallback(
     (edge: 'first' | 'last') => {
-      const block =
-        edge === 'first' ? collapsedVisible[0] : (revealLast?.() ?? collapsedVisible.at(-1))
+      const block = edge === 'first' ? collapsedVisible[0] : revealLast()
       if (block && block.id !== focusedBlockId) focusNeighbour(block, undefined, edge)
     },
     [collapsedVisible, focusedBlockId, revealLast, focusNeighbour],

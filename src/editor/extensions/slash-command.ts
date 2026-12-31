@@ -126,6 +126,12 @@ export const SlashCommand = Extension.create<SlashCommandOptions, SlashCommandSt
     }
   },
 
+  // What is typed in the menu `openSlashPicker` opened is taken out again: an undo of it would only move the caret.
+  dispatchTransaction({ transaction, next }) {
+    if (openedByCommand.has(this.editor)) transaction.setMeta('addToHistory', false)
+    next(transaction)
+  },
+
   addProseMirrorPlugins() {
     const extensionOptions = this.options
     const editor = this.editor
@@ -165,10 +171,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions, SlashCommandSt
         editor,
         items: (query) => extensionOptions.items(plainSpaces(query)),
         command: ({ editor: cmdEditor, range, props }) => {
-          const chain = cmdEditor.chain().focus().deleteRange(range)
-          // What the command wrote is no step of the history, and neither is its end.
-          if (openedByCommand.has(cmdEditor)) chain.setMeta('addToHistory', false)
-          chain.run()
+          cmdEditor.chain().focus().deleteRange(range).run()
           extensionOptions.onCommand(props as PickerItem)
         },
         render: () => {

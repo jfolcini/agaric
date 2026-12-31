@@ -61,8 +61,11 @@ import { openSlashPicker, slashCommandPluginKey } from '@/editor/extensions/slas
 import { fenceToCode } from '@/editor/fence-to-code'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import {
+  carriedEnd,
+  foldAt,
   hiddenBlocks,
   isCollapsed,
+  pageCollapseKey,
   unfoldLanded,
   withSections,
 } from '@/editor/page-mode/page-collapse'
@@ -476,9 +479,10 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
  * paragraph's or heading's text to the text there, and a list or quote it
  * opens with whole, as ProseMirror's join does. After the blocks a collapsed
  * block hides, it joins that block, as block mode's merge does, and they stay
- * under it, unseen and unchanged. The block crosses them as a copy, since
- * ProseMirror has no move step, so an undo after a peer's edit to its text
- * loses that edit; moving the hidden blocks instead would put the loss on them.
+ * under it, unchanged; one that brings blocks or a section of its own unfolds
+ * it, so they stay in view. The block crosses them as a copy, since ProseMirror
+ * has no move step, so an undo after a peer's edit to its text loses that edit;
+ * moving the hidden blocks instead would put the loss on them.
  */
 export const joinBackward: Command = (state, dispatch, view) => {
   const { $from, empty } = state.selection
@@ -490,8 +494,11 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
+  const brings = above !== index - 1 && foldAt(state, index) !== null
+  const unfolds = (joined: Transaction): Transaction =>
+    brings && joined.docChanged ? joined.setMeta(pageCollapseKey, [blockIdOf(line)]) : joined
   if (joinsEmpty(state, line, $from.node(1))) {
-    dispatch?.(joinEmptyLine(state, above, index).scrollIntoView())
+    dispatch?.(unfolds(joinEmptyLine(state, above, index)).scrollIntoView())
     return true
   }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
@@ -512,7 +519,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
       ((joined) => {
         for (const step of joined.steps) tr.step(step)
         tr.setSelection(TextSelection.create(tr.doc, joined.selection.from))
-        dispatch(tr.scrollIntoView())
+        dispatch(unfolds(tr).scrollIntoView())
       }),
   )
 }
@@ -535,7 +542,7 @@ function joinedByDelete(state: EditorState): number | null {
   if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
   const index = $from.index(0)
   const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
-  return hides ? subtreeEnd(state.doc, index) : index + 1
+  return hides ? carriedEnd(state, index) : index + 1
 }
 
 /**

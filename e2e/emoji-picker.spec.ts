@@ -152,7 +152,8 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
   test('`::` still opens the property picker, not emoji (coexistence)', async ({ page }) => {
     await focusBlock(page)
     await page.keyboard.press('End')
-    await page.keyboard.type(' ::', { delay: 30 })
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('::', { delay: 30 })
 
     const popup = page.locator('[data-testid="suggestion-popup"]')
     await expect(popup).toBeVisible()
