@@ -171,6 +171,20 @@ describe('QuickCaptureDialog', () => {
     expect(line.content).toMatch(/^see /)
   })
 
+  it('Open on the toast goes back to the space the text went to', async () => {
+    const user = userEvent.setup()
+    render(<QuickCaptureDialog open onOpenChange={vi.fn()} />)
+    await user.type(screen.getByTestId('quick-capture-textarea'), 'milk')
+    await user.click(screen.getByTestId('quick-capture-save'))
+    await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
+    const options = mockedToastSuccess.mock.lastCall?.[1] as unknown as {
+      cancel: { onClick: () => void }
+    }
+    act(() => useSpaceStore.getState().setCurrentSpace(SEED_IDS.SPACE_WORK))
+    act(() => options.cancel.onClick())
+    expect(useSpaceStore.getState().currentSpaceId).toBe(SEED_IDS.SPACE_PERSONAL)
+  })
+
   it('Cmd/Ctrl + Enter submits the same as the Capture button', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()

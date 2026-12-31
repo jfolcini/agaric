@@ -81,6 +81,7 @@ import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-bl
 import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { pasteDrop } from '@/editor/extensions/copy-forms'
 import {
+  LANDED,
   literalLines,
   onlyBlockPathReads,
   pastedLine,
@@ -241,9 +242,6 @@ export const AS_TEXT = 'pastedAsText'
 
 /** What made room for a paste yet to land, whose undo takes both back. */
 const roomKey = new PluginKey<Transaction | null>()
-
-/** Marks a paste put in here, which has no `uiEvent` as ProseMirror's own has. */
-const LANDED = 'pageModePaste'
 
 /** Whether `tr` puts pasted or dropped text into the document. */
 export const isPaste = (tr: Transaction): boolean =>

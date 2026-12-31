@@ -302,8 +302,8 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Excluir',
   'blockContext.deleteConfirmTitle_one': 'Mover {{count}} bloco para a Lixeira?',
   'blockContext.deleteConfirmTitle_other': 'Mover {{count}} blocos para a Lixeira?',
-  'blockContext.deleteConfirmInside_one': 'Vai junto {{count}} bloco dentro deles.',
-  'blockContext.deleteConfirmInside_other': 'Vão junto {{count}} blocos dentro deles.',
+  'blockContext.deleteConfirmInside_one': 'Vai junto {{count}} bloco que está dentro.',
+  'blockContext.deleteConfirmInside_other': 'Vão junto {{count}} blocos que estão dentro.',
   'task.noneState': 'nenhum',
   'block.repeatStatus': 'Repete {{value}}',
 }

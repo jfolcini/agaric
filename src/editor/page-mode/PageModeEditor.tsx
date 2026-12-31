@@ -105,6 +105,7 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
+import { GivenByMarker } from '@/editor/extensions/typed-marker'
 import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import {
@@ -155,7 +156,13 @@ import {
   searchPageSlashCommands,
   usePageSlashCommands,
 } from '@/editor/page-mode/page-slash-commands'
-import { commitPageTask, leadingTask, type PageTaskActions } from '@/editor/page-mode/page-tasks'
+import {
+  commitPageTask,
+  leadingTask,
+  type PageTaskActions,
+  type TaskOrList,
+  taskOrListOf,
+} from '@/editor/page-mode/page-tasks'
 import { PageToolbar } from '@/editor/page-mode/page-toolbar'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { PageBubbleMenus } from '@/editor/page-mode/PageBubbleMenus'
@@ -627,7 +634,8 @@ function PageModeDocument({
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
       setDueDate: (id: string, date: string | null) => void
-      setListStyle: (id: string, style: ListStyle) => void
+      setKind: (id: string, kind: TaskOrList) => void
+      setListStyle: (id: string, style: ListStyle, always?: boolean) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
       /** `/attach`'s file: attached, as block mode's `/attach` attaches it, never put in the text. */
@@ -648,6 +656,7 @@ function PageModeDocument({
   >({
     cycle: () => {},
     setTask: () => {},
+    setKind: () => {},
     setTodo: () => {},
     cyclePriorities: () => {},
     cyclePriority: () => {},
@@ -753,6 +762,7 @@ function PageModeDocument({
         },
         cycle: (id: string) => actions.current.cycle(id),
         setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
+        setKind: (id: string, kind: TaskOrList) => actions.current.setKind(id, kind),
         cyclePriority: (id: string, next?: PriorityStep) => actions.current.cyclePriority(id, next),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
@@ -945,6 +955,9 @@ function PageModeDocument({
     const typedIn = new Map<string, PMNode | null>()
     // The blocks a paste left the caret in with a task marker: committed at once, not as they are left.
     const pastedTasks = new Set<string>()
+    // What the markers committed made of their blocks, and each of those as it was before the marker.
+    const madeTasks = new GivenByMarker<TaskOrList>()
+    const beforeTask = new Map<string, PMNode>()
     let caretIn = cursorBlock()
     let undoable = undoDepth(editor.state)
 
@@ -996,14 +1009,25 @@ function PageModeDocument({
         if (caretIsIn && !pastedTasks.has(id)) continue
         // Nor one changed since this save took the document: what is saved lacks what was typed.
         // Nor one deleted: an undo can bring it back with what was typed.
-        if (save.saved.get(id)?.node !== blockById(editor.state.doc, id)) continue
-        pastedTasks.delete(id)
+        const node = save.saved.get(id)?.node
+        if (node !== blockById(editor.state.doc, id)) continue
+        const was = taskOrListOf(id, pageStore.getState().blocksById.get(id), lists)
+        let written: OpRef[]
         if (caretIsIn) {
-          refs.push(...(await commitPageTask(id, loaded, save, api, pageStore)).refs)
-          continue
+          written = (await commitPageTask(id, loaded, save, api, pageStore)).refs
+          // Typed in since: the marker stays in the text until the next save commits it again.
+          if (node === blockById(editor.state.doc, id)) pastedTasks.delete(id)
+        } else {
+          pastedTasks.delete(id)
+          typedIn.delete(id)
+          written = await commitPageTyped(id, loaded, save, api, pageStore)
         }
-        typedIn.delete(id)
-        refs.push(...(await commitPageTyped(id, loaded, save, api, pageStore)))
+        refs.push(...written)
+        const task = node == null ? null : leadingTask(node)
+        if (task === null || loaded === null || leadingTask(loaded) !== null) continue
+        if (written.length === 0 || beforeTask.get(id) === loaded) continue
+        beforeTask.set(id, loaded)
+        madeTasks.give(id, was, { task: task.todoState, style: 'none' })
       }
       return refs
     }
@@ -1194,6 +1218,11 @@ function PageModeDocument({
     actions.current = {
       cycle: (id) => afterSave(id, () => cycleTask(id)),
       setTask: (id, state) => afterSave(id, () => setTask(id, state)),
+      setKind: (id, { task, style }) => {
+        // The task may still be on its way, so the style is written where the block shows it already.
+        if (style === 'none') void actions.current.setTask(id, task)
+        else actions.current.setListStyle(id, style, true)
+      },
       // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
         void afterSaveAll(ids, async (saved) => {
@@ -1289,9 +1318,9 @@ function PageModeDocument({
         if (again) readAgain()
       },
       // Shown at once, so the next key reads it; written once the block exists, as block mode writes it.
-      setListStyle: (id, style) => {
+      setListStyle: (id, style, always = false) => {
         // A task that stores `style` too (an older version left one) is not shown as it, so it still needs the write.
-        if (lists.styleOf(id) === style && lists.shownStyleOf(id) === style) return
+        if (!always && lists.styleOf(id) === style && lists.shownStyleOf(id) === style) return
         const seq = lists.want(id, style)
         // Refused, or not run as the block was not saved: it shows the style last read.
         let written: ListStyle | null = null
@@ -1451,6 +1480,11 @@ function PageModeDocument({
           }
         }
         if (isPaste(transaction)) takePastedTask(transaction.before)
+        const given = madeTasks.changed(transaction, editor.state, (doc, id) => {
+          const before = beforeTask.get(id)
+          return before !== undefined && blockById(doc, id)?.eq(before) === true
+        })
+        for (const [id, kind] of given) actions.current.setKind(id, kind)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(

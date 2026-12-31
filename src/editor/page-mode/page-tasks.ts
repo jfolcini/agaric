@@ -91,6 +91,7 @@ import { carriesFiles } from '@/lib/file-drag'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
+import type { ListStyle } from '@/lib/list-style'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
 import type { PriorityStep } from '@/lib/priority-levels'
@@ -109,12 +110,29 @@ import {
   type PageBlockStoreLike,
 } from '@/stores/inline-property-commit'
 
+/** A block's task state and the list style it shows: one of them at most. */
+export interface TaskOrList {
+  task: TodoState | null
+  style: ListStyle
+}
+
+export const taskOrListOf = (
+  id: string,
+  row: FlatBlock | undefined,
+  lists: PageLists,
+): TaskOrList => ({
+  task: (row?.todo_state ?? null) as TodoState | null,
+  style: lists.shownStyleOf(id),
+})
+
 /** What page mode does to a block through block mode's commands. */
 export interface PageTaskActions {
   /** Cycle block `id`'s task state, as block mode's key does. */
   cycle: (id: string) => void | Promise<void>
   /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
   setTask: (id: string, state: TodoState | null) => void | Promise<void>
+  /** Give block `id` the task state or the list style of `kind`, once it is saved. */
+  setKind: (id: string, kind: TaskOrList) => void
   /** Step block `id`'s priority, as block mode's badge and menu do. */
   cyclePriority: (id: string, next?: PriorityStep) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
@@ -768,10 +786,10 @@ export function selectionTodo(
  * Files pasted go to the caret's block, and files dropped to the block they
  * land on.
  */
-// Configured only through `pageTasks`, so `tasks` is always set.
+// Configured only through `pageTasks`, so its options are always set.
 const PageTaskKeys = Extension.create<
-  { tasks: PageTaskSource },
-  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TodoState | null> }
+  { tasks: PageTaskSource; lists: PageLists },
+  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TaskOrList> }
 >({
   name: 'pageTaskKeys',
   // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
@@ -785,7 +803,7 @@ const PageTaskKeys = Extension.create<
   }),
   addInputRules() {
     const { editor, storage } = this
-    const { tasks } = this.options
+    const { tasks, lists } = this.options
     return [
       new InputRule({
         find: TYPED_CHECKBOX_RE,
@@ -799,11 +817,10 @@ const PageTaskKeys = Extension.create<
           if ($from.index(1) !== 0 || $from.parent.type.name !== 'paragraph') return null
           if (storage.before.isIn(state, editor.state)) return null
           state.tr.delete($from.start(), $from.start() + checkboxLength(state))
-          storage.given.give(
-            id,
-            (tasks.blockOf(id)?.todo_state ?? null) as TodoState | null,
-            todoState,
-          )
+          storage.given.give(id, taskOrListOf(id, tasks.blockOf(id), lists), {
+            task: todoState,
+            style: 'none',
+          })
           storage.pending.add(id)
           void Promise.resolve(tasks.setTask(id, todoState)).finally(() =>
             storage.pending.delete(id),
@@ -819,7 +836,7 @@ const PageTaskKeys = Extension.create<
       const index = blockIndex(doc, id)
       return index !== null && leadingTask(doc.child(index)) !== null
     })
-    for (const [id, todoState] of given) void this.options.tasks.setTask(id, todoState)
+    for (const [id, kind] of given) this.options.tasks.setKind(id, kind)
   },
   addKeyboardShortcuts() {
     const { tasks } = this.options
@@ -963,7 +980,7 @@ export function pageTasks(tasks: PageTaskSource, lists: PageLists) {
         ({ node, HTMLAttributes, decorations, editor }) =>
           new PageBlockView(node, HTMLAttributes, decorations, editor, tasks, lists),
     }),
-    PageTaskKeys.configure({ tasks }),
+    PageTaskKeys.configure({ tasks, lists }),
   ]
 }
 

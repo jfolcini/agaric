@@ -630,6 +630,19 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       expect(opts.extendSelection).not.toHaveBeenCalled()
     })
 
+    it('Ctrl+ArrowDown moves the cursor on into the next mounted day', () => {
+      const opts = selectOpts()
+      const nextDay = makePageStore(['D1'])
+      mountedStores.push(opts.pageStore, nextDay)
+      onTestFinished(() => void mountedStores.splice(0))
+      for (const id of ['B2', 'B3', 'D1']) addRow(id)
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+
+      press({ key: 'ArrowDown', ctrlKey: true })
+
+      expect(opts.moveCursor).toHaveBeenCalledExactlyOnceWith('down', ['B1', 'B2', 'B3', 'D1'])
+    })
+
     it('leaves the block-move chord and bare arrows alone', () => {
       const opts = selectOpts()
       renderHook(() => useBlockTreeKeyboardShortcuts(opts))

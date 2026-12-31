@@ -459,10 +459,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   //   - the binding matches (`Alt + .`, layout-stable — see catalog note)
   // Zoom-out stays on Escape; this completes the in/out pair.
   //
-  // The `hasChildrenSet` gate is GONE: any block, leaf or not, may be
-  // zoomed (matching Logseq/Workflowy). A zoomed leaf shows an empty view, so
-  // BlockTree seeds a first child under the zoom root (`useBlockZoomEmptySeed`)
-  // — keyboard zoom-in must not pre-reject leaves or that seeding never runs.
+  // A leaf zooms too: `useBlockZoomEmptySeed` gives it a line to write on.
   useEffect(
     () =>
       addOwnedBlockListener(pageStore, focusedBlockId, 'keydown', (e, ownedBlockId) => {

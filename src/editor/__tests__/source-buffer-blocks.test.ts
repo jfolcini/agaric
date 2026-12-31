@@ -705,6 +705,23 @@ describe('text the toolbar writes', () => {
     expect(ed.state.selection.head).toBe(at(ed, 0, 6))
   })
 
+  it.each([
+    ['bold then italic', ['**', '*'], ['**', '*']],
+    ['bold then italic', ['**', '*'], ['*', '**']],
+    ['italic then bold', ['*', '**'], ['*', '**']],
+    ['italic then bold', ['*', '**'], ['**', '*']],
+  ])('%s, a word, and the two again in either order step out of both', (_, on, off) => {
+    const ed = build([['- a ', A]])
+    ed.commands.setTextSelection(at(ed, 0, 4))
+
+    for (const mark of on) run(ed, toggleWrap(mark, mark))
+    ed.view.dispatch(ed.state.tr.insertText('word'))
+    for (const mark of off) run(ed, toggleWrap(mark, mark))
+
+    expect(lines(ed)).toEqual([['- a ***word***', A]])
+    expect(ed.state.selection.head).toBe(at(ed, 0, 14))
+  })
+
   it('[[ closes around a selection, and (( leaves it as the picker’s query', () => {
     const ed = build([['- see Notes', A]])
     ed.commands.setTextSelection({ from: at(ed, 0, 6), to: at(ed, 0, 11) })

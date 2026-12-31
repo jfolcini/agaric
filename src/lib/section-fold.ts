@@ -47,6 +47,15 @@ export function canFold(outline: Outline, index: number): boolean {
   return index + 1 < outline.length && !ends(outline, index, index + 1)
 }
 
+/** Whether block `id` folds only the section beside it: a zoom into that heading shows no line of it. */
+export function foldsOnlyBeside(
+  rows: readonly { id: string; parent_id: string | null; depth: number; content: string | null }[],
+  id: string,
+): boolean {
+  const index = rows.findIndex((row) => row.id === id)
+  return index !== -1 && canFold(outlineOf(rows), index) && rows[index + 1]?.parent_id !== id
+}
+
 /** The ids of the headings with something to fold. */
 export function foldableHeadings(outline: Outline): string[] {
   const ids: string[] = []
