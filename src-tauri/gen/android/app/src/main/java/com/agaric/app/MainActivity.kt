@@ -193,6 +193,10 @@ class MainActivity : TauriActivity() {
     attachedWebView = webView
     // A webview is white until its page paints, over the window's own ground.
     webView.setBackgroundColor(getColor(R.color.page))
+    // By default no font goes under 8 px before Android's text size multiplies it, so at the
+    // largest one `PhoneNavBar` could not keep its names small enough for their cells.
+    webView.settings.minimumFontSize = 1
+    webView.settings.minimumLogicalFontSize = 1
     // Registered once per webview creation. `addJavascriptInterface` binds
     // `ThemeBridge` to THIS webview instance, so it survives every later
     // navigation — see the class doc's "WEB -> NATIVE call" note.
