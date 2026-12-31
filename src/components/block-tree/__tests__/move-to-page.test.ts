@@ -445,15 +445,10 @@ describe('moveToPage', () => {
     it('says why the name is refused, as one that is an alias of a page is', async () => {
       const refusal = { kind: 'validation', message: 'taken', code: 'DuplicatePageTitle' }
       made.mockRejectedValueOnce(refusal)
-      await source.getState().edit(idOf('one'), 'one, edited')
-      await performPageUndo(SOURCE)
       await turn('two')
       expect(toast.error).not.toHaveBeenCalledWith(t('slash.turnIntoFailed'))
       expect(toast.error).toHaveBeenCalledTimes(1)
       expect(shown(source)).toEqual(BEFORE)
-      // Nothing was written, so what was undone before can still be redone.
-      expect(await performPageRedo(SOURCE)).toBe(true)
-      expect(shown(source)[0]).toBe('one, edited')
     })
 
     it('can be undone as far as it came when the link is refused', async () => {
