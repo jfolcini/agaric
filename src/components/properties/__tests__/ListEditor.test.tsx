@@ -220,6 +220,26 @@ describe('ListEditor', () => {
     expect(addInput()).toHaveValue('')
   })
 
+  it('an item written by a press shows once the press is over', async () => {
+    const list = (items: PropertyList) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makePropertyRow({ key: 'tags', value_list: items })}
+        def={listDef('text')}
+        onSave={vi.fn()}
+      />
+    )
+    const chip = () =>
+      screen.queryByRole('button', { name: t('property.removeListItem', { item: 'Bob' }) })
+    const { rerender } = render(list(['Ana']))
+
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+    rerender(list(['Ana', 'Bob']))
+    expect(chip()).toBeNull()
+    fireEvent.pointerUp(document.body)
+    await waitFor(() => expect(chip()).toBeInTheDocument())
+  })
+
   it('an item the list holds is not added again', async () => {
     stubInvoke({ set_property: () => written })
     const user = userEvent.setup()
