@@ -1,9 +1,9 @@
 /**
  * What WebKitGTK, the webview on Linux, keeps from the page. The files another program copied or
- * drags here come as addresses, or as nothing at all, and the paste event of a middle click holds
- * the clipboard in place of the text selected last. The backend reads both. Such an event is
- * stopped at the window and sent again with what was read, as every other webview gives it, so the
- * editors and the page's title need to know nothing of it.
+ * drags here come as addresses, or as nothing at all, as a copied picture does, and the paste event
+ * of a middle click holds the clipboard in place of the text selected last. The backend reads them.
+ * Such an event is stopped at the window and sent again with what was read, as every other webview
+ * gives it, so the editors and the page's title need to know nothing of it.
  *
  * It leaves the page two things more: a middle click on a line at rest, which is no text field and
  * hears no paste, and Ctrl+Z in a text field that is not an editor of ours.
@@ -11,8 +11,10 @@
  * A drag from another program is tried by hand: the real-app lane has no program to drag from.
  */
 
+import { parseUsableHtmlBody } from '@/editor/clipboard-html'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OutsideFile } from '@/lib/bindings'
+import { copyInFlight } from '@/lib/copy-in-flight'
 import { carriesFiles } from '@/lib/file-drag'
 import { base64ToBytes, guessMimeType, isAttachmentAllowed } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
@@ -20,6 +22,7 @@ import { isEditableTarget } from '@/lib/keyboard-config'
 import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isWebKitGtk } from '@/lib/platform'
 import { reportIpcError } from '@/lib/report-ipc-error'
 
 /** `files` as a paste or a drop holds them; those the backend gave no bytes of are refused here. */
@@ -37,9 +40,10 @@ function holding(files: OutsideFile[]): DataTransfer {
   return data
 }
 
-function holdingText(text: string): DataTransfer {
+function holdingText(text: string, html = ''): DataTransfer {
   const data = new DataTransfer()
-  data.setData('text/plain', text)
+  if (text !== '') data.setData('text/plain', text)
+  if (html !== '') data.setData('text/html', html)
   return data
 }
 
@@ -123,16 +127,24 @@ function historyCommand(e: KeyboardEvent): 'undo' | 'redo' | null {
   return key === 'y' && !e.shiftKey ? 'redo' : null
 }
 
-/** Paste the files copied in another program, or `text` when none are. */
-async function pasteFilesOr(text: string, target: Element): Promise<void> {
+let pastesBeingRead = 0
+
+/** Whether a paste event was stopped and is still to be sent again, so no other read stands in for it. */
+export const isReadingPaste = (): boolean => pastesBeingRead > 0
+
+/** Paste the files or the picture copied in another program, or `forms` when there are none. */
+async function pasteFilesOr(forms: DataTransfer, target: Element): Promise<void> {
+  pastesBeingRead += 1
   try {
     const files = unwrap(await commands.readOutsideFiles(false))
     // The page's title takes no files, so it has none to refuse.
     if (files.length > 0 && target.closest('.page-header') !== null) return
-    const data = files.length === 0 ? holdingText(text) : holding(files)
+    const data = files.length === 0 ? forms : holding(files)
     if (data.types.length > 0) sendPaste(data, target)
   } catch (err) {
     reportIpcError('gtkClipboard', 'blockTree.attachFileFailed', err, t)
+  } finally {
+    pastesBeingRead -= 1
   }
 }
 
@@ -147,10 +159,26 @@ async function dropFiles({ clientX, clientY }: DragEvent, target: Element): Prom
   }
 }
 
-/** Whether a paste may be of files: their addresses are kept from the page, or are its text. */
+/** Whether `text` may stand for files on the clipboard: their addresses, or none for a picture. */
+const mayStandForFiles = (text: string): boolean => text === '' || /^(file:\/\/|\/)/.test(text)
+
+/** Whether a paste may be of files or a picture: the page is told of neither. */
 function mayHoldFiles(data: DataTransfer): boolean {
-  if (data.files.length > 0 || data.getData('text/html') !== '') return false
-  return data.types.includes('text/uri-list') || /^(file:\/\/|\/)/.test(data.getData('text/plain'))
+  if (data.files.length > 0) return false
+  const [html, text] = [data.getData('text/html'), data.getData('text/plain')]
+  // A web browser puts an `<img>` beside the picture it copies, and no text.
+  if (html !== '') return text === '' && parseUsableHtmlBody(html) === null
+  return data.types.includes('text/uri-list') || mayStandForFiles(text)
+}
+
+/**
+ * The files or the picture on the clipboard, for a paste that no event brings and that has `text`;
+ * null where there are none, and in every other webview, which reads its clipboard itself.
+ */
+export async function filesOnClipboard(text: string): Promise<File[] | null> {
+  if (!isWebKitGtk() || !mayStandForFiles(text)) return null
+  const files = unwrap(await commands.readOutsideFiles(false))
+  return files.length === 0 ? null : Array.from(holding(files).files)
 }
 
 /** Listen on the window, ahead of the editors; returns what stops it. */
@@ -209,9 +237,15 @@ export function installGtkClipboard(): () => void {
         middlePress = false
         stop(e)
         void pasteSelection(target)
-      } else if (!asText && mayHoldFiles(clipboardData)) {
+      } else if (!asText && copyInFlight() === null && mayHoldFiles(clipboardData)) {
+        // Not one pressed while a copy is under way, which waits for what that copies.
         stop(e)
-        void pasteFilesOr(clipboardData.getData('text/plain'), target)
+        // Read now: a webview empties the clipboard of an event that is over.
+        const forms = holdingText(
+          clipboardData.getData('text/plain'),
+          clipboardData.getData('text/html'),
+        )
+        void pasteFilesOr(forms, target)
       }
     },
     ahead,

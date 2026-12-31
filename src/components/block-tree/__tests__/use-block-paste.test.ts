@@ -14,7 +14,9 @@ import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
+import type { OutsideFile } from '@/lib/bindings'
 import { copyInFlight } from '@/lib/copy-in-flight'
+import { installGtkClipboard } from '@/lib/gtk-clipboard'
 import { t } from '@/lib/i18n'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -97,9 +99,9 @@ function pasteEvent(
   target: Element = document.body,
   files: File[] = [],
 ): Event {
-  const event = new Event('paste', { bubbles: true, cancelable: true })
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', {
-    value: { getData: (type: string) => data[type] ?? '', files },
+    value: { types: Object.keys(data), getData: (type: string) => data[type] ?? '', files },
   })
   target.dispatchEvent(event)
   return event
@@ -151,6 +153,7 @@ describe('useBlockPaste', () => {
     expect(over.mock.calls[0]?.[0]).toMatchObject({ data: { 'text/plain': 'words' } })
     // An empty clipboard replaces nothing.
     mockReadText.mockResolvedValue('')
+    stubInvoke(mockedInvoke, { read_outside_files: () => [] })
     const reads = mockReadText.mock.calls.length
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
     await waitFor(() => expect(mockReadText.mock.calls.length).toBe(reads + 1))
@@ -305,6 +308,7 @@ describe('useBlockPaste', () => {
 
   it('Ctrl+V surfaces a toast when the clipboard read fails', async () => {
     mockReadText.mockRejectedValue(new Error('denied'))
+    stubInvoke(mockedInvoke, { read_outside_files: () => [] })
     const { pageStore } = setup(['A'])
 
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
@@ -496,10 +500,13 @@ describe('useBlockPaste', () => {
   })
 
   describe('pictures', () => {
+    const PICTURE: OutsideFile = { name: 'image.png', size_bytes: 1, bytes: btoa('x') }
+
     /** The blocks files were attached to, each with a file's name. */
-    function stubAttach() {
+    function stubAttach(outside: () => OutsideFile[] | Promise<OutsideFile[]> = () => []) {
       const attached: unknown[] = []
       stubInvoke(mockedInvoke, {
+        read_outside_files: outside,
         add_attachment_with_bytes: (args) => {
           const { blockId, filename } = args as { blockId: string; filename: string }
           attached.push([blockId, filename])
@@ -587,6 +594,51 @@ describe('useBlockPaste', () => {
       await pasteFromClipboard('A')
 
       expect(attached).toEqual([['NEW', 'image.png']])
+    })
+
+    it('WebKitGTK keeps from the menu are attached', async () => {
+      setup(['A'])
+      const attached = stubAttach(() => [PICTURE])
+      mountedStores[0]?.setState({ createBelow: vi.fn().mockResolvedValue('NEW') })
+      mockReadText.mockRejectedValue(new Error('incorrect type received from clipboard'))
+
+      await pasteFromClipboard('A')
+
+      expect(attached).toEqual([['NEW', 'image.png']])
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('WebKitGTK keeps from Ctrl+V are attached once, however long they take to read', async () => {
+      setup(['A'])
+      let answer = (_: OutsideFile[]): void => undefined
+      const reads = vi.fn(() => new Promise<OutsideFile[]>((resolve) => (answer = resolve)))
+      const attached = stubAttach(reads)
+      onTestFinished(installGtkClipboard())
+      const createBelow = vi.fn().mockResolvedValue('NEW')
+      mountedStores[0]?.setState({ createBelow })
+
+      fireEvent.keyDown(document.body, { key: 'v', ctrlKey: true })
+      pasteEvent({})
+      // Past the time a paste event may take.
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(mockReadText).not.toHaveBeenCalled()
+      answer([PICTURE])
+
+      await waitFor(() => expect(attached).toEqual([['NEW', 'image.png']]))
+      expect(reads).toHaveBeenCalledOnce()
+      expect(createBelow).toHaveBeenCalledOnce()
+    })
+
+    it('are none on an empty clipboard, of which nothing is said', async () => {
+      setup(['A'])
+      stubAttach()
+      const createBelow = vi.fn()
+      mountedStores[0]?.setState({ createBelow })
+
+      await pasteFromClipboard('A')
+
+      expect(createBelow).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
     })
   })
 

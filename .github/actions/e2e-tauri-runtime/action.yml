@@ -24,6 +24,8 @@ runs:
       #     `editor-durability.e2e.ts` can play an audio attachment (#5733).
       #   - xdotool — presses OS-level chords at the X server for the Quick
       #     Capture hotkey spec (#5741).
+      #   - xclip — the other program that copies a picture for
+      #     `block-clipboard.e2e.ts`.
       #   - dbus-bin — `dbus-monitor`, the reminder spec's notification sink
       #     (#5741); dbus-daemon depends on it, named because a spec calls it.
       uses: ./.github/actions/apt-install
@@ -36,4 +38,5 @@ runs:
           openbox
           gstreamer1.0-plugins-good
           xdotool
+          xclip
           dbus-bin

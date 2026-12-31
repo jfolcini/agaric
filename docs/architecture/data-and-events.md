@@ -328,7 +328,7 @@ A block's `key::` line carries nothing that says it is a list, so under an undec
 A bibliography import declares `authors` a list of text and writes one item per author, unless the space's own definition holds one value or the key stays undeclared, where it is one text joined by `"; "`.
 
 **Draft lifecycle.**
-`block_drafts` is the only mutable scratch table — it stores the in-flight content of focused blocks so a crash mid-edit doesn't lose work.
+`block_drafts` is the only mutable scratch table — it stores the in-flight content of focused blocks so a crash mid-edit doesn't lose work, and the edits of a block the engine lacks until a sync brings it ([The replay boot](#apply-cursor-semantics)).
 `INSERT OR REPLACE` semantics; entries are reconciled at boot (see Recovery).
 A block whose save failed owns its row from that save to the one that lands (`src/lib/unsaved-edits.ts`): every other delete of a draft goes through its `dropDraft`, which leaves that row.
 
@@ -613,7 +613,11 @@ Boot replays:
 `recover_at_boot` sets the marker at its end when none of the last group holds.
 The marker speaks for each op's engine writes, its cascade included, not for the one engine write that follows a commit: a kill between a sync import's projection and the tombstones it swept leaves the marker set and those blocks live in the engine until the next export mirrors them.
 A replay boot loses from the engines what a peer sent since the last pass, which since passes run on size can be every import since the last compaction, until the next sync delivers it again, and applies a second time an op that committed between a pass's head read and its export.
-What this device writes to such a block before that sync reaches SQL alone, and the sync's projection writes the peer's text over it: a draft written back in that time is kept and written again afterwards ([crdt-and-recovery.md](crdt-and-recovery.md#crash-recovery), step 3), a save (`edit_block`) is not.
+What this device writes to such a block before that sync reaches SQL alone, and the sync's projection writes the peer's state over it.
+The text is kept: an edit, and the undo of one, leaves a `block_drafts` row whose `base_text` is the text from before the first of them, and the import that brings the block merges the change into it ([crdt-and-recovery.md](crdt-and-recovery.md#crash-recovery), step 3).
+An edit from before that boot which no peer has yet is lost there all the same, also when a later one, kept as the change from the row, was made on top of it.
+The rest is lost there: a task state, date, property or tag set or taken off in that time, a move and a delete give way to what the peer has.
+A block made under such a block keeps its row on this device, and reaches neither the engine nor a peer.
 
 The stamps matter only to the replay boot, which needs every row to hold every local op up to its stamp.
 A boot from saved rows keeps that true by marking dirty each space it built from delta rows, so the next pass writes that space's row before any stamp moves over ops only a delta held.

@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { afterPress } from '@/hooks/useEditorBlur'
 import type { OpRef, PropertyDefinition, PropertyList, PropertyRow } from '@/lib/bindings'
 import { isComposingKey } from '@/lib/composing-key'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
@@ -59,7 +60,19 @@ export function ListEditor({
   onWritten,
 }: ListEditorProps): React.ReactElement {
   const { t } = useTranslation()
-  const items = prop.value_list ?? []
+  const stored = prop.value_list
+  const [items, setItems] = useState(stored ?? [])
+  // A press outside the fields writes what they hold, and a new line of chips would move the
+  // pressed button from under it before its click.
+  useEffect(() => {
+    let latest = true
+    afterPress(() => {
+      if (latest) setItems(stored ?? [])
+    })
+    return () => {
+      latest = false
+    }
+  }, [stored])
   const [busy, setBusy] = useState(false)
   const writes = useRef(0)
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve())

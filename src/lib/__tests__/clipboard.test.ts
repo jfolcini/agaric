@@ -126,6 +126,16 @@ describe('readText', () => {
     expect(navigatorReadText).toHaveBeenCalled()
   })
 
+  it('reads a clipboard that holds no text as none', async () => {
+    vi.doMock('@tauri-apps/plugin-clipboard-manager', () => ({ readText: mockPluginReadText }))
+    mockPluginReadText.mockRejectedValueOnce(
+      'The clipboard contents were not available in the requested format or the clipboard is empty.',
+    )
+    const { readText } = await import('@/lib/clipboard')
+
+    await expect(readText()).resolves.toBe('')
+  })
+
   it('propagates the navigator rejection when both paths fail', async () => {
     vi.doMock('@tauri-apps/plugin-clipboard-manager', () => {
       throw new Error('Module not available')

@@ -3,7 +3,7 @@
  *
  * The `![alt](src)` input rule must gate `src` like the link rule gates on
  * `isValidHttpUrl`: a valid http(s) URL or a legitimate local image scheme
- * (`data:`/`blob:`/`asset:`/`tauri:`) or a relative path mints an image node,
+ * (`data:`/`asset:`/`tauri:`) or a relative path mints an image node,
  * but a garbage/hostile-scheme src (e.g. `javascript:`) no-ops the rule, leaving
  * the literal `![alt](src)` text. Covers the exported `isValidImageSrc`
  * predicate plus the rule firing through a real editor.
@@ -105,8 +105,8 @@ describe('isValidImageSrc (#1587)', () => {
     expect(isValidImageSrc('data:image/png;base64,iVBORw0KGgo=')).toBe(true)
   })
 
-  it('accepts the blob: scheme (object URLs)', () => {
-    expect(isValidImageSrc('blob:https://x.com/2b7c-1')).toBe(true)
+  it('rejects the blob: scheme, whose address dies with the page', () => {
+    expect(isValidImageSrc('blob:https://x.com/2b7c-1')).toBe(false)
   })
 
   it('accepts the asset: and tauri: schemes (in-app attachments)', () => {

@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.block_id AS \"block_id: BlockId\", d.base_text AS \"base!\",\n                  COALESCE(b.content, '') AS \"row!: String\"\n             FROM block_drafts d JOIN blocks b ON b.id = d.block_id\n            WHERE d.base_text IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id: BlockId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_drafts",
+            "name": "block_id"
+          }
+        }
+      },
+      {
+        "name": "base!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_drafts",
+            "name": "base_text"
+          }
+        }
+      },
+      {
+        "name": "row!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "1b35bf776651e0a7f796ec82014fe446affe9675c60465d13166be4211ae0be4"
+}

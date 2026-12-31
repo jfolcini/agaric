@@ -1230,6 +1230,18 @@ describe('the hovered and the open row show on their ground', () => {
     const row = mixOklab(resolveToken(theme, highContrast, 'accent'), 0.5, under)
     expect(contrastRatio(row, under)).toBeGreaterThanOrEqual(theme.dark ? 1.12 : 1.05)
   })
+
+  // A tab under the mouse wears the same half fill (`tabs.tsx`), its label in full.
+  it.each(
+    THEME_CASES.flatMap(({ label, theme, highContrast }) =>
+      ['background', 'popover'].map((ground) => ({ label, theme, highContrast, ground })),
+    ),
+  )('$label — a hovered tab’s label on --$ground', ({ theme, highContrast, ground }) => {
+    const under = resolveToken(theme, highContrast, ground)
+    const fill = mixOklab(resolveToken(theme, highContrast, 'accent'), 0.5, under)
+    const word = resolveToken(theme, highContrast, 'foreground')
+    expect(contrastRatio(word, fill)).toBeGreaterThanOrEqual(AA_NORMAL)
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────

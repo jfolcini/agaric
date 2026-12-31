@@ -1282,12 +1282,11 @@ fn written(text: &str) -> (Option<String>, String, i64) {
 }
 
 /// B types in A's block and is killed before the save. The replay boot shows
-/// the words and keeps the draft, a second boot writes nothing more, and once
-/// a sync has brought the block the next flush of the drafts, which every
-/// start runs, writes the words where A gets them.
+/// the words and keeps the draft, a second boot writes nothing more, and the
+/// sync that brings the block writes the words where A gets them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_draft_recovered_while_the_engine_lacks_its_block_is_written_again_once_a_sync_brought_it()
- {
+async fn a_draft_recovered_while_the_engine_lacks_its_block_is_written_by_the_sync_that_brings_it()
+{
     let (a, mut b, space, block) = a_block_a_peer_made().await;
     type_on_b(&b, &block).await;
     replay_boot_that_loses_the_block(&mut b, &space, &block).await;
@@ -1295,19 +1294,14 @@ async fn a_draft_recovered_while_the_engine_lacks_its_block_is_written_again_onc
 
     replay_boot_that_loses_the_block(&mut b, &space, &block).await;
     assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
-    assert_eq!(edits_written(&b, &block).await, 1, "one edit for two boots");
 
-    let changed = b.pull(&a, &space).await;
-    b.end_session(complete(changed)).await;
-    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
-        .await
-        .unwrap();
+    b.pull(&a, &space).await;
 
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
         written("from A, typed on B")
     );
-    assert_eq!(edits_written(&b, &block).await, 2);
+    assert_eq!(edits_written(&b, &block).await, 1, "one edit for two boots");
     a.pull(&b, &space).await;
     a.mat.flush_background().await.unwrap();
     assert_eq!(a.sql_content(&block).await, "from A, typed on B");
@@ -1316,7 +1310,7 @@ async fn a_draft_recovered_while_the_engine_lacks_its_block_is_written_again_onc
 }
 
 /// What A wrote to the block in the meantime is kept beside the draft's
-/// words, and the boot after the sync writes them as the flush does.
+/// words, and a boot after the sync leaves both as they are.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_draft_that_waited_for_its_block_keeps_what_the_peer_wrote_since() {
     let (a, mut b, space, block) = a_block_a_peer_made().await;
@@ -1343,8 +1337,7 @@ async fn a_draft_that_waited_for_its_block_keeps_what_the_peer_wrote_since() {
 /// which flushes the draft: it is shown and kept in the same way, however
 /// often it is flushed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_again_once_a_sync_brought_it()
-{
+async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_by_the_sync_that_brings_it() {
     let (a, mut b, space, block) = a_block_a_peer_made().await;
     replay_boot_that_loses_the_block(&mut b, &space, &block).await;
     type_on_b(&b, &block).await;
@@ -1364,11 +1357,7 @@ async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_again_once_
         "one edit for two flushes"
     );
 
-    let changed = b.pull(&a, &space).await;
-    b.end_session(complete(changed)).await;
-    crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
-        .await
-        .unwrap();
+    b.pull(&a, &space).await;
 
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
@@ -1380,7 +1369,8 @@ async fn a_draft_flushed_while_the_engine_lacks_its_block_is_written_again_once_
 
 /// A's edit reached B's row while B typed, so the draft is merged with it when
 /// the replay boot writes it. The flush every start runs, and the next boot,
-/// find that text in the row and write nothing more.
+/// find that text in the row and write nothing more, and the sync that brings
+/// the block, which A has changed again, adds only what B typed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_waiting_draft_merged_with_a_peers_edit_is_written_once() {
     let (a, mut b, space, block) = a_block_a_peer_made().await;
@@ -1401,14 +1391,13 @@ async fn a_waiting_draft_merged_with_a_peers_edit_is_written_once() {
     assert_eq!(text_and_drafts(&b, &space, &block).await, merged_and_kept);
     assert_eq!(edits_written(&b, &block).await, 1, "one edit for it all");
 
-    let changed = b.pull(&a, &space).await;
-    b.end_session(complete(changed)).await;
-    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "Now From A".into())
         .await
         .unwrap();
+    b.pull(&a, &space).await;
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
-        written("From A, typed on B")
+        written("Now From A, typed on B")
     );
     a.shutdown();
     b.shutdown();
@@ -1464,7 +1453,412 @@ async fn a_draft_that_waits_for_its_block_outlives_the_editor_leaving_the_block(
     leave_the_block(&b, &block).await;
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
-        (Some("from A".into()), "from A".into(), 0)
+        written("from A, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// B's editor, opened on `base`, saves `text` in the block.
+async fn save_on_b(b: &Device, block: &BlockId, base: &str, text: &str) {
+    edit_block_inner_with_base(
+        &b.pool,
+        DEV_B,
+        &b.mat,
+        block.clone(),
+        text.into(),
+        Some(base.into()),
+    )
+    .await
+    .unwrap();
+}
+
+/// What the block reads on A once A has pulled from B.
+async fn text_on_a(a: &Device, b: &Device, space: &SpaceId, block: &BlockId) -> String {
+    a.pull(b, space).await;
+    a.sql_content(block).await
+}
+
+/// B's replay boot lost A's block from the engine, B saves " world" in it, and
+/// the sync brings the block: the words are in the row, the engine and on A,
+/// written by the one edit the user made.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_saved_while_the_engine_lacks_its_block_is_written_when_a_sync_brings_it() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed on B").await;
+    leave_the_block(&b, &block).await;
+
+    b.pull(&a, &space).await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A, typed on B")
+    );
+    assert_eq!(edits_written(&b, &block).await, 1);
+    assert_eq!(
+        text_on_a(&a, &b, &space, &block).await,
+        "from A, typed on B"
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// A changed the block since: B's saves are merged with that against the text
+/// both had, however many they were. Where both changed the same words, both
+/// are there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_saved_while_the_engine_lacks_its_block_keeps_what_the_peer_wrote_since() {
+    for (on_a, on_b, both) in [
+        (
+            "From A",
+            ["from A, typed", "from A, typed on B"],
+            "From A, typed on B",
+        ),
+        (
+            "from A!",
+            ["from A, typed", "from A, typed on B"],
+            "from A!, typed on B",
+        ),
+        (
+            "from the phone",
+            ["from B", "from B now"],
+            "from the phone B now",
+        ),
+    ] {
+        let (a, mut b, space, block) = a_block_a_peer_made().await;
+        replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+        save_on_b(&b, &block, "from A", on_b[0]).await;
+        save_on_b(&b, &block, on_b[0], on_b[1]).await;
+        edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), on_a.into())
+            .await
+            .unwrap();
+
+        b.pull(&a, &space).await;
+
+        assert_eq!(text_and_drafts(&b, &space, &block).await, written(both));
+        assert_eq!(text_on_a(&a, &b, &space, &block).await, both);
+        a.shutdown();
+        b.shutdown();
+    }
+}
+
+/// Once the block has arrived an edit reaches the engine as any does, and a
+/// later sync finds nothing kept of the earlier one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_made_after_the_sync_brought_the_block_is_an_ordinary_one() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed on B").await;
+    b.pull(&a, &space).await;
+
+    save_on_b(&b, &block, "from A, typed on B", "from A").await;
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A"),
+        "nothing is kept of an edit the engine took"
+    );
+    assert_eq!(text_on_a(&a, &b, &space, &block).await, "from A");
+    b.pull(&a, &space).await;
+
+    assert_eq!(text_and_drafts(&b, &space, &block).await, written("from A"));
+    a.shutdown();
+    b.shutdown();
+}
+
+/// B's editor, opened on `base`, autosaves `text`.
+async fn autosave_on_b(b: &Device, block: &BlockId, base: &str, text: &str) {
+    let state = b.mat.loro_state();
+    agaric_engine::draft::autosave_draft(&b.pool, state, DEV_B, block, text, Some(base))
+        .await
+        .unwrap();
+}
+
+/// B saved ", typed" in the block its engine lacks, its editor has since
+/// typed " on B" that only the autosave holds, and A has made it "From A".
+async fn typed_on_after_a_save_the_engine_did_not_take() -> (Device, Device, SpaceId, BlockId) {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed").await;
+    autosave_on_b(&b, &block, "from A, typed", "from A, typed on B").await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "From A".into())
+        .await
+        .unwrap();
+    (a, b, space, block)
+}
+
+/// The sync brings the block under the open editor: what was saved is merged,
+/// and what was not is still the editor's to save.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typing_over_a_kept_edit_is_saved_after_the_sync_that_brings_the_block() {
+    let (a, b, space, block) = typed_on_after_a_save_the_engine_did_not_take().await;
+
+    b.pull(&a, &space).await;
+    let saved = "From A, typed";
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        (Some(saved.into()), saved.into(), 1)
+    );
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("From A, typed on B")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The editor goes away with the typing unsaved, before the sync: it is
+/// flushed, or left to the next start. The row has it once and so has the
+/// block the sync brings.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typing_over_a_kept_edit_is_flushed_once_before_the_sync() {
+    for killed in [false, true] {
+        let (a, mut b, space, block) = typed_on_after_a_save_the_engine_did_not_take().await;
+        if killed {
+            replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+        } else {
+            crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
+                .await
+                .unwrap();
+        }
+        assert_eq!(text_and_drafts(&b, &space, &block).await, shown_and_kept());
+
+        b.pull(&a, &space).await;
+
+        assert_eq!(
+            text_and_drafts(&b, &space, &block).await,
+            written("From A, typed on B"),
+            "killed: {killed}"
+        );
+        a.shutdown();
+        b.shutdown();
+    }
+}
+
+/// The editor takes the typing back and leaves: what was saved before it is
+/// still kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typing_over_a_kept_edit_that_is_taken_back_leaves_the_kept_edit() {
+    let (a, b, space, block) = typed_on_after_a_save_the_engine_did_not_take().await;
+
+    leave_the_block(&b, &block).await;
+    b.pull(&a, &space).await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("From A, typed")
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+/// B has no peer left to bring the block, so the typing after a save is
+/// written on the text it was typed on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typing_after_a_save_is_written_once_on_a_device_with_no_peer() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    sqlx::query("DELETE FROM peer_refs")
+        .execute(&b.pool)
+        .await
+        .unwrap();
+    autosave_on_b(&b, &block, "from A", "from A, ty").await;
+    save_on_b(&b, &block, "from A", "from A, typed").await;
+    autosave_on_b(&b, &block, "from A, typed", "from A, typed on B").await;
+
+    crate::commands::flush_draft_inner(&b.pool, DEV_B, block.clone(), &b.mat)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        (None, "from A, typed on B".into(), 0)
+    );
+    a.shutdown();
+    b.shutdown();
+}
+
+async fn move_to_another_space_on_b(b: &Device, page: &str) {
+    let other = create_space_inner(&b.pool, DEV_B, &b.mat, "Other".into(), None)
+        .await
+        .unwrap();
+    set_property_inner(
+        &b.pool,
+        DEV_B,
+        &b.mat,
+        page.into(),
+        "space".into(),
+        None,
+        None,
+        None,
+        Some(other.as_str().into()),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+/// Moving the page to another space puts B's rows in the engine, the saved edit
+/// with them: no flush after the next sync makes that edit again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_kept_edit_is_done_once_a_space_move_puts_its_block_in_the_engine() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed on B").await;
+    let page: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(block.as_str())
+        .fetch_one(&b.pool)
+        .await
+        .unwrap();
+    move_to_another_space_on_b(&b, &page).await;
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A, typed on B")
+    );
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "from A!".into())
+        .await
+        .unwrap();
+
+    b.pull(&a, &space).await;
+    crate::commands::flush_all_drafts_inner(&b.pool, DEV_B, &b.mat)
+        .await
+        .unwrap();
+
+    let text = b.sql_content(&block).await;
+    assert_eq!(text.matches(", typed on B").count(), 1, "{text}");
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The replay boot puts a page B had moved back in the engine from its rows,
+/// before it writes what B was typing: that is still written beside the edit of
+/// A that reached the row meanwhile, not over it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_replayed_space_move_leaves_the_typing_a_change_from_its_own_base() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    let page: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(block.as_str())
+        .fetch_one(&b.pool)
+        .await
+        .unwrap();
+    move_to_another_space_on_b(&b, &page).await;
+    autosave_on_b(&b, &block, "from A", "from A, typed on B").await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "FROM A".into())
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+
+    b.kill_and_boot().await;
+    b.pull(&a, &space).await;
+
+    assert_eq!(b.sql_content(&block).await, "FROM A, typed on B");
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The draft of a block the engine holds is the editor's: a sync that brings
+/// the peer's edit of the block does not write B's saved words a second time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_left_by_a_save_is_not_merged_into_a_block_the_engine_holds() {
+    let (a, b, space, block) = a_block_a_peer_made().await;
+    autosave_on_b(&b, &block, "from A", "from A, ty").await;
+    save_on_b(&b, &block, "from A", "from A, typed").await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "From A".into())
+        .await
+        .unwrap();
+
+    b.pull(&a, &space).await;
+
+    assert_eq!(b.sql_content(&block).await, "From A, typed");
+    a.shutdown();
+    b.shutdown();
+}
+
+/// B takes back its last edit of the block while its engine lacks it, one it
+/// made since the start that lost the block or one from before, which A never
+/// got: nothing is left to write, and no later flush makes the edit again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_while_the_engine_lacks_its_block_leaves_nothing_to_write() {
+    for before_the_boot in [true, false] {
+        let (a, mut b, space, block) = a_block_a_peer_made().await;
+        if before_the_boot {
+            save_on_b(&b, &block, "from A", "from A, typed on B").await;
+        }
+        replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+        if !before_the_boot {
+            save_on_b(&b, &block, "from A", "from A, typed on B").await;
+        }
+        let seq =
+            sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE block_id = ? AND device_id = ?")
+                .bind(block.as_str())
+                .bind(DEV_B)
+                .fetch_one(&b.pool)
+                .await
+                .unwrap();
+        let op = agaric_store::op::OpRef {
+            device_id: DEV_B.into(),
+            seq,
+        };
+        crate::commands::undo_op_inner(&b.pool, DEV_B, &b.mat, op)
+            .await
+            .unwrap();
+        assert_eq!(b.sql_content(&block).await, "from A", "the fixture");
+
+        b.pull(&a, &space).await;
+
+        assert_eq!(
+            text_and_drafts(&b, &space, &block).await,
+            written("from A"),
+            "edited before the boot: {before_the_boot}"
+        );
+        assert_eq!(text_on_a(&a, &b, &space, &block).await, "from A");
+        a.shutdown();
+        b.shutdown();
+    }
+}
+
+/// The import that brings the block merges the kept edit and cannot write its
+/// rows. The edit is in what it saved of the engine, so nothing makes it a
+/// second time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_kept_edit_is_written_once_when_the_import_that_merged_it_fails() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed on B").await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "from A!".into())
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER no_rows BEFORE DELETE ON loro_sync_inbox \
+         BEGIN SELECT RAISE(ABORT, 'no rows today'); END",
+    )
+    .execute(&b.pool)
+    .await
+    .unwrap();
+    let vv = b.mat.loro_state().registry.loro_vv(&doc_of(&space));
+    let from = &a.mat.loro_state().registry;
+    let news = prepare_outgoing(&a.pool, from, &doc_of(&space), DEV_A, vv.as_deref())
+        .await
+        .unwrap();
+    apply_remote(&b.pool, &b.mat.loro_state().registry, DEV_B, news)
+        .await
+        .expect_err("the projection fails");
+    sqlx::query("DROP TRIGGER no_rows")
+        .execute(&b.pool)
+        .await
+        .unwrap();
+
+    b.boot = Boot::SavedRows;
+    b.kill_and_boot().await;
+
+    assert_eq!(
+        text_and_drafts(&b, &space, &block).await,
+        written("from A!, typed on B")
     );
     a.shutdown();
     b.shutdown();

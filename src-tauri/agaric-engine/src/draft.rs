@@ -1,13 +1,14 @@
 //! Block draft writer — autosave buffer for in-progress edits.
 //!
 //! Every ~2 seconds during active typing the frontend calls
-//! [`save_draft`] to
+//! [`autosave_draft`] to
 //! persist the current editor content into the `block_drafts` table. On
 //! blur / window-focus-loss the frontend calls
 //! [`flush_draft`] which writes a
 //! proper `edit_block` op and removes the draft row.
 //!
-//! Drafts never participate in sync, undo, or compaction.
+//! A draft is never synced. One kept for a block the engine lacks is merged into
+//! the block by the import that brings it ([`merge_arrived_drafts`]).
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
@@ -43,7 +44,9 @@ pub struct Draft {
     pub draft_anchor_device: Option<String>,
     /// The text the editor started from, which the write-back replays the
     /// draft's change from ([`write_draft_in_tx`]). `None` for a row saved
-    /// before migration 0141, which is written back whole.
+    /// before migration 0141, which is written back whole. For a block the
+    /// engine lacks, the text of its row before the first edit the engine did
+    /// not take ([`keep_until_block_arrives`]).
     pub base_text: Option<String>,
 }
 
@@ -125,6 +128,29 @@ pub async fn save_draft(
     Ok(())
 }
 
+/// [`save_draft`] for the editor. The draft of a block the engine lacks, on a
+/// device that has a peer, keeps its `base_text`: what was saved in the block
+/// since then is in its row alone, and the sync that brings the block needs the
+/// text from before that. `base_text` is then dropped, so what another writer on
+/// this device puts in the row under the open editor is overwritten.
+pub async fn autosave_draft(
+    pool: &SqlitePool,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_id: &BlockId,
+    content: &str,
+    base_text: Option<&str>,
+) -> Result<(), AppError> {
+    let id = block_id.as_str();
+    let held = crate::apply::loro_apply::engine_block_content(state, device_id, block_id)?;
+    let kept = if held.is_none() && has_peer(pool).await? {
+        get_draft(pool, id).await?.and_then(|draft| draft.base_text)
+    } else {
+        None
+    };
+    save_draft(pool, device_id, id, content, kept.as_deref().or(base_text)).await
+}
+
 /// Delete a draft row for the given block (if it exists).
 #[tracing::instrument(skip(pool), err)]
 pub async fn delete_draft(pool: &SqlitePool, block_id: &str) -> Result<(), AppError> {
@@ -146,11 +172,129 @@ where
     Ok(has_peer)
 }
 
+/// Keep `to_text`, an edit of a block the engine lacks, as the block's draft
+/// until a sync brings the block ([`merge_arrived_drafts`]). Called before the
+/// edit is written to the block's row, which would be the only place that has
+/// it, and the import that brings the block overwrites the row. The draft's
+/// `base_text` stays that of the first such edit. A device with no peer keeps
+/// none.
+pub async fn keep_until_block_arrives(
+    conn: &mut sqlx::SqliteConnection,
+    device_id: &str,
+    block_id: &str,
+    to_text: &str,
+) -> Result<(), AppError> {
+    if !has_peer(&mut *conn).await? {
+        return Ok(());
+    }
+    let now = now_ms();
+    sqlx::query!(
+        "INSERT INTO block_drafts \
+         (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device, base_text) \
+         SELECT id, ?2, ?3, \
+                (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?4), ?4, \
+                COALESCE(content, '') \
+           FROM blocks WHERE id = ?1 \
+         ON CONFLICT(block_id) DO UPDATE SET \
+             content = excluded.content, updated_at = excluded.updated_at, \
+             draft_anchor_seq = excluded.draft_anchor_seq, \
+             draft_anchor_device = excluded.draft_anchor_device, \
+             base_text = COALESCE(base_text, excluded.base_text)",
+        block_id,
+        to_text,
+        now,
+        device_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// A draft and the text its block's row holds.
+#[derive(Debug)]
+pub struct DraftOverRow {
+    block_id: BlockId,
+    base: String,
+    row: String,
+}
+
+/// Every draft that names its `base_text`, for [`merge_arrived_drafts`]. Read
+/// before the import that may bring its block writes the row.
+pub async fn drafts_over_rows(
+    conn: &mut sqlx::SqliteConnection,
+) -> Result<Vec<DraftOverRow>, AppError> {
+    Ok(sqlx::query_as!(
+        DraftOverRow,
+        r#"SELECT d.block_id AS "block_id: BlockId", d.base_text AS "base!",
+                  COALESCE(b.content, '') AS "row!: String"
+             FROM block_drafts d JOIN blocks b ON b.id = d.block_id
+            WHERE d.base_text IS NOT NULL"#
+    )
+    .fetch_all(conn)
+    .await?)
+}
+
+/// Run `import` on the engine, and write into each block it brought what this
+/// device had saved in the block while the engine lacked it: the change from
+/// the draft's `base_text` to the row's text, on the text that arrived, and
+/// both texts where the two changed the same words. Returns the blocks done,
+/// for [`settle_arrived_drafts`]. The draft of a block the engine held is the
+/// editor's, and stays its to write.
+pub fn merge_arrived_drafts<T>(
+    engine: &mut crate::loro::engine::LoroEngine,
+    mut drafts: Vec<DraftOverRow>,
+    import: impl FnOnce(&mut crate::loro::engine::LoroEngine) -> Result<T, AppError>,
+) -> Result<(T, Vec<BlockId>), AppError> {
+    drafts.retain(|draft| !engine.contains_block(draft.block_id.as_str()));
+    let imported = import(engine)?;
+    drafts.retain(|draft| engine.contains_block(draft.block_id.as_str()));
+    for DraftOverRow {
+        block_id,
+        base,
+        row,
+    } in &drafts
+    {
+        let id = block_id.as_str();
+        let arrived = engine.read_block_content(id)?.unwrap_or_default();
+        let merged = crate::edit_rebase::rebase_edit(base, row, &arrived)
+            .unwrap_or_else(|| crate::edit_rebase::keep_both(row, &arrived));
+        if merged != arrived {
+            engine.apply_edit_via_diff_splice(id, &merged)?;
+        }
+    }
+    let merged = drafts.into_iter().map(|draft| draft.block_id).collect();
+    Ok((imported, merged))
+}
+
+/// Delete the drafts of `blocks`, whose rows' text the engine has just taken.
+/// One the editor has typed on since the last save stays, as a change from the
+/// row's text. Called before the rows change.
+pub async fn settle_arrived_drafts<B: AsRef<str>>(
+    conn: &mut sqlx::SqliteConnection,
+    blocks: &[B],
+) -> Result<(), AppError> {
+    let ids = serde_json::to_string(&blocks.iter().map(AsRef::as_ref).collect::<Vec<_>>())?;
+    sqlx::query!(
+        "DELETE FROM block_drafts WHERE block_id IN (SELECT value FROM json_each(?1)) \
+         AND content = (SELECT content FROM blocks WHERE id = block_id)",
+        ids,
+    )
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query!(
+        "UPDATE block_drafts SET base_text = (SELECT content FROM blocks WHERE id = block_id) \
+         WHERE block_id IN (SELECT value FROM json_each(?1))",
+        ids,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// Delete `block_id`'s draft as the editor does when it leaves the block,
-/// typed in or not. A draft that waits for its block ([`DraftWrite::Waits`])
-/// is kept: the engine lacks the block, the device has a peer, and the
-/// block's row holds the draft's text. A draft of other text is one the
-/// editor wrote and took back.
+/// typed in or not. What was saved in a block the engine lacks is kept
+/// ([`keep_until_block_arrives`]), without what the editor typed after it and
+/// took back.
 pub async fn discard_draft(
     pool: &SqlitePool,
     state: &crate::loro::shared::LoroState,
@@ -164,7 +308,14 @@ pub async fn discard_draft(
     }
     sqlx::query!(
         "DELETE FROM block_drafts WHERE block_id = ?1 \
-         AND content IS NOT (SELECT content FROM blocks WHERE id = ?1)",
+         AND COALESCE(base_text = (SELECT content FROM blocks WHERE id = ?1), 1)",
+        id,
+    )
+    .execute(pool)
+    .await?;
+    sqlx::query!(
+        "UPDATE block_drafts SET content = (SELECT content FROM blocks WHERE id = ?1) \
+         WHERE block_id = ?1",
         id,
     )
     .execute(pool)
@@ -325,10 +476,8 @@ async fn run_sweep_once(pool: &SqlitePool, phase: &'static str) {
 /// two changed the same text, as a save is (`rebase_edit`).
 ///
 /// An engine that does not hold the block takes no edit: the op reaches the
-/// block's row alone. On a device that has a peer the draft is then kept, with
-/// that op as its anchor, since the next sync can bring the block and writes
-/// its text over the row. The first write-back after it puts the draft's words
-/// into the engine.
+/// block's row alone, and on a device that has a peer the draft is kept for
+/// the sync that brings the block ([`keep_until_block_arrives`]).
 ///
 /// `overwrites` is the edit's `prev_edit` and `prior_text`.
 pub async fn write_draft_in_tx(
@@ -365,6 +514,7 @@ pub async fn write_draft_in_tx(
     let engine_text =
         crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
     let waits = engine_text.is_none() && has_peer(&mut **tx).await?;
+    let mut base = draft.base_text.as_deref();
     let current = match engine_text {
         Some(text) => text,
         None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
@@ -373,7 +523,14 @@ pub async fn write_draft_in_tx(
             .flatten()
             .unwrap_or_default(),
     };
-    let to_text = match draft.base_text.as_deref() {
+    // The editor started from the text this device last saved, and the draft's
+    // `base_text` is an older one.
+    let typed_on_own =
+        waits && last_own_text(tx, device_id, &bid_upper).await?.as_ref() == Some(&current);
+    if typed_on_own {
+        base = Some(&current);
+    }
+    let to_text = match base {
         Some(base) => crate::edit_rebase::rebase_edit(base, &draft.content, &current)
             .unwrap_or_else(|| draft.content.clone()),
         None => draft.content.clone(),
@@ -389,22 +546,37 @@ pub async fn write_draft_in_tx(
     if to_text == current {
         return Ok(DraftWrite::Waits);
     }
+    if !typed_on_own {
+        // The change is now the one from the text it was merged onto.
+        sqlx::query!(
+            "UPDATE block_drafts SET base_text = ? WHERE block_id = ?",
+            current,
+            block_id,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
     let record = append_edit_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
-    // The draft is now the change from the text it was merged onto to the text
-    // written, or the next write-back would make the change again; and it is
-    // anchored at the op just written, which would otherwise supersede it.
-    sqlx::query!(
-        "UPDATE block_drafts SET content = ?, base_text = ?, \
-         draft_anchor_seq = ?, draft_anchor_device = ? WHERE block_id = ?",
-        to_text,
-        current,
-        record.seq,
-        device_id,
-        block_id,
-    )
-    .execute(&mut **tx)
-    .await?;
     Ok(DraftWrite::Written { record })
+}
+
+/// The text of the last edit `device_id` made of `block_id`.
+async fn last_own_text(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    device_id: &str,
+    block_id: &str,
+) -> Result<Option<String>, AppError> {
+    let text = sqlx::query_scalar!(
+        r#"SELECT json_extract(payload, '$.to_text') AS "text: String" FROM op_log
+            WHERE block_id = ? AND op_type = 'edit_block'
+              AND device_id = ? AND is_replicated = 0
+            ORDER BY seq DESC LIMIT 1"#,
+        block_id,
+        device_id,
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(text.flatten())
 }
 
 /// Append `content` as the block's `edit_block` op.

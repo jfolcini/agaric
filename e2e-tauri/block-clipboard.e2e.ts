@@ -12,7 +12,7 @@
 // Playwright twin (`e2e/block-paste-outline.spec.ts`) runs against the mock.
 //
 // What WebKitGTK keeps from the page of a paste (`src/lib/gtk-clipboard.ts`) needs the real GTK
-// clipboard: a middle click's text, and the files another program copied.
+// clipboard: a middle click's text, and the files or the picture another program copied.
 //
 // The other plugin and capability paths share this boot:
 // - The bug report: its integrity section, the
@@ -34,13 +34,14 @@
 // helpers.ts.
 // ---------------------------------------------------------------------------
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import JSZip from 'jszip'
 
+import type { AttachmentRow } from '../src/lib/bindings'
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
@@ -50,11 +51,13 @@ import {
   clickUncovered,
   clipboardText,
   ctrlClick,
+  dismissToasts,
   enterBlankSibling,
   invoke,
   navigateTo,
   openDataTab,
   openNewPage,
+  openPageTitled,
   openSettingsTab,
   reopenPageByTitle,
   runScopedMarker,
@@ -63,6 +66,7 @@ import {
   waitForAppReady,
   waitForToast,
 } from './helpers'
+import { chooseEditMode, pageModeCaret } from './page-mode'
 
 const PARENT = runScopedMarker('wdio-clip-parent')
 const CHILD = runScopedMarker('wdio-clip-kid')
@@ -71,6 +75,8 @@ const SECOND = runScopedMarker('wdio-clip-codetwo')
 const OUTER = runScopedMarker('wdio-clip-outer')
 const INNER = runScopedMarker('wdio-clip-inner')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
+/** The width of `copyPicture`'s picture. */
+const PICTURE_WIDTH = 128
 
 const RESULT = 'output[aria-label="Integrity check result"]'
 const PREVIEW = '[data-testid="bug-report-preview"]'
@@ -264,6 +270,76 @@ async function copyFromField(data: Record<string, string>): Promise<void> {
   await browser.keys(['Control', 'c'])
   await $('#other-copy[data-copied]').waitForExist({ timeout: ACTION_TIMEOUT })
   await browser.execute(() => document.getElementById('other-copy')?.remove())
+}
+
+/**
+ * Copy `data` as another program does, as `type` and nothing else, until it is pasted `loops` times.
+ * What the page itself wrote it may also read, which it may not of another program's.
+ */
+function copyWithXclip(type: string, data: Buffer, loops = 0): void {
+  execFileSync('xclip', ['-selection', 'clipboard', '-t', type, '-loops', String(loops)], {
+    input: data,
+    // It stays to answer for the clipboard, and would keep a pipe open.
+    stdio: ['pipe', 'ignore', 'ignore'],
+  })
+}
+
+/** Copy a picture and nothing else, as a screenshot does. */
+const copyPicture = (): void =>
+  copyWithXclip('image/png', readFileSync('src-tauri/icons/128x128.png'))
+
+/** The blocks of the page shown, in order, as the backend holds them. */
+async function storedBlocks(): Promise<Array<{ content: string; files: AttachmentRow[] }>> {
+  const ids = await browser.execute(() =>
+    Array.from(document.querySelectorAll('[data-testid="sortable-block"]'), (row) =>
+      row.getAttribute('data-block-id'),
+    ),
+  )
+  return Promise.all(
+    ids.map(async (blockId) => {
+      const { content } = await invoke<{ content: string }>('get_block', { blockId })
+      return { content, files: await invoke<AttachmentRow[]>('list_attachments', { blockId }) }
+    }),
+  )
+}
+
+async function waitForAttached(count: number): Promise<void> {
+  await browser.waitUntil(
+    async () => (await storedBlocks()).flatMap(({ files }) => files).length === count,
+    { timeout: ACTION_TIMEOUT, timeoutMsg: `the page's blocks never had ${count} file(s)` },
+  )
+}
+
+/** Wait until the page draws `count` copied pictures from their bytes, which a lost one has not. */
+async function waitForDrawn(count: number): Promise<void> {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        (width: number, wanted: number) =>
+          Array.from(document.images).filter((img) => img.naturalWidth === width).length === wanted,
+        PICTURE_WIDTH,
+        count,
+      ),
+    { timeout: ACTION_TIMEOUT, timeoutMsg: `the page never drew ${count} copied picture(s)` },
+  )
+}
+
+/** Choose *Paste* in the menu of the closed line showing `marker`. */
+async function pasteByMenu(marker: string): Promise<void> {
+  await browser.execute((words: string) => {
+    const line = Array.from(document.querySelectorAll('.block-static')).find((el) =>
+      el.textContent?.includes(words),
+    )
+    line?.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 300,
+        clientY: 200,
+      }),
+    )
+  }, marker)
+  await clickUncovered($('[role="menu"]').$('[role="menuitem"]*=Paste'), 'the Paste menu item')
 }
 
 /** Press the middle button on `selector` at the X server: WebDriver's own press pastes nothing. */
@@ -687,6 +763,95 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     await browser.keys(['Control', 'v'])
     await waitForToast('copied leaf.txt')
     expect(await $(EDITOR).getText()).toBe(line)
+  })
+
+  it('attaches a copied picture to the line being written, in Blocks and in Page mode', async () => {
+    await waitForAppReady()
+    const line = runScopedMarker('wdio-pic-line')
+    const title = runScopedMarker('wdio-pic-page')
+    await openNewPage(title)
+    await typeMarkerVerified(line)
+    copyPicture()
+    await browser.keys(['Control', 'v'])
+    await waitForAttached(1)
+
+    await navigateTo('Journal')
+    await openPageTitled(title)
+    await blockStaticByMarker(line).waitForDisplayed({ timeout: NAV_TIMEOUT })
+    await waitForDrawn(1)
+    const [first] = await storedBlocks()
+    expect(first?.files[0]?.filename).toBe('image.png')
+    expect(first?.content).toBe(`${line}![](attachment:${first?.files[0]?.id})`)
+
+    await chooseEditMode('Page')
+    await pageModeCaret(0, 0)
+    await browser.keys(['Control', 'v'])
+    await waitForDrawn(2)
+    await chooseEditMode('Blocks')
+    await waitForAttached(2)
+    await waitForDrawn(2)
+    const [both] = await storedBlocks()
+    expect(both?.content.match(/!\[\]\(attachment:/g)).toHaveLength(2)
+    expect(both?.content).not.toContain('blob:')
+  })
+
+  it('attaches a copied picture with no line being written, by Ctrl+V and by the menu', async () => {
+    await waitForAppReady()
+    const line = runScopedMarker('wdio-pic-rest')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await browser.keys(['Escape'])
+    await $(EDITOR).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await browser.keys(['Escape'])
+    copyPicture()
+
+    await browser.keys(['Control', 'v'])
+    await waitForAttached(1)
+    await pasteByMenu(line)
+    await waitForAttached(2)
+
+    const blocks = await storedBlocks()
+    expect(blocks.map(({ content, files }) => [content, files.length])).toEqual([
+      [line, 0],
+      ['', 1],
+      ['', 1],
+    ])
+  })
+
+  it('pastes nothing from an empty clipboard by the menu and says nothing, and a copied path as text', async () => {
+    await waitForAppReady()
+    const line = runScopedMarker('wdio-pic-none')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await browser.keys(['Escape'])
+    await $(EDITOR).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await dismissToasts()
+    // Read once, `xclip` leaves the clipboard with no owner.
+    copyWithXclip('UTF8_STRING', Buffer.from('gone'), 1)
+    spawnSync('xclip', ['-selection', 'clipboard', '-o'])
+    // Heard as it is said: opening the menu again closes what was.
+    await browser.execute(() => {
+      document.body.dataset['said'] = ''
+      new MutationObserver(() => {
+        for (const toast of document.querySelectorAll('[data-sonner-toast]')) {
+          document.body.dataset['said'] += toast.textContent
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+
+    await pasteByMenu(line)
+    // The paste after it is the sign that the first one is over.
+    copyWithXclip('UTF8_STRING', Buffer.from('/usr/bin/env'))
+    await pasteByMenu(line)
+    await browser.waitUntil(async () => (await storedBlocks()).length > 1, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the menu never pasted the path copied after',
+    })
+    expect(await storedBlocks()).toEqual([
+      { content: line, files: [] },
+      { content: '/usr/bin/env', files: [] },
+    ])
+    expect(await browser.execute(() => document.body.dataset['said'])).not.toContain('Failed')
   })
 
   it('puts the integrity section in the bug report, copies the body verbatim, and saves the ZIP with the logs (#5741, #5740)', async () => {

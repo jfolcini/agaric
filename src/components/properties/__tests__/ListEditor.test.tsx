@@ -220,6 +220,34 @@ describe('ListEditor', () => {
     expect(addInput()).toHaveValue('')
   })
 
+  it('an item written by a press shows once the press is over', async () => {
+    const list = (items: PropertyList) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makePropertyRow({ key: 'tags', value_list: items })}
+        def={listDef('text')}
+        onSave={vi.fn()}
+      />
+    )
+    const chip = (item: string) =>
+      screen.queryByRole('button', { name: t('property.removeListItem', { item }) })
+    const { rerender } = render(list(['Ana']))
+
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+    rerender(list(['Ana', 'Bob']))
+    expect(chip('Bob')).toBeNull()
+    fireEvent.pointerUp(document.body)
+    await waitFor(() => expect(chip('Bob')).toBeInTheDocument())
+
+    // A list that comes between the release and what it held back is the one that stays.
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+    rerender(list(['Ana']))
+    fireEvent.pointerUp(document.body)
+    rerender(list(['Ana', 'Bob', 'Cy']))
+    await act(() => new Promise((resolve) => setTimeout(resolve)))
+    expect(chip('Cy')).toBeInTheDocument()
+  })
+
   it('an item the list holds is not added again', async () => {
     stubInvoke({ set_property: () => written })
     const user = userEvent.setup()

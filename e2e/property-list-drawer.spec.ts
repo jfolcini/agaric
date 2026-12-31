@@ -158,15 +158,23 @@ test.describe('A list of dates with times @editor', () => {
   test('the list deleted while the calendar is open stays deleted', async ({ page }) => {
     const sheet = await pickVisit(page)
     const time = sheet.getByLabel(/Visits, time$/)
+    const date = sheet.getByRole('button', { name: /Visits, date$/ })
+    // Two days, so that a third wraps to a new line in any font and moves the row's button.
     await time.fill('09:30')
     await time.press('Tab')
     await expect.poll(() => visitsOf(page)).toHaveLength(1)
-
-    const date = sheet.getByRole('button', { name: /Visits, date$/ })
     await typeDate(page, date, '2030-01-11')
+    await time.fill('09:30')
+    await time.press('Tab')
+    await expect.poll(() => visitsOf(page)).toHaveLength(2)
+
+    await typeDate(page, date, '2030-01-12')
     await date.click()
     await expect(activePopover(page)).toBeVisible()
-    await sheet.getByRole('button', { name: 'Delete property Visits', exact: true }).click()
+    // Held as long as a person holds it, for the day's write to come back meanwhile.
+    await sheet
+      .getByRole('button', { name: 'Delete property Visits', exact: true })
+      .click({ delay: 200 })
     await expect(date).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Close', exact: true }).click()
     await reopenPage(page, 'Getting Started')

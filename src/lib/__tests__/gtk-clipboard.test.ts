@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import type { OutsideFile } from '@/lib/bindings'
+import { rememberCopy } from '@/lib/clipboard'
+import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { carriesFiles } from '@/lib/file-drag'
-import { installGtkClipboard } from '@/lib/gtk-clipboard'
+import { filesOnClipboard, installGtkClipboard } from '@/lib/gtk-clipboard'
 
 const WEBKIT_GTK =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
@@ -308,6 +310,87 @@ describe('a paste of files', () => {
     paste(editor, { 'text/uri-list': '' })
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to attach file'))
     expect(heard).toEqual([])
+  })
+})
+
+describe('a paste of a picture', () => {
+  const SCREENSHOT: OutsideFile = { name: 'image.png', size_bytes: 5, bytes: btoa('green') }
+  const IMG = '<meta charset="utf-8"><img src="https://a.example/leaf.png" alt="leaf">'
+
+  it.each([
+    ['of which the page is told nothing', {}],
+    ['beside the address a web browser gives it', { 'text/html': IMG }],
+  ])('%s holds it as a file', async (_, data: Record<string, string>) => {
+    outside.files = [SCREENSHOT]
+    expect(paste(editor, data)).toBe(false)
+    await vi.waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard[0]).toMatchObject({ type: 'paste', text: '', files: ['image.png image/png 5'] })
+  })
+
+  it('is its address where the clipboard has no more', async () => {
+    const html: string[] = []
+    document.body.addEventListener('paste', (e) => {
+      html.push(e.clipboardData?.getData('text/html') ?? '')
+    })
+    paste(editor, { 'text/html': IMG })
+    await vi.waitFor(() => expect(html).toEqual([IMG]))
+  })
+
+  it('is not pasted for what is being copied over it', async () => {
+    outside.files = [SCREENSHOT]
+    editor.className = 'ProseMirror'
+    editor.tabIndex = 0
+    editor.focus()
+    let copied = (): void => undefined
+    const copy = holdPastesUntil(new Promise<void>((resolve) => (copied = resolve)))
+    paste(editor, {})
+    rememberCopy({ documentText: '- new\n', html: '<p>new</p>', text: 'new' })
+    copied()
+    await copy
+    await vi.waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard[0]).toMatchObject({ text: 'new', files: [] })
+  })
+
+  it('is nothing on an empty clipboard', async () => {
+    expect(paste(editor, {})).toBe(false)
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('read_outside_files', expect.anything()),
+    )
+    await Promise.resolve()
+    expect(heard).toEqual([])
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('the files a paste with no event reads', () => {
+  const names = async (text: string) => (await filesOnClipboard(text))?.map((file) => file.name)
+
+  it.each([
+    ['a picture', ''],
+    ['files, whose text is where they are', '/home/ann/leaf.png'],
+  ])('are %s', async (_, text) => {
+    outside.files = [PICTURE]
+    expect(await names(text)).toEqual(['leaf.png'])
+  })
+
+  it('are none beside words, and none where there are none', async () => {
+    outside.files = [PICTURE]
+    expect(await filesOnClipboard('and/or')).toBeNull()
+    outside.files = []
+    expect(await filesOnClipboard('/usr/bin/env')).toBeNull()
+  })
+
+  it('are not asked for in another webview', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WEBVIEW2)
+    outside.files = [PICTURE]
+    expect(await filesOnClipboard('')).toBeNull()
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('leave no path to paste as text when one is refused', async () => {
+    outside.files = [{ name: 'gone.png', size_bytes: 0, bytes: null }]
+    expect(await names('/home/ann/gone.png')).toEqual([])
+    expect(toast.error).toHaveBeenCalledWith('Failed to attach file')
   })
 })
 

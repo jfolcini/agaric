@@ -337,6 +337,32 @@ mod tests {
         assert_eq!(row(&pool).await.as_deref(), Some(TEXT));
     }
 
+    /// An import can fail with the engine changed and no row attempted: here
+    /// at the draft of an edit it merged into the block it brought.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_import_that_fails_before_its_first_row_leaves_the_rows_owed() {
+        let sent = from_the_peer().await;
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        let state = RecordingApplyHost::new().loro_state();
+        for sql in [
+            "INSERT INTO blocks (id, block_type, content, position) \
+             VALUES ('01HZ0WEDR0WSXXXXXXXXXXXXXX', 'content', 'typed here', 1)",
+            "INSERT INTO block_drafts (block_id, content, updated_at, base_text) \
+             VALUES ('01HZ0WEDR0WSXXXXXXXXXXXXXX', 'typed here', 1, '')",
+            "CREATE TRIGGER kept BEFORE DELETE ON block_drafts \
+             BEGIN SELECT RAISE(ABORT, 'the draft stays'); END",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+
+        let failed = apply_remote(&pool, &state.registry, "HERE", sent)
+            .await
+            .expect_err("the import fails where it settles the draft");
+
+        assert!(failed.to_string().contains("the draft stays"), "{failed}");
+        assert!(due_before_a_command(&pool));
+    }
+
     /// A change listed as stuck is tried again at a start, as its list says.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_replay_in_the_app_leaves_the_quarantine_as_it_is() {

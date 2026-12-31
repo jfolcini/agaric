@@ -6785,7 +6785,7 @@ async fn an_import_that_cannot_save_what_it_took_back_keeps_its_slot_7901() {
     let held = |device: &str, registry: &LoroEngineRegistry, bytes: &[u8]| {
         let payload = agaric_engine::loro::engine::ImportPayload::Single(bytes);
         let (_, _, hold) =
-            super::loro_sync::import_payload_into_engine(registry, device, &space, payload)
+            super::loro_sync::import_payload_into_engine(registry, device, &space, payload, vec![])
                 .unwrap();
         (hold.is_some(), registry.has_open_checkpoint())
     };
