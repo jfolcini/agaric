@@ -814,7 +814,8 @@ pub fn run() {
         });
 }
 
-/// Several times a snapshot pass of a large vault.
+/// Room for a snapshot pass of a large vault (`durability_cost_tests` times
+/// one), and short enough that a quit with every worker held still ends.
 const EXIT_COMPACTION_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The output of `future`, or `None` when it takes longer than `limit`.
