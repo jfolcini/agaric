@@ -957,6 +957,19 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   it.each([
     ['a table cell', () => TABLE_DOC],
     ['a list item', () => LIST_DOC],
+  ])('leaves one line after a list’s sign in %s off the block path', async (_name, doc) => {
+    editor = await buildEditor(doc())
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, '• milk')).toBe(true)
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    expect(editor.state.doc.textContent).toContain('one• milk')
+  })
+
+  it.each([
+    ['a table cell', () => TABLE_DOC],
+    ['a list item', () => LIST_DOC],
   ])('leaves one line holding a foreign form in %s off the block path', async (_name, doc) => {
     editor = await buildEditor(doc())
     editor.commands.setTextSelection(endOf(editor, 'one'))

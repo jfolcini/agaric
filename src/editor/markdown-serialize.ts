@@ -260,10 +260,14 @@ function markTransition(from: ReadonlySet<string>, to: ReadonlySet<string>): Del
   return [...closes, ...opens]
 }
 
+/** Whether an entry of a mark set is an underline, whose delimiter is a tag. */
+const isTag = (entry: string): boolean => markOf(entry) === 'underline'
+
 /**
  * Each node's emphasis, outermost first: what is open before it, then the marks that open at it,
  * the one that ends last first, so a shorter mark nests in it for a reader that, unlike the
- * parser, cannot read crossed delimiters. Empty for an atom.
+ * parser, cannot read crossed delimiters. Inside a word an underline goes around the marks that open
+ * or close with it: a delimiter between a letter and its tag is no delimiter. Empty for an atom.
  */
 function nestedMarks(nodes: readonly InlineNode[]): Array<ReadonlySet<string>> {
   const sets = nodes.map((node) =>
@@ -275,13 +279,23 @@ function nestedMarks(nodes: readonly InlineNode[]): Array<ReadonlySet<string>> {
     return end
   }
   const rank = (entry: string) => MARK_ORDER.indexOf(markOf(entry))
+  const letter = (i: number, charAt: (text: string) => string) => {
+    const node = nodes[i]
+    return isText(node) && flankClass(charAt(spelled(node))) === 'other'
+  }
+  const tagFirst = (entries: string[]) =>
+    entries.toSorted((a, b) => Number(isTag(b)) - Number(isTag(a)))
   let open: string[] = []
   return sets.map((set, i) => {
     const kept = open.filter((entry) => set.has(entry))
     const opening = [...set]
       .filter((entry) => !kept.includes(entry))
       .toSorted((a, b) => endFrom(i, b) - endFrom(i, a) || rank(b) - rank(a))
-    open = [...kept, ...opening]
+    const opensInWord = letter(i - 1, (text) => codePointBefore(text, text.length))
+    open = [...kept, ...(opensInWord ? tagFirst(opening) : opening)]
+    const closing = open.filter((entry) => !sets[i + 1]?.has(entry))
+    const closesInWord = letter(i + 1, (text) => codePointAt(text, 0))
+    if (closesInWord && closing.some(isTag) && !closing.every(isTag)) open = tagFirst(open)
     return new Set(open)
   })
 }

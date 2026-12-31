@@ -481,6 +481,29 @@ describe('undo and redo after a peer’s change', () => {
     expect(rowsOf(ed.state.doc)).toEqual(pasted)
   })
 
+  it('mint an id for an empty block a redo brings beside its twin from a peer, not one a peer’s text went under', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 5)
+    press(ed, 'Enter')
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 0))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 0, 0, 'peer ')
+    ed.commands.undo()
+    caret(ed, 0, 0)
+    press(ed, 'Enter')
+    const [added] = idsOf(ed.state.doc)
+    ed.commands.undo()
+    peerAdds(ed, 0, added as string, '')
+
+    ed.commands.redo()
+
+    const ids = idsOf(ed.state.doc)
+    expect([ids[0], ids[2]]).toEqual([added, A])
+    expect([added, A, NEW_1, NEW_2]).not.toContain(ids[1])
+  })
+
   it('leave a block a peer brought back its id, though a peer’s text once kept it at an undo', () => {
     const ed = build([
       [B, 0, 'beta'],

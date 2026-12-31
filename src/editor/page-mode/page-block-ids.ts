@@ -146,7 +146,7 @@ function restoredIds(
       lent.set(before, id)
       return before
     }
-    const back = lent.get(before)
+    const back = before === id ? lent.get(before) : undefined
     return back !== undefined && put.indexOf(id) !== put.lastIndexOf(id) ? back : id
   })
   const sole = (id: string | null): id is string =>
@@ -175,7 +175,7 @@ function idsBefore(
   return ids
 }
 
-/** Whether `node` holds more than one empty textblock. */
+/** Whether `node` is anything but a single empty textblock. */
 function hasContent(node: PMNode): boolean {
   return node.content.size > 2
 }
@@ -208,6 +208,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
           return {}
         },
         appendTransaction(transactions, oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null
           // Before each change, typing too: a block typed in and cleared has held text.
           oldState.doc.forEach((node) => {
             if (hasContent(node)) blank.delete(blockIdOf(node))

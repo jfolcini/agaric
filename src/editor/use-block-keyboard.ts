@@ -786,7 +786,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     handle: (e, cb) => {
       if (cb.onFocusEdge === undefined) return
       e.preventDefault()
-      cb.onFocusEdge(e.key === 'Home' || e.key === 'ArrowUp' ? 'first' : 'last')
+      cb.onFocusEdge(pageEdge(e) ?? 'last')
     },
   },
   // Backspace on empty block → delete block (unless sole remaining block).

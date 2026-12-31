@@ -104,6 +104,9 @@ export function insideListOrTable($pos: ResolvedPos): boolean {
 /** Meta on a transaction that brings in what changed elsewhere: its ids and depths are the backend's. */
 export const REMOTE_PATCH = 'pageModeRemotePatch'
 
+/** On that transaction, the new id of each block it gave one, by its old one. */
+export const REKEYED = 'pageRekeyed'
+
 export interface PageBlockSeed {
   id: string
   depth: number

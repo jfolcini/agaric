@@ -622,6 +622,22 @@ describe('parse', () => {
       expect(serialize(parse(md))).toBe(md)
     })
 
+    // Between a letter and a tag `**` is no delimiter, so inside a word the tag goes around it.
+    it.each(['one<u>**two</u>six**', '**one<u>two**</u>six', 'one<u>~~two~~</u>six'])(
+      'marks that open or close with an underline inside a word round-trip: %s',
+      (md) => {
+        expect(parse(md)?.content?.[0]?.content).not.toHaveLength(1)
+        expect(serialize(parse(md))).toBe(md)
+      },
+    )
+
+    it.each(['one **<u>two</u>six**', '**one<u>two</u>** six', '(**<u>two</u>six**'])(
+      'and nest where they are at the edge of a word: %s',
+      (md) => {
+        expect(serialize(parse(md))).toBe(md)
+      },
+    )
+
     it('unclosed <u> reverts to literal text', () => {
       expect(parse('<u>unclosed')).toEqual(doc(paragraph(text('<u>unclosed'))))
     })

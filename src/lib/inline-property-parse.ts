@@ -241,15 +241,14 @@ export function stripPropertyLines(content: string, lineIndexes: ReadonlySet<num
     const ownParagraph = (i === 0 || blank(i - 1)) && (end === lines.length - 1 || blank(end + 1))
     if (ownParagraph && end < lines.length - 1) end += 1
     else if (ownParagraph) kept.pop()
+    // The hard break into the lines goes with them when they were the last of their paragraph or
+    // list item: with nothing after it to break to, it would join the next one, or read as text.
+    const last = kept.at(-1)
+    const breaksOn = end < lines.length - 1 && endsWithHardBreakMarker(lines[end] as string)
+    if (last !== undefined && !breaksOn && endsWithHardBreakMarker(last)) {
+      kept[kept.length - 1] = last.slice(0, -1)
+    }
     i = end
-  }
-  // When the ORIGINAL last line is stripped, the line that becomes the new
-  // last one may still carry its hard-break marker (`notes\` + newline +
-  // `key:: value` → strip → `notes\`). A marker with no following line is a
-  // dangling literal backslash after reparse — drop it.
-  const last = kept.at(-1)
-  if (last !== undefined && lineIndexes.has(lines.length - 1) && endsWithHardBreakMarker(last)) {
-    kept[kept.length - 1] = last.slice(0, -1)
   }
   return kept.join('\n')
 }

@@ -1464,7 +1464,7 @@ describe('Backspace and Delete at a task', () => {
   })
 
   it('inside the text, or with text selected, both are the editor’s', () => {
-    const { tasks, editor } = taskBetween()
+    const { tasks, editor, texts } = taskBetween()
     act(() => caret(editor, 1, 1))
     expect(pressIn(editor, 'Backspace')).toBe(false)
     act(() => caret(editor, 0, 1))
@@ -1473,6 +1473,7 @@ describe('Backspace and Delete at a task', () => {
       editor.commands.setTextSelection({ from: posIn(editor, 1, 0), to: posIn(editor, 1, 2) })
     })
     pressIn(editor, 'Backspace')
+    expect(texts()).toEqual(['one', 'o', 'three'])
     act(() =>
       editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc))),
     )
@@ -1647,6 +1648,7 @@ describe('a task marker typed at a block’s start', () => {
     const { tasks, editor, type, text } = open('milk')
     let settleWrite = (): void => {}
     // A write refused: the row never holds the task.
+    tasks.setBlock(A, { todo_state: null })
     tasks.setTask.mockImplementation(() => new Promise<void>((done) => (settleWrite = done)))
     type('[ ] ')
     tasks.setTask.mockClear()
@@ -1811,6 +1813,7 @@ describe('Enter in a task', () => {
     // Out of the list now, and once saved its row alone says what a block is.
     pressIn(editor, 'Enter')
     expect(rowsOf(editor.state.doc)).toHaveLength(5)
+    tasks.setBlock(first, { todo_state: null })
     await act(async () => {
       for (const saved of saves) saved()
     })
