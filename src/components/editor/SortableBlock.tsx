@@ -264,8 +264,8 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   content: string
   isFocused: boolean
   isTouchDevice: boolean
-  /** Touch in a phone's layout: a parent's chevron ends the row (`BlockCollapseControl`'s `atRowEnd`). */
-  isPhone: boolean
+  /** A parent's chevron stands before its text; on a phone it ends the row (`BlockCollapseControl`'s `atRowEnd`). */
+  chevronBeside: boolean
   swipeTranslateX: number
   /** Its menu is open: the row keeps the hover's tint while the pointer is on the menu. */
   menuOpen: boolean
@@ -331,7 +331,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     content,
     isFocused,
     isTouchDevice,
-    isPhone,
+    chevronBeside,
     swipeTranslateX,
     menuOpen,
     hasChildren,
@@ -381,7 +381,6 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
   const restingDay = isFocused || keyboardInside ? null : pageRestingDay
 
   const isSliding = isTouchDevice && swipeTranslateX !== 0
-  const chevronBeside = hasChildren && !isPhone
   const isClosedTask = isClosedTaskState(todoState)
   const textId = useId()
   const { t } = useTranslation()
@@ -585,7 +584,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
 
         {/* ── Collapse chevron (a phone's row) — the row's right end,
             first text line, after the text in the tab order as on screen ── */}
-        {hasChildren && isPhone && (
+        {hasChildren && !chevronBeside && (
           <BlockCollapseControl
             blockId={blockId}
             isCollapsed={isCollapsed}
@@ -876,6 +875,7 @@ function SortableBlockInner({
   const isTouchDevice = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
+  const chevronBeside = hasChildren && !isPhone
   const isBeingRead = useIsBlockBeingRead(blockId)
 
   // On touch, while blocks are being picked, a tap anywhere on the row ticks it: its text,
@@ -1007,10 +1007,7 @@ function SortableBlockInner({
         />
       )}
 
-      <IndentGuides
-        depth={depth}
-        frameCells={(isTouchDevice ? 0 : 1) + (hasChildren && !isPhone ? 1 : 0)}
-      />
+      <IndentGuides depth={depth} frameCells={(isTouchDevice ? 0 : 1) + (chevronBeside ? 1 : 0)} />
 
       {/* Sliding content wrapper (gutter + inline controls + editor body +
           attachment list). Extracted to a pure subcomponent so its branchy
@@ -1020,7 +1017,7 @@ function SortableBlockInner({
         content={content}
         isFocused={isFocused}
         isTouchDevice={isTouchDevice}
-        isPhone={isPhone}
+        chevronBeside={chevronBeside}
         swipeTranslateX={swipeTranslateX}
         menuOpen={contextMenu !== null}
         hasChildren={hasChildren}
