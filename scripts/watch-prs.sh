@@ -41,16 +41,16 @@ while true; do
     now+="$n "
     open[$n]=1
     [ "$draft" = true ] && held+=" #$n"
-    # An aggregator only repeats the job behind it, so that job is named. When no job failed, what
-    # it repeats is a cancelled one: a job past its time limit ends so, as does a run somebody
-    # stopped, and only the job's annotations tell which.
+    # An aggregator only repeats the job behind it, so that job is named. When no job failed,
+    # a cancelled one counts: a job past its time limit ends so, as does a run somebody stopped, and
+    # only the job's annotations tell which.
     # shellcheck disable=SC2016 # `$last` and the like are jq's
     red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
       [.check_runs | group_by(.name)[] | max_by(.id)] as $last
       | [$last[] | select(.conclusion == "failure")] as $failed
       | [$failed[] | select(.name | test("validate-all$|^e2e-tauri-gate$") | not)] as $jobs
       | [$last[] | select(.conclusion == "cancelled")] as $stopped
-      | if $jobs == [] and $failed != [] and $stopped != []
+      | if $jobs == [] and $stopped != []
         then "cancelled", ($stopped[] | "\(.id) \(.name)")
         else (if $jobs == [] then $failed else $jobs end) | map(.name) | join(", ") end' 2>/dev/null) || continue
     if [[ "$red" == cancelled$'\n'* ]]; then

@@ -89,6 +89,15 @@ void test('a job that ran into its time limit is red, and named without those it
   )
 })
 
+void test('a job past its time limit is red where no aggregator repeats it', () => {
+  const checks = [
+    check(2, 'validate / validate-all', 'success'),
+    check(3, 'android-build', 'cancelled'),
+  ]
+  const annotations = { 3: 'The job has exceeded the maximum execution time of 45m0s' }
+  assert.equal(watch({ checks, annotations }), 'red: #7 at abcdef0: android-build')
+})
+
 void test('a failed job is named, not the aggregator that repeats it', () => {
   assert.equal(
     watch({ checks: [...STOPPED, check(4, 'validate / vitest (2)', 'failure')] }),

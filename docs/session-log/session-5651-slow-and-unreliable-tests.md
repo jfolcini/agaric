@@ -4,7 +4,7 @@ There is no issue; the pull request carries the list. No app code changed: every
 
 **The Done panel's *Retry* that was not there** (`e2e/journal-panels.spec.ts`). The spec made reads fail and sent a property event, whose read was meant to be the one that fails. The boot helper can return before the panel has read once. Then that first read fails and shows the card, the flag drops, and the event's own read, 150 ms behind it, succeeds and takes the card away before the click. A trace of 100 runs of the old spec had this order in the one that failed. For a user it is a list that loads by itself, so the app is right. The spec waits for the first list before it makes reads fail.
 
-**A wait for a move that is cut short.** One helper, `atRest` in `e2e/helpers/gestures.ts`, stands in for the `Promise.all` of `finished` in 13 specs and the search helper: it survives a cancelled move and waits for the one that replaces it. `small-edges.spec.ts` keeps its own, since another branch changes it.
+**A wait for a move that is cut short.** One helper, `atRest` in `e2e/helpers/gestures.ts`, stands in for the `Promise.all` of `finished` in 13 specs and the search helper: it survives a cancelled move and waits for the one that replaces it. It leaves endless animations out, which the wait in `diagram-legibility.spec.ts` did not. `small-edges.spec.ts` keeps its own, since another branch changes it.
 
 **A save longer than the receive clock** (`agaric-sync`, `transport/driver.rs`). The clock is 10 s instead of 1 s, and the test moves tokio's clock past it once the pull has reached its save, where it slept 3 s. It takes under 0.2 s.
 
