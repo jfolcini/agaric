@@ -343,13 +343,6 @@ describe('BlockInlineControls', () => {
     })
   })
 
-  it('main container has narrow-viewport wrapping layout classes', () => {
-    const { container } = renderControls(makeProps({ todoState: 'TODO' }))
-    const inlineControls = container.querySelector('.inline-controls') as HTMLElement
-    expect(inlineControls.className).toContain('max-sm:w-auto')
-    expect(inlineControls.className).toContain('max-sm:flex-shrink')
-  })
-
   it('task marker keeps the checkbox’s size, its 44 px target an invisible hit area', () => {
     renderControls(makeProps({ todoState: 'TODO' }))
     const taskMarker = screen.getByTestId('task-marker')
@@ -1155,13 +1148,6 @@ describe('BlockInlineControls on a plain line', () => {
       expect(screen.queryByTestId('task-marker')).not.toBeInTheDocument()
       unmount()
     }
-  })
-
-  it('keeps its empty box on touch, with no checkbox in it', () => {
-    mockUseIsTouch.mockReturnValue(true)
-    const { container } = renderControls(makeProps({ todoState: null }))
-    expect(container.querySelector('.inline-controls')).toBeInTheDocument()
-    expect(screen.queryByTestId('task-marker')).not.toBeInTheDocument()
   })
 
   it('a block WITH a todo state keeps its checkbox always visible (no opacity-0)', () => {

@@ -31,11 +31,14 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal` (and a `transition-*` without a curve `--ease-out`), so the Animations setting reaches all of them.
   An overlay leaves with its `animate-out` only if it is still mounted then: give it its `open`, and mount one that is lazy in `LazyOverlay` (`src/components/common/LazyOverlay.tsx`), never as `{open && <Overlay />}`. One opened for something (a block's id) keeps it with `useLast` while it leaves.
 - **Indent width.**
-  `var(--indent-width)` — narrower in a phone's window (under `md`, the phone rule's width).
+  `var(--indent-width)` — one cell of the outline's grid: one and a half text sizes, so 24 px at the default 16, on a phone too.
   JS DnD calculations multiply by this CSS variable, not a literal.
+- **The outline's grid.**
+  What leads a line stands in square cells one and a half text sizes wide (`--block-cell`), in block mode and page mode alike: a checkbox, bullet or number fills the first cell from its level's edge and the text starts the next; a child starts one cell in, under a task too. With a mouse the chevron stands in the cell before the edge and the grip in the one before that, or right beside the edge for a block with nothing under it. A tablet's chevron stands beside the text and a phone's ends the row at every level; a finger has no grip.
+  Each outline line (`.indent-guide`) runs down the centre of its parent's first cell (`--block-mark-center`), so through the centre of a cell in every row it passes; it leaves out a chevron or grip that shows, and the row's frame (hover fill, editing box, keyboard ring), which starts just left of the outermost control.
+  Place anything new in the outline with these tokens, never with a px of its own.
 - **One left edge.**
-  A page's title, its blocks' first glyph (text or a task's checkbox), Add block and its section headings start one x. What leads a block (the grip, the chevron) hangs left of that edge (`--block-hang`), except a top-level parent's chevron on a phone, which ends its row: the margin there is too narrow for a 44 px target.
-  The box around what is edited holds them: block mode's editing row (`SortableBlock`'s frame) starts where its grip does, as page mode's frame does, so both modes draw one width from one left edge.
+  A page's title, its blocks' first glyph (text or a task's checkbox), Add block and its section headings start one x. What leads a block (the grip, the chevron) hangs left of that edge (`--block-hang`), except a chevron on a phone, which ends its row: the cell there is too narrow for a 44 px target.
   A column that holds an outline takes `outline-column` so the pane keeps room for it.
   The sections under it (*Tasks*, *Completed*, the references) keep two edges: what leads a line (a chevron, the first tab, a group's name, a checkbox) starts the column's edge, and what it leads (a section's name, a task's text) starts where a task's text does in the notes (`--block-task-shift`).
   A row's tint and a scroll area hang 12 px past both sides of the column (`-mx-3`), so text, hairlines and page names keep to it (`OUTLINE_ROW_CLASS`).

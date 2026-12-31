@@ -35,7 +35,7 @@ import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
 import { computeSiblingAriaProps } from '@/lib/outline-aria'
 import type { FlatBlock, Projection } from '@/lib/tree-utils'
-import { countTasksAtOrAbove, SENTINEL_ID } from '@/lib/tree-utils'
+import { SENTINEL_ID } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 
 /**
@@ -234,25 +234,6 @@ export function BlockListRenderer({
   if (!dragStoreRef.current) dragStoreRef.current = new DragStateStore()
   const dragStore = dragStoreRef.current
 
-  // A row starts past the checkbox of each task above it: its parent's count.
-  const tasksAtOrAbove = useMemo(
-    () => countTasksAtOrAbove(visibleItems, (block) => block.todo_state != null),
-    [visibleItems],
-  )
-  const tasksUnder = (parentId: string | null): number =>
-    parentId === null ? 0 : (tasksAtOrAbove.get(parentId) ?? 0)
-
-  // Each row's indent guides: its ancestors' tasks above, outermost first (`SortableBlock`).
-  const guides = useMemo(() => {
-    const out = new Map<string, string>()
-    const above: number[] = []
-    for (const block of visibleItems) {
-      above[block.depth] = block.parent_id === null ? 0 : (tasksAtOrAbove.get(block.parent_id) ?? 0)
-      out.set(block.id, above.slice(0, block.depth).join(' '))
-    }
-    return out
-  }, [visibleItems, tasksAtOrAbove])
-
   // Apply the new drag state DURING render so rows rendering in this same pass
   // (newly mounted, or any already re-rendering) read the fresh snapshot, then
   // notify the changed-but-memoized rows in a layout effect. Splitting it this
@@ -265,7 +246,6 @@ export function BlockListRenderer({
     activeId,
     overId,
     dropAfter,
-    projectedTasks: tasksUnder(projected?.parentId ?? null),
   })
   useLayoutEffect(() => {
     dragStore.notifyPending()
@@ -328,9 +308,8 @@ export function BlockListRenderer({
             )
           ) : (
             <div
-              // A row's lane, gap and text box inset hang left of the column
-              // (`--block-hang`), so a block's first glyph starts the edge the
-              // title and the headings start.
+              // What leads a row hangs left of the column (`--block-hang`), so a block's
+              // first glyph starts the edge the title and the headings start.
               className="relative -ml-(--block-hang)"
             >
               {/* B4 (#290): faint indent-boundary guides during a drag so the
@@ -367,8 +346,6 @@ export function BlockListRenderer({
                       siblingSetsize={aria?.setsize}
                       siblingPosinset={aria?.posinset}
                       properties={blockProperties[block.id]}
-                      tasksAbove={tasksUnder(block.parent_id)}
-                      guides={guides.get(block.id)}
                     />
                   )
                 })}
@@ -398,9 +375,8 @@ export function BlockListRenderer({
  * a drag is in progress. They make the 20px `DEAD_ZONE_PX` (the horizontal
  * slop before an indent level changes — see `tree-utils.getProjection`) read
  * as a deliberate snap-to-grid rather than laggy tracking, and teach the
- * indent width. Aligned to `--indent-width`, where each depth's content begins
- * (`SortableBlock` pads by `--indent-width * depth`) under no task; a row under
- * a task starts a checkbox further in, so there they only approximate it.
+ * indent width. Each stands in the gap before that depth's text, clear of the
+ * checkbox or bullet a block one level up has there.
  * Decorative: `aria-hidden`, `pointer-events-none`, painted behind the rows.
  *
  * Resting guides stay faint (`w-px bg-primary/10`); the single line at
@@ -431,7 +407,10 @@ function DragIndentGuides({
             data-testid={`drag-indent-guide-${level}`}
             data-target={isTarget ? 'true' : undefined}
             className={cn('absolute inset-y-0', isTarget ? DROP_GUIDE_CLASS : 'w-px bg-primary/10')}
-            style={{ left: `calc(var(--indent-width) * ${level})` }}
+            style={{
+              left: `calc(var(--block-hang) + var(--indent-width) * ${level} - var(--block-inset) / 2)`,
+              translate: '-50%',
+            }}
           />
         )
       })}
@@ -493,7 +472,14 @@ function SentinelDropZone({
       aria-hidden
     >
       {/* Drop indicator when hovering over sentinel */}
-      {showDropIndicator && <div className={DROP_LINE_CLASS} style={{ marginLeft: 0 }} />}
+      {showDropIndicator && (
+        <div
+          className={DROP_LINE_CLASS}
+          style={{
+            marginLeft: `calc(var(--block-hang) + var(--indent-width) * ${projected.depth})`,
+          }}
+        />
+      )}
       {/* Room to drop below the last block, only while dragging: at rest it
           was a blank band under every list. dnd-kit re-measures droppables
           once the drag starts, after this has grown. */}

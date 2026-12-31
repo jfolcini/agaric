@@ -349,13 +349,12 @@ function DaySectionInner({
       // controls at once.
       className="relative"
     >
-      {/* Among many days, a rule marks today, left of what its rows hang and on a phone
-          at the screen's edge, where the column keeps no more room than that. */}
+      {/* Among many days, a rule marks today, left of what its rows hang. */}
       {isToday && !hideHeading && (
         <span
           aria-hidden="true"
           data-testid="today-rule"
-          className="absolute inset-y-0 left-[calc(-1*min(var(--block-hang)+0.25rem,var(--block-room)))] w-0.5 bg-primary"
+          className="absolute inset-y-0 left-[calc(-1*(var(--block-hang)+0.25rem))] w-0.5 bg-primary"
         />
       )}
       {/* Day heading — hidden in daily mode since header shows the date */}

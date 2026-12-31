@@ -21,7 +21,6 @@ import {
   buildIndexById,
   computeDropIndex,
   computeSelectionRoots,
-  countTasksAtOrAbove,
   DEAD_ZONE_PX,
   type FlatBlock,
   getDragDescendants,
@@ -214,34 +213,6 @@ describe('buildFlatTree', () => {
 })
 
 // ── getDragDescendants ───────────────────────────────────────────────────
-
-describe('countTasksAtOrAbove', () => {
-  const tasks = new Set(['T', 'TC'])
-  const isTask = ({ id }: { id: string }) => tasks.has(id)
-
-  it('counts each block and the tasks above it, in one depth-first pass', () => {
-    const items = [
-      { id: 'T', depth: 0 },
-      { id: 'C', depth: 1 },
-      { id: 'TC', depth: 2 },
-      { id: 'G', depth: 3 },
-      { id: 'C2', depth: 1 },
-      { id: 'P', depth: 0 },
-      { id: 'PC', depth: 1 },
-    ]
-    expect(Object.fromEntries(countTasksAtOrAbove(items, isTask))).toEqual({
-      T: 1,
-      C: 1,
-      TC: 2,
-      G: 2,
-      // A sibling after a deeper task counts only its own parent's.
-      C2: 1,
-      // A plain root after a task's subtree starts again from nothing.
-      P: 0,
-      PC: 0,
-    })
-  })
-})
 
 describe('getDragDescendants', () => {
   const items: FlatBlock[] = [
@@ -911,18 +882,5 @@ describe('computeSelectionRoots', () => {
   it('ignores selected ids absent from the tree', () => {
     const items = [mkFlat('A', null, 0, 0)]
     expect(computeSelectionRoots(items, ['A', 'GHOST'])).toEqual(['A'])
-  })
-})
-
-describe('countTasksAtOrAbove — a list whose first block is not a root', () => {
-  it('counts no tasks above a block whose parent is not in the list', () => {
-    const items = [
-      { id: 'C', depth: 1 },
-      { id: 'TC', depth: 2 },
-    ]
-    expect(Object.fromEntries(countTasksAtOrAbove(items, ({ id }) => id === 'TC'))).toEqual({
-      C: 0,
-      TC: 1,
-    })
   })
 })

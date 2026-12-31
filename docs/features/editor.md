@@ -181,8 +181,9 @@ A heading with content after it folds too: its fold hides everything up to the n
 *Collapse all headings* and *Expand all headings*, in the page menu and the command palette, do it for the whole page, in blocks and in page mode; a list keeps its folds.
 A folded heading moves, also to another page, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
-On a phone a top-level parent's chevron sits at the end of its row.
-A folded bulleted block shows a ring around its bullet instead of a chevron until you point at it, and in block mode each nesting level's guide line drops from its parent's bullet.
+On a phone a parent's chevron sits at the end of its row.
+A folded bulleted block shows a ring around its bullet instead of a chevron until you point at it.
+A faint line runs down each nesting level from its parent's checkbox, bullet or first letter, in blocks and in page mode.
 
 ## Copying blocks
 

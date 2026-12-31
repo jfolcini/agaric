@@ -101,20 +101,6 @@ export function dropTarget(
   return { slot, depth: projection.depth }
 }
 
-/**
- * The block a drop goes under: the nearest before its slot one level up, past
- * the blocks a drag of the one at `pressed` carries; none at the top.
- */
-function dropParent(state: EditorState, drop: Drop, pressed: number): number | null {
-  if (drop.depth === 0) return null
-  const { doc } = state
-  const { from, end } = draggedRun(state, pressed)
-  for (let i = drop.slot - 1; i >= 0; i -= 1) {
-    if ((i < from || i >= end) && depthOf(doc.child(i)) === drop.depth - 1) return i
-  }
-  return null
-}
-
 /** The block at `index`'s element. */
 function blockDom(view: EditorView, index: number): HTMLElement | null {
   const dom = view.nodeDOM(startOf(view.state.doc, index))
@@ -246,14 +232,7 @@ class DragController {
     }
     const box = view.dom.getBoundingClientRect()
     const { paddingLeft, paddingRight } = getComputedStyle(view.dom)
-    // One indent step past the text of the block it goes under, a task's text included.
-    const parent = dropParent(view.state, drop, from)
-    const parentText =
-      parent === null ? null : blockDom(view, parent)?.querySelector(':scope > .page-block-content')
-    const left =
-      parentText == null
-        ? box.left + Number.parseFloat(paddingLeft) + drop.depth * this.indentWidth
-        : parentText.getBoundingClientRect().left + this.indentWidth
+    const left = box.left + Number.parseFloat(paddingLeft) + drop.depth * this.indentWidth
     bar.style.left = `${left}px`
     bar.style.width = `${Math.max(0, box.right - Number.parseFloat(paddingRight) - left)}px`
     bar.style.top = `${(edge ?? box.top) - 1}px`

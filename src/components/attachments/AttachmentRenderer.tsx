@@ -754,7 +754,7 @@ export function AttachmentRenderer({
 
   return (
     <div
-      className="attachment-section mt-1 flex flex-col gap-2 px-3 pb-1"
+      className="attachment-section mt-1 flex flex-col gap-2 px-(--block-inset) pb-1"
       data-testid="attachment-section"
       data-alignment={imageAlignment}
     >

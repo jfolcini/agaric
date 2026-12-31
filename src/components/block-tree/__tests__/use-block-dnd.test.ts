@@ -1154,8 +1154,8 @@ describe('useBlockDnD', () => {
       const projection: Projection = { depth: 0, parentId: null, maxDepth: 1, minDepth: 0 }
       mockedGetProjection.mockReturnValue(projection)
 
-      // A phone's window sets --indent-width to 20px.
-      document.documentElement.style.setProperty('--indent-width', '20px')
+      // `--indent-width` follows the text size.
+      document.documentElement.style.setProperty('--indent-width', '27px')
       try {
         const { result } = renderHook(() => useBlockDnD(params))
 
@@ -1165,7 +1165,7 @@ describe('useBlockDnD', () => {
 
         const calls = mockedGetProjection.mock.calls
         const lastCall = calls.at(-1)
-        expect(lastCall?.[4]).toBe(20)
+        expect(lastCall?.[4]).toBe(27)
       } finally {
         document.documentElement.style.removeProperty('--indent-width')
       }

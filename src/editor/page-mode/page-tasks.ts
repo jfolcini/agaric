@@ -64,6 +64,7 @@ import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collap
 import {
   blockDocJson,
   blockIndex,
+  depthOf,
   firstTokenPos,
   PageBlock,
   REKEYED,
@@ -438,6 +439,20 @@ const sameMetadata = (a: Metadata | null, b: Metadata): boolean =>
   a.refCount === b.refCount &&
   a.tagIds.join() === b.tagIds.join()
 
+/** Block mode's outline lines (`SortableBlock`) for a block at `depth`, outermost first. */
+function guidesAt(depth: number): HTMLElement[] {
+  return Array.from({ length: depth }, (_, level) => {
+    const guide = document.createElement('span')
+    guide.className = 'indent-guide'
+    guide.contentEditable = 'false'
+    guide.setAttribute('aria-hidden', 'true')
+    guide.setAttribute('data-testid', 'indent-guide')
+    guide.setAttribute('data-cell', String(depth - level))
+    guide.style.left = `calc(var(--indent-width) * ${level - depth} + var(--block-mark-center) - 0.5px)`
+    return guide
+  })
+}
+
 /**
  * A block as a node view: its text; before it, outside the editable text,
  * block mode's chevron while blocks are under it (`page-gutter.ts`), and its
@@ -492,7 +507,7 @@ class PageBlockView implements NodeView {
     this.contentDOM.className = 'page-block-content'
     // Not the block's id: two panes can hold one page.
     this.contentDOM.id = `page-block-text-${nextTextId++}`
-    this.dom.append(this.contentDOM)
+    this.dom.append(...guidesAt(depthOf(node)), this.contentDOM)
     this.gutter.show(foldIn(decorations))
     this.show()
     this.showRendered(renderedText(node))
@@ -503,15 +518,12 @@ class PageBlockView implements NodeView {
   }
 
   /**
-   * Draw block `id`'s marker and its indent past the tasks above it, and again
-   * each time its list changes either. The list reads the document, so a block
-   * whose text stops opening with a paragraph loses its marker the same way.
+   * Draw block `id`'s marker, and again each time its list changes it. The list
+   * reads the document, so a block whose text stops opening with a paragraph
+   * loses its marker the same way.
    */
   private followMarker(id: string): () => void {
-    const draw = (): void => {
-      this.showMarker(this.lists.markerOf(id))
-      this.dom.style.setProperty('--tasks-above', String(this.lists.tasksOf(id)))
-    }
+    const draw = (): void => this.showMarker(this.lists.markerOf(id))
     draw()
     return this.lists.subscribe(id, draw)
   }

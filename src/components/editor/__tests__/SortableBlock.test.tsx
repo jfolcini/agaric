@@ -639,13 +639,10 @@ describe('SortableBlock collapse/expand chevron', () => {
       />,
     )
 
-    // The old aria-hidden `w-5 h-5` placeholder is gone. Alignment now
-    // comes from the lane reserving a fixed 2-slot min-width (desktop), with the
-    // hover-revealed drag handle filling the text-adjacent slot via justify-end.
+    // The lane's fixed width holds the text in place while its drag handle is hidden.
     expect(container.querySelector('span.w-5.h-5[aria-hidden]')).not.toBeInTheDocument()
     const lane = container.querySelector('.block-control-lane')
-    expect(lane?.className).toContain('min-w-(--block-lane)')
-    expect(lane?.className).toContain('justify-end')
+    expect(lane?.className).toContain('w-(--block-box)')
   })
 
   it('applies rotate-90 class when expanded (not collapsed)', () => {
@@ -1709,24 +1706,6 @@ describe('SortableBlock inline controls', () => {
     expect(children?.length).toBe(1)
     expect(children?.[0]?.tagName).toBe('BUTTON')
     expect(children?.[0]).toHaveAttribute('data-testid', 'drag-handle')
-  })
-
-  it('inline controls use gap-1 between items', () => {
-    const { container } = render(
-      <TestBlockActionsOverride actions={{ onTogglePriority: vi.fn() }}>
-        <SortableBlock
-          blockId="BLOCK_1"
-          content="hello"
-          isFocused={false}
-          rovingEditor={makeRovingEditor()}
-          todoState="TODO"
-          priority="1"
-        />
-      </TestBlockActionsOverride>,
-    )
-
-    const inlineControls = container.querySelector('.inline-controls')
-    expect(inlineControls?.className).toContain('gap-1')
   })
 
   it('alignment handled by items-center instead of per-element mt-1', () => {
@@ -3794,24 +3773,6 @@ describe('SortableBlock vertical alignment', () => {
     expect(chevron.classList.contains('w-3.5')).toBe(true)
   })
 
-  it('inline-controls set an explicit gap (#1968)', () => {
-    const { container } = render(
-      <SortableBlock
-        blockId="B1"
-        content="test"
-        isFocused={false}
-        rovingEditor={makeRovingEditor()}
-        todoState="TODO"
-        priority="1"
-      />,
-    )
-
-    const inlineControls = container.querySelector('.inline-controls')
-
-    // The inline-controls keep their gap-1 rhythm for the task marker.
-    expect(inlineControls?.className).toContain('gap-1')
-  })
-
   it('renders all indicators simultaneously without layout issues', () => {
     const { container } = render(
       <SortableBlock
@@ -3844,7 +3805,6 @@ describe('SortableBlock vertical alignment', () => {
     const inlineControls = container.querySelector('.inline-controls')
     expect(inlineControls?.className).toContain('flex')
     expect(inlineControls?.className).toContain('items-center')
-    expect(inlineControls?.className).toContain('gap-1')
   })
 
   it('has no a11y violations with all alignment changes', async () => {
@@ -4416,11 +4376,7 @@ describe('SortableBlock mobile gutter hidden', () => {
     expect(dragHandle.className).not.toContain('max-sm:pointer-events-auto')
   })
 
-  // The old 68px gutter collapsed to 0px below `md` to claw back
-  // horizontal space on narrow windows. The redesigned lane is already tight
-  // (two control slots), and it now also hosts the collapse chevron — which must
-  // NOT be clipped away — so the collapse-to-0 behaviour is gone. The lane keeps
-  // a stable reserved width instead.
+  // It does not collapse in a narrow window, where the row would jump as its grip showed.
   it('control lane reserves a tight fixed width and no longer collapses below md', () => {
     render(
       <TestBlockActionsOverride actions={{ onDelete: vi.fn(), onShowHistory: vi.fn() }}>
@@ -4435,7 +4391,7 @@ describe('SortableBlock mobile gutter hidden', () => {
 
     const dragHandle = screen.getByTestId('drag-handle')
     const gutterDiv = dragHandle.parentElement as HTMLElement
-    expect(gutterDiv.className).toContain('min-w-(--block-lane)')
+    expect(gutterDiv.className).toContain('w-(--block-box)')
     expect(gutterDiv.className).not.toContain('max-md:w-0')
     expect(gutterDiv.className).not.toContain('w-[68px]')
   })
@@ -4734,30 +4690,6 @@ describe(' responsive layout', () => {
     // w-full must stay so the content column still fills horizontally.
     expect(swipeContent).toHaveClass('w-full')
   })
-
-  it('control lane reserves a tight 2-slot width and never collapses (#1968)', () => {
-    render(
-      <TestBlockActionsOverride actions={{ onDelete: vi.fn(), onShowHistory: vi.fn() }}>
-        <SortableBlock
-          blockId="BLOCK_UX230_G"
-          content="ux230 gutter"
-          isFocused={false}
-          rovingEditor={makeRovingEditor()}
-        />
-      </TestBlockActionsOverride>,
-    )
-
-    // The lane is the parent of the drag handle. It replaces the fixed
-    // 68px gutter (+ its responsive collapse) with a tight reserved min-width
-    // and stays put at every breakpoint — the chevron lives here and must not be
-    // clipped away.
-    const dragHandle = screen.getByTestId('drag-handle')
-    const gutter = dragHandle.parentElement as HTMLElement
-    expect(gutter.className).toContain('min-w-(--block-lane)')
-    expect(gutter.className).not.toContain('w-[68px]')
-    expect(gutter.className).not.toContain('max-md:w-0')
-    expect(gutter.className).not.toContain('max-sm:w-0')
-  })
 })
 
 // ── #5332 item 10: touch rows — no control lane, the row is the activator ──
@@ -4823,11 +4755,10 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     expect(container.querySelector('.block-control-lane')).not.toBeInTheDocument()
     expect(screen.queryByTestId('drag-handle')).not.toBeInTheDocument()
     expect(container.querySelector('.block-drag-bullet')).not.toBeInTheDocument()
-    // The row opens on its frame, where the text column follows the (empty) inline controls.
+    // The row opens on its frame, and the frame on the text column.
     const frame = screen.getByTestId('block-frame')
     expect(screen.getByTestId('swipe-content').children[0]).toBe(frame)
-    expect(frame.children[0]?.className).toContain('inline-controls')
-    expect(frame.children[1]).toBe(screen.getByTestId('block-content'))
+    expect(frame.children[0]).toBe(screen.getByTestId('block-content'))
   })
 
   it('the row carries the TouchSensor activator (touchstart), not dnd-kit attributes or keydown', () => {
@@ -4985,33 +4916,25 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     expect(screen.queryByTestId('collapse-toggle')).not.toBeInTheDocument()
   })
 
-  it("on a phone, a top-level parent's chevron ends the row after its checkbox and text, a 44px box; a nested one comes before the text", () => {
-    const narrow = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400)
-    try {
-      const { unmount } = renderTouchRow({ hasChildren: true, todoState: 'TODO' })
-      let chevron = screen.getByTestId('collapse-toggle')
-      const marker = screen.getByTestId('task-marker')
-      let textColumn = screen.getByTestId('block-content')
-      expect(marker.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(textColumn.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(chevron.className).toContain('touch-target')
-      unmount()
-
-      renderTouchRow({ hasChildren: true, depth: 1 })
-      chevron = screen.getByTestId('collapse-toggle')
-      textColumn = screen.getByTestId('block-content')
-      expect(chevron.compareDocumentPosition(textColumn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(chevron.className).not.toContain('touch-target')
-    } finally {
-      narrow.mockRestore()
-    }
-  })
+  it.each([0, 1])(
+    "on a phone, a parent's chevron at depth %i ends the row after its checkbox and text, a 44px box",
+    (depth) => {
+      const narrow = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400)
+      try {
+        renderTouchRow({ hasChildren: true, todoState: 'TODO', depth })
+        const chevron = screen.getByTestId('collapse-toggle')
+        for (const before of ['task-marker', 'block-content']) {
+          expect(
+            screen.getByTestId(before).compareDocumentPosition(chevron) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        }
+        expect(chevron.className).toContain('touch-target')
+      } finally {
+        narrow.mockRestore()
+      }
+    },
+  )
 
   it('one tap on the touch chevron toggles collapse', () => {
     const onToggleCollapse = vi.fn()

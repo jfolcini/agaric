@@ -94,7 +94,7 @@ interface ViewHeaderOutletSlotProps {
  */
 const COLUMN_HEADER = cn(
   'pl-(--pane-gutter) pr-[calc(var(--pane-end)+var(--side-room))] pt-3 [&>*]:border-b [&>*]:border-border/40 [&>*]:pb-2',
-  '[&>.page-header]:border-b-0 [&>.page-header]:pb-0 [&>.page-header]:after:mt-2 [&>.page-header]:after:mr-3 [&>.page-header]:after:block [&>.page-header]:after:h-px [&>.page-header]:after:bg-border/40',
+  '[&>.page-header]:border-b-0 [&>.page-header]:pb-0 [&>.page-header]:after:mt-2 [&>.page-header]:after:mr-(--block-inset) [&>.page-header]:after:block [&>.page-header]:after:h-px [&>.page-header]:after:bg-border/40',
 )
 
 /**

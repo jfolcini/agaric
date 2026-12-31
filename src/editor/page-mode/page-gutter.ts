@@ -2,9 +2,9 @@
  * Page mode's gutter: block mode's grip and chevron
  * (`BlockGutterControls`, `BlockCollapseControl`), where block mode's sit, left
  * of a task's checkbox or a plain line's text and on the first line, the
- * chevron just left of it and the grip left of that, as plain DOM with block
- * mode's classes, labels and glyphs. On a phone a top-level block's chevron
- * ends its line instead, as block mode's does (`index.css`).
+ * chevron in the cell beside it and the grip before that, or beside it with no
+ * chevron, as plain DOM with block mode's classes, labels and glyphs. On a phone
+ * a block's chevron ends its line instead, as block mode's does (`editor.css`).
  *
  * A block with blocks under it draws its chevron in its node view, outside its
  * editable text (`PageGutter`); the chevron collapses the block
@@ -363,6 +363,10 @@ export class PageGrip {
       )
       element.hidden = false
     }
+    element.toggleAttribute(
+      'data-beside-chevron',
+      block.querySelector(':scope > .page-block-gutter') !== null,
+    )
     // The editor is mounted: the pointer is on it.
     const at = block.getBoundingClientRect()
     const origin = (view.dom.parentElement as HTMLElement).getBoundingClientRect()

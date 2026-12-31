@@ -105,10 +105,8 @@ interface UseBlockDnDParams {
 
 /**
  * Resolve the *rendered* indent width (the CSS `--indent-width` custom
- * property) so the drag's pointer-distance-per-level matches the indent guides.
- * The JS `INDENT_WIDTH` constant is 24, but the CSS var drops to 16px on coarse
- * pointers and 12px on ≤640px viewports (see index.css). Reading the constant
- * made the drag disagree with the guides on those viewports. Falls back to
+ * property, which follows the text size) so the drag's
+ * pointer-distance-per-level matches the indent guides. Falls back to
  * `INDENT_WIDTH` when unset, not a number, or not above zero.
  * Page mode's drag reads it too.
  */
@@ -221,7 +219,7 @@ export function useBlockDnD({
   const [offsetLeft, setOffsetLeft] = useState(0)
   // The rendered `--indent-width` resolved at drag start, so the
   // projection's pointer-distance-per-level matches the visible indent guides
-  // on coarse/narrow viewports (where the CSS var differs from INDENT_WIDTH).
+  // at every text size (at 16 px it is INDENT_WIDTH).
   const [indentWidth, setIndentWidth] = useState<number>(INDENT_WIDTH)
 
   // Set while the pointer drags in a view whose days take tasks: the notes of the day it began in.

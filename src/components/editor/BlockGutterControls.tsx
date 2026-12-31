@@ -151,7 +151,7 @@ export const BlockGutterControls = React.memo(
 
     // Multi-select checkbox visibility: the checkbox
     // must NEVER reserve gutter space — multi-select is seldom used and the space
-    // is precious. On a fine pointer it takes the lane and the grip hangs left of
+    // is precious. On a fine pointer it takes the grip's cell and the grip hangs left of
     // it, out of flow, so a selection moves no text (a lane holding both
     // outgrows its width) and the grip stays outermost. It is NOT in
     // the DOM at all unless:
@@ -217,7 +217,9 @@ export const BlockGutterControls = React.memo(
         // — the grip reads as ambient chrome better without a hover plate.
         className={cn(
           'drag-handle cursor-grab hover:text-foreground',
-          selectCheckbox && 'absolute right-full top-1/2 -translate-y-1/2 mr-0.5',
+          // `drag-handle-beside`: the line in that cell breaks around it (`.indent-guide`).
+          selectCheckbox &&
+            'drag-handle-beside absolute right-full top-1/2 -translate-y-1/2 mr-[calc(var(--block-inset)-0.125rem)]',
         )}
         // B: expose the keyboard-reorder shortcut to assistive tech.
         aria-keyshortcuts={toAriaKeyshortcuts(
@@ -249,7 +251,8 @@ export const BlockGutterControls = React.memo(
     // and only while a multi-selection is active.
     if (isTouch) {
       return selectCheckbox ? (
-        <div className="touch-select-slot flex h-block-line w-(--touch-target) flex-shrink-0 items-center justify-center">
+        // From the text box's start, with the 20 px box centred where a task's would be.
+        <div className="touch-select-slot flex h-block-line w-(--touch-target) flex-shrink-0 items-center pl-[calc(var(--block-inset)+var(--block-mark-center)-0.625rem)]">
           {selectCheckbox}
         </div>
       ) : (

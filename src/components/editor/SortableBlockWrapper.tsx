@@ -92,10 +92,6 @@ export interface SortableBlockWrapperProps {
   siblingPosinset: number | undefined
   /** Custom block properties to render as inline chips. */
   properties: InlineProperty[] | undefined
-  /** How many of the block's ancestors are tasks (`countTasksAtOrAbove`). */
-  tasksAbove?: number | undefined
-  /** Its ancestors' `tasksAbove`, outermost first: where its indent guides fall (`SortableBlock`). */
-  guides?: string | undefined
 }
 
 function SortableBlockWrapperInner({
@@ -115,8 +111,6 @@ function SortableBlockWrapperInner({
   siblingSetsize,
   siblingPosinset,
   properties,
-  tasksAbove = 0,
-  guides,
 }: SortableBlockWrapperProps): React.ReactElement {
   // Read ONLY this row's drag-derived state via a per-id external-store
   // subscription (the `DragStateStore` published by BlockListRenderer). A bare
@@ -126,18 +120,13 @@ function SortableBlockWrapperInner({
   // per-move-fresh `projected` reference. When no provider is mounted
   // (standalone unit renders), this derives from the DnD props below, keeping
   // the prior contract. See `drag-state-store.ts` / `useRowDragState`.
-  const {
-    projectedDepthOverride,
-    projectedTasksOverride,
-    showDropIndicator,
-    dropAfter,
-    dropIndicatorDepth,
-  } = useRowDragState(block.id, {
-    projected,
-    activeId,
-    overId,
-    dropAfter: dropAfterProp,
-  })
+  const { projectedDepthOverride, showDropIndicator, dropAfter, dropIndicatorDepth } =
+    useRowDragState(block.id, {
+      projected,
+      activeId,
+      overId,
+      dropAfter: dropAfterProp,
+    })
 
   // Drag depth preview. Beyond the drop indicator (which renders at
   // `projected.depth`), reflect the projected depth on the dragged row too so the
@@ -145,7 +134,6 @@ function SortableBlockWrapperInner({
   // empty place of the block's height). The over-target row also previews
   // projected depth so the row under the cursor shows the incoming indent.
   const projectedDepth = projectedDepthOverride ?? block.depth
-  const projectedTasks = projectedTasksOverride ?? tasksAbove
 
   // Per-id memoized ref callback — same function identity across
   // renders for a given block.id, and unobserves the exact element
@@ -187,12 +175,12 @@ function SortableBlockWrapperInner({
   // `dropAfter` decides placement: ABOVE the row when the drop is before it
   // (dragging upward) and BELOW it (after `<SortableBlock>`) when the drop is
   // after it (dragging downward), so the bar always sits at the true landing
-  // edge. The indent (marginLeft) is kept on both placements.
+  // edge. It starts where the block's first glyph will.
   const dropIndicator = showDropIndicator ? (
     <div
       className={DROP_LINE_CLASS}
       style={{
-        marginLeft: `calc(var(--indent-width) * ${dropIndicatorDepth} + var(--block-tree-task-shift) * ${projectedTasks})`,
+        marginLeft: `calc(var(--block-hang) + var(--indent-width) * ${dropIndicatorDepth})`,
       }}
     />
   ) : null
@@ -274,8 +262,6 @@ function SortableBlockWrapperInner({
           content={block.content ?? ''}
           isFocused={isFocused}
           depth={projectedDepth}
-          tasksAbove={projectedTasks}
-          guides={guides}
           rovingEditor={rovingEditor}
           hasChildren={hasChildren}
           isCollapsed={isCollapsed}

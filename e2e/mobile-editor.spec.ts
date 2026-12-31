@@ -260,7 +260,8 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
     await page.keyboard.type('AAA')
     await page
       .locator(`[data-testid="block-static"][data-block-id="${belowId}"]`)
-      .tap({ position: { x: 4, y: 4 } })
+      // On its words: a task's checkbox takes the first few pixels before them.
+      .tap({ position: { x: 14, y: 14 } })
 
     await expect.poll(() => liveEditorBlockId(page)).toBe(belowId)
     await expect(editor).toBeFocused()

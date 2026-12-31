@@ -18,13 +18,11 @@ import {
  * On a phone, text starts on one left edge: the 16 px gutter the main
  * scroll viewport pads (`App.tsx`). Headings, block text, a sheet's contents
  * and a settings card's contents all sit on it. A task's checkbox does too, and
- * its text follows the checkbox at the gap a desktop row keeps, the text box
- * (the frame while editing) starting clear of the checkbox.
+ * its text starts one 24 px cell on.
  */
 
 const GUTTER = 16
-/** The drawn checkbox and the 16 px from it to the text, as on desktop. */
-const TASK_TEXT = GUTTER + 18 + 16
+const TASK_TEXT = GUTTER + 24
 
 const iPhone13 = devices['iPhone 13']
 const PHONE = {
@@ -89,19 +87,15 @@ async function expectSheetOnGutter(page: Page): Promise<void> {
     .toBe(GUTTER)
 }
 
-/**
- * Where the drawn checkbox of the task whose text holds `text` starts, and how
- * far its text box (the editing frame) starts past the checkbox's right edge.
- */
-function checkboxEdges(page: Page, text: string): Promise<{ left: number; clear: number }> {
+/** Where the drawn checkbox of the task whose text holds `text` starts. */
+function checkboxLeft(page: Page, text: string): Promise<number> {
   return page
     .locator('[data-testid="sortable-block"]', { hasText: text })
     .first()
     .evaluate((row) => {
       const box = row.querySelector('.task-checkbox')?.getBoundingClientRect()
-      const textBox = row.querySelector('[data-testid="block-static"]')?.getBoundingClientRect()
-      if (!box || !textBox) throw new Error('no checkbox or text')
-      return { left: Math.round(box.left), clear: Math.round(textBox.left - box.right) }
+      if (!box) throw new Error('no checkbox')
+      return Math.round(box.left)
     })
 }
 
@@ -147,14 +141,14 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
 
     await expect.poll(() => textLeft(block(page, 'Morning standup')), 'block text').toBe(GUTTER)
     await expect.poll(() => textLeft(block(page, 'Buy groceries')), 'task text').toBe(TASK_TEXT)
-    expect(await checkboxEdges(page, 'Buy groceries')).toEqual({ left: GUTTER, clear: 4 })
+    expect(await checkboxLeft(page, 'Buy groceries')).toBe(GUTTER)
 
-    // Week marks today with a line, which has only the gutter to stand in there.
+    // Week marks today with a line, which stands between the screen's edge and the blocks' frames.
     await page.getByRole('button', { name: /^Journal view mode/ }).tap()
     await page.getByRole('button', { name: 'Week', exact: true }).tap()
     await expect
       .poll(async () => (await page.getByTestId('today-rule').boundingBox())?.x, 'today line')
-      .toBe(0)
+      .toBe(4)
   })
 
   // The scrollbar overlays the scroller's right edge, so the right inset counts from the bar.
@@ -181,10 +175,7 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
     expect(left).toBeGreaterThan(0)
     expect(Math.abs(left - right)).toBeLessThanOrEqual(1)
     // The checkbox stays on the gutter while its frame moves.
-    const checkboxLeft = await row
-      .locator('.task-checkbox')
-      .evaluate((el) => Math.round(el.getBoundingClientRect().left))
-    expect(checkboxLeft).toBe(GUTTER)
+    expect(await checkboxLeft(page, 'Buy groceries')).toBe(GUTTER)
   })
 
   test("a top-level parent's chevron, which ends its row, sits inside its editing frame", async ({
@@ -235,7 +226,7 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
 
     await openPageMobile(page, 'Projects')
     await expect.poll(() => textLeft(block(page, 'Ship v2.0 release')), 'task text').toBe(TASK_TEXT)
-    expect(await checkboxEdges(page, 'Ship v2.0 release')).toEqual({ left: GUTTER, clear: 4 })
+    expect(await checkboxLeft(page, 'Ship v2.0 release')).toBe(GUTTER)
   })
 
   test('a sheet insets its title and body by the gutter', async ({ page }) => {
