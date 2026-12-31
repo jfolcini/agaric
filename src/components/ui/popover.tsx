@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/sheet'
 import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
 // Hoisted from an inline string so twMerge only re-parses the caller's
@@ -166,6 +167,7 @@ const AnchoredPopoverContent = ({
   align = 'center',
   sideOffset = 4,
   collisionPadding = EDGE_PADDING_PX,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) => (
   <PopoverPrimitive.Portal>
@@ -176,6 +178,11 @@ const AnchoredPopoverContent = ({
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(POPOVER_CONTENT_BASE, className)}
+      // As `SelectContent`: a click before Radix refocuses the trigger may have opened another popover.
+      onCloseAutoFocus={(event) => {
+        onCloseAutoFocus?.(event)
+        keepFocusThatMovedOn(event)
+      }}
       {...props}
     />
   </PopoverPrimitive.Portal>

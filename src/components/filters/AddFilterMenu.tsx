@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
-import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { cn } from '@/lib/utils'
 
 export type AddFilterItem = {
@@ -91,8 +90,6 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
           e.preventDefault()
           back()
         }}
-        // Its close is still running when the next button is pressed.
-        onCloseAutoFocus={keepFocusThatMovedOn}
       >
         {form ? (
           <>
