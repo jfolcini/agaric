@@ -92,12 +92,15 @@ function seedTab(pageId: string | null): void {
 }
 
 let templateIds: string[] = []
+/** Whether the page links read are only some of nine. */
+let truncated = false
 
 beforeEach(() => {
   vi.clearAllMocks()
   clearGraphCache()
   localStorage.clear()
   templateIds = []
+  truncated = false
   filterBarCrashes = false
   captured = { nodes: [], edges: [] }
   // b1 — GraphView's page/template fetches are required-active; seed an
@@ -116,7 +119,7 @@ beforeEach(() => {
       list_all_pages_in_space: () => PAGES,
       // #2298 count-then-cap — `list_page_links` ships a `PageLinksResponse`
       // envelope (edges + true total + truncated flag).
-      list_page_links: () => ({ edges: LINKS, total: LINKS.length, truncated: false }),
+      list_page_links: () => ({ edges: LINKS, total: truncated ? 9 : LINKS.length, truncated }),
       list_template_page_ids_in_space: () => templateIds,
       list_all_tags_in_space: () => [
         { tag_id: 'work', name: 'work', usage_count: 1, updated_at: '' },
@@ -297,6 +300,17 @@ describe('GraphView local-graph mode (#1429)', () => {
     fireEvent.click(screen.getByTestId('local-graph-toggle'))
 
     await waitFor(() => expect(screen.queryByTestId('graph-filter-count')).not.toBeInTheDocument())
+  })
+
+  it('counts the links drawn, not those of the whole graph, when there are more than were read', async () => {
+    truncated = true
+    await renderGraph()
+    const notice = screen.getByTestId('graph-edges-truncated')
+    expect(notice).toHaveTextContent('Showing 3 of 9 links')
+
+    fireEvent.click(screen.getByTestId('local-graph-toggle'))
+
+    await waitFor(() => expect(notice).toHaveTextContent('Showing 2 of 9 links'))
   })
 
   it('remembers mode and depth across remounts, per space (#5433)', async () => {

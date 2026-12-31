@@ -1558,6 +1558,34 @@ describe('PageModeEditor', () => {
     expect(button).toHaveFocus()
   })
 
+  it.each([
+    'an empty page',
+    'a page opened on the caret of block mode',
+    'a page with a block focused for block mode',
+  ])('%s leaves the focus in a menu opened before its editor was there', async (opened) => {
+    const menu = document.createElement('div')
+    menu.innerHTML = '<div role="dialog"><button>Row</button></div>'
+    document.body.append(menu)
+    onTestFinished(() => menu.remove())
+    const row = menu.querySelector('button') as HTMLButtonElement
+    const { pageId, ids } = seedPage(opened === 'an empty page' ? [''] : ['first', 'second'])
+    const second = ids.at(-1) as string
+    if (opened.includes('focused')) useBlockStore.setState({ focusedBlockId: second })
+    const cursor = { blockId: second, pos: 0 }
+    const { container } = renderPageMode(
+      pageId,
+      opened.includes('caret') ? { opening: { cursor, place: null } } : {},
+    )
+    row.focus()
+
+    const editor = await editorIn(container)
+    await waitFor(() => expect(editor.state.selection.$head.index(0)).toBe(ids.length - 1))
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+    expect(row).toHaveFocus()
+  })
+
   it('opens another page while the save of the one left is still out', async () => {
     const from = renderPageMode(seedPage(['first']).pageId)
     const left = await editorIn(from.container)

@@ -1073,6 +1073,9 @@ describe('PropertyDefinitionsList', () => {
       const { container } = render(<PropertyDefinitionsList />)
       await pressCopy(user, 'project')
       await screen.findByRole('button', { name: WORK.name })
+      // The menu is named, and its list does not say the name again.
+      const name = t('propertiesView.copyToSpaceMenuLabel', { key: 'Project' })
+      expect(screen.getAllByLabelText(name)).toEqual([screen.getByRole('dialog', { name })])
 
       const results = await axe(container)
       expect(results).toHaveNoViolations()

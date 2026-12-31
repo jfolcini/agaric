@@ -39,6 +39,7 @@ import {
   reopenPage,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
@@ -524,5 +525,51 @@ test.describe('ImageLightbox on a phone @attachments @mobile', () => {
     expect(after.x).toBeCloseTo(before.x, 2)
     expect(after.y).toBeCloseTo(before.y, 2)
     await expect(page.getByTestId('lightbox-zoom-badge')).toHaveCount(0)
+  })
+
+  test('two taps zoom in where they land and back out, and a stroke turns to the next picture', async ({
+    page,
+  }) => {
+    const picture = await openCaptioned(page, openPageMobile, [
+      [1200, 700],
+      [1200, 700],
+    ])
+    const counter = page.getByTestId('lightbox-counter')
+    await expect(counter).toHaveText('1 of 2')
+    const box = await picture.boundingBox()
+    if (!box) throw new Error('picture: no bounding box')
+    const at = { x: Math.round(box.x + box.width * 0.75), y: Math.round(box.y + box.height * 0.6) }
+    const width = async () => (await picture.boundingBox())?.width ?? 0
+    const doubleTap = () =>
+      withTouch(page, async (touch) => {
+        for (let tap = 0; tap < 2; tap++) {
+          await touch.start(at.x, at.y)
+          await touch.end()
+        }
+      })
+    const stroke = (from: number, to: number) =>
+      withTouch(page, async (touch) => {
+        await touch.start(from, at.y)
+        for (let i = 1; i <= 5; i++) await touch.move(from + ((to - from) * i) / 5, at.y)
+        await touch.end()
+      })
+
+    const before = await spotAt(picture, at)
+    await doubleTap()
+    await expect.poll(width).toBeCloseTo(before.width * 2.5, 0)
+    const after = await spotAt(picture, at)
+    expect(after.x).toBeCloseTo(before.x, 2)
+    expect(after.y).toBeCloseTo(before.y, 2)
+    // Zoomed in, a stroke moves the picture and turns none.
+    await stroke(320, 120)
+    await expect.poll(async () => (await spotAt(picture, at)).x).toBeGreaterThan(before.x + 0.1)
+    await expect(counter).toHaveText('1 of 2')
+    await doubleTap()
+    await expect.poll(width).toBeCloseTo(before.width, 0)
+
+    await stroke(320, 120)
+    await expect(counter).toHaveText('2 of 2')
+    await stroke(120, 320)
+    await expect(counter).toHaveText('1 of 2')
   })
 })

@@ -321,12 +321,13 @@ test.describe('New page dialog opened while the app still starts @pages', () => 
       .click()
     await expect(titleInput(page)).toBeFocused()
     await page.keyboard.type('Weekly ')
-    await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
+    // The line whose editor is still to come. It gets it only if it was made after the dialog
+    // opened; else its edit ends, the user being in the dialog.
+    const waiting = page.locator('.block-active:not(:has(.ProseMirror))')
+    await expect(waiting).toHaveCount(1)
 
     release()
-    await expect(
-      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
-    ).toBeVisible()
+    await expect(waiting).toHaveCount(0)
     await expect(titleInput(page)).toBeFocused()
     await page.keyboard.type('review')
     await expect(titleInput(page)).toHaveValue('Weekly review')

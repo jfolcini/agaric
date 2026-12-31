@@ -42,7 +42,6 @@ export function CopyDefinitionToSpace({
   if (targets.length === 0) return null
 
   const { key } = definition
-  const menuLabel = t('propertiesView.copyToSpaceMenuLabel', { key: formatPropertyName(key, t) })
   const copyTo = async (space: SpaceRow): Promise<void> => {
     setOpen(false)
     try {
@@ -83,8 +82,12 @@ export function CopyDefinitionToSpace({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <MenuPopoverContent align="end" className="w-56" aria-label={menuLabel}>
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={menuLabel}>
+      <MenuPopoverContent
+        align="end"
+        className="w-56"
+        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key: formatPropertyName(key, t) })}
+      >
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {targets.map((space) => (
             <li key={space.id}>
               <PopoverMenuItem

@@ -70,17 +70,34 @@ Markdown import and export
 No account, no ads, no telemetry
 ```
 
-## What's new in 1.1.2
+## What's new in 1.2.0
 
 At most 1,500 characters. Write it for each release and put its version in the heading, in every language: a release the heading does not name goes out without one.
 
 ```text
-Before you update from 1.1.0 or older: let your devices sync once, then update all of them. A device with this version and one with 1.1.0 or older do not sync with each other. After the update, an older Agaric no longer opens your notes. If you already have 1.1.1, just update.
+Before you update from 1.1.0 or older: let your devices sync once, then update all of them. A device with this version and one with 1.1.0 or older do not sync with each other. After the update, an older Agaric no longer opens your notes. If you already have 1.1.1 or 1.1.2, just update.
+
+NEW
+- Start typing on an empty day of the journal, and drag a line onto another day.
+- Highlight text over several blocks and type: your words replace it.
+- Turn a line into a page of its own from its menu.
+- Click a task's repeat, or a table's filter, to change it in place.
+- Tabs have a menu, and a right click on Back lists the steps you came by.
+- Set a shortcut by pressing its keys. Shortcuts work on every keyboard layout.
+- Exports from Notion, Logseq and Apple Notes arrive as they were.
+
+BETTER
+- Pasting and dropping keep links, code, tables and files.
+- Undo takes back the last thing you did, in every view.
+- Back and the tabs bring you to where you were on a page.
+- Search shows the whole sentence around a match.
+- A printed page is complete, with what is folded.
+- Dates such as "next friday" and "in a week" are read wherever you type a date.
 
 FIXED
-- When two devices each start today's journal before they sync, both show the notes of both after the sync. Before, one device could stay on an empty day until you left the page.
-- A double-click selects the word under it, even while a large page is still loading. Before, the selection could disappear at once.
-- In page mode, a block that starts with an empty line keeps its links and properties when you cut it and paste it before another block.
+- What you typed stays when you close a window by accident.
+- The caret stays where you put it, and opening a line moves nothing.
+- Late tasks are in the Agenda under one day in every list.
 ```
 
 ## Screenshots
@@ -162,15 +179,31 @@ Import und Export von Markdown
 Kein Konto, keine Werbung, keine Telemetrie
 ```
 
-### What's new in 1.1.2
+### What's new in 1.2.0
 
 ```text
-Vor dem Update von 1.1.0 oder älter: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit dieser Version und eines mit 1.1.0 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr. Wenn du schon 1.1.1 hast, aktualisiere einfach.
+Vor dem Update von 1.1.0 oder älter: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit dieser Version und eines mit 1.1.0 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr. Wenn du schon 1.1.1 oder 1.1.2 hast, aktualisiere einfach.
+
+NEU
+- Schreib an einem leeren Tag des Journals einfach los und zieh eine Zeile auf einen anderen Tag.
+- Markiere Text über mehrere Blöcke und tippe: Deine Worte ersetzen ihn.
+- Mach aus einer Zeile über ihr Menü eine eigene Seite.
+- Klick auf die Wiederholung einer Aufgabe oder den Filter einer Tabelle, um sie zu ändern.
+- Tabs haben ein Menü, und ein Rechtsklick auf Zurück zeigt deine letzten Schritte.
+- Lege ein Tastenkürzel fest, indem du es drückst. Kürzel gehen auf jeder Tastatur.
+- Exporte aus Notion, Logseq und Apple Notizen kommen an, wie sie waren.
+
+BESSER
+- Einfügen und Ablegen behalten Links, Code, Tabellen und Dateien.
+- Rückgängig nimmt in jeder Ansicht das Letzte zurück, was du getan hast.
+- Zurück und die Tabs führen dich dorthin, wo du auf einer Seite warst.
+- Die Suche zeigt den ganzen Satz um einen Treffer.
+- Eine gedruckte Seite ist vollständig, auch mit Eingeklapptem.
 
 BEHOBEN
-- Wenn zwei Geräte das heutige Journal beginnen, bevor sie sich synchronisieren, zeigen danach beide die Notizen von beiden. Bisher konnte ein Gerät einen leeren Tag zeigen, bis du die Seite verlassen hast.
-- Ein Doppelklick markiert das Wort unter dem Zeiger, auch während eine große Seite noch lädt. Bisher konnte die Markierung sofort wieder verschwinden.
-- Im Seitenmodus behält ein Block, der mit einer leeren Zeile beginnt, seine Links und Eigenschaften, wenn du ihn ausschneidest und vor einem anderen Block einfügst.
+- Was du getippt hast, bleibt, wenn du ein Fenster versehentlich schließt.
+- Der Cursor bleibt, wo du ihn hinsetzt, und beim Öffnen einer Zeile verrutscht nichts.
+- Überfällige Aufgaben stehen in jeder Liste unter demselben Tag.
 ```
 
 ### Screenshots
@@ -244,15 +277,31 @@ L’import et l’export en Markdown
 Pas de compte, pas de publicité, pas de télémétrie
 ```
 
-### What's new in 1.1.2
+### What's new in 1.2.0
 
 ```text
-Avant la mise à jour depuis la version 1.1.0 ou une version antérieure : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. Cette version ne se synchronise ni avec la 1.1.0 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes. Si vous avez déjà la 1.1.1, il suffit de mettre à jour.
+Avant la mise à jour depuis la version 1.1.0 ou une version antérieure : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. Cette version ne se synchronise ni avec la 1.1.0 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes. Si vous avez déjà la 1.1.1 ou la 1.1.2, il suffit de mettre à jour.
+
+NOUVEAU
+- Commencez à écrire sur un jour vide du journal, et faites glisser une ligne vers un autre jour.
+- Sélectionnez du texte sur plusieurs blocs et tapez : vos mots le remplacent.
+- Faites d’une ligne une page à part entière depuis son menu.
+- Cliquez sur la répétition d’une tâche ou le filtre d’un tableau pour les modifier.
+- Les onglets ont un menu, et un clic droit sur Précédent liste vos dernières étapes.
+- Définissez un raccourci en appuyant sur ses touches, sur tous les claviers.
+- Les exports de Notion, Logseq et Notes d’Apple arrivent tels qu’ils étaient.
+
+AMÉLIORÉ
+- Coller et déposer conservent liens, code, tableaux et fichiers.
+- Annuler défait votre dernière action, dans toutes les vues.
+- Précédent et les onglets vous ramènent là où vous étiez.
+- La recherche montre la phrase entière.
+- Une page imprimée est complète, replis compris.
 
 CORRIGÉ
-- Quand deux appareils commencent chacun le journal du jour avant de se synchroniser, les deux affichent ensuite les notes des deux. Auparavant, l’un des appareils pouvait afficher un jour vide jusqu’à ce que vous quittiez la page.
-- Un double-clic sélectionne le mot sous le pointeur, même pendant qu’une grande page se charge. Auparavant, la sélection pouvait disparaître aussitôt.
-- En mode page, un bloc qui commence par une ligne vide garde ses liens et ses propriétés quand vous le coupez et le collez avant un autre bloc.
+- Votre texte reste quand vous fermez une fenêtre par accident.
+- Le curseur reste où vous l’avez mis, et ouvrir une ligne ne décale rien.
+- Les tâches en retard sont sous le même jour dans toutes les listes.
 ```
 
 ### Screenshots
@@ -326,15 +375,31 @@ Importación y exportación en Markdown
 Sin cuenta, sin anuncios, sin telemetría
 ```
 
-### What's new in 1.1.2
+### What's new in 1.2.0
 
 ```text
-Antes de actualizar desde la 1.1.0 o anterior: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con esta versión y otro con la 1.1.0 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas. Si ya tienes la 1.1.1, solo tienes que actualizar.
+Antes de actualizar desde la 1.1.0 o anterior: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con esta versión y otro con la 1.1.0 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas. Si ya tienes la 1.1.1 o la 1.1.2, solo tienes que actualizar.
+
+NOVEDADES
+- Empieza a escribir en un día vacío del diario y arrastra una línea a otro día.
+- Selecciona texto de varios bloques y escribe: tus palabras lo sustituyen.
+- Convierte una línea en una página propia desde su menú.
+- Haz clic en la repetición de una tarea o en el filtro de una tabla para cambiarlos.
+- Las pestañas tienen menú, y un clic derecho en Atrás muestra tus últimos pasos.
+- Define un atajo pulsando sus teclas. Los atajos funcionan en cualquier teclado.
+- Lo exportado de Notion, Logseq y Notas de Apple llega tal como era.
+
+MEJORAS
+- Al pegar y soltar se conservan enlaces, código, tablas y archivos.
+- Deshacer revierte lo último que hiciste, en todas las vistas.
+- Atrás y las pestañas te devuelven a donde estabas en una página.
+- La búsqueda muestra la frase completa de cada resultado.
+- Una página impresa sale completa, también lo contraído.
 
 CORREGIDO
-- Cuando dos dispositivos empiezan el diario de hoy antes de sincronizarse, después ambos muestran las notas de los dos. Antes, un dispositivo podía quedarse en un día vacío hasta que salías de la página.
-- Un doble clic selecciona la palabra bajo el puntero, incluso mientras una página grande aún se está cargando. Antes, la selección podía desaparecer al instante.
-- En el modo página, un bloque que empieza con una línea vacía conserva sus enlaces y propiedades cuando lo cortas y lo pegas antes de otro bloque.
+- Lo que has escrito se conserva si cierras una ventana sin querer.
+- El cursor se queda donde lo pones y abrir una línea no mueve nada.
+- Las tareas vencidas están bajo el mismo día en todas las listas.
 ```
 
 ### Screenshots

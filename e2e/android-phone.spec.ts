@@ -229,7 +229,7 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await waitForBoot(page)
     await view.click()
     await page
-      .getByRole('list', { name: 'Journal view mode' })
+      .getByRole('dialog', { name: 'Journal view mode' })
       .getByRole('button', { name: 'Week' })
       .click()
     await expect(view).toHaveText('Week')

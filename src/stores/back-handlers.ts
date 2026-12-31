@@ -9,27 +9,12 @@
  */
 
 import { isSuggestionPopupVisible } from '@/editor/use-block-keyboard'
-import { openWindowCount } from '@/lib/overlay-events'
+import { OPEN_OVERLAY_SELECTOR, openWindowCount } from '@/lib/overlay-events'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { useNavigationStore } from '@/stores/navigation'
 import { canNavigateBack, navigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 import { exitViewForTab, useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
-
-/**
- * Open overlays that swallow a back press. Interactive roles only:
- * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
- * menu counts unless it says it is closing, because the hand-rolled ones (the
- * property popup, the block menu) are mounted only while open and carry no
- * `data-state`. A listbox must say it is open: the graph and
- * the search results are listboxes and no overlay.
- */
-const OPEN_OVERLAY_SELECTOR = [
-  '[role="dialog"]:not([data-state="closed"])',
-  '[role="alertdialog"]:not([data-state="closed"])',
-  '[role="menu"]:not([data-state="closed"])',
-  '[role="listbox"][data-state="open"]',
-].join(', ')
 
 /**
  * Whether a dialog, menu or list is open over the view. One inside a popover
