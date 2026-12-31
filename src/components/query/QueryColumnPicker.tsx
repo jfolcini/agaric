@@ -51,7 +51,7 @@ export function QueryColumnPicker({
   const { t } = useTranslation()
   const shown = columns.map(columnKey)
   const hidden = pickable.filter((col) => !shown.includes(columnKey(col)))
-  // The columns in order with the ones hidden here among them, so that one shown again is back in its place.
+  // The columns in order with the ones hidden here among them, so that one shown again follows the one it did.
   const order = useRef<string[]>([])
   const hide = (key: string) => {
     const gone = order.current.filter((k) => !shown.includes(k))
