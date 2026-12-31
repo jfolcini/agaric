@@ -13,7 +13,7 @@ import { type EditorState, Plugin, Selection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { copyBlocks, reportCopyFailed } from '@/components/block-tree/copy-blocks'
-import { readClipboard } from '@/components/block-tree/use-block-paste'
+import { readClipboard, reportPasteFailure } from '@/components/block-tree/use-block-paste'
 import { documentTextOf, type ShownBlock } from '@/editor/block-clipboard'
 import { CopyForms, pasteForms } from '@/editor/extensions/copy-forms'
 import { deleteBlocks } from '@/editor/page-mode/page-block-actions'
@@ -153,8 +153,10 @@ const isBlank = (block: PMNode): boolean =>
 
 /** Paste the clipboard after block `id` and what it carries, or into the block where it is blank. */
 export async function pasteAfterBlock(view: EditorView, id: string): Promise<void> {
-  const { html, plain, files } = await readClipboard()
-  if ((html === '' && plain === '' && files.length === 0) || view.isDestroyed) return
+  const clipboard = await readClipboard().catch(reportPasteFailure)
+  if (!clipboard || view.isDestroyed) return
+  const { html, plain, files } = clipboard
+  if (html === '' && plain === '' && files.length === 0) return
   const { state } = view
   const index = blockIndex(state.doc, id)
   if (index === null) return

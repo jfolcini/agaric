@@ -28,7 +28,9 @@ import {
 import { copiedDocumentText } from '@/editor/pasted-input'
 import type { BlockRow, PasteInput } from '@/lib/bindings'
 import { lastCopied } from '@/lib/clipboard'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { createPageBlockStore } from '@/stores/page-blocks'
@@ -683,6 +685,19 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
 
     expect(pasted).toEqual([[1, ['image.png']]])
     expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['one', '', 'last'])
+  })
+
+  it('from the menu, says that a clipboard the web view refuses could not be pasted', async () => {
+    const { ed, idOf } = openRows([['one', 0]])
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh AppleWebKit/605.1.15')
+    vi.spyOn(navigator.clipboard, 'read').mockRejectedValue(new Error('not allowed'))
+    vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue('')
+    const said = vi.spyOn(notify, 'error')
+
+    await pasteAfterBlock(ed.view, idOf('one'))
+
+    expect(said.mock.calls).toEqual([[t('error.pasteBlocksFailed')]])
+    expect(rowsOf(ed.state.doc)).toHaveLength(1)
   })
 
   /** Copy or cut block `index` of the page, one line, as the menu does. */

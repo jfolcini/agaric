@@ -152,7 +152,7 @@ async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promis
   scrollToPasted(ids)
 }
 
-function reportPasteFailure(err: unknown): void {
+export function reportPasteFailure(err: unknown): void {
   // `pasteBlocks` toasts its own failures; this is the clipboard's.
   logger.warn('block-clipboard', 'paste failed', undefined, err)
   notify.error(t('error.pasteBlocksFailed'))
