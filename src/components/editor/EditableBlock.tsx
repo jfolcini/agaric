@@ -547,12 +547,11 @@ function EditableBlockInner({
   const handleStaticDragLeave = useCallback((e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPageOver(false)
   }, [])
-  const landEarlyDrop = useRef<(() => void) | null>(null)
+  const earlyDrops = useRef<(() => void)[]>([])
   useEffect(() => {
-    if (rovingEditor.editor === null || landEarlyDrop.current === null) return
+    if (rovingEditor.editor === null) return
     // `flushSync` does nothing inside an effect.
-    queueMicrotask(landEarlyDrop.current)
-    landEarlyDrop.current = null
+    for (const land of earlyDrops.current.splice(0)) queueMicrotask(land)
   }, [rovingEditor.editor])
   // Text or an address dropped on the block at rest opens it there and is pasted, once the editor
   // has loaded.
@@ -572,7 +571,7 @@ function EditableBlockInner({
         editor.view.focus()
         pasteData(editor.view.dom, data)
       }
-      if (rovingEditorRef.current.editor === null) landEarlyDrop.current = land
+      if (rovingEditorRef.current.editor === null) earlyDrops.current.push(land)
       else land()
     },
     [blockId, content, handleFocus],

@@ -22,9 +22,10 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { MockIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
 import { BlockDatePicker } from '@/components/block-tree/BlockDatePicker'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
@@ -371,6 +372,24 @@ describe('BlockDatePicker', () => {
     await waitFor(() => expect(popover).not.toBeInTheDocument())
     // Back in its place, for React to unmount.
     parentElement?.append(chip)
+  })
+
+  it('goes when its chip is scrolled away', async () => {
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const user = userEvent.setup()
+    render(<OpenedFromChip />)
+    const chip = screen.getByRole('button', { name: 'Chip' })
+    await user.click(chip)
+    const popover = await screen.findByRole('dialog', { name: 'Due date' })
+    const observer = MockIntersectionObserver.instances.find((o) => o.observed.has(chip))
+    const report = (isIntersecting: boolean) => act(() => observer?.reportAll(isIntersecting))
+
+    report(true)
+    expect(popover).toBeInTheDocument()
+    report(false)
+    await waitFor(() => expect(popover).not.toBeInTheDocument())
+    await waitFor(() => expect(chip).toHaveFocus())
   })
 
   it('a second press on the chip closes it', async () => {

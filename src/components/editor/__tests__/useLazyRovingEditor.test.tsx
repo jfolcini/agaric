@@ -8,7 +8,11 @@
  * callback — so every RovingEditorHandle invariant is preserved across the swap.
  */
 
-import { act, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { Editor } from '@tiptap/core'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -153,6 +157,61 @@ describe('useLazyRovingEditor (#2939)', () => {
       capturedOnReady?.(live, MockSurface)
     })
     expect(live.mount).toHaveBeenCalledTimes(1)
+  })
+
+  describe('what is typed before the editor is there', () => {
+    /** A live editor whose mount takes the caret, as the roving one's does. */
+    function liveEditor() {
+      const element = document.createElement('div')
+      document.body.append(element)
+      const editor = new Editor({ element, extensions: [Document, Paragraph, Text] })
+      onTestFinished(() => {
+        editor.destroy()
+        element.remove()
+      })
+      const mount = vi.fn(() => editor.view.focus())
+      return { editor, live: makeLiveHandle({ editor, mount }) }
+    }
+    const type = (text: string): void => {
+      for (const key of text) fireEvent.keyDown(document.body, { key })
+    }
+    async function openBlock(blockId = 'BLK_1') {
+      const view = render(<Harness />)
+      act(() => latest?.rovingEditor.mount(blockId, ''))
+      await waitFor(() => expect(capturedOnReady).not.toBeNull())
+      return view
+    }
+    const load = (live: RovingEditorHandle) => act(async () => capturedOnReady?.(live, MockSurface))
+
+    it('goes into the block, also past a second mount of it', async () => {
+      await openBlock()
+      type('mi')
+      act(() => latest?.rovingEditor.mount('BLK_1', ''))
+      type('lk')
+      const { editor, live } = liveEditor()
+      await load(live)
+      expect(editor.getText()).toBe('milk')
+    })
+
+    it('is not for another block', async () => {
+      await openBlock()
+      type('mi')
+      act(() => latest?.rovingEditor.mount('BLK_2', ''))
+      type('eggs')
+      const { editor, live } = liveEditor()
+      await load(live)
+      expect(editor.getText()).toBe('eggs')
+    })
+
+    it.each<[string, (view: { unmount: () => void }) => void]>([
+      ['the block is left', () => latest?.rovingEditor.unmount()],
+      ['the page is left', ({ unmount }) => unmount()],
+    ])('is kept no more once %s', async (_, leave) => {
+      const view = await openBlock()
+      expect(fireEvent.keyDown(document.body, { key: 'm' })).toBe(false)
+      act(() => leave(view))
+      expect(fireEvent.keyDown(document.body, { key: 'm' })).toBe(true)
+    })
   })
 
   it('transfers a pre-load onUpdate callback to the live editor on adopt', async () => {
