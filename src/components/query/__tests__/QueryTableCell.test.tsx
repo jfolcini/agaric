@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -332,6 +332,26 @@ describe('a query table cell against the mock backend', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Billable' }))
     expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything())
     expect(await screen.findByRole('checkbox', { checked: false })).toBeInTheDocument()
+  })
+
+  it('a press on a yes/no undone before it is read back is taken back, and the next one shows', async () => {
+    const id = SEED_IDS.BLOCK_MTG_1
+    render(
+      <QueryCheckboxCell
+        block={makeBlock({ id, content: 'Plan', page_id: SEED_IDS.PAGE_MEETINGS })}
+        label="Billable"
+        prop={makePropertyRow({ key: 'billable', value_bool: 0 })}
+      />,
+    )
+    const checkbox = screen.getByRole('checkbox', { name: 'Billable' })
+    await userEvent.click(checkbox)
+    expect(checkbox).toBeChecked()
+    await waitFor(() => expect(latestUndoEntry(SEED_IDS.PAGE_MEETINGS)).toBeDefined())
+    await act(() => useUndoStore.getState().undo(SEED_IDS.PAGE_MEETINGS))
+    expect(checkbox).toHaveAttribute('aria-checked', 'false')
+    mockedInvoke.mockReturnValue(new Promise(() => {}))
+    await userEvent.click(checkbox)
+    expect(checkbox).toBeChecked()
   })
 
   it('keeps a value that is no yes or no readable beside its checkbox', async () => {
