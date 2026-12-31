@@ -60,11 +60,10 @@
 // workflow, or the invariant-core sources it names.
 //
 // Parsing is line-based, per the convention the other workflow guards follow
-// (`check-workflow-liveness.mjs`, `check-bench-lane-coverage.mjs`): scripts/
-// carries no YAML or TOML runtime dependency. `js-yaml` and `smol-toml` are
-// present in this tree only as `overrides` — transitive security pins, not
-// declared dependencies — so importing them would be a lie about what the
-// script needs.
+// (`check-bench-lane-coverage.mjs`): scripts/ carries no YAML or TOML runtime
+// dependency. `js-yaml` and `smol-toml` are present in this tree only as
+// `overrides` — transitive security pins, not declared dependencies — so
+// importing them would be a lie about what the script needs.
 //
 // Usage:
 //   node scripts/check-mutants-scope.mjs

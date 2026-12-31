@@ -259,9 +259,8 @@ export function reproducersFor({ artifacts, log }, prefixes) {
  * concurrency group superseding the run — so the targets it cut short found
  * nothing, and there is no line a reader could ever "fix and remove" the way
  * the tracking issue instructs. Filing it fanned one click out into seven
- * unfixable findings. The lane's own result is `report-scheduled-failures`'
- * signal (#3359), which reports it as `⚠️ cancelled` already. A job-level
- * timeout reports `failure`, not `cancelled`, and still lands here per-target.
+ * unfixable findings. A job-level timeout reports `failure`, not `cancelled`,
+ * and still lands here per-target.
  * Findings from targets that DID run (a crash, a build break) are unaffected:
  * a cancellation does not unmake them.
  */
@@ -614,8 +613,7 @@ function findTrackingIssue(repo) {
  * means "clean", rather than "the artifact was lost" or "the job died before
  * it could report". Keyed on the per-target statuses, not on `jobStatus`: a
  * lane whose targets all passed and whose JOB then failed in a later step (the
- * corpus save, say) has still found nothing, and that failure is
- * `report-scheduled-failures`' to report.
+ * corpus save, say) has still found nothing.
  *
  * @param {{ status: string }[]} results
  */
@@ -650,10 +648,8 @@ export function isRetestedEachRun(id) {
  * resolved itself left the issue asserting the opposite of the lane's current
  * state forever (#5110: 44 minutes after seven `[not-run]` lines were filed for
  * a cancelled run, the next run fuzzed all seven clean and logged that it was
- * leaving the issue as it found it). Both sibling filers already close on an
- * empty set — `file-mutation-survivors.mjs` closes an area's issue when nothing
- * survives there, `file-scheduled-failures.mjs` when every lane is green — and a
- * closed issue is reopened by `findTrackingIssue` the moment a finding returns.
+ * leaving the issue as it found it). A closed issue is reopened by
+ * `findTrackingIssue` the moment a finding returns.
  *
  * Emptying the block matters as much as the close: a finding id is the dedup
  * key, so a stale `[not-run] fts_strip: …` line left in the block would swallow
