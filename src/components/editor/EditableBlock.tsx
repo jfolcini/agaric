@@ -17,6 +17,7 @@ import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { useFileDrop } from '@/components/editor/useFileDrop'
 import { getActiveEditor } from '@/editor/active-editor'
+import { clearHistory } from '@/editor/clear-history'
 import { type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
@@ -41,9 +42,15 @@ import { dropDraft } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { attachFile } from '@/stores/attach-file'
 import { useBlockStore } from '@/stores/blocks'
-import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import {
+  forEachPageStore,
+  type PageBlockState,
+  usePageBlockStore,
+  usePageBlockStoreApi,
+} from '@/stores/page-blocks'
 import { pictureInserted } from '@/stores/removed-pictures'
 import { latestUndoEntry } from '@/stores/undo'
+import { holdUndoWhile } from '@/stores/undo-holds'
 import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
 /** The kinds a link appended to a block's text stays inside of. */
@@ -66,14 +73,13 @@ function takesPageLink(content: string): boolean {
 }
 
 /**
- * The words dragged from the line being edited, as a copy of them has them, and taken from it unless
- * a key held down copies; null for a drag from elsewhere.
+ * The words dragged from the line being edited, as a copy of them has them, and taken from it for a
+ * `cut`; null for a drag from elsewhere.
  */
-function draggedWords({ ctrlKey, altKey }: React.DragEvent): DataTransfer | null {
+function draggedWords(type: 'copy' | 'cut'): DataTransfer | null {
   const view = getActiveEditor()?.view
   if (view == null || view.dragging === null || view.state.selection.empty) return null
   const clipboardData = new DataTransfer()
-  const type = ctrlKey || altKey ? 'copy' : 'cut'
   view.dom.dispatchEvent(
     new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }),
   )
@@ -191,6 +197,7 @@ export async function processFileAttachments(
   blockId: string,
   t: TFunction,
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'>,
+  earlier?: readonly Promise<void>[],
 ): Promise<void> {
   for (const file of files) {
     const info = await extractFileInfo(file)
@@ -210,17 +217,23 @@ export async function processFileAttachments(
       // node lands in the doc the user is editing, not a stale/other block). A
       // non-image, or an image dropped onto an unmounted block, stays a plain
       // block attachment.
-      await attachFile(pageId, blockId, attached, (row) => {
-        const { editor, activeBlockId } = rovingEditor
-        if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
-          return false
-        // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
-        const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
-        const alt = MADE_UP_NAME.test(info.filename) ? '' : info.filename
-        chain.insertImage({ src: attachmentRef(row.id), alt }).run()
-        pictureInserted(blockId, row)
-        return true
-      })
+      await attachFile(
+        pageId,
+        blockId,
+        attached,
+        (row) => {
+          const { editor, activeBlockId } = rovingEditor
+          if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
+            return false
+          // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
+          const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
+          const alt = MADE_UP_NAME.test(info.filename) ? '' : info.filename
+          chain.insertImage({ src: attachmentRef(row.id), alt }).run()
+          pictureInserted(blockId, row)
+          return true
+        },
+        earlier,
+      )
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
       notify.success(t('blockTree.attachedFileMessage', { filename: info.filename }))
     } catch (err) {
@@ -244,6 +257,32 @@ export async function attachToBlock(
   if (files.length === 0) return
   await flushActiveDraft()
   await processFileAttachments(files, pageId, blockId, t, rovingEditor)
+}
+
+/**
+ * `land` puts the words just taken from the line being edited in a line of `pageId`: saved together,
+ * so that one undo takes them back to where they were.
+ */
+async function moveWords(
+  pageId: string | null,
+  rovingEditorRef: React.RefObject<RovingEditorHandle>,
+  land: () => void,
+): Promise<void> {
+  const from = useBlockStore.getState().focusedBlockId ?? ''
+  const otherPages: string[] = []
+  forEachPageStore((id, store) => {
+    if (id !== pageId && store.getState().blocksById.has(from)) otherPages.push(id)
+  })
+  const undoGroup = `drag:${performance.now()}`
+  const write = async () => {
+    await flushActiveDraft(undoGroup)
+    land()
+    await flushActiveDraft(undoGroup)
+    const { editor, storedMarkdown, getMarkdown } = rovingEditorRef.current
+    // The editor's own step would take the words from here alone.
+    if (editor !== null && getMarkdown() === storedMarkdown) clearHistory(editor)
+  }
+  await holdUndoWhile(pageId, write, otherPages)
 }
 
 interface EditableBlockProps {
@@ -561,7 +600,8 @@ function EditableBlockInner({
       if (dropped === null) return
       e.preventDefault()
       const caret = textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
-      const data = draggedWords(e) ?? dropped
+      const type = e.ctrlKey || e.altKey ? 'copy' : 'cut'
+      const words = draggedWords(type)
       const land = (): void => {
         const { editor } = rovingEditorRef.current
         if (editor === null) return
@@ -572,12 +612,13 @@ function EditableBlockInner({
         // A divider or a formula opens selected, and a paste would replace it.
         if (!editor.state.selection.empty) editor.commands.createParagraphNear()
         editor.view.focus()
-        pasteData(editor.view.dom, data)
+        pasteData(editor.view.dom, words ?? dropped)
       }
       if (rovingEditorRef.current.editor === null) earlyDrops.current.push(land)
+      else if (words !== null && type === 'cut') void moveWords(rootParentId, rovingEditorRef, land)
       else land()
     },
-    [blockId, content, handleFocus],
+    [blockId, content, handleFocus, rootParentId],
   )
   const handleStaticDrop = useCallback(
     async (e: React.DragEvent<HTMLElement>) => {

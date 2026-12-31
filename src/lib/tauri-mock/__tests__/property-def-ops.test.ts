@@ -1085,3 +1085,17 @@ describe('rename_property_option', () => {
     expect(history(SEED_IDS.SPACE_WORK)).toEqual([])
   })
 })
+
+/** No command gives a space such a name, so `property_names_beyond_a_z.json` has only its absence. */
+it('an import reads a line under a name beyond a to z the space has as a property', () => {
+  const held = [...blocks.values()].find((b) => b['page_id'] === SEED_IDS.PAGE_GETTING_STARTED)
+  properties.set(held?.['id'] as string, new Map([['Größe', { value_text: 'groß' }]]))
+  const { page_id } = call<{ page_id: string }>('import_markdown', {
+    content: 'bench\nGröße:: breit\nLänge:: 5\n',
+    filename: 'Garden.md',
+    dialect: 'Markdown',
+    spaceId: SPACE,
+  })
+  const texts = [...blocks.values()].filter((b) => b['parent_id'] === page_id)
+  expect(texts.map((b) => b['content'])).toEqual(['bench\nLänge:: 5'])
+})

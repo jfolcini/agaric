@@ -7,9 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
-import { deferred, stubInvoke, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import {
+  type CommandReturns,
+  deferred,
+  stubInvoke,
+  type TypedInvokeHandlers,
+} from '@/__tests__/helpers/invoke'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import { announce } from '@/lib/announcer'
+import type { OpRef } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -56,6 +62,14 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockDatePic
   }
 }
 
+const DATE_REF: OpRef = { device_id: 'dev1', seq: 5 }
+
+/** The row `set_due_date` and `set_scheduled_date` echo back. */
+const datedRow = (args: Record<string, unknown>): CommandReturns['set_due_date'] => ({
+  ...makeBlockRow({ id: args['blockId'] as string }),
+  op_refs: [DATE_REF],
+})
+
 /**
  * The commands the four mode handlers can reach, each answering what its
  * binding declares; a test overrides the one it is about. Anything else the
@@ -66,8 +80,8 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockDatePic
  */
 function stubDatePickerInvoke(overrides: TypedInvokeHandlers = {}): void {
   stubInvoke(mockedInvoke, {
-    set_due_date: (args) => makeBlockRow({ id: args['blockId'] as string }),
-    set_scheduled_date: (args) => makeBlockRow({ id: args['blockId'] as string }),
+    set_due_date: datedRow,
+    set_scheduled_date: datedRow,
     set_property: (args) => ({
       op_refs: [{ device_id: 'dev1', seq: 11 }],
       ...makeBlockRow({ id: args['blockId'] as string }),
@@ -410,7 +424,7 @@ describe('useBlockDatePicker on a date the block has', () => {
         ['BLOCK_2', null],
       ])
       expect(result.current.datePickerOpen).toBe(false)
-      expect(onNewAction).toHaveBeenCalledWith('PAGE_1')
+      expect(onNewAction).toHaveBeenCalledExactlyOnceWith('PAGE_1', [DATE_REF])
       expect(vi.mocked(announce)).toHaveBeenCalledWith('announce.dateCleared')
     },
   )
@@ -864,7 +878,7 @@ describe('useBlockDatePicker undo notifications', () => {
     useUndoStore.setState({ ...useUndoStore.getState(), onNewAction: onNewActionSpy })
   })
 
-  it('calls onNewAction after setting due date', async () => {
+  it('calls onNewAction with the refs after setting due date', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockDatePicker(params), { wrapper })
 
@@ -876,7 +890,7 @@ describe('useBlockDatePicker undo notifications', () => {
       await result.current.handleDatePick(new Date(2025, 0, 1))
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1')
+    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [DATE_REF])
   })
 
   it('repeat-until forwards the set_property op_refs for ref-addressed undo (#2468)', async () => {

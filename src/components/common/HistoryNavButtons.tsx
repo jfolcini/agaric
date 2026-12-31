@@ -125,7 +125,7 @@ function HistoryButton({ delta }: { delta: -1 | 1 }): React.ReactElement {
         onPointerUp={letGo}
         onPointerLeave={letGo}
         // The journal's date needs Forward's room in a window as narrow.
-        className={cn(delta === 1 && 'max-[380px]:hidden')}
+        className={cn(delta === 1 && 'max-[390px]:hidden')}
       >
         {delta === -1 ? <ArrowLeft /> : <ArrowRight />}
       </IconButton>

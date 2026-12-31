@@ -2330,9 +2330,11 @@ export const pagesHandlers = {
     // result panel's "N properties" branch is exercised in dev-preview rather
     // than hardcoded to 0. (Frontmatter and `#tag` parsing are intentionally
     // NOT modelled here.)
+    const spaceNames = propertyNamesOf(spaceId ?? null)
     const propertiesSet = lines.filter((line) => {
       const match = /^\s*([^\s:][^:]*)::\s+(\S.*)$/.exec(line)
-      return match !== null && importKeepsProperty(spaceId, match[1] ?? '', (match[2] ?? '').trim())
+      const key = match && knownPropertyKey(match[1] ?? '', spaceNames)
+      return key !== null && importKeepsProperty(spaceId, key, (match?.[2] ?? '').trim())
     }).length
 
     // A title under `Tag/` brings its tag, made first.
@@ -2365,7 +2367,7 @@ export const pagesHandlers = {
     // can render a determinate bar from the very first event).
     // The mock stamps no property on a block, so a task line's Tasks fields stay
     // its text.
-    const parsed = parseMarkdownFile(lines.join('\n'), propertyNamesOf(spaceId ?? null))
+    const parsed = parseMarkdownFile(lines.join('\n'), spaceNames)
     const parsedLines = parsed.map((block) => block.contentAsWritten)
     const blocksTotal = parsedLines.length
 

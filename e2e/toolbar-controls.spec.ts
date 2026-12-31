@@ -730,6 +730,34 @@ test('the mouse gets from a picture to its size bar, wide or narrow @editor @att
   await expect(bar.getByRole('radio', { name: 'Full (100%)' })).toBeChecked()
 })
 
+test('the size bar of a picture stays inside a view a wide side pane narrows @editor @attachments @sidepane', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric:sidePaneShare', '70'))
+  await page.setViewportSize({ width: 1200, height: 700 })
+  await waitForBoot(page)
+  await attachFile(page, BLOCK_GS_1, 'wide.png', 'image/png', await drawnPng(page, 1200, 700))
+  await openPage(page, 'Getting Started')
+  await page
+    .locator(`li[data-block-id="${SEED_IDS.BLOCK_GS_2}"] [data-type="block-link"]`)
+    .click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('complementary', { name: /^Side pane: / })).toBeVisible()
+  const picture = page.getByTestId('image-resize-wrapper')
+  await expect(picture.locator('img')).toBeVisible()
+  await picture.focus()
+  const bar = page.getByTestId('image-resize-toolbar')
+  /** How far the bar reaches past the view's edges. */
+  const past = async () => {
+    const [on, view] = [await bar.boundingBox(), await page.locator('#main-content').boundingBox()]
+    if (!on || !view) throw new Error('size bar or view: no bounding box')
+    return Math.max(view.x - on.x, on.x + on.width - view.x - view.width, 0)
+  }
+  await expect.poll(past).toBe(0)
+  // And where the view is made another width with the bar open.
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await expect.poll(past).toBe(0)
+})
+
 test.describe('Image resize / align toolbar (#1170) @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)

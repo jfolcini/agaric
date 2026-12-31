@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { copyBlocksAs } from '@/components/block-tree/copy-blocks'
+import { blocksAsText, copyBlocksAs } from '@/components/block-tree/copy-blocks'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
@@ -18,9 +18,11 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import type { CopiedForms } from '@/lib/clipboard'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import { isMac } from '@/lib/platform'
+import { invalidatePropertyKeysCache } from '@/lib/property-keys-cache'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 type PageStore = ReturnType<typeof createPageBlockStore>
 const mounted = vi.hoisted(() => [] as PageStore[])
@@ -114,6 +116,26 @@ describe('useBlockCopy', () => {
     await setup(day).copy(['B'], false)
     expect(asked).toEqual([['B']])
     expect(writeCopy.mock.calls[0]?.[0].documentText).toBe('- B\n')
+  })
+
+  it('a property named beyond a to z stays out of what other programs read, as any other', async () => {
+    const documentText = '- table\n  Größe:: 5\n  height:: 6\n'
+    stubInvoke(vi.mocked(invoke), {
+      get_blocks_source: () => documentText,
+      list_property_keys: () => ['Größe', 'height'],
+    })
+    useSpaceStore.setState({ currentSpaceId: 'S' })
+    onTestFinished(() => {
+      useSpaceStore.setState({ currentSpaceId: null })
+      invalidatePropertyKeysCache()
+    })
+
+    await setup(dayOf('DAY_0', 'A')).copy(['A'], false)
+
+    const forms = writeCopy.mock.calls[0]?.[0] as CopiedForms
+    expect(forms).toMatchObject({ documentText, text: '- table\n' })
+    expect(forms.html).toContain('<li>table</li>')
+    expect(await blocksAsText([['A']], 'markdown')).toBe('- table\n')
   })
 
   it('with nothing to copy it leaves the clipboard, and a cut leaves the block', async () => {

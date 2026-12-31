@@ -87,9 +87,7 @@ export class FakeTasks implements PageTaskSource {
   setTask = vi.fn<PageTaskSource['setTask']>((id, state) => {
     this.setBlock(id, { todo_state: state })
   })
-  setKind = vi.fn<PageTaskSource['setKind']>((id, { task }) => {
-    void this.setTask(id, task)
-  })
+  setKind = vi.fn<PageTaskSource['setKind']>((id, { task }) => this.setTask(id, task))
   cyclePriority = vi.fn((id: string) => {
     this.setBlock(id, { priority: NEXT_PRIORITY[this.blocks.get(id)?.priority ?? ''] ?? '1' })
   })

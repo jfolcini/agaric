@@ -1676,6 +1676,26 @@ describe('a task marker typed at a block’s start', () => {
       expect(block()).toBe('[ ] milk')
     })
 
+    it.each([
+      ['a task for Enter', false],
+      ['text again when the save is refused', true],
+    ])('undone and redone before that save is answered, is %s', async (_, refused) => {
+      const { tasks, editor, block, refuse } = refusable()
+      act(() => void editor.commands.undo())
+      act(() => void editor.commands.redo())
+      expect(block()).toBe('milk')
+
+      if (refused) {
+        await refuse()
+        expect(block()).toBe('[ ] milk')
+        return
+      }
+      tasks.setTask.mockClear()
+      act(() => void editor.commands.setTextSelection(3))
+      expect(pressIn(editor, 'Enter')).toBe(true)
+      expect(tasks.setTask).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'TODO')
+    })
+
     it('is the last one typed', async () => {
       const { tasks, editor, type } = open('milk')
       const settles: Array<() => void> = []

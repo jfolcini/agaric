@@ -228,7 +228,7 @@ import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
-import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
+import { allUndoHolds, holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 const BlockDatePicker = lazyPart(() =>
@@ -639,7 +639,7 @@ function PageModeDocument({
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
       setDueDate: (id: string, date: string | null) => void
-      setKind: (id: string, kind: TaskOrList) => void
+      setKind: (id: string, kind: TaskOrList) => Promise<void> | void
       setListStyle: (id: string, style: ListStyle, always?: boolean) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
@@ -1187,15 +1187,17 @@ function PageModeDocument({
     // reads the page again itself.
     const attach = (id: string, files: File[], inline: boolean): void => {
       let attached = false
+      const earlier = allUndoHolds()
       void afterSave(id, async () => {
         attached = true
-        await processFileAttachments(files, save.pageId, id, t, {
+        const caret = {
           editor: inline ? editor : null,
           // Read once uploaded, as block mode's roving handle is: the caret may have moved on.
           get activeBlockId() {
             return cursorBlock()
           },
-        })
+        }
+        await processFileAttachments(files, save.pageId, id, t, caret, earlier)
       }).then(() => {
         // The block was gone, or its save failed: say so rather than drop the files.
         if (!attached) notify.error(t('blockTree.attachFileFailed'))
@@ -1227,8 +1229,8 @@ function PageModeDocument({
       setTask: (id, state) => afterSave(id, () => setTask(id, state)),
       setKind: (id, { task, style }) => {
         // The task may still be on its way, so the style is written where the block shows it already.
-        if (style === 'none') void actions.current.setTask(id, task)
-        else actions.current.setListStyle(id, style, true)
+        if (style === 'none') return actions.current.setTask(id, task)
+        actions.current.setListStyle(id, style, true)
       },
       // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
@@ -1502,7 +1504,7 @@ function PageModeDocument({
           const before = beforeTask.get(id)
           return before !== undefined && blockById(doc, id)?.eq(before) === true
         })
-        for (const [id, kind] of given) actions.current.setKind(id, kind)
+        for (const [id, kind] of given) void actions.current.setKind(id, kind)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(

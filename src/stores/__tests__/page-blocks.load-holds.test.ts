@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { type CommandReturns, deferred, deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import {
@@ -157,16 +157,18 @@ beforeEach(() => {
       ...(await lands(blockId as string, { todo_state: state as string })),
       op_refs: [],
     }),
-    set_priority: ({ blockId, level }) => lands(blockId as string, { priority: level as string }),
+    set_priority: async ({ blockId, level }) =>
+      withOps(await lands(blockId as string, { priority: level as string })),
     set_property: async ({ blockId, key, value }) => ({
       ...(await lands(blockId as string, {
         [key as string]: (value as { value_text: string }).value_text,
       })),
       op_refs: [],
     }),
-    set_due_date: ({ blockId, date }) => lands(blockId as string, { due_date: date as string }),
-    set_scheduled_date: ({ blockId, date }) =>
-      lands(blockId as string, { scheduled_date: date as string }),
+    set_due_date: async ({ blockId, date }) =>
+      withOps(await lands(blockId as string, { due_date: date as string })),
+    set_scheduled_date: async ({ blockId, date }) =>
+      withOps(await lands(blockId as string, { scheduled_date: date as string })),
     set_property_batch: async ({ blockIds, key, value }) => {
       await lands((blockIds as string[])[0] as string, { [key as string]: value })
       return { updated: 1, op_refs: [] }

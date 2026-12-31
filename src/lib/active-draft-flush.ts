@@ -40,7 +40,7 @@
 
 interface Registration {
   blockId: string
-  flush: () => Promise<void>
+  flush: (undoGroup?: string) => Promise<void>
 }
 
 let registration: Registration | null = null
@@ -52,7 +52,10 @@ let registration: Registration | null = null
  * stale unregister (e.g. from an unrelated block's effect cleanup running
  * out of order) clobbering a newer registration.
  */
-export function registerActiveDraftFlush(blockId: string, flush: () => Promise<void>): () => void {
+export function registerActiveDraftFlush(
+  blockId: string,
+  flush: (undoGroup?: string) => Promise<void>,
+): () => void {
   registration = { blockId, flush }
   return () => {
     if (registration?.blockId === blockId) registration = null
@@ -64,7 +67,8 @@ export function registerActiveDraftFlush(blockId: string, flush: () => Promise<v
  * any is registered. Resolves immediately (no-op) when no block is focused.
  * Export entry points MUST `await` this before reading a page's markdown so
  * a just-typed, still-debouncing edit is durably committed first.
+ * `undoGroup` as for `edit`.
  */
-export async function flushActiveDraft(): Promise<void> {
-  if (registration) await registration.flush()
+export async function flushActiveDraft(undoGroup?: string): Promise<void> {
+  if (registration) await registration.flush(undoGroup)
 }

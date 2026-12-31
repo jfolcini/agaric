@@ -2882,21 +2882,25 @@ pub async fn set_priority<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     level: Option<String>,
-) -> Result<BlockRow, AppError> {
+) -> Result<WithOps<BlockRow>, AppError> {
     // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["priority".to_owned()]);
-    let result = set_priority_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        active_id,
-        level,
-    )
+    let result = capture_op_refs(async {
+        set_priority_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            active_id,
+            level,
+        )
+        .await
+        .map(Into::into)
+    })
     .await
     .map_err(sanitize_internal_error)?;
     emit_property_changed_events(&app, events);
-    Ok(result.into())
+    Ok(result)
 }
 
 /// Tauri command: set due date on a block. Delegates to [`set_due_date_inner`].
@@ -2906,21 +2910,25 @@ pub async fn set_due_date<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     date: Option<String>,
-) -> Result<BlockRow, AppError> {
+) -> Result<WithOps<BlockRow>, AppError> {
     // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["due_date".to_owned()]);
-    let result = set_due_date_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        active_id,
-        date,
-    )
+    let result = capture_op_refs(async {
+        set_due_date_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            active_id,
+            date,
+        )
+        .await
+        .map(Into::into)
+    })
     .await
     .map_err(sanitize_internal_error)?;
     emit_property_changed_events(&app, events);
-    Ok(result.into())
+    Ok(result)
 }
 
 /// Tauri command: set scheduled date on a block. Delegates to [`set_scheduled_date_inner`].
@@ -2930,21 +2938,25 @@ pub async fn set_scheduled_date<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     date: Option<String>,
-) -> Result<BlockRow, AppError> {
+) -> Result<WithOps<BlockRow>, AppError> {
     // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["scheduled_date".to_owned()]);
-    let result = set_scheduled_date_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        active_id,
-        date,
-    )
+    let result = capture_op_refs(async {
+        set_scheduled_date_inner(
+            ctx.pool(),
+            ctx.device_id(),
+            ctx.materializer(),
+            active_id,
+            date,
+        )
+        .await
+        .map(Into::into)
+    })
     .await
     .map_err(sanitize_internal_error)?;
     emit_property_changed_events(&app, events);
-    Ok(result.into())
+    Ok(result)
 }
 
 /// Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].

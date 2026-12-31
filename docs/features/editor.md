@@ -347,7 +347,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (a right-click on a card, which opens it there, or `Shift+F10`) edits the card, inserts an emoji in it, connects it, lists its connections, opens the Blocks view at it, copies a link to it or deletes it.
   A selected card shows over the ones it overlaps.
   Each move, resize or restyle is one undo step, and the message of an undo names it.
-  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code and `$$` formulas stay as they are.
+  Markdown pasted into a card is lines of its text, without the signs of headings, lists and quotes; numbers, the boxes of tasks, fenced code, `$$` formulas and the dashes of a list with an amount in it (`- 20 EUR`) stay as they are.
 - **Tasks on cards**: a card shows its block's checkbox, a done or cancelled one struck through, with its priority and dates under the text.
   They are there to read: tick a task or change its date in the Blocks view.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards, and selects it, so `Delete` takes it away again.
@@ -553,7 +553,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   A line break at the end of a copied line is left out.
   A long paste shows *Pasting…* until its blocks are in.
 - **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
-  Words dragged from the line you are writing in move there; hold `Ctrl` (`Option` on a Mac) to copy them.
+  Words dragged from the line you are writing in move there, as one undo step; hold `Ctrl` (`Option` on a Mac) to copy them.
 - **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.

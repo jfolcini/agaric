@@ -10,6 +10,7 @@ import {
   focusBlockById,
   ipc,
   pageTitle,
+  passUndoGroupWindow,
   selectEditorRange,
   test,
   waitForBoot,
@@ -453,6 +454,35 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
     await dragBefore(page, { x: middle, y }, 'butter')
 
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy today', 'and bread butter'])
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy bread today', 'and butter'])
+    await page.keyboard.press('Control+y')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy today', 'and bread butter'])
+  })
+
+  test('a word dragged out of a line just typed in: one undo takes back the move alone', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, 'A typed word moved', [
+      [0, 'buy bread'],
+      [0, 'and butter'],
+    ])
+    await openPageByTitle(page, 'A typed word moved')
+    await focusBlockById(page, ids[0] as string)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' today')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy bread today', 'and butter'])
+    await passUndoGroupWindow()
+    await selectEditorRange(page, 'buy '.length, 'buy bread '.length)
+    const { middle, y } = await placeOf(page, 'bread')
+    await dragBefore(page, { x: middle, y }, 'butter')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy today', 'and bread butter'])
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy bread today', 'and butter'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy bread', 'and butter'])
   })
 })
 

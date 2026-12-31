@@ -1447,12 +1447,15 @@ export const propertiesHandlers = {
     const b = liveBlock(a['blockId'] as string)
     const fromLevel = (b['priority'] as string | null) ?? null
     b['priority'] = (a['level'] as string | null) ?? null
-    pushOp('set_priority', {
+    const { device_id, seq } = pushOp('set_priority', {
       block_id: a['blockId'],
       level: b['priority'],
       from_level: fromLevel,
     })
-    return propertiesChanged([a['blockId'] as string], ['priority'], { ...b })
+    return propertiesChanged([a['blockId'] as string], ['priority'], {
+      ...b,
+      op_refs: [{ device_id, seq }],
+    })
   },
 
   set_due_date: (args) => {
@@ -1462,12 +1465,15 @@ export const propertiesHandlers = {
     const b = liveBlock(a['blockId'] as string)
     const fromDate = (b['due_date'] as string | null) ?? null
     b['due_date'] = date
-    pushOp('set_due_date', {
+    const { device_id, seq } = pushOp('set_due_date', {
       block_id: a['blockId'],
       date: b['due_date'],
       from_date: fromDate,
     })
-    return propertiesChanged([a['blockId'] as string], ['due_date'], { ...b })
+    return propertiesChanged([a['blockId'] as string], ['due_date'], {
+      ...b,
+      op_refs: [{ device_id, seq }],
+    })
   },
 
   set_scheduled_date: (args) => {
@@ -1477,12 +1483,15 @@ export const propertiesHandlers = {
     const b = liveBlock(a['blockId'] as string)
     const fromDate = (b['scheduled_date'] as string | null) ?? null
     b['scheduled_date'] = date
-    pushOp('set_scheduled_date', {
+    const { device_id, seq } = pushOp('set_scheduled_date', {
       block_id: a['blockId'],
       date: b['scheduled_date'],
       from_date: fromDate,
     })
-    return propertiesChanged([a['blockId'] as string], ['scheduled_date'], { ...b })
+    return propertiesChanged([a['blockId'] as string], ['scheduled_date'], {
+      ...b,
+      op_refs: [{ device_id, seq }],
+    })
   },
 
   // ---------------------------------------------------------------------------

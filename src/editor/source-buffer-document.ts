@@ -821,8 +821,8 @@ export function parseDocument(
  * a space before it. So `- x` and `* x` are bulleted blocks, `1. x` a numbered
  * one, `+ x` a plain one and `- [ ] x` a task.
  */
-export function parsePastedText(text: string): DocumentBlock[] {
-  return readPastedText(text).blocks
+export function parsePastedText(text: string, names: PropertyNames = []): DocumentBlock[] {
+  return readPastedText(text, names).blocks
 }
 
 /**

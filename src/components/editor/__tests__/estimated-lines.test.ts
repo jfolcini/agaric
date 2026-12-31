@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { estimatedLines } from '@/components/editor/estimated-lines'
+import { estimatedLines, estimatedRowHeight } from '@/components/editor/estimated-lines'
 
 const DESKTOP = 1280
 const PHONE = 390
+
+it('goes by the room the view has, not the window', () => {
+  const view = document.createElement('main')
+  view.id = 'main-content'
+  document.body.append(view)
+  const heightIn = (width: number) => {
+    Object.defineProperty(view, 'clientWidth', { value: width, configurable: true })
+    return estimatedRowHeight('x'.repeat(78), 0)
+  }
+  expect(heightIn(PHONE)).toContain('* 2 +')
+  expect(heightIn(DESKTOP)).toContain('* 1 +')
+  view.remove()
+})
 
 describe('estimatedLines', () => {
   it.each([
@@ -17,7 +30,7 @@ describe('estimatedLines', () => {
   })
 
   it('wraps sooner on a phone', () => {
-    expect(estimatedLines('x'.repeat(84), PHONE, 0)).toBe(2)
+    expect(estimatedLines('x'.repeat(78), PHONE, 0)).toBe(2)
   })
 
   it('wraps sooner under other blocks, whose indents narrow the line', () => {

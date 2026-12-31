@@ -43,6 +43,18 @@ describe('pinnedToolbarCover', () => {
     expect(pinnedToolbarCover()).toBe(45 + 24)
   })
 
+  it.each([
+    [
+      'block mode',
+      '<li data-block-id="B1"><div class="ProseMirror" style="padding-bottom: 10px"><p>text</p></div></li>',
+    ],
+    ['page mode', '<div data-page-block-id="B1" style="padding-bottom: 10px"><p>text</p></div>'],
+  ])('leaves the whole row clear, the room under its words too, in %s', (_mode, block) => {
+    layOut(block + BAR)
+    placeCursor()
+    expect(pinnedToolbarCover()).toBe(45 + 10)
+  })
+
   it('leaves out the chips of another block', () => {
     layOut(`<li data-block-id="B1"><p>text</p></li><li data-block-id="B2">${CHIPS}</li>${BAR}`)
     placeCursor()

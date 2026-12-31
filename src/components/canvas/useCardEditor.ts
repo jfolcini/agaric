@@ -80,6 +80,7 @@ export interface CardEditor extends CardEditing {
 }
 
 const NUMBERED = /^\d+\./
+const SIGN = /^[-+]\s/
 const SIGNED_AMOUNT = /^[-+]\s+\p{Sc}?\s*\d/u
 const CALLOUT = /^\s*>\s\[!/
 
@@ -89,13 +90,23 @@ const unquoted = (line: string): string =>
 
 /**
  * A line of Markdown without what makes it a heading or a list item. Its indent stays, and what
- * says something as text too: a numbered item's number, a task's box, and the `-` or `+` before an
- * amount, which may be its sign.
+ * says something as text too: a numbered item's number, a task's box, and with `signed` a `-` or `+`.
  */
-function unmarked(line: string): string {
+function unmarked(line: string, signed: boolean): string {
   const text = line.trimStart()
-  if (NUMBERED.test(text) || SIGNED_AMOUNT.test(text)) return line
+  if (NUMBERED.test(text) || (signed && SIGN.test(text))) return line
   return line.slice(0, line.length - text.length) + stripBlockMarker(text)
+}
+
+/**
+ * For each of `lines`, whether it is in a list with an amount after a `-` or `+`, which may be the
+ * amount's sign: every item keeps its own there, so that the list still reads as one.
+ */
+function inSignedList(lines: readonly string[]): boolean[] {
+  let list = 0
+  const listOf = lines.map((line) => (/^\S/.test(line) && !SIGN.test(line) ? ++list : list))
+  const signed = new Set(listOf.filter((_, at) => SIGNED_AMOUNT.test(lines[at]?.trimStart() ?? '')))
+  return listOf.map((of) => signed.has(of))
 }
 
 /**
@@ -125,6 +136,7 @@ function verbatimEnd(line: string, rest: readonly string[]): ((line: string) => 
 function asLines(text: string): InlineNode[] {
   const nodes: InlineNode[] = []
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+  const signed = inSignedList(lines.map(unquoted))
   let verbatim: { ends: (line: string) => boolean; quoted: boolean } | null = null
   for (const [at, line] of lines.entries()) {
     if (at > 0) nodes.push({ type: 'hardBreak' })
@@ -132,7 +144,7 @@ function asLines(text: string): InlineNode[] {
     if (verbatim === null) {
       // A backslash before the next line is the mark of the break between them.
       const words = at < lines.length - 1 ? inner.replace(/(?<!\\)\\$/, '') : inner
-      nodes.push(...parseLine(unmarked(words)))
+      nodes.push(...parseLine(unmarked(words, signed[at] === true)))
       const ends = verbatimEnd(inner, lines.slice(at + 1))
       if (ends !== null) verbatim = { ends, quoted: inner !== line }
       continue

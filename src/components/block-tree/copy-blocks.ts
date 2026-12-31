@@ -14,10 +14,12 @@ import { rememberCopy, writeCopy, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { fetchPropertyKeysOnce } from '@/lib/property-keys-cache'
 import { outlineOf, withFoldedSections } from '@/lib/section-fold'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 /** The blocks to copy of one page, each with everything under it. */
 export interface PageSelection {
@@ -84,6 +86,10 @@ async function documentTextOf(rootsByPage: string[][], withChildren = true): Pro
   return texts.filter((page) => page !== '').join('\n')
 }
 
+/** The property names of the space shown: a copied block's `Größe:: 5` is text without them. */
+const propertyNames = (): Promise<string[]> =>
+  fetchPropertyKeysOnce(useSpaceStore.getState().currentSpaceId)
+
 /**
  * Put each page's `roots`, `withChildren` with their subtrees, on the clipboard, for Agaric and
  * for other apps (`block-clipboard.ts`). Resolves their Document text; `''`,
@@ -93,8 +99,11 @@ export async function copyBlocks(rootsByPage: string[][], withChildren = true): 
   const text = await documentTextOf(rootsByPage, withChildren)
   if (text.trim() === '') return ''
   // Loaded on the first copy: it parses and writes Markdown.
-  const { copiedForms } = await import('@/editor/block-clipboard')
-  await writeCopy(copiedForms(text))
+  const [{ copiedForms }, names] = await Promise.all([
+    import('@/editor/block-clipboard'),
+    propertyNames(),
+  ])
+  await writeCopy(copiedForms(text, names))
   return text
 }
 
@@ -105,8 +114,11 @@ export async function blocksAsText(
 ): Promise<string> {
   const text = await documentTextOf(rootsByPage)
   if (text.trim() === '') return ''
-  const { markdownOf, plainTextOf } = await import('@/editor/block-clipboard')
-  return form === 'markdown' ? markdownOf(text) : plainTextOf(text)
+  const [{ markdownOf, plainTextOf }, names] = await Promise.all([
+    import('@/editor/block-clipboard'),
+    propertyNames(),
+  ])
+  return form === 'markdown' ? markdownOf(text, names) : plainTextOf(text, names)
 }
 
 /** Copy `blocksAsText`. Whether there was anything to copy. */

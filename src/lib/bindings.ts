@@ -364,11 +364,11 @@ export const commands = {
 	 * Log-on-error pattern (mirror of) so a transient emit failure
 	 * does not propagate as a command error.
 	 */
-	setPriority: (blockId: BlockId, level: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_priority", { blockId, level }, options)),
+	setPriority: (blockId: BlockId, level: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("set_priority", { blockId, level }, options)),
 	/** Tauri command: set due date on a block. Delegates to [`set_due_date_inner`]. */
-	setDueDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_due_date", { blockId, date }, options)),
+	setDueDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("set_due_date", { blockId, date }, options)),
 	/** Tauri command: set scheduled date on a block. Delegates to [`set_scheduled_date_inner`]. */
-	setScheduledDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_scheduled_date", { blockId, date }, options)),
+	setScheduledDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("set_scheduled_date", { blockId, date }, options)),
 	/**
 	 * Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].
 	 * 

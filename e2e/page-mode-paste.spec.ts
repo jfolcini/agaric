@@ -85,6 +85,38 @@ test.describe('page mode takes pastes from outside (#5691) @editor @pages', () =
     await expect(pageTitle(page)).toHaveText('Late picture of the lake')
   })
 
+  test('what is typed while two dropped files are stored is saved', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Two files', [
+      [0, 'alpha'],
+      [0, 'beta'],
+    ])
+    await openInPageMode(page, 'Two files', 2)
+    await holdAnswer(page, 'add_attachment_with_bytes')
+    await page.locator(`${PAGE_EDITOR} [data-page-block-id="${ids[1]}"] p`).evaluate((el) => {
+      const dataTransfer = new DataTransfer()
+      for (const name of ['one.txt', 'two.txt']) {
+        dataTransfer.items.add(new File([name], name, { type: 'text/plain' }))
+      }
+      const { left: clientX, top: clientY } = el.getBoundingClientRect()
+      const init = { bubbles: true, cancelable: true, dataTransfer, clientX, clientY }
+      el.dispatchEvent(new DragEvent('dragover', init))
+      el.dispatchEvent(new DragEvent('drop', init))
+    })
+    const files = async () =>
+      (await ipc<{ filename: string }[]>(page, 'list_attachments', { blockId: ids[1] })).map(
+        ({ filename }) => filename,
+      )
+    await expect.poll(files).toEqual(['one.txt'])
+
+    await caret(page, 0, 'end')
+    await page.keyboard.type(' typed')
+    // Longer than the pause a save waits for: it is queued behind the files.
+    await page.waitForTimeout(1500)
+    await answerHeld(page)
+    await expect.poll(async () => (await files()).length).toBe(2)
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['alpha typed', 'beta'])
+  })
+
   test('HTML from a web page becomes a heading block and a paragraph block with its marks, and they stay', async ({
     page,
   }) => {

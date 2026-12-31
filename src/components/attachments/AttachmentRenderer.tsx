@@ -743,8 +743,9 @@ export function AttachmentRenderer({
   const recording = useMemo(() => groupRecording(attachments), [attachments])
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
 
-  // One picture may hold the focus while the mouse is on another: the bar goes to the later.
-  const [barOf, setBarOf] = useState<string | null>(null)
+  // One picture may hold the focus while the mouse is on another: the bar goes to the later, and
+  // back to the first when the mouse leaves.
+  const [barsOf, setBarsOf] = useState<readonly string[]>([])
 
   if (attachments.length === 0) return null
 
@@ -781,9 +782,12 @@ export function AttachmentRenderer({
               onImageCaptionChange={onImageCaptionChange}
               onLightboxOpen={onLightboxOpen}
               onImageUrlChange={onImageUrlChange}
-              barOpen={barOf === att.id}
+              barOpen={barsOf.at(-1) === att.id}
               onBarOpenChange={(open) =>
-                setBarOf((shown) => (open ? att.id : shown === att.id ? null : shown))
+                setBarsOf((ids) => [
+                  ...ids.filter((id) => id !== att.id),
+                  ...(open ? [att.id] : []),
+                ])
               }
               fallback={chip(att)}
             />

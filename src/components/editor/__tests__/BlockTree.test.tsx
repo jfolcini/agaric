@@ -547,9 +547,9 @@ const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
   set_todo_state: (args) => withOps(makeBlockRow({ id: argBlockId(args) })),
   set_todo_state_batch: (args) =>
     withOps({ updated: (args['blockIds'] as string[] | undefined)?.length ?? 0 }),
-  set_priority: (args) => makeBlockRow({ id: argBlockId(args) }),
-  set_due_date: (args) => makeBlockRow({ id: argBlockId(args) }),
-  set_scheduled_date: (args) => makeBlockRow({ id: argBlockId(args) }),
+  set_priority: (args) => withOps(makeBlockRow({ id: argBlockId(args) })),
+  set_due_date: (args) => withOps(makeBlockRow({ id: argBlockId(args) })),
+  set_scheduled_date: (args) => withOps(makeBlockRow({ id: argBlockId(args) })),
   create_page_in_space: () => 'NEW_PAGE_ID_00000000000000',
   add_attachment_with_bytes: (args) => ({
     id: 'ATT_1',
@@ -3319,12 +3319,14 @@ describe('BlockTree schedule slash command', () => {
 
     stubBlockTree({
       set_scheduled_date: () =>
-        makeBlockRow({
-          id: 'A',
-          content: 'Some block',
-          position: 0,
-          scheduled_date: '2025-03-15',
-        }),
+        withOps(
+          makeBlockRow({
+            id: 'A',
+            content: 'Some block',
+            position: 0,
+            scheduled_date: '2025-03-15',
+          }),
+        ),
     })
 
     // Simulate selecting March 15, 2025 from the calendar
@@ -5094,7 +5096,9 @@ describe('BlockTree handleDatePick date format', () => {
 
     stubBlockTree({
       set_due_date: () =>
-        makeBlockRow({ id: 'A', content: 'Some block', position: 0, due_date: '2025-03-15' }),
+        withOps(
+          makeBlockRow({ id: 'A', content: 'Some block', position: 0, due_date: '2025-03-15' }),
+        ),
     })
 
     // Simulate selecting March 15, 2025 from the calendar
@@ -5614,13 +5618,15 @@ describe('DatePickerOverlay text input', () => {
           ? { items: tree.slice(0, 1), next_cursor: null, has_more: false, total_count: null }
           : emptyPage,
       set_due_date: () =>
-        makeBlockRow({
-          id: 'A',
-          content: 'Some block',
-          parent_id: 'PAGE_1',
-          position: 0,
-          due_date: '2025-04-15',
-        }),
+        withOps(
+          makeBlockRow({
+            id: 'A',
+            content: 'Some block',
+            parent_id: 'PAGE_1',
+            position: 0,
+            due_date: '2025-04-15',
+          }),
+        ),
     })
 
     renderBlockTree()

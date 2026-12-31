@@ -263,14 +263,15 @@ interface CopiedBlock {
 }
 
 /**
- * The blocks of `documentText` as a tree. A block is a list item in a list, as
+ * The blocks of `documentText` as a tree, `names` being the property names of
+ * its space, whose lines are properties. A block is a list item in a list, as
  * a task, and under another block; a paragraph with blocks under it is one too,
  * so what is under it reads as its own. Any other block stands on its own.
  */
-function copiedBlocks(documentText: string): CopiedBlock[] {
+function copiedBlocks(documentText: string, names: readonly string[]): CopiedBlock[] {
   const roots: CopiedBlock[] = []
   const open: CopiedBlock[] = []
-  for (const block of parsePastedText(documentText)) {
+  for (const block of parsePastedText(documentText, names)) {
     const copied: CopiedBlock = {
       block,
       doc: parse(block.contentAsWritten),
@@ -350,9 +351,9 @@ const taskMarker = ({ todoState }: DocumentBlock): string =>
   todoState === null ? '' : `[${TASK_STATE_TO_MARKER[todoState]}] `
 
 /** The blocks of `documentText` as text with no formatting: `- ` items, two spaces a level. */
-export function plainTextOf(documentText: string): string {
+export function plainTextOf(documentText: string, names: readonly string[] = []): string {
   return blocksLines(
-    copiedBlocks(documentText),
+    copiedBlocks(documentText, names),
     (lines, { block, doc, marker }, indent) => {
       const [first = '', ...rest] = nodesText(doc.content).split('\n')
       lines.push((indent + marker + taskMarker(block) + first).trimEnd())
@@ -373,9 +374,9 @@ const namedMarkdown = (markdown: string): string =>
     .replace(/\(\(([0-9A-Z]{26})\)\)/g, (_, id: string) => titleOf(id))
 
 /** The blocks of `documentText` as Markdown other apps read. */
-export function markdownOf(documentText: string): string {
+export function markdownOf(documentText: string, names: readonly string[] = []): string {
   return blocksLines(
-    copiedBlocks(documentText),
+    copiedBlocks(documentText, names),
     (lines, { block, marker }, indent) => {
       const text = namedMarkdown(block.contentAsWritten)
       pushDocumentLines(lines, indent, marker, taskMarker(block), text, [])
@@ -389,12 +390,12 @@ const htmlFrom = (documentText: string, body: string): string =>
   `<meta charset="utf-8"><div ${COPIED_BLOCKS_ATTRIBUTE}="${encode(documentText)}">${body}</div>`
 
 /** The forms a copy of the blocks of `documentText` takes. */
-export function copiedForms(documentText: string): CopiedForms {
-  const blocks = copiedBlocks(documentText)
+export function copiedForms(documentText: string, names: readonly string[] = []): CopiedForms {
+  const blocks = copiedBlocks(documentText, names)
   return {
     documentText,
     html: htmlFrom(documentText, blocksHtml(blocks, numbersIn(docsOf(blocks)))),
-    text: plainTextOf(documentText),
+    text: plainTextOf(documentText, names),
   }
 }
 

@@ -35,6 +35,7 @@ import { t } from '@/lib/i18n'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isWebKitGtk } from '@/lib/platform'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
@@ -53,8 +54,12 @@ interface ClipboardContent {
 const isEmpty = ({ html, plain, files }: ClipboardContent): boolean =>
   html === '' && plain === '' && files.length === 0
 
-/** The clipboard's HTML and text, or a picture, or its text alone where the web view gives no more. */
+/**
+ * The clipboard's HTML and text, or a picture, or its text alone where the web view gives no more.
+ * Rejects where that leaves nothing: the plugin has one answer for an empty clipboard and a picture.
+ */
 export async function readClipboard(): Promise<ClipboardContent> {
+  let refused = false
   try {
     const items = await navigator.clipboard.read()
     const read = async (type: string): Promise<string> => {
@@ -72,12 +77,16 @@ export async function readClipboard(): Promise<ClipboardContent> {
     if (html !== '' || plain !== '') return { html, plain, files: [] }
   } catch (err) {
     logger.debug('block-clipboard', 'clipboard.read unavailable; reading text', { err })
+    refused = true
   }
   const text = readText()
   // Even where the text is refused: `xclip` answers for it with the picture it holds.
   const files = await filesOnClipboard(await text.catch(() => ''))
   if (files !== null) return { html: '', plain: '', files }
-  return { html: '', plain: await text, files: [] }
+  const plain = await text
+  // On Linux the backend has said that there is no picture.
+  if (plain === '' && refused && !isWebKitGtk()) throw new Error('clipboard.read refused')
+  return { html: '', plain, files: [] }
 }
 
 /** Bring `ids` into view, the first of them last, so that one shows if not all fit. */
@@ -143,7 +152,7 @@ async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promis
   scrollToPasted(ids)
 }
 
-function reportPasteFailure(err: unknown): void {
+export function reportPasteFailure(err: unknown): void {
   // `pasteBlocks` toasts its own failures; this is the clipboard's.
   logger.warn('block-clipboard', 'paste failed', undefined, err)
   notify.error(t('error.pasteBlocksFailed'))
