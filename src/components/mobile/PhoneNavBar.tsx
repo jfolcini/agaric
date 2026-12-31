@@ -28,8 +28,8 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 const CELL = 'group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 outline-none'
 
-/** How far the names grow with Android's text size: the longest still fits a cell of a 360 px phone. */
-const MAX_NAME_SCALE = 1.3
+/** How far the names grow with Android's text size: *Recherche* still fits a cell of a 360 px phone. */
+const MAX_NAME_SCALE = 1.15
 
 /** Android's text size, by which its web view multiplies every font size, `html`'s 16 px too. */
 const systemTextScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16

@@ -63,8 +63,8 @@ describe('PhoneNavBar', () => {
   // Android's web view multiplies `html`'s 16 px by its text size, and so every rem of text.
   it.each([
     ['as they are at the usual text size', '16px', '0.75rem'],
-    ['with a text size of 1.3', '20.8px', '0.75rem'],
-    ['no further than 1.3 times at 2', '32px', '0.4875rem'],
+    ['with a text size of 1.15', '18.4px', '0.75rem'],
+    ['no further than 1.15 times at 2', '32px', '0.43125rem'],
   ])('its names grow %s', (_name, root, size) => {
     document.documentElement.style.fontSize = root
     onTestFinished(() => document.documentElement.removeAttribute('style'))

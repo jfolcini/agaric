@@ -255,8 +255,6 @@ function SheetTarget({
         onContextMenu={(e) => {
           if (e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return
           e.preventDefault()
-          // The hold has selected the word under it.
-          window.getSelection()?.removeAllRanges()
           setOpen(true)
         }}
       >
