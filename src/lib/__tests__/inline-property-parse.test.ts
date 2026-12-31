@@ -342,6 +342,7 @@ describe('stripPropertyLines', () => {
   it.each([
     ['its list item', '- one\\\n  k:: v\n- two', '- one\n- two'],
     ['its paragraph', 'one\\\nk:: v\n\ntwo', 'one\n\ntwo'],
+    ['the text, in a `\\` of its own', 'one\\\nk:: v\\', 'one'],
   ])('removes the hard-break marker before a property that ends %s', (_, content, kept) => {
     expect(stripPropertyLines(content, new Set([1]))).toBe(kept)
   })

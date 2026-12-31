@@ -413,10 +413,12 @@ const TEXTLESS = new Set(['paragraph', 'heading', 'codeBlock', 'blockquote', 'ha
  */
 function isEmptyLine(block: PMNode, withCallouts = false): boolean {
   let empty = true
-  block.descendants((node, _pos, parent) => {
+  block.descendants((node) => {
     empty &&= node.isText
-      ? parent?.type.spec.code !== true && node.textContent.trim() === ''
-      : TEXTLESS.has(node.type.name) && (withCallouts || !node.attrs['calloutType'])
+      ? node.textContent.trim() === ''
+      : TEXTLESS.has(node.type.name) &&
+        (withCallouts || !node.attrs['calloutType']) &&
+        (node.type.spec.code !== true || node.content.size === 0)
     return empty
   })
   return empty
