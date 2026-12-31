@@ -191,12 +191,14 @@ pub(super) async fn import_target(
     let numbered = numbered_title(&names, title, |page_id, _| {
         page_id.is_some_and(|id| !rule.merges(id))
     });
-    let target = titled(conn, &numbered).await?;
+    let target = titled(conn, &numbered).await?.ok_or_else(|| {
+        AppError::Internal(format!("the page '{numbered}' was written by this import"))
+    })?;
     warnings.push(format!(
         "an earlier file of this import wrote the page '{title}'; the file was imported as \
          '{numbered}'"
     ));
-    Ok(target.unwrap_or(ImportTarget::Create(numbered)))
+    Ok(target)
 }
 
 /// The first `Title (n)`, from 2, that no page holds as an alias and no earlier

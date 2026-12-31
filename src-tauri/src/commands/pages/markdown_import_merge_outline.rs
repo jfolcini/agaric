@@ -185,7 +185,7 @@ fn text_row(key: &str, value: &str) -> FrontmatterRow {
 }
 
 /// A block the file folds or names: the block its line paired with, or one the
-/// save creates, found after it ([`name_marked_blocks`]).
+/// save creates, found after it ([`find_marked_blocks`]).
 pub(super) enum MarkedBlock {
     Known(String),
     New(NewNamedBlock),
@@ -247,14 +247,14 @@ pub(super) fn link_outline_ids(
     (linked, fresh, marked)
 }
 
-/// Name in `result` the blocks of `marked`, once the save is done: the ones
-/// the file folds, and the ones a `((uuid))` of another note may name. A new
-/// block no one block of the page holds is left out.
-pub(super) async fn name_marked_blocks(
+/// The blocks of `marked`, once the save is done: the ones the file folds, and
+/// the ones a `((uuid))` of another note may name. A new block no one block of
+/// the page holds is left out.
+pub(super) async fn find_marked_blocks(
     ctx: &ImportCtx<'_>,
     marked: Vec<Marked>,
-    result: &mut ImportResult,
-) -> Result<(), AppError> {
+) -> Result<(Vec<String>, Vec<ImportAnchor>), AppError> {
+    let (mut collapsed, mut anchors) = (Vec::new(), Vec::new());
     let mut ids = Vec::new();
     let mut fresh = Vec::new();
     for (uuid, block) in marked {
@@ -267,16 +267,16 @@ pub(super) async fn name_marked_blocks(
     ids.extend(uuids.into_iter().zip(new_block_ids(ctx, &blocks).await?));
     for (uuid, id) in ids {
         match (uuid, id) {
-            (Some(anchor), Some(block_id)) => result.anchors.push(ImportAnchor {
+            (Some(anchor), Some(block_id)) => anchors.push(ImportAnchor {
                 page_id: ctx.page_id.clone(),
                 anchor,
                 block_id,
             }),
-            (None, Some(id)) => result.collapsed.push(id),
+            (None, Some(id)) => collapsed.push(id),
             (_, None) => {}
         }
     }
-    Ok(())
+    Ok((collapsed, anchors))
 }
 
 /// The blocks of the page a Logseq note of a folder merged into that still

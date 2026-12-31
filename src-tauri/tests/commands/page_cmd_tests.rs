@@ -19861,8 +19861,8 @@ async fn a_folder_import_links_logseq_refs_across_its_files() {
 }
 
 /// Red: a Logseq graph imported again keeps the refs between its files, to a
-/// block it held and to one the second import adds, where each turned back
-/// into the `((uuid))` of the file.
+/// block it held, to one the second import adds and to one it adds that refers
+/// to another new block, where each turned back into the `((uuid))` of the file.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_logseq_folder_imported_again_keeps_the_refs_across_its_files() {
     let (pool, dir) = test_pool().await;
@@ -19870,6 +19870,7 @@ async fn a_logseq_folder_imported_again_keeps_the_refs_across_its_files() {
     let first = format!("- cross (({LOGSEQ_OTHER}))\n- mine\n");
     let second = format!("- target\n  id:: {LOGSEQ_OTHER}\n");
     let code = format!("- ```\n  (({LOGSEQ_OWN}))\n  ```\n");
+    let citing = "64f0c0de-5555-4bbb-8ccc-444444444444";
     let import = async |first: &str, second: &str| {
         let notes = [("g/L1.md", first), ("g/L2.md", second)];
         let dialect = ImportDialect::LogseqOrg;
@@ -19885,16 +19886,21 @@ async fn a_logseq_folder_imported_again_keeps_the_refs_across_its_files() {
     assert_eq!(before[0].1, format!("cross (({target}))"));
 
     let warnings = import(
-        &format!("{first}- new (({LOGSEQ_OWN}))\n{code}"),
-        &format!("{second}- added\n  id:: {LOGSEQ_OWN}\n"),
+        &format!("{first}- new (({LOGSEQ_OWN}))\n{code}- far (({citing}))\n"),
+        &format!(
+            "{second}- added\n  id:: {LOGSEQ_OWN}\n- cites (({LOGSEQ_OWN}))\n  id:: {citing}\n"
+        ),
     )
     .await;
 
     let after = children("g/L1").await;
-    let added = &children("g/L2").await[1].0;
+    let there = children("g/L2").await;
+    let (added, cites) = (&there[1].0, &there[2]);
+    assert_eq!(cites.1, format!("cites (({added}))"));
     assert_eq!(after[..2], before);
     assert_eq!(after[2].1, format!("new (({added}))"));
     assert_eq!(after[3].1, format!("```\n(({LOGSEQ_OWN}))\n```"));
+    assert_eq!(after[4].1, format!("far (({}))", cites.0));
     assert_eq!(warnings, Vec::<String>::new());
     mat.shutdown();
 }

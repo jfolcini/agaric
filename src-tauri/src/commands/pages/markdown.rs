@@ -887,13 +887,16 @@ async fn finish_merged_import(
         page_id,
         title,
         mut saved,
-        source,
+        mut source,
         defers,
     } = merged;
+    // Found by their text, so before `finish_merge` edits it.
+    let marked = std::mem::take(&mut source.marked);
+    let (collapsed, anchors) = find_marked_blocks(&ctx, marked).await?;
     let ops = finish_merge(&mut ctx, &source, vault_files).await?;
     saved.op_refs.extend(ops);
     let mut result = merged_result(ctx.progress, page_id, title, saved);
-    name_marked_blocks(&ctx, source.marked, &mut result).await?;
+    (result.collapsed, result.anchors) = (collapsed, anchors);
     if defers {
         result.deferred = deferred_logseq_refs(&ctx).await?;
     }
