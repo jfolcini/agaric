@@ -1,0 +1,35 @@
+# Session 5622 — The frontend mutants that survived in page mode and the editor
+
+The 234 mutants that survived the `mutants-frontend` run 52884470006 (main at `e6d6dc64`) in thirteen
+modules of `src/editor`: `page-keys` #8096, `remote-patch` #7978, `page-tasks` #5964, `page-paste` #7977,
+`html-paste` #7976, `page-save` #5962, `page-block-ids` #5960, `page-gutter` #6108, `page-properties`
+#5961, `page-tags` #5963, `page-lists` #5977, `page-collapse` #6107 and `markdown-reveal` #8008.
+
+Three showed a fault of the app, each fixed with its test red first
+(`npx vitest run src/editor/page-mode/__tests__/page-keys.test.ts`):
+
+- Delete at the end of a quote or a list joined the next task in one press, and its checkbox was gone
+  without a word. The checkbox goes first now, as `docs/features/keyboard.md` says. Red: `setTask` was
+  not called.
+- Backspace that joined a block with sub-blocks to one whose fold was left over from a sub-block
+  deleted while it was collapsed hid those sub-blocks. The join opens that fold. Red: the hidden blocks
+  were `[E]`, not none.
+- Backspace on an empty line put a sub-line back to a depth another device had changed, where the
+  line stays. Red: the sub-line was at depth 1, not 0.
+
+Code no test could tell was there is deleted instead of tested: the second history close in
+`landNodes`, the early return of `caretAtJoin`, `isEmptyLine`'s case for an empty code block, the
+caret arithmetic of `joinEmptyLine`, null checks that a `Map` answers, and the task rule's check for a
+marker its own pattern does not take.
+
+- A mutant named "no coverage" can be covered: `page-tasks`' `[ ] ` rule had tests, but only in
+  `PageModeEditor.test.tsx`, which its module does not run. The rule has its own tests now.
+- A paste test at `a|b` does not show that `__init__` keeps its signs: TipTap's paste rule needs a
+  space before them. The caret is after a space now.
+- One line of HTML that reads as plain Markdown still goes through ProseMirror's own paste. It looked
+  like dead code until a probe over many kinds of HTML showed what the short way loses: a no-break
+  space, and a weight given by a style.
+
+What no test can tell apart is in `mutation-accepted.tsv` with its reason: names both sides read from
+one constant, null ids that only the type allows, and a length check that only saves a walk through
+the undo history. Two entries whose line is gone are deleted.
