@@ -114,7 +114,7 @@ async function openTilePanel() {
   adb(['shell', 'cmd', 'statusbar', 'expand-settings'])
   const deadline = Date.now() + TILE_TIMEOUT_MS
   const running =
-    /ServiceRecord\{[^}]*QuickCaptureTileService\}(?:(?!ServiceRecord)[^])*?\n\s+app=ProcessRecord/
+    /ServiceRecord\{[^}]*QuickCaptureTileService\b[^}]*\}(?:(?!ServiceRecord)[^])*?\n\s+app=ProcessRecord/
   while (!running.test(adb(['shell', 'dumpsys', 'activity', 'services', TILE]))) {
     if (Date.now() > deadline) fail('Android did not start the tile with the panel open')
     await sleep(500)
