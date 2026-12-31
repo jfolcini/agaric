@@ -69,6 +69,7 @@ beforeEach(() => {
       get_properties: () => [],
       list_suggested_properties: () => [],
       list_property_defs: () => EMPTY_PAGE,
+      list_property_keys: () => [],
       get_page_aliases: () => [],
       query_by_property: () => EMPTY_PAGE,
       get_block: () => makeBlockRow({ id: PAGE_ID, block_type: 'page', content: TITLE }),

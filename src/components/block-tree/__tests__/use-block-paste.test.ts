@@ -642,6 +642,26 @@ describe('useBlockPaste', () => {
     })
   })
 
+  it.each([
+    ['refuses the read, as with a picture on it, says that it failed', true],
+    ['reads as empty says nothing', false],
+  ])('a menu paste from a clipboard the web view of macOS or Windows %s', async (_, refused) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)',
+    )
+    onTestFinished(() => void vi.restoreAllMocks())
+    setup(['A'])
+    if (refused) mockClipboardRead.mockRejectedValue(new Error('NotAllowedError'))
+    else mockClipboardRead.mockResolvedValue([])
+    mockReadText.mockResolvedValue('')
+
+    await pasteFromClipboard('A')
+
+    expect(vi.mocked(toast.error).mock.calls.map(([text]) => text)).toEqual(
+      refused ? [t('error.pasteBlocksFailed')] : [],
+    )
+  })
+
   it('leaves both keys to the editor while a block is being edited', () => {
     const { pageStore } = setup(['A'])
     useBlockStore.setState({ focusedBlockId: 'A' })

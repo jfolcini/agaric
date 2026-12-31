@@ -1,5 +1,5 @@
 {
-  "description": "A property whose name has letters beyond a to z, as a later release creates and a sync brings: the harness space declares `Größe`, and S2 holds a value under it. A value under a name the space has is set, changed, cleared and read from Edit as Markdown's text, in either Unicode form there; a name it does not have is refused by `set_property`, `create_property_def` and `rename_property_key`, and is text in the text. The space that declares `Größe` by itself still takes `create_property_def` of it. Seed: S1 (Home) > S2 (table, Größe:: groß), S3 (chair), S4 (shelf). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "A property whose name has letters beyond a to z, as a later release creates and a sync brings: the harness space declares `Größe`, and S2 holds a value under it. A value under a name the space has is set, changed, cleared and read from Edit as Markdown's text, in either Unicode form there; a name it does not have is refused by `set_property`, `create_property_def` and `rename_property_key`, and is text in the text. The space that declares `Größe` by itself still takes `create_property_def` of it. An import reads the names of the space it goes to, and C1 has none. Seed: S1 (Home) > S2 (table, Größe:: groß), S3 (chair), S4 (shelf). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -54,10 +54,49 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Imports",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Garden",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "bench\nGröße:: breit",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B6",
+        "parent_id": "B6",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 7,
+      "count": 16,
       "ops": [
         {
           "key": "Größe",
@@ -84,6 +123,34 @@
         },
         {
           "op_type": "delete_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "is_space",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
         }
       ]
     },
@@ -93,6 +160,12 @@
         "block_id": "B2",
         "key": "Größe",
         "value": "mittel",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "is_space",
+        "value": "true",
         "value_type": "Text"
       }
     ]
@@ -154,6 +227,18 @@
       "events": ["block:properties-changed#block_id=B3#changed_keys=[\"Größe\"]"],
       "name": "a_value_is_deleted",
       "returns": ["delete_property"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_space_to_import_into",
+      "returns": ["create_space#space_id=B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "an_import_reads_the_names_of_its_own_space",
+      "returns": ["B6#page_title=Garden#blocks_created=1#properties_set=0"]
     }
   ],
   "expected_queries": [
@@ -317,6 +402,28 @@
       "command": "delete_property",
       "comment": "No other rule for its name.",
       "name": "a_value_is_deleted",
+      "via": "command"
+    },
+    {
+      "args": {
+        "accentColor": null,
+        "name": "Imports"
+      },
+      "command": "create_space",
+      "comment": "An import refuses the harness space.",
+      "name": "a_space_to_import_into",
+      "via": "command"
+    },
+    {
+      "args": {
+        "content": "bench\nGröße:: breit\n",
+        "dialect": "Markdown",
+        "filename": "Garden.md",
+        "spaceId": "C1"
+      },
+      "command": "import_markdown",
+      "comment": "`Größe:: breit` is text in a space without the name.",
+      "name": "an_import_reads_the_names_of_its_own_space",
       "via": "command"
     }
   ],

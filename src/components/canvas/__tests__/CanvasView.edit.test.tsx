@@ -653,7 +653,12 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
       '- $$ tier\n- tea\n- price $$5\n# eggs',
       '$$ tier\ntea\nprice $$5\neggs',
     ],
-    ['amounts', 'rent\n- 20 EUR\n+ €5\n- tea', 'rent\n- 20 EUR\n+ €5\ntea'],
+    ['amounts', 'rent\n- 20 EUR\n+ €5\n- tea', 'rent\n- 20 EUR\n+ €5\n- tea'],
+    [
+      'a list with an amount in it, and one with none after it',
+      '> - flour\n>   - sifted\n>\n> - 2 eggs\n\nThen\n- bake\n- cool',
+      '- flour\n  - sifted\n\n- 2 eggs\n\nThen\nbake\ncool',
+    ],
     ['a callout', '> [!NOTE] Mind\n> - this\n>_<', 'Mind\nthis\n>_<'],
     ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],
   ])('pasted %s keeps the signs that are its own', async (_what, pasted, shown) => {
