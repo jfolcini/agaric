@@ -1,0 +1,14 @@
+/* tw-animate-css registers these as `<angle>`, and its keyframes read them with a bare `0` as
+ * the fallback. WebKit checks a fallback against the registered syntax, finds no angle there and
+ * drops the whole `transform`, so no overlay slides or grows. Tailwind keeps the first
+ * `@property` of a name, so this is imported before the library. */
+@property --tw-enter-rotate {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-exit-rotate {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0;
+}
