@@ -16,6 +16,10 @@ All three are in a folder's import and were red first in `src/lib/__tests__/vaul
 - `block-value-write`, `use-block-dnd`, `useImportRunner`, `vault-import`, `history-utils`, `classify-word`: a condition that another one already decided.
 - `FileField` needs no id where no label points to it, as the meeting's summary file has none.
 
+- `useImportRunner`: `settleImported` counts the page it settles, so no caller asks whether there was one.
+
+New in `mutation-accepted.tsv` are the `?.` on `moveToDay`, the null check of `rootParentId` in `turnIntoPage`, and the two ends of the overlap test in `unknownKeyWords`, where words never touch. The entries whose line is gone are deleted.
+
 ## A message with two buttons (#8203's note on #7338)
 
 *Open* and *Undo* after a capture left its words a column a few letters wide at 320 px. The buttons of such a message now always stand below its words (`src/styles/controls.css`), with no limit of width: the review measured German at 412 px, where *Seite öffnen* and *Rückgängig* left the words 72 px, and a message on a computer is narrower still. `e2e/nothing-cut-off.spec.ts` measures a 320 px phone, a 412 px one and a computer, the latter two in German, each red first.
