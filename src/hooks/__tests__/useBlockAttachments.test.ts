@@ -35,6 +35,7 @@ import {
 import type { AttachmentRow } from '@/lib/bindings'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -258,6 +259,37 @@ describe('useBlockAttachments handleRenameAttachment', () => {
       merge: false,
     })
   })
+})
+
+describe('a save sent before the change and answered after it', () => {
+  it.each(['handleDeleteAttachment', 'handleRenameAttachment'] as const)(
+    '%s puts its step of undo over that of the save',
+    async (change) => {
+      const steps: string[] = []
+      useUndoStore.setState({ onNewAction: () => steps.push('file') })
+      const answered = () => []
+      stubInvoke({
+        list_attachments_batch: () => ({
+          BLOCK_1: [makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf')],
+        }),
+        delete_attachment: answered,
+        rename_attachment: answered,
+      })
+      const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
+      await waitFor(() => expect(result.current.attachments).toHaveLength(1))
+
+      const saved = holdUndo('PAGE_1')
+      const changed = result.current[change]('ATT_1', 'notes.pdf')
+      // Its own effect shows without waiting for the save.
+      await waitFor(() => expect(result.current.attachments[0]?.filename).not.toBe('file1.pdf'))
+      await act(async () => {
+        steps.push('save')
+        saved()
+        await changed
+      })
+      expect(steps).toEqual(['save', 'file'])
+    },
+  )
 })
 
 describe('useBlockAttachments handleDeleteAttachment', () => {
