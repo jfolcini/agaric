@@ -3467,10 +3467,13 @@ describe('PageHeader, asked by the command palette', () => {
     window.addEventListener(FOLD_HEADINGS_EVENT, asked)
     onTestFinished(() => window.removeEventListener(FOLD_HEADINGS_EVENT, asked))
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
+    // What the palette offers the two rows by.
+    expect(document.querySelector('[data-folds-headings="true"]')).toBeNull()
     await ask('fold-headings')
     expect(asked).not.toHaveBeenCalled()
 
     act(() => pageStore.setState({ blocks: [makeBlock({ id: 'H', content: '# Head' })] }))
+    expect(document.querySelector('[data-folds-headings="true"]')).toBeInTheDocument()
     await ask('fold-headings')
     await ask('unfold-headings')
     expect(asked.mock.results.map(({ value }) => value)).toEqual([

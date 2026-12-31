@@ -679,7 +679,6 @@ export function TrashView(): React.ReactElement {
           listRef={listRef}
           onClear={clearSelection}
           className="trash-selection-toolbar"
-          suppressRangeSelectHint
         >
           <Button variant="outline" size="sm" onClick={selectAll} loading={selectingAll}>
             {t('trash.selectAllButton')}

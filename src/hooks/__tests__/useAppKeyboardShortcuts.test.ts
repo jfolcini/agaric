@@ -233,6 +233,16 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     expect(quitApp).toHaveBeenCalledOnce()
   })
 
+  it('the key of Quit gives way to another shortcut the user set it for', () => {
+    setCustomShortcut('quitApp', 'Ctrl + Q')
+    setCustomShortcut('openSettings', 'Ctrl + Q')
+    onTestFinished(resetAllShortcuts)
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    fireEvent.keyDown(window, { key: 'q', ctrlKey: true })
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+    expect(quitApp).not.toHaveBeenCalled()
+  })
+
   // The chord opens the New page dialog; the page is made there.
   it('Ctrl+N (createNewPage) opens the New page dialog and creates nothing itself', () => {
     const opened: string[] = []

@@ -5,12 +5,6 @@
  * that ends the selection, as the bar for blocks has.
  *
  * Used by Pages, Trash and History.
- *
- * Sub-fix 4: a desktop-only Shift+Click range-select hint is
- * appended to the right of the toolbar, mirroring the
- * `HistorySelectionToolbar` pattern, so the gesture surfaces in
- * every batch context (history, trash). Hidden on touch
- * via `hidden sm:not-coarse:inline` so we don't show a desktop-only affordance.
  */
 
 import { X } from 'lucide-react'
@@ -35,13 +29,6 @@ export interface BatchActionToolbarProps {
   onClear: () => void
   children: React.ReactNode
   className?: string
-  /**
-   * Whether to suppress the Shift+Click range-select hint. Defaults to
-   * `false` (hint shown). Callers that already render their own hint
-   * (e.g., `TrashView` shipped one in session 483) pass `true` to avoid
-   * duplication.
-   */
-  suppressRangeSelectHint?: boolean
 }
 
 /** Focus the list, or its cursor row where that is its Tab stop, without scrolling it. */
@@ -60,7 +47,6 @@ export function BatchActionToolbar({
   onClear,
   children,
   className,
-  suppressRangeSelectHint,
 }: BatchActionToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -91,20 +77,10 @@ export function BatchActionToolbar({
       ref={toolbarRef}
       role="toolbar"
       aria-label={t('batch.selectedCount', { count: selectedCount })}
-      aria-describedby={!suppressRangeSelectHint ? 'batch-range-select-hint' : undefined}
       className={className}
     >
       <Badge tone="secondary">{t('batch.selectedCount', { count: selectedCount })}</Badge>
       {children}
-      {!suppressRangeSelectHint && (
-        <span
-          id="batch-range-select-hint"
-          className="hidden text-xs text-muted-foreground sm:not-coarse:inline"
-          data-testid="batch-range-select-hint"
-        >
-          {t('list.rangeSelectHint')}
-        </span>
-      )}
       <IconButton
         variant="ghost"
         size="icon-xs"

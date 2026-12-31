@@ -46,7 +46,7 @@ import { retainText } from '@/hooks/useRetainedText'
 import { focusPart } from '@/hooks/window-parts'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
-import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { getCurrentShortcuts, matchesShortcutBinding } from '@/lib/keyboard-config'
 import {
   CLOSE_ALL_OVERLAYS_EVENT,
   isPopupOpen,
@@ -413,9 +413,16 @@ function tryCreateNewPage(e: KeyboardEvent): boolean {
 /** Marks or a recording that nothing has saved, which ending the app would lose. */
 const UNSAVED_DIALOG_SELECTOR = '[role="dialog"][data-unsaved]'
 
-/** `quitApp` — end the app, over a window and while typing too. */
+/**
+ * `quitApp` — end the app, over a window and while typing too. Its key gives way to another
+ * shortcut the user set it for, which may be older than *Quit* having one.
+ */
 function tryQuit(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'quitApp')) return false
+  const isTaken = getCurrentShortcuts().some(
+    ({ id, isCustom }) => isCustom && id !== 'quitApp' && matchesShortcutBinding(e, id),
+  )
+  if (isTaken) return false
   e.preventDefault()
   if (document.querySelector(UNSAVED_DIALOG_SELECTOR) === null) quitApp()
   return true

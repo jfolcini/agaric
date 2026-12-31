@@ -180,10 +180,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'App link copied to clipboard',
   'pageHeader.appLinkCopyFailed': 'Could not copy the app link',
 
-  // Translators: Page deletion: a toast, the body of the delete confirmation dialog (PageHeader
-  // and Pages view), and the tooltip and aria-label of the bookmark button next to the page title
-  // or on a journal day. "trash" = the Trash view.
-  'pageHeader.deleteFailed': 'Failed to delete page',
+  // Translators: Tooltip and aria-label of the bookmark button next to the page title or on a
+  // journal day.
   'pageHeader.addBookmark': 'Bookmark this page',
   'pageHeader.removeBookmark': 'Remove this page from bookmarks',
 

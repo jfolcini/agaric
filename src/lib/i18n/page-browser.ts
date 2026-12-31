@@ -28,7 +28,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.createFailed': "Couldn't create the page: {{error}}",
   'pageBrowser.createBusy': "Couldn't create the page. Agaric is busy; try again in a moment.",
   'pageBrowser.duplicateName': 'A page with that name already exists.',
-  'pageBrowser.deleteFailed': 'Failed to delete page: {{error}}',
   'pageBrowser.spaceNotReady': 'Loading spaces\u2026 try again in a moment',
 
   // Translators: Pages view search box (placeholder and aria-label), its empty state, and a button

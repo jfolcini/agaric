@@ -115,7 +115,6 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.appLinkCopied': 'Lien de l’application copié dans le presse-papiers',
   'pageHeader.appLinkCopyFailed': 'Impossible de copier le lien de l’application',
 
-  'pageHeader.deleteFailed': 'Impossible de supprimer la page',
   'pageHeader.addBookmark': 'Ajouter cette page aux favoris',
   'pageHeader.removeBookmark': 'Retirer cette page des favoris',
   'pageDeleteAction.trashed': 'Déplacée dans la corbeille\u00A0: «\u00A0{{text}}\u00A0»',
