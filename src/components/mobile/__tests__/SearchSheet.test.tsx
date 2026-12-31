@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
@@ -10,6 +10,7 @@ import { mockInvokeCommands, pageRowInvokeFallback } from '@/__tests__/helpers/i
 import { pageNameHandlers } from '@/__tests__/helpers/page-names'
 import { SearchSheet } from '@/components/mobile/SearchSheet'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { getPinnedSearchScope, setPinnedSearchScope } from '@/lib/pinned-search-scope'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -327,6 +328,64 @@ describe('SearchSheet', () => {
     render(<SearchSheet />)
     expect(useCommandPaletteStore.getState().open).toBe(true)
     expect(useCommandPaletteStore.getState().query).toBe('pre-existing-palette')
+  })
+
+  it("asks Android for the keyboard when the icon's shortcut opens it, and not for a tap", async () => {
+    const focused: (Element | null)[] = []
+    vi.stubGlobal('AgaricShareBridge', {
+      showKeyboard: () => {
+        focused.push(document.activeElement)
+      },
+    })
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const { open$, openToType, close } = useSearchSheetStore.getState()
+    const field = () => screen.findByTestId('command-palette-input')
+    render(<SearchSheet />)
+
+    act(() => openToType())
+    const first = await field()
+    await waitFor(() => expect(focused).toEqual([first]))
+
+    // Asked for again over the open sheet, once Back has put the keyboard away.
+    act(() => first.blur())
+    act(() => {
+      close()
+      openToType()
+    })
+    await waitFor(() => expect(focused).toEqual([first, first]))
+
+    act(() => close())
+    act(() => open$('all-pages'))
+    expect(await field()).toHaveFocus()
+    await act(async () => {
+      await new Promise(requestAnimationFrame)
+    })
+    expect(focused).toHaveLength(2)
+  })
+
+  it('opens ready to type in where Android refuses the keyboard', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('AgaricShareBridge', {
+      showKeyboard: () => {
+        throw new Error('bridge gone')
+      },
+    })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      warn.mockRestore()
+    })
+    useSearchSheetStore.getState().openToType()
+    render(<SearchSheet />)
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        'share',
+        'opening the keyboard failed',
+        undefined,
+        new Error('bridge gone'),
+      ),
+    )
+    expect(screen.getByTestId('command-palette-input')).toHaveFocus()
   })
 
   it('escalation footer closes the sheet, closes the palette, and switches to search view', async () => {

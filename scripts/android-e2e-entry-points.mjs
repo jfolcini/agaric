@@ -120,7 +120,7 @@ async function openTilePanel() {
   }
 }
 
-async function expectKeyboard(when) {
+async function expectKeyboard(label, when) {
   const deadline = Date.now() + KEYBOARD_TIMEOUT_MS
   let dump = ''
   while (Date.now() < deadline) {
@@ -129,7 +129,7 @@ async function expectKeyboard(when) {
     await sleep(500)
   }
   const shown = dump.split('\n').filter((line) => /InputShown|mServedView|mCurFocused/.test(line))
-  fail(`Quick capture opened without the keyboard ${when}`, shown.join('\n'))
+  fail(`'${label}' opened without the keyboard ${when}`, shown.join('\n'))
 }
 
 /** Close the sheet an entry opened and leave the journal for the Pages view, by the bottom bar. */
@@ -179,7 +179,7 @@ async function main() {
     await stop()
     startAction(action)
     await waitFor(`'${label}' with the app closed did not open ${opens}`, OPENED[opens])
-    if (opens === 'capture') await expectKeyboard('with the app closed')
+    if (opens !== 'today') await expectKeyboard(label, 'with the app closed')
 
     for (const where of ['behind another app', 'in front']) {
       await leaveForPages()
@@ -187,7 +187,7 @@ async function main() {
       if (where !== 'in front') await goHome()
       startAction(action)
       await waitFor(`'${label}' with the app ${where} did not open ${opens}`, OPENED[opens])
-      if (opens === 'capture') await expectKeyboard(`with the app ${where}`)
+      if (opens !== 'today') await expectKeyboard(label, `with the app ${where}`)
       const after = pidOf()
       if (after !== pid) fail(`'${label}' ${where} restarted the app: pid ${pid} became ${after}`)
     }
@@ -203,7 +203,7 @@ async function main() {
     await openTilePanel()
     adb(['shell', 'cmd', 'statusbar', 'click-tile', TILE])
     await waitFor(`the tile ${when} did not open Quick capture`, OPENED.capture)
-    await expectKeyboard(when)
+    await expectKeyboard('the tile', when)
   }
   adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
   console.log(

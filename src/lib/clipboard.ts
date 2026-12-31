@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger'
+import { readAndroidClipboard } from '@/lib/platform/android-share-bridge'
 
 /** A copy as the clipboard holds it (`src/editor/block-clipboard.ts`). */
 export interface CopiedForms {
@@ -83,12 +84,15 @@ export async function writeCopy(copy: CopiedForms): Promise<void> {
 /**
  * Read text from the system clipboard.
  *
- * Mirror of {@link writeText}: prefers the Tauri clipboard plugin (desktop +
- * Android) and degrades to `navigator.clipboard.readText` in browser dev mode.
+ * Mirror of {@link writeText}: prefers the Tauri clipboard plugin, on desktop
+ * only ({@link readAndroidClipboard}), and degrades to
+ * `navigator.clipboard.readText` in browser dev mode.
  * Any rejection from the navigator path is propagated to the caller (block
  * paste surfaces a "paste failed" notice rather than silently doing nothing).
  */
 export async function readPlainText(): Promise<string> {
+  const onAndroid = readAndroidClipboard()
+  if (onAndroid !== null) return onAndroid
   try {
     const { readText: pluginReadText } = await import('@tauri-apps/plugin-clipboard-manager')
     return await pluginReadText()

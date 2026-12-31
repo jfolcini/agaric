@@ -7,6 +7,7 @@ import { block } from '../src/lib/i18n/block.ts'
 import { boot } from '../src/lib/i18n/boot.ts'
 import { common } from '../src/lib/i18n/common.ts'
 import { journal } from '../src/lib/i18n/journal.ts'
+import { pageHeader } from '../src/lib/i18n/page-header.ts'
 import { search } from '../src/lib/i18n/search.ts'
 import { settings } from '../src/lib/i18n/settings.ts'
 import { sidebar } from '../src/lib/i18n/sidebar.ts'
@@ -17,6 +18,7 @@ const catalog = {
   ...boot,
   ...common,
   ...journal,
+  ...pageHeader,
   ...search,
   ...settings,
   ...sidebar,
