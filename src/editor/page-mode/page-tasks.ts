@@ -882,7 +882,7 @@ const PageTaskKeys = Extension.create<
       return index !== null && leadingTask(doc.child(index)) !== null
     })
     for (const [id, kind] of given) {
-      if (kind.task === null) this.storage.pending.delete(id)
+      this.storage.pending.delete(id)
       this.options.tasks.setKind(id, kind)
     }
   },
