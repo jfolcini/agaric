@@ -113,3 +113,17 @@ test.describe('the Animations setting against the OS reduced-motion flag @settin
     })
   }
 })
+
+// WebKit stands an overlay still over tw-animate-css's `<angle>` registration of these two, and
+// Chromium does not: what shows here is which registration the build kept.
+test.describe('the angles an overlay’s entry and exit read @settings', () => {
+  test('keep the registration that takes a bare 0', async ({ page }) => {
+    await waitForBoot(page)
+    const angles = await page.evaluate(() =>
+      ['--tw-enter-rotate', '--tw-exit-rotate'].map((name) =>
+        getComputedStyle(document.body).getPropertyValue(name),
+      ),
+    )
+    expect(angles).toEqual(['0', '0'])
+  })
+})

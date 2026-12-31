@@ -219,6 +219,54 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     expect(pane).toEqual({ focused: true, byKeyboard: true, outline: 'none' })
   })
 
+  // WebKit drops an animation's whole `transform` over one value in it that it cannot read, and
+  // Chromium reads it, so only here can a panel stand still while it opens and closes.
+  it('slides the shortcut list in from the window’s edge, and back out', async () => {
+    const SHEET = '[data-slot="sheet-content"]'
+    await browser.execute((selector: string) => {
+      // Held until this test seeks it, so how fast the machine is does not matter.
+      const held = new CSSStyleSheet()
+      held.replaceSync(`${selector} { animation-play-state: paused }`)
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, held]
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    }, SHEET)
+    // How many of its own widths right of its place the sheet is drawn, at both ends of `name`.
+    const ends = (name: string) =>
+      browser.waitUntil(
+        () =>
+          browser.execute(
+            (selector: string, wanted: string) => {
+              const sheet = document.querySelector<HTMLElement>(selector)
+              const slide = sheet
+                ?.getAnimations()
+                .find((a) => (a as CSSAnimation).animationName === wanted)
+              if (!sheet || !slide) return false
+              const away = () => {
+                const moved = sheet.getBoundingClientRect().left - sheet.offsetLeft
+                return Math.abs(Math.round(moved / sheet.offsetWidth))
+              }
+              slide.currentTime = 0
+              const first = away()
+              slide.finish()
+              return [first, away()]
+            },
+            SHEET,
+            name,
+          ),
+        { timeout: ACTION_TIMEOUT, timeoutMsg: `the shortcut list never played \`${name}\`` },
+      )
+
+    await browser.keys('?')
+    const opening = await ends('enter')
+    await browser.keys(['Escape'])
+    const closing = await ends('exit')
+    await $(SHEET).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await browser.execute(() => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.slice(0, -1)
+    })
+    expect({ opening, closing }).toEqual({ opening: [1, 0], closing: [0, 1] })
+  })
+
   // WebKitGTK's own scrollbar lies over the lower two thirds of the row.
   it('takes a click on the last row of a table wider than the page, closed and open', async () => {
     const title = runScopedMarker('table')

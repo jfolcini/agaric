@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Before the library: see the file. */
+@import './styles/tw-animate-angles.css';
 @import 'tw-animate-css';
 /* The cascade is this order: a rule later in the list wins over an equal one before it. */
 @import './styles/tokens.css';
