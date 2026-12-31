@@ -4,7 +4,7 @@
  * from ("From #book"). A key with no definition in the space is a text row.
  *
  * Nothing is written until a row is filled: an untouched or emptied row saves
- * nothing, and removing one only hides it here. A filled row leaves once its
+ * nothing, and removing one hides it here and takes off what it wrote. A filled row leaves once its
  * value is stored, and the focus it held goes to the next row's field, or past
  * the last row to what the surface puts after them, its *Add property* button.
  */
@@ -22,9 +22,12 @@ export interface SuggestedPropertyRowsProps {
   definitions: PropertyDefinition[]
   /** Keys the block shows a row for already, held or draft. */
   shownKeys: ReadonlySet<string>
-  onSave: (key: string, def: PropertyDefinition | undefined, rawValue: string) => void
+  /** Resolves whether the value was stored. */
+  onSave: (key: string, def: PropertyDefinition | undefined, rawValue: string) => Promise<boolean>
   /** A ref's page or a list's item written by the row's own editor. */
   onWritten: (refs: OpRef[]) => void
+  /** Take `key` off the block: its row is removed after it was written. */
+  onDelete: (key: string) => void
 }
 
 function emptyRow(key: string): PropertyRow {
@@ -45,6 +48,7 @@ export function SuggestedPropertyRows({
   shownKeys,
   onSave,
   onWritten,
+  onDelete,
 }: SuggestedPropertyRowsProps): React.ReactElement | null {
   const { t } = useTranslation()
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
@@ -85,11 +89,16 @@ export function SuggestedPropertyRows({
           def={def}
           forceSaveOnBlur
           onSave={(raw) => {
-            if (raw.trim() === '') return
+            if (raw.trim() === '') return undefined
             leave(s.key)
-            onSave(s.key, def, raw)
+            return onSave(s.key, def, raw)
           }}
-          onDelete={() => setHidden((prev) => new Set(prev).add(s.key))}
+          onDelete={(lastWrite) => {
+            setHidden((prev) => new Set(prev).add(s.key))
+            void lastWrite?.then((written) => {
+              if (written) onDelete(s.key)
+            })
+          }}
           onRefSaved={(refs) => {
             leave(s.key)
             onWritten(refs)

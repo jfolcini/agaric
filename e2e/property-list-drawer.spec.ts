@@ -182,6 +182,135 @@ test.describe('A list of dates with times @editor', () => {
   })
 })
 
+/** As long as a person holds the button: a write the press makes comes back meanwhile. */
+const HELD = { delay: 200 }
+
+async function openPageProperties(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await activeMenu(page)
+    .getByRole('menuitem', { name: /^Properties/ })
+    .click()
+  return activeRoleDialog(page)
+}
+
+/**
+ * Open the properties of `on` (Getting Started's first block, or the page), which hold a `zone`,
+ * with an item typed in the new list `authors`: once stored, its row sorts before `zone`'s.
+ */
+async function typeFirstItem(page: Page, on: 'block' | 'page'): Promise<Locator> {
+  const holder = on === 'block' ? GS_1 : SEED_IDS.PAGE_GETTING_STARTED
+  for (const [key, multiple] of [
+    ['authors', true],
+    ['zone', false],
+  ]) {
+    await ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key,
+      valueType: 'text',
+      options: null,
+      multiple,
+    })
+  }
+  await ipc(page, 'set_property', { blockId: holder, key: 'zone', value: { value_text: 'north' } })
+  await openPage(page, 'Getting Started')
+  const surface =
+    on === 'block' ? await openBlockDrawer(page, GS_1) : await openPageProperties(page)
+  await surface.getByRole('button', { name: 'Add property', exact: true }).click()
+  await activePopover(page)
+    .getByRole('button', { name: /^Authors/ })
+    .click()
+  await surface.getByLabel('Add an item to Authors', { exact: true }).fill('Ana')
+  return surface
+}
+
+/** The keys `blockId` holds of those these tests write. */
+async function heldKeys(page: Page, blockId: string): Promise<string[]> {
+  const rows = await ipc<Array<{ key: string }>>(page, 'get_properties', { blockId })
+  return rows.map((row) => row.key).filter((key) => key === 'authors' || key === 'zone')
+}
+
+const deleteOf = (surface: Locator, name: string) =>
+  surface.getByRole('button', { name: `Delete property ${name}`, exact: true })
+
+test.describe('A press right after an item is typed in a new list @editor @pages', () => {
+  for (const [on, holder] of [
+    ['block', GS_1],
+    ['page', SEED_IDS.PAGE_GETTING_STARTED],
+  ] as const) {
+    for (const press of [HELD, {}]) {
+      const how = press === HELD ? 'held' : 'quick'
+      test(`deletes the list of a ${on}, ${how}`, async ({ page }) => {
+        const surface = await typeFirstItem(page, on)
+        await deleteOf(surface, 'Authors').click(press)
+        await expect(deleteOf(surface, 'Authors')).toHaveCount(0)
+        await expect.poll(() => heldKeys(page, holder)).toEqual(['zone'])
+        await surface.getByRole('button', { name: 'Close', exact: true }).click()
+        await reopenPage(page, 'Getting Started')
+        expect(await heldKeys(page, holder)).toEqual(['zone'])
+      })
+    }
+
+    test(`deletes another property of a ${on}, and keeps the item`, async ({ page }) => {
+      const surface = await typeFirstItem(page, on)
+      await deleteOf(surface, 'Zone').click(HELD)
+      await expect(deleteOf(surface, 'Zone')).toHaveCount(0)
+      await expect.poll(() => heldKeys(page, holder)).toEqual(['authors'])
+    })
+  }
+
+  test.describe('that a tag suggests', () => {
+    const PROJECTS = SEED_IDS.PAGE_PROJECTS
+    const PROJ_1 = SEED_IDS.BLOCK_PROJ_1
+
+    /** The properties of a block or page tagged `work`, which offers `authors`, an item typed in its row. */
+    async function typeSuggested(page: Page, on: 'block' | 'page'): Promise<Locator> {
+      if (on === 'page') {
+        await ipc(page, 'add_tag', { blockId: PROJECTS, tagId: SEED_IDS.TAG_WORK })
+      }
+      await ipc(page, 'create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'authors',
+        valueType: 'text',
+        options: null,
+        multiple: true,
+      })
+      await ipc(page, 'set_property', {
+        blockId: SEED_IDS.TAG_WORK,
+        key: 'tag_properties',
+        value: { value_list: ['authors'] },
+      })
+      await openPage(page, 'Projects')
+      const surface =
+        on === 'block' ? await openBlockDrawer(page, PROJ_1) : await openPageProperties(page)
+      await surface.getByLabel('Add an item to Authors', { exact: true }).fill('Ana')
+      return surface
+    }
+
+    for (const [on, holder, how, press] of [
+      ['block', PROJ_1, 'held', HELD],
+      ['block', PROJ_1, 'quick', {}],
+      ['page', PROJECTS, 'held', HELD],
+    ] as const) {
+      test(`takes the item off a ${on} again, ${how}`, async ({ page }) => {
+        const sheet = await typeSuggested(page, on)
+        await deleteOf(sheet, 'Authors').click(press)
+        await expect.poll(() => heldKeys(page, holder)).toEqual([])
+        await expect(deleteOf(sheet, 'Authors')).toHaveCount(0)
+        await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+        await reopenPage(page, 'Projects')
+        expect(await heldKeys(page, holder)).toEqual([])
+      })
+    }
+
+    test('opens Add property, and keeps the item', async ({ page }) => {
+      const sheet = await typeSuggested(page, 'block')
+      await sheet.getByRole('button', { name: 'Add property', exact: true }).click(HELD)
+      await expect(activePopover(page)).toBeVisible()
+      await expect.poll(() => heldKeys(page, PROJ_1)).toEqual(['authors'])
+    })
+  })
+})
+
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 /** One item holds a comma, which the buffer line must quote. */
 const STAGE_ITEMS = ['draft', 'review, final']

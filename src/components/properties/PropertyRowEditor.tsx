@@ -17,6 +17,7 @@
  */
 
 import { type LucideIcon, X } from 'lucide-react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
@@ -48,8 +49,13 @@ export interface PropertyRowEditorProps {
   prop: PropertyRow
   def: PropertyDefinition | undefined
   icon?: LucideIcon | undefined
-  onSave: (rawValue: string) => void
-  onDelete?: (() => void) | undefined
+  /** May answer whether the value was stored, for `onDelete`. */
+  onSave: (rawValue: string) => void | Promise<boolean>
+  /**
+   * Hears the row's last write, if its editor or `onSave` told of one: the press on the button
+   * may have made it, and it may not be answered yet.
+   */
+  onDelete?: ((lastWrite: Promise<boolean> | undefined) => void) | undefined
   onDefUpdated?: (updatedDef: PropertyDefinition) => void
   /**
    * Called after the editor wrote the value itself, with the ops: a ref's page
@@ -78,11 +84,15 @@ export function PropertyRowEditor({
   forceSaveOnBlur,
 }: PropertyRowEditorProps) {
   const { t } = useTranslation()
+  const lastWrite = useRef<Promise<boolean>>(undefined)
+  const save = (rawValue: string): void => {
+    lastWrite.current = onSave(rawValue) ?? undefined
+  }
   const bag = usePropertyRowEditor({
     blockId,
     prop,
     def,
-    onSave,
+    onSave: save,
     onDefUpdated,
     onRefSaved,
     forceSaveOnBlur,
@@ -105,9 +115,12 @@ export function PropertyRowEditor({
             refPicker={bag.refPicker}
             ariaLabel={valueLabel}
             onWritten={onRefSaved}
+            onWrite={(write) => {
+              lastWrite.current = write
+            }}
           />
         ) : (
-          <EditorSlot bag={bag} prop={prop} onSave={onSave} valueLabel={valueLabel} unfit={unfit} />
+          <EditorSlot bag={bag} prop={prop} onSave={save} valueLabel={valueLabel} unfit={unfit} />
         )}
       </div>
       {unfit && <UnfitValueMark propKey={prop.key} value={refTitle ?? bag.currentValue} />}
@@ -119,7 +132,7 @@ export function PropertyRowEditor({
           variant="ghost"
           size="icon-xs"
           className="shrink-0 text-muted-foreground hover:text-destructive"
-          onClick={onDelete}
+          onClick={() => onDelete(lastWrite.current)}
           aria-label={t('pageProperty.deletePropertyLabel', { key: name })}
         >
           <X className="h-3 w-3" />

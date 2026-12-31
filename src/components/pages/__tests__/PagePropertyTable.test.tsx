@@ -1694,6 +1694,22 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
   })
 
+  it('removes an empty text draft without any delete_property', async () => {
+    const user = userEvent.setup()
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('Context'))
+    // The press on its button leaves the field, which drops the draft.
+    await user.click(await screen.findByRole('button', { name: 'Delete property Context' }))
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Delete property Context' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
+  })
+
   it('drops an empty text draft on blur without any set_property call', async () => {
     const user = userEvent.setup()
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
@@ -2572,6 +2588,30 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(t('property.suggestedFrom', { tag: 'trip' }))).not.toBeInTheDocument()
     expect(draft()).toBeInTheDocument()
+  })
+
+  it('a list removed as its first item is refused writes no delete, and goes', async () => {
+    const user = userEvent.setup()
+    const defs = spacePropertyDefs(SEED_IDS.SPACE_PERSONAL)
+    const when = defs.get('when')
+    if (when) defs.set('when', { ...when, value_type: 'text' })
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'set_property') throw new Error('locked')
+      return dispatch(cmd, args)
+    })
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('When'))
+    await user.type(addItem(), 'spring')
+    await user.click(screen.getByRole('button', { name: 'Delete property When' }))
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Delete property When' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything())
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
   })
 
   it('adds a date list as a draft, then writes its items and removes one', async () => {
