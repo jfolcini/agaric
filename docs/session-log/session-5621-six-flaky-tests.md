@@ -12,7 +12,7 @@ Twelve places in the tests failed on busy machines, cause unknown. The method wa
 
 **A checkbox in that table's cell** (same file) shows a press before it is written, and the test read the stored value once, right after. It polls for it now. *A long title uses the room its column has* took the rows that stood there at once (`.all()`), while the table still showed those of its last visit. Two tests pressed *Undo* on the newest of two messages with one text, which could be the older write's; they close the first message now.
 
-**A checkbox undone before its row was read again** stayed as it had been pressed, until the view was left: the app's fault, found by running that file with late answers. The cell shows a press until the saved value changes, and after such an *Undo* it does not. `QueryCheckboxCell` stops showing the press once its ops are undone.
+**A checkbox undone before its row was read again** stayed as it had been pressed, until the view was left: the app's fault, found by running that file with late answers. The cell shows a press until the saved value changes, and after such an *Undo* it does not. The yes/no chip on a block had the same fault with no slowness at all: ticked, and taken back at once with Ctrl+Z, it stayed ticked. `useSavedDraft`, which both show their press with, drops it once its ops are undone (`wrote`).
 
 **`MoveToPageDialog.test.tsx`** typed three letters and Enter against a real 300 ms pause. A machine that takes longer over the letters gets the search's answer first. The search now has no answer in that test.
 
