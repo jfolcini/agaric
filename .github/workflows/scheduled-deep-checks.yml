@@ -1037,8 +1037,10 @@ jobs:
         # `--success-output final` keeps the measurement harnesses' figures,
         # which a passing test's captured output otherwise drops;
         # `--no-capture` would run the tests one at a time.
+        # `random-histories` runs the search left out here.
         run: >-
           cargo nextest run --workspace --run-ignored=only --no-fail-fast --success-output final
+          -E 'not test(=spaces::everyday_history_tests::search_random_histories)'
 
   # ---------------------------------------------------------------------------
   # random-histories — see the lane list above.
