@@ -68,9 +68,9 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Tasks.** A block can be `TODO`, `DOING`, `DONE` or `CANCELLED` (`Ctrl+Enter` cycles), with a priority, due and scheduled dates, and a repeat rule. The Agenda filters, sorts and groups tasks and lists the future occurrences of repeating ones. An optional reminder notifies you of tasks on their due date: on desktop while the app is running, on Android also while it is closed.
 
-**Properties.** Typed values on any block or page: text, number, date, date and time, select, reference, boolean, URL. Definitions belong to a space and can be renamed, merged and retyped.
+**Properties.** Typed values on any block or page: text, number, date, date and time, choice, page, yes/no, URL. Definitions belong to a space and can be renamed, merged and retyped.
 
-**Query.** A `{{query tag:#work state:TODO}}` block lists the matching blocks live inside a page, as a list or as a table with the columns you pick. The Advanced Query view filters by tags, properties, task state, dates and links with nested AND / OR / NOT, sorts, groups and summarises, and can lay the results out as a table that sorts and filters from its headings, or as a board with one column per task state or select option, where a card moves by dragging or from its *Move to…* menu. A query can be saved as a view.
+**Query.** A `{{query tag:#work state:TODO}}` block lists the matching blocks live inside a page, as a list or as a table with the columns you pick. The Advanced Query view filters by tags, properties, task state, dates and links with nested AND / OR / NOT, sorts, groups and summarises, and can lay the results out as a table that sorts and filters from its headings, or as a board with one column per task state or choice, where a card moves by dragging or from its *Move to…* menu. A query can be saved as a view.
 
 **Search.** Full-text search over every block (SQLite FTS5) with filters such as `tag:`, `state:` and `due:`; find and replace in the open page; replace across pages with a preview and an undo. See [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -80,7 +80,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Capture.** A system-wide Quick Capture hotkey on desktop (`Ctrl+Alt+N`), and `agaric://` links that open a page, a block, or Quick Capture with text (desktop only). On Android, a button in the bottom bar, a Quick Settings tile, the app icon's *New note*, the share sheet and the text selection menu open the same Quick Capture. On desktop, Agaric can keep running in the tray with its window closed.
 
-**History and undo.** Every change is an operation in a log. Undo works per page, for what changed since you opened it; the History view shows who changed what, reverts older changes and can restore a page to an earlier point, and deleted blocks wait in the Trash before they are purged.
+**History and undo.** Every change is an operation in a log. Undo takes back the last thing you did since the view opened, on whichever page; the History view shows who changed what, reverts older changes and can restore a page to an earlier point, and deleted blocks wait in the Trash before they are purged.
 
 **Fast on a large vault.** Interactive commands are held to latency budgets on a vault of `FIXTURE_SIZE` blocks, checked weekly by [`src-tauri/benches/interactive_slo.rs`](src-tauri/benches/interactive_slo.rs): reading a block within a millisecond, saving an edit or creating a block within a few, loading a page within tens, and the heaviest reads within the product target of 200 ms. The budgets are the `BUDGET_MS` constants in that file; [docs/architecture/operations.md](docs/architecture/operations.md#product-slo) says what the gate measures and which commands it leaves out.
 
@@ -100,7 +100,7 @@ Two of your devices pair once, by QR code or a four-word passphrase, and then sy
 
 - **Direct.** Devices discover each other by mDNS and talk over QUIC ([iroh](https://www.iroh.computer/)), each identified by its own key. Nothing is stored anywhere else.
 - **No conflicts to resolve.** Edits merge through a CRDT ([Loro](https://loro.dev/)): text, the block tree, properties, tags and attachments converge without a dialog.
-- **Limits.** Both devices must be on one network to pair by passphrase, and to pair by QR code or pairing code, or sync, unless the internet fallback is on. Android syncs only while the app is in the foreground. Two devices on different versions of Agaric do not sync until both are updated. Some VPNs leave sync working as it is; behind others it needs the internet fallback, below. A network that isolates its clients stops it; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
+- **Limits.** Both devices must be on one network to pair by passphrase, and to pair by QR code or pairing code, or sync, unless the internet fallback is on. Android syncs only while the app is in the foreground. Some updates change how devices sync; two devices then sync again once both have the update. Some VPNs leave sync working as it is; behind others it needs the internet fallback, below. A network that isolates its clients stops it; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
 - **Internet fallback** (off by default, set on both devices): when the direct path fails, as across two networks or behind some VPNs, traffic goes through a relay run by n0, iroh's maintainers, which forwards encrypted data it cannot read but sees which devices talk and when.
 
 ## How your notes are stored
@@ -124,7 +124,7 @@ The data folder holds `notes.db`, the attachments, the snapshots and the log:
 | Windows | `%APPDATA%\com.agaric.app\` |
 | Android | `/data/data/com.agaric.app/`, private to the app |
 
-**What leaves your device.** No telemetry and no analytics. Besides sync with your paired devices, the app asks GitHub at start, at most once a day, whether a newer release exists (on Android it only announces it), and a web link in your notes is fetched from its own site for a preview when you paste or hover it (Settings › Editor turns the hover fetch off). Once you connect GitHub or GitLab (Settings › GitHub & GitLab), the app also asks them for the state of the issues and pull requests your notes link to. The [privacy policy](PRIVACY.md) has the full list.
+**What leaves your device.** No telemetry and no analytics. Besides sync with your paired devices, the app asks GitHub, at most once a day, whether a newer release exists (on Android it only announces it; a copy from a store does not ask), and a web link in your notes is fetched from its own site for a preview when you paste or hover it (Settings › Editor turns the hover fetch off). Once you connect GitHub or GitLab (Settings › GitHub & GitLab), the app also asks them for the state of the issues and pull requests your notes link to. The [privacy policy](PRIVACY.md) has the full list.
 
 ## Install
 

@@ -89,4 +89,4 @@ For older ones open *Trash › Edit history*, or *Page history* in a page's menu
 - **It does not speak up.** Agaric does not tell an agent that a note changed ([#6552](https://github.com/jfolcini/agaric/issues/6552)).
 - **It finds words, not meanings.** A note about “watering” turns up for “irrigation” only if the agent tries both.
 - **A space left out is not a vault.** If a note the agent may read refers to one you later moved to that space, the agent can still see its title or first line.
-- **Read only has one exception.** Asking for a journal day that does not exist yet can create that empty day.
+- **Read only has one exception.** Asking for a journal day that does not exist yet can create that day, from your template.

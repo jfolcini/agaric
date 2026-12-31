@@ -34,7 +34,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Tables, math, diagrams, callouts, footnotes | All built in | All built in; callouts show in a fixed set of styles |
 | Links | `[[Note]]`, `[[Note#Heading]]`, `[[Note#^id]]`; names in the file | The same forms can be typed, or picked: `#` after a page's name lists its headings. Stored as ids and shown as chips. A rename changes no other block |
 | Embeds | `![[Note]]`, headings, blocks, images, audio, video, PDF | Pages, headings and blocks, live, a row with its checkbox, which ticks in place, and read-only property chips; no attachments |
-| Backlinks | Linked and unlinked mentions, and an outgoing links pane | Linked and unlinked references with filters |
+| Backlinks | Linked and unlinked mentions, and an outgoing links pane | Linked and unlinked references with filters, and an outgoing links section |
 | Properties | In a note's YAML front matter, so per file: text, list, number, checkbox, date, date and time | On any block or page: text, number, date, date and time, select, reference, boolean, URL, and a list of any of them but boolean |
 | Tables of notes | Bases: table, list, cards and kanban layouts over files, with computed columns ("formulas"), summaries and grouping; dragging a kanban card changes its property | Query blocks as a list or a table whose cells edit their block's properties and task state; Advanced Query with grouping, summaries and a board whose cards move by dragging or from a menu. Rows are blocks. No computed columns, no cards layout |
 | Tags | `#tag` and nested `#a/b`, renamed, moved and nested from the Tags view; clicking a tag searches for it | `#tag` and nested `#a/b`, renamed everywhere from one place; boolean tag queries; each tag has a page for notes on it, and for the properties its blocks are offered, shown as a table |
@@ -43,7 +43,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Search | Operators (`file:`, `path:`, `tag:`, `task:`, `[property:value]`), regex, `OR`, negation, embedded queries | Full-text search with typed filters (`tag:`, `state:`, `due:`, `prop:`), regex, find and replace in a page and across pages, query blocks |
 | Canvas | Core: cards of text, notes, media and web pages, with groups, saved as JSON Canvas | A page can be a canvas: its blocks as cards with shapes, colours and labelled connectors, edited by mouse, keyboard or a tablet finger, viewed on a phone. No groups, no note or file cards, not JSON Canvas |
 | Graph | Global and local, with colour groups | Global and local |
-| Windows | Tabs, stacked tabs, pop-out windows, saved workspaces | Tabs, back and forward. On desktop a second page can sit beside the first in a side pane, read-only |
+| Windows | Tabs, stacked tabs, pop-out windows, saved workspaces | Tabs, back and forward. Except on a phone, a second page can sit beside the first in a side pane, to read, not to write in |
 | Contexts | Separate vaults | Spaces inside one database, each with its own journal, pages, tags and property definitions |
 | PDF | A viewer, and export of a note to PDF. Annotation is on the roadmap, not shipped | A viewer with highlights and pinned comments, each saved as a block. *Print…* hands a page to the system's print dialog; no export to PDF of its own |
 | Voice | An audio recorder; voice capture with transcription on iOS and on Android 13 and later | `/voice` records a voice note; the system voice reads a block or page aloud on macOS, Windows and Android. No transcription |
@@ -103,7 +103,7 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 - **Your plugins do not come with you.** Dataview and Templater blocks arrive as code, and there is no Excalidraw or community theme. Only the Tasks plugin's dates, priorities and recurrence are read.
 - **Folders are part of the title**, and Pages shows them; spaces separate work from personal.
 - **A date and time arrives as text** under a key the space has not declared Date & time (#6758).
-- **One page to edit at a time.** Beyond the desktop's read-only side pane there is no split, no pop-out window, no saved workspace (#6550).
+- **One page to edit at a time.** Beyond a side pane to read in, which a phone lacks, there is no split, no pop-out window, no saved workspace (#6550).
 - **Editor habits.** No Vim keys, no multiple cursors, and comments show (#6751).
 - **A tag name holds no spaces.**
 - **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network, pairing by QR code or pairing code, and syncing, go through an opt-in relay a third party runs (#6519, #7414). Android only, installed from a file (#79). No iPhone or iPad (#6739).
