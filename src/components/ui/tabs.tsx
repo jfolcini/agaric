@@ -55,6 +55,8 @@ const tabsTriggerVariants = cva(
           'not-aria-selected:hover:before:bg-accent/50 active:before:bg-accent',
           // `focus-ring-visible`, on the layer.
           'focus-visible:outline-none focus-visible:before:outline-3 focus-visible:before:outline-offset-2 focus-visible:before:outline-ring bare-touch:focus-visible:before:outline-none in-data-pointer:focus-visible:before:outline-none',
+          // Forced colours box the chosen tab and turn that box into its ring (`preferences.css`).
+          'forced-colors:aria-selected:before:outline-none',
         ],
         vertical:
           'w-full justify-start rounded-md px-3 py-1.5 text-left whitespace-normal focus-ring-visible in-data-pointer:focus-visible:outline-none not-aria-selected:hover:bg-accent/50 not-aria-selected:hover:text-accent-foreground aria-selected:bg-accent aria-selected:font-medium aria-selected:text-accent-foreground',

@@ -277,3 +277,19 @@ test('the week and the month mark today’s number @journal', async ({ page }) =
   const cell = (iso: string) => page.locator(`[data-date="${iso}"]`)
   await expectApart(number(cell(today)), number(cell(other)))
 })
+
+// The chosen tab's box is the contrast theme's own mark, which turns into its ring.
+test('a view tab with the keyboard on it has one ring, chosen or not @journal', async ({
+  page,
+}) => {
+  const chosen = page.getByRole('tab', { name: 'Daily view' })
+  const other = page.getByRole('tab', { name: 'Weekly view' })
+  await chosen.focus()
+  expect((await seen(chosen)).outline).toMatch(/^3px /)
+  expect((await seen(chosen, '::before')).outline).toBe('-')
+
+  await page.keyboard.press('ArrowRight')
+  await expect(other).toBeFocused()
+  expect((await seen(other, '::before')).outline).toMatch(/^3px /)
+  expect((await seen(other)).outline).toBe('-')
+})

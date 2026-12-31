@@ -6,8 +6,8 @@ their keyboard ring as a square tight against the word. Release 1.2.0.
 Both now sit on a `::before` layer in `src/components/ui/tabs.tsx`, out of flow, so no label,
 bar, gap or row height moves. What decided its geometry:
 
-- `inset-y-1.5` with the usual 2 px ring offset keeps the ring inside the tab's own box in every
-  row: clear of the selected bar below and of the Due panel's scroller. It gives a 34 px fill in
+- `inset-y-1.5` with the usual 2 px ring offset keeps the ring inside the tab's box from top to
+  bottom in every row: clear of the selected bar below and of the Due panel's scroller there. It gives a 34 px fill in
   the journal's header, and a low one in the short rows.
 - `pointer-events-none`: a pseudo-element hit-tests as its tab, and the layer is wider than it.
 - The pressed fill is `active:` with no `not-aria-selected`: Radix selects on `mousedown`, so a
@@ -25,6 +25,10 @@ Reds, each seen on the assertion named:
 - `just falsify` on `tabs.tsx`: without `bare-touch:…outline-none` or `in-data-pointer:…` the two
   no-ring specs see `solid`; `inset-y-1.25` puts the ring on the bar; `-inset-x-3` puts it past
   the Due panel's scroller.
+- `npx playwright test e2e/forced-colors.spec.ts -g "one ring"` before
+  `forced-colors:aria-selected:before:outline-none`: the chosen tab with the keyboard on it drew
+  the contrast theme's box and the rounded ring across it. The reviewer found it; the pictures
+  showed it and were read as fine.
 - `just falsify` on `themes.css` with a near-black `--accent`: the hovered-tab contrast pair fails.
 
 Looked at (throwaway spec, not committed): the six places light, dark and at a 24 px root font,
