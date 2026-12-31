@@ -9,7 +9,7 @@ import { exceedsThreshold, isInsideEditableText, LONG_PRESS_DELAY } from '@/lib/
  * `SortableBlock` wires to the same row with the same delay and tolerance:
  *
  *   - Hold 400 ms without moving → the row lifts (the sensor activates; this
- *     hook ticks the haptic and clears the native selection).
+ *     hook ticks the haptic).
  *   - Then move → it is a drag; this hook opens nothing.
  *   - Then release without moving → the block menu opens at the press point.
  *   - Move past 5 px before the hold → scroll or swipe; both the drag and the
@@ -20,7 +20,14 @@ import { exceedsThreshold, isInsideEditableText, LONG_PRESS_DELAY } from '@/lib/
  * state. Inside the mounted editor's contenteditable the native long-press owns
  * the gesture (word selection, the touch route to the selection bubble), so
  * neither starts there, and the `contextmenu` it sends with the selected word
- * is left alone: `isInsideEditableText` gates all three.
+ * is left alone: `isInsideEditableText` gates all three. A double tap there
+ * selects the word too, and Android sends its `contextmenu` as a mouse's: one
+ * that follows a touch on the text at once is that touch's.
+ *
+ * Anywhere else the native long-press must not select: once a selection shows,
+ * Android takes the touch from the page (`touchcancel`), and the hold ends with
+ * neither a drag nor a menu. Clearing it afterwards loses that race now and
+ * then, so no selection starts while a press is on.
  *
  * Android fires a native `contextmenu` at its own long-press timeout (400 ms
  * by default, racing both timers). `handleContextMenu` suppresses it and
@@ -46,6 +53,8 @@ interface TouchPress {
   held: boolean
   moved: boolean
 }
+
+const preventSelection = (e: Event) => e.preventDefault()
 
 export interface UseBlockTouchLongPressOptions {
   /** `clicked` is what a right-click landed on; a hold gives none. */
@@ -73,6 +82,7 @@ export function useBlockTouchLongPress({
 }: UseBlockTouchLongPressOptions): UseBlockTouchLongPressReturn {
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const press = useRef<TouchPress | null>(null)
+  const textTouchedAt = useRef(-Infinity)
 
   const cancelPress = useCallback(() => {
     if (holdTimer.current) {
@@ -80,6 +90,7 @@ export function useBlockTouchLongPress({
       holdTimer.current = null
     }
     press.current = null
+    document.removeEventListener('selectstart', preventSelection)
   }, [])
 
   const handleTouchStart = useCallback(
@@ -99,16 +110,12 @@ export function useBlockTouchLongPress({
         moved: false,
       }
       press.current = current
+      document.addEventListener('selectstart', preventSelection)
       holdTimer.current = setTimeout(() => {
         if (press.current !== current) return
         holdTimer.current = null
         current.held = true
         haptic('tick')
-        // The native long-press selection (Android / iOS WebViews) must not
-        // sit under the lifted row or the menu.
-        if (typeof window !== 'undefined') {
-          window.getSelection?.()?.removeAllRanges()
-        }
       }, LONG_PRESS_DELAY)
     },
     [cancelPress],
@@ -136,6 +143,7 @@ export function useBlockTouchLongPress({
     (e: React.TouchEvent) => {
       const current = press.current
       cancelPress()
+      if (isInsideEditableText(e.target)) textTouchedAt.current = e.timeStamp
       if (e.defaultPrevented) return
       if (current?.held && !current.moved) {
         // No compat mouse events after this release: Chromium's `mousedown`
@@ -160,7 +168,9 @@ export function useBlockTouchLongPress({
         return
       }
       const { pointerType } = e.nativeEvent as PointerEvent
-      if (pointerType === 'touch' && isInsideEditableText(e.target)) return
+      const byTouch =
+        pointerType === 'touch' || e.timeStamp - textTouchedAt.current < LONG_PRESS_DELAY
+      if (byTouch && isInsideEditableText(e.target)) return
       // Always suppress the browser's own menu — even mid-drag, where letting
       // the native menu through would be strictly worse than showing nothing.
       e.preventDefault()

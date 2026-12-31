@@ -28,6 +28,7 @@
   The app's scroller pads its foot by `--phone-nav-h`, whether the bar shows or hides, so a view's last line clears it and nothing moves as it comes and goes; a list with a height of its own subtracts the same token.
   It hides while a text field has focus, which goes as the keyboard is put away with Back (`useLeaveFieldWithKeyboard`), and while a toolbar is pinned at the foot: a bar pinned there calls `usePinToolbar`, and two never share the place.
   A selection's actions (`SelectionBar`: blocks, pages, and the rows of Trash and History) take its place on a phone and set the token to their own height.
+  Its names grow with Android's text size only as far as the longest still fits its cell.
   Tapping the lit cell scrolls the view to its top.
   On a phone on its side it is 48 px of icons that slides away on a scroll down.
 - **`100dvh`, not `100vh`.**
@@ -44,6 +45,7 @@
   `useBlockTouchLongPress` (`src/components/block-tree/use-block-touch-long-press.ts`) owns the delay + move-tolerance constants the sensor shares: hold, then drag to move or let go for the block menu.
   A task row with a menu does the same through `NewTabTarget`.
   In the mounted editor's text, or a field in a row, a hold is the system's, which selects a word.
+  Anywhere else no selection may start under the finger: Android takes a touch that selects away from the page, and the hold with it.
 - **A row swipes only for a touch that is its own.**
   Something in a block that takes a sideways drag keeps the finger: a scroller wider than its box, or `touch-action: none` (`takesSidewaysDrag`, `src/lib/touch-press.ts`), so a new grip or slider sets `touch-none`.
 - **A sideways slide turns the month** (`useSwipeSteps`), over a calendar's days and over Month's grid. Not over Day and Week: there it is the row's.

@@ -239,9 +239,9 @@ export function SearchSheet(): React.ReactElement {
             </IconButton>
           </div>
         </SheetHeader>
-        <SheetBody>
-          {mode === 'in-page' ? (
-            inPageContainer == null ? (
+        {mode === 'in-page' ? (
+          <SheetBody>
+            {inPageContainer == null ? (
               <div data-testid="search-sheet-in-page-empty">
                 <EmptyState
                   icon={FileSearch}
@@ -264,15 +264,20 @@ export function SearchSheet(): React.ReactElement {
               // the find store). The bridge's cleanup closes the find store as
               // part of the sheet-close transition.
               <InPageFind variant="embedded" onCloseRequest={close} />
-            )
-          ) : (
-            // PaletteBody is the inner cmdk surface. The escalation
-            // footer it renders runs `setPendingViewQuery → onClose →
-            // setView('search')`; our `handlePaletteClose` closes the
-            // sheet too.
+            )}
+          </SheetBody>
+        ) : (
+          // Not a SheetBody: only the results scroll, between the field and the
+          // escalation card, which stay in sight above the keyboard.
+          //
+          // PaletteBody is the inner cmdk surface. The escalation
+          // footer it renders runs `setPendingViewQuery → onClose →
+          // setView('search')`; our `handlePaletteClose` closes the
+          // sheet too.
+          <div className="min-h-0 flex-1" data-testid="search-sheet-all-pages">
             <PaletteBody onClose={handlePaletteClose} onResultOpened={handleResultOpened} />
-          )}
-        </SheetBody>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )

@@ -80,7 +80,7 @@ Zooming a page into a block, or back out, is a step too: Back returns to the zoo
 A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
 The pages of a tab you closed are stepped over, until you reopen it.
-Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then walks the same history.
+Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then *Edit as Markdown*, asking about unsaved changes, then walks the same history.
 Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 You come back to the place you left: the line that was at the top of the view stands there again, on a page with references and in a journal week, month or stream too, until you scroll, click or press a key.
 So does the page that was open when the app was last hidden, as when Android closes it behind another.

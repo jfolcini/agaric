@@ -188,6 +188,23 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect(field).toHaveAttribute('placeholder', 'Type to search a page or a block…')
   })
 
+  test('with the keyboard up the card stays whole under the results, which scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 520 })
+    await waitForBoot(page)
+    const sheet = await openSearchSheet(page)
+    // Enough commands and views match a letter to fill the list.
+    await page.getByTestId('command-palette-input').fill('e')
+    const card = page.getByTestId('palette-escalation-footer')
+    const list = sheet.getByRole('listbox')
+    await expect
+      .poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(0)
+    await expect(card).toBeInViewport({ ratio: 1 })
+    expect((await box(card)).top).toBeGreaterThanOrEqual((await box(list)).bottom)
+  })
+
   test('the rule between the find tools stands in the middle of their row', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')

@@ -6,8 +6,8 @@
  * text and those ids through `apply_page_source` as one undo entry; a page
  * changed elsewhere since the buffer was loaded opens
  * `PageSourceConflictDialog`, whose Merge saves the buffer with those changes
- * folded in. A saved buffer leaves a report (`notifyPageSourceSaved`). Cancel
- * and Escape ask first when the buffer is not the page as loaded. Unsaved text
+ * folded in. A saved buffer leaves a report (`notifyPageSourceSaved`). Cancel,
+ * Escape and Android's Back ask first when the buffer is not the page as loaded. Unsaved text
  * survives leaving the page as a localStorage draft, cleared by Save or Cancel.
  * Page, beside them, goes to page mode instead of closing: at once for a
  * buffer as loaded, after the save for a changed one, which a refusal, a
@@ -23,7 +23,7 @@
 
 import { Copy } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -46,6 +46,7 @@ import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { isAppError, unwrap, validationCode } from '@/lib/app-error'
+import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { commands, type PageBuffer } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
@@ -398,6 +399,20 @@ export function PageSourceEditor({
     if (opened !== null && !sameLines(currentLines(opened), opened.page)) setConfirmingDiscard(true)
     else discardAndClose()
   }
+
+  // Android's Back is Escape here. A buffer that has not loaded leaves a draft stored for it be.
+  const handleBack = useEffectEvent((): void => {
+    if (opened === null) onClose()
+    else handleCancel()
+  })
+  useEffect(
+    () =>
+      registerBackHandler(() => {
+        handleBack()
+        return true
+      }, BACK_PRIORITY_ZOOM),
+    [],
+  )
 
   // The dialog closes first: while its focus trap is up, it would pull back the
   // focus the page hands out when the buffer closes.

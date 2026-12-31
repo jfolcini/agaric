@@ -28,6 +28,7 @@ import { type CommandReturns, deferred, mockInvokeCommands } from '@/__tests__/h
 import { PageSourceConflictDialog } from '@/components/pages/PageSourceConflictDialog'
 import { PageSourceEditor, refusedLine } from '@/components/pages/PageSourceEditor'
 import { readLines, type SourceLines } from '@/editor/source-buffer'
+import { runBackChain } from '@/lib/back-chain'
 import type { PageBuffer } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { diffLines } from '@/lib/line-diff'
@@ -960,6 +961,38 @@ describe('PageSourceEditor when the page changed elsewhere', () => {
     expect(bufferOf(box)).toEqual(edited)
     expect(applyCalls()).toHaveLength(1)
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('PageSourceEditor and Android’s Back', () => {
+  const pressBack = () => act(() => expect(runBackChain()).toBe(true))
+
+  it('closes the buffer with nothing typed', async () => {
+    const { onClose, unmount } = renderEditor()
+    await loadedEditor()
+    pressBack()
+    expect(onClose).toHaveBeenCalledOnce()
+    unmount()
+    expect(runBackChain()).toBe(false)
+  })
+
+  it('asks first about unsaved text', async () => {
+    const { onClose } = renderEditor()
+    edit(await loadedEditor(), 'second', 'second x')
+    pressBack()
+    expect(await screen.findByRole('button', { name: t('pageSource.discard') })).toBeVisible()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('closes a buffer that has not loaded, leaving a stored draft be', () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({ get_page_buffer: () => new Promise(() => {}) }),
+    )
+    localStorage.setItem(draftKey(), 'a draft')
+    const { onClose } = renderEditor()
+    pressBack()
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(draftKey())).toBe('a draft')
   })
 })
 

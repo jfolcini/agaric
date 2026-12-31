@@ -68,5 +68,6 @@ There the footer's *Type / for commands* opens a sheet listing every command ([e
 
 The emoji picker browses the full emoji set.
 Open it with `/emoji` or the formatting toolbar's *Emoji* button (under *More*, see [editor.md](editor.md)).
+By touch it opens on the emoji; the on-screen keyboard comes with a tap in its search.
 Picking an emoji inserts it at the caret; `Enter` in its search takes the first one found, which is marked.
 It complements the inline `:` picker above, which completes a typed shortcode.

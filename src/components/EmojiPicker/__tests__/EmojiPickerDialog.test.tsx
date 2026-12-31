@@ -17,17 +17,34 @@ import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
 import { t } from '@/lib/i18n'
 
 vi.mock('@/components/EmojiPicker/EmojiPicker', () => ({
-  EmojiPicker: () => <div data-testid="emoji-picker" />,
+  EmojiPicker: () => <input aria-label="Search" data-testid="emoji-picker" />,
 }))
 
 const viewport = vi.hoisted(() => ({ mobile: true }))
 vi.mock('@/hooks/useIsMobile', () => ({
   useIsMobile: () => viewport.mobile,
 }))
+const keyboard = vi.hoisted(() => ({ present: true }))
+vi.mock('@/hooks/useKeyboardHints', () => ({ useKeyboardHints: () => keyboard.present }))
 
 describe('EmojiPickerDialog', () => {
   beforeEach(() => {
     viewport.mobile = true
+    keyboard.present = true
+  })
+
+  // Focus in the search box would bring the soft keyboard up over the emoji.
+  it.each([
+    ['dialog', false, true],
+    ['sheet', true, true],
+    ['dialog', false, false],
+    ['sheet', true, false],
+  ])('the %s opens on its search box only with a keyboard', (_shell, mobile, present) => {
+    viewport.mobile = mobile
+    keyboard.present = present
+    render(<EmojiPickerDialog open onOpenChange={vi.fn()} onSelect={vi.fn()} />)
+
+    expect(present ? screen.getByTestId('emoji-picker') : screen.getByRole('dialog')).toHaveFocus()
   })
 
   // Opened from a block, the pick inserts at the roving editor's caret: focus

@@ -120,7 +120,7 @@ function CardFace({
 }: CardFaceProps & { textId?: string }): React.ReactElement {
   return (
     <>
-      <span id={textId} className="line-clamp-3 font-note">
+      <span id={textId} className="line-clamp-3 font-note wrap-anywhere">
         <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
         {displayMarkdown !== null ? <QueryResultRowContent content={displayMarkdown} /> : title}
       </span>

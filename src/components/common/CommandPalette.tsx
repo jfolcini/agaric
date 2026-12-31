@@ -1202,7 +1202,8 @@ export function PaletteBody({
       )}
       <CommandList
         ref={listRef}
-        className="max-h-[60dvh]"
+        // What the dialog or the sheet has left.
+        className="max-h-none"
         onTouchMove={leaveFieldOnDrag}
         onPointerMove={() => {
           chosenRef.current = false
