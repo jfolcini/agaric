@@ -14,10 +14,13 @@ Asked: the review findings of the last day on menus, page lists and the page hea
 - **A list with `- $$ tier` and `- price $$5` on a canvas card is text.** The closing sign has to end its line.
 - **A graph with no filter set that shows nothing says so**, not that only the journal is hidden.
 
+- **A menu, a popover, a select or the editor's own list opened over a message can be used at once.** Sonner's messages lay over everything, so after a delete the last rows of the block menu could not be pressed for about eight seconds. A message still lies over a dialog, a sheet and their scrim. One rule in `controls.css` does it for all of them; a modal opened while a menu or a label is still up stays over that.
+
 ## For developers
 
 - **Typing in a palette or dialog opened from a block was dead in `npm run dev`.** StrictMode unmounts a layer once as it opens; `useGiveBackOnClose` took that for the close and kept the keys for the editor. `hold` ends the keeping.
 - `TURN_INTO_PRIORITY` names the toolbar's 94; `arrowsGoTo` ends its listener with its menu; the canvas toolbar keeps a rectangle in state and its virtual ref in a memo; `useSavedViews` has one chain for its two offers to take a change back; comments and checks that said nothing are gone.
+- The browser tests that waited for a message to go now take a few seconds each, from 11 to 46. The saved view's test, the slowest left, is three.
 - `test-setup.ts` takes the painted list cursor away before each test, since what the first arrow key does depends on it.
 
 ## Left out, with what was seen
@@ -31,4 +34,4 @@ Asked: the review findings of the last day on menus, page lists and the page hea
 
 ## Shown red
 
-Each by `just falsify`, at the assertion meant for it: the four parts of the first `↓` rule; both Back handlers, and the phone condition; the footer in the sheet and in the popover; the scroll on a tag's page; the tidied line (its read, the create or restore guard, and restore alone); the zoom on a phone; the closing sign; the StrictMode close; the empty graph; the height cap of the right-click menu, which had no test. The hover test was red on the old themes.
+Each by `just falsify`, at the assertion meant for it: the four parts of the first `↓` rule; both Back handlers, and the phone condition; the footer in the sheet and in the popover; the scroll on a tag's page; the tidied line (its read, the create or restore guard, and restore alone); the zoom on a phone; the closing sign; the StrictMode close; the empty graph; the height cap of the right-click menu, which had no test. The hover test was red on the old themes, and the three things opened over a message on a build without the rule.

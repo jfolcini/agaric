@@ -246,6 +246,10 @@ export function isListCursorShown(): boolean {
 const isFirstRowUnseen = (list: HTMLElement): boolean =>
   !isListCursorShown() && !list.contains(document.querySelector(':focus-visible'))
 
+const toFirstRow = (list: HTMLElement): void => {
+  list.scrollTop = 0
+}
+
 /**
  * A key that moves the cursor, pressed on a control in a row (its checkbox, its
  * date), moves it from that row: the row takes the focus and the cursor first,
@@ -354,7 +358,7 @@ export function useListKeyboardNavigation(
         cursorToPressedRow(e, setFocusedIndex)
         showListCursor()
       }
-      if (reveals) list.scrollTo(0, 0)
+      if (reveals) toFirstRow(list)
       else rule.apply(setFocusedIndex, opts, focusedIndex)
       if (!document.activeElement?.closest(KEEPS_FOCUS_SELECTOR)) {
         list?.focus({ preventScroll: true })
