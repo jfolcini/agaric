@@ -427,10 +427,11 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     const dialog = $('[role="dialog"]*=Quick capture')
     await dialog.waitForDisplayed({ timeout: ACTION_TIMEOUT })
     await browser.keys(['Escape'])
-    await dialog.waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
     await waitForWindow('hidden')
     pressInTray('Open Agaric')
     await waitForWindow('visible')
+    // Asked last: a hidden window holds the dialog's closing animation.
+    await dialog.waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
   })
 
   it('Quit ends the app and keeps the line being typed; the icon is back at the next start', async () => {
