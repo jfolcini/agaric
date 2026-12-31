@@ -28,6 +28,7 @@
 //!
 //! `EVERYDAY_MOVES=1` moves pages between spaces in the search as well, and
 //! `EVERYDAY_FAILED_WRITES=1` has a sync fail to write its rows now and then.
+//! `EVERYDAY_AT_ONCE=1` has steps follow a sync before its rebuilds have run.
 //!
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
@@ -36,7 +37,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::tests::shared_rows;
-use super::two_device_move_tests::Device;
+use super::two_device_move_tests::{Arrived, Device};
 use crate::commands::reconciliation::settled_reconciliation_report;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
@@ -90,6 +91,8 @@ const KEYS: [&str; 2] = ["kind", "stage"];
 
 struct World {
     devs: Vec<Device>,
+    /// Per device, what came whose rebuilds have not run.
+    arrived: Vec<Vec<Arrived>>,
     spaces: Vec<String>,
     tag: BlockId,
     pages: Vec<BlockId>,
@@ -187,6 +190,12 @@ enum Step {
         from: usize,
         killed: bool,
     },
+    /// The device goes on before the rebuilds a sync leaves have run. They run
+    /// with its next whole sync, or after a restart.
+    PullAndGoOn {
+        to: usize,
+        from: usize,
+    },
     /// The document takes what came, the write of its rows fails, and the app
     /// goes on.
     Unwritten {
@@ -258,6 +267,14 @@ impl std::fmt::Display for Step {
                 dev(from)
             ),
             Step::Pull { to, from, .. } => write!(f, "{} syncs from {}", dev(to), dev(from)),
+            Step::PullAndGoOn { to, from } => {
+                write!(
+                    f,
+                    "{} syncs from {} and goes on at once",
+                    dev(to),
+                    dev(from)
+                )
+            }
             Step::Unwritten { to, from } => write!(
                 f,
                 "{} syncs from {} and cannot write what came",
@@ -504,15 +521,30 @@ impl World {
     async fn run(&mut self, step: &Step) -> bool {
         let (d, target) = match step {
             Step::Pull { to, from, killed } => {
+                let arrived = std::mem::take(&mut self.arrived[*to]);
                 if *killed {
                     pull_and_die(&mut self.devs, *to, *from).await;
                 } else {
+                    for arrived in &arrived {
+                        self.devs[*to].owe_rebuilds(arrived).await;
+                    }
                     let held = self.devs[*to]
                         .registry()
                         .loro_vv(&agaric_engine::loro::doc_key::DocKey::vault());
                     self.devs[*to].pull_news(&self.devs[*from]).await.unwrap();
                     self.devs[*to].tell(&self.devs[*from], held).await;
                 }
+                let news = self.seen[*from].clone();
+                self.seen[*to].extend(news);
+                return true;
+            }
+            Step::PullAndGoOn { to, from } => {
+                let held = self.devs[*to]
+                    .registry()
+                    .loro_vv(&agaric_engine::loro::doc_key::DocKey::vault());
+                let arrived = self.devs[*to].pull_and_go_on(&self.devs[*from]).await;
+                self.arrived[*to].push(arrived);
+                self.devs[*to].tell(&self.devs[*from], held).await;
                 let news = self.seen[*from].clone();
                 self.seen[*to].extend(news);
                 return true;
@@ -524,6 +556,7 @@ impl World {
                 return true;
             }
             Step::Restart { d, save } => {
+                self.arrived[*d].clear();
                 restart(&mut self.devs[*d], *save).await;
                 return true;
             }
@@ -650,6 +683,7 @@ impl World {
                 self.wrote(d, &block, "space", to);
             }
             Step::Pull { .. }
+            | Step::PullAndGoOn { .. }
             | Step::Unwritten { .. }
             | Step::Restart { .. }
             | Step::Undo { .. }
@@ -1035,7 +1069,12 @@ pub(super) async fn restart(dev: &mut Device, save: bool) {
     crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
     // What the inbox brought owes, a moment after the start.
     mat.flush_inbound_rebuilds().await.unwrap();
-    // The sweeper's first tick, which runs the rebuilds a kill left owed.
+    // The sweeper's first ticks, which run the rebuilds a kill left owed: also
+    // those an earlier start leased, which are due again within a minute.
+    sqlx::query("UPDATE materializer_retry_queue SET next_attempt_at = 0")
+        .execute(&dev.pool)
+        .await
+        .unwrap();
     crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &mat)
         .await
         .unwrap();
@@ -1162,6 +1201,7 @@ async fn world(start: &Start) -> World {
     }
     let mut w = World {
         devs,
+        arrived: (0..devices).map(|_| vec![]).collect(),
         spaces: start.spaces.clone(),
         tag: start.tag.clone(),
         pages: start.pages.clone(),
@@ -1247,6 +1287,8 @@ struct Also {
     moves: bool,
     /// A sync fails to write its rows now and then.
     failed_writes: bool,
+    /// Steps follow a sync before its rebuilds have run.
+    at_once: bool,
 }
 
 /// Run a random history. What ran is in `steps`, also when it panics.
@@ -1275,10 +1317,17 @@ async fn history(start: &Start, seed: u64, also: Also, steps: &mut Vec<Step>) ->
             let killed = rng.below(3) == 0;
             let step = if also.failed_writes && !killed && rng.below(3) == 0 {
                 Step::Unwritten { to, from }
+            } else if also.at_once && !killed && rng.below(2) == 0 {
+                Step::PullAndGoOn { to, from }
             } else {
                 Step::Pull { to, from, killed }
             };
+            // Left to chance, a purge before the rebuilds hardly comes up.
+            let purge = matches!(step, Step::PullAndGoOn { .. }) && rng.below(2) == 0;
             w.take(step, steps).await;
+            if purge {
+                w.take(Step::Purge { d: to }, steps).await;
+            }
         }
     }
     finish(w).await
@@ -1519,6 +1568,7 @@ fn search_random_histories() {
         Also {
             moves: number("EVERYDAY_MOVES", 0) != 0,
             failed_writes: number("EVERYDAY_FAILED_WRITES", 0) != 0,
+            at_once: number("EVERYDAY_AT_ONCE", 0) != 0,
         },
     );
 }

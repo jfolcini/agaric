@@ -40,6 +40,9 @@ use agaric_store::op::AddAttachmentPayload;
 /// or the JSON id array for the multi-root variant); pass `None` for the
 /// "all soft-deleted" variant, whose member set carries no placeholder.
 ///
+/// A block that a sync moved off a member page still names it in `page_id`
+/// until the rebuild after that sync, so those are taken off first.
+///
 /// The tables: block_tags → block_tag_inherited → two block_properties
 /// sweeps → block_links → agenda_cache → tags_cache → pages_cache →
 /// attachments (those a live block's text still names are reported, see
@@ -88,6 +91,16 @@ pub async fn purge_subtree_tables(
     member_subquery: &str,
     bind: Option<&str>,
 ) -> Result<PurgeSubtreeCounts, AppError> {
+    // dynamic-sql: #664 — the purge chain's three runtime membership shapes.
+    let mut members = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
+        "{cte_prefix}{member_subquery}"
+    )));
+    if let Some(b) = bind {
+        members = members.bind(b.to_string());
+    }
+    let members = members.fetch_all(&mut *conn).await?;
+    agaric_store::cache::take_page_ids_off(conn, &members).await?;
+
     // The store-owned satellite / derived-cache purge (block_tags,
     // block_tag_inherited, block_properties×2, block_links, agenda_cache,
     // tags_cache, pages_cache, fts_blocks, page_aliases, projected_agenda_cache)

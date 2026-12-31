@@ -264,6 +264,40 @@ async fn rebuild_page_ids_split_impl(
     rebuild_page_ids_impl(write_pool).await
 }
 
+/// Give each block outside `purged` whose `page_id` names one of them the page
+/// it is on now: a block kept from the purge, or moved off the page before it.
+/// Run by a purge before it deletes: the rebuild of that column runs after the
+/// commit, where its FK would fail.
+pub async fn take_page_ids_off(
+    conn: &mut SqliteConnection,
+    purged: &[impl serde::Serialize],
+) -> Result<(), AppError> {
+    let purged = serde_json::to_string(purged)?;
+    // One batch corrects a block and what is under it, to a depth of 100.
+    loop {
+        let roots = sqlx::query_scalar!(
+            r#"SELECT b.id AS "id!: String"
+                 FROM blocks b LEFT JOIN blocks parent ON parent.id = b.parent_id
+                WHERE b.page_id IN (SELECT value FROM json_each(?1))
+                  AND b.id NOT IN (SELECT value FROM json_each(?1))
+                  AND (parent.page_id IS NULL
+                       OR parent.page_id NOT IN (SELECT value FROM json_each(?1)))"#,
+            purged,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        if roots.is_empty() {
+            return Ok(());
+        }
+        for root in &roots {
+            crate::block_descendants::rederive_page_and_space_ids(conn, root).await?;
+        }
+        // That rebuild raises "last edited" for the blocks it moves alone.
+        let roots: Vec<&str> = roots.iter().map(String::as_str).collect();
+        super::pages::raise_last_edited_where_blocks_went(conn, &roots).await?;
+    }
+}
+
 /// Outcome of one [`set_block_page_id_from_parent_in_tx`] write.
 ///
 /// `changed` is the "the column actually moved" signal; `previous` and
