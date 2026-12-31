@@ -533,6 +533,8 @@ fn answer_if_not_found(
         let wait = scheduler.connect_timeout;
         tokio::time::sleep(wait).await;
         if let Some(channel) = scheduler.take_channel_waiting(&peer_id, wait) {
+            // The frontend shows the peer as away in place of its earlier failure.
+            scheduler.forget_reported_failures(&peer_id);
             answer_on_channel(channel, &event_sink, &peer_id, "not_found");
         }
     });
@@ -1733,7 +1735,9 @@ fn dial_timeout_text(peer_id: &str, diagnosis: Option<EgressReport>) -> String {
 /// [`SyncScheduler::clear_peer_backoff`] drops on the next successful pull and
 /// [`SyncScheduler::clear_backoff`] drops on a pairing act and
 /// [`SyncScheduler::clear_backoff_for_new_network`] when the daemon binds its
-/// endpoint again, so the next failure after any of them is reported again.
+/// endpoint again, so the next failure after any of them is reported again. So
+/// is the next one after the peer read as away or the user cancelled, which take
+/// the failure off the screen and leave the backoff.
 ///
 /// The identity refusal routes here too: its text is the constant
 /// [`IDENTITY_MISMATCH_MESSAGE`], and `streamed_at` is stamped only for the row
@@ -5140,5 +5144,35 @@ mod tests {
                 if state == "not_found" && remote_device_id == PEER
         ));
         assert!(first.events().is_empty());
+    }
+
+    /// `not_found` takes the peer's failure off the screen, so the same failure
+    /// must be reported again once the peer is back.
+    #[tokio::test(start_paused = true)]
+    async fn answer_if_not_found_makes_the_peers_failure_news_again() {
+        const PEER: &str = "PEER_NOWHERE";
+        let scheduler = Arc::new(SyncScheduler::new());
+        let base: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
+        let fail = || {
+            scheduler
+                .record_failure_and_take_report(
+                    PEER,
+                    "connection lost",
+                    false,
+                    PeerMembership::Known,
+                    None,
+                )
+                .report
+        };
+        assert!(fail());
+        assert!(!fail(), "a repeat stays quiet");
+
+        let sink = Arc::clone(&base);
+        scheduler.register_channel(PEER, Box::new(move |_base| sink));
+        answer_if_not_found(&scheduler, &base, PEER);
+        tokio::time::sleep(scheduler.connect_timeout * 2).await;
+
+        assert!(fail());
+        assert_eq!(scheduler.failure_count(PEER), 3, "the backoff is kept");
     }
 }

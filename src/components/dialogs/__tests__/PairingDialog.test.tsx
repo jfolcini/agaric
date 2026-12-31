@@ -2037,6 +2037,25 @@ describe('PairingDialog', () => {
       },
     )
 
+    // The refusal the host met before the other user typed the code. The host only
+    // answers that device's first sync, which ends no error.
+    it('host: the refusal of the code not yet typed does not stay as a failed sync', async () => {
+      mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [listed] })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await armWindow('host')
+
+      try {
+        mockSyncStoreState.error = 'pairing passphrase proof required'
+        mockSyncStoreState.errorPeerId = listed.peer_id
+        await emitToDialog('sync:paired', paired)
+
+        expect(mockSyncStoreState.error).toBeNull()
+      } finally {
+        mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
+      }
+    })
+
     it('puts the device it paired with into the shared peer list', async () => {
       let rows: (typeof listed)[] = []
       mockedInvoke.mockImplementation(async (cmd: string) => {

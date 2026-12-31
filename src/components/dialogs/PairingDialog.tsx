@@ -232,6 +232,8 @@ export function PairingDialog({
   )
 
   const dropPeerErrors = useSyncStore((s) => s.dropPeerErrors)
+  const dropPairingRejections = () =>
+    dropPeerErrors((_peerId, message) => isPairingWindowRejection(message))
   // A device rejects a bad pairing proof with `PAIRING_PROOF_REQUIRED_MESSAGE`
   // (sync_daemon/server.rs); that reaches this dialog via the generic
   // `sync:error` Tauri event → `useSyncStore.setState('error', message)`
@@ -598,7 +600,7 @@ export function PairingDialog({
       // ref false, tear nothing down, and let the arm land behind it.
       backendArmedRef.current = true
       await pairingMutations.confirm(passphrase, scannedPeerRef.current)
-      dropPeerErrors((_peerId, message) => isPairingWindowRejection(message))
+      dropPairingRejections()
     },
     module: 'PairingDialog',
     errorLogMessage: 'Pairing failed',
@@ -696,6 +698,9 @@ export function PairingDialog({
   useTauriEventListener(
     EVENT_SYNC_PAIRED,
     () => {
+      // The two devices refuse each other's dials until both hold the code. A host
+      // has that refusal as the new device's error, and only answers its first sync.
+      dropPairingRejections()
       if (!backendArmedRef.current) return
       backendArmedRef.current = false
       resetRoleState()

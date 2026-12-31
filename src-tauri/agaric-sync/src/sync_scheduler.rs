@@ -318,11 +318,11 @@ struct BackoffState {
     /// A `Busy` refusal's text is remembered too, though the supervisor never
     /// shows it; it can only match a later `Busy`, also never shown.
     ///
-    /// Lives here, next to the streak it belongs to, because the two
-    /// places the streak resets — [`SyncScheduler::clear_peer_backoff`] (which
-    /// removes the entry) and [`SyncScheduler::clear_backoff`] (which clears
-    /// the map) — are exactly the two places "the user has already been told
-    /// this" stops being true. Read and written by
+    /// Lives here, next to the streak it belongs to, because "the user has
+    /// already been told this" stops being true wherever the streak resets.
+    /// It also does when the screen drops the failure mid-streak: a `PeerAway`
+    /// failure and [`SyncScheduler::forget_reported_failures`] clear the texts
+    /// and keep the backoff. Read and written by
     /// `session_supervisor::record_initiator_failure` via
     /// [`SyncScheduler::record_failure_and_take_report`].
     ///
@@ -997,7 +997,8 @@ impl SyncScheduler {
     }
 
     /// Forget what was reported in `peer_id`'s streak and keep its backoff: a
-    /// user cancel takes the failure off the screen, so the next one is news.
+    /// user cancel and a `not_found` answer take the failure off the screen, so
+    /// the next one is news.
     pub fn forget_reported_failures(&self, peer_id: &str) {
         if let Some(state) = self
             .backoff

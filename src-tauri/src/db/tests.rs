@@ -3465,9 +3465,8 @@ async fn page_link_cache_incremental_skips_dangling_rollup_keys_3894() {
 /// * **No backfill.** `loro_vv_bytes` proves a stream happened, so it is
 ///   tempting to seed `streamed_at` from *something* for those rows. There is
 ///   nothing to seed it from — the version vector carries no timestamp — and a
-///   fabricated one would go straight into the device list as
-///   `MAX(synced_at, streamed_at)`, i.e. the UI would report a stream at a time
-///   it cannot know. NULL is the true state.
+///   fabricated one would go straight into the device list, i.e. the UI would
+///   report a stream at a time it cannot know. NULL is the true state.
 /// * **No DEFAULT.** The column must read NULL, not 0. `0` is a real epoch-ms
 ///   instant (1970-01-01), which is why the TS fold is null-safe rather than
 ///   truthy; a `DEFAULT 0` would make every pre-existing peer claim it streamed
@@ -3597,8 +3596,7 @@ async fn peer_refs_0111_streamed_at_add_preserves_existing_rows_4084() {
     assert_eq!(
         row.10, None,
         "0111 must NOT backfill streamed_at — nothing in an existing row records \
-         WHEN we last streamed, and a fabricated timestamp would be rendered to \
-         the user as MAX(synced_at, streamed_at)"
+         WHEN we last streamed, and a fabricated timestamp would be shown to the user"
     );
 
     // The responder-only row: the one whose reading #4084 is about.
