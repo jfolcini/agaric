@@ -8,10 +8,12 @@ import {
   dateFormatter,
   displayPageTitle,
   matchesPageTitle,
+  nextWeekDay,
   dueDateColor,
   formatCompactDate,
   formatDate,
   formatDateDisplay,
+  formatDayWithoutYear,
   formatFullDate,
   formatJournalTitle,
   formatMonthOf,
@@ -413,8 +415,24 @@ describe('capitalized (#7590)', () => {
   })
 })
 
-it('writes a day in full, its weekday first', () => {
+it('writes a day in full, its weekday first, and beside its week without the year', () => {
   expect(formatFullDate(new Date(2026, 10, 25))).toBe('Wednesday, November 25, 2026')
+  expect(formatDayWithoutYear(new Date(2026, 10, 25))).toBe('Wed, Nov 25')
+})
+
+describe('nextWeekDay', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  it('is the first day of the week after this one, by the week-start setting', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 12) })
+    localStorage.setItem('week-start-preference', '1')
+    expect(nextWeekDay()).toBe('2027-01-04')
+    localStorage.setItem('week-start-preference', '0')
+    expect(nextWeekDay()).toBe('2027-01-03')
+  })
 })
 
 describe('dateFormatter (#7590)', () => {

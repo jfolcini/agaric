@@ -397,6 +397,36 @@ test.describe('The Sync row @sync @mobile', () => {
   }
 })
 
+/** A message with two buttons has them below its words on a phone too narrow for all of it. */
+test.describe('A message with two buttons on a narrow phone @journal @mobile', () => {
+  test.use({ ...pixel, viewport: { width: 320, height: 700 } })
+
+  test('keeps its words in the full width, above its buttons', async ({ page }) => {
+    await waitForBoot(page)
+    await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Call the dentist' })
+    await page.getByRole('button', { name: 'Capture', exact: true }).click()
+    const message = page.locator('[data-sonner-toast]').filter({ hasText: 'Captured' })
+    const words = message.getByText("Captured to today's journal")
+    const open = message.getByRole('button', { name: 'Open', exact: true })
+    const undo = message.getByRole('button', { name: 'Undo', exact: true })
+    const close = message.getByRole('button', { name: 'Close toast', exact: true })
+    for (const part of [message, words, open, undo, close]) await expect(part).toBeInViewport()
+    const [said, first, second, shut] = [
+      await boxOf(words),
+      await boxOf(open),
+      await boxOf(undo),
+      await boxOf(close),
+    ]
+    expect(said.height, 'the words stand on one line').toBeLessThan(30)
+    expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
+    expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
+    expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
+    expect(second.x - first.right).toBeLessThan(20)
+    expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
+    expect(shut.y).toBeLessThan(first.y)
+  })
+})
+
 /** A page's title reads in the full width of its page, and its buttons stand together. */
 test.describe('A longer page title @pages', () => {
   const LONG = 'Quarterly planning review for the garden project with every neighbour in it'

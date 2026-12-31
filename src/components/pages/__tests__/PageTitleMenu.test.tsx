@@ -82,6 +82,9 @@ describe('PageTitleMenu', () => {
       t('pageHeader.paste'),
       t('contextMenu.insertEmoji'),
     ])
+    for (const row of screen.getAllByRole('menuitem')) {
+      expect(row.querySelector('svg')).toBeInTheDocument()
+    }
   })
 
   it('cuts the selected text once the clipboard has it', async () => {

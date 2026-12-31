@@ -288,7 +288,7 @@ async function moveLateDates(tasks: readonly BlockRow[], to: string): Promise<bo
   const pageIds = [...new Set(tasks.flatMap((task) => task.page_id ?? []))]
   try {
     for (const field of RESCHEDULE_FIELDS) {
-      const late = tasks.filter((task) => task[field] != null && task[field] < today)
+      const late = tasks.filter((task) => (task[field] ?? today) < today)
       for (const chunk of inChunks(late, MAX_BATCH_BLOCK_IDS)) {
         const ids = chunk.map((task) => task.id)
         refs.push(...unwrap(await commands.setPropertyBatch(ids, field, to)).op_refs)

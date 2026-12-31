@@ -501,10 +501,10 @@ function settleImported(result: ImportResult): 'updated' | 'unchanged' | null {
   return 'updated'
 }
 
-/** What View opens after `count` files, the last of them the page `title`. */
+/** What View opens after `count` files, the last of them the page `title`; null brought nothing in. */
 function importView(count: number, title: string | null): ImportView | null {
-  if (count > 1) return 'pages'
-  return title === null ? null : { title }
+  if (title === null) return null
+  return count > 1 ? 'pages' : { title }
 }
 
 /** The bar of the file being imported, from the events its import streams. */
@@ -654,7 +654,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   const wrote = totalBlocks > 0 || pages.updated > 0
   const nothing = !wrote && totalProps === 0 && pages.unchanged === 0
   const upToDate = !wrote && pages.unchanged > 0
-  const view = 'groups' in opts || nothing ? null : importView(succeededFiles, lastTitle)
+  const view = 'groups' in opts ? null : importView(succeededFiles, nothing ? null : lastTitle)
 
   updateImportRun({
     ...NO_PROGRESS,
