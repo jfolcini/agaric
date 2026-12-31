@@ -166,6 +166,12 @@ slow-timeout = { period = "30s", terminate-after = 6 }
 filter = 'test(=pulled_vault_writes::writes_on_a_pulled_vault_6811)'
 slow-timeout = { period = "60s", terminate-after = 15 }
 
+# As long as `EVERYDAY_HISTORIES` says; the weekly `random-histories` lane asks
+# for thousands.
+[[profile.default.overrides]]
+filter = 'test(=spaces::everyday_history_tests::search_random_histories)'
+slow-timeout = { period = "60s", terminate-after = 75 }
+
 # The Pages 20k-page perf gates (`list_pages_with_metadata_tests`) assert the
 # median of a first-page query, but most of their wall time is seeding 20k
 # pages through `pages_cache` and its per-sort indexes, which on a debug

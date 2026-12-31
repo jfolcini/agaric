@@ -17,7 +17,8 @@
 //! left is needed, and told as a story: "B deletes page1; A syncs from B; ...".
 //!
 //! The pull request CI runs a few fixed seeds, in which pages move between
-//! spaces too. To search:
+//! spaces too; the weekly `random-histories` lane searches thousands of new
+//! ones. To search:
 //!
 //! ```sh
 //! EVERYDAY_HISTORIES=1000 EVERYDAY_FIRST_SEED=1 EVERYDAY_DEVICES=3 \
@@ -69,7 +70,8 @@ struct Row {
 struct Write {
     block: String,
     /// A property key, or one of "parent", "space", "todo", "tag", "trash" (deleted by
-    /// itself) and "in trash" (deleted, by itself or with a block above it).
+    /// itself), "in trash" (deleted, by itself or with a block above it) and "put back" (a
+    /// character an undo brought back).
     slot: &'static str,
     value: String,
     /// The earlier writes on this slot that the writer had seen.
@@ -107,7 +109,7 @@ struct World {
     purged_tagged: HashSet<String>,
     /// What a device that deleted something for good saw of every other block.
     on_screen: HashMap<String, (BTreeSet<char>, bool)>,
-    /// Characters an undo put back that another device erased too.
+    /// Characters an undo put back that another device erased too, before it or not knowing of it.
     brought_back: BTreeSet<char>,
     /// Per device, the op numbers of each step it can take back.
     undoable: Vec<Vec<(i64, i64)>>,
@@ -334,6 +336,31 @@ impl World {
         });
     }
 
+    /// Whether device `d` has both the tag another device put on `b` and a removal made
+    /// without knowing of it, of which either may win.
+    fn tag_lost_fairly(&self, d: usize, b: &str) -> bool {
+        let here: Vec<&Write> = self.seen[d].iter().map(|n| &self.writes[*n]).collect();
+        let over: HashSet<usize> = here.iter().flat_map(|w| w.over.iter().copied()).collect();
+        let stands = |value: &str| {
+            self.seen[d].iter().any(|n| {
+                let w = &self.writes[*n];
+                w.block == b && w.slot == "tag" && w.value == value && !over.contains(n)
+            })
+        };
+        stands("true") && stands("false")
+    }
+
+    /// Device `d` takes `t` away, which somebody may have put back without it knowing.
+    fn erase(&mut self, d: usize, t: char) {
+        self.erased.entry(t).or_default().insert(d);
+        let unseen = |(n, w): (usize, &Write)| {
+            w.slot == "put back" && w.value.starts_with(t) && !self.seen[d].contains(&n)
+        };
+        if self.writes.iter().enumerate().any(unseen) {
+            self.brought_back.insert(t);
+        }
+    }
+
     fn name(&self, id: &str) -> String {
         if let Some(n) = self.pages.iter().position(|p| p.as_str() == id) {
             return format!("page{n}");
@@ -522,7 +549,7 @@ impl World {
                     return false;
                 }
                 self.devs[d].edit(&id, &row.text.replace(*tok, "")).await;
-                self.erased.entry(*tok).or_default().insert(d);
+                self.erase(d, *tok);
             }
             Step::Set { key, v, .. } => {
                 self.devs[d].set(&id, KEYS[*key], v).await;
@@ -674,7 +701,7 @@ impl World {
             }
             self.purged.insert(b.clone());
             self.purged_chars.extend(r.text.chars());
-            if r.tag {
+            if r.tag || self.tag_lost_fairly(d, b) {
                 self.purged_tagged.insert(b.clone());
             }
         }
@@ -718,7 +745,7 @@ impl World {
                 // What another step or device typed is not this step's to take.
                 let typed = self.typed_by.get(&t);
                 if typed.is_some_and(|(by, seq)| *by == d && (from..=to).contains(seq)) {
-                    self.erased.entry(t).or_default().insert(d);
+                    self.erase(d, t);
                 }
             }
             for t in new.text.chars().filter(|t| !old.text.contains(*t)) {
@@ -729,6 +756,7 @@ impl World {
                     } else {
                         self.brought_back.insert(t);
                     }
+                    self.wrote(d, b, "put back", t.into());
                 }
             }
             if old.parent != new.parent {
@@ -905,7 +933,7 @@ impl World {
                     }
                     continue;
                 }
-                "in trash" => continue,
+                "in trash" | "put back" => continue,
                 key => r.props.get(key).cloned().unwrap_or_default(),
             };
             if !ok.contains(now.as_str()) {
