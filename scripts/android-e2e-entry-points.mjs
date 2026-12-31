@@ -36,7 +36,8 @@ import { english } from './android-ui-labels.mjs'
 const ADD_BLOCK = english('action.addBlock')
 /** Quick capture's submit button: the floating button carries the sheet's title. */
 const CAPTURE = english('quickCapture.saveButton')
-const ALL_PAGES = english('searchSheet.segmentAllPages')
+/** The row under the results of *All pages*; *This page* has none. */
+const FULL_SEARCH = english('searchSheet.escalateLabel')
 const MENU = english('sidebar.openMenu')
 const PAGES = english('sidebar.pages')
 /** The shortcuts in the order the launcher lists them. */
@@ -60,7 +61,7 @@ const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 const OPENED = {
   capture: labelled(CAPTURE),
   today: labelled(ADD_BLOCK),
-  search: (nodes) => nodes.find((n) => n.label === ALL_PAGES && n.checked),
+  search: labelled(FULL_SEARCH),
 }
 
 /** The app's launcher shortcuts from `dumpsys shortcut`, by rank. */
