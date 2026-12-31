@@ -347,8 +347,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
         {/* Results pane. */}
         {board == null && (
           <div className="advanced-query-results">
-            {/* Polite live region — announces that a query is (re)running so
-            screen-reader users get more than silence while the list refetches.
+            {/* Polite live region — announces that a query is running so
+            screen-reader users get more than silence while a changed one is read.
             Mirrors SearchStatusRegion. */}
             <output
               aria-live="polite"
@@ -360,8 +360,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             </output>
 
             {/* Initial load only (no previous results to keep on screen):
-            list-shaped skeleton mirroring QueryResultList rows. On a refetch
-            the prior results stay mounted (dimmed + aria-busy) below instead
+            list-shaped skeleton mirroring QueryResultList rows. While a
+            changed query is read the prior results stay mounted (dimmed + aria-busy) below instead
             of being replaced by this skeleton. */}
             {loading && isEmpty && (
               <div className="px-3 py-2">
@@ -391,8 +391,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
               <EmptyState icon={SearchX} message={t('advancedQuery.noResults')} compact />
             )}
 
-            {/* Results — kept visible (dimmed + aria-busy) during a refetch rather
-            than unmounted and replaced by a spinner, so builder/sort/group edits
+            {/* Results — kept visible (dimmed + aria-busy) while a changed query is
+            read rather than unmounted and replaced by a spinner, so builder/sort/group edits
             don't blank the pane. */}
             {!error && !isEmpty && (
               <div aria-busy={loading} className={loading ? staleClass(layout) : undefined}>

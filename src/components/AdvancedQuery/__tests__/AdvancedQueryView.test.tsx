@@ -223,7 +223,7 @@ describe('AdvancedQueryView', () => {
     expect(screen.getByTestId('advanced-query-total')).toHaveTextContent('1 matching block')
   })
 
-  // Refetch UX: announce loading via a polite live region and keep the
+  // While a changed query is read: announce loading via a polite live region and keep the
   // prior results mounted (dimmed + aria-busy) instead of blanking to a spinner.
   it('announces "Searching…" via a polite live region while a query is in flight', async () => {
     let resolveFetch: () => void = () => {}
@@ -248,7 +248,7 @@ describe('AdvancedQueryView', () => {
     await waitFor(() => expect(screen.getByTestId('advanced-query-status')).toHaveTextContent(''))
   })
 
-  it('keeps prior results mounted with aria-busy during a refetch (no full-pane spinner)', async () => {
+  it('keeps prior results mounted with aria-busy while a changed query is read (no full-pane spinner)', async () => {
     const user = userEvent.setup()
     let call = 0
     let resolveRefetch: () => void = () => {}

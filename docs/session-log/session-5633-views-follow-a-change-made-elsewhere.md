@@ -35,4 +35,8 @@ In a browser test, `saveBlock` presses Enter, which opens a blank line. Its remo
 
 ## Ran
 
-`npm run typecheck`, `npm run lint`, `npx knip`, the vitest files related to the change, the script tests, and the three specs above on the real commands.
+`npm run typecheck`, `npm run lint`, `npx knip`, the whole vitest suite, the script tests, and the query, task-row, tag, reference and template specs on both lanes.
+
+## Review
+
+One finding: comments in `AdvancedQueryView` and the title of one test still said the rows are dimmed on every refetch. They say "while a changed query is read" now.
