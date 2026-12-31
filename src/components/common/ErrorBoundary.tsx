@@ -75,7 +75,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <SectionHeading level={2} size="section">
               {i18n.t('error.generic')}
             </SectionHeading>
-            <p className="max-w-sm text-center">{error?.message ?? i18n.t('error.unexpected')}</p>
+            <p className="max-w-sm text-center">{i18n.t('error.unexpected')}</p>
             <div className="flex flex-wrap gap-2 justify-center">
               <Button variant="alert" onClick={() => void relaunchApp()}>
                 <RefreshCw />

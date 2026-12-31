@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('HistoryFilterBar', () => {
   // block-history-sheet-fix-2026-05-14: the standalone visible label was
-  // dropped — the Select's `aria-label="Filter by operation type"` is the
+  // dropped — the Select's `aria-label="Filter by kind of change"` is the
   // accessible name, and the visible duplicate was stealing a vertical
   // row at narrow widths (the Sheet at ≈360 px). The combobox is still
   // queryable by its accessible name; that's the regression-resilient
@@ -37,7 +37,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-    expect(screen.getByRole('combobox', { name: /Filter by operation type/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Filter by kind of change/ })).toBeInTheDocument()
   })
 
   // block-history-sheet-fix-2026-05-14: the row container is now
@@ -75,8 +75,8 @@ describe('HistoryFilterBar', () => {
     // The Select trigger (rendered as a `combobox` by the global Radix
     // Select mock), the legend ⓘ button and the clear `✕` button should
     // all be present.
-    expect(screen.getByRole('combobox', { name: /Filter by operation type/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Op type legend' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Filter by kind of change/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kinds of change' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /clear/i })).toBeInTheDocument()
   })
 
@@ -84,7 +84,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     const options = select.querySelectorAll('option')
 
     // __all__ + 19 op types = 20 options
@@ -120,7 +120,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter="edit_block" onFilterChange={onFilterChange} />)
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, '__all__')
 
     expect(onFilterChange).toHaveBeenCalledWith(null)
@@ -131,7 +131,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     await user.selectOptions(select, 'edit_block')
 
     expect(onFilterChange).toHaveBeenCalledWith('edit_block')
@@ -141,7 +141,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter="create_block" onFilterChange={onFilterChange} />)
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     expect(select).toHaveValue('create_block')
   })
 
@@ -149,7 +149,7 @@ describe('HistoryFilterBar', () => {
     const onFilterChange = vi.fn()
     render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-    const select = screen.getByRole('combobox', { name: /Filter by operation type/ })
+    const select = screen.getByRole('combobox', { name: /Filter by kind of change/ })
     expect(select).toHaveValue('__all__')
   })
 
@@ -180,7 +180,7 @@ describe('HistoryFilterBar', () => {
       const onFilterChange = vi.fn()
       render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-      expect(screen.getByRole('button', { name: 'Op type legend' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Kinds of change' })).toBeInTheDocument()
     })
 
     it('opens the legend on a click, named after its trigger', async () => {
@@ -190,9 +190,9 @@ describe('HistoryFilterBar', () => {
         <HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />,
       )
 
-      await user.click(screen.getByRole('button', { name: 'Op type legend' }))
+      await user.click(screen.getByRole('button', { name: 'Kinds of change' }))
 
-      expect(await screen.findByRole('dialog', { name: 'Op type legend' })).toHaveTextContent(
+      expect(await screen.findByRole('dialog', { name: 'Kinds of change' })).toHaveTextContent(
         'What do these mean?',
       )
       expect(await axe(container)).toHaveNoViolations()
@@ -203,8 +203,8 @@ describe('HistoryFilterBar', () => {
       const onFilterChange = vi.fn()
       render(<HistoryFilterBar opTypeFilter={null} onFilterChange={onFilterChange} />)
 
-      await user.click(screen.getByRole('button', { name: 'Op type legend' }))
-      const content = await screen.findByRole('dialog', { name: 'Op type legend' })
+      await user.click(screen.getByRole('button', { name: 'Kinds of change' }))
+      const content = await screen.findByRole('dialog', { name: 'Kinds of change' })
 
       // Title.
       expect(content).toHaveTextContent('What do these mean?')

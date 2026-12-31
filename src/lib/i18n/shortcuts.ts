@@ -213,6 +213,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleSidebar': 'Toggle sidebar',
   'keyboard.toggleFocusMode': 'Focus mode on or off',
   'keyboard.createNewPage': 'Create new page',
+  'keyboard.quitApp': 'Quit Agaric',
   'keyboard.showKeyboardShortcuts': 'Show keyboard shortcuts',
   'keyboard.openSettings': 'Open Settings',
 

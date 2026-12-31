@@ -69,13 +69,13 @@ test.describe('journal on a phone @journal @mobile @pages', () => {
   test('the day’s delete is a row of its ⋮ menu that asks first', async ({ page }) => {
     await waitForBoot(page)
     const day = page.locator('section[id^="journal-"]').first()
-    await expect(day.getByRole('button', { name: 'Delete page', exact: true })).toHaveCount(0)
+    await expect(day.getByRole('button', { name: 'Move to Trash', exact: true })).toHaveCount(0)
 
     const more = page.getByRole('button', { name: 'Page actions', exact: true })
     await more.click()
     await activeSheet(page)
       .getByRole('menu', { name: 'Page actions' })
-      .getByRole('menuitem', { name: 'Delete page' })
+      .getByRole('menuitem', { name: 'Move to Trash' })
       .click()
     const confirm = activeSheet(page)
     await expect(confirm).toContainText(/Move “.+” to the Trash\?/)
@@ -125,7 +125,7 @@ test.describe('journal on a desktop @journal @pages', () => {
     await expect(header.getByRole('radiogroup', { name: 'Editing mode' })).toBeVisible()
     await expect(header.getByRole('button', { name: 'Bookmark this page' })).toBeVisible()
     const menu = header.getByRole('button', { name: 'Page actions' })
-    await expect(page.getByRole('button', { name: 'Delete page', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Move to Trash', exact: true })).toHaveCount(0)
     const titleBox = await title.boundingBox()
     const menuBox = await menu.boundingBox()
     expect(Math.abs((menuBox?.y ?? 0) - (titleBox?.y ?? 0)), 'one row').toBeLessThan(
@@ -143,7 +143,7 @@ test.describe('journal on a desktop @journal @pages', () => {
     await page.keyboard.press('Escape')
     await menu.click()
     await expect(page.getByRole('menuitem', { name: 'Properties…' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Delete page' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Move to Trash' })).toBeVisible()
   })
 
   test('the day’s ⋮ › Properties… opens the day page’s properties, and a value added there is kept', async ({

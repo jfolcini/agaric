@@ -193,13 +193,11 @@ describe('HistoryRestoreDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Go back' }))
     await waitFor(() => {
-      expect(mockNotify.undo).toHaveBeenCalledWith(
-        '1 operation reverted successfully',
-        expect.any(Function),
-        { kind: 'success' },
-      )
+      expect(mockNotify.undo).toHaveBeenCalledWith('1 change undone', expect.any(Function), {
+        kind: 'success',
+      })
     })
-    expect(mockNotify.warning).toHaveBeenCalledWith('1 non-reversible operation was skipped')
+    expect(mockNotify.warning).toHaveBeenCalledWith('1 change that cannot be undone was skipped')
   })
 
   // #1270 error-path: a rejected restore IPC must surface a toast, not be

@@ -128,7 +128,7 @@ test.describe('Save page as template @editor @pages', () => {
 
     // Success toast is rendered by sonner (outside Radix portals) — leave
     // it at page scope.
-    await expect(page.getByText('Saved as template')).toBeVisible()
+    await expect(page.getByText('Now a template')).toBeVisible()
   })
 
   test('after saving as template, kebab shows "Stop using as template"', async ({ page }) => {
@@ -137,7 +137,7 @@ test.describe('Save page as template @editor @pages', () => {
     // Use as template
     await openKebabMenu(page)
     await activePopover(page).getByText('Use as template').click()
-    await expect(page.getByText('Saved as template')).toBeVisible()
+    await expect(page.getByText('Now a template')).toBeVisible()
 
     // Re-open kebab — should now show "Stop using as template"
     await openKebabMenu(page)
@@ -167,7 +167,7 @@ test.describe('Stop using as template @editor @pages', () => {
 
     await activePopover(page).getByText('Stop using as template').click()
 
-    await expect(page.getByText('Template status removed')).toBeVisible()
+    await expect(page.getByText('No longer a template')).toBeVisible()
   })
 
   test('after removing, kebab shows "Use as template" again', async ({ page }) => {
@@ -176,7 +176,7 @@ test.describe('Stop using as template @editor @pages', () => {
     // Stop using as template
     await openKebabMenu(page)
     await activePopover(page).getByText('Stop using as template').click()
-    await expect(page.getByText('Template status removed')).toBeVisible()
+    await expect(page.getByText('No longer a template')).toBeVisible()
 
     // Re-open kebab — should now show "Use as template"
     await openKebabMenu(page)

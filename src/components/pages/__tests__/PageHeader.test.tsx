@@ -2301,13 +2301,13 @@ describe('PageHeader kebab menu (#639)', () => {
     expect(await screen.findByText(/Copy as Markdown/i)).toBeInTheDocument()
   })
 
-  it('shows Delete page option', async () => {
+  it('shows the Move to Trash option', async () => {
     const user = userEvent.setup()
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
     await user.click(screen.getByRole('button', { name: /page actions/i }))
 
-    expect(await screen.findByText(/Delete page/i)).toBeInTheDocument()
+    expect(await screen.findByText(/^Move to Trash$/)).toBeInTheDocument()
   })
 })
 
@@ -2851,9 +2851,9 @@ describe('PageHeader error paths', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Test Page" />)
 
-    // Open kebab, click "Delete page" to open confirmation dialog
+    // Open kebab, click "Move to Trash" to open confirmation dialog
     await user.click(screen.getByRole('button', { name: /page actions/i }))
-    await user.click(await screen.findByText(/Delete page/i))
+    await user.click(await screen.findByText(/^Move to Trash$/))
 
     // Confirm in the alert dialog
     const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
@@ -2863,7 +2863,7 @@ describe('PageHeader error paths', () => {
     // `usePageDeleteAction`, which surfaces a Retry action on failure.
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to delete page',
+        'Could not move the page to Trash',
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Retry' }),
         }),
@@ -3739,7 +3739,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
     expect(screen.getByRole('button', { name: /bookmark this page/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^delete page$/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Move to Trash$/ })).toBeNull()
   })
 
   it('the menu item opens the confirm dialog (one dialog only)', async () => {
@@ -3747,7 +3747,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
 
     const headings = await screen.findAllByRole('heading', { name: 'Move “My Page” to the Trash?' })
     expect(headings).toHaveLength(1)
@@ -3759,7 +3759,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: /^cancel$/i }))
 
     await waitFor(() => {
@@ -3790,7 +3790,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     const confirmBtn = await screen.findByRole('button', { name: 'Move to Trash' })
     await user.click(confirmBtn)
 
@@ -3802,7 +3802,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     // Success toast carries an Undo action.
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalledWith(
-        'Deleted “My Page”',
+        'Moved “My Page” to Trash',
         expect.objectContaining({
           action: expect.objectContaining({ label: 'Undo' }),
         }),
@@ -3833,7 +3833,7 @@ describe('PageHeader delete from the page-actions menu', () => {
 
       renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
 
-      await choosePageAction(user, /^delete page$/i)
+      await choosePageAction(user, /^Move to Trash$/)
       await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
       await waitFor(() => {
@@ -3871,7 +3871,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     const user = userEvent.setup()
     render(headerFor(PAGE, 'Projects'))
 
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
 
     // Soft-deleted (in the trash), not purged, and gone from every active read.
@@ -3927,7 +3927,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     expect(await screen.findByText('work')).toBeInTheDocument()
 
     rerender(headerFor(SEED_IDS.TAG_IDEA, 'idea'))
-    await choosePageAction(user, /^delete page$/i)
+    await choosePageAction(user, /^Move to Trash$/)
     await user.click(await screen.findByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => {
       expect(blocks.get(SEED_IDS.TAG_IDEA)?.['deleted_at']).toBeTruthy()

@@ -5,6 +5,7 @@
  */
 
 import { flushActiveDraft } from '@/lib/active-draft-flush'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
 
 const unanswered = new Set<Promise<unknown>>()
 
@@ -27,6 +28,7 @@ export async function writesSettled(): Promise<void> {
  * the saves are answered the text its change starts from is not known.
  */
 export async function saveBeforeExit(): Promise<void> {
+  leaveUnsavedField()
   await flushActiveDraft()
   await writesSettled()
   window.dispatchEvent(new Event('pagehide'))

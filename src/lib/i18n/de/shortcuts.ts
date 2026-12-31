@@ -153,6 +153,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.toggleSidebar': 'Seitenleiste ein-/ausblenden',
   'keyboard.toggleFocusMode': 'Fokusmodus ein-/ausschalten',
   'keyboard.createNewPage': 'Neue Seite erstellen',
+  'keyboard.quitApp': 'Agaric beenden',
   'keyboard.showKeyboardShortcuts': 'Tastenkürzel anzeigen',
   'keyboard.openSettings': 'Einstellungen öffnen',
   'keyboard.exportPageMarkdown': 'Seite als Markdown kopieren',

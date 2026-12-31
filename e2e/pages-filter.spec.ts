@@ -39,7 +39,7 @@ async function openPagesView(page: import('@playwright/test').Page): Promise<voi
 /** Add a filter whose row applies at once. */
 async function addBooleanFacet(
   page: import('@playwright/test').Page,
-  label: 'No links in or out' | 'Empty page' | 'No inbound links',
+  label: 'No links in or out' | 'Empty page' | 'No incoming links',
 ): Promise<void> {
   await pickFilterRow(page, label)
 }
@@ -86,7 +86,7 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
       'Priority1',
       'No links in or out',
       'Empty page',
-      'No inbound links',
+      'No incoming links',
       'Exclude journal pages2026-01-31',
     ])
 
@@ -104,10 +104,10 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await expect(grid.getByText('Getting Started')).toBeVisible()
     await expect(grid.getByText('Projects')).toBeVisible()
 
-    await addBooleanFacet(page, 'No inbound links')
+    await addBooleanFacet(page, 'No incoming links')
 
     // The chip renders…
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
     // …and the list narrows: cross-referenced pages drop out, orphans stay.
     await expect(grid.getByText('Projects')).toBeVisible()
     await expect(grid.getByText('Meetings')).toBeVisible()
@@ -115,8 +115,8 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await expect(grid.getByText('Quick Notes')).toHaveCount(0)
 
     // Removing the chip widens back to the full list.
-    await page.getByRole('button', { name: 'Remove filter No inbound links' }).click()
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Remove filter No incoming links' }).click()
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toHaveCount(0)
     await expect(grid.getByText('Getting Started')).toBeVisible()
     await expect(grid.getByText('Quick Notes')).toBeVisible()
   })
@@ -147,12 +147,12 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await bootPages(page)
     const grid = page.getByRole('grid')
 
-    // Add "No inbound links" (keeps orphan pages) then "Empty page" (needs 0
+    // Add "No incoming links" (keeps orphan pages) then "Empty page" (needs 0
     // children) — the intersection is empty for the seed.
-    await addBooleanFacet(page, 'No inbound links')
+    await addBooleanFacet(page, 'No incoming links')
     await addBooleanFacet(page, 'Empty page')
 
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toBeVisible()
     await expect(grid.getByText('Projects')).toHaveCount(0)
 
@@ -160,7 +160,7 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     // no-inbound result set returns.
     await page.getByRole('button', { name: 'Remove filter Empty page' }).click()
     await expect(page.getByRole('group', { name: 'Filter: Empty page' })).toHaveCount(0)
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
     await expect(page.getByRole('grid').getByText('Projects')).toBeVisible()
   })
 
@@ -177,17 +177,17 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
   })
 
   test('virtualizes and paginates a large page set', async ({ page }) => {
-    // 80 bulk + 6 seed pages = 86, well past the 50-row first page.
-    await bootPages(page, { extraPages: 80 })
+    // 130 bulk + 6 seed pages = 136, well past the 100-row first page.
+    await bootPages(page, { extraPages: 130 })
     const grid = page.getByRole('grid')
     await expect(grid.getByText('Bulk Page 001', { exact: true })).toBeVisible()
 
-    // Virtualization: only a small window of the 86 pages is in the DOM.
+    // Virtualization: only a small window of the 136 pages is in the DOM.
     expect(await grid.getByRole('row').count()).toBeLessThan(40)
     // Pagination: the first page didn't pull the whole set.
     await expect(page.getByRole('button', { name: /load more/i })).toBeVisible()
     // A late page is neither fetched nor virtualized in yet.
-    await expect(grid.getByText('Bulk Page 080', { exact: true })).toHaveCount(0)
+    await expect(grid.getByText('Bulk Page 130', { exact: true })).toHaveCount(0)
 
     // Scrolling drives cursor pagination + virtualization until the last page
     // renders — exercising the keyset cursor across multiple fetches.
@@ -195,33 +195,33 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
       .poll(
         async () => {
           await scrollGridToBottom(page)
-          return grid.getByText('Bulk Page 080', { exact: true }).count()
+          return grid.getByText('Bulk Page 130', { exact: true }).count()
         },
         { timeout: 15_000 },
       )
       .toBeGreaterThan(0)
-    await expect(grid.getByText('Bulk Page 080', { exact: true })).toBeVisible()
+    await expect(grid.getByText('Bulk Page 130', { exact: true })).toBeVisible()
     // No keyset boundary duplicated the row we scrolled to.
-    await expect(grid.getByText('Bulk Page 080', { exact: true })).toHaveCount(1)
+    await expect(grid.getByText('Bulk Page 130', { exact: true })).toHaveCount(1)
   })
 
-  test('paginates a filtered large set (No inbound links)', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+  test('paginates a filtered large set (No incoming links)', async ({ page }) => {
+    await bootPages(page, { extraPages: 130 })
     const grid = page.getByRole('grid')
 
-    await addBooleanFacet(page, 'No inbound links')
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await addBooleanFacet(page, 'No incoming links')
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
 
-    // 80 bulk + 4 seed orphans all match → still more than one result page.
+    // 130 bulk + 4 seed orphans all match → still more than one result page.
     await expect(page.getByRole('button', { name: /load more/i })).toBeVisible()
     await expect(grid.getByText('Bulk Page 001', { exact: true })).toBeVisible()
-    await expect(grid.getByText('Bulk Page 080', { exact: true })).toHaveCount(0)
+    await expect(grid.getByText('Bulk Page 130', { exact: true })).toHaveCount(0)
 
     await expect
       .poll(
         async () => {
           await scrollGridToBottom(page)
-          return grid.getByText('Bulk Page 080', { exact: true }).count()
+          return grid.getByText('Bulk Page 130', { exact: true }).count()
         },
         { timeout: 15_000 },
       )
@@ -231,7 +231,7 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
   })
 
   test('clears the saved scroll offset when a filter changes', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     const offsetPrefix = 'pageBrowser:scrollOffset:'
     const savedKey = () =>
       page.evaluate(
@@ -248,8 +248,8 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     await expect.poll(savedKey).not.toBeNull()
 
     // Adding a filter invalidates the saved position against the new result set.
-    await addBooleanFacet(page, 'No inbound links')
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await addBooleanFacet(page, 'No incoming links')
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
     await expect.poll(savedKey).toBeNull()
   })
 
@@ -297,7 +297,7 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
   })
 
   test('does not jump to the top when a page loads in mid-scroll', async ({ page }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     const grid = page.getByRole('grid')
     await expect(grid.getByText('Bulk Page 001', { exact: true })).toBeVisible()
 
@@ -348,14 +348,14 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
   test('paginates a filtered set under the recently-modified (last-edited keyset) sort', async ({
     page,
   }) => {
-    await bootPages(page, { extraPages: 80 })
+    await bootPages(page, { extraPages: 130 })
     // Switch to the last-edited keyset sort, then layer a filter and paginate
     // across it.
     await page.getByRole('combobox', { name: 'Sort order' }).click()
     await page.getByRole('option', { name: 'Last edited' }).click()
 
-    await addBooleanFacet(page, 'No inbound links')
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await addBooleanFacet(page, 'No incoming links')
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
 
     const grid = page.getByRole('grid')
     await expect(page.getByRole('button', { name: /load more/i })).toBeVisible()
@@ -392,8 +392,8 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     const grid = page.getByRole('grid')
 
     // Server-side chip keeps the orphan pages (incl. Projects + the Meeting pages).
-    await addBooleanFacet(page, 'No inbound links')
-    await expect(page.getByRole('group', { name: 'Filter: No inbound links' })).toBeVisible()
+    await addBooleanFacet(page, 'No incoming links')
+    await expect(page.getByRole('group', { name: 'Filter: No incoming links' })).toBeVisible()
     await expect(grid.getByText('Projects', { exact: true })).toBeVisible()
 
     // Client-side text filter narrows the chip-filtered set further.

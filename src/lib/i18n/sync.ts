@@ -194,7 +194,7 @@ export const sync: Record<string, string> = {
 
   // Translators: Settings › Sync & devices: label of the row showing this device's unique ID (a
   // long code).
-  'device.localDeviceIdLabel': 'Local device ID',
+  'device.localDeviceIdLabel': 'This device’s ID',
   // Translators: Row showing this device's network address (IP and port): label, the description
   // under it, and the description used instead when the device is not on a network.
   'device.localAddressLabel': "This device's address",
@@ -470,8 +470,8 @@ export const sync: Record<string, string> = {
   // Translators: Popover from the pencil button beside a device's address: title, its screen-reader
   // label, the address box's screen-reader label, a hint, error messages, and the buttons. Keep
   // "IP:port" and the example address as written.
-  'device.editAddressTitle': 'Peer address',
-  'device.editAddressPopoverLabel': 'Edit peer address',
+  'device.editAddressTitle': 'Device address',
+  'device.editAddressPopoverLabel': 'Edit device address',
   'device.addressInputLabel': 'Address (IP:port)',
   'device.addressHint': 'Format: IP:port (e.g., 192.168.1.100:5000)',
   'device.addressFormatInvalid': 'Format must be IP:port (e.g., 192.168.1.100:5000)',

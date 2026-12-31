@@ -104,7 +104,7 @@ const VIEWS: View[] = [
       await navigateToView(page, 'Graph')
       if (!phone) return page.getByTestId('graph-tag-filter')
       const sheet = await openFiltersSheet(page)
-      const menu = await pickFilterRow(page, 'Has backlinks', sheet)
+      const menu = await pickFilterRow(page, 'Has incoming links', sheet)
       await menu.getByRole('button', { name: 'Yes', exact: true }).tap()
       return sheet.getByTestId('graph-filter-bar')
     },
