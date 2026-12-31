@@ -47,7 +47,8 @@ const MenuPopoverContent = ({
       children
     ) : (
       <>
-        <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block">
+        {/* No room kept for a bar, or the rows' lines would end short of the footer's. */}
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block overflow-y-auto!">
           {children}
         </ScrollArea>
         {footer}

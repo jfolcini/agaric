@@ -46,6 +46,8 @@ test.describe('Enter and Space press the focused control in the Pages view @page
     await navigateToView(page, 'Pages')
     const grid = page.getByRole('grid')
     await grid.focus()
+    // The first shows the cursor on the first row.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await expect(pageRow(page, 'Meeting Notes Template')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
@@ -148,6 +150,20 @@ test.describe('Enter and Space press the focused control in the Pages view @page
   })
 })
 
+test('the first ArrowDown shows the cursor on the first page after a press in the list too @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Pages')
+  const cursor = page.locator('[data-page-item][aria-selected="true"]')
+  await pageRow(page, 'Quick Notes').getByRole('checkbox', { name: 'Select page' }).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('grid')).toBeFocused()
+  await expect(cursor).toContainText('Getting Started')
+  await page.keyboard.press('ArrowDown')
+  await expect(cursor).toContainText('Meeting Notes Template')
+})
+
 test('Enter in the search box opens the page found, and the arrows choose another @pages', async ({
   page,
 }) => {
@@ -242,6 +258,8 @@ test.describe('Pages keyboard affordances at rest @pages', () => {
     await expect.poll(() => bar(first)).toBe('none')
 
     await page.getByRole('grid').focus()
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => bar(first)).toBe('""')
     await page.keyboard.press('ArrowDown')
     const second = pageRow(page, 'Meeting Notes Template')
     await expect(second).toHaveAttribute('aria-selected', 'true')

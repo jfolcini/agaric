@@ -1,3 +1,8 @@
+let afterPress = false
+
+/** Whether the key being handled is the first since a pointer press: until it, no ring was drawn. */
+export const isFirstKeyAfterPress = (): boolean => afterPress
+
 /**
  * Writes `<html data-pointer>` while the last input was a pointer press, and
  * removes it on the next key press, so CSS can ring a script-focused element
@@ -14,6 +19,7 @@ export function syncPointerAttribute(): void {
     'keydown',
     (e) => {
       if (e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Meta') return
+      afterPress = root.hasAttribute('data-pointer')
       root.removeAttribute('data-pointer')
     },
     true,

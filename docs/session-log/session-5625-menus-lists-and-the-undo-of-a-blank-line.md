@@ -4,7 +4,7 @@ Asked: the review findings of the last day on menus, page lists and the page hea
 
 ## What changed for a user
 
-- **The first `↓` in Pages, Trash and History shows the cursor on the first row.** It sat there unseen, so the first press lit the second. From a row a click chose, or with the focus ring in the list, `↓` moves on as before; `↑`, `Home` and `End` are unchanged. In the Pages search box the first `↓` lands on the first page found.
+- **The first `↓` in Pages, Trash, History, on a tag's page and in the references shows the cursor on the first row.** It sat there unseen, so the first press lit the second. From a row a click chose, or while the focus ring marks the row, `↓` moves on as before; a control in a row that has the focus, or a mouse press in the list, marks nothing (`:focus-visible` matches after such a press once the key is down, so `isFirstKeyAfterPress` tells it apart); `↑`, `Home` and `End` are unchanged. In the Pages search box the first `↓` lands on the first page found.
 - **Android's Back leaves one level** in a tag's colours and in a saved view's own menu, as in the page menu (#8208). Only on a phone: `Escape` on a desktop still closes the menu.
 - **The word and block count stands under the page menu**, outside what scrolls, in the sheet and in the popover. It stays while the phone's sheet shows a second level.
 - **Hovered rows stand out in One Dark Pro, Dracula and Solarized Dark**: from 1.08:1 to at least 1.12:1 on a card. The stronger ground took lighter text with it, so every pair keeps its contrast.
@@ -34,4 +34,4 @@ Asked: the review findings of the last day on menus, page lists and the page hea
 
 ## Shown red
 
-Each by `just falsify`, at the assertion meant for it: the four parts of the first `↓` rule; both Back handlers, and the phone condition; the footer in the sheet and in the popover; the scroll on a tag's page; the tidied line (its read, the create or restore guard, and restore alone); the zoom on a phone; the closing sign; the StrictMode close; the empty graph; the height cap of the right-click menu, which had no test. The hover test was red on the old themes, and the three things opened over a message on a build without the rule.
+Each by `just falsify`, at the assertion meant for it: the parts of the first `↓` rule, a press, a focused control and the row brought into view among them; the row of a list that takes the focus (`useFocusedRowEffect`), which Linked references had not marked; both Back handlers, and the phone condition; the footer in the sheet and in the popover; the scroll on a tag's page; the tidied line (its read, the create or restore guard, restore alone, and a line written in and emptied, whose steps stay); the zoom on a phone; the closing sign; the StrictMode close; the empty graph; the height cap of the right-click menu, which had no test. The hover test was red on the old themes, and the three things opened over a message on a build without the rule.

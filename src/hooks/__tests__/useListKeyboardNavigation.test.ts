@@ -28,6 +28,7 @@ import {
   useListKeyboardNavigation,
   useRovingRowFocus,
 } from '@/hooks/useListKeyboardNavigation'
+import { syncPointerAttribute } from '@/lib/input-modality'
 
 function keyEvent(key: string): KeyboardEvent {
   return new KeyboardEvent('keydown', { key })
@@ -1038,6 +1039,70 @@ describe('listRef (document-level consumers)', () => {
     act(() => result.current.setFocusedIndex(from))
     act(() => void result.current.handleKeyDown(keyEvent('ArrowDown')))
     expect(result.current.focusedIndex).toBe(from + 1)
+    cleanup()
+  })
+
+  // Rows as a list draws them, each with a control in it, the cursor on the first.
+  function mountRows(indexed: boolean) {
+    const { list, cleanup } = mountList()
+    list.tabIndex = 0
+    for (let i = 0; i < 4; i++) {
+      const row = document.createElement('div')
+      row.tabIndex = -1
+      if (i === 0) row.className = 'list-cursor'
+      if (indexed) row.dataset['rowIndex'] = String(i)
+      row.append(document.createElement('button'))
+      list.append(row)
+    }
+    const { result } = renderHook(() =>
+      useListKeyboardNavigation({ itemCount: 4, listRef: { current: list } }),
+    )
+    const down = (target: HTMLElement) => {
+      const event = keyEvent('ArrowDown')
+      Object.defineProperty(event, 'target', { value: target })
+      act(() => void result.current.handleKeyDown(event))
+      return result.current.focusedIndex
+    }
+    const row = (i: number) => list.children[i] as HTMLElement
+    const button = (i: number) => row(i).firstElementChild as HTMLElement
+    return { list, row, button, down, cleanup }
+  }
+
+  it('the first key down shows the cursor though a control in a row has the focus', () => {
+    const { row, button, down, cleanup } = mountRows(false)
+    const scrolled = vi.spyOn(row(0), 'scrollIntoView')
+    button(2).focus()
+    expect(down(button(2))).toBe(0)
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(down(button(2))).toBe(1)
+    cleanup()
+  })
+
+  it('the first key down moves the cursor while the focus on a row rings it', () => {
+    const { row, down, cleanup } = mountRows(false)
+    row(1).focus()
+    expect(down(row(1))).toBe(1)
+    cleanup()
+  })
+
+  it('a key down on a control goes on from its row, and does not scroll to the first', () => {
+    const { list, button, down, cleanup } = mountRows(true)
+    list.scrollTop = 40
+    button(2).focus()
+    expect(down(button(2))).toBe(3)
+    expect(list.scrollTop).toBe(40)
+    cleanup()
+  })
+
+  it('the first key down after a press shows the cursor, though it gives the list a ring', () => {
+    syncPointerAttribute()
+    const { list, down, cleanup } = mountRows(false)
+    fireEvent.pointerDown(list)
+    list.focus()
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(down(list)).toBe(0)
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(down(list)).toBe(1)
     cleanup()
   })
 

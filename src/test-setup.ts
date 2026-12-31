@@ -101,12 +101,6 @@ afterEach(() => {
 // chain is dropped silently (its test already failed via the other guard)
 // instead of being blamed on the following test — which would reproduce, in
 // this guard, the very misattribution it exists to fix.
-// A key that moved a list's cursor leaves it painted until the next pointer press, and what the
-// next test's first arrow key does depends on it (`showListCursor`).
-beforeEach(() => {
-  document.documentElement.removeAttribute('data-list-cursor')
-})
-
 beforeEach(() => {
   takeOnceLeaks()
   beginOnceResidueTest()
@@ -115,6 +109,12 @@ beforeEach(() => {
 afterEach(() => {
   const found = takeOnceLeaks()
   if (found.length > 0) throw new Error(onceLeakMessage(found))
+})
+
+// A key that moved a list's cursor leaves it painted until the next pointer press, and what the
+// next test's first arrow key does depends on it (`showListCursor`).
+beforeEach(() => {
+  document.documentElement.removeAttribute('data-list-cursor')
 })
 
 // Quiet the app logger in tests. It defaults to `debug` under

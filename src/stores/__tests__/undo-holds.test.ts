@@ -234,6 +234,23 @@ it('a blank line that a redo made is tidied away with its step', async () => {
   expect((await storedRows()).map(([id]) => id)).not.toContain(NEW_ID)
 })
 
+it('a line written in and emptied keeps its steps as it is tidied away, and an undo brings its text back', async () => {
+  const page = await loadedPage()
+  // Every change is late enough, and one elsewhere is between, for the emptying to be its own step.
+  let now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += UNDO_GROUP_WINDOW_MS + 1))
+  onTestFinished(() => clock.mockRestore())
+  await page.getState().createBelow(FIRST, '', NEW_ID)
+  await page.getState().edit(NEW_ID, 'important')
+  await page.getState().edit(FIRST, 'edited')
+  await page.getState().edit(NEW_ID, '')
+  await page.getState().remove(NEW_ID, { undoable: false })
+  expect((await storedRows()).map(([id]) => id)).not.toContain(NEW_ID)
+
+  await useUndoStore.getState().undo(PAGE)
+  expect((await storedRows()).find(([id]) => id === NEW_ID)?.[2]).toBe('important')
+})
+
 it('a line that was there before keeps its steps when it is tidied away', async () => {
   const page = await loadedPage()
   await page.getState().edit(SECOND, '')
