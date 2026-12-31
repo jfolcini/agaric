@@ -26,8 +26,12 @@ while true; do
     sleep 60
     continue
   fi
-  main=$(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
-    [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0] // empty | select(.conclusion != "success") | "\(.id) at \(.head_sha[0:7])"' 2>/dev/null)
+  # The newest red run on main, and every red one since the last green, for `test`.
+  main="" reds=""
+  { read -r main && read -r reds; } < <(gh api "$R/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50" --jq '
+    [.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")]
+    | .[:(map(.conclusion == "success") | index(true)) // length] | select(. != [])
+    | "\(.[0].id) at \(.[0].head_sha[0:7])", (map(.id | tostring) | join("|"))' 2>/dev/null)
   now=" " held=""
   while read -r n draft sha; do
     [ -n "$n" ] && [ "$n" = "${only:-$n}" ] || continue
@@ -47,22 +51,22 @@ while true; do
         then "cancelled", ($stopped[] | "\(.id) \(.name)")
         else (if $jobs == [] then $failed else $jobs end) | map(.name) | join(", ") end' 2>/dev/null)
     if [[ "$red" == cancelled$'\n'* ]]; then
-      late=""
+      late="" unread=""
       while read -r id name; do
-        [ "$(gh api "$R/check-runs/$id/annotations" \
-          --jq 'any(.[]; .message | contains("exceeded the maximum execution time"))' 2>/dev/null)" = true ] \
-          && late+="${late:+, }$name"
+        timed_out=$(gh api "$R/check-runs/$id/annotations" \
+          --jq 'any(.[]; .message | contains("exceeded the maximum execution time"))' 2>/dev/null) || unread=1
+        [ "$timed_out" = true ] && late+="${late:+, }$name"
       done <<<"${red#*$'\n'}"
       red=$late
-      [ -n "$red" ] || say "cancelled: #$n at ${sha:0:7}: no job failed, and its checks need another run"
+      [ -n "$red$unread" ] || say "cancelled: #$n at ${sha:0:7}: no job failed, and its checks need another run"
     fi
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
     read -r state repairs < <(gh api "$R/pulls/$n" \
-      --jq "\"\(.mergeable_state) \((.body // \"\") | contains(\"${main%% *}\"))\"" 2>/dev/null)
+      --jq "\"\(.mergeable_state) \((.body // \"\") | test(\"$reds\"))\"" 2>/dev/null)
     case "${state:-}" in
       dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
       # `merge-ready.sh` refuses while main is red, so its owner is not woken for it yet, unless
-      # it is the PR that repairs main, whose body names the red run.
+      # it is the PR that repairs main, whose body names a red run.
       clean | unstable)
         [ -n "$only" ] && [ -n "$main" ] && [ "$repairs" != true ] \
           || say "can merge: #$n at ${sha:0:7}"

@@ -10,7 +10,7 @@ import test from 'node:test'
 
 const SCRIPT = join(import.meta.dirname, 'watch-prs.sh')
 const R = 'repos/jfolcini/agaric'
-const RED_MAIN = 53020617850
+const NEWEST_RUN = 53020617850
 
 const FAKE_GH = `#!/usr/bin/env bash
 jq -r --arg p "$2" '.[$p]' "$ROUTES_FILE" | jq -r "$4"
@@ -20,17 +20,21 @@ const check = (id, name, conclusion) => ({ id, name, conclusion })
 
 /**
  * The line the watch of PR 7 ends with.
- * @param {{ checks?: object[], annotations?: object, body?: string | null, main?: string }} github
+ * @param {{ checks?: object[], annotations?: object, body?: string | null, main?: string[] }} github
  */
-function watch({ checks = [], annotations = {}, body = null, main = 'success' }) {
+function watch({ checks = [], annotations = {}, body = null, main = ['success'] }) {
   const routes = {
     [`${R}/pulls?state=open&per_page=100`]: [
       { number: 7, draft: false, head: { sha: 'abcdef0123' } },
     ],
     [`${R}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=50`]: {
-      workflow_runs: [
-        { id: RED_MAIN, status: 'completed', conclusion: main, head_sha: '8b773468aa' },
-      ],
+      // The newest first.
+      workflow_runs: main.map((conclusion, i) => ({
+        id: NEWEST_RUN - i,
+        status: 'completed',
+        conclusion,
+        head_sha: '8b773468aa',
+      })),
     },
     [`${R}/commits/abcdef0123/check-runs?per_page=100`]: { check_runs: checks },
     [`${R}/pulls/7`]: { mergeable_state: checks.length === 0 ? 'clean' : 'blocked', body },
@@ -89,11 +93,18 @@ void test('a failed job is named, not the aggregator that repeats it', () => {
   )
 })
 
-void test('while main is red only the PR whose body names its run can merge', () => {
-  assert.equal(watch({ main: 'failure', body: 'Another change.' }), '')
-  assert.equal(
-    watch({ main: 'failure', body: `Repairs run ${RED_MAIN}.` }),
-    'can merge: #7 at abcdef0',
-  )
+void test('a job whose annotations could not be read is not called cancelled', () => {
+  assert.equal(watch({ checks: STOPPED }), '')
+})
+
+void test('while main is red only the PR whose body names a run of that red can merge', () => {
+  const main = ['failure', 'cancelled', 'failure', 'success', 'failure']
+  const said = (run) => watch({ main, body: `Repairs run ${run}.` })
+  assert.equal(watch({ main, body: 'Another change.' }), '')
+  assert.equal(said(NEWEST_RUN), 'can merge: #7 at abcdef0')
+  // The one that was red when the PR opened; another has ended red since.
+  assert.equal(said(NEWEST_RUN - 2), 'can merge: #7 at abcdef0')
+  // Red before main was last green.
+  assert.equal(said(NEWEST_RUN - 4), '')
   assert.equal(watch({}), 'can merge: #7 at abcdef0')
 })

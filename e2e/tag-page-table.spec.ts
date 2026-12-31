@@ -704,9 +704,8 @@ test('a heading dragged or moved from its menu, and a hidden one, stay so after 
   await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', 'Series', ''])
 })
 
-test('headings filter by a page, a day and a checkbox, together, and the tag keeps it @pages', async ({
-  page,
-}) => {
+/** Four books, open in the table of their tag, and what opens a heading's filter and adds one. */
+async function openBooksToFilter(page: Page) {
   await waitForBoot(page)
   const book = await createTag(page, 'book', [
     { key: 'writer', type: 'ref' },
@@ -739,7 +738,13 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   }
   const ask = (what: string) => chooseSelectOption(page, 'What to ask', what)
   const add = () => form.getByRole('button', { name: 'Add', exact: true }).click()
+  return { table, form, openForm, ask, add }
+}
 
+test('headings filter by a page and a checkbox, together, and the tag keeps it @pages', async ({
+  page,
+}) => {
+  const { table, form, openForm, ask, add } = await openBooksToFilter(page)
   await openForm('Writer')
   await form.getByRole('button', { name: 'Frank Herbert' }).click()
   await add()
@@ -763,7 +768,10 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   await page.getByRole('button', { name: 'Remove filter Lent is checked' }).click()
   await page.getByRole('button', { name: 'Remove filter Writer is Frank Herbert' }).click()
   await expect(titles(table)).toHaveCount(4)
+})
 
+test('a heading filters by a day, or by there being none @pages', async ({ page }) => {
+  const { table, form, openForm, ask, add } = await openBooksToFilter(page)
   await openForm('Finished')
   await ask('is empty')
   await add()

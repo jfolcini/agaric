@@ -1598,16 +1598,15 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
     })
 
-    test('an undo in the second brings both back, and left with both gone they stay so', async ({
-      page,
-    }) => {
-      const { upper, lower, both, before, after, remove } = await twoDaysToJoin(page)
+    test('an undo in the second brings both back', async ({ page }) => {
+      const { lower, both, before, remove } = await twoDaysToJoin(page)
       await remove()
       await focusBlockById(page, lower.ids[1] as string)
       await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
-      await page.keyboard.press('Escape')
-      await outlastUndoGroup(page)
+    })
 
+    test('both gone, they stay so when the week is opened again', async ({ page }) => {
+      const { upper, lower, both, after, remove } = await twoDaysToJoin(page)
       await remove()
       await openWeek(page)
       await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
