@@ -64,7 +64,15 @@ export function ListEditor({
   const [items, setItems] = useState(stored ?? [])
   // A press outside the fields writes what they hold, and a new line of chips would move the
   // pressed button from under it before its click.
-  useEffect(() => afterPress(() => setItems(stored ?? [])), [stored])
+  useEffect(() => {
+    let latest = true
+    afterPress(() => {
+      if (latest) setItems(stored ?? [])
+    })
+    return () => {
+      latest = false
+    }
+  }, [stored])
   const [busy, setBusy] = useState(false)
   const writes = useRef(0)
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve())
