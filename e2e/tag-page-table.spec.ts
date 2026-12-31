@@ -422,11 +422,9 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
 
   // One word that is longer than that is broken, not cut.
   await tag(page, await createPage(page, `Report_${'section_'.repeat(8)}final`), book)
-  const [word] = await titles(await openTag(page, 'book'))
-    .filter({ hasText: 'Report_' })
-    .all()
+  const word = titles(await openTag(page, 'book')).filter({ hasText: 'Report_' })
   expect(
-    await word?.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
+    await word.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(0)
 })
 
@@ -514,8 +512,9 @@ test('a checkbox stands in its cell, one click ticks it, and new rows still appe
     .locator('td')
     .nth(1)
     .click({ position: { x: 3, y: 3 } })
+  // The box shows a press before it is written.
   await expect(checkbox).toBeChecked()
-  expect(await owned()).toBe(1)
+  await expect.poll(owned).toBe(1)
   await newField(page).fill('Emma')
   await newField(page).press('Enter')
   await expect(titles(table)).toHaveText(['Dune', 'Emma'])
@@ -523,7 +522,7 @@ test('a checkbox stands in its cell, one click ticks it, and new rows still appe
   await checkbox.press(' ')
   await expect(checkbox).not.toBeChecked()
   await expect(checkbox).toHaveAttribute('aria-checked', 'false')
-  expect(await owned()).toBe(0)
+  await expect.poll(owned).toBe(0)
   await undoToast(page, 'Owned updated').first().click()
   await expect(checkbox).toBeChecked()
   expect(await owned()).toBe(1)

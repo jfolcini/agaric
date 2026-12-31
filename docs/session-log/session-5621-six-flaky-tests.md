@@ -1,6 +1,6 @@
 # Session 5621 — tests that failed now and then
 
-Nine places in the tests failed on busy machines, cause unknown. The method was to find the order of events that breaks each one and force it, with the late answers and frames of `e2e/helpers/fixtures.ts`, late timers and messages, a slowed processor (`Emulation.setCPUThrottlingRate`), and many copies of a unit test at once.
+Eleven places in the tests failed on busy machines, cause unknown. The method was to find the order of events that breaks each one and force it, with the late answers and frames of `e2e/helpers/fixtures.ts`, late timers and messages, a slowed processor (`Emulation.setCPUThrottlingRate`), and many copies of a unit test at once.
 
 **The caret back to the notes** (`e2e/rename-nested.spec.ts`) was the app's fault. With the title changed, a click on a note opens the note and also asks about the pages under the renamed one. On a slow machine the question is there before the note's editor. A press on a note that is not open yet leaves the focus on the page's scroller, not on the body, and the question took the scroller for what had the focus: the caret never came back. `rememberFocus` now sees the opening note through the scroller, and `openAgain` gives the focus to an editor that opened meanwhile. #8211, merged the same night, ends a waiting edit behind a menu but not behind this question, which counts as the editor's own (`data-editor-portal`), so it needed both halves.
 
@@ -9,6 +9,8 @@ Nine places in the tests failed on busy machines, cause unknown. The method was 
 **A deleted file comes back before the words** (`e2e/undo-from-message.spec.ts`) was the app's fault too. A page's undo steps stood in the order in which the backend answered. A save that answered after a newer delete went on top of it, or into its step, and Ctrl+Z took the words back. A delete or a rename of a file now records its step once the saves sent before it have recorded theirs. Placing each late step in the stack by its ops' numbers was tried first: a message's *Undo* then took back a newer change, and Ctrl+Z got stuck after an action over two days, so the stack stays in the order of the calls.
 
 **A table on a phone scrolls inside its own area** (`e2e/tag-page-table.spec.ts`) read the page between a resize and the next frame. The table's box takes its width from an observer (`PaneWideBox`), which reports in that frame, before it is painted, so nobody sees the old width. `expectNoHorizontalOverflow` waits a frame first now.
+
+**A checkbox in that table's cell** (same file) shows a press before it is written, and the test read the stored value once, right after. It polls for it now. *A long title uses the room its column has* took the rows that stood there at once (`.all()`), while the table still showed those of its last visit.
 
 **`MoveToPageDialog.test.tsx`** typed three letters and Enter against a real 300 ms pause. A machine that takes longer over the letters gets the search's answer first. The search now has no answer in that test.
 
