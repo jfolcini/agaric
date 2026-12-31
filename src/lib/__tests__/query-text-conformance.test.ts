@@ -162,7 +162,7 @@ describe('a query block and the search box, text by text', () => {
     ['prop:note^=READ', 'prop_starts', ['B5']],
     ['not-prop:stars>=5', 'prop_not_order', ['B1', 'B2', 'B3', 'B5', 'B6', 'B7', 'B8']],
     ['due:2026-01-01..2026-01-15', 'due_range', ['B4']],
-    ['created:1970-01-01', 'created', ALL],
+    ['created:1969-12-31..1970-01-01', 'created', ALL],
     ['created:>1970-01-01', 'created_after', []],
     ['block-type:page', 'block_type', ['B1', 'B2']],
     // B8 is a query block naming the page, which is no link to it.
