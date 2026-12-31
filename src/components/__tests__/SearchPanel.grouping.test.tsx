@@ -17,6 +17,7 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { SearchPanel } from '@/components/SearchPanel'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
+import { useSearchHistoryStore } from '@/stores/search-history'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -97,6 +98,51 @@ function typeAndSubmit(input: HTMLElement, value: string) {
 }
 
 describe(' Phase 1 — SearchPanel page grouping', () => {
+  it('reaches a page that a new answer leaves alone in the group folded before', async () => {
+    const page = makeSearchRow({ id: 'PAGE_A', block_type: 'page', content: 'Alpha' })
+    const block = makeSearchRow({ id: 'B1', page_id: 'PAGE_A', content: 'alpha in it' })
+    let items = [page, block]
+    mockedInvoke.mockImplementation(async (cmd: string) =>
+      cmd === 'search_blocks' ? { ...emptyPage, items } : emptyPage,
+    )
+    render(<SearchPanel />)
+    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    typeAndSubmit(input, 'Alpha')
+    expect(await screen.findAllByRole('option')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { expanded: true }))
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+
+    items = [page]
+    await userEvent.click(screen.getByTestId('search-toggle-case-sensitive'))
+    const row = await screen.findByRole('option')
+    act(() => input.focus())
+    await userEvent.keyboard('{ArrowDown}')
+    expect(row).toHaveAttribute('aria-selected', 'true')
+    expect(row.closest('[role="listbox"]')).toHaveFocus()
+  })
+
+  it('remembers the search a result is opened from, also when the row was there before', async () => {
+    const page = makeSearchRow({ id: 'PAGE_A', block_type: 'page', content: 'Alpha beta' })
+    mockedInvoke.mockImplementation(async (cmd: string) =>
+      cmd === 'search_blocks' ? { ...emptyPage, items: [page] } : emptyPage,
+    )
+    useSearchHistoryStore.setState({ bySpace: {}, historyEnabled: true })
+    render(<SearchPanel />)
+    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    fireEvent.change(input, { target: { value: 'alpha' } })
+    await screen.findByRole('option')
+    fireEvent.change(input, { target: { value: 'alpha beta' } })
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenLastCalledWith(
+        'search_blocks',
+        expect.objectContaining({ query: 'alpha beta' }),
+      ),
+    )
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('option'))
+    expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual(['alpha beta'])
+  })
+
   it('renders 3 listboxes for 9 matches across 3 pages with correct per-group counts', async () => {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === 'search_blocks') {

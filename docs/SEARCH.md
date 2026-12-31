@@ -18,7 +18,7 @@ Coming to the view again selects the words of the last search, so typing replace
 Case and accents are ignored: `cafe` finds *Café*, and `café` finds *cafe* ([Accents](#accents)).
 A block that is a task shows its checkbox, priority and dates; they change on the page, not here.
 Above the results stands how many there are, or *First 50 matches* while more can be loaded.
-Where nothing matches, a button clears the filters, or creates a page of the words you searched for, and *Look in the Trash* opens the Trash with those words filled in.
+Where nothing matches, a button clears the filters, or creates a page of the words you searched for, and *Look in the Trash* opens the Trash with those words filled in (not for a search with an `OR` or a `NOT`, which the Trash does not read).
 Opening a result marks the words that led there for two seconds, and `Ctrl+F` finds them again.
 A query that is exactly a page's alias also lists that page, marked *via alias*.
 Filters can be typed into the box (`tag:#urgent path:Projects/*`) or added with **Add filter** ([Filter syntax](#filter-syntax)).
@@ -39,12 +39,12 @@ The palette has no filter chips and no toggles.
   Opened with `Ctrl+O` or `Ctrl+T`, the palette puts every page with a word that begins with the text before the commands.
 - **Saved views**: a saved view of [Advanced query](features/query.md) is found by its name, below the commands, and `Enter` opens it.
 - **Days**: a day in words or numbers (`tomorrow`, `fri`, `15 Apr`, `25.12.`) offers that day of the Journal above the commands, the other pages and *Create page*.
-- **Ranking**: an exact title first, then titles starting with the text, then titles containing it, then content-only matches. Among those alike, the pages you opened recently come first.
+- **Ranking**: an exact title or alias first, then titles starting with the text, then titles containing it, then content-only matches. Among those alike, the pages you opened recently come first.
   The letters that match are marked in the title.
   A page in a folder ranks by its own name as well: `recipes` lists *Home/Recipes* before *Old recipes*.
   Marks in a title need not be typed: `whats next` finds *What's next?* and `nodejs` *Node.js*.
 - **Operators** are words here: `not today` finds text with *not* in it.
-- **New page**: *Create page "…"*, below the matches, offers the text as a new page unless a page has that very name.
+- **New page**: *Create page "…"*, below the matches, offers the text as a new page unless a page has that very name or alias.
 - **Keyboard**: `↑` / `↓` walk the list, `Page Up` / `Page Down` go ten rows, `Enter` opens the lit row, `Esc` or a second `Ctrl+K` closes.
   `Home` and `End` move in the text once there is some.
   Pressed before the results of what you typed are in, `Enter` waits for them and opens the first; typing on or `Esc` takes it back.
@@ -60,7 +60,7 @@ The palette has no filter chips and no toggles.
 **Prefix modes.** A leading `>` lists commands (`Ctrl+P` opens the palette that way), the ones you ran last first; `#` lists the tags used most, and searches them all once you type; `?` lists the keyboard shortcuts. `Backspace` in the empty box leads back from each.
 The commands open every view (the journal's Agenda, Week, Month and Stream too) and every section of Settings, switch to another space, start a quick capture, a sync or an import, and more.
 With a page open they do to it what its *Page actions* menu does: rename it, add an alias or a tag, set its icon, show its properties, outline or history, copy its app link, save it as Markdown, print it, move it to another space or delete it; and bookmark it.
-Typed text also finds each row of Settings, below the commands.
+The sections of Settings stand below the other commands, and typed text also finds each row in them.
 Some commands are also found by everyday words: the theme by `dark mode`, `light` or `colours`, *Open Month* by `calendar`, *Copy page as Markdown* by `export`, *Keyboard shortcuts* by `help`, the Trash by `bin`, `deleted` or `restore`, the History by `versions` or `changes`.
 The field's grey text says what the mode looks for.
 
@@ -438,7 +438,7 @@ Search finds such a term by scanning the indexed text for it instead:
 
 On a touch device one sheet holds both searches, as two segments:
 
-- **This page**: the find bar, with the same matching and highlights. The page scrolls behind it, and a tap on the page leaves it open.
+- **This page**: the find bar, with the same matching and highlights. The page scrolls behind it, and a tap on the page leaves it open; a tap into a text closes it, which leaves the room for writing.
 - **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query: above the list while the box is empty, below the results of what you typed.
 
 Scrolling the results puts the keyboard away.

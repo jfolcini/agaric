@@ -56,6 +56,19 @@ export interface SearchResultGroup {
   blocks: SearchBlockRow[]
 }
 
+/** A page found by its name alone is its one row, which would only repeat the header. */
+function hasNoHeader(group: SearchResultGroup): boolean {
+  return group.has_page_name_match && group.blocks.length === 1
+}
+
+/** Whether the rows of `group` show: one without a header cannot be folded. */
+export function showsRows(
+  group: SearchResultGroup,
+  expandedGroups: Readonly<Record<string, boolean>>,
+): boolean {
+  return hasNoHeader(group) || (expandedGroups[group.page_id] ?? true)
+}
+
 export interface SearchResultGroupsProps {
   groups: SearchResultGroup[]
   hasMore: boolean
@@ -123,7 +136,7 @@ export function SearchResultGroups({
   // region would drop out of the tab order. Fall back to the first EXPANDED
   // group (collapsed groups render no listbox, so they cannot host tabIndex).
   const firstExpandedGroupId = groups.find(
-    (g) => (expandedGroups[g.page_id] ?? true) && g.blocks.length > 0,
+    (g) => showsRows(g, expandedGroups) && g.blocks.length > 0,
   )?.page_id
   function tabIndexFor(group: SearchResultGroup): 0 | -1 {
     if (focusedRow) return group.page_id === focusedGroupId ? 0 : -1
@@ -150,8 +163,7 @@ export function SearchResultGroups({
           listHeaderVariants(),
           'w-full text-sm text-foreground hover:bg-accent/50 transition-colors',
         )}
-        // A page found by its name alone is its one row, which would only repeat the header.
-        withoutHeader={(g) => g.has_page_name_match && g.blocks.length === 1}
+        withoutHeader={hasNoHeader}
         formatCount={(g) => {
           if (g.blocks.length === 1) return t('search.matchCountInGroupSingular') as string
           return t('search.matchCountInGroupPlural', { count: g.blocks.length }) as string

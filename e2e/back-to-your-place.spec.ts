@@ -393,6 +393,16 @@ test('Back from a page the switcher opened gives the caret back @editor @pages @
   await expect(editor).toBeFocused()
   await page.keyboard.type('?')
   await expect(editor).toHaveText(text.replace('Water', 'Water!?'))
+
+  // A shortcut that leaves the page through the open palette holds the caret too.
+  await page.keyboard.press('Control+o')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Control+Comma')
+  await expect(page.getByTestId('settings-panel-general')).toBeVisible()
+  await goBack(page)
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('.')
+  await expect(editor).toHaveText(text.replace('Water', 'Water!?.'))
 })
 
 test('a folder of a page’s path shows in Pages without touching the filters set there @pages', async ({

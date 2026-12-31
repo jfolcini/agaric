@@ -73,6 +73,7 @@ import { recordPathHistory } from '@/lib/path-history'
 import type { FilterToken } from '@/lib/search-query'
 import { addFilter, parse, removeFilterAt, serialize } from '@/lib/search-query'
 import { withoutWordAt, wordAt } from '@/lib/search-query/autocomplete'
+import { plainWords } from '@/lib/search-query/serialize'
 import { useNavigationStore } from '@/stores/navigation'
 import { steppedBackTo } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
@@ -227,6 +228,8 @@ function NoResults({
   const setView = useNavigationStore((s) => s.setView)
   if (replaced !== null) return <EmptyState icon={Check} message={replaced} />
   const named = query !== '' && !regexMode
+  // The Trash looks for each word.
+  const words = named ? plainWords(query) : null
   return (
     <EmptyState
       icon={Search}
@@ -260,13 +263,12 @@ function NoResults({
               </Button>
             )
           )}
-          {named && (
+          {words !== null && (
             <Button
               variant="link"
               size="sm"
               onClick={() => {
-                // The Trash looks for each word; a quote would be part of one.
-                retainText('trash', query.replaceAll('"', ''))
+                retainText('trash', words)
                 setView('trash')
               }}
               data-testid="search-no-results-trash"
@@ -357,6 +359,8 @@ export function SearchPanel(): React.ReactElement {
     () => (autocomplete.at === null ? ast : parse(withoutWordAt(query, autocomplete.at))),
     [ast, query, autocomplete.at],
   )
+  // The caret's place is of the live text, so until the debounce ends this can leave out another
+  // word than the half-typed one; the next answer puts it right.
   const searchedQuery = withoutWordAt(debouncedQuery, autocomplete.at).trim()
   const debouncedAst = useMemo(() => parse(searchedQuery), [searchedQuery])
   const answers = searched && searchedQuery !== ''
@@ -415,8 +419,11 @@ export function SearchPanel(): React.ReactElement {
     toggles: replaceMode.searchToggles,
     ...replaceMode.rowOptions,
   })
+  // Not all matches are listed, so a count of the rows is not the whole.
+  const unlisted = hasMore || capped
   const replace = useSearchReplace({
     mode: replaceMode,
+    search: JSON.stringify([currentSpaceId, searchedQuery, toggles]),
     toggles,
     candidates,
     searchLoading,
@@ -929,7 +936,7 @@ export function SearchPanel(): React.ReactElement {
         regexError={regexError}
         cleared={cleared}
         resultCount={results.length}
-        hasMore={hasMore}
+        hasMore={unlisted}
       />
 
       {answers && !searchLoading && results.length === 0 && !error && !aliasMatch && (
@@ -1000,7 +1007,7 @@ export function SearchPanel(): React.ReactElement {
           roving model. */}
       <SearchResultGroups
         groups={groups}
-        hasMore={hasMore}
+        hasMore={unlisted}
         flatRows={visibleRows}
         focusedIndex={focusedIndex}
         expandedGroups={expandedGroups}

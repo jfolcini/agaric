@@ -896,6 +896,22 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.paletteEmptyQuery',
     rebindable: false,
   },
+  {
+    id: 'paletteRowMenu',
+    keys: 'Tab',
+    category: 'keyboard.category.global',
+    description: 'keyboard.paletteRowMenu',
+    condition: 'keyboard.condition.inPalette',
+    rebindable: false,
+  },
+  {
+    id: 'palettePageRows',
+    keys: 'Page Up / Page Down',
+    category: 'keyboard.category.global',
+    description: 'keyboard.palettePageRows',
+    condition: 'keyboard.condition.inPalette',
+    rebindable: false,
+  },
   // Interface zoom. `Ctrl + +` covers the numpad plus and Shift+=.
   {
     id: 'interfaceZoomIn',

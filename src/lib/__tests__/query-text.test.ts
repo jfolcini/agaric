@@ -556,8 +556,13 @@ describe('compileQueryText: what it cannot run, named with its column', () => {
     for (const text of ['budget (re:plan)', '(state:TODO) roof', '(tag:#a)']) {
       expect(await problems(text).catch(String)).toContain('compiled')
     }
+    expect(await problems('call (Re: budget) NOT (draft)').catch(String)).toContain('compiled')
     // The parentheses of a group are not part of its words.
     expect(await problems('NOT (foo:bar)')).toHaveLength(1)
+    expect(await problems('NOT ((foo:bar) baz:c) (a:b)')).toMatchObject([
+      { token: 'foo:bar' },
+      { token: 'baz:c' },
+    ])
     expect(await problems('(foo:bar OR baz)')).toContainEqual({
       token: 'foo:bar',
       column: 2,

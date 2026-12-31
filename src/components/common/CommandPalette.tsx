@@ -105,6 +105,7 @@ import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { searchBlocksPartitioned } from '@/lib/ipc-helpers'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
@@ -114,7 +115,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { typedDay } from '@/lib/typed-day'
 import { cn } from '@/lib/utils'
 import { wordsBegin } from '@/lib/word-starts'
-import { useBlockStore } from '@/stores/blocks'
+import { keepCaret } from '@/stores/close-palette'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { pageOnScreen } from '@/stores/page-on-screen'
@@ -192,7 +193,9 @@ const MOVE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 
 
 /** Whether cmdk moves its choice on this key; Ctrl+J, K, N and P are its other arrows. */
 function movesChoice(e: React.KeyboardEvent): boolean {
-  return MOVE_KEYS.has(e.key) || (e.ctrlKey && ['j', 'k', 'n', 'p'].includes(e.key))
+  return (
+    MOVE_KEYS.has(e.key) || (e.ctrlKey && ['j', 'k', 'n', 'p'].includes(chordKey(e.nativeEvent)))
+  )
 }
 
 /** How far Page Up and Page Down go, as in the app's other lists. */
@@ -613,12 +616,6 @@ export function PaletteBody({
     setRecentSearches([])
   }
 
-  /** The palette's focus took the caret from the page being left, which Back gives it back. */
-  function keepCaret(): void {
-    const { heldSpan } = useCommandPaletteStore.getState()
-    if (heldSpan) useBlockStore.getState().setFocused(heldSpan.blockId, heldSpan.span)
-  }
-
   function openPage(pageId: string, pageTitle: string, where: OpenIn, blockId?: string): void {
     addRecentPage(pageId, pageTitle)
     // A page's name is among the recent pages; the words of a text are nowhere else.
@@ -669,6 +666,7 @@ export function PaletteBody({
     // so it surfaces in the recent-searches list.
     rememberSearch(q)
     setPendingViewQuery(q)
+    keepCaret()
     onClose()
     useNavigationStore.getState().setView('search')
   }
@@ -842,6 +840,11 @@ export function PaletteBody({
 
   function handleListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') {
+      // Held on an action of the row menu, which gives the focus back to the input.
+      if (e.repeat) {
+        e.preventDefault()
+        return
+      }
       newTabRef.current = e.metaKey || e.ctrlKey
       // The rows on screen are another text's; `takeAnswer` runs the row this one gets. Not so
       // the tags, which are only those that hold the text: the lit one is what is asked for.
@@ -910,6 +913,7 @@ export function PaletteBody({
   // handlers.
   function revealInPagesView(title: string): void {
     if (isDateFormattedPage(title)) removeExcludeJournalPagesFilter(currentSpaceId)
+    keepCaret()
     useNavigationStore.getState().setPendingPageBrowserFilter(title)
     useNavigationStore.getState().setView('pages')
     onClose()
@@ -982,13 +986,17 @@ export function PaletteBody({
     inputRef.current?.focus()
   }
 
-  // An answer or another mode can take the menu's row away. A palette that closes takes the menu
-  // along at once: through its exit, the menu would keep the focus from the view that comes.
-  const isOpen = useCommandPaletteStore((st) => st.open)
+  // An answer can take the menu's row away.
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- whether the row is still in the document shows only after the commit, and before the paint, which would put the menu in the window's corner
-    if (actionMenu !== null && !(isOpen && actionMenu.row.isConnected)) closeActionMenu()
+    if (actionMenu !== null && !actionMenu.row.isConnected) closeActionMenu()
   })
+  // A palette that closes takes the menu along at once: through its exit, the menu would keep the
+  // focus from the view that comes. So does a key that shows the palette's search or its commands.
+  useEffect(() => {
+    if (actionMenu === null) return undefined
+    return useCommandPaletteStore.subscribe(closeActionMenu)
+  }, [actionMenu])
 
   function runRowAction(
     rowType: ActionMenuRowType,

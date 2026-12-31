@@ -26,7 +26,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
 import type React from 'react'
@@ -40,6 +40,7 @@ import { CommandPalette as Palette } from '@/components/common/CommandPalette'
 import { PALETTE_DEBOUNCE_MS } from '@/components/palette/constants'
 import { mergeAndRankGroups } from '@/components/palette/ranking'
 import { setActiveEditor } from '@/editor/active-editor'
+import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import type { TagCacheRow } from '@/lib/bindings'
@@ -685,6 +686,37 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     expect(screen.getByTestId('command-palette-input')).toHaveFocus()
     expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.pageId).toBe('CUR')
     expect(useCommandPaletteStore.getState().open).toBe(true)
+  })
+
+  it('Enter held on an action does not go on to the lit row', async () => {
+    seedRecentPagesStore([
+      { pageId: 'PAGE_R', title: 'Recent', visitedAt: '2026-05-19T00:00:00Z' },
+      { pageId: 'PAGE_S', title: 'Second', visitedAt: '2026-05-18T00:00:00Z' },
+    ])
+    seedOneTab()
+    render(<CommandPalette />)
+    openPalette()
+    await screen.findByTestId('palette-recent-PAGE_R')
+    await userEvent.keyboard('{Tab}{End}{Enter}')
+    const input = screen.getByTestId('command-palette-input')
+    expect(input).toHaveFocus()
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+    expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.pageId).toBe('CUR')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.pageId).toBe('PAGE_S')
+  })
+
+  it.each(['o', 't'])('Ctrl+%s, which goes back to the search, closes the menu', async (key) => {
+    seedRecents()
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    render(<CommandPalette />)
+    openPalette()
+    await screen.findByTestId('palette-recent-PAGE_R')
+    await userEvent.keyboard('{Tab}')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await userEvent.keyboard(`{Control>}${key}{/Control}`)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByTestId('command-palette-input')).toHaveFocus()
   })
 
   it('a right click opens the menu of the row under it, which it lights', async () => {
@@ -2010,12 +2042,25 @@ describe('CommandPalette — commands mode and the settings', () => {
     ])
   })
 
+  it('puts what it does with the open page before the section of Settings of that name', () => {
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    seedOneTab()
+    openPalette()
+    render(<CommandPalette />)
+    const input = screen.getByTestId('command-palette-input')
+    fireEvent.change(input, { target: { value: '>' } })
+    fireEvent.change(input, { target: { value: 'properties' } })
+    const names = screen.getAllByRole('option').map((row) => row.textContent)
+    expect(names[0]).toBe('Properties…')
+    expect(names).toContain('Settings › Properties')
+  })
+
   it('lists no single setting before anything is typed', () => {
     openPalette()
     render(<CommandPalette />)
     fireEvent.change(screen.getByTestId('command-palette-input'), { target: { value: '>' } })
     expect(screen.getByTestId('palette-cmd-settings-appearance')).toBeInTheDocument()
-    expect(screen.queryByTestId('palette-commands-settings')).toBeNull()
+    expect(screen.queryAllByTestId(/^palette-cmd-setting-/)).toHaveLength(0)
   })
 })
 
@@ -3510,22 +3555,23 @@ describe('CommandPalette — the row Enter takes', () => {
     expect(lit()).toEqual([screen.getAllByRole('option')[0]?.dataset['testid']])
   })
 
-  it.each([{ key: 'ArrowDown' }, { key: 'j', ctrlKey: true }])(
-    'stays the one %j chose while the answer lands, if it is still there',
-    async (move) => {
-      const answer = holdSearches()
-      const [road, ruby, rust] = ['Ra', 'Rab', 'Raby'].map((title) => makePageRow(title, title))
-      type('r')
-      await answer('r', [road, ruby, rust] as SearchRow[])
-      type('ra')
-      fireEvent.keyDown(input(), move)
-      expect(lit()).toEqual(['palette-page-header-Rab'])
-      await answer('ra', [road, ruby] as SearchRow[])
-      expect(lit()).toEqual(['palette-page-header-Rab'])
-      fireEvent.keyDown(input(), { key: 'Enter' })
-      expect(openPageTitle()).toBe('Rab')
-    },
-  )
+  it.each([
+    { key: 'ArrowDown' },
+    { key: 'j', ctrlKey: true },
+    { key: 'о', code: 'KeyJ', ctrlKey: true },
+  ])('stays the one %j chose while the answer lands, if it is still there', async (move) => {
+    const answer = holdSearches()
+    const [road, ruby, rust] = ['Ra', 'Rab', 'Raby'].map((title) => makePageRow(title, title))
+    type('r')
+    await answer('r', [road, ruby, rust] as SearchRow[])
+    type('ra')
+    fireEvent.keyDown(input(), move)
+    expect(lit()).toEqual(['palette-page-header-Rab'])
+    await answer('ra', [road, ruby] as SearchRow[])
+    expect(lit()).toEqual(['palette-page-header-Rab'])
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(openPageTitle()).toBe('Rab')
+  })
 
   it('waits for the tags again when # mode is entered a second time', async () => {
     const tags = {
@@ -3564,6 +3610,21 @@ describe('CommandPalette — the row Enter takes', () => {
     expect(lit()).toEqual(['palette-tag-T1'])
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#gardening')
+  })
+
+  it('is the tag of the very name, also while that name is not answered', async () => {
+    act(() => useCommandPaletteStore.getState().close())
+    tagsOfSpace = [{ ...makeTag('T1', 'gardening'), usage_count: 9 }, makeTag('T2', 'garden')]
+    mockedSearchBlocks.mockReturnValue(new Promise(() => {}))
+    openPalette()
+    type('#')
+    await screen.findByTestId('palette-tag-T1')
+    type('garde')
+    expect(lit()).toEqual(['palette-tag-T1'])
+    type('garden')
+    expect(lit()).toEqual(['palette-tag-T2'])
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(useCommandPaletteStore.getState().pendingViewQuery).toBe('tag:#garden')
   })
 
   it('is the first row after each change of mode', async () => {
@@ -3675,6 +3736,19 @@ describe('CommandPalette — pages by name', () => {
     type('whats next')
     expect(await screen.findByTestId('palette-page-header-NEXT')).toBeInTheDocument()
     expect(screen.queryByTestId('palette-page-header-NODE')).toBeNull()
+  })
+
+  it('finds such a page behind more than a list of others', async () => {
+    withPages([
+      ...Array.from({ length: 9 }, (_, n) => ({ id: `N${n}`, title: `Node.js ${n}` })),
+      { id: 'NODE', title: 'Node.js' },
+    ])
+    mockedSearchBlocksPartitioned.mockResolvedValue(partitionedResp([], []))
+    openPalette()
+    render(<CommandPalette />)
+    type('nodejs')
+    const row = await screen.findByTestId('palette-page-header-NODE')
+    expect(screen.getAllByRole('option')[0]).toBe(row)
   })
 
   it('reads the marks between digits: a version is in no day', async () => {

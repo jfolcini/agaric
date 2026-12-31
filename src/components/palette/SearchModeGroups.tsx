@@ -42,7 +42,8 @@ export function SearchModeGroups({
   t: ReturnType<typeof useTranslation>['t']
 }): React.ReactElement {
   const richCallbacks = useRichContentCallbacks()
-  const phoneLayout = usePhoneLayout()
+  // The letters before a mark that leave it in sight on the row's one line.
+  const maxLead = usePhoneLayout() ? 24 : 48
   return (
     <>
       {groups.map((group) => (
@@ -64,6 +65,7 @@ export function SearchModeGroups({
             />
             <SnippetHighlight
               snippet={markWords(displayPageTitle(group.pageTitle), query)}
+              maxLead={maxLead}
               className="flex-1 truncate"
             />
             {!group.hasPageNameMatch && group.alias !== undefined && (
@@ -96,7 +98,7 @@ export function SearchModeGroups({
                 ) : block.snippet != null && block.snippet.length > 0 ? (
                   <SnippetHighlight
                     snippet={stripBlockMarker(block.snippet)}
-                    maxLead={phoneLayout ? 24 : 48}
+                    maxLead={maxLead}
                     className="truncate font-note bidi-plaintext"
                   />
                 ) : (

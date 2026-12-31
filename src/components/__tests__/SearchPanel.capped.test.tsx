@@ -12,12 +12,14 @@
  * assert the notice's presence/absence + its localised copy.
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
+import { groupResultsByPage } from '@/components/search/SearchResultGroups'
 import { SearchPanel } from '@/components/SearchPanel'
+import type { SearchBlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSearchHistoryStore } from '@/stores/search-history'
@@ -49,7 +51,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 // `useSearchResults.capped.test.ts`. `cappedValue` / `mockedItems` are mutated
 // per-test before each render.
 let cappedValue = false
-let mockedItems: unknown[] = []
+let mockedItems: SearchBlockRow[] = []
 vi.mock('@/components/SearchPanel/useSearchResults', () => ({
   useSearchResults: () => ({
     results: mockedItems,
@@ -61,7 +63,7 @@ vi.mock('@/components/SearchPanel/useSearchResults', () => ({
     capped: cappedValue,
     setItems: vi.fn(),
     regexError: null,
-    groups: [],
+    groups: groupResultsByPage(mockedItems, new Map(), 'Tags'),
     visibleRows: [],
     focusedIndex: -1,
     handleListKeyDown: vi.fn(),
@@ -74,7 +76,7 @@ vi.mock('@/components/SearchPanel/useSearchResults', () => ({
   }),
 }))
 
-const makeSearchResult = (overrides?: Partial<Record<string, unknown>>) => ({
+const makeSearchResult = (): SearchBlockRow => ({
   id: 'BLOCK1',
   block_type: 'content',
   content: 'capped content',
@@ -83,7 +85,10 @@ const makeSearchResult = (overrides?: Partial<Record<string, unknown>>) => ({
   page_id: null,
   position: 1,
   deleted_at: null,
-  ...overrides,
+  todo_state: null,
+  priority: null,
+  due_date: null,
+  scheduled_date: null,
 })
 
 beforeEach(() => {
@@ -127,6 +132,13 @@ describe('SearchPanel — capped notice', () => {
     const notice = screen.getByTestId('search-capped-notice')
     expect(notice).toBeInTheDocument()
     expect(notice).toHaveTextContent(t('search.cappedNotice'))
+    // The rest is not listed, so neither number is the whole.
+    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
+    fireEvent.change(input, { target: { value: 'capped' } })
+    fireEvent.submit(input)
+    const first = t('search.firstMatches', { count: 1 })
+    expect(screen.getByTestId('search-result-count-summary')).toHaveTextContent(first)
+    expect(screen.getByTestId('search-results-status')).toHaveTextContent(first)
   })
 
   it('does not render the capped notice when capped: false', () => {

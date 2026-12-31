@@ -34,7 +34,8 @@
 
 import type React from 'react'
 
-import { findFoldedWords } from '@/lib/fold-for-search'
+import { findFoldedMatch, findFoldedWords } from '@/lib/fold-for-search'
+import { findWithoutMarks } from '@/lib/word-starts'
 
 /** A parsed snippet fragment. `marked` = wrap in `<mark>`. */
 export interface SnippetFragment {
@@ -97,11 +98,15 @@ export function parseSnippet(snippet: string | null | undefined): SnippetFragmen
   })
 }
 
-/** `text` as a snippet with `typed` marked, or each of its words where they do not stand together. */
+/**
+ * `text` as a snippet with `typed` marked, with or without the marks in it (`Node.js`), or each of
+ * its words where they do not stand together.
+ */
 export function markWords(text: string, typed: string): string {
   let marked = ''
   let end = 0
-  for (const { start, length } of findFoldedWords(text, typed)) {
+  const bare = findFoldedMatch(text, typed) === null ? findWithoutMarks(text, typed) : null
+  for (const { start, length } of bare ? [bare] : findFoldedWords(text, typed)) {
     marked += text.slice(end, start) + OPEN + text.slice(start, start + length) + CLOSE
     end = start + length
   }

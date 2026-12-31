@@ -291,6 +291,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.trashSelection': 'En la papelera, con elementos seleccionados',
   'keyboard.paletteOpenInNewTab': 'Abrir el resultado en una pestaña nueva',
   'keyboard.paletteRunNthRow': 'Ejecutar el enésimo resultado',
+  'keyboard.paletteRowMenu': 'Abrir el menú de la fila',
+  'keyboard.palettePageRows': 'Subir o bajar diez filas',
   'keyboard.condition.inPalette': 'En la paleta de comandos',
   'keyboard.condition.paletteEmptyQuery': 'En los comandos de la paleta, antes de escribir',
   'keyboard.category.suggestionPopup': 'Ventana de sugerencias',

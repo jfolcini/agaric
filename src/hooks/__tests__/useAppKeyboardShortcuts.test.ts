@@ -21,6 +21,7 @@ import { setCustomShortcut } from '@/lib/keyboard-config'
 import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
+import { useBlockStore } from '@/stores/blocks'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
@@ -834,6 +835,28 @@ describe('useAppKeyboardShortcuts — quick switcher and command palette', () =>
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
     expect(fireEvent.keyDown(window, chord)).toBe(false)
     expect(useCommandPaletteStore.getState().open).toBe(false)
+  })
+
+  it.each([
+    ['closeActiveTab', { key: 'w', ctrlKey: true }],
+    ['selectTab1', { key: '1', ctrlKey: true }],
+    ['focusSearch', { key: 'F', ctrlKey: true, shiftKey: true }],
+    ['navigateBack', { key: 'ArrowLeft', ctrlKey: true, altKey: true }],
+    ['openSettings', { key: ',', ctrlKey: true }],
+  ])('%s through the open palette leaves the page with the caret it had', (_id, chord) => {
+    const at = { textOffset: 5, bias: 'before' } as const
+    const span = { from: at, to: at }
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    useBlockStore.getState().setFocused(null)
+    useCommandPaletteStore.getState().open$()
+    useCommandPaletteStore.setState({ heldSpan: { blockId: 'B1', span } })
+    fireEvent.keyDown(window, chord)
+    expect(useBlockStore.getState()).toMatchObject({ focusedBlockId: 'B1', focusedSpan: span })
+
+    // The palette is closed, and what it held is of an earlier time.
+    useBlockStore.getState().setFocused(null)
+    fireEvent.keyDown(window, chord)
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
   it('closes the search sheet the palette is in with it', () => {

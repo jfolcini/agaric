@@ -51,7 +51,7 @@ Once an opened view's sort or filters are changed, *Save changes to …* at the 
   Removing one there, by its icon or its right-click menu, offers Undo.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
-To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered below what its search matches unless a page has that very name.
+To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered below what its search matches unless a page has that very name or alias.
 Each opens the **New page** dialog; the last fills in the search text.
 A title typed and not used is there the next time the dialog opens; *Cancel* clears it.
 As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.

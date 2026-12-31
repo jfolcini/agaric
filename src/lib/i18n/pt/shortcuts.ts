@@ -289,6 +289,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.trashSelection': 'Na lixeira, com itens selecionados',
   'keyboard.paletteOpenInNewTab': 'Abrir o resultado numa nova aba',
   'keyboard.paletteRunNthRow': 'Executar o N-ésimo resultado',
+  'keyboard.paletteRowMenu': 'Abrir o menu da linha',
+  'keyboard.palettePageRows': 'Subir ou descer dez linhas',
   'keyboard.condition.inPalette': 'Na paleta de comandos',
   'keyboard.condition.paletteEmptyQuery': 'Nos comandos da paleta, antes de digitar',
   'keyboard.category.suggestionPopup': 'Pop-up de sugestões',

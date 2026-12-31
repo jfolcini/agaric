@@ -56,7 +56,7 @@ import {
 import { isMac } from '@/lib/platform'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
-import { closePalette } from '@/stores/close-palette'
+import { closePalette, leavePage } from '@/stores/close-palette'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -214,8 +214,7 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   const index = selectedTabIndex(e, shown.length)
   if (index === null) return false
   e.preventDefault()
-  closePalette()
-  leaveUnsavedField()
+  leavePage()
   const target = shown[index]
   if (target) state.switchTab(tabs.indexOf(target))
   return true
@@ -291,8 +290,7 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
   // One line, as the box is: words of two blocks would run together without their line break.
   const text = selectedText()?.replace(/\s+/g, ' ')
   if (text !== undefined && currentView !== 'search') retainText('search', text)
-  closePalette()
-  leaveUnsavedField()
+  leavePage()
   setView('search')
   return true
 }
@@ -391,8 +389,7 @@ function tryHistoryNav(e: KeyboardEvent): boolean {
   else if (matchesShortcutBinding(e, 'navigateForward')) step = navigateForward
   else return false
   e.preventDefault()
-  closePalette()
-  leaveUnsavedField()
+  leavePage()
   step()
   return true
 }
@@ -465,8 +462,7 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
 function tryOpenSettings(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'openSettings')) return false
   e.preventDefault()
-  closePalette()
-  leaveUnsavedField()
+  leavePage()
   useNavigationStore.getState().setView('settings')
   return true
 }
@@ -613,8 +609,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return
       e.preventDefault()
       if (isPageCovered()) return
-      closePalette()
-      leaveUnsavedField()
+      leavePage()
       if (e.button === MOUSE_BACK) navigateBack()
       else navigateForward()
     }
@@ -670,8 +665,8 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
       e.preventDefault()
       // The key that opens the palette for a new tab switches an open one to that.
-      if (shortcut.binding !== 'openInNewTab') closePalette()
-      leaveUnsavedField()
+      if (shortcut.binding === 'openInNewTab') leaveUnsavedField()
+      else leavePage()
       shortcut.run(state)
     }
     window.addEventListener('keydown', handleTabShortcuts)

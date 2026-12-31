@@ -20,6 +20,7 @@ import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMobilePlatform } from '@/lib/platform'
 import { isOnThisDevice, searchSettings } from '@/lib/settings-index'
 import { letterCount, wordsBegin } from '@/lib/word-starts'
+import { keepCaret } from '@/stores/close-palette'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
 import { useSyncStore } from '@/stores/sync'
@@ -73,8 +74,8 @@ function useOfferedCommands(
   const online = useOnlineStatus()
   const syncing = useSyncStore((s) => s.state === 'syncing')
   const { isStarred } = useStarredPages()
-  const pageId = pageOnScreen()?.pageId
-  const bookmarked = pageId === undefined ? undefined : isStarred(pageId)
+  const page = pageOnScreen()
+  const bookmarked = page && isStarred(page.pageId)
   return useMemo(() => {
     const offered = {
       speech,
@@ -110,6 +111,7 @@ function useOfferedCommands(
 /** Remembers the command for the recents before it closes the palette. */
 function runTracked(c: RenderedCommand): void {
   addRecentCommand(c.id)
+  if (c.category !== 'action') keepCaret()
   c.run()
 }
 
@@ -128,17 +130,20 @@ function CommandRow({ command: c }: { command: RenderedCommand }): React.ReactEl
   )
 }
 
-/** The commands `isNamed` keeps, and what the search of Settings finds besides for `typed`. */
+/** The commands `isNamed` keeps, then the sections of Settings it keeps with what the search there finds. */
 function findCommands(
   commands: readonly RenderedCommand[],
   typed: string,
   isNamed: (c: RenderedCommand) => boolean,
 ): { named: readonly RenderedCommand[]; settings: readonly RenderedCommand[] } {
-  const named = commands.filter((c) => c.category !== 'setting' && isNamed(c))
-  const settings = searchSettings(typed).flatMap(
-    (entry) => commands.find((c) => c.setting === entry && !named.includes(c)) ?? [],
+  const isSection = (c: RenderedCommand) => c.id.startsWith('settings-')
+  const named = commands.filter((c) => c.category !== 'setting' && !isSection(c) && isNamed(c))
+  const sections = commands.filter((c) => isSection(c) && isNamed(c))
+  const kept = new Set([...named, ...sections])
+  const rows = searchSettings(typed).flatMap(
+    (entry) => commands.find((c) => c.setting === entry && !kept.has(c)) ?? [],
   )
-  return { named, settings }
+  return { named, settings: [...sections, ...rows] }
 }
 
 const MIN_TYPED = 3
@@ -248,9 +253,7 @@ export function CommandsModeBody({
     )
   }
 
-  const navigateItems = named.filter(
-    (c) => c.category === 'navigate' && !(navigateOnly && c.id.startsWith('settings-')),
-  )
+  const navigateItems = named.filter((c) => c.category === 'navigate')
   const actionItems = navigateOnly ? [] : named.filter((c) => c.category === 'action')
 
   return (
@@ -295,7 +298,7 @@ export function CommandsModeBody({
           ))}
         </CommandGroup>
       )}
-      {settings.length > 0 && (
+      {settings.length > 0 && !navigateOnly && (
         <CommandGroup heading={t('sidebar.settings')} data-testid="palette-commands-settings">
           {settings.map((c) => (
             <CommandRow key={c.id} command={c} />

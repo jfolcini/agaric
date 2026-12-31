@@ -58,10 +58,9 @@ import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
-import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 import { isPageCovered } from '@/stores/back-handlers'
-import { closePalette } from '@/stores/close-palette'
+import { closePalette, leavePage } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
 import { openPageFolder } from '@/stores/open-page-folder'
@@ -347,8 +346,7 @@ export function PageHeader({
       } else if (matchesShortcutBinding(e, 'showPageInGraph')) {
         e.preventDefault()
         if (isPageCovered()) return
-        closePalette()
-        leaveUnsavedField()
+        leavePage()
         showPageInGraph()
       }
     }

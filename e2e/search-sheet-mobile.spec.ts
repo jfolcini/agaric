@@ -216,7 +216,7 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect.poll(() => marked('find-match')).toEqual(['block', 'block'])
   })
 
-  test('the page scrolls behind find and takes a tap, and neither ends the search', async ({
+  test('the page scrolls behind find, and only a tap into a text ends the search', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -234,13 +234,21 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await page.mouse.wheel(0, 200)
     await expect.poll(top).toBeLessThan(before)
 
+    const sheet = page.getByTestId('search-sheet')
+    await page.locator('#main-content').tap({ position: { x: 3, y: 120 } })
+    await expect(counter).toContainText('of 3')
+    await expect(sheet).toHaveAttribute('data-state', 'open')
+
+    // Above the keyboard the sheet would cover the caret and the toolbar.
     await page
       .locator('[data-testid="block-static"]')
       .first()
       .tap({ position: { x: 5, y: 5 } })
-    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
-    await expect(page.getByTestId('search-sheet')).toHaveAttribute('data-state', 'open')
-    await expect(counter).toContainText('of 3')
+    const editor = page.getByRole('textbox', { name: 'Block editor' })
+    await expect(sheet).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('Hey ')
+    await expect(editor).toContainText('Hey ')
   })
 
   test('closing find gives the focus to the page', async ({ page }) => {

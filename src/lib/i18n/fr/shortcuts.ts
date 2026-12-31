@@ -292,6 +292,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.trashSelection': 'Dans la corbeille, avec des éléments sélectionnés',
   'keyboard.paletteOpenInNewTab': 'Ouvrir le résultat dans un nouvel onglet',
   'keyboard.paletteRunNthRow': 'Exécuter le N-ième résultat',
+  'keyboard.paletteRowMenu': 'Ouvrir le menu de la ligne',
+  'keyboard.palettePageRows': 'Monter ou descendre de dix lignes',
   'keyboard.condition.inPalette': 'Dans la palette de commandes',
   'keyboard.condition.paletteEmptyQuery': 'Dans les commandes de la palette, avant de taper',
   'keyboard.category.suggestionPopup': 'Fenêtre de suggestions',

@@ -97,13 +97,14 @@ export function TagsModeBody({
     if (!spaceIsReady) return
     const gen = tagsGen.next()
     if (debouncedQuery === '') {
+      // oxlint-disable-next-line react/set-state-in-effect -- the end of an answer, as below: the rows of the cleared text would stand in for those of the next one; see #4407
+      setAnswer({ query: '', rows: [] })
       onAnswer('')
       return
     }
     const nothing = { query: debouncedQuery, rows: [] }
     // `spaceIsReady` can be true with no space, and `searchBlocks` rejects that scope.
     if (currentSpaceId == null) {
-      // oxlint-disable-next-line react/set-state-in-effect -- answers with no rows in place of the IPC below, whose `loading` its own handlers clear; see #4407
       setAnswer(nothing)
       onAnswer(debouncedQuery)
       setLoading(false)
@@ -150,15 +151,16 @@ export function TagsModeBody({
         .map((tag) => ({ id: tag.tag_id, content: tag.name })),
     [allTags],
   )
-  // Until the typed text is answered, the older rows it is in stay up.
-  const answered = filter === '' || answer.query === filter
-  const older = answer.query === '' ? mostUsed : answer.rows
-  const tags =
-    filter === ''
-      ? mostUsed
-      : answered
-        ? answer.rows
-        : older.filter((tag) => matchesSearchFolded(tag.content ?? '', filter))
+  const answered = answer.query === filter
+  // Until the typed text is answered, the older rows it is in stay up, below the tag it names.
+  const namedAndOlder = () => {
+    const named = allTags.find((tag) => tag.name.toLowerCase() === filter.toLowerCase())
+    const older = (answer.query === '' ? mostUsed : answer.rows).filter(
+      (tag) => tag.id !== named?.tag_id && matchesSearchFolded(tag.content ?? '', filter),
+    )
+    return named === undefined ? older : [{ id: named.tag_id, content: named.name }, ...older]
+  }
+  const tags = filter === '' ? mostUsed : answered ? answer.rows : namedAndOlder()
 
   if ((filter === '' || (answered && !loading)) && tags.length === 0) {
     return (
