@@ -67,7 +67,7 @@ export const pages: Record<string, string> = {
   // Translators: Collapsible section at the bottom of a page listing its child pages (pages titled
   // with this page's title and "/"): heading, empty state, screen-reader name. {{title}} = this
   // page's title.
-  'pagesTree.title': 'Pages tree',
+  'pagesTree.title': 'Pages inside',
   'pagesTree.empty': 'No child pages.',
   'pagesTree.ariaLabel': 'Child pages of {{title}}',
 }

@@ -10,8 +10,9 @@
  * each form hands over is `backlink-filter/__tests__/BacklinkFilterForm.test.tsx`.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -121,15 +122,44 @@ describe('BacklinkFilterBuilder', () => {
     expect(screen.getByText('Showing 5 of 10 links')).toBeInTheDocument()
   })
 
-  it('gives the focus back to Add filter after a pill, or all of them, is removed', async () => {
-    const user = userEvent.setup()
-    renderBuilder({ filters: [{ type: 'Contains', query: 'test' }] })
-    const add = screen.getByRole('button', { name: 'Add filter' })
+  describe('the focus, once pills are gone', () => {
+    function Builder({ queries }: { queries: string[] }) {
+      const [filters, setFilters] = useState<BacklinkFilter[]>(
+        queries.map((query) => ({ type: 'Contains', query })),
+      )
+      return (
+        <BacklinkFilterBuilder {...defaultProps} filters={filters} onFiltersChange={setFilters} />
+      )
+    }
+    const remove = (query: string) => screen.getByLabelText(`Remove filter contains "${query}"`)
+    const addFilter = () => screen.getByRole('button', { name: 'Add filter' })
 
-    await user.click(screen.getByLabelText('Remove filter contains "test"'))
-    await waitFor(() => expect(add).toHaveFocus())
-    await user.click(screen.getByText('Clear all'))
-    await waitFor(() => expect(add).toHaveFocus())
+    it("goes to the next pill's × after a key, then to Add filter", async () => {
+      const user = userEvent.setup()
+      render(<Builder queries={['one', 'two']} />)
+      remove('one').focus()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(remove('two')).toHaveFocus())
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(addFilter()).toHaveFocus())
+    })
+
+    it('goes to Add filter after Clear all by key', async () => {
+      const user = userEvent.setup()
+      render(<Builder queries={['one', 'two']} />)
+      screen.getByText('Clear all').focus()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(addFilter()).toHaveFocus())
+    })
+
+    it('stays in an Add filter menu opened right after Clear all', async () => {
+      render(<Builder queries={['one']} />)
+      fireEvent.click(screen.getByText('Clear all'))
+      fireEvent.click(addFilter())
+      const menu = screen.getByRole('dialog', { name: 'Add filter' })
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(menu).toContainElement(document.activeElement as HTMLElement)
+    })
   })
 
   describe('removing filters', () => {

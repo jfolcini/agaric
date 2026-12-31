@@ -34,6 +34,21 @@ export function isPopupOpen(): boolean {
   return document.querySelector(OPEN_POPUP_SELECTOR) !== null
 }
 
+/**
+ * Open overlays that swallow a back press, and keep the focus from an editor that comes late. Interactive roles only:
+ * `data-state="open"` alone also matches collapsibles and tooltips. A dialog or
+ * menu counts unless it says it is closing, because the hand-rolled ones (the
+ * property popup, the block menu) are mounted only while open and carry no
+ * `data-state`. A listbox must say it is open: the graph and
+ * the search results are listboxes and no overlay.
+ */
+export const OPEN_OVERLAY_SELECTOR = [
+  '[role="dialog"]:not([data-state="closed"])',
+  '[role="alertdialog"]:not([data-state="closed"])',
+  '[role="menu"]:not([data-state="closed"])',
+  '[role="listbox"][data-state="open"]',
+].join(', ')
+
 /** How many dialogs and sheets are open over the page. */
 export function openWindowCount(): number {
   return document.querySelectorAll('[data-slot$="-overlay"][data-state="open"]').length
@@ -121,6 +136,21 @@ export function openNewMeetingDialog(): void {
  */
 export const TOGGLE_PAGE_MODE_EVENT = 'agaric:togglePageMode'
 
+/** Fold (`true`) or unfold (`false`) every heading of a page. */
+export interface FoldHeadingsRequest {
+  pageId: string
+  fold: boolean
+}
+
+/** The page menu's and the palette's *Collapse all headings* and *Expand all headings*: what shows the page's text answers it. */
+export const FOLD_HEADINGS_EVENT = 'agaric:foldHeadings'
+
+export function foldHeadings(pageId: string, fold: boolean): void {
+  window.dispatchEvent(
+    new CustomEvent<FoldHeadingsRequest>(FOLD_HEADINGS_EVENT, { detail: { pageId, fold } }),
+  )
+}
+
 /** Turns Focus mode on or off: its key and the command palette send it, `FocusModeProvider` answers. */
 export const TOGGLE_FOCUS_MODE_EVENT = 'agaric:toggleFocusMode'
 
@@ -135,6 +165,8 @@ export type PageAction =
   | 'properties'
   | 'set-icon'
   | 'outline'
+  | 'fold-headings'
+  | 'unfold-headings'
   | 'history'
   | 'copy-app-link'
   | 'save-markdown'

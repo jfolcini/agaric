@@ -42,6 +42,17 @@ describe('followReading', () => {
     expect(first).toHaveBeenCalledOnce()
   })
 
+  it('leaves a later jump to the row no room for the message', () => {
+    const room: string[] = []
+    row('A', 700).mockImplementation(function (this: HTMLElement) {
+      room.push(this.style.scrollMarginBottom)
+    })
+    followReading('A', null)
+    vi.runAllTimers()
+    document.querySelector('[data-block-id="A"]')?.scrollIntoView()
+    expect(room).toEqual(['0px', ''])
+  })
+
   it.each([600, -20])('leaves a reader who scrolled away from the last block, at %i', (top) => {
     row('A', top)
     const next = row('B', top + 20)

@@ -76,7 +76,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { writeAtJoin } from '@/components/block-tree/paste-into-block'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
@@ -105,9 +105,15 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
+import { GivenByMarker } from '@/editor/extensions/typed-marker'
 import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
+import {
+  unfoldHeading,
+  foldAllHeadings,
+  unfoldOver,
+  withSections,
+} from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { isBesideText } from '@/editor/page-mode/page-gutter'
@@ -150,7 +156,13 @@ import {
   searchPageSlashCommands,
   usePageSlashCommands,
 } from '@/editor/page-mode/page-slash-commands'
-import { commitPageTask, leadingTask, type PageTaskActions } from '@/editor/page-mode/page-tasks'
+import {
+  commitPageTask,
+  leadingTask,
+  type PageTaskActions,
+  type TaskOrList,
+  taskOrListOf,
+} from '@/editor/page-mode/page-tasks'
 import { PageToolbar } from '@/editor/page-mode/page-toolbar'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { PageBubbleMenus } from '@/editor/page-mode/PageBubbleMenus'
@@ -169,6 +181,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { CONTENT_COMMIT_DEBOUNCE_MS } from '@/hooks/useDebouncedContentCommit'
 import { DRAFT_MAX_LATENCY_MS } from '@/hooks/useDraftAutosave'
+import { focusIsInUse } from '@/hooks/useFocusOnClose'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useLast } from '@/hooks/useLast'
 import {
@@ -196,6 +209,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import type { PriorityStep } from '@/lib/priority-levels'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
@@ -513,9 +527,9 @@ function unsavedText(doc: PMNode, save: PageSaveState): Array<{ id: string; mark
 
 /**
  * Put the cursor `pos` into block `id`'s own document, at its start by default, and show it;
- * false when the page has no such block.
+ * false when the page has no such block. Without `focus` the caret waits there for the focus.
  */
-function cursorInto(editor: Editor, id: string, pos = 0): boolean {
+function cursorInto(editor: Editor, id: string, pos = 0, focus = true): boolean {
   let at = -1
   editor.state.doc.forEach((node, start) => {
     if (at === -1 && blockIdOf(node) === id) at = start
@@ -523,15 +537,14 @@ function cursorInto(editor: Editor, id: string, pos = 0): boolean {
   const node = at === -1 ? null : editor.state.doc.nodeAt(at)
   if (node === null) return false
   const inBlock = Math.min(at + 1 + pos, at + node.nodeSize - 1)
-  editor
+  const placed = editor
     .chain()
     .command(({ tr }) => {
       tr.setSelection(Selection.near(tr.doc.resolve(inBlock)))
       return true
     })
     .scrollIntoView()
-    .focus()
-    .run()
+  ;(focus ? placed.focus() : placed).run()
   return true
 }
 
@@ -621,7 +634,8 @@ function PageModeDocument({
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
       setDueDate: (id: string, date: string | null) => void
-      setListStyle: (id: string, style: ListStyle) => void
+      setKind: (id: string, kind: TaskOrList) => void
+      setListStyle: (id: string, style: ListStyle, always?: boolean) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
       /** `/attach`'s file: attached, as block mode's `/attach` attaches it, never put in the text. */
@@ -634,6 +648,7 @@ function PageModeDocument({
       openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
       openMoveToPage: (ids: string[]) => void
+      turnIntoPage: (id: string) => void
       moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
@@ -641,6 +656,7 @@ function PageModeDocument({
   >({
     cycle: () => {},
     setTask: () => {},
+    setKind: () => {},
     setTodo: () => {},
     cyclePriorities: () => {},
     cyclePriority: () => {},
@@ -665,6 +681,7 @@ function PageModeDocument({
     openHistory: () => {},
     turnInto: () => {},
     openMoveToPage: () => {},
+    turnIntoPage: () => {},
     moveToPage: () => {},
     pasteOnBlockPath: () => {},
   })
@@ -745,6 +762,7 @@ function PageModeDocument({
         },
         cycle: (id: string) => actions.current.cycle(id),
         setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
+        setKind: (id: string, kind: TaskOrList) => actions.current.setKind(id, kind),
         cyclePriority: (id: string, next?: PriorityStep) => actions.current.cyclePriority(id, next),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
         setTodo: (ids: string[], state: string | null) => actions.current.setTodo(ids, state),
@@ -937,6 +955,9 @@ function PageModeDocument({
     const typedIn = new Map<string, PMNode | null>()
     // The blocks a paste left the caret in with a task marker: committed at once, not as they are left.
     const pastedTasks = new Set<string>()
+    // What the markers committed made of their blocks, and each of those as it was before the marker.
+    const madeTasks = new GivenByMarker<TaskOrList>()
+    const beforeTask = new Map<string, PMNode>()
     let caretIn = cursorBlock()
     let undoable = undoDepth(editor.state)
 
@@ -988,14 +1009,25 @@ function PageModeDocument({
         if (caretIsIn && !pastedTasks.has(id)) continue
         // Nor one changed since this save took the document: what is saved lacks what was typed.
         // Nor one deleted: an undo can bring it back with what was typed.
-        if (save.saved.get(id)?.node !== blockById(editor.state.doc, id)) continue
-        pastedTasks.delete(id)
+        const node = save.saved.get(id)?.node
+        if (node !== blockById(editor.state.doc, id)) continue
+        const was = taskOrListOf(id, pageStore.getState().blocksById.get(id), lists)
+        let written: OpRef[]
         if (caretIsIn) {
-          refs.push(...(await commitPageTask(id, loaded, save, api, pageStore)).refs)
-          continue
+          written = (await commitPageTask(id, loaded, save, api, pageStore)).refs
+          // Typed in since: the marker stays in the text until the next save commits it again.
+          if (node === blockById(editor.state.doc, id)) pastedTasks.delete(id)
+        } else {
+          pastedTasks.delete(id)
+          typedIn.delete(id)
+          written = await commitPageTyped(id, loaded, save, api, pageStore)
         }
-        typedIn.delete(id)
-        refs.push(...(await commitPageTyped(id, loaded, save, api, pageStore)))
+        refs.push(...written)
+        const task = node == null ? null : leadingTask(node)
+        if (task === null || loaded === null || leadingTask(loaded) !== null) continue
+        if (written.length === 0 || beforeTask.get(id) === loaded) continue
+        beforeTask.set(id, loaded)
+        madeTasks.give(id, was, { task: task.todoState, style: 'none' })
       }
       return refs
     }
@@ -1186,6 +1218,11 @@ function PageModeDocument({
     actions.current = {
       cycle: (id) => afterSave(id, () => cycleTask(id)),
       setTask: (id, state) => afterSave(id, () => setTask(id, state)),
+      setKind: (id, { task, style }) => {
+        // The task may still be on its way, so the style is written where the block shows it already.
+        if (style === 'none') void actions.current.setTask(id, task)
+        else actions.current.setListStyle(id, style, true)
+      },
       // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
         void afterSaveAll(ids, async (saved) => {
@@ -1281,9 +1318,9 @@ function PageModeDocument({
         if (again) readAgain()
       },
       // Shown at once, so the next key reads it; written once the block exists, as block mode writes it.
-      setListStyle: (id, style) => {
+      setListStyle: (id, style, always = false) => {
         // A task that stores `style` too (an older version left one) is not shown as it, so it still needs the write.
-        if (lists.styleOf(id) === style && lists.shownStyleOf(id) === style) return
+        if (!always && lists.styleOf(id) === style && lists.shownStyleOf(id) === style) return
         const seq = lists.want(id, style)
         // Refused, or not run as the block was not saved: it shows the style last read.
         let written: ListStyle | null = null
@@ -1340,6 +1377,11 @@ function PageModeDocument({
       },
       turnInto: runAfterSave,
       openMoveToPage: setMovingIds,
+      turnIntoPage: (id) =>
+        void afterSaveAll(withSections(editor.state, [id]), async ([, ...folded]) => {
+          await read()
+          await turnIntoPage(pageStore, id, createPage, folded)
+        }),
       // The store's change takes the blocks out of the document, as one made elsewhere does.
       moveToPage: (ids, pick, leaveLink) =>
         void afterSaveAll(
@@ -1438,6 +1480,11 @@ function PageModeDocument({
           }
         }
         if (isPaste(transaction)) takePastedTask(transaction.before)
+        const given = madeTasks.changed(transaction, editor.state, (doc, id) => {
+          const before = beforeTask.get(id)
+          return before !== undefined && blockById(doc, id)?.eq(before) === true
+        })
+        for (const [id, kind] of given) actions.current.setKind(id, kind)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(
@@ -1494,17 +1541,18 @@ function PageModeDocument({
     // A block focused for block mode to edit, as a new journal day focuses its template's first.
     const takeFocused = (): void => {
       const { focusedBlockId, setFocused } = useBlockStore.getState()
-      if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
+      if (focusedBlockId !== null && cursorInto(editor, focusedBlockId, 0, !focusIsInUse()))
+        setFocused(null)
     }
     // The day can show before the journal knows that block, so one focused later is taken too, but
     // only until the text first has the focus: leaving for block mode focuses a block there.
     const unsubscribeFocused = useBlockStore.subscribe(takeFocused)
     editor.on('focus', unsubscribeFocused)
-    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos)
+    if (cursor !== null) cursorInto(editor, cursor.blockId, cursor.pos, !focusIsInUse())
     else {
       takeFocused()
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
-      if (blocks.length <= 1 && !blocks[0]?.content) focusSoon(editor)
+      if (blocks.length <= 1 && !blocks[0]?.content && !focusIsInUse()) focusSoon(editor)
     }
     if (place !== null) restoreScrollPlace(place, 'page')
     shown()
@@ -1562,6 +1610,16 @@ function PageModeDocument({
   useEffect(() => {
     if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
   }, [editor, revealBlockId])
+
+  useEffect(() => {
+    if (editor === null) return
+    const onFoldHeadings = (e: Event): void => {
+      const { pageId: asked, fold } = (e as CustomEvent<FoldHeadingsRequest>).detail
+      if (asked === pageId) foldAllHeadings(editor.view, fold)
+    }
+    window.addEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+    return () => window.removeEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+  }, [editor, pageId])
 
   useImperativeHandle(
     ref,

@@ -424,7 +424,10 @@ describe('QueryBoard', () => {
       type Args = Record<string, unknown>
       const handlers: Record<string, (a: Args) => unknown> = {
         batch_resolve: () => [{ id: 'PAGE001', title: 'Roadmap' }],
-        get_block: () => row('PAGE001', { block_type: 'page', content: 'Roadmap' }),
+        get_block: ({ blockId }) =>
+          blockId === 'PAGE001'
+            ? row('PAGE001', { block_type: 'page', content: 'Roadmap' })
+            : cardRow(blockId as string, values[blockId as string] ?? null),
         run_advanced_query: (a) => {
           const filter = (a['request'] as AdvancedQueryRequest).filter
           const mine = JSON.stringify(filter?.type === 'And' ? filter.children[1] : null)

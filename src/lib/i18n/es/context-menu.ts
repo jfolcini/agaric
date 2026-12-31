@@ -60,4 +60,5 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.turnIntoType.numberedList': 'Lista numerada',
   'contextMenu.turnIntoType.bulletList': 'Lista con viñetas',
   'contextMenu.turnIntoType.callout': 'Destacado',
+  'contextMenu.turnIntoType.page': 'Página',
 }

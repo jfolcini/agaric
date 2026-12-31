@@ -114,7 +114,7 @@ export function markWords(text: string, typed: string): string {
 }
 
 /** A Chinese, Japanese or Korean letter, and an emoji, is as wide as two others. */
-function widthOf(letters: string[]): number {
+export function widthOf(letters: string[]): number {
   return letters.reduce((width, letter) => width + (letter >= '\u2E80' ? 2 : 1), 0)
 }
 

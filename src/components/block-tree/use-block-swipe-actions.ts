@@ -33,7 +33,7 @@ export const OUTDENT_THRESHOLD = 60
  * Upper bound of the outdent band (px). A SHORT left swipe
  * (`OUTDENT_THRESHOLD` ≤ |dx| < `OUTDENT_MAX`) outdents; a longer left swipe
  * falls through to the delete ladder (reveal at `REVEAL_THRESHOLD`, auto-delete
- * at `AUTO_DELETE_THRESHOLD`).
+ * past `AUTO_DELETE_SHARE` of the row and at least `AUTO_DELETE_THRESHOLD`).
  *
  * The bands are deliberately non-overlapping with a clear gap below the
  * delete affordance:

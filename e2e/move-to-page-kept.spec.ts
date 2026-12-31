@@ -8,6 +8,7 @@ import {
   activeMenu,
   blurEditors,
   expect,
+  focusBlockById,
   ipc,
   navigateToView,
   pageTitle,
@@ -16,7 +17,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { caret, modeSwitch, PAGE_EDITOR, shownBlocks } from './page-mode'
+import { caret, modeSwitch, openInPageMode, PAGE_EDITOR, shownBlocks } from './page-mode'
 
 /**
  * What *Move to page…* keeps and what follows it, on the real backend: the block's
@@ -99,6 +100,13 @@ async function seed(page: Page) {
 async function moveWithLink(page: Page, blockId: string): Promise<void> {
   await blockRow(page, blockId).locator('[data-testid="block-static"]').click({ button: 'right' })
   await chooseMoveWithLink(page)
+}
+
+/** From the open block menu, turn its block into a page. */
+async function turnIntoPage(page: Page): Promise<void> {
+  const menu = activeMenu(page)
+  await menu.getByRole('menuitem', { name: /^Turn into/ }).click()
+  await menu.getByRole('menuitem', { name: 'Page', exact: true }).click()
 }
 
 /** From the open block menu, move to *Porto*, leaving a link. */
@@ -211,5 +219,58 @@ test.describe('What a block moved to another page keeps @editor @pages @journal'
     await expect(texts(page)).toHaveText(['already there', TASK, 'window seat'])
     await expectWhole(page, taskId, childId)
     await expectAgendaPage(page, TARGET)
+  })
+
+  test('Turn into › Page makes a page of a line and what is under it, from Blocks and from Page view', async ({
+    page,
+  }) => {
+    const { sourceId, taskId } = await seed(page)
+    await reopenTitled(page, SOURCE)
+    await focusBlockById(page, taskId)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' home')
+    await blockRow(page, taskId).click({ button: 'right' })
+    await turnIntoPage(page)
+    const title = `${TASK} home`
+    await expect(page.locator('[data-sonner-toast]').first()).toContainText(`${title} is a page`)
+    const pageOf = async (at: number) => (await stored(page, sourceId))[at]?.slice(2, -2) ?? ''
+    await expect
+      .poll(() => stored(page, sourceId))
+      .toEqual(['one', expect.stringMatching(/^\[\[\w{26}]]$/), 'three'])
+    expect(await stored(page, await pageOf(1))).toEqual(['window seat'])
+
+    await page.locator('[data-sonner-toast]').first().getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => stored(page, sourceId)).toEqual(['one', title, 'three'])
+    expect(await stored(page, taskId)).toEqual(['window seat'])
+
+    await blurEditors(page)
+    await modeSwitch(page, 'Page').click()
+    const shown = async () => (await shownBlocks(page)).map(({ text }) => text)
+    await expect.poll(shown).toEqual(['one', title, 'window seat', 'three'])
+    await caret(page, 1, 'end')
+    await page.keyboard.type(' by noon')
+    await page.keyboard.press('Shift+F10')
+    await turnIntoPage(page)
+    // The caret is still in the line, so its link shows as typed.
+    await expect.poll(shown).toEqual(['one', `[[${title} by noon]]`, 'three'])
+    expect(await stored(page, await pageOf(1))).toEqual(['window seat'])
+  })
+
+  test('Turn into › Page takes the section of a heading folded in Page view', async ({ page }) => {
+    const sourceId = await makePage(page, SOURCE)
+    const lines = ['## Morning', 'pack', 'leave', '## Evening', 'eat']
+    for (const line of lines) await add(page, sourceId, line)
+    await openInPageMode(page, SOURCE, lines.length)
+    await caret(page, 0, 'end')
+    await page.keyboard.press('Control+.')
+    await page.keyboard.press('Shift+F10')
+    await turnIntoPage(page)
+    const link = expect.stringMatching(/^## \[\[\w{26}]]$/)
+    await expect.poll(() => stored(page, sourceId)).toEqual([link, '## Evening', 'eat'])
+    const pageId = (await stored(page, sourceId))[0]?.slice(5, -2) ?? ''
+    expect(await stored(page, pageId)).toEqual(['pack', 'leave'])
+
+    await page.locator('[data-sonner-toast]').first().getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => stored(page, sourceId)).toEqual(lines)
   })
 })

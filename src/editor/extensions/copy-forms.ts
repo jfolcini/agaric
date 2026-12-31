@@ -14,6 +14,7 @@ import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
 import { copiedDocumentText, droppedText, isBufferCopy, pasteData } from '@/editor/pasted-input'
+import { deleteSelected } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
 import { type CopiedForms, rememberCopy, writeCopy } from '@/lib/clipboard'
 
@@ -51,7 +52,7 @@ const selectedForms = (state: EditorState): CopiedForms => {
 /** Copy the text selected in `view`, for a menu, which has no `copy` event to answer. */
 export async function copySelectedText(view: EditorView, cut: boolean): Promise<void> {
   await writeCopy(selectedForms(view.state))
-  if (cut) view.dispatch(view.state.tr.deleteSelection())
+  if (cut) view.dispatch(deleteSelected(view.state))
   view.focus()
 }
 
@@ -127,9 +128,7 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
             copy: (view, event) => copy(view, event),
             cut(view, event) {
               if (!copy(view, event, true)) return false
-              view.dispatch(
-                view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'),
-              )
+              view.dispatch(deleteSelected(view.state).scrollIntoView().setMeta('uiEvent', 'cut'))
               return true
             },
             paste(view, event) {

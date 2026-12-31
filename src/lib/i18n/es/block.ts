@@ -102,6 +102,8 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Pegar como texto',
   'block.pasteUndoStale':
     'La página ha cambiado después de pegar, así que ya no se puede deshacer aquí',
+  'block.picturesNotPasted':
+    'No se han podido pegar las imágenes de este texto. Copia cada una por separado.',
   'block.pasting': 'Pegando…',
   'moveToPage.title': 'Mover a una página',
   'moveToPage.description': 'Elige la página a la que mover los bloques. Van al final.',
@@ -115,6 +117,9 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Abrir página',
   'moveToPage.linkFailed': 'Los bloques se han movido, pero no se ha añadido el enlace',
   'moveToPage.undoStale': 'El movimiento ya no se puede deshacer aquí',
+  'turnIntoPage.done': '{{title}} ahora es una página',
+  'turnIntoPage.isThisPage': 'Este bloque ya está en la página {{title}}',
+  'turnIntoPage.noTitle': 'Este bloque no tiene palabras para el título de una página',
   'block.attachments_one': '{{count}} adjunto',
   'block.attachments_other': '{{count}} adjuntos',
   'block.attachmentsTip_one': '{{count}} adjunto — haz clic para mostrar u ocultar',

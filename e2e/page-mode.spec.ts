@@ -1540,6 +1540,26 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     expect(await axeViolations(page, '.page-editor')).toEqual([])
   })
 
+  test('a file under a block starts where its text does', async ({ page }) => {
+    const { ids } = await seedRows(page, 'Page file chip', [[0, 'notes']])
+    await ipc(page, 'add_attachment_with_bytes', {
+      blockId: ids[0],
+      filename: 'report.zip',
+      mimeType: 'application/zip',
+      bytes: btoa('zip'),
+    })
+    await openInPageMode(page, 'Page file chip', 1)
+    const block = page.locator(`${EDITOR} [data-page-block-id="${ids[0]}"]`)
+    const chip = block.getByRole('button', { name: 'Open file report.zip' })
+    await expect(chip).toBeVisible()
+    const text = await block.locator('p').evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().left
+    })
+    expect(await chip.evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(text, 0)
+  })
+
   test('an image dragged to a new size keeps it once Tab draws its block anew', async ({
     page,
   }) => {
@@ -2196,6 +2216,19 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await expect(row(ids[0])).toBeVisible()
     await row(ids[60]).evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await page.locator('#main-content').evaluate((el) => el.scrollBy(0, -10))
+    // Block mode's rows take their measured heights as they mount, which moves the place.
+    let last = ''
+    await expect
+      .poll(
+        async () => {
+          const now = JSON.stringify(await topBlock(page))
+          const still = now === last
+          last = now
+          return still
+        },
+        { intervals: [100] },
+      )
+      .toBe(true)
     const atSwitch = await topBlockOnKey(page, 'KeyM')
 
     await page.keyboard.press('Control+Shift+M')

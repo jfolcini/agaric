@@ -666,7 +666,6 @@ export function PaletteBody({
     // so it surfaces in the recent-searches list.
     rememberSearch(q)
     setPendingViewQuery(q)
-    keepCaret()
     onClose()
     useNavigationStore.getState().setView('search')
   }
@@ -913,7 +912,6 @@ export function PaletteBody({
   // handlers.
   function revealInPagesView(title: string): void {
     if (isDateFormattedPage(title)) removeExcludeJournalPagesFilter(currentSpaceId)
-    keepCaret()
     useNavigationStore.getState().setPendingPageBrowserFilter(title)
     useNavigationStore.getState().setView('pages')
     onClose()

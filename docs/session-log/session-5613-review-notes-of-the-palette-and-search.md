@@ -11,13 +11,15 @@ The open lines on #7338 from the reviews of #8129, #8174 and #8194, and three of
 
 ## Choices
 
-- **A shortcut that leaves the page** (`leavePage`) keeps the caret, then closes the palette. The palette's own ways out had the same fault and keep it too: a command that opens a view or a section of Settings, a saved view, *Reveal in Pages* and the Search view.
+- **A shortcut that leaves the page** (`leavePage`) keeps the caret, then closes the palette. In the app only `Ctrl+W` lost it, which the end-to-end test holds; the others share the call.
 - **The row menu closes with any change of the palette's store.** While it is open it holds the focus, so nothing can be typed; what changes the store then is a key that shows the search or the commands, or the palette closing.
 - **The sections of Settings stand in the Settings group**, below what acts on the page, also before anything is typed. Moved only once something is typed, a row would change its group with the first letter.
 - **The sheet closes when a tap goes into a text.** #8194 left it open there on purpose, so this reverses that part: a tap elsewhere and a scroll still leave it. The other way was to move the sheet, the formatting toolbar and the scroll target around each other above the keyboard, which is a new mechanism for a strip that comes back with its words. The end-to-end test's assertion that the sheet stays open changed for this. The sheet closes the find store in the same step: a render later, the page's own find bar mounted for a moment and took the focus from the block, which the end-to-end test showed.
 - **`Look in the Trash` is not offered for an `OR` or a `NOT`.** The Trash looks for every word, so any words handed over would be another question. A bare `AND` is dropped, since that is what the Trash does anyway.
 - **A quote that is never closed** is dropped before the operator words are quoted: the search reads the words after it as plain words, and it would pair up with the quotes put there.
 - **The pages found without their marks** are no longer cut, and are only those the matcher misses. All pages that hold the text would have a big space ranked on each key.
+- **A title is cut at its front only when it is longer than its row.** The limits of a block's snippet hid the start of names that fit. The row's room is counted in letters, as a snippet's is.
+- **The tag of the very name stays first after the answer too**, or a lit two-letter tag such as `hr` would give way to a longer one at the moment of `Enter`.
 
 ## Find in page under load
 

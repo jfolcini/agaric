@@ -85,6 +85,8 @@ export interface CanvasController {
   centre: (id: string) => void
   /** Pan by (`dx`, `dy`) screen pixels, at once. */
   panBy: (dx: number, dy: number) => void
+  /** Pan the card being edited into view, or its caret in a card taller than the room there is. */
+  followCaret: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -98,6 +100,7 @@ interface Camera {
   reveal: (id: string) => void
   centre: (id: string) => void
   panBy: (dx: number, dy: number) => void
+  followCaret: () => void
   /** The text of cards was measured, of the card being `edited` among them or not. */
   measured: (edited: boolean) => void
 }
@@ -297,10 +300,11 @@ export function useCanvasController(
       return card && new DOMRect(x + card.x * k, y + card.y * k, card.w * k, card.h * k)
     }
     /**
-     * The card being edited stays in sight as its text grows and as a tablet's keyboard lowers the
-     * viewport's foot over it, or the caret does in a card taller than the room there is.
+     * The card being edited stays in sight as its text is typed and grows, and as a tablet's
+     * keyboard lowers the viewport's foot over it, or the caret does in a card taller than the room
+     * there is.
      */
-    const keepEditedInView = (): void => {
+    const followCaret = (): void => {
       const id = viewport.querySelector<HTMLElement>('[data-editing]')?.dataset['cardId']
       const card = id === undefined ? null : onScreen(id)
       if (card === null) return
@@ -338,6 +342,7 @@ export function useCanvasController(
       },
       centre,
       panBy,
+      followCaret,
       measured: (edited) => {
         // The opening fit knew only the cards' rects: text that runs past them is taken in now.
         const fit = zoomTransform(viewport) === opened ? openingView() : null
@@ -346,7 +351,7 @@ export function useCanvasController(
           behavior.transform(selection, fit)
           untouched = fit
         }
-        if (edited) keepEditedInView()
+        if (edited) followCaret()
       },
     }
 
@@ -365,7 +370,7 @@ export function useCanvasController(
     cull()
     const resizes = new ResizeObserver(() => {
       cull()
-      keepEditedInView()
+      followCaret()
     })
     resizes.observe(viewport)
 
@@ -434,6 +439,7 @@ export function useCanvasController(
     reveal: (id) => camera.current?.reveal(id),
     centre: (id) => camera.current?.centre(id),
     panBy: (dx, dy) => camera.current?.panBy(dx, dy),
+    followCaret: () => camera.current?.followCaret(),
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

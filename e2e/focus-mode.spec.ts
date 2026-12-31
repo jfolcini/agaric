@@ -394,6 +394,33 @@ test.describe('Focus mode @editor @pages', () => {
     await expect.poll(roomBelow).toBeGreaterThanOrEqual(0)
   })
 
+  test('what is written keeps a third of the window under it, on the last line too', async ({
+    page,
+  }) => {
+    const seeded = await seedPage(
+      page,
+      'Long list',
+      Array.from({ length: 60 }, (_, i) => [0, `Line ${i}`] as const),
+    )
+    await openPage(page, 'Long list')
+    await enter(page)
+    const roomBelow = () =>
+      editor(page).evaluate((el) => 1 - el.getBoundingClientRect().bottom / window.innerHeight)
+    await focusBlockById(page, seeded.ids[0] ?? '')
+    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown')
+    await expect(editor(page)).toHaveText('Line 30')
+    await expect.poll(roomBelow).toBeGreaterThan(0.3)
+
+    const last = seeded.ids[59] ?? ''
+    await row(page, last).scrollIntoViewIfNeeded()
+    await focusBlockById(page, last)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('The end')
+    await expect(editor(page)).toHaveText('The end')
+    await expect.poll(roomBelow).toBeGreaterThan(0.3)
+  })
+
   test('a page at its top is at its top afterwards', async ({ page }) => {
     await seedPage(
       page,

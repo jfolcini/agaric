@@ -105,8 +105,7 @@ test.describe('Batch block operations @editor', () => {
       .nth(1)
       .locator('[data-testid="block-static"]')
       .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
-    await expect(batchToolbar).toContainText('2')
-    await expect(batchToolbar).toContainText('selected')
+    await expect(batchToolbar).toContainText(/2 selected · [1-9]\d* words/)
   })
 
   // =========================================================================

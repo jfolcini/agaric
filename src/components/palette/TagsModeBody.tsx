@@ -152,15 +152,18 @@ export function TagsModeBody({
     [allTags],
   )
   const answered = answer.query === filter
-  // Until the typed text is answered, the older rows it is in stay up, below the tag it names.
-  const namedAndOlder = () => {
-    const named = allTags.find((tag) => tag.name.toLowerCase() === filter.toLowerCase())
-    const older = (answer.query === '' ? mostUsed : answer.rows).filter(
-      (tag) => tag.id !== named?.tag_id && matchesSearchFolded(tag.content ?? '', filter),
-    )
-    return named === undefined ? older : [{ id: named.tag_id, content: named.name }, ...older]
-  }
-  const tags = filter === '' ? mostUsed : answered ? answer.rows : namedAndOlder()
+  // Until the typed text is answered, the older rows it is in stay up.
+  const found = answered
+    ? answer.rows
+    : (answer.query === '' ? mostUsed : answer.rows).filter((tag) =>
+        matchesSearchFolded(tag.content ?? '', filter),
+      )
+  // The tag of the very name comes first, also before the answer and where it ranks lower.
+  const named = allTags.find((tag) => tag.name.toLowerCase() === filter.toLowerCase())
+  const namedFirst = named
+    ? [{ id: named.tag_id, content: named.name }, ...found.filter((tag) => tag.id !== named.tag_id)]
+    : found
+  const tags = filter === '' ? mostUsed : namedFirst
 
   if ((filter === '' || (answered && !loading)) && tags.length === 0) {
     return (

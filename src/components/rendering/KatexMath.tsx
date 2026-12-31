@@ -87,26 +87,28 @@ export function KatexMath({
   // KaTeX keeps a display equation on one line (`white-space: nowrap`), so a
   // wide one must scroll rather than be clipped by the column.
   const equation = (
-    <ScrollArea
-      orientation="horizontal"
-      className="katex-display-wrapper"
-      viewportProps={SCROLL_ONLY_WHEN_WIDER}
-    >
-      <div
-        data-testid="katex-block"
-        className="text-center"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+    <>
+      <ScrollArea
+        orientation="horizontal"
+        className="katex-display-wrapper"
+        viewportProps={SCROLL_ONLY_WHEN_WIDER}
+      >
+        <div
+          data-testid="katex-block"
+          className="text-center"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </ScrollArea>
       {reason !== null && (
         <p
           dir="ltr"
-          className="px-12 pb-1 text-center text-xs text-muted-foreground"
+          className="px-12 pb-1 text-center text-xs wrap-anywhere text-muted-foreground"
           data-testid="katex-reason"
         >
           {reason}
         </p>
       )}
-    </ScrollArea>
+    </>
   )
   if (!expandable) return equation
   return (

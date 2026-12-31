@@ -5,6 +5,8 @@ import { isWebKitGtk } from '@/lib/platform'
 /** Marks the block a file held over it goes to, at rest or being written in. */
 export const FILE_DROP_RING = 'ring-2 ring-ring bg-ring/5'
 
+const FILE_DROP_CLASSES = FILE_DROP_RING.split(' ')
+
 /** Marks the drag of a picture of the page. */
 const OWN_PICTURE_TYPE = 'application/x-agaric-picture'
 
@@ -97,8 +99,8 @@ export function takeFilesBesideLines(): void {
   const mark = (line: Element | null): void => {
     const page = line?.matches('[data-page-block-id]') === true ? line : null
     if (page === marked) return
-    marked?.classList.remove(...FILE_DROP_RING.split(' '))
-    page?.classList.add(...FILE_DROP_RING.split(' '))
+    marked?.classList.remove(...FILE_DROP_CLASSES)
+    page?.classList.add(...FILE_DROP_CLASSES)
     marked = page
   }
   const letGo = (e: DragEvent): void => {
@@ -113,12 +115,10 @@ export function takeFilesBesideLines(): void {
     if (passed.has(e) || dataTransfer === null || target === null) return
     if (!carriesFiles(dataTransfer)) return
     const over = lineOf(target)
+    let beside: Element | null = null
     // The indent of a line in block mode is its row's, outside what takes the file.
-    const beside = target.matches('li[data-block-id], .sortable-block')
-      ? over
-      : over === null
-        ? lineBeside(target, e.clientY)
-        : null
+    if (target.matches('li[data-block-id], .sortable-block')) beside = over
+    else if (over === null) beside = lineBeside(target, e.clientY)
     if (held !== beside) letGo(e)
     held = beside
     if (e.type === 'dragover') mark(beside ?? over)

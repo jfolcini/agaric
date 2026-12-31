@@ -178,6 +178,8 @@ export const block: Record<string, string> = {
   'block.pastedBlocks_other': 'Pasted {{count}} blocks',
   'block.pasteAsText': 'Paste as text',
   'block.pasteUndoStale': 'The page changed after the paste, so it can no longer be undone here',
+  // The program copied from names its pictures by a file on its own disk, which cannot be read.
+  'block.picturesNotPasted': 'The pictures in this text could not be pasted. Copy each one alone.',
   'block.pasting': 'Pasting…',
 
   // Translators: *Move to page…* window, opened from a block's menu, the selection bar or /move:
@@ -195,6 +197,11 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Open page',
   'moveToPage.linkFailed': 'The blocks moved, but the link was not added',
   'moveToPage.undoStale': 'The move can no longer be undone here',
+  // Translators: Turn into › Page in the block menu makes a page of a block: the toast once done
+  // ({{title}} = the new page's title), and the error for a block without text.
+  'turnIntoPage.done': '{{title}} is a page now',
+  'turnIntoPage.isThisPage': '{{title}} is the page this block is on',
+  'turnIntoPage.noTitle': "This block has no words for a page's title",
 
   // Translators: Paperclip chip on a block that has attached files: screen-reader label and
   // tooltip; the click shows or hides the list of files. {{count}} = number of files.
@@ -488,9 +495,9 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Delete',
   'blockContext.deleteConfirmTitle_one': 'Move {{count}} block to the Trash?',
   'blockContext.deleteConfirmTitle_other': 'Move {{count}} blocks to the Trash?',
-  // Translators: below the question; "them" is the selected blocks.
-  'blockContext.deleteConfirmInside_one': 'The {{count}} block inside them goes too.',
-  'blockContext.deleteConfirmInside_other': 'The {{count}} blocks inside them go too.',
+  // Translators: below the question; inside the selected blocks, which can be one.
+  'blockContext.deleteConfirmInside_one': 'The {{count}} block inside goes too.',
+  'blockContext.deleteConfirmInside_other': 'The {{count}} blocks inside go too.',
 
   // Translators: "No task state" value, lower case: inserted as {{state}} in
   // blockTree.setStateMessage when the selected blocks' task state is cleared.

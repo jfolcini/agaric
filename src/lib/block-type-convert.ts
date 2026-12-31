@@ -23,6 +23,7 @@
  */
 
 import { MARKER_INDENT_SRC } from '@/editor/markdown-parse/vocab'
+import { codeFence } from '@/editor/markdown-serialize'
 import { closesFence } from '@/editor/source-buffer-document'
 
 /** Canonical block-type tokens used by the Turn-into menu. */
@@ -177,7 +178,9 @@ export function convertBlockContent(
 ): string {
   const converted = convertBlockText(content, type, calloutType)
   if (type === 'code' && converted !== content) {
-    return `\`\`\`\n${sourceAsCode(converted.slice(4, -4))}\n\`\`\``
+    const code = sourceAsCode(converted.slice(4, -4))
+    const fence = codeFence(code)
+    return `${fence}\n${code}\n${fence}`
   }
   return type === 'paragraph' || type === 'numbered-list' || type === 'bullet-list'
     ? escapeListMarker(converted)

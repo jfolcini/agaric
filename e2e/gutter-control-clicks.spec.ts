@@ -61,6 +61,27 @@ test.describe('Gutter controls work with the editor open (#1498) @editor', () =>
     await expect(editor).toBeVisible()
   })
 
+  test('a press on a chip let go beside it opens no editor', async ({ page }) => {
+    const row = page.getByTestId('sortable-block').first()
+    await focusBlock(page)
+    await page.keyboard.press('Control+Shift+1')
+    await page.keyboard.press('Escape')
+    const chip = row.getByTestId('priority-badge')
+    const metadata = row.locator('.block-metadata-row')
+    const [from, room] = [await chip.boundingBox(), await metadata.boundingBox()]
+    if (from === null || room === null) throw new Error('the chips have no layout box')
+    const y = from.y + from.height / 2
+
+    await page.mouse.move(from.x + from.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(room.x + room.width - 20, y, { steps: 5 })
+    await page.mouse.up()
+    // A press there alone does open it.
+    await expect(page.getByTestId('block-editor')).toHaveCount(0)
+    await page.mouse.click(room.x + room.width - 20, y)
+    await expect(page.getByTestId('block-editor')).toBeVisible()
+  })
+
   test('the gutter priority badge cycles priority when clicked with the editor focused', async ({
     page,
   }) => {

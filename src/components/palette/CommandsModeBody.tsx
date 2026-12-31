@@ -20,7 +20,6 @@ import { getShortcutKeys } from '@/lib/keyboard-config/storage'
 import { isMobilePlatform } from '@/lib/platform'
 import { isOnThisDevice, searchSettings } from '@/lib/settings-index'
 import { letterCount, wordsBegin } from '@/lib/word-starts'
-import { keepCaret } from '@/stores/close-palette'
 import { pageOnScreen } from '@/stores/page-on-screen'
 import { addRecentCommand, getRecentCommands } from '@/stores/recent-commands'
 import { useSyncStore } from '@/stores/sync'
@@ -111,7 +110,6 @@ function useOfferedCommands(
 /** Remembers the command for the recents before it closes the palette; Quit would lead them at the next start. */
 function runTracked(c: RenderedCommand): void {
   if (c.id !== 'quit') addRecentCommand(c.id)
-  if (c.category !== 'action') keepCaret()
   c.run()
 }
 

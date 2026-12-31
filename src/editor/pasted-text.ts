@@ -1,5 +1,6 @@
 /** What plain text another program copied is, read the same in block mode and page mode. */
 
+import { scanBareUrl } from '@/editor/markdown-common'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import type { InlineNode } from '@/editor/types'
@@ -35,8 +36,67 @@ function isCode(text: string): boolean {
 }
 
 /**
- * `text` of another program as the Markdown to read it as: a line after `•` is a list item, and
- * code is one block with its lines, the empty ones and their indentation too.
+ * A code span and inline math, whose backslashes are their own, an address, a query as Agaric copies
+ * it, then each sign `asNamed` keeps.
+ */
+const NAMED_SIGNS_RE =
+  /https?:\/\/\S+|\{\{query .*?\}\}|(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}\p{M}_])__[\p{L}\p{N}\p{M}_]+__(?![\p{L}\p{N}\p{M}_])|(?<=[\p{L}\p{N}\p{M}])\*(?=[\p{L}\p{N}\p{M}])/gu
+
+/**
+ * `line` of another program with the signs of a path, a pattern or a name (`C:\.ssh`, `__init__`,
+ * `a*b*c`) escaped, so it reads as copied; the Markdown around them still reads.
+ */
+export function asNamed(line: string): string {
+  return line.replace(NAMED_SIGNS_RE, (found) => {
+    if (found.startsWith('__')) return found.replaceAll('_', '\\_')
+    return found === '\\' || found === '*' ? `\\${found}` : found
+  })
+}
+
+/** A Windows path: its backslashes are no Markdown, unless they are doubled. */
+const WINDOWS_PATH_RE = /(?<![^\s"'(=[])(?:(?:[a-z]:|\.{1,2}|~|%\w+%)\\(?!\\)|\\\\[\w.-]+\\)/i
+
+/** A line of `key:: value`, whose value is kept as it is written. */
+const PROPERTY_LINE_RE = /^[ \t]*(?:[-*+][ \t]+)?[\w-]+::(?:[ \t]|$)/
+
+/**
+ * As `code`, a fence with its lines or a display equation, in a list item or a quote too, whose
+ * backslashes are their own; any other line.
+ */
+const LINES_RE =
+  /^(?<code>[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?)?(?:(?<fence>`{3,}|~{3,})[^`\n]*\n[\s\S]*?(?:^[ \t>]*\k<fence>|$(?![\s\S]))|\$\$[ \t\r]*\n[\s\S]*?^[ \t>]*\$\$[ \t\r]*$|\$\$.*\$\$[ \t\r]*$))|[^\r\n]+/gm
+
+/** `line` with the backslashes of a Windows path in it kept, as in `asNamed`. */
+function pathsAsNamed(line: string): string {
+  if (!WINDOWS_PATH_RE.test(line) || PROPERTY_LINE_RE.test(line)) return line
+  const named = asNamed(line)
+  // In a table's row `\|` is a sign within a cell.
+  return /^[ \t]*\|/.test(line) ? named.replaceAll('\\\\|', '\\|') : named
+}
+
+/** `line` of code as text, its addresses as links, but for one of an HTML tag. */
+function codeLine(line: string): InlineNode[] {
+  const nodes: InlineNode[] = []
+  let done = 0
+  const textTo = (end: number): void => {
+    if (end > done) nodes.push({ type: 'text', text: line.slice(done, end) })
+  }
+  for (const { index } of line.matchAll(/\bhttps?:\/\//gi)) {
+    const end = index < done ? -1 : scanBareUrl(line, index)
+    const href = line.slice(index, end)
+    if (end === -1 || /["<>]/.test(href)) continue
+    textTo(index)
+    nodes.push({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] })
+    done = end
+  }
+  textTo(line.length)
+  return nodes
+}
+
+/**
+ * `text` of another program as the Markdown to read it as: a line after `•` is a list item, a
+ * Windows path keeps its backslashes, and code is one block with its lines, the empty ones and
+ * their indentation too.
  */
 export function outsideText(text: string): string {
   if (isCode(text)) {
@@ -44,13 +104,15 @@ export function outsideText(text: string): string {
     const content: InlineNode[] = []
     for (const [i, line] of lines.entries()) {
       if (i > 0) content.push({ type: 'hardBreak' })
-      if (line !== '') content.push({ type: 'text', text: line })
+      content.push(...codeLine(line))
     }
     const written = serialize({ type: 'doc', content: [{ type: 'paragraph', content }] })
     // The block's text reads an indented `#` as text, a paste as a heading.
     return written.replace(/^([ \t]+)(?=#{1,6}(?:[ \t]|$))/gm, '$1\\')
   }
-  return text.includes('```') ? text : text.replace(BULLET_RE, '$1- ')
+  return text.replace(LINES_RE, (found, code?: string) =>
+    code === undefined ? pathsAsNamed(found.replace(BULLET_RE, '$1- ')) : found,
+  )
 }
 
 /**

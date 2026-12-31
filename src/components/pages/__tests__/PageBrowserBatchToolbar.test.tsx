@@ -21,7 +21,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlockRow, makePageHeading } from '@/__tests__/fixtures'
+import { makeBlockRow, makePageHeading, withOps } from '@/__tests__/fixtures'
 import { bookmarkInvokeHandlers, seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import {
@@ -468,7 +468,7 @@ describe('PageBrowserBatchToolbar', () => {
 
   it('Move to space lists target spaces (excluding current) and fires move_blocks_to_space', async () => {
     const user = userEvent.setup()
-    stubInvoke({ preview_space_move: () => [], move_blocks_to_space: () => 3 })
+    stubInvoke({ preview_space_move: () => [], move_blocks_to_space: () => withOps({ moved: 3 }) })
     const { onClearSelection, onMutated } = renderToolbar()
 
     await user.click(screen.getByTestId('page-batch-move-btn'))
@@ -494,7 +494,10 @@ describe('PageBrowserBatchToolbar', () => {
     })
     expect(onClearSelection).toHaveBeenCalledTimes(1)
     expect(onMutated).toHaveBeenCalledTimes(1)
-    expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.moved', { count: 3 }))
+    expect(mockedToastSuccess.mock.calls.map(([message]) => message)).toEqual([
+      t('pageBrowser.batch.moved', { count: 3 }),
+    ])
+    expect(mockedToastSuccess.mock.calls[0]?.[1]).toHaveProperty('action.label', t('action.undo'))
   })
 
   it('Set property: choosing todo_state=DONE sets the state, clears + refreshes + notifies, and says which repeats it skipped', async () => {
@@ -1030,7 +1033,10 @@ describe('batch move-to-space — name-cache fan-out (#4450)', () => {
 
   async function confirmMove(ids: string[], destSpaceId: string): Promise<void> {
     const user = userEvent.setup()
-    stubInvoke({ preview_space_move: () => [], move_blocks_to_space: () => ids.length })
+    stubInvoke({
+      preview_space_move: () => [],
+      move_blocks_to_space: () => withOps({ moved: ids.length }),
+    })
     renderToolbar({ selectedIds: ids })
     await user.click(screen.getByTestId('page-batch-move-btn'))
     const select = await screen.findByRole('combobox', {
@@ -1094,7 +1100,7 @@ describe('batch move-to-space — name-cache fan-out (#4450)', () => {
         makePageHeading({ id: 'P_STAYS', content: 'Stays Page' }),
       ],
       preview_space_move: () => [],
-      move_blocks_to_space: () => 1,
+      move_blocks_to_space: () => withOps({ moved: 1 }),
     })
 
     const { result: resolveResult } = renderHook(() => useBlockResolve())
@@ -1165,7 +1171,7 @@ describe('batch actions — resolve cache and graph', () => {
 
   it('Move to space renders the moved pages broken in the origin space', async () => {
     const user = userEvent.setup()
-    stubInvoke({ preview_space_move: () => [], move_blocks_to_space: () => 1 })
+    stubInvoke({ preview_space_move: () => [], move_blocks_to_space: () => withOps({ moved: 1 }) })
     renderToolbar({ selectedIds: ['P1'] })
 
     await user.click(screen.getByTestId('page-batch-move-btn'))

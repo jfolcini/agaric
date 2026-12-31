@@ -115,4 +115,16 @@ describe('caretRoom', () => {
     expect(caretRoom()).toEqual(room(threshold, margin, 45))
     vi.unstubAllGlobals()
   })
+
+  it('is a third of the window below in Focus mode, and never after a press', () => {
+    vi.stubGlobal('innerHeight', 900)
+    layOut('<div data-focus-mode="true"></div>')
+    expect(caretRoom()).toEqual({
+      threshold: { top: 24, bottom: 300 },
+      margin: { top: 48, bottom: 300 },
+    })
+    document.documentElement.setAttribute('data-pointer', '')
+    expect(caretRoom()).toEqual(room(0, 5))
+    vi.unstubAllGlobals()
+  })
 })

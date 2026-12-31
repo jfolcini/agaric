@@ -645,6 +645,24 @@ describe('CanvasView delete', () => {
     },
   )
 
+  it('of a card moved just before is a step of its own', async () => {
+    const { pageId, alpha } = await openBoard()
+    drag(card('Alpha'), 200, 100)
+    await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
+
+    fireEvent.keyDown(viewport(), { key: 'Delete' })
+
+    await waitFor(() => expect(isLive(alpha)).toBe(false))
+    await waitFor(() =>
+      expect(undoStack(pageId)).toMatchObject([{ name: 'deleteBlock' }, { name: 'moveBlock' }]),
+    )
+    await act(async () => {
+      await useUndoStore.getState().undo(pageId)
+    })
+    expect(isLive(alpha)).toBe(true)
+    expect(storedRect(alpha)).toBe('[200,100,240,120]')
+  })
+
   it('says how many blocks under the cards went too, with an Undo that brings all back', async () => {
     const { pageId, alpha } = await openBoard()
     const child = seedBlock(alpha, 'Child')

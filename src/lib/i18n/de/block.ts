@@ -100,6 +100,8 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Als Text einfügen',
   'block.pasteUndoStale':
     'Die Seite wurde nach dem Einfügen geändert, daher lässt sich das Einfügen hier nicht mehr rückgängig machen',
+  'block.picturesNotPasted':
+    'Die Bilder in diesem Text konnten nicht eingefügt werden. Kopiere jedes einzeln.',
   'block.pasting': 'Wird eingefügt…',
   'moveToPage.title': 'Auf Seite verschieben',
   'moveToPage.description':
@@ -114,6 +116,9 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Seite öffnen',
   'moveToPage.linkFailed': 'Die Blöcke wurden verschoben, aber der Link wurde nicht hinzugefügt',
   'moveToPage.undoStale': 'Das Verschieben lässt sich hier nicht mehr rückgängig machen',
+  'turnIntoPage.done': '{{title}} ist jetzt eine Seite',
+  'turnIntoPage.isThisPage': 'Dieser Block steht schon auf der Seite {{title}}',
+  'turnIntoPage.noTitle': 'Dieser Block hat keine Wörter für einen Seitentitel',
   'block.attachments_one': '{{count}} Anhang',
   'block.attachments_other': '{{count}} Anhänge',
   'block.attachmentsTip_one': '{{count}} Anhang — klicken zum Ein-/Ausblenden',

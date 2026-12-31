@@ -33,10 +33,10 @@ function blockRow(content: string): SearchBlockRow {
   }
 }
 
-function renderGroups(content: string, snippet: string | null = null) {
+function renderGroups(content: string, snippet: string | null = null, title = 'Roadmap') {
   const group: PaletteGroup = {
     pageId: 'PAGE_1',
-    pageTitle: 'Roadmap',
+    pageTitle: title,
     hasPageNameMatch: false,
     matches: [{ ...blockRow(content), snippet }],
     surplus: 0,
@@ -90,5 +90,15 @@ describe('SearchModeGroups', () => {
   it('has no a11y violations', async () => {
     const { container } = renderGroups('**Audit** every *screen*')
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it.each([
+    ['Meeting notes of the gardening club, all of the summer road', /^Meeting notes of/],
+    [`${'Long words '.repeat(9)}before the road`, /^….*before the road$/],
+  ])('cuts the front of %j only where the row would hide the mark', (title, shown) => {
+    renderGroups('text', null, title)
+    const row = screen.getByTestId('palette-page-header-PAGE_1')
+    expect(row.textContent).toMatch(shown)
+    expect(row.querySelector('mark')).toHaveTextContent('road')
   })
 })

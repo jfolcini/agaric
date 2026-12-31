@@ -1,7 +1,7 @@
 /**
  * Which node labels the graph shows, and on which side of its node each stands. The
- * pinned labels show first, each on a side clear of the others where one is; then the
- * rest, hubs first, each while its node is big enough on screen and its label clears
+ * pinned labels show first, each on a side clear of the others, and of the dots, where one is;
+ * then the rest, hubs first, each while its node is big enough on screen and its label clears
  * every label already placed. A side the view would cut a label on is passed over, unless
  * the node itself is out of view.
  *
@@ -63,6 +63,14 @@ export function labelBox(
   return { left: left[side], right: left[side] + width, top: top[side], bottom: top[side] + height }
 }
 
+/** Where a node's disc sits on screen, as `labelBox`. */
+function dotBox(d: ForceNode, scale: number): Box {
+  const x = (d.x ?? 0) * scale
+  const y = (d.y ?? 0) * scale
+  const r = nodeRadius(d.degree ?? 0) * scale
+  return { left: x - r, right: x + r, top: y - r, bottom: y + r }
+}
+
 function overlaps(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
@@ -103,11 +111,18 @@ export function visibleLabels<N extends ForceNode>(
   }
 
   const byId = new Map(nodes.map((d) => [d.id, d]))
+  const dots = pinned.size === 0 ? [] : nodes.map((d) => dotBox(d, scale))
+  // Its own dot is a gap away from it.
+  const clearsDots = (d: N, side: LabelSide): boolean => {
+    const box = labelBox(d, scale, textOf(d), side)
+    return !dots.some((dot) => overlaps(box, dot))
+  }
   for (const id of pinned) {
     const d = byId.get(id)
     if (d === undefined) continue
     const sides = uncut(d)
-    show(d, sides.find((side) => isFree(d, side)) ?? sides[0] ?? 'right')
+    const free = sides.filter((side) => isFree(d, side))
+    show(d, free.find((side) => clearsDots(d, side)) ?? free[0] ?? sides[0] ?? 'right')
   }
   const candidates = nodes
     .filter(

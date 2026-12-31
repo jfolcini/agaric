@@ -106,7 +106,10 @@ function dropAt(
 ): Drop | null {
   const table = tableElement(editor, at)
   if (table === null) return null
-  const tableBox = table.getBoundingClientRect()
+  const tableBox = shown(
+    table.getBoundingClientRect(),
+    (table.parentElement ?? table).getBoundingClientRect(),
+  )
   const boxes =
     axis === 'row'
       ? Array.from(table.rows, (r) => r.getBoundingClientRect())
@@ -129,6 +132,8 @@ function dropAt(
   const box = boxes[index] as DOMRect
   const from = axis === 'row' ? at.row : at.col
   const after = index > from
+  // After is further left in a right-to-left table.
+  const edge = after !== rtl ? box.right : box.left
   return {
     index,
     line:
@@ -140,8 +145,7 @@ function dropAt(
             height: 0,
           }
         : {
-            // After is further left in a right-to-left table.
-            left: after !== rtl ? box.right : box.left,
+            left: Math.min(Math.max(edge, tableBox.left), tableBox.right),
             top: tableBox.top,
             width: 0,
             height: tableBox.height,

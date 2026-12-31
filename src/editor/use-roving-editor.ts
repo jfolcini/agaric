@@ -105,7 +105,7 @@ import { pastedFiles } from '@/editor/pasted-input'
 import { openMathSource, selectedMath } from '@/editor/selected-math'
 import { cleanupOrphanedPopups } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
-import { TableMoveKeys, toCellBelow } from '@/editor/table-edit'
+import { aroundTableCaret, TableMoveKeys, toCellBelow } from '@/editor/table-edit'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import type { DocNode } from '@/editor/types'
 import { inlineImageIds } from '@/lib/attachment-ref'
@@ -881,9 +881,12 @@ export interface RovingEditorHandle {
    * Split the document at the caret, any selected text deleted first. Returns
    * the markdown before and after the caret, and whether the caret is at the
    * block's very start; null when the editor is unmounted or a node (an image,
-   * an equation) is selected. Does NOT split the document itself.
+   * an equation) is selected. Does NOT split the document itself. In a table each part is a table,
+   * or with `tableAsText` what the table's one text has there.
    */
-  splitAtCaret: () => { before: string; after: string; atStart: boolean } | null
+  splitAtCaret: (
+    tableAsText?: boolean,
+  ) => { before: string; after: string; atStart: boolean } | null
   /**
    * The text the leave-time flush classifies the edit against: the
    * stored text, or the one `readAsTyped` gave.
@@ -1448,22 +1451,27 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // At the very end the tail is '': `doc.cut` would keep an empty
   // heading or quote there, serialised as `# ` / `> `, and the sibling Enter
   // creates past a heading's end is a paragraph.
-  const splitAtCaret = useCallback((): ReturnType<RovingEditorHandle['splitAtCaret']> => {
-    if (!editor || 'node' in editor.state.selection) return null
-    if (!editor.state.selection.empty) editor.commands.deleteSelection()
-    const { from } = editor.state.selection
-    const { doc } = linkAddressBeforeCut(editor.state) ?? editor.state
-    const atStart = from === Selection.atStart(doc).from
-    // At the start of a paragraph below another block, all of that paragraph is after: the cut
-    // would keep an empty one, stored as a trailing line break.
-    const $from = doc.resolve(from)
-    const opensLaterBlock = $from.depth === 1 && $from.parentOffset === 0 && $from.index(0) > 0
-    const end = opensLaterBlock ? $from.before() : from
-    const before = serialize(doc.cut(0, end).toJSON() as DocNode, notifyUnknownNodeTypeToast)
-    if (from === Selection.atEnd(doc).from) return { before, after: '', atStart }
-    const after = serialize(doc.cut(from).toJSON() as DocNode, notifyUnknownNodeTypeToast)
-    return { before, after, atStart }
-  }, [editor])
+  const splitAtCaret = useCallback<RovingEditorHandle['splitAtCaret']>(
+    (tableAsText) => {
+      if (!editor || 'node' in editor.state.selection) return null
+      if (!editor.state.selection.empty) editor.commands.deleteSelection()
+      const inTable = tableAsText ? aroundTableCaret(editor.state) : null
+      if (inTable !== null) return { ...inTable, atStart: false }
+      const { from } = editor.state.selection
+      const { doc } = linkAddressBeforeCut(editor.state) ?? editor.state
+      const atStart = from === Selection.atStart(doc).from
+      // At the start of a paragraph below another block, all of that paragraph is after: the cut
+      // would keep an empty one, stored as a trailing line break.
+      const $from = doc.resolve(from)
+      const opensLaterBlock = $from.depth === 1 && $from.parentOffset === 0 && $from.index(0) > 0
+      const end = opensLaterBlock ? $from.before() : from
+      const before = serialize(doc.cut(0, end).toJSON() as DocNode, notifyUnknownNodeTypeToast)
+      if (from === Selection.atEnd(doc).from) return { before, after: '', atStart }
+      const after = serialize(doc.cut(from).toJSON() as DocNode, notifyUnknownNodeTypeToast)
+      return { before, after, atStart }
+    },
+    [editor],
+  )
 
   const setOnUpdate = useCallback((cb: (() => void) | null) => {
     onUpdateRef.current = cb

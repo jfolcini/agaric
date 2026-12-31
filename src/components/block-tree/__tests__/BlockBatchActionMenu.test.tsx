@@ -53,6 +53,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
   const props = {
     pageId: 'PAGE_01',
     selectedBlockIds: ['BLOCK_01', 'BLOCK_02'],
+    words: 7,
     batchInProgress: false,
     batchDeleteConfirm: false,
     onBatchSetTodo: vi.fn(),
@@ -101,6 +102,11 @@ describe('BlockBatchActionMenu', () => {
     expect(result.current).toBe(phone)
     act(() => unmount())
     expect(result.current).toBe(false)
+  })
+
+  it('says how many blocks and words are selected', () => {
+    renderToolbar()
+    expect(screen.getByTestId('batch-toolbar')).toHaveTextContent(/^2 selected · 7 words/)
   })
 
   // A phone has no Escape: the bar's ✕ ends the selection.
@@ -329,13 +335,13 @@ describe('BlockBatchActionMenu', () => {
 
   it.each([
     [0, null],
-    [1, 'The 1 block inside them goes too.'],
-    [3, 'The 3 blocks inside them go too.'],
-  ])('with %i more blocks inside, the dialog says so: %s', (count, words) => {
+    [1, 'The 1 block inside goes too.'],
+    [3, 'The 3 blocks inside go too.'],
+  ])('with %i more blocks inside, the dialog is described by it: %s', (count, words) => {
     renderToolbar({ batchDeleteConfirm: true, countInside: () => count })
     const dialog = screen.getByRole('alertdialog')
     if (words === null) expect(dialog).not.toHaveTextContent(/inside/)
-    else expect(within(dialog).getByText(words)).toBeInTheDocument()
+    else expect(dialog).toHaveAccessibleDescription(words)
   })
 
   it('confirm action in the dialog calls onBatchDelete', async () => {

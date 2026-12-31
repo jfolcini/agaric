@@ -219,6 +219,14 @@ describe('TagsModeBody', () => {
       expect(rowNames()[0]).toBe('Work')
     })
 
+    it('keeps the tag of the very name first when the answer ranks it lower', async () => {
+      const pending = deferSearches()
+      renderBody(vi.fn(), 'space-1', [used('threads', 5), used('chrome', 4), used('hr', 1)])
+      await typeAndWait('hr', PALETTE_DEBOUNCE_MS)
+      await act(async () => pending.get('hr')?.(found('threads', 'chrome', 'hr')))
+      expect(rowNames()).toEqual(['hr', 'threads', 'chrome'])
+    })
+
     it('goes back to the most used tags once an answered text is cleared', async () => {
       const pending = deferSearches()
       renderBody(vi.fn(), 'space-1', [used('garden', 3), used('work', 2)])

@@ -62,7 +62,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import { offerMoveBack, spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
@@ -217,9 +217,9 @@ export function PageBrowserBatchToolbar({
 
   /** Record a change of the selected pages as one step, held by the first, and say `message`. */
   const offerPageUndo = useCallback(
-    (message: string, refs: OpRef[]) => {
+    (message: string, refs: OpRef[], pages?: { deleted: boolean }) => {
       const holder = selectedIds.slice(0, 1)
-      recordOffPage(holder, refs)
+      recordOffPage(holder, refs, pages)
       if (refs.length === 0) notify.success(message)
       else {
         const undo = () => void takeBack(holder, refs).then(onMutated)
@@ -283,7 +283,7 @@ export function PageBrowserBatchToolbar({
       onMutated()
       // Pages, not `deleted_count`: that counts every block the cascade trashed.
       const count = new Set([...ids, ...cascadedPageIds]).size
-      offerPageUndo(t('pageBrowser.batch.trashed', { count }), op_refs)
+      offerPageUndo(t('pageBrowser.batch.trashed', { count }), op_refs, { deleted: true })
     } catch (err) {
       logger.error('PageBrowserBatchToolbar', 'bulk trash failed', { count: ids.length }, err)
       // Retry re-opens the confirm rather than re-firing `ids` directly: the
@@ -341,7 +341,7 @@ export function PageBrowserBatchToolbar({
     if (selectedIds.length === 0 || selectedSpaceId === '' || busy) return
     const ids = [...selectedIds]
     const targetName = availableSpaces.find((s) => s.id === selectedSpaceId)?.name ?? ''
-    const onMoved = (count: number) => {
+    const onMoved = (count: number, refs: OpRef[]) => {
       // The moved pages must stop being offered by the ORIGIN
       // space's `[[` picker cache; `list_all_pages_in_space` is what fills
       // it, and a move publishes nothing to invalidate it otherwise, so a
@@ -378,7 +378,7 @@ export function PageBrowserBatchToolbar({
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.moved', { count }))
+      offerMoveBack(t('pageBrowser.batch.moved', { count }), refs)
     }
     const onFailed = (err: unknown) => {
       logger.error('PageBrowserBatchToolbar', 'bulk move failed', { count: ids.length }, err)

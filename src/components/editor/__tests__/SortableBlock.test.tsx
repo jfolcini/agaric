@@ -2087,13 +2087,17 @@ describe('SortableBlock long-press and context menu', () => {
     })
   })
 
-  // A key's `contextmenu` is on the editor, a click's on what was clicked.
+  // A key's `contextmenu` is on the editor at the caret, a click's on what was clicked.
   it.each([
-    ['on the text, the link the caret is on', '.ProseMirror', 'TARGET'],
-    ['beside it, none', '[data-testid="block-metadata-row"]', ''],
-  ])('its menu while writing has, asked for %s', (_, selector, link) => {
+    ['on the text at the caret, the link the caret is on', '.ProseMirror', 2, 'TARGET'],
+    ['on other words of the text, none', '.ProseMirror', 5, ''],
+    ['beside the text, none', '[data-testid="block-metadata-row"]', 2, ''],
+  ])('its menu while writing has, asked for %s', (_, selector, pos, link) => {
     const node = { type: { name: 'block_link' }, attrs: { id: 'TARGET' }, nodeSize: 1 }
-    const editor = { state: { selection: { node, from: 1 } } } as unknown as Editor
+    const editor = {
+      state: { selection: { node, from: 1, to: 2 } },
+      view: { posAtCoords: () => ({ pos, inside: -1 }) },
+    } as unknown as Editor
     const { container } = render(
       <TestBlockActionsOverride actions={{ onDelete: vi.fn() }}>
         <SortableBlock
@@ -2348,6 +2352,15 @@ describe('a press on an empty place of the row', () => {
   it.each(PLACES)('while it is edited, on %s, leaves the caret where it is', (place) => {
     const { heard } = renderRow(true)
     expect(fireEvent.mouseDown(screen.getByTestId(place))).toBe(false)
+    fireEvent.click(screen.getByTestId(place))
+    expect(heard.click).not.toHaveBeenCalled()
+  })
+
+  // The browser makes the click of such a press on what holds both places.
+  it.each(PLACES)('is not when it comes from a press on a chip, let go on %s', (place) => {
+    const { heard } = renderRow(false)
+    const chip = within(screen.getByTestId('block-metadata-row')).getByText(/./)
+    fireEvent.mouseDown(chip)
     fireEvent.click(screen.getByTestId(place))
     expect(heard.click).not.toHaveBeenCalled()
   })
@@ -5379,7 +5392,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
 
 // ── #927 f7: swipe-to-delete shows a recoverable "Undo" toast ───────────
 //
-// A 200 px left-swipe auto-deletes with no confirm (intentional — a blocking
+// A full left-swipe auto-deletes with no confirm (intentional — a blocking
 // dialog is worse on mobile). The safety net is a Gmail-style undo toast, whose
 // action `SortableBlock.delete-undo.test.tsx` runs. `useBlockSwipeActions` is
 // mocked, so we capture the `onDelete` callback SortableBlock hands it

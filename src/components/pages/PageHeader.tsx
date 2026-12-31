@@ -31,40 +31,46 @@ import { PageTitleEditor } from '@/components/pages/PageTitleEditor'
 import { PageTitleIcon } from '@/components/pages/PageTitleIcon'
 import { SpaceMoveConfirmDialog } from '@/components/pages/SpaceMoveConfirmDialog'
 import { Breadcrumb, type BreadcrumbCrumb } from '@/components/ui/breadcrumb'
+import { Separator } from '@/components/ui/separator'
 import { useEditModeShortcut } from '@/editor/page-mode/use-page-mode'
 import { startTypeAhead } from '@/editor/type-ahead'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
+import { useOpenInBackgroundTab, useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { usePageDeleteAction } from '@/hooks/usePageDeleteAction'
 import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
-import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import { offerMoveBack, spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { saveBlob } from '@/lib/attachment-utils'
+import type { OpRef } from '@/lib/bindings'
 import { isListedPropertyKey } from '@/lib/block-utils'
 import { writeText } from '@/lib/clipboard'
+import { countBlockWords } from '@/lib/count-words'
 import { nameToFlatSegment, pageMarkdownForCopy } from '@/lib/export-graph'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { PAGE_ACTION_EVENT, type PageAction } from '@/lib/overlay-events'
+import { foldHeadings, PAGE_ACTION_EVENT, type PageAction } from '@/lib/overlay-events'
 import { focusEndOf, onLastLine } from '@/lib/page-title-focus'
 import { cleanPath, pathParts } from '@/lib/page-tree'
 import { isAndroid } from '@/lib/platform'
 import type { EditMode } from '@/lib/preferences'
 import { fillPageForPrint, isPrintFilling } from '@/lib/print-fill'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
+import { headingLevel } from '@/lib/section-fold'
 import { cn } from '@/lib/utils'
 import { isPageCovered } from '@/stores/back-handlers'
 import { closePalette, leavePage } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { renameNested } from '@/stores/nested-rename'
-import { openPageFolder } from '@/stores/open-page-folder'
-import { usePageBlockStoreApi } from '@/stores/page-blocks'
+import { openPageFolder, pageAtPath } from '@/stores/open-page-folder'
+import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, savePageTitle } from '@/stores/page-rename'
 import { showPageInGraph } from '@/stores/show-page-in-graph'
@@ -92,6 +98,8 @@ export interface PageHeaderProps {
   editModeBlocked?: string | null | undefined
   /** A canvas page's Canvas option of the switch (#7214). */
   canvasView?: EditModeSwitchProps['canvas']
+  /** The page shows as Markdown, where no heading folds. */
+  sourceShown?: boolean | undefined
   /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
   onToggleCanvas?: (() => void) | undefined
   /** Puts the caret in the page's text, at its start; false where there is none to write in. */
@@ -111,6 +119,38 @@ interface TitleDraft {
   refused?: 'entered' | 'left'
 }
 
+/** How long the page is, as its last line says. */
+function PageLength(): React.ReactElement {
+  const { t } = useTranslation()
+  const blocks = usePageBlockStore((s) => s.blocks)
+  return (
+    <>
+      <Separator className="my-1" />
+      <p className="m-0 px-2 py-1.5 text-xs text-muted-foreground">
+        {t('metadata.wordCount', { count: countBlockWords(blocks) })}
+        {' · '}
+        {t('metadata.blockCount', { count: blocks.length })}
+      </p>
+    </>
+  )
+}
+
+/** The menu's *Collapse all headings* and *Expand all headings*; none for a page without a heading. */
+function useFoldHeadings(
+  pageId: string,
+  closeMenu: () => void,
+  { canvasView, sourceShown }: Pick<PageHeaderProps, 'canvasView' | 'sourceShown'>,
+): ((fold: boolean) => void) | undefined {
+  const hasHeadings = usePageBlockStore((s) =>
+    s.blocks.some((block) => headingLevel(block.content) !== null),
+  )
+  if (!hasHeadings || sourceShown || canvasView?.shown) return undefined
+  return (fold) => {
+    closeMenu()
+    foldHeadings(pageId, fold)
+  }
+}
+
 /** The text's reading width, which a canvas has none of. */
 const widthOver = (canvas: PageHeaderProps['canvasView']): string | false =>
   !canvas?.shown && 'mx-auto max-w-reading'
@@ -125,6 +165,7 @@ export function PageHeader({
   onEditModeChange,
   editModeBlocked,
   canvasView,
+  sourceShown,
   onToggleCanvas,
   onWriteInText,
 }: PageHeaderProps) {
@@ -140,15 +181,23 @@ export function PageHeader({
   const { requestDelete, confirmDialogProps: deleteConfirmDialogProps } = usePageDeleteAction()
 
   // --- Breadcrumb navigation for namespaced pages ---
+  // Up to the folder the page is in: its own part would lead nowhere new.
+  const openPage = useOpenPageOnClick()
+  const openInTab = useOpenInBackgroundTab()
   const breadcrumbItems = useMemo<BreadcrumbCrumb[]>(() => {
     const segments = pathParts(title)
-    if (segments.length === 1) return []
-    return segments.map((segment, i) => ({
-      id: `${i}-${segment}`,
-      label: segment,
-      onSelect: () => void openPageFolder(segments.slice(0, i + 1).join('/')),
-    }))
-  }, [title])
+    return segments.slice(0, -1).map((segment, i) => {
+      const path = segments.slice(0, i + 1).join('/')
+      return {
+        id: `${i}-${segment}`,
+        label: segment,
+        onSelect: (e) => void openPageFolder(path, (id, name) => openPage(e, id, name)),
+        onOpenInTab:
+          openInTab &&
+          (() => void pageAtPath(path).then((page) => page && openInTab(page.id, path))),
+      }
+    })
+  }, [title, openPage, openInTab])
 
   // --- Title editing ---
   const titleRef = useRef<HTMLDivElement>(null)
@@ -234,9 +283,10 @@ export function PageHeader({
     startEditing: startEditingAliases,
     stopEditing: stopEditingAliases,
     cancelEditing: cancelEditingAliases,
+    aliasRefusal,
     handleAddAlias,
     handleRemoveAlias,
-  } = usePageAliases(pageId, t)
+  } = usePageAliases(pageId, t, title)
 
   // --- Copy as Markdown (copies to clipboard) ---
   // Shared by the kebab menu item and the Ctrl+Shift+E shortcut below; the
@@ -389,6 +439,8 @@ export function PageHeader({
     setKebabOpen(false)
   }, [])
 
+  const handleFoldHeadings = useFoldHeadings(pageId, closeKebab, { canvasView, sourceShown })
+
   // On a phone the find field is in the search sheet. A keyboard has its key for it.
   const handleKebabFindInPage = useCallback(() => {
     setKebabOpen(false)
@@ -497,9 +549,8 @@ export function PageHeader({
     const target = availableSpaces.find((s) => s.id === targetSpaceId)
     const targetName = target?.name ?? ''
     const originSpaceId = useSpaceStore.getState().currentSpaceId
-    const onMoved = () => {
+    const onMoved = (_count: number, refs: OpRef[]) => {
       announcePagesMovedOut([pageId], originSpaceId)
-      notify.success(t('space.movedToast', { space: targetName }))
       // Do NOT `pageStore.getState().load()` here. `load()`
       // scopes its fetch to `useSpaceStore.getState().currentSpaceId`,
       // which is still the OLD space right after this `await` — the
@@ -517,6 +568,7 @@ export function PageHeader({
       // necessarily this page, so "following" would not reliably land
       // back on the moved page anyway.)
       useTabsStore.getState().removePages([pageId])
+      offerMoveBack(t('space.movedToast', { space: targetName }), refs)
     }
     const onFailed = (err: unknown) => {
       logger.error('PageHeader', 'Failed to move page to space', { pageId, targetSpaceId }, err)
@@ -539,6 +591,8 @@ export function PageHeader({
       properties: handleKebabOpenProperties,
       'set-icon': () => setIconPickerOpen(true),
       outline: handleKebabOpenOutline,
+      'fold-headings': () => handleFoldHeadings?.(true),
+      'unfold-headings': () => handleFoldHeadings?.(false),
       history: handleKebabOpenHistory,
       'copy-app-link': () => void handleCopyAppLink(),
       'save-markdown': () => void handleSaveMarkdownFile(),
@@ -653,6 +707,9 @@ export function PageHeader({
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
     if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+    // A title is plain text: the webview would show it bold, which no save keeps.
+    if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(chordKey(e).toLowerCase()))
+      e.preventDefault()
     const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
     const down = e.key === 'ArrowDown' && plainKey && onWriteInText !== undefined
     if (e.key === 'Enter' || (down && onLastLine(e.currentTarget))) {
@@ -725,6 +782,8 @@ export function PageHeader({
         onOpenHistory={handleKebabOpenHistory}
         onOpenOutline={handleKebabOpenOutline}
         onFindInPage={onPhone ? handleKebabFindInPage : undefined}
+        onFoldHeadings={handleFoldHeadings}
+        foot={<PageLength />}
         onShowInGraph={handleKebabShowInGraph}
         hasIcon={hasIcon}
         onSetIcon={handleKebabSetIcon}
@@ -772,6 +831,7 @@ export function PageHeader({
         <div className={cn('page-header outline-column space-y-2', widthOver(canvasView))}>
           <Breadcrumb
             items={breadcrumbItems}
+            endsAtParent
             ariaLabel={t('pageHeader.breadcrumbLabel')}
             // Its own padding would start the path right of the title.
             className="-ml-2"
@@ -820,6 +880,7 @@ export function PageHeader({
             aliases={aliases}
             editingAliases={editingAliases}
             aliasInput={aliasInput}
+            aliasRefusal={aliasRefusal}
             onAliasInputChange={setAliasInput}
             onAddAlias={handleAddAlias}
             onRemoveAlias={handleRemoveAlias}

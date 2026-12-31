@@ -43,11 +43,9 @@ export interface AddFilterMenuProps {
   items: readonly AddFilterItem[]
   /** A line under the rows. */
   note?: string | undefined
-  /** For a view that puts the focus back on the button when a chip goes. */
-  triggerRef?: React.Ref<HTMLButtonElement>
 }
 
-export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): React.ReactElement {
+export function AddFilterMenu({ items, note }: AddFilterMenuProps): React.ReactElement {
   const { t } = useTranslation()
   const phoneLayout = usePhoneLayout()
   const [open, setOpen] = useState(false)
@@ -66,7 +64,6 @@ export function AddFilterMenu({ items, note, triggerRef }: AddFilterMenuProps): 
     <Popover open={open} onOpenChange={handleOpenChange} sheetTitle={t('filters.addFilter')}>
       <PopoverTrigger asChild>
         <Button
-          ref={triggerRef}
           type="button"
           variant="outline"
           size="xs"

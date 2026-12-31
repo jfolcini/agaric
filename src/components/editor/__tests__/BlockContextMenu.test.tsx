@@ -460,9 +460,6 @@ describe('BlockContextMenu', () => {
     expect(screen.getByText(t('contextMenu.expand'))).toBeInTheDocument()
   })
 
-  // Zoom in is ungated (2026-06-20): it works for ANY block, including leaves,
-  // now that the inline any-block zoom bullet was removed. Collapse/Expand stays
-  // children-gated, so a leaf shows Zoom in but no Collapse/Expand.
   it('shows Zoom in for a leaf block (hasChildren false) when onZoomIn is provided', () => {
     renderMenu({ hasChildren: false, onZoomIn: vi.fn() })
     expect(screen.getByText(t('contextMenu.zoomIn'))).toBeInTheDocument()
@@ -571,7 +568,15 @@ describe('BlockContextMenu', () => {
     // Wire the actions whose hints were previously missing
     // (merge, zoom-in) so we can assert their newly-added shortcut hints too.
     const user = userEvent.setup()
-    renderMenu({ onMerge: vi.fn(), onZoomIn: vi.fn(), onShowHistory: vi.fn() })
+    renderMenu(
+      {
+        onMerge: vi.fn(),
+        onZoomIn: vi.fn(),
+        onShowHistory: vi.fn(),
+        selectedBlockIds: ['BLOCK_01'],
+      },
+      onPageHolding(['BLOCK_01']),
+    )
 
     const menu = screen.getByRole('menu')
     // Hints on rows that stay top-level (tasks, view, history, delete).
@@ -594,6 +599,13 @@ describe('BlockContextMenu', () => {
     await expandMoveArrange(user)
     expect(within(menu).getByText('Tab')).toBeInTheDocument()
     expect(within(menu).getByText('Shift+Tab')).toBeInTheDocument()
+  })
+
+  it('hints no key for Delete on a block that is not selected: there they edit its text', () => {
+    renderMenu({ selectedBlockIds: ['OTHER'] }, onPageHolding(['BLOCK_01', 'OTHER']))
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByText(t('contextMenu.delete'))).toBeInTheDocument()
+    expect(rowHint(menu, 'Delete/Backspace')).toBeNull()
   })
 
   it('hints Backspace for Delete where the menu names its rows: a selection has no key there', () => {
@@ -1637,6 +1649,14 @@ describe('BlockContextMenu', () => {
       expect(screen.queryByText(TEXT)).not.toBeInTheDocument()
     })
 
+    it('ends in Page, for the one block of the menu', () => {
+      const onTurnIntoPage = vi.fn()
+      renderMenu({ onTurnInto: vi.fn(), actions: { onTurnIntoPage } })
+      expandTurnInto()
+      fireEvent.click(screen.getByRole('menuitem', { name: t('contextMenu.turnIntoType.page') }))
+      expect(onTurnIntoPage).toHaveBeenCalledExactlyOnceWith('BLOCK_01')
+    })
+
     it('#999 — child type rows carry the row-level indent class (not a per-icon ml-3)', () => {
       renderMenu({ onTurnInto: vi.fn(), activeBlockType: 'h1' })
       expandTurnInto()
@@ -2336,9 +2356,10 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
       selectedBlockIds: SELECTION,
       activeBlockType: 'h2',
       opensTurnInto: true,
-      actions: { onTurnInto, onBatchTurnInto },
+      actions: { onTurnInto, onBatchTurnInto, onTurnIntoPage: vi.fn() },
     } as const
     const { unmount } = renderMenu({ ...bulk, selectedBlockIds: [...SELECTION] }, onPage())
+    expect(screen.queryByRole('menuitem', { name: t('contextMenu.turnIntoType.page') })).toBeNull()
     await user.click(screen.getByRole('menuitem', { name: /Heading 2/ }))
     expect(onBatchTurnInto).toHaveBeenLastCalledWith(SELECTION, 'h2')
     unmount()

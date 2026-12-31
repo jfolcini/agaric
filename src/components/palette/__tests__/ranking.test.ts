@@ -102,7 +102,7 @@ describe('mergeAndRankGroups', () => {
     expect(out).toHaveLength(8)
   })
 
-  it('orders by the 4-band rule: exact title outranks prefix outranks contains', () => {
+  it('orders by band: exact title outranks prefix outranks contains', () => {
     const pages = [
       pageRow('CONTAINS', 'xx report yy'),
       pageRow('EXACT', 'report'),

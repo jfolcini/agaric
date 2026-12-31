@@ -1085,7 +1085,7 @@ describe('CommandPalette — keyboard navigation', () => {
     await userEvent.keyboard('{Enter}')
     expect(navigateToPage).toHaveBeenCalledTimes(1)
     // First item is auto-highlighted; arrow nav is cmdk-owned but we
-    // don't assert the specific order here (the 4-band ranking ties
+    // don't assert the specific order here (the ranking ties
     // Alpha + Bravo at the same score and either may sort first).
     const call = navigateToPage.mock.calls[0]
     if (call == null) throw new Error('navigateToPage was not called')

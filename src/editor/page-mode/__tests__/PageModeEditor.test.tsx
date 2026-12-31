@@ -1558,6 +1558,34 @@ describe('PageModeEditor', () => {
     expect(button).toHaveFocus()
   })
 
+  it.each([
+    'an empty page',
+    'a page opened on the caret of block mode',
+    'a page with a block focused for block mode',
+  ])('%s leaves the focus in a menu opened before its editor was there', async (opened) => {
+    const menu = document.createElement('div')
+    menu.innerHTML = '<div role="dialog"><button>Row</button></div>'
+    document.body.append(menu)
+    onTestFinished(() => menu.remove())
+    const row = menu.querySelector('button') as HTMLButtonElement
+    const { pageId, ids } = seedPage(opened === 'an empty page' ? [''] : ['first', 'second'])
+    const second = ids.at(-1) as string
+    if (opened.includes('focused')) useBlockStore.setState({ focusedBlockId: second })
+    const cursor = { blockId: second, pos: 0 }
+    const { container } = renderPageMode(
+      pageId,
+      opened.includes('caret') ? { opening: { cursor, place: null } } : {},
+    )
+    row.focus()
+
+    const editor = await editorIn(container)
+    await waitFor(() => expect(editor.state.selection.$head.index(0)).toBe(ids.length - 1))
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+    expect(row).toHaveFocus()
+  })
+
   it('opens another page while the save of the one left is still out', async () => {
     const from = renderPageMode(seedPage(['first']).pageId)
     const left = await editorIn(from.container)
@@ -2562,6 +2590,85 @@ describe('PageModeEditor tasks (#5743)', () => {
     })
     expect(editor.state.selection.$from.index(0)).toBe(2)
   })
+
+  it('Ctrl+Z after a pasted task was saved leaves the block as it was, and a redo makes it the task', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    const id = ids[1] as string
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      pasteForms(editor.view, '- [ ] one', null)
+    })
+    await waitFor(() => expect(docTexts(editor)).toEqual(['first', 'one']))
+    expect(backendState(id)).toBe('TODO')
+
+    act(() => void editor.commands.undo())
+    await act(async () => handle.current?.flush())
+    expect(docTexts(editor)).toEqual(['first', ''])
+    await waitFor(() => expect(backendState(id)).toBeNull())
+
+    act(() => void editor.commands.redo())
+    await act(async () => handle.current?.flush())
+    expect(docTexts(editor)).toEqual(['first', 'one'])
+    await waitFor(() => expect(backendState(id)).toBe('TODO'))
+  })
+
+  it('a pasted task typed on while its state is saved loses its marker with the caret still in it', async () => {
+    const { pageId, ids } = seedPage(['first', ''])
+    const id = ids[1] as string
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    let answer = (): void => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      const result = dispatch(cmd, args as Record<string, unknown>)
+      if (cmd === 'set_todo_state') await held
+      return result
+    })
+
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 1, 0))
+      pasteForms(editor.view, '- [ ] one', null)
+    })
+    await waitFor(() => expect(backendState(id)).toBe('TODO'))
+    typeKeys(editor, ' two')
+    await act(async () => {
+      answer()
+      await flushActiveDraft()
+    })
+
+    await waitFor(() => expect(docTexts(editor)).toEqual(['first', 'one two']))
+    expect(editor.state.selection.$from.index(0)).toBe(1)
+    expect(backendText(id)).toBe('one two')
+
+    act(() => {
+      while (editor.can().undo()) editor.commands.undo()
+    })
+    expect(docTexts(editor)).toEqual(['first', ''])
+    await waitFor(() => expect(backendState(id)).toBeNull())
+  })
+
+  it.each(['[ ] **Call** Ann', '- [ ] see https://a.example'])(
+    'one pasted task line, `%s`, is a task with the caret still in it',
+    async (line) => {
+      const { pageId, ids } = seedPage(['first', ''])
+      const { container } = renderPageMode(pageId)
+      const editor = await editorIn(container)
+
+      act(() => {
+        editor.commands.setTextSelection(at(editor, 1, 0))
+        pasteForms(editor.view, line, null)
+      })
+
+      await waitFor(() => expect(backendState(ids[1] as string)).toBe('TODO'))
+      await waitFor(() => expect(docTexts(editor)[1]).not.toContain('['))
+      expect(editor.state.selection.$from.index(0)).toBe(1)
+    },
+  )
 
   it('lines pasted into an empty task are a task each', async () => {
     const { pageId, ids } = seedPage(['first', ''])
@@ -4861,6 +4968,40 @@ describe('PageModeEditor lists (#5743)', () => {
       expect((dispatch('get_block', { blockId: ids[0] }) as BlockRow).todo_state).toBe('TODO')
     })
     expect(backendStyle(ids[0] as string)).toBeNull()
+  })
+
+  const typed = (editor: Editor) => typeKeys(editor, '[ ] ')
+  const pasted = (editor: Editor) => pasteForms(editor.view, '- [ ] one', null)
+  it.each([
+    ['typed in a bullet', 'before', typed],
+    ['typed in a bullet', 'after', typed],
+    ['pasted into a bullet', 'before', pasted],
+    ['pasted into a bullet', 'after', pasted],
+  ])('Ctrl+Z after a task %s gives the bullet back, %s a save', async (_, when, make) => {
+    const { pageId, ids } = seedList([
+      ['one', null],
+      ['', 'bullet'],
+    ])
+    const id = ids[1] as string
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    const kind = () => [
+      (dispatch('get_block', { blockId: id }) as BlockRow).todo_state,
+      backendStyle(id),
+    ]
+    const save = () => act(async () => handle.current?.flush())
+
+    caretTo(editor, 1)
+    act(() => make(editor))
+    if (when === 'after') {
+      await save()
+      await waitFor(() => expect(kind()).toEqual(['TODO', null]))
+    }
+    act(() => void editor.commands.undo())
+    await save()
+
+    await waitFor(() => expect(kind()).toEqual([null, 'bullet']))
+    expect(markers(container)).toEqual(['', '•'])
   })
 
   it('Tab and Shift+Tab number a block again at its new depth', async () => {

@@ -3,6 +3,7 @@
  * change is undone another way (Ctrl+Z, the page menu), so it never offers what is done.
  */
 
+import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { OpRef } from '@/lib/bindings'
@@ -18,9 +19,14 @@ import { holdUndoWhile } from '@/stores/undo-holds'
 
 /**
  * Put `refs`, written from outside `pageIds`, on the undo stack of each as one step of their
- * own, and re-read the ones shown.
+ * own, and re-read the ones shown, unless they are `deleted`: one still on screen for a moment
+ * would say it is in the trash, over the delete's own message.
  */
-export function recordOffPage(pageIds: readonly string[], refs: OpRef[]): void {
+export function recordOffPage(
+  pageIds: readonly string[],
+  refs: OpRef[],
+  { deleted = false }: { deleted?: boolean } = {},
+): void {
   const [pageId, ...others] = pageIds
   if (pageId === undefined || refs.length === 0) return
   const { onNewAction } = useUndoStore.getState()
@@ -34,7 +40,8 @@ export function recordOffPage(pageIds: readonly string[], refs: OpRef[]): void {
     },
     others,
   )
-  reloadChangedPageStores([...pageIds], { reanchorUndo: false })
+  if (deleted) invalidateDerivedCaches()
+  else reloadChangedPageStores([...pageIds], { reanchorUndo: false })
 }
 
 /** Say `message` with an *Undo* that runs `onUndo`, until `refs`, the ops it takes back, are undone. */

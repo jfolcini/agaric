@@ -8,7 +8,6 @@ import { openSavedQuery } from '@/components/AdvancedQuery/open-saved-query'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSavedViews } from '@/hooks/useSavedViews'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { keepCaret } from '@/stores/close-palette'
 import { useNavigationStore } from '@/stores/navigation'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
 
@@ -43,7 +42,6 @@ export function MatchingViews({
   if (views.length === 0) return null
   const open = (view: MatchingView): void => {
     const spaceKey = useSpaceStore.getState().currentSpaceId ?? LEGACY_SPACE_KEY
-    keepCaret()
     onClose()
     if (openSavedQuery(spaceKey, view, t)) useNavigationStore.getState().setView('query')
   }

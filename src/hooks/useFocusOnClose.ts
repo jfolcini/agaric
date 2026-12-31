@@ -1,6 +1,8 @@
 import type { TiptapEditorHTMLElement } from '@tiptap/react'
 import { useEffect, useEffectEvent } from 'react'
 
+import { isEditableTarget } from '@/lib/keyboard-config/match'
+import { OPEN_OVERLAY_SELECTOR } from '@/lib/overlay-events'
 import { focusEndOf } from '@/lib/page-title-focus'
 
 /** Whether nothing has the focus, or only an overlay that is playing its exit. */
@@ -10,6 +12,17 @@ export function focusIsFree(): boolean {
     active === null ||
     active === document.body ||
     active.closest('[role$="dialog"][data-state="closed"]') !== null
+  )
+}
+
+/**
+ * Whether the user types in a field or chooses in an open menu or dialog. An editor that comes late
+ * leaves that focus alone: the field would lose its keys, and a menu that loses the focus closes.
+ */
+export function focusIsInUse(): boolean {
+  const active = document.activeElement
+  return (
+    !focusIsFree() && (isEditableTarget(active) || active?.closest(OPEN_OVERLAY_SELECTOR) != null)
   )
 }
 
