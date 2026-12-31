@@ -108,8 +108,7 @@ export function scrollRowTo(box: HTMLElement, row: Element, top: number): void {
 
 /**
  * Scroll the page so `place`'s block, as `mode` draws it, starts where it did; nothing if it is
- * not drawn. Block mode's tree may still be on screen as page mode opens (`ModeSwap`); without a
- * switch between them the one mode on screen needs no naming.
+ * not drawn. Without a switch between them the one mode on screen needs no naming.
  *
  * Block mode draws a row it has not shown yet as a bare box, a few frames before its block, which
  * tells the room a heading keeps above itself: the place is restored again once it is there,
@@ -136,14 +135,20 @@ export function restoreScrollPlace(
 let stopHold = (): void => {}
 
 /**
- * Bring a view that is still loading back to `place`, or to the offset `top` while its block is not
- * drawn, and keep it there: until the user acts, the view scrolls itself, or it has had the time to
- * load. The browser keeps what is on screen still as content grows above it, which here is what
- * loads first (a page's references, its blocks coming in above them), so it is told not to
+ * Bring a view that is still loading back to `place`, or to the offset `top` (null: stay) while its
+ * block is not drawn, by `mode` if one is named (block mode's tree is still on screen as page mode
+ * opens, `ModeSwap`), and keep it there: until the user acts, the view scrolls itself, or it has had
+ * the time to load. The browser keeps what is on screen still as content grows above it, which here
+ * is what loads first (a page's references, its blocks coming in above them), so it is told not to
  * meanwhile. A hold ends the one before it, whose end would turn that back on. Returns what stops
  * it; `onEnd` runs once it has.
  */
-export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () => void): () => void {
+export function holdScroll(
+  place: ScrollPlace | null,
+  top: number | null,
+  onEnd?: () => void,
+  mode?: keyof typeof ROWS,
+): () => void {
   stopHold()
   const box = scroller()
   let reached: number | null = null
@@ -158,12 +163,12 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
   stopHold = whileLoading(
     () => {
       if (box === null || scrolledAway(box)) return false
-      const row = place?.blockId != null && findRow(place.blockId)
+      const row = place?.blockId != null && findRow(place.blockId, mode)
       const day = place?.day && document.getElementById(place.day.id)
       if (row) scrollRowTo(box, row, place.top)
       // Not yet as tall as it was, it could end above the view, where its tree never mounts.
       else if (day) scrollRowTo(box, day, Math.max(place.day?.top ?? 0, 1 - day.clientHeight))
-      else box.scrollTop = top
+      else if (top !== null) box.scrollTop = top
       reached = box.scrollTop
       reachedEnd = atEnd(box)
       return true

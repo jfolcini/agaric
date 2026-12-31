@@ -128,9 +128,9 @@ import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import { type PageModeBlocker, readPageFit } from '@/editor/page-mode/page-mode-fit'
 import {
   type BlockCaret,
+  holdScroll,
   type PageModeOpening,
   placeToOpen,
-  restoreScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import {
   AS_TEXT,
@@ -1572,10 +1572,12 @@ function PageModeDocument({
       // A new or empty page takes typing at once, as block mode focuses the block it creates on one.
       if (blocks.length <= 1 && !blocks[0]?.content && !focusIsInUse()) focusSoon(editor)
     }
-    if (place !== null) restoreScrollPlace(place, 'page')
+    // Held: a picture above it can load later, and WebKit does not keep the place as it grows.
+    const letGo = place === null ? undefined : holdScroll(place, null, undefined, 'page')
     shown()
 
     return () => {
+      letGo?.()
       unsubscribe()
       unsubscribeFocused()
       unsubscribeAttachments()

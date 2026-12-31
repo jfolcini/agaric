@@ -865,6 +865,16 @@
 .ProseMirror .tableWrapper {
   @apply my-1 overflow-x-auto;
 }
+/* WebKit gives a block that opens or closes its height before the table has its scrollbar, which
+   then lay over the next block: laid out once more, it counts. */
+:is(.markdown-table, .ProseMirror .tableWrapper) {
+  animation: table-bar-room 1ms;
+}
+@keyframes table-bar-room {
+  from {
+    padding-bottom: 1px;
+  }
+}
 /* An empty cell is a line high, as it is while edited. */
 .markdown-table :is(td, th):empty::before {
   content: '\200b';
@@ -882,8 +892,7 @@
   initial-value: 0px;
 }
 @supports (animation-timeline: scroll()) {
-  .markdown-table,
-  .ProseMirror .tableWrapper {
+  :is(.markdown-table, .ProseMirror .tableWrapper) {
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -891,8 +900,10 @@
       #000 calc(100% - var(--table-fade-right)),
       transparent
     );
-    animation: table-fade linear;
-    animation-timeline: scroll(self x);
+    animation:
+      table-fade linear,
+      table-bar-room 1ms;
+    animation-timeline: scroll(self x), auto;
   }
   /* The timeline starts at the start edge, on the right there. */
   :is(.markdown-table, .ProseMirror .tableWrapper):dir(rtl) {

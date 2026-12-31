@@ -122,6 +122,40 @@ describe('holdScroll', () => {
   })
 })
 
+describe('holdScroll on the way to page mode', () => {
+  it('keeps the block page mode draws where it was as a picture above it grows, until a wheel turns', () => {
+    vi.useFakeTimers()
+    try {
+      const box = scroller(`
+        <li data-block-id="A" data-box="60 100"></li>
+        <div data-page-block-id="A" data-box="200 240"></div>`)
+      const row = document.querySelector('[data-page-block-id]') as HTMLElement
+      let above = 200
+      row.getBoundingClientRect = () => new DOMRect(0, above - box.scrollTop, 300, 40)
+      holdScroll({ blockId: 'A', top: 12 }, null, undefined, 'page')
+      expect(box.scrollTop).toBe(138)
+
+      above += 300
+      vi.advanceTimersToNextFrame()
+      expect(box.scrollTop).toBe(438)
+
+      window.dispatchEvent(new Event('wheel'))
+      above += 300
+      vi.advanceTimersToNextFrame()
+      expect(box.scrollTop).toBe(438)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays put while page mode does not draw the block', () => {
+    const box = scroller('<li data-block-id="A" data-box="200 240"></li>')
+    box.scrollTop = 100
+    holdScroll({ blockId: 'A', top: 12 }, null, undefined, 'page')()
+    expect(box.scrollTop).toBe(100)
+  })
+})
+
 describe('placeOf', () => {
   it('is where a block starts, and none for one that starts out of view', () => {
     scroller(`

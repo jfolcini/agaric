@@ -18,7 +18,7 @@
 // the stored blocks hold the formatting, the level, the link and the text right
 // of the chip, and no marker.
 //
-// Three WebKitGTK checks share the file. One click on a link chip in the
+// Four WebKitGTK checks share the file. One click on a link chip in the
 // block just below the edited one follows the link: the desktop formatting
 // toolbar sits above the edited text, and had the block left edit mode on the
 // press, the chip would move up by the toolbar's height and the release would
@@ -26,6 +26,8 @@
 // One click on a drawn diagram opens its source with a caret that takes the next
 // key: WebKit drops a caret set while the source was hidden, where Chromium keeps
 // it (the part Chromium shows is in `e2e/mermaid-roundtrip.spec.ts`).
+// A switch to page mode keeps the line at the top there while a picture above it
+// loads, which Chromium's scroll anchoring does by itself.
 // And a block's gutter controls centre on the first line of its text in both
 // modes at the medium and large font sizes, as WebKitGTK's font metrics are
 // not Chromium's (`e2e/gutter-alignment.spec.ts` is the mock pair). The gutter
@@ -77,6 +79,8 @@ const EDITED = runScopedMarker('wdio-chip-edited')
 const CHIP_TYPED = runScopedMarker('wdio-chip-typed')
 
 const DIAGRAM = runScopedMarker('wdio-diagram')
+
+const PICTURE = runScopedMarker('wdio-picture')
 
 const GUTTER_TITLE = runScopedMarker('wdio-gutter-align')
 const GUTTER_ROWS = 10
@@ -505,6 +509,60 @@ describe('Markdown syntax revealed around the cursor in page mode on the real ba
         timeoutMsg: 'what was typed in the diagram’s source was not saved',
       },
     )
+  })
+
+  // The picture loads after page mode has drawn, and WebKit does not keep the lines on screen where
+  // they were as one above them grows.
+  it('opens with the same line at the top, with a picture above it', async () => {
+    await waitForAppReady()
+    const pixel =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    const lines = Array.from({ length: 60 }, (_, i) => `- Line ${i + 1}\n`)
+    await importMarkdownPage(PICTURE, `- ![tall|300](${pixel})\n${lines.join('')}`)
+    await openPageTitled(PICTURE)
+    await chooseEditMode('Blocks')
+    const pictureShows = () =>
+      browser.waitUntil(
+        () =>
+          browser.execute(() => {
+            const pictures = document.querySelectorAll('[data-testid="image-rendered"]')
+            return pictures.length === 1 && pictures[0]?.getBoundingClientRect().height === 300
+          }),
+        { timeout: ACTION_TIMEOUT, timeoutMsg: 'the picture never showed' },
+      )
+    /** The first line that starts in view, and how far below the scroller's top. */
+    const atTop = () =>
+      browser.execute(() => {
+        const top = document.getElementById('main-content')?.getBoundingClientRect().top ?? 0
+        const rows = document.querySelectorAll(
+          '#main-content [data-page-block-id], #main-content li[data-block-id]',
+        )
+        const row = [...rows].find((el) => el.getBoundingClientRect().top >= top)
+        const below = (row?.getBoundingClientRect().top ?? 0) - top
+        return { line: /Line \d+/.exec(row?.textContent ?? '')?.[0], below: Math.round(below) }
+      })
+    await pictureShows()
+    await browser.execute(() => document.getElementById('main-content')?.scrollTo(0, 900))
+    const before = await atTop()
+    expect(before.line).toBeDefined()
+
+    // By its keys: WebDriver scrolls up to the switch to click it.
+    await browser.keys(['Control', 'e'])
+    await $(PAGE_MODE).waitForDisplayed({ timeout: NAV_TIMEOUT })
+    await pictureShows()
+    let now = before
+    await browser
+      .waitUntil(
+        async () => {
+          now = await atTop()
+          // The two modes draw a line at different heights.
+          return now.line === before.line && Math.abs(now.below - before.below) < 10
+        },
+        { timeout: ACTION_TIMEOUT },
+      )
+      .catch(() => {
+        throw new Error(`${JSON.stringify(before)} was at the top, now ${JSON.stringify(now)} is`)
+      })
   })
 
   describe('gutter controls centre on the first line of the text', () => {

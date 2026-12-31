@@ -368,6 +368,26 @@ describe('Tooltip on a trigger that acts on pointerdown', () => {
   })
 })
 
+// No `pointermove` follows once the pointer is outside the window, which Radix waits for.
+describe('Tooltip on a trigger the pointer leaves the window from', () => {
+  it('closes', async () => {
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger>At the edge</TooltipTrigger>
+        <TooltipContent>Label</TooltipContent>
+      </Tooltip>,
+    )
+    const trigger = screen.getByRole('button', { name: 'At the edge' })
+    fireEvent.pointerMove(trigger)
+    await waitFor(() => expect(tooltipContent()).not.toBeNull())
+
+    fireEvent.pointerLeave(trigger)
+    expect(tooltipContent()).not.toBeNull()
+    act(() => void document.documentElement.dispatchEvent(new MouseEvent('mouseleave')))
+    expect(tooltipContent()).toBeNull()
+  })
+})
+
 // A collapse chevron sets aria-expanded but opens no popup: its tooltip still
 // shows while the block is expanded.
 describe('Tooltip on a focus no key moved', () => {
