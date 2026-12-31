@@ -9,12 +9,15 @@
  */
 
 import {
+  answerHeld,
   blurEditors,
   emitMockEvent,
   expect,
+  holdAnswer,
   ipc,
   navigateToView,
   openSettingsTab,
+  passUndoGroupWindow,
   pauseClock,
   reopenPage,
   submitSearch,
@@ -165,6 +168,27 @@ test.describe('page mode keeps what is typed (#5691) @editor @pages', () => {
 
     await reopenPage(page, TITLE)
     await expect(page.getByText('beta two', { exact: true })).toBeVisible()
+  })
+
+  test('the page’s undo pressed before the save has answered takes back that save, and redo brings it back', async ({
+    page,
+  }) => {
+    await holdAnswer(page, 'edit_block')
+    await caret(page, 1, 'end')
+    await page.keyboard.type(' two')
+    await expect.poll(async () => (await backendTexts(page, seeded.pageId))[1]).toBe('beta two')
+
+    await blurEditors(page)
+    await page.keyboard.press('Control+z')
+    // However late the answer.
+    await passUndoGroupWindow()
+    await answerHeld(page)
+    await expect.poll(async () => (await shownBlocks(page))[1]?.text).toBe('beta')
+    expect((await backendTexts(page, seeded.pageId))[1]).toBe('beta')
+
+    await page.keyboard.press('Control+y')
+    await expect.poll(async () => (await shownBlocks(page))[1]?.text).toBe('beta two')
+    expect((await backendTexts(page, seeded.pageId))[1]).toBe('beta two')
   })
 
   test('an agent’s write shows in place, and the page’s Ctrl+Z takes it off before the edit typed here', async ({

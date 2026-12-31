@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} resultado está em um link, etiqueta ou referência de bloco e será mantido como está',
   'findInPage.unreplaceable_other':
     '{{count}} resultados estão em um link, etiqueta ou referência de bloco e serão mantidos como estão',
-  'findInPage.replaced_one': '{{count}} resultado substituído',
-  'findInPage.replaced_other': '{{count}} resultados substituídos',
+  'findInPage.replaced_one': '{{count}} substituído',
+  'findInPage.replaced_other': '{{count}} substituídos',
   'findInPage.replaceSkipped_one': '{{count}} em um link, etiqueta ou referência mantido como está',
   'findInPage.replaceSkipped_other':
     '{{count}} em links, etiquetas ou referências mantidos como estão',
@@ -65,13 +65,12 @@ export const search: Record<string, string> = {
     'O texto livre é tratado como uma expressão regular. Filtros como tag: e path: continuam valendo.',
   'search.recentTitle': 'Recentes',
   'search.noResultsHeadline': 'Nenhum resultado',
-  'search.noResultsFound':
-    'Nenhum resultado encontrado. Tente outras palavras-chave ou verifique a ortografia.',
   'search.noResultsRegexScope':
     'Nenhuma ocorrência no intervalo verificado. A pesquisa por regex verifica apenas seus blocos mais recentes, então ocorrências mais antigas não são consideradas — adicione um filtro tag: ou path: para restringir a verificação.',
   'search.regexScopeNotice':
     'A pesquisa por regex verifica apenas seus blocos mais recentes. Ocorrências em blocos mais antigos não são incluídas — adicione um filtro tag: ou path: para restringir a verificação.',
   'search.clearFilters': 'Limpar filtros',
+  'search.lookInTrash': 'Procurar na lixeira',
   'search.loadingMessage': 'Carregando...',
   'search.loadMoreButton': 'Carregar mais',
   'search.resultsCount_one': '{{count}} resultado encontrado',
@@ -88,7 +87,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Data agendada',
   'search.filterCategory.lastEdited': 'Última edição',
   'search.filterCategory.prop': 'Propriedade',
-  'search.filterCategoryTip': 'Digite `tag:` ou `path:` diretamente para pular este menu',
+  'search.filterCategoryTip': 'Digite tag: ou path: diretamente para pular este menu',
   'search.removeFilter': 'Remover filtro {{token}}',
   'search.autocompleteListLabel': 'Sugestões de filtro',
   'search.invalidGlob': '{{message}}',
@@ -164,11 +163,12 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Resultados da pesquisa',
   'search.matchCount_one': '{{count}} ocorrência em {{pages}}',
   'search.matchCount_other': '{{count}} ocorrências em {{pages}}',
+  'search.firstMatches_one': 'Primeira {{count}} ocorrência',
+  'search.firstMatches_other': 'Primeiras {{count}} ocorrências',
   'search.pageCount_one': '{{count}} página',
   'search.pageCount_other': '{{count}} páginas',
   'search.matchCountInGroupSingular': '1 ocorrência',
   'search.matchCountInGroupPlural': '{{count}} ocorrências',
-  'search.matchCountInGroupNameOnly': '1 ocorrência (no nome)',
   'search.helpButtonLabel': 'Ajuda da pesquisa',
   'search.help.description': 'Encontra texto nos seus blocos e páginas.',
   'search.help.examples.tagState': 'Tarefas a fazer com a etiqueta work.',
@@ -221,7 +221,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Ativar o histórico de pesquisa',
   'search.history.disabledNotice': 'O histórico de pesquisa está desativado',
   'search.filterGroupLabel': 'Filtro: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Este padrão não é válido: {{message}}',
   'search.statusError': 'A pesquisa falhou',
   'search.errorTitle': 'A pesquisa falhou',
   'search.errorBody': 'Algo deu errado ao executar sua pesquisa. Tente novamente.',
@@ -232,7 +232,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Você digita',
   'search.help.filter.col.meaning': 'Encontra',
   'search.help.filter.cell.tagName':
-    'Blocos com a etiqueta `name` ou uma aninhada nela (`name/sub`). Escrito duas vezes, as duas etiquetas.',
+    'Blocos com a etiqueta name ou uma aninhada nela (name/sub). Escrito duas vezes, as duas etiquetas.',
   'search.help.filter.cell.bareTag': 'O mesmo que tag:#name.',
   'search.help.filter.cell.underTag':
     'O mesmo, e também blocos que recebem a etiqueta da página ou de um bloco pai.',

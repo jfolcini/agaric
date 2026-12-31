@@ -29,7 +29,7 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, a
 
 - **Editing.**
   The Block properties drawer, the page's Properties table, a list's add control and the inline chip take a date and a time.
-  A time is to the minute.
+  A time is to the minute. On a computer you type it: `915`, `9:15`, `9.15`, `9:15p` and `21:15` are all read, on Enter or when you leave the field.
   A day picked first for a property just added takes the time it is now, until you set another; an item of a list needs both.
 - **Typing it.**
   `start:: 2026-11-14T09:30` (or with a space instead of `T`) under a key declared Date & time is read in your device's time zone; a time with an offset (`+01:00`) or `Z` is read as written.
@@ -181,7 +181,7 @@ A property change shows at once everywhere: the *Tasks* and *Completed* panels, 
 
 ## Inline syntax (`::`)
 
-Type `::` inside a block to open the property picker.
+Type `::` at the start of a line in a block to open the property picker.
 Pick a property key, or *Create* for a new one (this inserts the text `key::` plus a trailing space), then type its value.
 Once the key and its space are in, a property with fixed choices offers them in a list; it narrows as you type, and closes on a text none of them holds.
 When the block is saved (on blur, or when focus moves to another block), any line that is *exactly* `key:: value` becomes a property and the line is removed from the block's text.

@@ -79,6 +79,8 @@ pub mod sync_event_sinks;
 pub mod sync_host;
 pub mod tray;
 pub mod ulid;
+#[cfg(desktop)]
+mod window_start;
 mod wiring;
 
 #[cfg(any(test, feature = "test-util"))]
@@ -347,6 +349,7 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     #[cfg(desktop)]
     {
         tauri_builder = tauri_builder.plugin(tauri_plugin_window_state::Builder::default().build());
+        tauri_builder = tauri_builder.plugin(window_start::plugin());
     }
 
     // Closing hides the window while the tray icon stands.

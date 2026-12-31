@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} occurrence se trouve dans un lien, une étiquette ou une référence de bloc et sera laissée telle quelle',
   'findInPage.unreplaceable_other':
     '{{count}} occurrences se trouvent dans un lien, une étiquette ou une référence de bloc et seront laissées telles quelles',
-  'findInPage.replaced_one': '{{count}} occurrence remplacée',
-  'findInPage.replaced_other': '{{count}} occurrences remplacées',
+  'findInPage.replaced_one': '{{count}} remplacée',
+  'findInPage.replaced_other': '{{count}} remplacées',
   'findInPage.replaceSkipped_one':
     '{{count}} dans un lien, une étiquette ou une référence, laissée telle quelle',
   'findInPage.replaceSkipped_other':
@@ -70,12 +70,12 @@ export const search: Record<string, string> = {
     'Le texte libre est interprété comme une expression régulière. Les filtres comme tag: et path: s’appliquent toujours.',
   'search.recentTitle': 'Récents',
   'search.noResultsHeadline': 'Aucun résultat',
-  'search.noResultsFound': 'Aucun résultat. Essayez d’autres mots-clés ou vérifiez l’orthographe.',
   'search.noResultsRegexScope':
     'Aucune correspondance dans la plage analysée. La recherche par regex n’analyse que vos blocs les plus récents, les correspondances plus anciennes ne sont donc pas examinées — ajoutez un filtre tag: ou path: pour restreindre l’analyse.',
   'search.regexScopeNotice':
     'La recherche par regex n’analyse que vos blocs les plus récents. Les correspondances dans les blocs plus anciens ne sont pas incluses — ajoutez un filtre tag: ou path: pour restreindre l’analyse.',
   'search.clearFilters': 'Effacer les filtres',
+  'search.lookInTrash': 'Regarder dans la corbeille',
   'search.loadingMessage': 'Chargement...',
   'search.loadMoreButton': 'Charger plus',
   'search.resultsCount_one': '{{count}} résultat trouvé',
@@ -92,7 +92,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Date planifiée',
   'search.filterCategory.lastEdited': 'Dernière modification',
   'search.filterCategory.prop': 'Propriété',
-  'search.filterCategoryTip': 'Tapez `tag:` ou `path:` directement pour ignorer ce menu',
+  'search.filterCategoryTip': 'Tapez tag: ou path: directement pour ignorer ce menu',
   'search.removeFilter': 'Retirer le filtre {{token}}',
   'search.autocompleteListLabel': 'Suggestions de filtres',
   'search.invalidGlob': '{{message}}',
@@ -169,11 +169,12 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Résultats de recherche',
   'search.matchCount_one': '{{count}} correspondance dans {{pages}}',
   'search.matchCount_other': '{{count}} correspondances dans {{pages}}',
+  'search.firstMatches_one': '{{count}} première correspondance',
+  'search.firstMatches_other': '{{count}} premières correspondances',
   'search.pageCount_one': '{{count}} page',
   'search.pageCount_other': '{{count}} pages',
   'search.matchCountInGroupSingular': '1 correspondance',
   'search.matchCountInGroupPlural': '{{count}} correspondances',
-  'search.matchCountInGroupNameOnly': '1 correspondance (dans le nom)',
   'search.helpButtonLabel': 'Aide sur la recherche',
   'search.help.description': 'Trouve du texte dans vos blocs et vos pages.',
   'search.help.examples.tagState': 'Les tâches à faire avec l’étiquette work.',
@@ -226,7 +227,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Activer l’historique de recherche',
   'search.history.disabledNotice': 'L’historique de recherche est désactivé',
   'search.filterGroupLabel': 'Filtre\u00A0: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Ce motif n’est pas valide\u00A0: {{message}}',
   'search.statusError': 'Échec de la recherche',
   'search.errorTitle': 'Échec de la recherche',
   'search.errorBody': 'Un problème est survenu lors de la recherche. Réessayez.',
@@ -238,7 +239,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Vous tapez',
   'search.help.filter.col.meaning': 'Trouve',
   'search.help.filter.cell.tagName':
-    'Les blocs avec l’étiquette `name` ou une étiquette imbriquée (`name/sub`). Écrit deux fois, les deux étiquettes.',
+    'Les blocs avec l’étiquette name ou une étiquette imbriquée (name/sub). Écrit deux fois, les deux étiquettes.',
   'search.help.filter.cell.bareTag': 'La même chose que tag:#name.',
   'search.help.filter.cell.underTag':
     'La même chose, plus les blocs qui reçoivent l’étiquette de leur page ou d’un bloc parent.',

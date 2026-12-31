@@ -499,8 +499,8 @@ export function collectTextNodes(host: HTMLElement): Text[] {
 /**
  * Walk text nodes synchronously and collect matches.
  *
- * Test oracle only (deterministic, no async): {@link runWalker} inlines the
- * same loop. Returns a {@link FindResult} with the match list and
+ * For one block's text, and the tests' oracle: {@link runWalker} inlines the
+ * same loop for a page. Returns a {@link FindResult} with the match list and
  * the count of text nodes skipped for exceeding {@link REGEX_NODE_MAX}.
  *
  * `compiled` is consumed verbatim — callers must pre-compile via

@@ -198,6 +198,42 @@ describe('page-blocks pasteBlocks (#5140 Phase 3b)', () => {
     )
   })
 
+  it('says that a long paste is at work until it has landed, and nothing of a short one', async () => {
+    vi.useFakeTimers()
+    try {
+      store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1' })] })
+      let land: () => void = () => undefined
+      stubInvoke(mockedInvoke, {
+        paste_blocks: () =>
+          new Promise((resolve) => {
+            land = () => resolve({ blocks: [], op_refs: [], warnings: [] })
+          }),
+        load_page_subtree: () => subtreeResp([]),
+      })
+      vi.mocked(toast.loading).mockReturnValue('working')
+      const paste = () => store.getState().pasteBlocks('A', { kind: 'text', text: 'x' })
+
+      const long = paste()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(toast.loading).toHaveBeenCalledExactlyOnceWith(t('block.pasting'))
+      expect(toast.dismiss).not.toHaveBeenCalled()
+      land()
+      await long
+      expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith('working')
+
+      vi.mocked(toast.loading).mockClear()
+      store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1' })] })
+      const short = paste()
+      await vi.advanceTimersByTimeAsync(299)
+      land()
+      await short
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(toast.loading).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a rejected paste toasts, logs, adds no undo entry, announces nothing and resolves no ids', async () => {
     store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1' })] })
     const errorSpy = vi.spyOn(logger, 'error')

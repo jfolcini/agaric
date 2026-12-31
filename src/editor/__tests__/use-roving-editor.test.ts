@@ -11,6 +11,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { clearHistory } from '@/editor/clear-history'
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
 import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
 import { slashCommandPluginKey } from '@/editor/extensions/slash-command'
@@ -989,23 +990,13 @@ describe('mount logic (real Editor)', () => {
     expect(marks.some((m: { type: string }) => m.type === 'bold')).toBe(true)
   })
 
-  it('history plugin reset clears undo stack', () => {
+  it('clearHistory leaves nothing to undo', () => {
     editor = createEditor([UndoRedo])
     // Type something to create undo history
     editor.commands.insertContent('first edit')
     expect(editor.can().undo()).toBe(true)
 
-    // Reset history (simulate mount logic from use-roving-editor)
-    const histPlugin = editor.state.plugins.find((p) =>
-      (p as unknown as { key: string }).key.startsWith('history$'),
-    )
-    if (histPlugin?.spec.state?.init) {
-      const freshHistory = histPlugin.spec.state.init({}, editor.state)
-      const { tr } = editor.state
-      tr.setMeta(histPlugin, { historyState: freshHistory })
-      tr.setMeta('addToHistory', false)
-      editor.view.dispatch(tr)
-    }
+    clearHistory(editor)
 
     // Undo should now be unavailable
     expect(editor.can().undo()).toBe(false)

@@ -234,6 +234,9 @@ test.describe('References none and short Contains filters (#5736) @pages @search
       ),
     )
     await openPage(page, 'Ref target')
+    // The empty page's first block takes the focus once its editor has loaded, which closes a menu
+    // opened before that.
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     const references = page.getByTestId('linked-references')
     const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
     const showing = references.getByText(/^Showing \d+ of \d+ links$/)

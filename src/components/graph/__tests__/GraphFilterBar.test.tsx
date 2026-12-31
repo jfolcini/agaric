@@ -15,6 +15,7 @@ import { canonicalToGraphFilters, type FilterPredicate } from '@/lib/filters/mod
 import type { GraphFilter } from '@/lib/graph-filters'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // Silence the logger.warn calls emitted by readPersistedFilters /
@@ -120,7 +121,7 @@ describe('GraphFilterBar', () => {
         'Priority',
         'Has due date',
         'Has scheduled date',
-        'Has backlinks',
+        'Has incoming links',
         'Exclude templates',
       ])
     })
@@ -135,7 +136,7 @@ describe('GraphFilterBar', () => {
     })
 
     it.each([
-      ['Has backlinks', 'Yes', { type: 'hasBacklinks', value: true }],
+      ['Has incoming links', 'Yes', { type: 'hasBacklinks', value: true }],
       ['Has due date', 'No', { type: 'hasDueDate', value: false }],
       ['Has scheduled date', 'Yes', { type: 'hasScheduledDate', value: true }],
     ])('%s: %s is added when pressed', async (name, answer, filter) => {
@@ -238,6 +239,22 @@ describe('GraphFilterBar', () => {
     expect(nextFilters).toHaveLength(1)
   })
 
+  it.each([
+    [['T1'], 'Tag: garden'],
+    [['T1', 'T2'], 'Tag: garden, roses'],
+    [['T1', 'T2', 'T3'], 'Tag: garden and 2 more'],
+  ])('names the tags of %j', (tagIds, label) => {
+    useResolveStore.getState().batchSet(
+      ['garden', 'roses', 'herbs'].map((title, i) => ({
+        id: `T${i + 1}`,
+        title,
+        deleted: false,
+      })),
+    )
+    render(<GraphFilterBar filters={[{ type: 'tag', tagIds }]} onFiltersChange={onFiltersChange} />)
+    expect(screen.getByRole('group', { name: label })).toBeInTheDocument()
+  })
+
   it('labels the excludeJournal pill, and removes it (#5370)', async () => {
     const user = userEvent.setup()
     const filters: GraphFilter[] = [{ type: 'excludeJournal', value: true }]
@@ -315,7 +332,7 @@ describe('GraphFilterBar', () => {
   })
 
   // The same edge cap that truncates the edge list also
-  // makes per-node backlink counts (and the "Has backlinks" filter)
+  // makes per-node backlink counts (and the "Has incoming links" filter)
   // unreliable; the truncation notice must say so.
   it('extends the edge-truncation notice to say backlink counts are unavailable', () => {
     render(
@@ -773,7 +790,7 @@ describe('GraphFilterBar', () => {
       it('round-trips through storage when kept alongside another filter', async () => {
         const user = userEvent.setup()
         const first = render(<StatefulHarness initialFilters={DEFAULT_FILTERS} />)
-        await openForm(user, 'Has backlinks')
+        await openForm(user, 'Has incoming links')
         await user.click(screen.getByRole('button', { name: 'Yes' }))
         await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull())
         first.unmount()
@@ -782,7 +799,7 @@ describe('GraphFilterBar', () => {
         expect(
           await screen.findByRole('group', { name: 'Exclude journal pages' }),
         ).toBeInTheDocument()
-        expect(screen.getByText(/Has backlinks.*Yes/)).toBeInTheDocument()
+        expect(screen.getByText(/Has incoming links.*Yes/)).toBeInTheDocument()
       })
     })
 

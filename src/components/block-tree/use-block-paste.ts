@@ -49,6 +49,9 @@ interface ClipboardContent {
   files: File[]
 }
 
+const isEmpty = ({ html, plain, files }: ClipboardContent): boolean =>
+  html === '' && plain === '' && files.length === 0
+
 /** The clipboard's HTML and text, or a picture, or its text alone where the web view gives no more. */
 export async function readClipboard(): Promise<ClipboardContent> {
   try {
@@ -92,11 +95,11 @@ async function undoPaste(pageId: string, entry: UndoStackEntry): Promise<void> {
  * files, and the pictures its HTML holds, are attached to the last block of it.
  */
 async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promise<void> {
-  const { html, plain, pictures } = takePictures(clipboard.html, clipboard.plain)
   // The rest of a clipboard with files only describes them (`pastedFiles`).
   const hasFiles = clipboard.files.length > 0
-  const files = hasFiles ? clipboard.files : pictures
-  const input = hasFiles ? null : await pastedInput(html, plain)
+  const taken = hasFiles ? null : takePictures(clipboard.html, clipboard.plain)
+  const files = taken?.pictures ?? clipboard.files
+  const input = taken && (await pastedInput(taken.html, taken.plain))
   if (input === null && files.length === 0) return
   let store: StoreApi<PageBlockState> | undefined
   forEachPageStore((_pageId, candidate) => {
@@ -106,27 +109,22 @@ async function pasteBelow(anchorId: string, clipboard: ClipboardContent): Promis
   const editing = useBlockStore.getState().focusedBlockId
   await flushActiveDraft()
   const { blocksById, createBelow, pasteBlocks, rootParentId: pageId } = store.getState()
-  const isEmpty = blocksById.get(anchorId)?.content === ''
-  const attach = (blockId: string) =>
-    processFileAttachments(files, pageId, blockId, t, { editor: null, activeBlockId: null })
-  if (input === null) {
-    const id = isEmpty ? anchorId : await createBelow(anchorId)
-    if (id === null) return
-    await attach(id)
-    if (useBlockStore.getState().focusedBlockId !== editing) return
-    useBlockStore.getState().setSelected([id])
-    scrollToPasted([id])
-    return
-  }
-  const splice = isEmpty ? { before: '', after: '' } : undefined
+  const isBlank = blocksById.get(anchorId)?.content === ''
   let entry: UndoStackEntry | undefined
-  const ids = await pasteBlocks(anchorId, input, splice, () => {
-    // Not after the reload, which waits for other writes: their entries land on the paste's.
-    if (pageId !== null) entry = latestUndoEntry(pageId)
-  })
+  let ids: string[]
+  if (input === null) {
+    const id = isBlank ? anchorId : await createBelow(anchorId)
+    ids = id === null ? [] : [id]
+  } else {
+    const splice = isBlank ? { before: '', after: '' } : undefined
+    ids = await pasteBlocks(anchorId, input, splice, () => {
+      // Not after the reload, which waits for other writes: their entries land on the paste's.
+      if (pageId !== null) entry = latestUndoEntry(pageId)
+    })
+  }
   const last = ids.at(-1)
   if (last === undefined) return
-  await attach(last)
+  await processFileAttachments(files, pageId, last, t, { editor: null, activeBlockId: null })
   // Attached files are steps of their own, on top of the paste's.
   if (pageId !== null && entry !== undefined && files.length === 0) {
     const pasted = entry
@@ -207,8 +205,7 @@ export function useBlockPaste(
         const pasteInstead = async () => {
           await copyInFlight()
           const clipboard = await readClipboard()
-          if (clipboard.html === '' && clipboard.plain === '' && clipboard.files.length === 0)
-            return
+          if (isEmpty(clipboard)) return
           await pasteOver(null)?.(asDataTransfer(clipboard))
         }
         readInstead = setTimeout(
@@ -245,9 +242,7 @@ export function useBlockPaste(
         plain: e.clipboardData?.getData('text/plain') ?? '',
         files: e.clipboardData === null ? [] : pastedFiles(e.clipboardData),
       }
-      const isEmpty =
-        clipboard.html === '' && clipboard.plain === '' && clipboard.files.length === 0
-      if (isEmpty) return
+      if (isEmpty(clipboard)) return
       const over = isPageCovered() ? null : pasteOver(e.target)
       if (over !== null) {
         e.preventDefault()

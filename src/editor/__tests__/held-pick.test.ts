@@ -22,6 +22,7 @@ import type { PickerItem } from '@/editor/SuggestionList'
 import { useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 import { logger } from '@/lib/logger'
+import { NO_CHOICES } from '@/lib/property-fit'
 
 const ID = '01HZZZZZZZZZZZZZZZZZZZZZZZ'
 const OTHER_ID = '01HYYYYYYYYYYYYYYYYYYYYYYY'
@@ -79,7 +80,7 @@ async function roving(text: string): Promise<Opened & { leave: () => string | nu
       searchPropertyKeys: search,
       searchSlashCommands: () => [{ id: 'todo', label: 'TODO' }],
       onSlashCommand: slash,
-      propertyChoices: () => [],
+      propertyChoices: () => NO_CHOICES,
       onCreatePage: create,
       onCreateTag: create,
     }),
@@ -128,7 +129,7 @@ async function page(text: string): Promise<Opened> {
         searchSlashCommands: () => [{ id: 'todo', label: 'TODO' }],
         onSlashCommand: slash,
         searchPropertyKeys: search,
-        propertyChoices: () => [],
+        propertyChoices: () => NO_CHOICES,
       },
     }),
     content: pageDocContent([{ id: blockId(1), depth: 0, content: text }], () => blockId(2)),
@@ -406,7 +407,6 @@ describe.each([
     ['@', '@wor', [{ id: ID, label: 'work' }], `#[${ID}]`],
     ['((', '((wor', [{ id: ID, label: 'work' }], `((${ID}))`],
     [':', ':wor', [{ id: 'work', label: 'work' }], '\u{1F602}'],
-    ['::', '::wor', [{ id: 'work', label: 'work' }], 'work:: '],
     ['{{embed', '{{embed wor', [{ id: ID, label: 'work', isBlock: true }], `{{embed ((${ID}))}}`],
   ])('%s takes the pick where it was pressed too', async (_trigger, typed, items, token) => {
     const { editor, read } = await pressed(typed)
@@ -414,6 +414,13 @@ describe.each([
     await answer('wor', items)
     act(() => typeText(editor, '!'))
     expect(read()).toBe(`see ${token} and!`)
+  })
+
+  it(':: takes the pick where it was pressed too, at the start of its line', async () => {
+    const { editor, read } = await pressed('::wor', 'Enter', '')
+    act(() => typeText(editor, ' and'))
+    await answer('wor', [{ id: 'work', label: 'work' }])
+    expect(read()).toBe('work::  and')
   })
 })
 

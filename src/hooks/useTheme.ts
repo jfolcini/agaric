@@ -54,6 +54,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { useIsPrinting } from '@/hooks/useIsPrinting'
 import { readLook, useLook } from '@/hooks/useLook'
 import { pushThemeBackgroundToNative } from '@/lib/platform/android-theme-bridge'
+import { rememberWindowBackground } from '@/lib/platform/window'
 import { type Look, PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 
 export type ThemePreference =
@@ -304,6 +305,7 @@ export function useTheme(): UseThemeReturn {
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
+    rememberWindowBackground()
   }, [resolved, look])
 
   const setTheme = useCallback((next: ThemePreference) => {

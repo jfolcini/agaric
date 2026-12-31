@@ -12,7 +12,7 @@ The Journal has five **modes**, switched with the tabs in its header (a menu nam
 | **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
 | **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date and, under those, its open tasks from other pages and the [repeating tasks to come](#projected-future-occurrence-entries). In a wide window, a column for each day, whose name stays at the top as you scroll. |
 | **Month** | A calendar grid; clicking a day, one of the months beside it too, opens it. Where it has room (720 px, and not on a phone), it fills the window's height and a day shows the first words of its page and as many of the open tasks [under that day](#which-day-a-task-is-under) as its height has room for, two at least, a late one in red, with "2 more" for the rest; a repeating task to come follows them, dashed, unless it comes back every day. A narrower grid marks a day with something written on it with a small grey square, as a wide one does when the page's first block has no words, and one with dated entries or links with coloured dots and a count; a wide one keeps dots only for what it does not write out: a dated line that is not a task, other dates and links. |
-| **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. |
+| **Stream** | One continuous column, today at the top and older days loading in as you scroll down; the days loaded stay so until a restart. Where days cannot be read, a card with *Retry* stands in their place. |
 | **Agenda** | A flat task list across a date range, with filters and grouping. |
 
 Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
@@ -22,8 +22,9 @@ Two switches in Settings › General shape Stream. *Hide empty days in the strea
 
 The Day view is titled by its weekday, over its date in the *Journal date format* (Settings › General).
 Within six days of today, that line opens with how far off the day is: *Today*, *Yesterday*, *In 5 days*.
-Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
+Its row works like a page's, with the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Move to Trash*).
 The Week view is titled by its range and the Month view by its month.
+The days in Week's list leave the year out, unless the week crosses New Year or you chose a date format in Settings.
 On a phone the top bar names the date instead, *Wed 25* in this month and *Tue, Oct 13*, or *Oct 13* where that does not fit, in another; it has the day's bookmark and ⋮ too, and on a narrow phone the bookmark is the first row of ⋮.
 A window as narrow says *Wed, Nov 25*.
 In every look but Plain each day has a picture at its top right (see [appearance.md](appearance.md#look)).
@@ -294,7 +295,7 @@ Escape, the × and a click outside keep what you typed for the next time you ope
 ## Reminders
 
 Agaric can send an OS notification for each open task on its due date; the tasks on a template page or the journal template send none.
-Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
+Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*, typed as in [Date & time](properties.md) properties; it is off by default and set per device.
 On desktop reminders fire while Agaric is running, minimised included, never while it is closed.
 On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([settings.md](settings.md)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).

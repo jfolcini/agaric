@@ -136,7 +136,7 @@ export function PageHeader({
 
   // --- Page-delete flow (Part A) ---
   // `usePageDeleteAction` owns the confirm dialog + success-toast-with-
-  // Undo wiring; the kebab "Delete page" item routes through
+  // Undo wiring; the kebab "Move to Trash" item routes through
   // `requestDelete()`.
   const { requestDelete, confirmDialogProps: deleteConfirmDialogProps } = usePageDeleteAction()
 
@@ -358,7 +358,7 @@ export function PageHeader({
     }
   }, [copyPageMarkdownToClipboard])
 
-  // The kebab "Delete page" item calls this. `usePageDeleteAction` opens
+  // The kebab "Move to Trash" item calls this. `usePageDeleteAction` opens
   // its ConfirmDialog and, on confirm, runs the IPC, drops the page from
   // every tab and emits the success toast with an Undo action. The
   // ConfirmDialog hands focus back on cancel to whatever held it when it

@@ -38,13 +38,14 @@ export const graph: Record<string, string> = {
   'graph.filter.edgesTruncated':
     '{{shown}} von {{total}} Links werden angezeigt — großer Graph gekürzt',
   'graph.filter.backlinksUnavailableTruncated':
-    'Backlink-Anzahlen sind nicht verfügbar, solange der Graph gekürzt ist.',
+    'Eingehende Links werden nicht gezählt, solange der Graph gekürzt ist.',
   'graph.filter.tag': 'Tags',
+  'graph.filter.tagsMore': '{{name}} und {{more}} weitere',
   'graph.filter.status': 'Status',
   'graph.filter.priority': 'Priorität',
   'graph.filter.hasDueDate': 'Hat Fälligkeitsdatum',
   'graph.filter.hasScheduledDate': 'Hat geplantes Datum',
-  'graph.filter.hasBacklinks': 'Hat Backlinks',
+  'graph.filter.hasBacklinks': 'Hat eingehende Links',
   'graph.filter.excludeTemplates': 'Vorlagen ausschließen',
   'graph.filter.excludeJournal': 'Journalseiten ausschließen',
   'graph.filter.yes': 'Ja',

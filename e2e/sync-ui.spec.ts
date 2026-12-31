@@ -39,7 +39,7 @@ test.describe('Sync UI @sync', () => {
     })
 
     test('shows device management', async ({ page }) => {
-      // DeviceManagement exposes the "Local device ID" label (i18n key
+      // DeviceManagement exposes the "This device’s ID" label (i18n key
       // `device.localDeviceIdLabel`). Assert via test-id to avoid coupling
       // to the English label text.
       await expect(page.locator('[data-testid="local-device-id-label"]')).toBeVisible()

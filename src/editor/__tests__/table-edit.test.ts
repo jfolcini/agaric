@@ -8,7 +8,7 @@
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import { CellSelection } from '@tiptap/pm/tables'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -16,15 +16,18 @@ import {
   addTableColumnAtEnd,
   addTableRowAtEnd,
   alignTableColumn,
+  aroundTableCaret,
   moveTableColumnTo,
   moveTableRowTo,
   pastesCells,
   sortTableByColumn,
   tableCaret,
+  toCellBelow,
 } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
 import type { PasteInput } from '@/lib/bindings'
+import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -249,10 +252,55 @@ describe('adding at the end', () => {
   })
 })
 
+describe('a row added under a column that is aligned', () => {
+  const aligns = (ed: Editor) => {
+    const found: unknown[] = []
+    ed.state.doc.firstChild?.lastChild?.forEach((cell) => found.push(cell.attrs['align']))
+    return found
+  }
+  const ALIGNED = '| Name | Qty |\n| --- | ---: |\n| pear | 10 |'
+  const ways: [string, (ed: Editor) => unknown][] = [
+    ['Add row', (ed) => addTableRowAtEnd(ed)],
+    ['Insert row below', (ed) => ed.commands.addRowAfter()],
+    ['Enter in the last row', (ed) => ed.view.dispatch(rowBelow(ed))],
+  ]
+
+  it.each(ways)('is aligned as it stands: %s, and one undo takes the row back', (_, add) => {
+    const ed = setup(ALIGNED)
+    caretInCell(ed, '10')
+    add(ed)
+    expect(caretCell(ed)?.col).toBe(1)
+    expect(aligns(ed)).toEqual([null, 'right'])
+    ed.commands.undo()
+    expect(saved(ed)).toBe(ALIGNED)
+  })
+
+  function rowBelow(ed: Editor) {
+    const { tr } = ed.state
+    expect(toCellBelow(ed.state, tr)).toBe(true)
+    return tr
+  }
+})
+
+describe('aroundTableCaret', () => {
+  it('is the one text on each side of the caret, at the end of the table too', () => {
+    const ed = setup('| a | b |\n| --- | --- |\n| one two | 2 |')
+    caretInCell(ed, 'one two')
+    ed.commands.setTextSelection(ed.state.selection.from + 'one '.length)
+    expect(aroundTableCaret(ed.state)).toEqual({
+      before: '| a | b |\n| --- | --- |\n| one ',
+      after: 'two | 2 |',
+    })
+    ed.commands.focus('end')
+    expect(aroundTableCaret(ed.state)?.after).toBe(' |')
+  })
+})
+
 describe('outside a table', () => {
   it('does nothing', () => {
     const ed = setup('plain text')
     expect(tableCaret(ed.state)).toBeNull()
+    expect(aroundTableCaret(ed.state)).toBeNull()
     expect(moveTableRowTo(ed, 1)).toBe(false)
     expect(moveTableColumnTo(ed, 1)).toBe(false)
     expect(sortTableByColumn(ed, 'asc')).toBe(false)
@@ -304,6 +352,16 @@ describe('the move chords', () => {
     )
     expect(press(ed, 'ArrowLeft')).toBe(true)
     expect(caretCell(ed)).toEqual({ row: 1, col: 0 })
+  })
+
+  it('are the user’s own, plain Shift with an arrow among them', () => {
+    setCustomShortcut('moveTableRowDown', 'Shift + ArrowDown')
+    onTestFinished(() => resetAllShortcuts())
+    const ed = setup()
+    caretInCell(ed, 'pear')
+    expect(key(ed, 'ArrowDown', { shiftKey: true })).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 2, col: 0 })
+    expect(ed.state.selection.empty).toBe(true)
   })
 
   it('leave Option+Shift+arrows to the selection on macOS', () => {
@@ -433,6 +491,17 @@ describe('Ctrl+End in a table that ends the text', () => {
     expect(key(ed, 'End', { ctrlKey: true })).toBe(true)
     expect(caretCell(ed)).toEqual({ row: 3, col: 2 })
     expect(ed.state.selection.$from.parentOffset).toBe('2026-01-15'.length)
+  })
+
+  it('goes there from a line above it too, and is the browser’s where no table ends the text', () => {
+    const ed = setup(`above\n\n${TABLE}`)
+    ed.commands.setTextSelection(1)
+    expect(key(ed, 'End', { ctrlKey: true })).toBe(true)
+    expect(caretCell(ed)).toEqual({ row: 3, col: 2 })
+    ed.destroy()
+    const plain = setup(`${TABLE}\n\nbelow`)
+    plain.commands.setTextSelection(plain.state.doc.content.size - 1)
+    expect(key(plain, 'End', { ctrlKey: true })).toBe(false)
   })
 })
 

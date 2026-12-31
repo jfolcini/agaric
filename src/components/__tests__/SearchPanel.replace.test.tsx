@@ -308,6 +308,23 @@ describe('SearchPanel replace across pages', () => {
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
   })
 
+  it('says what it wrote where nothing is left to find, until the words change', async () => {
+    stubVault()
+    const { user, run } = await openReplace('needle', 'pin')
+    await waitFor(() => expect(run()).toHaveTextContent(runLabel(3, 2)))
+    await user.click(run())
+    await user.click(await screen.findByTestId('search-replace-confirm'))
+    const said = await screen.findByRole('heading', {
+      name: 'Replaced in 3 blocks across 2 pages',
+    })
+    expect(said).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing to replace/)).toBeNull()
+
+    await user.type(screen.getByPlaceholderText(t('search.searchPlaceholder')), 's')
+    expect(await screen.findByText(/Nothing to replace/)).toBeInTheDocument()
+    expect(screen.queryByText('Replaced in 3 blocks across 2 pages')).toBeNull()
+  })
+
   it('says how many blocks changed since the search and were left alone', async () => {
     // The search keeps answering what it read, however often the panel asks again.
     const read = structuredClone(vault)

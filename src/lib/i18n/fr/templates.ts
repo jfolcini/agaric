@@ -44,7 +44,7 @@ export const templates: Record<string, string> = {
   'templates.variablesMore': '+{{n}} autres',
 
   'templates.removeTemplateFailed': 'Impossible de retirer le statut de modèle',
-  'templates.templateRemoved': 'Statut de modèle retiré de {{name}}',
+  'templates.templateRemoved': '{{name}} n’est plus un modèle',
   'templates.journalTooltip':
     'Ce modèle est appliqué automatiquement lors de la création de nouvelles entrées de journal',
   'templates.removeConfirmTitle': 'Ne plus utiliser «\u00A0{{name}}\u00A0» comme modèle\u00A0?',

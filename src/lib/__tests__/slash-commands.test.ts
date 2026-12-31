@@ -307,6 +307,8 @@ describe('searchSlashCommands runs the command a word means', () => {
 
   it.each([
     ['tod', 'today'],
+    // Both days begin so.
+    ['to', undefined],
     ['tomorrow', 'tomorrow'],
     ['date', undefined],
     ['cal', undefined],

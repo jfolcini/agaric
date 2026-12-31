@@ -388,7 +388,10 @@ describe('AttachmentRenderer', () => {
     )
     const img = await screen.findByRole('img')
     expect(img.closest('button')).toHaveClass('focus-ring-visible')
-    expect(onImageUrlChange.mock.calls).toEqual([['att-1', img.getAttribute('src')]])
+    // Reported by an effect, which can run after the picture shows.
+    await waitFor(() =>
+      expect(onImageUrlChange.mock.calls).toEqual([['att-1', img.getAttribute('src')]]),
+    )
     fireEvent.click(img)
     expect(onLightboxOpen.mock.calls).toEqual([['att-1']])
   })
@@ -603,7 +606,7 @@ describe('AttachmentRenderer', () => {
 
       const body = await screen.findByTestId('markdown-attachment-body')
       // Heading is rendered as a real heading element (rich render, not raw md).
-      const heading = within(body).getByRole('heading', { name: 'Title' })
+      const heading = await within(body).findByRole('heading', { name: 'Title' })
       expect(heading).toBeInTheDocument()
       // Bold + list items surface as formatted text (no leading "#"/"-").
       expect(within(body).getByText('bold')).toBeInTheDocument()
@@ -625,6 +628,7 @@ describe('AttachmentRenderer', () => {
       render(<AttachmentRenderer {...baseProps} attachments={[mdAttachment()]} />)
 
       const body = await screen.findByTestId('markdown-attachment-body')
+      await within(body).findByText('First.')
       expect(Array.from(body.querySelectorAll('p'), (p) => p.textContent)).toEqual([
         'Next',
         'First.',
@@ -659,7 +663,7 @@ describe('AttachmentRenderer', () => {
         />,
       )
       const body = await screen.findByTestId('markdown-attachment-body')
-      expect(body.textContent).toContain('plain text body')
+      await waitFor(() => expect(body.textContent).toContain('plain text body'))
     })
 
     it('collapse/expand toggle hides and shows the preview body', async () => {

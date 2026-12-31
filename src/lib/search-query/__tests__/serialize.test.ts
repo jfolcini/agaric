@@ -429,15 +429,15 @@ describe('serialize round-trip', () => {
     expect(
       tokenSource({
         kind: 'invalid',
-        source: 'bogus:foo',
-        error: "unknown filter key 'bogus:'",
-        span: [0, 9],
+        source: 'stat:foo',
+        error: "unknown filter key 'stat:'",
+        span: [0, 8],
       }),
-    ).toBe('bogus:foo')
+    ).toBe('stat:foo')
 
-    const ast = parse('bogus:foo tag:#a')
-    expect(ast.filters[0]).toMatchObject({ kind: 'invalid', source: 'bogus:foo' })
-    expect(serialize(ast)).toBe('bogus:foo tag:#a')
+    const ast = parse('stat:foo tag:#a')
+    expect(ast.filters[0]).toMatchObject({ kind: 'invalid', source: 'stat:foo' })
+    expect(serialize(ast)).toBe('stat:foo tag:#a')
   })
 })
 

@@ -138,16 +138,17 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.exportBack': 'Back',
 
   // Translators: PageHeader kebab menu: "Copy as Markdown" copies the page as Markdown text to
-  // the clipboard; "Delete page" is a menu item and the tooltip of the trash button next to the page
+  // the clipboard; "Move to Trash" is a menu item and the tooltip of the trash button next to the page
   // title or on a journal day; the title is its confirmation's, {{name}} = the page title.
   'pageHeader.exportMarkdown': 'Copy as Markdown',
-  'pageHeader.deletePage': 'Delete page',
+  'pageHeader.deletePage': 'Move to Trash',
   'pageHeader.deletePageTitle': 'Move “{{name}}” to the Trash?',
 
   // Translators: Toasts after the template menu items of the PageHeader kebab menu, and after
-  // "Copy as Markdown". "template status" = being marked as a template.
-  'pageHeader.templateSaved': 'Saved as template',
-  'pageHeader.templateRemoved': 'Template status removed',
+  // "Copy as Markdown". The first two are about the page: it is a template now, or is none any more.
+  // "template status" = being marked as a template.
+  'pageHeader.templateSaved': 'Now a template',
+  'pageHeader.templateRemoved': 'No longer a template',
   'pageHeader.templateFailed': 'Failed to update template status',
   'pageHeader.journalTemplateSaved': 'Set as journal template',
   'pageHeader.journalTemplateRemoved': 'Journal template removed',
@@ -186,9 +187,13 @@ export const pageHeader: Record<string, string> = {
   // surfaced by both `PageHeader` and journal `DaySection` via
   // `usePageDeleteAction`. Kept in its own `pageDeleteAction.*` namespace
   // so journal callers don't have to import `pageHeader.*` keys.
+  // Translators: Toast after a page was moved to the Trash; {{text}} is its title. An Undo button
+  // is inside the toast.
+  'pageDeleteAction.trashed': 'Moved “{{text}}” to Trash',
+
   // Translators: Toast when a page could not be deleted (from the PageHeader, a journal day or the
   // Pages view). "Retry" is a button inside the toast.
-  'pageDeleteAction.deleteFailed': 'Failed to delete page',
+  'pageDeleteAction.deleteFailed': 'Could not move the page to Trash',
   'pageDeleteAction.retry': 'Retry',
 
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a

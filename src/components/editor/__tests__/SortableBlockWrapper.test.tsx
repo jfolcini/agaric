@@ -144,16 +144,16 @@ describe('SortableBlockWrapper', () => {
     const viewport = staticViewport({
       isOffscreen: (_id: string, startsOffscreen = false) => startsOffscreen,
     })
-    const { container } = renderInList(makeProps({ viewport, pastInitialWindow: true }))
+    const block = { ...makeProps().block, content: 'word '.repeat(50) }
+    const { container } = renderInList(makeProps({ viewport, block, pastInitialWindow: true }))
 
     expect(screen.queryByTestId('sortable-block-BLK001')).not.toBeInTheDocument()
     const li = container.querySelector('li[data-block-id="BLK001"]') as HTMLElement
     expect(li).toHaveClass('block-placeholder')
     // The marker `useViewportObserver` reads at attach to seed the row off-screen.
     expect(li).toHaveAttribute('data-placeholder')
-    // No measurement yet: the CSS estimate stands, no inline override.
-    expect(li).toHaveClass('min-h-[1.75rem]')
-    expect(li.style.minHeight).toBe('')
+    // No measurement yet: a height for as many lines as its text is likely to take.
+    expect(li.style.minHeight).toBe('calc(var(--block-first-line) * 3 + 2 * var(--block-pad))')
   })
 
   it('renders in full inside the initial window before any measurement (#5329)', () => {

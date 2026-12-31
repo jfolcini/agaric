@@ -128,7 +128,7 @@ describe('usePageDeleteAction', () => {
       resolved: true,
     })
     expect(toast.success).toHaveBeenCalledWith(
-      'Deleted “Cached title”',
+      'Moved “Cached title” to Trash',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     )
   })
@@ -188,7 +188,7 @@ describe('usePageDeleteAction', () => {
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
-        'Failed to delete page',
+        'Could not move the page to Trash',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
       )
     })

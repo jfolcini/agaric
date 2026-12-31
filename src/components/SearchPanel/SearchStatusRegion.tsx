@@ -29,6 +29,8 @@ export interface SearchStatusRegionProps {
   regexError: string | null
   cleared: boolean
   resultCount: number
+  /** More results are there to load. */
+  hasMore: boolean
 }
 
 /**
@@ -37,7 +39,7 @@ export interface SearchStatusRegionProps {
  * direct testing.
  */
 export function getSearchStatusText(args: SearchStatusRegionProps, t: TFunction): string | null {
-  const { searched, searchLoading, error, regexError, cleared, resultCount } = args
+  const { searched, searchLoading, error, regexError, cleared, resultCount, hasMore } = args
   // Announce that a search is running. Screen-reader users
   // otherwise got silence between submit and the result count. The
   // region is a sibling of (not a wrapper around) the listbox, so this
@@ -54,7 +56,7 @@ export function getSearchStatusText(args: SearchStatusRegionProps, t: TFunction)
     return t('search.statusError')
   }
   if (searched && !searchLoading && !error && resultCount > 0) {
-    return t('search.resultsCount', { count: resultCount })
+    return t(hasMore ? 'search.firstMatches' : 'search.resultsCount', { count: resultCount })
   }
   if (searched && !searchLoading && !error && resultCount === 0) {
     return t('search.statusNoResults')
@@ -72,10 +74,11 @@ export function SearchStatusRegion({
   regexError,
   cleared,
   resultCount,
+  hasMore,
 }: SearchStatusRegionProps): React.ReactElement {
   const { t } = useTranslation()
   const statusText = getSearchStatusText(
-    { searched, searchLoading, error, regexError, cleared, resultCount },
+    { searched, searchLoading, error, regexError, cleared, resultCount, hasMore },
     t,
   )
   return (

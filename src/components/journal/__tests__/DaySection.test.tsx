@@ -178,6 +178,7 @@ import { getTodayString } from '@/lib/date-utils'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
+import { collectTextNodes } from '@/lib/in-page-find/matcher'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { useJournalStore } from '@/stores/journal'
 import { getPageStore } from '@/stores/page-blocks'
@@ -612,6 +613,22 @@ describe('DaySection', () => {
     expect(screen.getByTestId('linked-references')).toHaveAttribute('data-page-id', 'PAGE_1')
     expect(screen.getByTestId('outgoing-links')).toHaveAttribute('data-page-id', 'PAGE_1')
     expect(screen.getByTestId('done-panel')).toHaveAttribute('data-date', '2025-06-15')
+  })
+
+  it('shows find the notes, not what the app lists under them', () => {
+    const { container } = render(
+      <DaySection
+        entry={makeDayEntry({ pageId: 'PAGE_1' })}
+        mode="daily"
+        onAddBlock={noop}
+        otherTasks={<p>from elsewhere</p>}
+      />,
+    )
+    const found = collectTextNodes(container)
+      .map((node) => node.nodeValue)
+      .join(' ')
+    expect(found).toContain('zoom into BLOCK_Z')
+    expect(found).not.toMatch(/DuePanel|LinkedReferences|from elsewhere/)
   })
 
   // A block's reference count zooms it, where its references list.
@@ -1154,7 +1171,7 @@ describe('DaySection', () => {
       })
 
       expect(mockedToastSuccess).toHaveBeenCalledWith(
-        'Deleted “Sun, Jun 15, 2025”',
+        'Moved “Sun, Jun 15, 2025” to Trash',
         expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
       )
     })

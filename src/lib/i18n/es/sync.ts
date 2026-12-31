@@ -81,7 +81,7 @@ export const sync: Record<string, string> = {
   'pairing.pairingCodeCopyFailed': 'No se ha podido copiar el código de emparejamiento',
   'pairing.pasteCodeHint':
     '¿Sin cámara? Pega en la primera casilla el código de emparejamiento del otro dispositivo.',
-  'device.localDeviceIdLabel': 'ID del dispositivo local',
+  'device.localDeviceIdLabel': 'ID de este dispositivo',
   'device.localAddressLabel': 'Dirección de este dispositivo',
   'device.localAddressDescription':
     'Introdúcela como dirección manual en el otro dispositivo cuando los dos no se encuentren.',

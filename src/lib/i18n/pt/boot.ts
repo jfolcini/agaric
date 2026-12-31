@@ -60,7 +60,8 @@ export const boot: Record<string, string> = {
   'welcome.exampleUndo': 'Excluiu algo? Desfazer traz de volta, e a lixeira também guarda.',
   'welcome.exampleUndoTouch':
     'Excluiu algo? Desfazer está no ⋯ da barra de ferramentas, e a lixeira também guarda.',
-  'welcome.exampleDone': 'Terminou? Exclua esta página e Ideias, cada uma pelo seu menu ⋮.',
+  'welcome.exampleDone':
+    'Terminou? Mova esta página e Ideias para a Lixeira, cada uma pelo seu menu ⋮.',
 
   'gestures.coachmark.title': 'Dois gestos que vale a pena conhecer',
   'gestures.coachmark.dismiss': 'Entendi',

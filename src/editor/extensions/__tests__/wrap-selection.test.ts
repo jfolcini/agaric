@@ -33,7 +33,7 @@ function select(html: string, from: number, to: number): void {
       withFlankingShortcuts(Bold, ['**', '__']),
       withFlankingShortcuts(Italic, ['*', '_']),
       Strike,
-      Highlight,
+      Highlight.configure({ multicolor: true }),
       Code,
       UndoRedo,
       WrapSelection,
@@ -98,6 +98,18 @@ describe('a sign typed over selected words', () => {
     expect(markdown()).toBe('buy ***milk*** now')
     ed.commands.undo()
     expect(markdown()).toBe('buy *milk* now')
+  })
+
+  it('= keeps the colour of words highlighted already', () => {
+    select('<p>buy milk now</p>', 5, 9)
+    ed.commands.setHighlight({ color: 'red' })
+    ed.commands.setTextSelection({ from: 1, to: 9 })
+    type('=')
+    expect(ed.getJSON().content[0]?.content).toEqual([
+      { type: 'text', text: 'buy ', marks: [{ type: 'highlight', attrs: { color: null } }] },
+      { type: 'text', text: 'milk', marks: [{ type: 'highlight', attrs: { color: 'red' } }] },
+      { type: 'text', text: ' now' },
+    ])
   })
 
   it('leaves the spaces selected with them out of the mark', () => {

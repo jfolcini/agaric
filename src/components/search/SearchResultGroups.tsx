@@ -50,8 +50,7 @@ export interface SearchResultGroup {
   page_title: string | null
   /**
    * True when the page itself matched (e.g. title-only hit) and at
-   * Least one of `blocks` represents that page. such hits are
-   * surfaced as "1 match (in name)" in the per-group counter.
+   * least one of `blocks` represents that page.
    */
   has_page_name_match: boolean
   blocks: SearchBlockRow[]
@@ -59,6 +58,7 @@ export interface SearchResultGroup {
 
 export interface SearchResultGroupsProps {
   groups: SearchResultGroup[]
+  hasMore: boolean
   /** Flat block list in render order — used to resolve `focusedIndex`. */
   flatRows: SearchBlockRow[]
   /** Index into `flatRows` of the currently roving-focused row. */
@@ -75,6 +75,7 @@ export interface SearchResultGroupsProps {
 
 export function SearchResultGroups({
   groups,
+  hasMore,
   flatRows,
   focusedIndex,
   expandedGroups,
@@ -135,7 +136,7 @@ export function SearchResultGroups({
       data-testid="search-result-region"
       className="search-result-region space-y-2"
     >
-      <ResultCountSummary matchCount={totalMatches} pageCount={pageCount} />
+      <ResultCountSummary matchCount={totalMatches} pageCount={pageCount} hasMore={hasMore} />
       <CollapsibleGroupList<SearchResultGroup>
         groups={groups}
         expandedGroups={expandedGroups}
@@ -149,13 +150,9 @@ export function SearchResultGroups({
           listHeaderVariants(),
           'w-full text-sm text-foreground hover:bg-accent/50 transition-colors',
         )}
+        // A page found by its name alone is its one row, which would only repeat the header.
+        withoutHeader={(g) => g.has_page_name_match && g.blocks.length === 1}
         formatCount={(g) => {
-          // Recommendation: page-name-only hits show as
-          // "1 match (in name)" so the user understands why the group
-          // is there: a group whose one block is the page itself.
-          if (g.has_page_name_match && g.blocks.length === 1) {
-            return t('search.matchCountInGroupNameOnly') as string
-          }
           if (g.blocks.length === 1) return t('search.matchCountInGroupSingular') as string
           return t('search.matchCountInGroupPlural', { count: g.blocks.length }) as string
         }}

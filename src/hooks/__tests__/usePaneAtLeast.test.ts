@@ -57,6 +57,11 @@ describe('usePaneAtLeast', () => {
     expect(reads.at(-1)).toBe(wide)
   })
 
+  it.each([true, false])('is %s with no pane, where the caller says so', (unmeasured) => {
+    const { result } = renderHook(() => usePaneAtLeast(1200, unmeasured))
+    expect(result.current).toBe(unmeasured)
+  })
+
   it('follows the pane, and keeps its height on it', () => {
     const { pane, resize } = mountPane(1300, 800)
     const { result } = renderHook(() => usePaneAtLeast(1200))

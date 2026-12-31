@@ -482,7 +482,7 @@ describe('TemplatesView', () => {
     })
 
     // Verify success toast
-    expect(toast.success).toHaveBeenCalledWith('Removed template status from Meeting Notes')
+    expect(toast.success).toHaveBeenCalledWith('Meeting Notes is no longer a template')
   })
 
   // Remove button must be reachable on desktop without hovering

@@ -36,7 +36,7 @@ export const palette: Record<string, string> = {
   'palette.moreInThisPage_one': '+{{count}} more in this page',
   'palette.moreInThisPage_other': '+{{count}} more in this page',
 
-  // Translators: Command palette: shown when nothing matches ({{query}} = typed text).
+  // Translators: Command palette and Search view: shown when nothing matches ({{query}} = typed text).
   'palette.noResults': 'No matches for “{{query}}”.',
 
   // Footer hint split into per-chord strings so each
@@ -102,11 +102,12 @@ export const palette: Record<string, string> = {
   // Translators: Command palette: opens the import buttons in Settings › Data.
   'palette.cmdImport': 'Import…',
   // Translators: everyday words that find a command, separated by spaces and never shown. Give the
-  // words people type in your language, not a translation: for the theme command, the Trash, the
-  // edit history, the Journal's month, copying a page as Markdown and the keyboard shortcuts.
+  // words people type in your language, not a translation: for the theme command, the Trash, moving
+  // a page to the Trash, the edit history, the Journal's month, copying a page as Markdown and the keyboard shortcuts.
   'palette.keywords.theme': 'dark light mode color colors colour colours',
   'palette.keywords.focusMode': 'zen distraction free fullscreen writing',
   'palette.keywords.trash': 'bin deleted restore',
+  'palette.keywords.deletePage': 'delete page remove bin',
   'palette.keywords.history': 'versions changes',
   'palette.keywords.month': 'calendar',
   'palette.keywords.copyMarkdown': 'export',
@@ -119,6 +120,7 @@ export const palette: Record<string, string> = {
   // opens the dialog that creates a meeting page; "Copy page as Markdown" copies it to the
   // clipboard.
   'palette.cmdCreateNewPage': 'Create new page',
+  'palette.cmdQuit': 'Quit Agaric',
   'palette.cmdNewMeeting': 'New meeting',
   'palette.cmdGoToToday': 'Go to today',
   'palette.cmdToggleSidebar': 'Toggle sidebar',
