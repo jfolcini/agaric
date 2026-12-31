@@ -2,7 +2,7 @@
 
 A recheck of the pull requests merged the day before 1.2.0 read the code and listed what it found still open. Each premise was checked on the code, and each fault that stood was shown red before its fix.
 
-**Undo.** A second `Ctrl+Z` pressed while a block's page undo ran was dropped; the last press made meanwhile now runs after it, in its own direction. A word dragged to another line was a cut and a paste, two steps; it is one. Deleting or renaming an attachment, and attaching a file, wait for every earlier save, not the open page's alone. A priority, a due date and a scheduled date answer with their op refs, so their undo no longer goes by position. A task marker typed, undone and redone before its first save answers is a task again.
+**Undo.** A second `Ctrl+Z` pressed while a block's page undo ran was dropped; the last press made meanwhile now runs after it, in its own direction; the repeats of a held key still do not. A word dragged to another line was a cut and a paste, two steps; it is one. Deleting or renaming an attachment, and attaching a file, wait for every earlier save, not the open page's alone. A priority, a due date and a scheduled date answer with their op refs, so their undo no longer goes by position. A task marker typed, undone and redone before its first save answers is a task again.
 
 **Pasting and copying.** A menu paste the web view refuses because the clipboard holds only a picture says that nothing could be pasted. A list pasted into a card keeps every dash when one item is an amount. A copy knows the space's property names, so `Größe::` stays out of the text for other programs as `size::` does. The conformance fixture for those names has an import step, which showed the mock counting a property it had not read.
 

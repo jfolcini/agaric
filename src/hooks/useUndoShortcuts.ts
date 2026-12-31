@@ -327,7 +327,7 @@ export async function performPageUndo(pageId: string): Promise<boolean> {
  */
 let blockPageHistoryRunning = false
 
-/** The last press made while one runs. */
+/** The last press made while one runs, a held key's repeats aside. */
 let waitingPress: { direction: Direction; viewStart: number } | null = null
 
 function waitForBlockPageHistory(direction: Direction): void {
@@ -492,7 +492,8 @@ export function useUndoShortcuts(): void {
       const direction = undo ? 'undo' : 'redo'
       if (blockPageHistoryRunning) {
         e.preventDefault()
-        waitForBlockPageHistory(direction)
+        // A key held down asks for no second step.
+        if (!e.repeat) waitForBlockPageHistory(direction)
         return
       }
 

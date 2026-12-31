@@ -397,7 +397,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expectEditing(page, GS_3)
   })
 
-  test('a press while the flush is in flight is not a second page undo', async ({ page }) => {
+  test('a key repeat while the flush is in flight is not a second page undo', async ({ page }) => {
     await focusBlockById(page, GS_1)
     await replaceEditorText(page, 'earlier edit')
     await saveBlock(page, 'Escape')
@@ -407,20 +407,21 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await focusBlockById(page, GS_3)
     await insertOutsideHistory(page)
 
-    // A key repeat: the second press lands once the editor is gone, on the page.
+    // The repeat lands once the editor is gone, on the page.
     await editor(page).evaluate(async (el) => {
-      const press = (target: Element) =>
+      const press = (target: Element, repeat = false) =>
         target.dispatchEvent(
           new KeyboardEvent('keydown', {
             key: 'z',
             ctrlKey: true,
+            repeat,
             bubbles: true,
             cancelable: true,
           }),
         )
       press(el)
       await Promise.resolve()
-      press(document.activeElement ?? document.body)
+      press(document.activeElement ?? document.body, true)
     })
 
     await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)

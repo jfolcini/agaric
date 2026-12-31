@@ -348,6 +348,22 @@ describe('useUndoShortcuts', () => {
       expect(ran).toEqual(['undo', 'redo'])
     })
 
+    it('is not a held key’s repeat', async () => {
+      const { unmount } = renderHook(() => useUndoShortcuts())
+      const first = deferred<void>()
+      const editor = vi.fn(() => first.promise)
+
+      runBlockPageHistory('undo', editor)
+      expect(fireEvent.keyDown(document, { key: 'z', ctrlKey: true, repeat: true })).toBe(false)
+      first.resolve()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(editor).toHaveBeenCalledOnce()
+      expect(mockUndo).not.toHaveBeenCalled()
+
+      unmount()
+    })
+
     it.each([
       ['takes the page’s next step with no block to go back to', false, 1],
       ['goes with the view it was made in', true, 0],
