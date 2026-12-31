@@ -18,7 +18,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
-import { valueTypeName } from '@/lib/property-utils'
+import { formatPropertyName, valueTypeName } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 
@@ -85,7 +85,7 @@ export function CopyDefinitionToSpace({
       <MenuPopoverContent
         align="end"
         className="w-56"
-        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key })}
+        aria-label={t('propertiesView.copyToSpaceMenuLabel', { key: formatPropertyName(key, t) })}
       >
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {targets.map((space) => (

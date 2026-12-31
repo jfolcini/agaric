@@ -56,7 +56,7 @@ export function PageTaskRows({
           ? await setTodoState(pageId, value)
           : unwrap(await commands.setPropertyBatch([pageId], key, value))
       onWritten(op_refs)
-      if (value === null) offerPropertyBack(pageId, key, op_refs)
+      if (value === null) offerPropertyBack(pageId, pageId, key, op_refs)
     } catch (err) {
       if (err instanceof TaskStateKept) return
       reportIpcErrorWithReason('PageTaskRows', 'pageProperty.saveFailed', err, t, { pageId, key })

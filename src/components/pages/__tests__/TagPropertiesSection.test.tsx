@@ -20,6 +20,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
+import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, properties, SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
@@ -31,7 +32,7 @@ const WORK = SEED_IDS.TAG_WORK
 const PROJ_1 = SEED_IDS.BLOCK_PROJ_1
 
 function removeLabel(key: string): string {
-  return t('tagProperties.removeKey', { key })
+  return t('tagProperties.removeKey', { key: formatPropertyName(key, t) })
 }
 
 function tagKeys(): unknown {
@@ -94,7 +95,7 @@ describe('TagPropertiesSection', () => {
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
     // One toast per tag: an older one's Undo would take back the later keys too.
     expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(
-      t('tagProperties.keyRemoved', { key: 'context' }),
+      t('tagProperties.keyRemoved', { key: 'Context' }),
       expect.objectContaining({ id: `tag_properties:${WORK}` }),
     )
   })
@@ -172,7 +173,7 @@ describe('TagPropertiesSection', () => {
     expect(await screen.findByRole('button', { name: removeLabel('shelf') })).toBeInTheDocument()
     expect(tagKeys()).toEqual(['context', 'shelf'])
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
-      t('tagProperties.keyAdded', { key: 'shelf' }),
+      t('tagProperties.keyAdded', { key: 'Shelf' }),
       expect.anything(),
     )
     const spaceId = useSpaceStore.getState().currentSpaceId as string
@@ -252,7 +253,7 @@ describe('TagPropertiesSection', () => {
   it('sets a value on the tagged blocks after confirming the counts', async () => {
     const user = userEvent.setup()
     render(<TagPropertiesSection tagId={WORK} />)
-    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     await user.type(value, '@home')
     await user.tab()
     await user.click(screen.getByRole('button', { name: t('tagProperties.setButton') }))
@@ -267,7 +268,7 @@ describe('TagPropertiesSection', () => {
       expect(properties.get(PROJ_1)?.get('context')?.['value_text']).toBe('@home'),
     )
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
-      t('tagProperties.setDone', { n: 3, key: 'context' }),
+      t('tagProperties.setDone', { n: 3, key: 'Context' }),
       expect.objectContaining({ action: expect.anything() }),
     )
     expect(newestInView('undo')).toBe(WORK)
@@ -281,7 +282,9 @@ describe('TagPropertiesSection', () => {
       return typeof text === 'string' ? JSON.parse(text) : null
     }
     const editor = (key: string) =>
-      screen.findByRole('group', { name: t('tagProperties.defaultLabel', { key }) })
+      screen.findByRole('group', {
+        name: t('tagProperties.defaultLabel', { key: formatPropertyName(key, t) }),
+      })
 
     /** The tag lists `defs`' keys, each with its definition. */
     async function list(
@@ -320,7 +323,7 @@ describe('TagPropertiesSection', () => {
       expect(properties.get(SEED_IDS.BLOCK_GS_1)?.get('context')?.['value_text']).toBe('@home')
 
       const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
-      expect(message).toBe(t('tagProperties.defaultSaved', { key: 'context' }))
+      expect(message).toBe(t('tagProperties.defaultSaved', { key: 'Context' }))
       // One toast per tag: an older one's Undo would take back the later defaults too.
       expect(options).toMatchObject({ id: `tag_defaults:${WORK}` })
       const action = (options as { action: { onClick: (e: unknown) => void } }).action
@@ -337,12 +340,12 @@ describe('TagPropertiesSection', () => {
       await user.tab()
       await user.click(
         await screen.findByRole('button', {
-          name: t('tagProperties.removeDefault', { key: 'context' }),
+          name: t('tagProperties.removeDefault', { key: 'Context' }),
         }),
       )
       await waitFor(() => expect(defaults()).toBeNull())
       expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(
-        t('tagProperties.defaultRemoved', { key: 'context' }),
+        t('tagProperties.defaultRemoved', { key: 'Context' }),
         expect.objectContaining({ action: expect.anything() }),
       )
     })
@@ -384,7 +387,7 @@ describe('TagPropertiesSection', () => {
       // The date's button reads it, and there is nothing left to pick it with.
       const begun = within(await editor('begun'))
       expect(
-        begun.getByRole('button', { name: t('tagProperties.defaultLabel', { key: 'begun' }) }),
+        begun.getByRole('button', { name: t('tagProperties.defaultLabel', { key: 'Begun' }) }),
       ).toHaveTextContent(today)
       expect(begun.queryByRole('button', { name: today })).not.toBeInTheDocument()
       expect(await axe(container)).toHaveNoViolations()
@@ -432,7 +435,7 @@ describe('TagPropertiesSection', () => {
       await waitFor(() => expect(defaults()).toEqual({ note: 'n' }))
       // "Set on tagged blocks" starts on the one key it can set.
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'note' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Note' })),
       ).toBeInTheDocument()
     })
 
@@ -457,7 +460,7 @@ describe('TagPropertiesSection', () => {
     const taking = (tag: string): unknown =>
       properties.get(tag)?.get('tag_referenced_by')?.['value_list'] ?? null
     const picker = (): Promise<HTMLElement> =>
-      screen.findByRole('combobox', { name: t('tagProperties.pagesLabel', { key: 'writer' }) })
+      screen.findByRole('combobox', { name: t('tagProperties.pagesLabel', { key: 'Writer' }) })
 
     beforeEach(async () => {
       await dispatch('create_property_def', {
@@ -492,7 +495,7 @@ describe('TagPropertiesSection', () => {
       await waitFor(() => expect(taking(PERSONAL)).toEqual(['host']))
       expect(taking(WORK)).toEqual(['writer'])
       const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
-      expect(message).toBe(t('tagProperties.pagesOfTag', { key: 'writer', tag: 'work' }))
+      expect(message).toBe(t('tagProperties.pagesOfTag', { key: 'Writer', tag: 'work' }))
       const undo = options?.action as unknown as { onClick: () => void }
       act(() => undo.onClick())
       await waitFor(() => expect(taking(PERSONAL)).toEqual(['host', 'writer']))
@@ -528,7 +531,7 @@ describe('TagPropertiesSection', () => {
       return dispatch(cmd, args)
     })
     render(<TagPropertiesSection tagId={WORK} />)
-    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     await user.type(value, '@home')
     await user.tab()
     await user.click(screen.getByRole('button', { name: t('tagProperties.setButton') }))

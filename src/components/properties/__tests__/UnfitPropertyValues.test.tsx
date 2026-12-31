@@ -95,7 +95,7 @@ describe('UnfitPropertyValues', () => {
       expect(badge('context')).toHaveTextContent(t('propertiesView.unfitBadge', { count: 1 }))
     })
     expect(badge('context')).toHaveAccessibleName(
-      t('propertiesView.unfitLabel', { count: 1, key: 'context' }),
+      t('propertiesView.unfitLabel', { count: 1, key: 'Context' }),
     )
 
     const dialog = await openDialog('context')

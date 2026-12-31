@@ -54,7 +54,7 @@ test.describe('Property descriptions @settings @editor', () => {
       'Where the task happens',
     )
     await expect(
-      panel(page).getByRole('button', { name: 'Edit property context', exact: true }),
+      panel(page).getByRole('button', { name: 'Edit property Context', exact: true }),
     ).toHaveAccessibleDescription('Where the task happens')
   })
 })

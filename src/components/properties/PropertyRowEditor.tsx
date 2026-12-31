@@ -87,14 +87,15 @@ export function PropertyRowEditor({
     onRefSaved,
     forceSaveOnBlur,
   })
-  const valueLabel = t('pageProperty.valueLabel', { key: prop.key })
+  const name = formatPropertyName(prop.key, t)
+  const valueLabel = t('pageProperty.valueLabel', { key: name })
   const unfit = isUnfit(prop.key, valueForm(prop), prop.value_text, def, prop.value_list ?? null)
   const refTitle = useRefTitle(prop.value_ref)
   const listDef = listDefinition(prop, def)
 
   return (
     <div className="property-row flex items-center gap-2 text-sm">
-      <PropertyFieldLabel icon={icon} label={formatPropertyName(prop.key, t)} />
+      <PropertyFieldLabel icon={icon} label={name} />
       <div className="min-w-0 flex-1">
         {listDef ? (
           <ListEditor
@@ -119,7 +120,7 @@ export function PropertyRowEditor({
           size="icon-xs"
           className="shrink-0 text-muted-foreground hover:text-destructive"
           onClick={onDelete}
-          aria-label={t('pageProperty.deletePropertyLabel', { key: prop.key })}
+          aria-label={t('pageProperty.deletePropertyLabel', { key: name })}
         >
           <X className="h-3 w-3" />
         </Button>

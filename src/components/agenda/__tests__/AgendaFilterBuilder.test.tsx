@@ -25,7 +25,8 @@ import type {
 import { AgendaFilterBuilder } from '@/components/agenda/AgendaFilterBuilder'
 import { _resetPropertyKeysCacheForTest } from '@/hooks/usePropertyKeysCache'
 import { getTaskStates } from '@/lib/filter-dimension-metadata'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { agenda } from '@/lib/i18n/de/agenda'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -509,6 +510,37 @@ describe('AgendaFilterBuilder', () => {
     expect(within(group).getByRole('checkbox', { name: 'This week' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'Last 7 days' })).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: 'Last 30 days' })).toBeInTheDocument()
+  })
+
+  it('names the date choices in the reader’s language and keeps the stored ones', async () => {
+    i18n.addResourceBundle('qa', 'translation', agenda)
+    await i18n.changeLanguage('qa')
+    try {
+      const onFiltersChange = vi.fn()
+      const user = userEvent.setup()
+      renderBuilder({
+        filters: [
+          { dimension: 'dueDate', values: ['Overdue', 'Next 7 days'] },
+          { dimension: 'completedDate', values: ['Last 30 days'] },
+          { dimension: 'tag', values: ['Today'] },
+        ],
+        onFiltersChange,
+      })
+      expect(screen.getByText(/^Fälligkeitsdatum: Überfällig, Nächste 7 /)).toBeInTheDocument()
+      expect(screen.getByText(/: Letzte 30 /)).toBeInTheDocument()
+      expect(screen.getByText('Tag: Today')).toBeInTheDocument()
+
+      await user.click(screen.getByText(/^Fälligkeitsdatum: Überfällig, Nächste 7 /))
+      await user.click(await screen.findByRole('checkbox', { name: 'Diese Woche' }))
+      expect(onFiltersChange.mock.lastCall?.[0][0].values).toEqual([
+        'Overdue',
+        'Next 7 days',
+        'This week',
+      ])
+    } finally {
+      await i18n.changeLanguage('en')
+      i18n.removeResourceBundle('qa', 'translation')
+    }
   })
 
   // -----------------------------------------------------------------------

@@ -12,6 +12,7 @@ import { QUERY_CELL_PRESS_CLASS } from '@/components/query/QueryTableCell'
 import { Checkbox } from '@/components/ui/checkbox'
 import { recordBlockWrite } from '@/hooks/block-value-write'
 import { usePropertySave } from '@/hooks/usePropertySave'
+import { useSavedDraft } from '@/hooks/useSavedDraft'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 
 export interface QueryCheckboxCellProps {
@@ -35,17 +36,22 @@ export function QueryCheckboxCell({
     onWritten: (refs) =>
       recordBlockWrite(block, refs, t('queryResult.cell.updated', { column: label })),
   })
+  // A press shows at once, so that the next one, before the refetch, is its opposite.
+  const pressed = useSavedDraft(prop.value_bool === null ? '' : String(prop.value_bool === 1))
   return (
     // The cell is the touch target, so the box keeps its own size and place,
     // and its hit area is the cell's.
     <div className="flex items-center gap-2 text-muted-foreground [&>[data-slot=checkbox-hitbox]]:min-h-0">
       <Checkbox
-        checked={prop.value_bool === null ? 'indeterminate' : prop.value_bool === 1}
+        checked={pressed.value === '' ? 'indeterminate' : pressed.value === 'true'}
         className={`${QUERY_CELL_PRESS_CLASS} coarse:static coarse:before:inset-0 coarse:before:size-auto coarse:before:transform-none data-[state=indeterminate]:border-muted-foreground/40 data-[state=indeterminate]:[&_svg]:hidden`}
         onClick={(e) => e.stopPropagation()}
-        onCheckedChange={(checked) =>
-          void handleSave(prop.key, checked === true ? 'true' : 'false', 'boolean')
-        }
+        onCheckedChange={(checked) => {
+          pressed.send(String(checked === true))
+          void handleSave(prop.key, String(checked === true), 'boolean').then((written) => {
+            if (!written) pressed.drop()
+          })
+        }}
         aria-label={label}
       />
       {/* A value that is no yes or no stays readable beside the box. */}

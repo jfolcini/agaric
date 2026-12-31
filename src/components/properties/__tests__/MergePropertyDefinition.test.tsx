@@ -16,6 +16,7 @@ import { axe } from 'vitest-axe'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
 import type { AppError } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { formatPropertyName } from '@/lib/property-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { properties, SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -41,7 +42,9 @@ async function setReviewer(blockId: string, text: string): Promise<void> {
 async function openSheet(key: string, title: string): Promise<HTMLElement> {
   const user = userEvent.setup()
   await user.click(
-    await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+    await screen.findByRole('button', {
+      name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+    }),
   )
   return screen.findByRole('dialog', { name: title })
 }

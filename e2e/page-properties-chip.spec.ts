@@ -51,7 +51,7 @@ test.describe('page Properties chip on desktop @pages @editor', () => {
     await expect(dialog).toHaveAttribute('data-slot', 'dialog-content')
     await dialog.getByRole('button', { name: 'Add property', exact: true }).click()
     await activePopover(page).getByRole('button', { name: 'Reviewer text', exact: true }).click()
-    const reviewer = dialog.getByRole('textbox', { name: 'reviewer value', exact: true })
+    const reviewer = dialog.getByRole('textbox', { name: 'Reviewer value', exact: true })
     await reviewer.fill('Ana')
     await reviewer.press('Enter')
     await closePageProperties(page)
@@ -71,7 +71,7 @@ test.describe('page Properties chip on desktop @pages @editor', () => {
 
     const dialog = await openPageProperties(page)
     await expect(dialog).toHaveAttribute('data-slot', 'dialog-content')
-    await expect(dialog.getByRole('textbox', { name: 'reviewer value', exact: true })).toHaveValue(
+    await expect(dialog.getByRole('textbox', { name: 'Reviewer value', exact: true })).toHaveValue(
       'Ana',
     )
   })
@@ -105,7 +105,7 @@ test.describe('page Properties chip on a phone @pages @mobile', () => {
         }),
       )
       .toEqual([0, width, height])
-    await expect(sheet.getByRole('textbox', { name: 'reviewer value', exact: true })).toHaveValue(
+    await expect(sheet.getByRole('textbox', { name: 'Reviewer value', exact: true })).toHaveValue(
       'Ana',
     )
   })

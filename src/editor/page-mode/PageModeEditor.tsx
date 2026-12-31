@@ -771,6 +771,8 @@ function PageModeDocument({
         duplicate: (ids: string[]) => actions.current.duplicate(ids),
         openDatePicker: (id: string, mode: 'due' | 'schedule', anchor?: HTMLElement) =>
           actions.current.openDatePicker(id, mode, anchor),
+        openDatesPicker: (ids: string[], mode: 'due' | 'schedule') =>
+          actions.current.openDatesPicker(ids, mode),
         openDateLinkPicker: () => actions.current.openDateLinkPicker(),
         openPropertyDrawer: (id: string, key?: string) =>
           actions.current.openPropertyDrawer(id, key),

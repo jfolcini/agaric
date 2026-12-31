@@ -132,3 +132,15 @@ it('writes the time on Enter alone, and submits no form it is in', () => {
   expect(fireEvent.keyDown(timeField(), { key: 'Enter' })).toBe(false)
   expect(onCommit).toHaveBeenCalledExactlyOnceWith(at('2026-11-10', '09:30'))
 })
+
+it('a time changed and put back before the change is saved is saved again', () => {
+  const onCommit = vi.fn()
+  render(
+    <DatetimeInput ariaLabel="standup" onCommit={onCommit} value={at('2026-11-14', '09:30')} />,
+  )
+  for (const time of ['11:15', '09:30']) {
+    fireEvent.change(timeField(), { target: { value: time } })
+    fireEvent.keyDown(timeField(), { key: 'Enter' })
+  }
+  expect(onCommit.mock.calls).toEqual([[at('2026-11-14', '11:15')], [at('2026-11-14', '09:30')]])
+})

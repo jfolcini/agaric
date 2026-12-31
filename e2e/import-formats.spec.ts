@@ -25,6 +25,7 @@ import {
   openPageProperties,
   reopenTitled,
   rowOf,
+  shownPropertyName,
   stubFolderPick,
   switchToSpace,
   test,
@@ -249,7 +250,9 @@ function propertiesOf(page: Page, blockId: string) {
 
 /** The items the open page's Properties table shows for the list under `key` (#6741). */
 function propertyListItems(page: Page, key: string): Locator {
-  return page.locator(`fieldset[aria-label="${key} value"] [data-slot="filter-pill"] .truncate`)
+  return page.locator(
+    `fieldset[aria-label="${shownPropertyName(key)} value"] [data-slot="filter-pill"] .truncate`,
+  )
 }
 
 /** A USTAR archive of `entries`, holding the header fields `parseJex`'s tar reader reads. */
@@ -665,7 +668,7 @@ test.describe('Obsidian vault import @markdown', { tag: '@real-only' }, () => {
     )
 
     await openPageProperties(page)
-    await expect(page.getByLabel('reviewer value', { exact: true })).toHaveValue('obs-alice')
+    await expect(page.getByLabel('Reviewer value', { exact: true })).toHaveValue('obs-alice')
     // A YAML list under an undeclared key is a list, an item holding a comma
     // one item, and the export writes it back as that YAML list.
     await expect(propertyListItems(page, 'authors')).toHaveText(['Smith, John', 'Doe, Jane'])
@@ -1237,10 +1240,10 @@ test.describe('Bibliography import @markdown', { tag: '@real-only' }, () => {
 
     await reopenTitled(page, 'Bibfam 2024')
     await openPageProperties(page)
-    await expect(page.getByLabel('title value', { exact: true })).toHaveValue(
+    await expect(page.getByLabel('Title value', { exact: true })).toHaveValue(
       'A bibliography round trip',
     )
-    await expect(page.getByLabel('journal value', { exact: true })).toHaveValue('A Journal Title')
+    await expect(page.getByLabel('Journal value', { exact: true })).toHaveValue('A Journal Title')
     await expect(propertyListItems(page, 'authors')).toHaveText(['Bibfam, Test', 'Doe, Jane'])
   })
 
@@ -1410,7 +1413,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     await reopenTitled(page, 'ref-copy')
     await openPageProperties(page)
     // The row is a page picker, so the value is a ref.
-    await expect(page.getByRole('button', { name: 'refowner value', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Refowner value', exact: true })).toBeVisible()
     const copy = await propertiesOf(page, await pageIdTitled(page, 'ref-copy'))
     expect(copy.find((row) => row.key === 'refowner')?.value_ref).toBe(target)
   })

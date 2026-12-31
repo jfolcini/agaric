@@ -8,6 +8,7 @@ import { useTagTable } from '@/components/pages/use-tag-table'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 
 export function AddTagField({
   tagId,
@@ -37,7 +38,10 @@ export function AddTagField({
         if (table.hidden.includes(def.key)) {
           setTable({ ...table, hidden: table.hidden.filter((key) => key !== def.key) })
         }
-        await write([...keys, def.key], t('tagProperties.keyAdded', { key: def.key }))
+        await write(
+          [...keys, def.key],
+          t('tagProperties.keyAdded', { key: formatPropertyName(def.key, t) }),
+        )
       }}
     />
   )

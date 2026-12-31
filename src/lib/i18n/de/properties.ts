@@ -268,6 +268,8 @@ export const properties: Record<string, string> = {
     '{{count}} Block hat sie. Entferne sie aus diesem Block, bevor du sie löschst.',
   'propertiesView.inUseDescription_other':
     '{{count}} Blöcke haben sie. Entferne sie aus diesen Blöcken, bevor du sie löschst.',
+  'propertiesView.inUseTrashNote':
+    'Blöcke im Papierkorb, die sie haben, sind hier nicht mitgezählt; lösche auch diese endgültig.',
   'propertiesView.deleted': 'Eigenschaft gelöscht',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Blöcke im Papierkorb zählen ebenfalls mit, bis du sie endgültig löschst.',

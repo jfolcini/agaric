@@ -2910,11 +2910,12 @@ async fn pagination_with_property_text_sort() {
 fn parse_iso_date_only() {
     let ms = parse_iso_to_ms("2025-01-15");
     assert!(ms.is_some(), "date-only string should parse successfully");
-    // 2025-01-15 00:00:00 UTC
+    let midnight: chrono::NaiveDateTime = "2025-01-15T00:00:00".parse().unwrap();
+    let midnight = midnight.and_local_timezone(chrono::Local).unwrap();
     assert_eq!(
-        ms.unwrap(),
-        1736899200000,
-        "should equal midnight UTC millis"
+        i64::try_from(ms.unwrap()).unwrap(),
+        midnight.timestamp_millis(),
+        "should equal the device's midnight"
     );
 }
 

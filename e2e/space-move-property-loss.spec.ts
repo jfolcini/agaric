@@ -244,7 +244,7 @@ async function openFromPages(page: Page, title: string): Promise<void> {
 /** The open page's `level`, read from its property table. */
 async function levelOfOpenPage(page: Page): Promise<string> {
   await openPageProperties(page)
-  const input = page.getByLabel('level value', { exact: true })
+  const input = page.getByLabel('Level value', { exact: true })
   await expect(input).toBeVisible()
   const level = await input.inputValue()
   await closePageProperties(page)

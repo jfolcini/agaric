@@ -74,7 +74,7 @@ test.describe('Number property @editor @pages', () => {
     const sheet = await openBlockDrawer(page, GS_1)
     await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
     await activePopover(page).getByRole('button', { name: 'Estimate number', exact: true }).click()
-    const value = sheet.getByRole('textbox', { name: 'estimate value', exact: true })
+    const value = sheet.getByRole('textbox', { name: 'Estimate value', exact: true })
     await value.fill('12')
     await value.press('Enter')
     // A chip reads `value_text` too, so only the stored row tells 12 from "12".
@@ -156,7 +156,7 @@ test.describe('Boolean property @editor @pages', () => {
     await page.getByRole('option', { name: 'yes/no', exact: true }).click()
     await picker.getByRole('button', { name: 'Create property', exact: true }).click()
 
-    const box = page.getByRole('checkbox', { name: 'billable, yes or no' })
+    const box = page.getByRole('checkbox', { name: 'Billable, yes or no' })
     await expect(box).not.toBeChecked()
     await box.click()
     await expect(box).toBeChecked()

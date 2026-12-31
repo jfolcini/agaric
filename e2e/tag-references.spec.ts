@@ -47,7 +47,7 @@ async function openBookFields(page: Page): Promise<Locator> {
   const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
   const header = section.getByRole('button', { name: /^(Expand|Collapse) Fields and bulk edit$/ })
   if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
-  await expect(section.getByRole('combobox', { name: 'Pages author takes' })).toBeVisible()
+  await expect(section.getByRole('combobox', { name: 'Pages Author takes' })).toBeVisible()
   return section
 }
 
@@ -68,7 +68,7 @@ async function expectWithin(picker: Locator, item: Locator): Promise<void> {
 const LONG_TITLE = 'Notes on every letter the publisher kept from that year'
 
 const authorValue = (page: Page): Locator =>
-  page.getByRole('button', { name: 'author value', exact: true })
+  page.getByRole('button', { name: 'Author value', exact: true })
 
 let frank: string
 let dune: string
@@ -105,8 +105,8 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
   page,
 }) => {
   await openBookFields(page)
-  await chooseSelectOption(page, 'Pages author takes', '#person')
-  await expect(page.getByText('author now offers pages tagged #person first')).toBeVisible()
+  await chooseSelectOption(page, 'Pages Author takes', '#person')
+  await expect(page.getByText('Author now offers pages tagged #person first')).toBeVisible()
 
   let picker = await openAuthorPicker(page, 'Dune')
   await expect(picker.getByText('Tagged #person')).toBeVisible()
@@ -127,7 +127,7 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
   await expect(sheet).toBeHidden()
 
   const section = await openBookFields(page)
-  await expect(section.getByRole('combobox', { name: 'Pages author takes' })).toHaveText('#person')
+  await expect(section.getByRole('combobox', { name: 'Pages Author takes' })).toHaveText('#person')
   picker = await openAuthorPicker(page, 'Dune')
   await expect(first().nth(1)).toHaveText('Ursula')
   await expect(first().nth(2)).toHaveText('Zadie Smith person')
@@ -135,7 +135,7 @@ test('a key set to a tag lists its pages first, and tags the page it creates @pa
 
 test('a page without the tag can be chosen @pages', async ({ page }) => {
   await openBookFields(page)
-  await chooseSelectOption(page, 'Pages author takes', '#person')
+  await chooseSelectOption(page, 'Pages Author takes', '#person')
   const picker = await openAuthorPicker(page, 'Dune')
   await expect(picker.getByText('Other pages')).toBeVisible()
   await picker.getByRole('button', { name: 'Aardvark notes', exact: true }).click()
@@ -144,13 +144,13 @@ test('a page without the tag can be chosen @pages', async ({ page }) => {
 
 test('Undo gives the key every page alike again @pages', async ({ page }) => {
   const section = await openBookFields(page)
-  await chooseSelectOption(page, 'Pages author takes', '#person')
+  await chooseSelectOption(page, 'Pages Author takes', '#person')
   await page
     .locator('[data-sonner-toast]')
-    .filter({ hasText: 'author now offers' })
+    .filter({ hasText: 'Author now offers' })
     .getByRole('button', { name: 'Undo' })
     .click()
-  await expect(section.getByRole('combobox', { name: 'Pages author takes' })).toHaveText('Any page')
+  await expect(section.getByRole('combobox', { name: 'Pages Author takes' })).toHaveText('Any page')
   const picker = await openAuthorPicker(page, 'Dune')
   await expect(picker.getByRole('button', { name: 'Frank Herbert', exact: true })).toBeVisible()
   await expect(picker.getByText('Tagged #person')).toHaveCount(0)

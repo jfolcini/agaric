@@ -202,3 +202,37 @@ test('toolbar Set scheduled date: the picked day becomes a scheduled chip that p
   await reopenPage(page, 'Getting Started')
   await expect(chip).toBeVisible()
 })
+
+test('the block menu’s days under Due date set the block’s, and No date takes it away @editor @journal', async ({
+  page,
+}) => {
+  await openPage(page, 'Getting Started')
+  const block = page
+    .getByTestId('sortable-block')
+    .and(page.locator(`[data-block-id="${SEED_IDS.BLOCK_GS_1}"]`))
+  const chip = block.locator('.due-date-chip')
+  const pick = async (day: RegExp): Promise<void> => {
+    await block.getByTestId('block-static').click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Block actions' })
+    await menu.getByRole('menuitem', { name: 'Due date' }).click()
+    await menu.getByRole('menuitem', { name: day }).click()
+    await expect(menu).toHaveCount(0)
+  }
+
+  for (const [day, shown] of [
+    [/^Today/, 'Today'],
+    [/^Tomorrow/, 'Tomorrow'],
+    [/^Next week/, 'Monday'],
+  ] as const) {
+    await pick(day)
+    await expect(chip).toHaveText(shown)
+  }
+  await reopenPage(page, 'Getting Started')
+  await expect(chip).toHaveText('Monday')
+
+  await pick(/^No date/)
+  await expect(chip).toHaveCount(0)
+  await reopenPage(page, 'Getting Started')
+  await expect(block).toBeVisible()
+  await expect(chip).toHaveCount(0)
+})

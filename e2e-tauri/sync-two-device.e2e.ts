@@ -615,7 +615,10 @@ async function listsAbove(upper: string, lower: string): Promise<boolean> {
 }
 
 /** `key`'s row button in Settings › Properties, which opens its sheet. */
-const propertyRowButton = (key: string) => `button[aria-label="Edit property ${key}"]`
+const propertyRowButton = (key: string) => {
+  const name = key.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return `button[aria-label="Edit property ${name}"]`
+}
 
 /** The value type badge of `key`'s row in Settings › Properties, or null when it is not listed. */
 function listedType(key: string): Promise<string | null> {

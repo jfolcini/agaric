@@ -156,7 +156,7 @@ describe('PropertyRowEditor rendering', () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'author' }),
+      t('pageProperty.valueLabel', { key: 'Author' }),
     ) as HTMLInputElement
     expect(input.type).toBe('text')
     expect(input.value).toBe('Alice')
@@ -174,7 +174,7 @@ describe('PropertyRowEditor rendering', () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'priority' }),
+      t('pageProperty.valueLabel', { key: 'Priority' }),
     ) as HTMLInputElement
     expect(input.inputMode).toBe('decimal')
     expect(input.value).toBe('42')
@@ -192,7 +192,7 @@ describe('PropertyRowEditor rendering', () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'stage' }),
+      t('pageProperty.valueLabel', { key: 'Stage' }),
     ) as HTMLSelectElement
     expect(select.tagName).toBe('SELECT')
     expect(select.value).toBe('DOING')
@@ -214,7 +214,7 @@ describe('PropertyRowEditor rendering', () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'unknown' }),
+      t('pageProperty.valueLabel', { key: 'Unknown' }),
     ) as HTMLInputElement
     expect(input.type).toBe('text')
     expect(input.value).toBe('val')
@@ -232,7 +232,7 @@ describe('PropertyRowEditor rendering', () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'empty' }),
+      t('pageProperty.valueLabel', { key: 'Empty' }),
     ) as HTMLInputElement
     expect(input.value).toBe('')
   })
@@ -252,7 +252,7 @@ describe('PropertyRowEditor editing', () => {
       />,
     )
 
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' }))
+    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' }))
     await user.click(input)
     await user.type(input, 'Bob')
     await user.tab()
@@ -272,7 +272,7 @@ describe('PropertyRowEditor editing', () => {
         onDelete={vi.fn()}
       />,
     )
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'guests' }))
+    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Guests' }))
     await user.type(input, ',0{Enter}')
     expect(input).toHaveValue('12')
     expect(input).not.toHaveAttribute('data-unsaved')
@@ -304,6 +304,24 @@ describe('PropertyRowEditor editing', () => {
     expect(input).toHaveValue('First and second')
   })
 
+  it('text changed and put back before the change is saved is saved again', () => {
+    const onSave = vi.fn()
+    render(
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makeProp('context', { value_text: 'first' })}
+        def={undefined}
+        onSave={onSave}
+      />,
+    )
+    const field = screen.getByRole('textbox')
+    for (const value of ['second', 'first']) {
+      fireEvent.change(field, { target: { value } })
+      fireEvent.blur(field)
+    }
+    expect(onSave.mock.calls).toEqual([['second'], ['first']])
+  })
+
   it('does not call onSave on blur when value is unchanged', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
@@ -317,7 +335,7 @@ describe('PropertyRowEditor editing', () => {
       />,
     )
 
-    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' }))
+    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' }))
     await user.click(input)
     await user.tab()
 
@@ -338,7 +356,7 @@ describe('PropertyRowEditor editing', () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'stage' }),
+      t('pageProperty.valueLabel', { key: 'Stage' }),
     ) as HTMLSelectElement
     await user.selectOptions(select, 'DONE')
 
@@ -359,7 +377,7 @@ describe('PropertyRowEditor editing', () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'stage' }),
+      t('pageProperty.valueLabel', { key: 'Stage' }),
     ) as HTMLSelectElement
     await user.selectOptions(select, '__none__')
 
@@ -380,7 +398,7 @@ describe('PropertyRowEditor editing', () => {
     )
 
     const deleteBtn = screen.getByLabelText(
-      t('pageProperty.deletePropertyLabel', { key: 'author' }),
+      t('pageProperty.deletePropertyLabel', { key: 'Author' }),
     )
     await user.click(deleteBtn)
 
@@ -403,7 +421,7 @@ describe('PropertyRowEditor date', () => {
     )
 
     const button = screen.getByRole('button', {
-      name: t('pageProperty.valueLabel', { key: 'due' }),
+      name: t('pageProperty.valueLabel', { key: 'Due' }),
     })
     expect(button).toHaveTextContent(formatCompactDate('2026-06-15'))
     await typeDate(user, button, 'tom')
@@ -413,7 +431,7 @@ describe('PropertyRowEditor date', () => {
 
 // A datetime row is a date and a time in the device's time zone.
 describe('PropertyRowEditor datetime input', () => {
-  const label = t('pageProperty.valueLabel', { key: 'meeting' })
+  const label = t('pageProperty.valueLabel', { key: 'Meeting' })
   const dateInput = () => screen.getByLabelText(t('property.datetimeDateLabel', { label }))
   const timeInput = () => screen.getByLabelText(t('property.datetimeTimeLabel', { label }))
   /** Berlin is UTC+1 in November; a worker that ignores `TZ` (Stryker's threads) skips. */
@@ -545,7 +563,7 @@ describe('PropertyRowEditor select options editing', () => {
     )
 
     expect(
-      screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+      screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
     ).toBeInTheDocument()
   })
 
@@ -576,7 +594,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toBeInTheDocument()
@@ -613,7 +631,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toBeInTheDocument()
@@ -651,7 +669,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(
@@ -690,7 +708,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /save options/i })).toBeInTheDocument()
@@ -717,7 +735,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     const badge = await screen.findByTestId('options-count-badge')
     expect(badge).toHaveTextContent(t('properties.optionsCount', { count: 3 }))
@@ -743,7 +761,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
     await waitFor(() => {
       expect(screen.getByTestId('options-count-badge')).toBeInTheDocument()
     })
@@ -774,7 +792,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     const moveUpFirst = await screen.findByLabelText(
       t('properties.moveOptionUp', { option: 'TODO' }),
@@ -799,7 +817,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     const addBtn = await screen.findByLabelText(t('pageProperty.addOptionLabel'))
     expect(addBtn).toBeDisabled()
@@ -825,7 +843,7 @@ describe('PropertyRowEditor select options editing', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toBeInTheDocument()
@@ -910,7 +928,7 @@ describe('PropertyRowEditor boolean type', () => {
     )
 
     const checkbox = screen.getByRole('checkbox', {
-      name: t('property.booleanToggle', { key: 'archived' }),
+      name: t('property.booleanToggle', { key: 'Archived' }),
     })
     expect(checkbox).toBeInTheDocument()
     expect(checkbox).toHaveAttribute('data-state', 'indeterminate')
@@ -927,7 +945,7 @@ describe('PropertyRowEditor boolean type', () => {
     )
 
     const checkbox = screen.getByRole('checkbox', {
-      name: t('property.booleanToggle', { key: 'archived' }),
+      name: t('property.booleanToggle', { key: 'Archived' }),
     })
     expect(checkbox).toHaveAttribute('data-state', 'unchecked')
   })
@@ -943,7 +961,7 @@ describe('PropertyRowEditor boolean type', () => {
     )
 
     const checkbox = screen.getByRole('checkbox', {
-      name: t('property.booleanToggle', { key: 'archived' }),
+      name: t('property.booleanToggle', { key: 'Archived' }),
     })
     expect(checkbox).toHaveAttribute('data-state', 'checked')
   })
@@ -962,7 +980,7 @@ describe('PropertyRowEditor boolean type', () => {
 
     await user.click(
       screen.getByRole('checkbox', {
-        name: t('property.booleanToggle', { key: 'archived' }),
+        name: t('property.booleanToggle', { key: 'Archived' }),
       }),
     )
 
@@ -982,7 +1000,7 @@ describe('PropertyRowEditor ref picker', () => {
     )
 
     // Should render a button (not an input) for ref properties
-    const btn = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' }))
+    const btn = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' }))
     expect(btn.tagName).toBe('BUTTON')
     // Should show placeholder text
     expect(btn).toHaveTextContent(t('block.searchPages'))
@@ -1031,7 +1049,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(screen.getByText('Page One')).toBeInTheDocument()
@@ -1066,11 +1084,11 @@ describe('PropertyRowEditor ref picker', () => {
       </>,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
     expect(await screen.findByText('Page One')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByText('Page One')).not.toBeInTheDocument())
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'other_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Other Page' })))
     expect(await screen.findByText('Page One')).toBeInTheDocument()
 
     expect(listings).toBe(1)
@@ -1091,7 +1109,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(screen.getByText('Alpha Page')).toBeInTheDocument()
@@ -1125,7 +1143,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(screen.getByText('İstanbul trip')).toBeInTheDocument()
@@ -1158,7 +1176,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(screen.getByText('Target Page')).toBeInTheDocument()
@@ -1196,7 +1214,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(screen.getByText('Only Page')).toBeInTheDocument()
@@ -1225,7 +1243,7 @@ describe('PropertyRowEditor ref picker', () => {
       />,
     )
 
-    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+    await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
     await waitFor(() => {
       expect(mockedToastError).toHaveBeenCalledWith(t('pageProperty.loadPagesFailed'))
@@ -1269,7 +1287,7 @@ describe('PropertyRowEditor ref picker', () => {
         />,
       )
 
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
       await waitFor(() => {
         expect(screen.getByText('Only Page')).toBeInTheDocument()
       })
@@ -1296,7 +1314,7 @@ describe('PropertyRowEditor ref picker', () => {
         />,
       )
 
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
 
       // Empty list, empty search — title is shown but CTA is not
       await waitFor(() => {
@@ -1332,7 +1350,7 @@ describe('PropertyRowEditor ref picker', () => {
         />,
       )
 
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
       await waitFor(() => {
         expect(screen.getByText('Target Page')).toBeInTheDocument()
       })
@@ -1376,7 +1394,7 @@ describe('PropertyRowEditor ref picker', () => {
         />,
       )
 
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
       const pageOne = await screen.findByText('Page One')
 
       // The Popover renders into a portal; query the document so we
@@ -1419,7 +1437,7 @@ describe('PropertyRowEditor ref picker', () => {
         />,
       )
 
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
+      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Linked Page' })))
       await waitFor(() => {
         expect(screen.getByText('Target Page')).toBeInTheDocument()
       })
@@ -1453,7 +1471,7 @@ describe('PropertyRowEditor ref picker', () => {
       )
 
       expect(
-        screen.queryByLabelText(t('pageProperty.editOptionsLabel', { key: 'listStyle' })),
+        screen.queryByLabelText(t('pageProperty.editOptionsLabel', { key: 'List Style' })),
       ).not.toBeInTheDocument()
     })
 
@@ -1468,7 +1486,7 @@ describe('PropertyRowEditor ref picker', () => {
       )
 
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
   })
@@ -1495,7 +1513,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const checkbox = screen.getByRole('checkbox', {
-      name: t('property.booleanToggle', { key: 'archived' }),
+      name: t('property.booleanToggle', { key: 'Archived' }),
     })
     expect(checkbox).toHaveAttribute('data-state', 'indeterminate')
     expect(screen.getByText('yes')).toBeInTheDocument()
@@ -1515,7 +1533,7 @@ describe("PropertyRowEditor values that don't fit", () => {
       />,
     )
 
-    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'owner' }))).toHaveTextContent(
+    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Owner' }))).toHaveTextContent(
       'Alice',
     )
     expect(mark('owner', 'Alice')).toBeInTheDocument()
@@ -1534,7 +1552,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'project' }),
+      t('pageProperty.valueLabel', { key: 'Project' }),
     ) as HTMLSelectElement
     expect(select.value).toBe('beta')
     expect(within(select).getByRole('option', { name: 'beta' })).toBeDisabled()
@@ -1557,7 +1575,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'rank' }),
+      t('pageProperty.valueLabel', { key: 'Rank' }),
     ) as HTMLSelectElement
     expect(Array.from(select.options).map((o) => o.value)).toEqual(['__none__', '__unfit__', '1'])
     expect(select.value).toBe('__unfit__')
@@ -1601,7 +1619,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'project' }),
+      t('pageProperty.valueLabel', { key: 'Project' }),
     ) as HTMLSelectElement
     expect(Array.from(select.options).map((o) => o.value)).toEqual(['__none__', 'alpha'])
     expect(mark('project', 'alpha')).not.toBeInTheDocument()
@@ -1618,7 +1636,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'effort' }),
+      t('pageProperty.valueLabel', { key: 'Effort' }),
     ) as HTMLInputElement
     expect(input.type).toBe('text')
     expect(input.value).toBe('abc')
@@ -1636,7 +1654,7 @@ describe("PropertyRowEditor values that don't fit", () => {
     )
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'author' }),
+      t('pageProperty.valueLabel', { key: 'Author' }),
     ) as HTMLInputElement
     expect(input.value).toBe('true')
     expect(mark('author', 'true')).toBeInTheDocument()
@@ -1654,7 +1672,7 @@ describe("PropertyRowEditor values that don't fit", () => {
       />,
     )
 
-    const button = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'due' }))
+    const button = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Due' }))
     expect(button).toHaveTextContent('tomorrow')
     await user.click(button)
     await screen.findByRole('textbox')

@@ -212,7 +212,7 @@ test.describe('Page Properties table @editor', () => {
     const properties = await openPagePropertiesFromMenu(page)
     await properties.getByRole('button', { name: 'Add property', exact: true }).click()
     await activePopover(page).getByRole('button', { name: 'Reviewer text', exact: true }).click()
-    const reviewer = page.getByRole('textbox', { name: 'reviewer value', exact: true })
+    const reviewer = page.getByRole('textbox', { name: 'Reviewer value', exact: true })
     await reviewer.fill('Ana')
     await reviewer.press('Enter')
     await expect.poll(() => storedProperties(page, QUICK_NOTES)).toEqual({ reviewer: 'Ana' })
@@ -227,7 +227,7 @@ test.describe('Page Properties table @editor', () => {
     await picker.getByRole('textbox', { name: 'Find or create a property' }).fill('budget')
     await picker.getByRole('button', { name: /^Create "budget"/ }).click()
     await picker.getByRole('button', { name: 'Create property', exact: true }).click()
-    const budget = page.getByRole('textbox', { name: 'budget value', exact: true })
+    const budget = page.getByRole('textbox', { name: 'Budget value', exact: true })
     await budget.fill('1200')
     await budget.press('Enter')
     await expect
@@ -255,14 +255,14 @@ test.describe('Page Properties table @editor', () => {
     await expect(reviewer).toHaveValue('Bea')
 
     // Delete `budget`.
-    await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete property Budget', exact: true }).click()
     await expect(budget).toHaveCount(0)
     // Undo is pressed over the open dialog, which stays open and shows the value again (#8050).
     await toasts(page, '“Budget” deleted')
       .getByRole('button', { name: 'Undo', exact: true })
       .click()
     await expect(budget).toHaveValue('1200')
-    await page.getByRole('button', { name: 'Delete property budget', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete property Budget', exact: true }).click()
     await expect(budget).toHaveCount(0)
     await expect.poll(() => storedProperties(page, QUICK_NOTES)).toEqual({ reviewer: 'Bea' })
 
@@ -371,7 +371,7 @@ test.describe('Select option renamed from the page Properties table @editor', ()
     await expect(block.getByRole('button', { name: 'Project: alpha', exact: true })).toBeVisible()
     await openPageProperties(page)
 
-    await page.getByRole('button', { name: 'Edit options for project', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit options for Project', exact: true }).click()
     const editor = activePopover(page)
     await editor.getByRole('button', { name: 'Rename option alpha', exact: true }).click()
     await editor.getByRole('textbox', { name: 'New name for alpha', exact: true }).fill('apollo')
@@ -379,7 +379,7 @@ test.describe('Select option renamed from the page Properties table @editor', ()
 
     // The same page, not reopened: its own value and its block chip follow.
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('combobox', { name: 'project value', exact: true })).toHaveText(
+    await expect(page.getByRole('combobox', { name: 'Project value', exact: true })).toHaveText(
       'apollo',
     )
     await closePageProperties(page)

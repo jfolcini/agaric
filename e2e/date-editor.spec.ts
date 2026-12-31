@@ -130,7 +130,7 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
     await openPage(page, PAGE)
     await openDrawer()
     return {
-      date: activeSheet(page).getByRole('button', { name: /^bought value$/i }),
+      date: activeSheet(page).getByRole('button', { name: /^Bought value$/i }),
       editor: activePopover(page),
       leaveAndReturn: async () => {
         await page.keyboard.press('Escape')
@@ -443,6 +443,24 @@ test.describe('on a phone @mobile @search @pages', () => {
     await expect(sheet).toBeFocused()
     await sheet.locator('[role="gridcell"][data-day="2026-03-31"]').getByRole('button').tap()
     await expect(date).toHaveText('Mar 31')
+  })
+
+  test('nor does Pick a date… in a block’s menu bring the keyboard up', async ({ page }) => {
+    const id = await seedBlock(page, '2026-03-10')
+    await openPageMobile(page, PAGE)
+    const menu = page.getByRole('menu', { name: 'Block actions' })
+    const row = page.getByTestId('sortable-block').and(page.locator(`[data-block-id="${id}"]`))
+    const { x, y } = await centerOf(row.getByTestId('block-static'), 'the block')
+    await withTouch(page, async (touch) => {
+      await touch.start(x, y)
+      await page.clock.runFor(1000)
+      await touch.end()
+    })
+    await menu.getByRole('menuitem', { name: 'Due date' }).tap()
+    await menu.getByRole('menuitem', { name: 'Pick a date…' }).tap()
+    await expect(menu).toHaveCount(0)
+    await expect(typeADate(page)).toBeVisible()
+    await expect(activeSheet(page)).toBeFocused()
   })
 
   test('a double tap on a row’s date keeps it', async ({ page }) => {

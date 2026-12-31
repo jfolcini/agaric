@@ -52,6 +52,7 @@ import {
 import { SearchHeader } from '@/components/SearchPanel/SearchHeader'
 import { SearchStatusRegion } from '@/components/SearchPanel/SearchStatusRegion'
 import { useAliasResolution } from '@/components/SearchPanel/useAliasResolution'
+import { useParsedQuery } from '@/components/SearchPanel/useParsedQuery'
 import { useSearchHistoryControls } from '@/components/SearchPanel/useSearchHistoryControls'
 import { useSearchReplace, useSearchReplaceMode } from '@/components/SearchPanel/useSearchReplace'
 import { useSearchResults } from '@/components/SearchPanel/useSearchResults'
@@ -358,7 +359,7 @@ export function SearchPanel(): React.ReactElement {
     [ast, query, autocomplete.at],
   )
   const searchedQuery = withoutWordAt(debouncedQuery, autocomplete.at).trim()
-  const debouncedAst = useMemo(() => parse(searchedQuery), [searchedQuery])
+  const debouncedAst = useParsedQuery(searchedQuery)
   const answers = searched && searchedQuery !== ''
 
   const debounced = useDebouncedCallback((value: string) => {

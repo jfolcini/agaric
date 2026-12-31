@@ -5,6 +5,7 @@ import { PropertyChip } from '@/components/properties/PropertyChip'
 import { useRefTitle, useRefTitles } from '@/components/properties/useRefTitle'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { usePropertySave } from '@/hooks/usePropertySave'
+import { useSavedDraft } from '@/hooks/useSavedDraft'
 import { useToday } from '@/hooks/useToday'
 import { formatDatetimeForDisplay, nearDateWords } from '@/lib/datetime-value'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
@@ -154,14 +155,21 @@ function BooleanPropertyChip({
       }
     },
   })
+  // A press shows at once, so that the next one, before the write is read back, is its opposite.
+  const pressed = useSavedDraft(String(checked))
+  const isOn = pressed.value === 'true'
   const toggle = (): void => {
-    void handleSave(propKey, checked ? 'false' : 'true', 'boolean').then(onWritten)
+    pressed.send(String(!isOn))
+    void handleSave(propKey, String(!isOn), 'boolean').then((written) => {
+      if (!written) pressed.drop()
+      onWritten?.()
+    })
   }
   return (
     <PropertyChip
       propKey={propKey}
-      value={t(checked ? 'property.booleanTrue' : 'property.booleanFalse')}
-      checked={checked}
+      value={t(isOn ? 'property.booleanTrue' : 'property.booleanFalse')}
+      checked={isOn}
       onClick={readOnly ? undefined : (onOpenDrawer ?? toggle)}
       onKeyClick={onKeyClick}
       unfit={unfit}

@@ -79,15 +79,21 @@ export function PropertyField({
   const { t } = useTranslation()
   const [draft, setDraft] = useState(value)
   const [editing, setEditing] = useState(false)
+  // Another value was handed over and not refused yet: the stored one is a change too.
+  const [sent, setSent] = useState<string | null>(null)
   const [lastValue, setLastValue] = useState(value)
   if (value !== lastValue) {
     setLastValue(value)
+    setSent(null)
     if (!editing) setDraft(value)
   }
   // Writing the untouched value back could overwrite a newer one that just synced in, be refused
   // or rewritten to fit, or write a ref's title as text.
+  const isSending = sent !== null && sent !== value
   const save = (next: string): void => {
-    if (forceSaveOnBlur || next !== value) onSave(next)
+    if (!forceSaveOnBlur && !isSending && next === value) return
+    setSent(next)
+    onSave(next)
   }
   // A rule handed over and not taken was refused, and leaving the field again is no new try.
   const [offered, setOffered] = useState<string | null>(null)
@@ -108,7 +114,7 @@ export function PropertyField({
       onBlur={() => {
         setEditing(false)
         const typed = number && value !== '' && draft.trim() !== '' ? readNumber(draft) : undefined
-        const isSame = typed != null && typed === readNumber(value)
+        const isSame = !isSending && typed != null && typed === readNumber(value)
         // The stored text comes back over "12,0", which changes nothing, and over no number.
         if (isSame || typed === null) setDraft(value)
         if (isSame) return
@@ -126,6 +132,7 @@ export function PropertyField({
       {...unsavedField(draft !== value, () => {
         // Untouched again, so a save still running shows its value here.
         setEditing(false)
+        setSent(null)
         setDraft(value)
       })}
     />

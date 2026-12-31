@@ -1316,7 +1316,7 @@ function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown
  * (`agaric-store/src/backlink/filters.rs`): the 10-char ULID prefix a
  * `Created` / `CreatedInRange` bound compares ids against, `null` for an absent
  * bound, an `InvalidDateFilter` refusal for one that does not parse. Parses a
- * zero-padded `YYYY-MM-DD` (midnight UTC) and an RFC 3339 timestamp; chrono's
+ * zero-padded `YYYY-MM-DD` (its first instant on this device) and an RFC 3339 timestamp; chrono's
  * looser forms (unpadded fields, a leap second) are refused here though the
  * backend reads them.
  */
@@ -1327,7 +1327,7 @@ export function resolveRangeBound(bound: unknown): string | null {
     raw,
   )
   const ms = isIsoDate(raw)
-    ? Date.parse(`${raw}T00:00:00Z`)
+    ? Math.max(0, Date.parse(`${raw}T00:00:00`))
     : rfc3339 !== null && isIsoDate(rfc3339[1] as string)
       ? Date.parse(raw.toUpperCase().replace(' ', 'T'))
       : Number.NaN
@@ -1919,8 +1919,8 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
 /**
  * Evaluate a `LastEdited` primitive against the row's last-edited stamp,
  * mirroring the backend's `compile_last_edited`: a row with no stamp counts as
- * last edited at the epoch, and a range ending on a bare day holds that whole
- * day. It reads `r.lastModifiedAt`, which `buildPageMetaRow` fills from
+ * last edited at the epoch, and a range between bare days holds both whole, on
+ * this device. It reads `r.lastModifiedAt`, which `buildPageMetaRow` fills from
  * {@link blockLastEditedAt} and `list_pages_with_metadata` replaces with the
  * page-wide stamp (`pages_cache.last_edited_ms`) its sort also reads.
  */
@@ -1944,8 +1944,11 @@ export function lastEditedMatches(
     }
     case 'Range': {
       const end = spec['end'] as string
-      const lastInstant = isIsoDate(end) ? `${end}T23:59:59.999Z` : end
-      return editedAt >= Date.parse(spec['start'] as string) && editedAt <= Date.parse(lastInstant)
+      const start = spec['start'] as string
+      const from = Date.parse(isIsoDate(start) ? `${start}T00:00:00` : start)
+      return (
+        editedAt >= from && editedAt <= Date.parse(isIsoDate(end) ? `${end}T23:59:59.999` : end)
+      )
     }
     default: {
       return true

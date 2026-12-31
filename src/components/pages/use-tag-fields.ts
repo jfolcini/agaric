@@ -16,6 +16,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
 import { savePropertyList } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -230,10 +231,11 @@ export function useTagDefaultWrite(
                 value_bool: null,
               }),
             ).op_refs
+      const name = formatPropertyName(key, t)
       const message =
         value === null
-          ? t('tagProperties.defaultRemoved', { key })
-          : t('tagProperties.defaultSaved', { key })
+          ? t('tagProperties.defaultRemoved', { key: name })
+          : t('tagProperties.defaultSaved', { key: name })
       notifyDefinitionWrite(message, refs, refresh, {
         id: `${DEFAULTS_KEY}:${tagId}`,
         pageId: tagId,

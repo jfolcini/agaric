@@ -8,7 +8,7 @@
  */
 
 import type React from 'react'
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
@@ -17,6 +17,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { parseISODate } from '@/stores/journal'
 
@@ -100,7 +101,10 @@ export function BlockDatePicker({
     mode === 'schedule' ? 'datePicker.selectionScheduledTitle' : 'datePicker.selectionTitle'
   const title = count === undefined ? t(TITLE_KEYS[mode]) : t(selectionKey, { count })
   const parts = useDialogOrSheet('dialog')
+  const isTouch = useIsTouch()
   const { Root, Content, Header, Title, Description } = parts
+  const [opened, setOpened] = useState({ anchor, nth: 0 })
+  if (opened.anchor !== anchor) setOpened({ anchor, nth: opened.nth + 1 })
 
   const body = (
     <DateEditor
@@ -113,7 +117,8 @@ export function BlockDatePicker({
 
   if (anchor !== null && !parts.isMobile) {
     return (
-      <BesideChip chip={anchor} name={title} onClose={onClose}>
+      // One per chip: the press that moves it to another chip is outside of the one it closes.
+      <BesideChip key={opened.nth} chip={anchor} name={title} onClose={onClose}>
         {body}
       </BesideChip>
     )
@@ -136,6 +141,12 @@ export function BlockDatePicker({
         }
         data-testid="date-picker-popup"
         data-editor-portal=""
+        // The block's menu, a sheet too, takes the focus back from `DateEditor` until this one has it.
+        onOpenAutoFocus={(e) => {
+          if (!parts.isMobile || !isTouch) return
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).focus()
+        }}
       >
         <Header>
           <Title>{title}</Title>

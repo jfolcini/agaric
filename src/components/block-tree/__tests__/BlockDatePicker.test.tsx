@@ -323,6 +323,42 @@ describe('BlockDatePicker', () => {
     await waitFor(() => expect(chip).toHaveFocus())
   })
 
+  it('one press on another chip moves it there', async () => {
+    const user = userEvent.setup()
+    function TwoChips() {
+      const [chip, setChip] = useState<HTMLElement | null>(null)
+      return (
+        <>
+          <button type="button" onClick={(e) => setChip(e.currentTarget)}>
+            One
+          </button>
+          <button type="button" onClick={(e) => setChip(e.currentTarget)}>
+            Two
+          </button>
+          {chip && (
+            <BlockDatePicker
+              mode="due"
+              anchor={chip}
+              value={chip.textContent === 'One' ? '2025-03-01' : '2025-03-02'}
+              onSelect={onSelect}
+              onClose={() => setChip(null)}
+            />
+          )}
+        </>
+      )
+    }
+    render(<TwoChips />)
+    await user.click(screen.getByRole('button', { name: 'One' }))
+    const first = await screen.findByRole('dialog', { name: 'Due date' })
+    const two = screen.getByRole('button', { name: 'Two' })
+    await user.click(two)
+    await waitFor(() => expect(first).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'Due date' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(two).toHaveFocus())
+  })
+
   it('goes with its chip', async () => {
     const user = userEvent.setup()
     render(<OpenedFromChip />)

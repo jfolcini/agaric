@@ -261,7 +261,7 @@ test.describe('Query results @search @pages', () => {
       /^Tomorrow/,
       /^Next week/,
       'Pick a date…',
-      'Set priority 1',
+      'Set priority P1',
       'Cancel task',
       'Open in new tab',
     ])

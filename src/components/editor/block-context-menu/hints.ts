@@ -51,9 +51,12 @@ export function getPriorityLabel(
       return t('contextMenu.priority3ToClear')
     }
     case null:
-    case undefined:
-    default: {
+    case undefined: {
       return t('contextMenu.setPriority1')
+    }
+    default: {
+      // A priority the app has no name for: the step takes it away.
+      return t('blockContext.noPriority')
     }
   }
 }

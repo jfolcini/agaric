@@ -33,6 +33,7 @@ import {
   DIMENSION_OPTIONS,
   dimensionLabel,
 } from '@/lib/filter-dimension-metadata'
+import { i18n } from '@/lib/i18n'
 import { formatPropertyName } from '@/lib/property-utils'
 
 // ---------------------------------------------------------------------------
@@ -55,9 +56,26 @@ function formatPropertyPill(values: string[], t: TFunction): string {
   return name
 }
 
+const NAMED_WINDOWS: Record<string, string> = {
+  Today: 'agenda.today',
+  Overdue: 'agenda.overdue',
+  'This week': 'duePanel.tabThisWeek',
+  'This month': 'agendaFilter.thisMonth',
+}
+
+/** A date choice is stored by its English name and shown in the reader's language. */
+function dateChoiceLabel(value: string): string {
+  const named = NAMED_WINDOWS[value]
+  if (named) return i18n.t(named)
+  const key = value.startsWith('Last') ? 'agendaFilter.lastDays' : 'agendaFilter.nextDays'
+  return i18n.t(key, { days: value.split(' ')[1] })
+}
+
 /** What a choice is called: a priority as its badge calls it. */
-const choiceLabel = (dimension: AgendaFilterDimension, value: string): string =>
-  dimension === 'priority' ? priorityLabel(value) : value
+function choiceLabel(dimension: AgendaFilterDimension, value: string): string {
+  if (dimension === 'priority') return priorityLabel(value)
+  return dimension.endsWith('Date') ? dateChoiceLabel(value) : value
+}
 
 function choicePill({ dimension, values }: AgendaFilter): string {
   if (values.length === 0) return dimensionLabel(dimension)
