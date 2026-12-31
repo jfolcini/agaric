@@ -976,3 +976,6 @@ frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock &&
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
+# classify-word: blanks stand between two words, so the end of a filter is never the start of a word, nor the other way round; only a lone `)` can touch one, and it has no key
+frontend	src/lib/search-query/classify-word.ts	EqualityOperator	40	1	if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
+frontend	src/lib/search-query/classify-word.ts	EqualityOperator	57	1	if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []

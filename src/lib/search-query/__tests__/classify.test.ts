@@ -943,7 +943,9 @@ describe('unknownKeyWords', () => {
         ['baz:c', 15, 21],
       ],
     ],
-    ['(foo:bar OR roof)', [['foo:bar', 1, 8]]],
+    ['NOT ((foo:bar))', [['foo:bar', 6, 15]]],
+    ['(roof OR foo:"my tag")', [['foo:"my tag"', 9, 22]]],
+    ['foo:a(b)c OR roof', [['foo:a(b)c', 0, 9]]],
   ])('of %j are %j', (input, words) => {
     expect(unknownKeyWords(input, parse(input))).toEqual(
       words.map(([source, start, end]) => ({
