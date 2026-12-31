@@ -10,12 +10,14 @@ name: Publish snap
 # published the release, so this runs on that. A manual run builds any
 # published tag, and releases it to the store only when asked.
 #
-# `build` makes the snap and starts it, with no secret. `publish` holds the Snap
-# Store login and neither builds nor runs the app: it releases the file `build`
-# handed over, once its sha256 matches.
+# `build` makes the snap and starts it, with no secret. `publish` and `pictures`
+# hold the Snap Store login and neither builds nor runs the app: `publish`
+# releases the file `build` handed over, once its sha256 matches, and `pictures`
+# then sends the store page's pictures, or only lists them when nothing was
+# released.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- the jobs run only for a push to this repository and ship only what release.yml attested for the newest release; `build` checks out the default branch, never the triggering run's code, and `publish` checks out nothing
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- the jobs run only for a push to this repository and ship only what release.yml attested for the newest release; `build` checks out the default branch, never the triggering run's code, `publish` checks out nothing, and `pictures` checks out `main`
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -210,3 +212,37 @@ jobs:
         with:
           snap: snap/${{ needs.build.outputs.snap }}
           release: stable
+
+  # After a release, sends packaging/stores/ to the store page if it differs. A
+  # build-only run from `main` just prints what the page holds, or the permission
+  # that the login lacks. The store's docs name one permission for reading and
+  # changing the pictures.
+  pictures:
+    needs: [build, publish]
+    if: >-
+      !cancelled() && (needs.publish.result == 'success' ||
+      (needs.build.result == 'success' && needs.build.outputs.publish != 'true' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Holds SNAPCRAFT_STORE_CREDENTIALS, for `main` only, as `publish` does.
+    environment: snap-store
+    permissions:
+      contents: read # check out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Install Node.js
+        # No package-manager cache on a publishing lane (#3573).
+        uses: ./.github/actions/setup-node
+        with:
+          npm: 'false'
+          package-manager-cache: false
+
+      - name: Send the store page's pictures, or list them
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          MODE: ${{ needs.publish.result == 'success' && 'upload' || 'list' }}
+        run: node scripts/snap-pictures.mjs "$MODE"

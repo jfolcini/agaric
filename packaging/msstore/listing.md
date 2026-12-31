@@ -1,6 +1,6 @@
 # The Microsoft Store listing
 
-The text of [Agaric's page](https://apps.microsoft.com/detail/9PNX580F5GPB). Each release sends it to the Store, except the captions, which are changed in Partner Center ([docs/BUILD.md § Microsoft Store](../../docs/BUILD.md#microsoft-store)). `scripts/msstore-listing.mjs` reads it by its headings, so keep those as they are. The Snap Store's (`packaging/snap/snapcraft.yaml`) and AppImageHub's (`packaging/appimagehub/`) tell the same story.
+The text of [Agaric's page](https://apps.microsoft.com/detail/9PNX580F5GPB). Each release sends it to the Store ([docs/BUILD.md § Microsoft Store](../../docs/BUILD.md#microsoft-store)). `scripts/msstore-listing.mjs` reads it by its headings, so keep those as they are. The Snap Store's (`packaging/snap/snapcraft.yaml`) and AppImageHub's (`packaging/appimagehub/`) tell the same story.
 
 The fields are plain text: no Markdown, and no web addresses in the description.
 
@@ -102,20 +102,14 @@ FIXED
 
 ## Screenshots
 
-`just pictures stores` takes them, into `ui-review-out/stores/`. In this order, each with its caption:
+`just pictures stores` takes them, into [`packaging/stores/`](../stores), and the next release puts them on this page in this order. The Snap Store's page shows them too, without the captions and with `banner.png` above.
 
 | File | Caption |
 | --- | --- |
 | `day.png` | Today's page, with the tasks of every other page beside it |
 | `page.png` | A page: headings, nested blocks, tasks with dates, a tip and a table |
 | `week.png` | The week in seven columns, each day with its first words and its tasks |
-| `agenda.png` | The Agenda gathers the open tasks of every page, day by day |
-| `month.png` | The month, with the first words of each day |
-| `search.png` | Search finds a word in every note, grouped by page |
-| `graph.png` | The graph shows how pages link to each other |
 | `looks.png` | Two of the looks in one picture: Fly agaric in light, Foxfire in dark |
-
-The page shows `day.png`, `page.png`, `week.png` and `looks.png`, the same ones in every language, so only those have a translated caption.
 
 ## German
 

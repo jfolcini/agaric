@@ -28,9 +28,14 @@ const GERMAN = {
   "What's new in 1.2.0": 'Neu.',
 }
 
-/** @param {Record<string, string>} english @param {Record<string, string>} german */
-const markdown = (english = ENGLISH, german = GERMAN) =>
-  `# The listing\n\n${section('##', english)}\n## Screenshots\n\n| File | Caption |\n\n## German\n\n${section('###', german)}`
+const table = (captions) =>
+  `| File | Caption |\n| --- | --- |\n${Object.entries(captions)
+    .map(([file, caption]) => `| \`${file}\` | ${caption} |\n`)
+    .join('')}`
+
+/** @param {Record<string, string>} english @param {Record<string, string>} german @param {Record<string, string>} captions */
+const markdown = (english = ENGLISH, german = GERMAN, captions = { 'day.png': 'Heute' }) =>
+  `# The listing\n\n${section('##', english)}\n## Screenshots\n\n${table({ 'day.png': 'A day' })}\n## German\n\n${section('###', german)}\n### Screenshots\n\n${table(captions)}`
 
 /** A draft as `msstore submission get` prints it, with one listing per code. */
 const draft = (...codes) => ({
@@ -55,7 +60,26 @@ const draft = (...codes) => ({
 })
 
 void test('the listing in the repository has every text in every language, within the limits', () => {
-  assert.deepEqual(Object.keys(parseListing(LISTING)), ['English', 'German', 'French', 'Spanish'])
+  const listing = parseListing(LISTING)
+  assert.deepEqual(Object.keys(listing), ['English', 'German', 'French', 'Spanish'])
+  assert.deepEqual(Object.keys(listing.English.captions), [
+    'day.png',
+    'page.png',
+    'week.png',
+    'looks.png',
+  ])
+})
+
+void test("each language's captions are read by picture, and one missing or too long is refused by name", () => {
+  const { English, German } = parseListing(markdown())
+  assert.deepEqual(English.captions, { 'day.png': 'A day' })
+  assert.deepEqual(German.captions, { 'day.png': 'Heute' })
+
+  assert.throws(() => parseListing(markdown(ENGLISH, GERMAN, {})), /German.*day\.png/)
+  assert.throws(
+    () => parseListing(markdown(ENGLISH, GERMAN, { 'day.png': 'x'.repeat(201) })),
+    /German.*day\.png.*201.*200/,
+  )
 })
 
 void test('a draft gets the texts of its language, and the rest comes back as it was', () => {

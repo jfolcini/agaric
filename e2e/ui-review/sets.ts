@@ -66,7 +66,7 @@ export const PROFILES = {
     viewport: { width: 1600, height: 1120 },
     deviceScaleFactor: 1.25,
   },
-  /** The Snap Store's and the Microsoft Store's: 2560 × 1600 px, and the demo's 1280 × 800. */
+  /** The Snap Store's and the Microsoft Store's: 2560 × 1600 px. */
   store: { layout: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 16 / 9 },
   'store-wide': {
     layout: 'desktop',
@@ -75,7 +75,6 @@ export const PROFILES = {
   },
   /** The Snap Store's banner, 2880 × 960 px: the app's window, beside its name. */
   banner: { layout: 'desktop', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
-  demo: { layout: 'desktop', viewport: { width: 1024, height: 640 }, deviceScaleFactor: 1.25 },
 } as const satisfies Record<string, Profile>
 
 export interface Look {

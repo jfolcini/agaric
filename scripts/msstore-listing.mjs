@@ -6,12 +6,13 @@
 //
 // <draft.json> holds what `msstore submission get` printed and is filled in
 // place. An update replaces the whole submission, so everything else in it
-// (package, price, pictures) stays as it came.
+// (package, price, pictures) stays as it came. msstore-pictures.mjs sends the
+// pictures and their captions.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import process from 'node:process'
 
-const LISTING = new URL('../packaging/msstore/listing.md', import.meta.url)
+export const LISTING = new URL('../packaging/msstore/listing.md', import.meta.url)
 
 /** Each heading's field in the submission, and the characters the Store takes in it. */
 const FIELDS = {
@@ -21,35 +22,55 @@ const FIELDS = {
   "What's new": { key: 'ReleaseNotes', max: 1500 },
 }
 
-const HEADING_OR_TEXT = /^(##|###) (.+)$|^```text\n([\s\S]*?)\n```$/gm
+const CAPTION_MAX = 200
+
+const HEADING_TEXT_OR_CAPTION =
+  /^(##|###) (.+)$|^```text\n([\s\S]*?)\n```$|^\| `(.+?)` \| (.+) \|$/gm
 const LANGUAGES = new Intl.DisplayNames('en', { type: 'language' })
 
+/** The language of one of the Store's codes, which may name a region (`de-de`). */
+export const languageOf = (code) => LANGUAGES.of(new Intl.Locale(code).language) ?? code
+
 /**
- * The texts by language: English under its own `##` headings, a translation
- * under `###` headings below `## <Language>`. Throws on one that is missing or
- * longer than the Store takes.
+ * The texts and the pictures' captions by language: English under its own `##`
+ * headings, a translation under `###` headings below `## <Language>`. Throws on
+ * one that is missing or longer than the Store takes.
  */
 export function parseListing(markdown) {
   const languages = {}
   let language
   let field
   let version
-  for (const [, level, heading, text] of markdown
+  const entryOf = (name) => (languages[name] ??= { texts: {}, captions: {} })
+  for (const [, level, heading, text, file, caption] of markdown
     .replaceAll('\r\n', '\n')
-    .matchAll(HEADING_OR_TEXT)) {
+    .matchAll(HEADING_TEXT_OR_CAPTION)) {
     if (heading) {
       const [name, inVersion] = heading.split(' in ')
       field = FIELDS[name]
       version = inVersion
-      if (level === '##') language = field ? 'English' : heading
+      if (level === '##') language = field || name === 'Screenshots' ? 'English' : heading
+    } else if (file) {
+      entryOf(language).captions[file] = caption
     } else if (field) {
-      const entry = (languages[language] ??= { texts: {} })
+      const entry = entryOf(language)
       entry.texts[field.key] = field.key === 'Features' ? text.split('\n') : text
       if (field.key === 'ReleaseNotes') entry.version = version
     }
   }
 
-  for (const [name, { texts }] of Object.entries(languages)) {
+  const pictures = Object.keys(languages.English.captions).join(', ')
+  for (const [name, { texts, captions }] of Object.entries(languages)) {
+    if (Object.keys(captions).join(', ') !== pictures) {
+      throw new Error(`listing.md: ${name}'s captions are not for English's pictures: ${pictures}`)
+    }
+    for (const [file, caption] of Object.entries(captions)) {
+      if (caption.length > CAPTION_MAX) {
+        throw new Error(
+          `listing.md: ${name}'s caption of ${file} has ${caption.length} characters, and the Store takes ${CAPTION_MAX}`,
+        )
+      }
+    }
     for (const [heading, { key, max }] of Object.entries(FIELDS)) {
       if (!texts[key]) throw new Error(`listing.md: ${name} has no "${heading}" text`)
       const longest = Math.max(...[texts[key]].flat().map((part) => part.length))
@@ -68,8 +89,7 @@ export function fillDraft(draft, listing, version) {
   const warnings = []
   const absent = new Set(Object.keys(listing))
   for (const [code, { BaseListing: page }] of Object.entries(draft.Listings)) {
-    // The Store's codes may name a region (`de-de`); the file has one text per language.
-    const language = LANGUAGES.of(new Intl.Locale(code).language) ?? code
+    const language = languageOf(code)
     const entry = listing[language]
     absent.delete(language)
     Object.assign(page, entry?.texts)
