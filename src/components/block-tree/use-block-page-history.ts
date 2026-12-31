@@ -38,6 +38,17 @@ export interface UseBlockPageHistoryParams {
   splitBlock: (blockId: string, content: string) => Promise<boolean> | void
 }
 
+/** Where the step changed `old` into `text`; `null` where it did not. */
+function caretAfter(old: string, text: string, sameBlock: boolean) {
+  // The row above the block that went took back the text an Enter had split off it: the caret
+  // is where the two meet, the end of the old text.
+  const joined = !sameBlock && text.startsWith(old)
+  if (!joined) return endOfChange(old, text)
+  const end = endOfChange('', old)
+  // `before`: not past a chip that the text taken back starts with.
+  return end ? { ...end, bias: 'before' as const } : ({ textOffset: 0, bias: 'after' } as const)
+}
+
 export function useBlockPageHistory({
   rovingEditorRef,
   rootParentId,
@@ -62,8 +73,10 @@ export function useBlockPageHistory({
       // Leaving the block for the undo is not leaving it empty: an Enter stub stays.
       preserveEmptyBlockIdsRef.current.add(blockId)
       useBlockStore.getState().setFocused(null)
-      // Text already saved waits only to be read for tags and properties, which the undo takes back.
-      if (changed !== null && changed !== base) {
+      // Text already saved waits only to be read for tags and properties: not before the undo, which
+      // may take it back.
+      const unread = changed === base ? changed : null
+      if (changed !== null && unread === null) {
         const flushed = runUnmountFlush({
           blockId,
           loaded,
@@ -90,17 +103,10 @@ export function useBlockPageHistory({
       useBlockStore.getState().setFocused(target.id)
       const text = target.content ?? ''
       const old = before.get(target.id)?.content ?? ''
-      // The row above the block that went took back the text an Enter had split off it: the caret
-      // is where the two meet, the end of the old text.
-      const joined = target.id !== blockId && text.startsWith(old)
-      const end = joined ? endOfChange('', old) : endOfChange(old, text)
-      // `before`: not past a chip that the text taken back starts with.
-      const meet = end
-        ? { ...end, bias: 'before' as const }
-        : ({ textOffset: 0, bias: 'after' } as const)
-      const caret = joined ? meet : end
+      const caret = caretAfter(old, text, target.id === blockId)
       const kept = target.id === blockId ? held : null
       handle.mount(target.id, text, { cursorPlacement: caret ?? kept ?? 'end' })
+      if (target.id === blockId && text === unread) handle.readAsTyped(loaded)
     },
     [visibleIdsRef, preserveEmptyBlockIdsRef, edit, splitBlock, pageStore],
   )

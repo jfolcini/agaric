@@ -1317,6 +1317,9 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
         .poll(() => stored(page, pageId))
         .toContainEqual([expect.any(String), 0, 'alpha see #project now three'])
       await settleBackend(page)
+      // The paste ended the redo, so this leaves the text as it is.
+      await page.keyboard.press('Control+Shift+z')
+      await settleBackend(page)
       await saveBlock(page, 'Escape')
       await expect
         .poll(async () => (await stored(page, pageId))[0]?.[2])

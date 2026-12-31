@@ -94,9 +94,31 @@ describe('useBlockPageHistory (#6556)', () => {
       pageHistory.current('undo')
     })
 
-    await waitFor(() => expect(performPageUndo.mock.calls).toEqual([['PAGE_1']]))
+    await waitFor(() => expect(handle.mount).toHaveBeenCalled())
     expect(edit).not.toHaveBeenCalled()
+    expect(handle.readAsTyped).not.toHaveBeenCalled()
   })
+
+  it.each(['undo', 'redo'] as const)(
+    'still reads saved text as typed when the %s leaves it as it was',
+    async (direction) => {
+      useNavigationStore.setState({ currentView: 'page-editor' })
+      const handle = makeHandle('A')
+      handle.originalMarkdown = 'loaded'
+      handle.storedMarkdown = 'restored'
+      vi.mocked(handle.unmount).mockReturnValue('restored')
+      const pageHistory = renderPageHistory(handle)
+
+      act(() => {
+        pageHistory.current(direction)
+      })
+
+      await waitFor(() => expect(handle.readAsTyped).toHaveBeenCalledWith('loaded'))
+      expect(vi.mocked(handle.mount).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(handle.readAsTyped).mock.invocationCallOrder[0] as number,
+      )
+    },
+  )
 
   it('keeps the typed text and undoes nothing when its save fails', async () => {
     useNavigationStore.setState({ currentView: 'page-editor' })
