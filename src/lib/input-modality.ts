@@ -1,6 +1,10 @@
+let pressed = false
 let afterPress = false
 
-/** Whether the key being handled is the first since a pointer press: until it, no ring was drawn. */
+/**
+ * Whether no key that brings out the focus ring came between the last pointer press and the key
+ * being handled. A chord brings none out.
+ */
 export const isFirstKeyAfterPress = (): boolean => afterPress
 
 /**
@@ -14,12 +18,20 @@ export const isFirstKeyAfterPress = (): boolean => afterPress
  */
 export function syncPointerAttribute(): void {
   const root = document.documentElement
-  document.addEventListener('pointerdown', () => root.setAttribute('data-pointer', ''), true)
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      pressed = true
+      root.setAttribute('data-pointer', '')
+    },
+    true,
+  )
   document.addEventListener(
     'keydown',
     (e) => {
       if (e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Meta') return
-      afterPress = root.hasAttribute('data-pointer')
+      afterPress = pressed
+      if (!e.ctrlKey && !e.altKey && !e.metaKey) pressed = false
       root.removeAttribute('data-pointer')
     },
     true,

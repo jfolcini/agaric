@@ -1099,6 +1099,8 @@ describe('listRef (document-level consumers)', () => {
     const { list, down, cleanup } = mountRows(false)
     fireEvent.pointerDown(list)
     list.focus()
+    // A chord in between brings out no ring.
+    fireEvent.keyDown(list, { key: 'c', ctrlKey: true })
     fireEvent.keyDown(list, { key: 'ArrowDown' })
     expect(down(list)).toBe(0)
     fireEvent.keyDown(list, { key: 'ArrowDown' })
