@@ -52,5 +52,5 @@ Each device has its own switch, so you can be reminded on the phone only.
 
 - Tasks have a day, not an hour. There is no calendar of appointments, and no link to one.
 - Reminders come on the due day only, not before it and not for the scheduled day.
-- A task cannot wait for another one.
+- A task can show what blocks it (a `blocked_by` property), but it does not wait for it.
 - The states are fixed: to do, doing, done and cancelled.

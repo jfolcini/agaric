@@ -81,7 +81,7 @@ NEW
 - Start typing on an empty day of the journal, and drag a line onto another day.
 - Highlight text over several blocks and type: your words replace it.
 - Turn a line into a page of its own from its menu.
-- Click a task's repeat, or a table's filter, to change it in place.
+- Click a task's repeat, or a table's filter, to change it.
 - Tabs have a menu, and a right click on Back lists the steps you came by.
 - Set a shortcut by pressing its keys. Shortcuts work on every keyboard layout.
 - Exports from Notion, Logseq and Apple Notes arrive as they were.
