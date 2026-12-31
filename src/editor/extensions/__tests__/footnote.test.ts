@@ -205,6 +205,13 @@ describe('the footnote reference node (#6033)', () => {
     expect(notified).toHaveBeenCalledExactlyOnceWith(t('editor.footnoteMissing'))
   })
 
+  it('a click on the number of a note still being written says nothing', () => {
+    const notified = vi.spyOn(notify, 'info')
+    const [own] = refs(blockEditor('[^4]: note')) as [HTMLElement]
+    own.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(notified).not.toHaveBeenCalled()
+  })
+
   it('a click on the number that opens a definition goes back, in block mode too', () => {
     const onNavigate = vi.fn()
     const ed = blockEditor('[^a]: alpha, see [^a]', () => numbering, onNavigate)

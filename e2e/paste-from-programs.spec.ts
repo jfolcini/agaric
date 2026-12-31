@@ -131,6 +131,13 @@ const PASTES: Array<{
     text: 'https://news.example/one\n',
     becomes: ['See https://news.example/one'],
   },
+  {
+    what: 'lines with Windows paths',
+    into: '',
+    after: '',
+    text: 'C:\\.ssh\\.a\nD:\\.b',
+    becomes: ['C:\\\\.ssh\\\\.a\nD:\\\\.b'],
+  },
   ...['vscode', 'jetbrains'].map((name) => ({
     what: `code from ${name}`,
     into: '',
@@ -446,6 +453,25 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
 
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['buy today', 'and bread butter'])
   })
+})
+
+test('the pictures Word leaves out of a paste below a selected line are told of @editor', async ({
+  page,
+}) => {
+  const { pageId, ids } = await seedPage(page, 'From Word', [[0, 'the line']])
+  await openPageByTitle(page, 'From Word')
+  await focusBlockById(page, ids[0] as string)
+  await copyFrom(
+    page,
+    'Bread\r\n',
+    '<p class=MsoNormal>Bread<img width=40 height=40 src="file:///C:/Temp/image001.png"></p>',
+  )
+  // The first Escape leaves the text with its line selected.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+v')
+
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['the line', 'Bread'])
+  await expect(page.getByText('The pictures in this text could not be pasted.')).toBeVisible()
 })
 
 for (const mode of ['block', 'page'] as const)

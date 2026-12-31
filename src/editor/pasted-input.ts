@@ -16,7 +16,9 @@ import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
 import { type CopiedForms, lastCopied, plainCopySource } from '@/lib/clipboard'
 import { carriesFiles } from '@/lib/file-drag'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { carriesPage } from '@/lib/page-drag'
 
 export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
@@ -60,15 +62,19 @@ function pictureOf(type: string, data: string): File | null {
 /**
  * A clipboard of another program without the pictures its HTML holds in itself (`data:`), whose
  * bytes no text should hold, and those as files to attach. The plain text of a picture alone is what
- * describes it, and goes with it.
+ * describes it, and goes with it. Word and LibreOffice name theirs by a file on disk instead, which
+ * no page may read: a message says that they stay behind.
  */
 export function takePictures(
   html: string,
   plain: string,
 ): { html: string; plain: string; pictures: File[] } {
-  if (!html.includes('data:image/') || html.includes('data-pm-slice'))
+  if (!/data:image\/|src="?file:/i.test(html) || html.includes('data-pm-slice'))
     return { html, plain, pictures: [] }
   const { body } = new DOMParser().parseFromString(html, 'text/html')
+  if (body.querySelector('img[src^="file:"]') !== null) {
+    notify.info(t('block.picturesNotPasted'), { id: 'pictures-not-pasted' })
+  }
   const pictures: File[] = []
   for (const img of body.querySelectorAll('img[src^="data:"]')) {
     const [, type, data] =

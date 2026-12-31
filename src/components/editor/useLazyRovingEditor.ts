@@ -172,8 +172,8 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
       getMarkdown() {
         return live()?.getMarkdown() ?? null
       },
-      splitAtCaret() {
-        return live()?.splitAtCaret() ?? null
+      splitAtCaret(tableAsText) {
+        return live()?.splitAtCaret(tableAsText) ?? null
       },
       get originalMarkdown() {
         const handle = live()

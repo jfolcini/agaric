@@ -258,9 +258,11 @@ export function useBlockCopy({
       const blocks = isForHighlight(document.activeElement) ? highlightFrom(target) : []
       if (blocks.length === 0) return null
       return (clipboardData: DataTransfer) =>
-        removeOnceLoaded(blocks, () => pasteAtCaret(() => rovingEditorRef.current, clipboardData))
+        removeOnceLoaded(blocks, () =>
+          pasteAtCaret(pageStore, () => rovingEditorRef.current, clipboardData),
+        )
     },
-    [rovingEditorRef, highlightFrom, removeOnceLoaded],
+    [pageStore, rovingEditorRef, highlightFrom, removeOnceLoaded],
   )
   // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, `Ctrl+X`, Delete and
   // Backspace remove it, what is typed or composed replaces it, Escape drops it, and a right-click

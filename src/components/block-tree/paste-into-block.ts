@@ -28,8 +28,8 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
+import { clearHistory } from '@/editor/clear-history'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
-import { holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
 import { pasteFiles } from '@/editor/pasted-input'
 import { asLinesOf } from '@/editor/pasted-text'
@@ -46,7 +46,7 @@ import type { TodoState } from '@/lib/task-states'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
-import { settlePendingSaves, trackPendingSave } from '@/stores/unmount-flush'
+import { classifyUnmountFlush, settlePendingSaves, trackPendingSave } from '@/stores/unmount-flush'
 
 export interface PasteIntoBlockTarget {
   /** The focused block the paste lands in. */
@@ -194,6 +194,7 @@ async function undoPaste(
  * the undo entry open now and not in the editor's own history.
  */
 export async function pasteAtCaret(
+  pageStore: StoreApi<PageBlockState>,
   rovingEditor: () => RovingEditorHandle | null,
   clipboardData: DataTransfer,
 ): Promise<void> {
@@ -204,12 +205,21 @@ export async function pasteAtCaret(
     new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
   )
   await settlePendingSaves(id)
-  const pasted = rovingEditor()?.getMarkdown() ?? null
+  const { activeBlockId, editor } = rovingEditor() ?? {}
+  // Before the save has answered: a Ctrl+Z meanwhile takes the entry, not the paste alone.
+  if (activeBlockId === id && editor) clearHistory(editor)
   await flushActiveDraft()
-  const editor = rovingEditor()
-  // A word composed since keeps its own undo step.
-  if (pasted === null || editor?.activeBlockId !== id || editor.getMarkdown() !== pasted) return
-  editor.mount(id, pasted, { cursorPlacement: holdEditorSelection(editor.editor) ?? 'end' })
+  const handle = rovingEditor()
+  const text = handle?.getMarkdown() ?? null
+  if (handle?.activeBlockId !== id || text === null) return
+  const { originalMarkdown: loaded, storedMarkdown: baseText, mountCount } = handle
+  if (text === baseText || classifyUnmountFlush(loaded, text).kind === 'edit') return
+  // A tag, property line or task marker is read as one when the block is left. Until then the paste
+  // is saved as it reads, to be in the entry too.
+  if (!(await pageStore.getState().edit(id, text, { baseText }))) return
+  if (rovingEditor()?.activeBlockId !== id || rovingEditor()?.mountCount !== mountCount) return
+  handle.markCommitted(text)
+  handle.readAsTyped(loaded)
 }
 
 /** Paste `payload` into the target block; see the module doc. */

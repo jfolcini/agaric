@@ -43,6 +43,7 @@ import {
 } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
+import { deleteSelected } from '@/editor/table-edit'
 import { announce } from '@/lib/announcer'
 import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -2114,6 +2115,59 @@ describe('Shift+Down and Shift+Up with a table on the way', () => {
       expect((selection as CellSelection).isRowSelection()).toBe(true)
     },
   )
+
+  it.each([
+    ['full', SMALL_TABLE],
+    ['empty at its end', '| h | i |\n| --- | --- |\n| a |  |'],
+    ['empty but for its headings', '| h | i |\n| --- | --- |\n|  |  |'],
+  ])('and Backspace or a cut leave nothing of a table that is %s', (_, table) => {
+    for (const erase of [
+      (ed: Editor) => press(ed, 'Backspace'),
+      (ed: Editor) => press(ed, 'Delete'),
+      (ed: Editor) => ed.view.dispatch(deleteSelected(ed.state)),
+    ]) {
+      const ed = build([
+        [A, 0, 'above'],
+        [B, 0, table],
+      ])
+      vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+      caret(ed, 0, 2)
+      extend('ArrowDown')
+      erase(ed)
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'ab']])
+      expect(ends()[1]).toEqual([0, 2])
+      ed.destroy()
+
+      const two = build([
+        [A, 0, table],
+        [B, 0, table],
+        [C, 0, 'below'],
+      ])
+      vi.spyOn(two.view, 'endOfTextblock').mockReturnValue(true)
+      caret(two, 2, 0)
+      extend('ArrowUp')
+      erase(two)
+      expect(rowsOf(two.state.doc)).toEqual([
+        [A, 0, ''],
+        [C, 0, 'below'],
+      ])
+      two.destroy()
+    }
+  })
+
+  it('and Backspace keep the cells left with text after the selection', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+    ])
+    const { doc, tr } = ed.state
+    ed.view.dispatch(
+      tr.setSelection(TextSelection.create(doc, posIn(ed, 0, 2), startOf(doc, 1) + 6)),
+    )
+    expect(ed.state.selection.$head.parent.textContent).toBe('h')
+    press(ed, 'Backspace')
+    expect(ed.state.doc.textContent).toContain('iab')
+  })
 
   it('take two tables that start the page, from the start of the line below', () => {
     editor = openPage([

@@ -350,6 +350,58 @@ it('an undo of the page waits for a write on a page not known, too', async () =>
   expect(undoHolds(PAGE)).toEqual([])
 })
 
+it('an undo of a change over two pages waits for a newer one still being saved on the other', async () => {
+  const warned = vi.spyOn(toast, 'warning')
+  const OTHER = SEED_IDS.PAGE_QUICK_NOTES
+  const both = [{ device_id: 'd', seq: 1 }]
+  const { onNewAction, undo } = useUndoStore.getState()
+  await holdUndoWhile(PAGE, async () => onNewAction(PAGE, both), [OTHER])
+
+  const saved = holdUndo(OTHER)
+  const undone = undo(PAGE)
+  onNewAction(OTHER, [{ device_id: 'd', seq: 2 }], undefined, { merge: false })
+  saved()
+
+  expect(await undone).toBeNull()
+  expect(warned.mock.calls.map(([message]) => message)).toEqual([
+    'Undo the newer change on the other page first',
+  ])
+  expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('undo_'))).toEqual([])
+})
+
+it('an undo of a change over two pages takes nothing once its page has a newer one', async () => {
+  const OTHER = SEED_IDS.PAGE_QUICK_NOTES
+  const { onNewAction, undo } = useUndoStore.getState()
+  const both = [{ device_id: 'd', seq: 1 }]
+  await holdUndoWhile(PAGE, async () => onNewAction(PAGE, both), [OTHER])
+
+  const saved = holdUndo(OTHER)
+  const undone = undo(PAGE)
+  onNewAction(PAGE, [{ device_id: 'd', seq: 2 }], undefined, { merge: false })
+  saved()
+
+  expect(await undone).toBeNull()
+  expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('undo_'))).toEqual([])
+})
+
+it('a redo of a change over two pages waits for a newer one still being saved on the other', async () => {
+  const OTHER = SEED_IDS.PAGE_QUICK_NOTES
+  const { onNewAction, undo, redo } = useUndoStore.getState()
+  const page = await loadedPage()
+  await holdUndoWhile(PAGE, async () => {
+    await page.getState().edit(FIRST, 'edited')
+  }, [OTHER])
+  expect(await undo(PAGE)).not.toBeNull()
+
+  const saved = holdUndo(OTHER)
+  const redone = redo(PAGE)
+  onNewAction(OTHER, [{ device_id: 'd', seq: 2 }], undefined, { merge: false })
+  saved()
+
+  expect(await redone).toBeNull()
+  expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd.startsWith('redo_'))).toEqual([])
+})
+
 it('an undo pressed before an alias change answered is sent after its entry is pushed', async () => {
   const { result } = renderHook(() => usePageAliases(PAGE, translate))
   await act(async () => undefined)

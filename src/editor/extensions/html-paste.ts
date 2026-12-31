@@ -70,7 +70,7 @@ import { htmlToOutline } from '@/editor/inline-turndown'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import { ownCopy, pasteFiles, takePictures } from '@/editor/pasted-input'
-import { outsideText } from '@/editor/pasted-text'
+import { asNamed, outsideText } from '@/editor/pasted-text'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
@@ -369,24 +369,6 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
   }
 }
 
-/**
- * A code span and inline math, whose backslashes are their own, an address, a query as Agaric copies
- * it, then each sign `asNamed` keeps.
- */
-const NAMED_SIGNS_RE =
-  /https?:\/\/\S+|\{\{query .*?\}\}|(`+)(?!`).*?(?<!`)\1(?!`)|\$(?![\s\d$])[^$]*\$|\\|(?<![\p{L}\p{N}\p{M}_])__[\p{L}\p{N}\p{M}_]+__(?![\p{L}\p{N}\p{M}_])|(?<=[\p{L}\p{N}\p{M}])\*(?=[\p{L}\p{N}\p{M}])/gu
-
-/**
- * `line` of another program with the signs of a path, a pattern or a name (`C:\.ssh`, `__init__`,
- * `a*b*c`) escaped, so it reads as copied; the Markdown around them still reads.
- */
-function asNamed(line: string): string {
-  return line.replace(NAMED_SIGNS_RE, (found) => {
-    if (found.startsWith('__')) return found.replaceAll('_', '\\_')
-    return found === '\\' || found === '*' ? `\\${found}` : found
-  })
-}
-
 /** Marks a paste the app puts in itself, which has no `uiEvent` as ProseMirror's own has. */
 export const LANDED = 'pasteLanded'
 
@@ -461,7 +443,7 @@ function pasteWithoutHtml(
   if (isTaskPasteLine(text, view.state)) return false
   const inside = inTableOrList(view.state.selection.$from)
   if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
-    return pasteOneLine(view, text, source)
+    return pasteOneLine(view, own?.text ?? plainText, source)
   }
   // Front matter alone reads as no block, which the block path refuses.
   if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
