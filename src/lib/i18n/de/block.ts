@@ -102,6 +102,7 @@ export const block: Record<string, string> = {
     'Die Seite wurde nach dem Einfügen geändert, daher lässt sich das Einfügen hier nicht mehr rückgängig machen',
   'block.picturesNotPasted':
     'Die Bilder in diesem Text konnten nicht eingefügt werden. Kopiere jedes einzeln.',
+  'block.pasting': 'Wird eingefügt…',
   'moveToPage.title': 'Auf Seite verschieben',
   'moveToPage.description':
     'Wähle die Seite, auf die die Blöcke verschoben werden. Sie kommen an ihr Ende.',
@@ -213,8 +214,8 @@ export const block: Record<string, string> = {
   'status.syncError': 'Fehler',
   'status.syncOffline': 'Offline',
   'status.syncStateLabel': 'Sync-Status: {{state}}',
-  'status.peerLabel_one': 'Gegenstelle',
-  'status.peerLabel_other': 'Gegenstellen',
+  'status.peerLabel_one': 'Gerät',
+  'status.peerLabel_other': 'Geräte',
   'status.lastSyncedLabel': 'Zuletzt synchronisiert',
   'status.importingMessage': 'Wird importiert...',
   'blockTree.updateFailedMessage':

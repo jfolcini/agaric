@@ -177,20 +177,11 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
     expect(await toggle.getAttribute('aria-checked')).toBe('false')
     await toggle.click()
     await $(TIME_INPUT).waitForEnabled({ timeout: ACTION_TIMEOUT })
-    // WebKitGTK's time field ignores WebDriver keys, so set the value the way
-    // React reads it: the native setter, then an `input` event.
-    await browser.execute(
-      (sel: string, value: string) => {
-        const input = document.querySelector<HTMLInputElement>(sel)
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
-          input,
-          value,
-        )
-        input?.dispatchEvent(new Event('input', { bubbles: true }))
-      },
-      TIME_INPUT,
-      time,
-    )
+    // Typed over the time that is there.
+    await $(TIME_INPUT).click()
+    await browser.keys(['Control', 'a'])
+    await typeInputVerified(TIME_INPUT, time)
+    await browser.keys(['Enter'])
 
     await navigateTo('Journal')
     expect(await reminderSettingsShown(time)).toEqual({ enabled: 'true' })

@@ -172,13 +172,15 @@ export const block: Record<string, string> = {
 
   // Translators: Toast (brief pop-up message) after pasting several blocks; {{count}} = blocks.
   // "Paste as text" is its button that undoes the paste and puts the text into one block instead.
-  // The last string is a toast when that undo is no longer possible.
+  // The next string is a toast when that undo is no longer possible. The last one is a toast while
+  // a long paste is still being written.
   'block.pastedBlocks_one': 'Pasted {{count}} block',
   'block.pastedBlocks_other': 'Pasted {{count}} blocks',
   'block.pasteAsText': 'Paste as text',
   'block.pasteUndoStale': 'The page changed after the paste, so it can no longer be undone here',
   // The program copied from names its pictures by a file on its own disk, which cannot be read.
   'block.picturesNotPasted': 'The pictures in this text could not be pasted. Copy each one alone.',
+  'block.pasting': 'Pasting…',
 
   // Translators: *Move to page…* window, opened from a block's menu, the selection bar or /move:
   // it searches this space's pages; {{name}} = the typed text; leaveLink is a checkbox.
@@ -331,7 +333,7 @@ export const block: Record<string, string> = {
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.
-  // "Peer(s)" = your other paired devices.
+  // "Device(s)" = your other paired devices.
   'status.syncStatusTitle': 'Sync status',
   'status.syncIdle': 'Idle',
   'status.syncSyncing': 'Syncing...',
@@ -339,8 +341,8 @@ export const block: Record<string, string> = {
   'status.syncError': 'Error',
   'status.syncOffline': 'Offline',
   'status.syncStateLabel': 'Sync state: {{state}}',
-  'status.peerLabel_one': 'Peer',
-  'status.peerLabel_other': 'Peers',
+  'status.peerLabel_one': 'Device',
+  'status.peerLabel_other': 'Devices',
   'status.lastSyncedLabel': 'Last synced',
 
   // Translators: Progress message while files are being imported.

@@ -369,7 +369,7 @@ test('a search finds a deleted page by a line in it, and Restore brings both bac
   const rows = page.getByTestId('trash-item')
   await expect(rows).toHaveCount(2)
 
-  await page.getByTestId('trash-filter-input').fill('plumber')
+  await page.getByTestId('trash-filter-input').fill('monday plumber')
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('House repairs')
   await expect(rows.getByTestId('trash-item-inside')).toHaveText(

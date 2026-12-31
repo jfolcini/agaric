@@ -131,14 +131,16 @@ export const data: Record<string, string> = {
   // Translators: {{done}} = blocks done in the current file, {{total}} = its number of blocks.
   'data.importingBlocks': 'Block {{done}} of {{total}}',
 
-  // Translators: success toast after an import; {{totalBlocks}} = blocks created, {{count}} = files
-  // (or Evernote notes) imported.
-  'data.importedMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} file',
-  'data.importedMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} files',
+  // Translators: success toast after an import; {{blocks}} = blocks created, one of the first two
+  // texts, {{count}} = files (or Evernote notes) imported.
+  'data.importedBlocks_one': '{{count}} block',
+  'data.importedBlocks_other': '{{count}} blocks',
+  'data.importedMessage_one': 'Imported {{blocks}} from {{count}} file',
+  'data.importedMessage_other': 'Imported {{blocks}} from {{count}} files',
   // Evernote `.enex` aggregate success toast. Each unit is a NOTE (one
   // page per note), so label it "note(s)" rather than the file-worded string.
-  'data.importedNotesMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} note',
-  'data.importedNotesMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} notes',
+  'data.importedNotesMessage_one': 'Imported {{blocks}} from {{count}} note',
+  'data.importedNotesMessage_other': 'Imported {{blocks}} from {{count}} notes',
 
   // Translators: Settings › Data, import result panel, summary line of one imported file;
   // {{title}} = its page's title; {{count}} = blocks created.

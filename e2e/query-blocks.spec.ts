@@ -143,7 +143,7 @@ test.describe('Query block creation @editor @search', () => {
     await typeSlashCommand(page, 'query')
     await page.keyboard.press('Enter')
 
-    await page.getByRole('radio', { name: 'Backlinks' }).click()
+    await page.getByRole('radio', { name: 'Incoming links' }).click()
     const target = page.getByRole('group', { name: 'Target page' })
     await target.getByRole('textbox', { name: 'Search pages' }).fill('Getting')
     await target.getByRole('button', { name: 'Getting Started' }).click()

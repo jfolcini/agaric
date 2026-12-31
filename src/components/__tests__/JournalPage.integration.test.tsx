@@ -368,10 +368,10 @@ async function createToday(
   return day
 }
 
-// The day header's Delete page soft-deleted the page, but the day kept
+// The day header's Move to Trash soft-deleted the page, but the day kept
 // rendering its blocks until a reload. Driven through the tauri-mock, so the
 // delete cascade and every re-read are its real handlers.
-describe('JournalPage — Delete page empties the day (#5358)', () => {
+describe('JournalPage — Move to Trash empties the day (#5358)', () => {
   beforeEach(seedMock)
 
   async function deleteTodayPage(

@@ -2,7 +2,8 @@
 
 Browse every page in the active space.
 Its filter chips are detailed in [../PAGES.md](../PAGES.md).
-The first row is search, then sort, saved views and a **New page** button, which shrinks to an icon in a narrow window.
+The first row is search, then sort, saved views and a **New page** button.
+In a narrow window, and beside the sidebar in half a screen, sort and **New page** are icons, and a **⋮** menu holds the saved views, *Templates* and *Advanced query*.
 Search takes focus when you open the view with a mouse or trackpad, never on a touch screen, so a phone's keyboard does not cover the list.
 Search finds a title that holds every word typed, in any order.
 It looks through every page, loading the rest of the list while it finds few or none.

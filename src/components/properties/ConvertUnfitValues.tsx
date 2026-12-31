@@ -39,6 +39,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
+import { TimeInput } from '@/components/ui/time-input'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap, validationCode } from '@/lib/app-error'
 import type {
@@ -262,11 +263,9 @@ function AllDaysTime({
   const [time, setTime] = useState('00:00')
   return (
     <div className="flex items-center gap-2">
-      <Input
-        className="w-auto"
-        type="time"
+      <TimeInput
         value={time}
-        onChange={(e) => setTime(e.target.value)}
+        onTime={setTime}
         aria-label={t('propertiesView.convertAllDaysTimeLabel')}
       />
       <Button variant="outline" disabled={time === ''} onClick={() => onSet(time)}>

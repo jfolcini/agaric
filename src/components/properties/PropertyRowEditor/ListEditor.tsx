@@ -36,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { splitListItems } from '@/lib/property-list'
 import { readNumber, savePropertyList } from '@/lib/property-save-utils'
+import { trackWrite } from '@/lib/unanswered-writes'
 import { unsavedField } from '@/lib/unsaved-field'
 
 export interface ListEditorProps {
@@ -81,7 +82,7 @@ export function ListEditor({
   const save = async (next: PropertyList): Promise<boolean> => {
     if (next === held.current) return true
     try {
-      const refs = await savePropertyList(blockId, prop.key, next)
+      const refs = await trackWrite(savePropertyList(blockId, prop.key, next))
       held.current = next
       onWritten?.(refs)
       return true

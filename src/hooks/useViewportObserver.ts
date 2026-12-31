@@ -256,6 +256,9 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
         for (const entry of entries) {
           const id = (entry.target as HTMLElement).dataset['blockId']
           if (!id) continue
+          // Laid out nowhere for a frame, as a stylesheet arrives: neither off screen nor 0 px tall.
+          if (entry.boundingClientRect.width === 0 && entry.boundingClientRect.height === 0)
+            continue
           const set = offscreenIdsRef.current
           if (entry.isIntersecting && set.has(id)) {
             pendingHydration.add(id)

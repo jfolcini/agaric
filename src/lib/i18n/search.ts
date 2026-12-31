@@ -178,7 +178,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Scheduled date',
   'search.filterCategory.lastEdited': 'Last edited',
   'search.filterCategory.prop': 'Property',
-  'search.filterCategoryTip': 'Type `tag:` or `path:` directly to skip this menu',
+  'search.filterCategoryTip': 'Type tag: or path: directly to skip this menu',
 
   // Translators: Search view: aria-label of a filter chip's remove button; {{token}} = the chip
   // text, e.g. "tag:#work".
@@ -417,9 +417,9 @@ export const search: Record<string, string> = {
   // Translators: Search view: screen-reader name of a valid filter chip; {{value}} = the chip text.
   'search.filterGroupLabel': 'Filter: {{value}}',
 
-  // Translators: Search view, regex mode: only passes {{message}} (the error text) through; keep it
-  // as is.
-  'search.invalidRegex': '{{message}}',
+  // Translators: Search view, regex mode: the pattern typed cannot be read; {{message}} = what is
+  // wrong with it, in English from the search engine, e.g. "unclosed group".
+  'search.invalidRegex': 'This pattern is not valid: {{message}}',
 
   // Generic (non-regex) search failure: announced in the live
   // region and shown as a visible inline error state.

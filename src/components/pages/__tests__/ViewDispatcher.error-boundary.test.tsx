@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { ViewDispatcher, type ViewDispatcherProps } from '@/components/pages/ViewDispatcher'
+import { t } from '@/lib/i18n'
 
 vi.mock('@/components/JournalPage', () => ({
   JournalPage: () => <div data-testid="journal-mock" />,
@@ -56,7 +57,7 @@ afterEach(() => {
 describe('ViewDispatcher — a crashed view keeps its error panel to itself (#6554)', () => {
   it('leaving a crashed view renders the next view, not the panel', async () => {
     const { rerender } = render(<ViewDispatcher {...props({ currentView: 'pages' })} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('pages blew up')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errorBoundary.dataSafe'))
 
     rerender(<ViewDispatcher {...props({ currentView: 'journal' })} />)
 
@@ -70,7 +71,7 @@ describe('ViewDispatcher — a crashed view keeps its error panel to itself (#65
     const { rerender } = render(
       <ViewDispatcher {...props({ currentView: 'page-editor', activePage: pageA })} />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('page A blew up')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errorBoundary.dataSafe'))
 
     rerender(<ViewDispatcher {...props({ currentView: 'page-editor', activePage: pageB })} />)
     expect(await screen.findByTestId('page-editor-PAGE_B')).toBeInTheDocument()
@@ -78,7 +79,7 @@ describe('ViewDispatcher — a crashed view keeps its error panel to itself (#65
 
     // Returning re-renders page A, which throws again: its own panel, as a view does.
     rerender(<ViewDispatcher {...props({ currentView: 'page-editor', activePage: pageA })} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('page A blew up')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errorBoundary.dataSafe'))
   })
 
   it("the crashed view's panel has no a11y violations", async () => {

@@ -23,10 +23,13 @@
 
 import {
   ACTION_TIMEOUT,
+  NAV_TIMEOUT,
   dismissWelcomeModalIfPresent,
   importMarkdownPage,
+  navigateTo,
   openJournalBlockEditor,
   openPageTitled,
+  pageEntryTitled,
   runScopedMarker,
   typeMarkerVerified,
   typeVerified,
@@ -162,6 +165,41 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     })
     expect(room.right).toBeLessThan(20)
     expect(room.left).toBeGreaterThan(100)
+  })
+
+  // WebKit lays the rows out as nothing while a stylesheet arrives, which KaTeX's does with the
+  // first formula after a start; Chromium does not. No test before this one may draw a formula.
+  it('keeps the rows on screen drawn as the first formula’s stylesheet arrives (#8058)', async () => {
+    const title = runScopedMarker('formula')
+    const lines = Array.from({ length: 24 }, (_, i) => `- line ${i} has $x^2$ in it\n`)
+    await importMarkdownPage(title, lines.join(''))
+    await navigateTo('Pages')
+    await pageEntryTitled(title).waitForClickable({ timeout: NAV_TIMEOUT })
+    // In one script that never asks for the layout until the end: asked for it, as every wait of
+    // WebDriver does, WebKit lays the rows out in full.
+    const seen = await browser.execute(async (name: string) => {
+      const emptied = new Set<string | undefined>()
+      new MutationObserver(() => {
+        for (const row of document.querySelectorAll<HTMLElement>('[data-placeholder]')) {
+          emptied.add(row.dataset['blockId'])
+        }
+      }).observe(document.body, { subtree: true, childList: true, attributes: true })
+      const hasSheet = () =>
+        [...document.styleSheets].some(({ href }) => href?.includes('KatexMath') === true)
+      const before = hasSheet()
+      document.querySelector<HTMLElement>(`span[data-page-title="${name}"]`)?.click()
+      const givenUp = Date.now() + 20_000
+      while (!hasSheet() && Date.now() < givenUp) await new Promise((done) => setTimeout(done, 20))
+      for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame)
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-block-id]')]
+      const onScreen = rows.filter((row) => row.getBoundingClientRect().top < innerHeight)
+      return {
+        before,
+        after: hasSheet(),
+        emptied: onScreen.filter((row) => emptied.has(row.dataset['blockId'])).length,
+      }
+    }, title)
+    expect(seen).toEqual({ before: false, after: true, emptied: 0 })
   })
 
   it('draws no frame round the pane when a key scrolls it', async () => {

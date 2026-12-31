@@ -1355,7 +1355,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await page.keyboard.press('e')
       await page.keyboard.press('Backspace')
       await paste(page, 'pasted')
-      await page.getByRole('menuitem', { name: 'Delete page' }).click()
+      await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toBeVisible()
       await page.keyboard.press('x')

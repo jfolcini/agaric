@@ -198,13 +198,13 @@ describe('the message of a page undo or redo (#7599)', () => {
     await act(() => store.getState().createBelow(idOf('Third idea'), 'Fourth idea'))
 
     await undo()
-    await expectMessage('Undid create block: “Fourth idea”')
+    await expectMessage('Undid new block: “Fourth idea”')
     await redo()
-    await expectMessage('Redid create block: “Fourth idea”')
+    await expectMessage('Redid new block: “Fourth idea”')
     await undo()
-    await expectMessage('Undid create block: “Fourth idea”')
+    await expectMessage('Undid new block: “Fourth idea”')
     await redo()
-    await expectMessage('Redid create block: “Fourth idea”')
+    await expectMessage('Redid new block: “Fourth idea”')
   })
 
   it('shows the first line of a long text as it reads on the page, shortened', async () => {
@@ -229,7 +229,7 @@ describe('the message of a page undo or redo (#7599)', () => {
     await undo()
     await expectMessage('Undid edit: “typed into it”')
     await undo()
-    await expectMessage('Undid create block')
+    await expectMessage('Undid new block')
     await undo()
     await expectMessage('Undid edit: “First idea”')
   })

@@ -23,6 +23,7 @@
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -216,6 +217,28 @@ async function waitForMaximized(): Promise<void> {
     timeout: ACTION_TIMEOUT,
     timeoutMsg: 'the window is not maximized',
   })
+}
+
+/** What the web view paints where the page paints nothing. */
+async function colourBehindPage(): Promise<number[]> {
+  const style = (css: string) =>
+    browser.execute((text: string) => {
+      document.documentElement.style.cssText = text
+      document.body.style.cssText = text
+    }, css)
+  await style('background: transparent !important')
+  await browser.execute(() => document.getElementById('root')?.style.setProperty('opacity', '0'))
+  const png = await browser.takeScreenshot()
+  await style('')
+  await browser.execute(() => document.getElementById('root')?.style.removeProperty('opacity'))
+  return browser.execute(async (base64: string) => {
+    const picture = new Image()
+    picture.src = `data:image/png;base64,${base64}`
+    await picture.decode()
+    const context = document.createElement('canvas').getContext('2d')
+    context?.drawImage(picture, 0, 0)
+    return [...(context?.getImageData(5, 5, 1, 1).data ?? [])].slice(0, 3)
+  }, png)
 }
 
 /** Leave every save unanswered until the returned function is called. */
@@ -422,6 +445,57 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
       timeout: ACTION_TIMEOUT,
       timeoutMsg: 'the icon did not come back with the app',
     })
+  })
+
+  it('Ctrl+Q ends the app too, while closing its window would not, and keeps the size (#8058)', async () => {
+    expect(await invoke('get_keep_running')).toBe(true)
+    const size = () => browser.execute(() => `${window.innerWidth},${window.innerHeight}`)
+    const before = await size()
+    const resize = (to: string) =>
+      xdotool('windowsize', '--sync', xdotool('getactivewindow'), ...to.split(','))
+    const opensAt = (wanted: string) =>
+      browser.waitUntil(async () => (await size()) === wanted, {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: `the window is not ${String(wanted)}`,
+      })
+    resize('940,660')
+    await opensAt('940,660')
+    pressChord('ctrl+q')
+    await waitForNoApp()
+
+    await browser.reloadSession()
+    await waitForAppReady()
+    await opensAt('940,660')
+    resize(before)
+    await opensAt(before)
+  })
+
+  it('opens on the colour and at the size kept for it, and keeps its own (#8058)', async () => {
+    // The page's own pixels: the window-state plugin's are the screen's, so a screen of another
+    // scale would halve or double the window.
+    const kept = join(appVaultDir(), 'window-start.json')
+    const read = () => JSON.parse(readFileSync(kept, 'utf8'))
+    const size = () => browser.execute(() => [window.innerWidth, window.innerHeight])
+    const before = await size()
+    const hasSize = (wanted: number[]) =>
+      browser.waitUntil(async () => String(await size()) === String(wanted), {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: `the window is not ${String(wanted)}`,
+      })
+    await restartApp('close', () => {
+      writeFileSync(kept, JSON.stringify({ background: [200, 30, 30], size: [820, 610] }))
+    })
+
+    await hasSize([820, 610])
+    expect(await colourBehindPage()).toEqual([200, 30, 30])
+    expect(read().background).not.toEqual([200, 30, 30])
+
+    xdotool('windowsize', '--sync', xdotool('getactivewindow'), ...before.map(String))
+    await hasSize(before)
+    await closeWindow()
+    expect(read().size).toEqual(before)
+    launchAgain()
+    await waitForWindow('visible')
   })
 
   it('Quit keeps a save that waits behind an unanswered one', async () => {

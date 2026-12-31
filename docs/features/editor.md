@@ -432,7 +432,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 ## Drafts (autosave)
 
 While you type in a block, its text is also kept locally every few seconds; if the app crashes or is closed mid-edit, that text is restored on the next start.
-Closing the window, *Quit* in the tray and, on Linux and macOS, a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
+Closing the window, *Quit* in the tray, *Quit Agaric*, `Ctrl+Q` and, on Linux and macOS, a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
 On macOS so do `Cmd+Q`, *Quit* in the app menu and in the Dock's menu, logging out and shutting down.
 A restart from inside Agaric and the installation of an update wait for them too.
 On Windows, logging out, shutting down and restarting ask for those saves first and wait for them: for less than the five seconds Windows gives an app, and for less than one when the shutdown is forced.
@@ -547,6 +547,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Pictures inside a copied page or document are attached where the pasted text ends; Word gives its own only as files on the disk, which cannot be read, and a message says they were left out.
   Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, an emoji from Gmail or Slack as the character, and a Windows path with its backslashes.
   A line break at the end of a copied line is left out.
+  A long paste shows *Pasting…* until its blocks are in.
 - **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
   Words dragged from the line you are writing in move there; hold `Ctrl` (`Option` on a Mac) to copy them.
 - **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.

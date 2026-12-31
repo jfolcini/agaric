@@ -4,6 +4,8 @@
  * canonical, unmodified default bindings keyed by stable shortcut id.
  */
 
+import { isWebKitGtk } from '@/lib/platform'
+
 export interface ShortcutBinding {
   id: string
   keys: string
@@ -829,6 +831,13 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + N',
     category: 'keyboard.category.global',
     description: 'keyboard.createNewPage',
+  },
+  {
+    id: 'quitApp',
+    // macOS has ⌘Q in the app's menu, and Windows Alt+F4.
+    keys: isWebKitGtk() ? 'Ctrl + Q' : '',
+    category: 'keyboard.category.global',
+    description: 'keyboard.quitApp',
   },
   {
     id: 'openSettings',

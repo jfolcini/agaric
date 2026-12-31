@@ -491,7 +491,8 @@ describe('a query table cell against the mock backend', () => {
       const { popover, date } = await openLent(user)
       // From the keyboard: Enter on the date's button opens its editor, not the cell again.
       await user.keyboard('{Enter}')
-      await user.type(await screen.findByRole('textbox'), '2099-01-20{Enter}')
+      const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+      await user.type(field, '2099-01-20{Enter}')
       await waitFor(() => expect(date).toHaveFocus())
       await user.tab()
       const day = before.replace('15', '20')

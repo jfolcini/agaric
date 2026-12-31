@@ -10,7 +10,6 @@ export const tags: Record<string, string> = {
   'tags.duplicateName': 'Ein Tag mit diesem Namen existiert bereits.',
   'tags.nameHasWhitespace':
     'Ein Tag-Name darf keine Leerzeichen enthalten. Verwende stattdessen -, wie in deep-work.',
-  'tags.renameSuccess': 'Tag erfolgreich umbenannt.',
   'tags.renameFailed': 'Tag konnte nicht umbenannt werden',
   'tags.renameTitle': 'Tag umbenennen',
   'tags.renameDescription': 'Gib einen neuen Namen für diesen Tag ein.',
@@ -63,6 +62,7 @@ export const tags: Record<string, string> = {
   'tags.pageTitleTaken':
     'Ein Tag und seine Notizseite werden gemeinsam umbenannt, und eine andere Seite oder ein anderer Tag trägt diesen Namen bereits. Benenne diese zuerst um oder lösche sie.',
   'tags.addFailed': 'Tag konnte nicht hinzugefügt werden',
+  'tags.removeFailed': 'Tag konnte nicht entfernt werden',
   'tags.deleteFailed': 'Tag konnte nicht gelöscht werden',
   'tags.createFailed': 'Tag konnte nicht erstellt werden',
   'tagList.deleteTagLabel': 'Tag löschen',

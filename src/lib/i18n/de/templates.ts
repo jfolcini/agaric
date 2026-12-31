@@ -44,7 +44,7 @@ export const templates: Record<string, string> = {
   'templates.variablesMore': '+{{n}} weitere',
 
   'templates.removeTemplateFailed': 'Vorlagenstatus konnte nicht entfernt werden',
-  'templates.templateRemoved': 'Vorlagenstatus von {{name}} entfernt',
+  'templates.templateRemoved': '{{name}} ist keine Vorlage mehr',
   'templates.journalTooltip':
     'Diese Vorlage wird beim Erstellen neuer Journaleinträge automatisch angewendet',
   'templates.removeConfirmTitle': '„{{name}}“ nicht mehr als Vorlage verwenden?',

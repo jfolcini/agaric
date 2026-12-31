@@ -112,7 +112,7 @@ test.describe('Block-level undo/redo @editor', () => {
     // The first press takes back the text, the second the block.
     await pageHistory(page, 'Control+z', 'Undid edit')
     await expect.poll(() => storedText(page, id)).toBe('')
-    await pageHistory(page, 'Control+z', 'Undid create block')
+    await pageHistory(page, 'Control+z', 'Undid new block')
     await expect.poll(() => storedText(page, id)).toBeNull()
 
     await reopenPage(page, 'Getting Started')
@@ -219,10 +219,10 @@ test.describe('Block-level undo/redo @editor', () => {
     const countBefore = await rows(page).count()
     const id = await addTypedBlock(page, 'added, undone and redone')
     await pageHistory(page, 'Control+z', 'Undid edit')
-    await pageHistory(page, 'Control+z', 'Undid create block')
+    await pageHistory(page, 'Control+z', 'Undid new block')
     await expect.poll(() => storedText(page, id)).toBeNull()
 
-    await pageHistory(page, 'Control+y', 'Redid create block')
+    await pageHistory(page, 'Control+y', 'Redid new block')
     await expect.poll(() => storedText(page, id)).toBe('')
     await pageHistory(page, 'Control+y', 'Redid edit')
     await expect.poll(() => storedText(page, id)).toBe('added, undone and redone')
