@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { runSlashCommand } from './domain'
+import { pickDate, runSlashCommand } from './domain'
 import {
   answerHeld,
   expect,
@@ -207,6 +207,43 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expect.poll(() => stored(page, GS_3)).toBe(heading)
     await expectEditing(page, GS_3)
   })
+
+  for (const { command, option, column } of [
+    { command: 'due', option: 'DUE — Set due date on block', column: 'due_date' },
+    {
+      command: 'schedule',
+      option: 'SCHEDULED — Set scheduled date on block',
+      column: 'scheduled_date',
+    },
+  ] as const) {
+    test(`after /${command}, the date is undone first and then the text typed before it`, async ({
+      page,
+    }) => {
+      const date = async () =>
+        (await ipc<Record<typeof column, string | null>>(page, 'get_block', { blockId: GS_3 }))[
+          column
+        ]
+      await focusBlockById(page, GS_3)
+      await page.keyboard.press('End')
+      await page.keyboard.type(' typed')
+      await runSlashCommand(page, command, option)
+      // The date is looked for in the picker, longer than an undo group lasts.
+      await passUndoGroupWindow()
+      await pickDate(page, await page.evaluate(() => new Date().toLocaleDateString('sv')))
+      await expect.poll(date).not.toBeNull()
+      const typed = await stored(page, GS_3)
+      expect(typed).toMatch(/ typed\s*$/)
+
+      await editor(page).focus()
+      await page.keyboard.press('Control+z')
+      await expect.poll(date).toBeNull()
+      expect(await stored(page, GS_3)).toBe(typed)
+      await expect(editor(page)).not.toContainText(`/${command}`)
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
+      await expect(editor(page)).toHaveText(GS_3_TEXT)
+    })
+  }
 
   test('after /p1, the priority is undone first and then the text typed before it', async ({
     page,

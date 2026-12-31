@@ -29,6 +29,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { matchesKeys } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { isMobilePlatform, isWebKitGtk } from '@/lib/platform'
@@ -101,6 +102,10 @@ export function useQuickCaptureShortcut(
         logger.warn('App', 'window operation failed', { op: 'sendAway' }, err),
       )
   }, [quickCaptureOpen])
+  // Closed to the tray with the dialog open, the window comes back because the user wants it.
+  useTauriEventListener<string>('tray', ({ payload }) => {
+    if (payload === 'hide') cameFrom.current = null
+  })
 
   // Storage-event listener that updates the chord state, kept in its
   // own effect so it never tears down between chord-driven re-binds.

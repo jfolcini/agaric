@@ -24,7 +24,7 @@ use agaric_engine::block_ops::{
 use agaric_store::cache::TAG_REF_RE;
 use agaric_store::op::{
     AddTagPayload, CreateBlockPayload, PropertyList, PropertyListItem, PropertyValueFields,
-    RemoveTagPayload, TAG_DEFAULT_TODAY, is_plain_property_key,
+    RemoveTagPayload, TAG_DEFAULT_TODAY,
 };
 use agaric_store::property_names::PropertyNames;
 
@@ -79,11 +79,7 @@ async fn write_defaults(
     }
     let mut declarations: HashMap<(String, String), Option<PropertyDeclaration>> = HashMap::new();
     for write in writes {
-        if !is_plain_property_key(&write.key)
-            && !PropertyNames::of_space(tx, Some(&write.space_id))
-                .await?
-                .holds(&write.key)
-        {
+        if !PropertyNames::space_takes(tx, &write.space_id, &write.key).await? {
             tracing::debug!(key = %write.key, "a tag's default names no property of its space");
             continue;
         }

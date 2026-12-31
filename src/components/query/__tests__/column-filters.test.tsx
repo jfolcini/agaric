@@ -155,9 +155,12 @@ describe('the form', () => {
 
 describe('a query block', () => {
   let saved = ''
+  /** The block's text changes from outside the table, as Ctrl+Z changes it. */
+  let write: (expression: string) => void
 
   function Block({ initial }: { initial: string }): React.ReactElement {
     const [expression, setExpression] = useState(initial)
+    write = setExpression
     return (
       <QueryResult
         expression={expression}
@@ -251,6 +254,10 @@ describe('a query block', () => {
     expect(saved).toBe('prop:kind=book table:true filters:rating:gte:3')
     await waitFor(() => expect(rows()).toBe(2))
     expect(screen.getByRole('button', { name: 'Rating ≥ 3' })).toHaveFocus()
+
+    act(() => write('prop:kind=book table:true filters:rating:gte:4'))
+    await waitFor(() => expect(rows()).toBe(1))
+    expect(screen.getByRole('button', { name: 'Rating ≥ 4' })).toHaveFocus()
   })
 
   it('opens on its rows again after its filter was asked', async () => {

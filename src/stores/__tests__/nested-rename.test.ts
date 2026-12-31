@@ -141,7 +141,7 @@ describe('renameNested', () => {
     expect(notify.success).not.toHaveBeenCalled()
   })
 
-  it('does not count or retitle a page whose title changed meanwhile', async () => {
+  it('says that a page whose title changed meanwhile was left out, and does not retitle it', async () => {
     backend({
       list_all_pages_in_space: () => [page('P1', 'Health/A'), page('P2', 'Health/B')],
       edit_blocks_batch: () => written(['P1']) as never,
@@ -149,7 +149,9 @@ describe('renameNested', () => {
     const done = renameNested(health)
     await answerNestedRename(true)
     await done
-    expect(notify.success).toHaveBeenCalledWith('2 pages renamed')
+    expect(notify.success).toHaveBeenCalledWith(
+      '2 pages renamed. Not renamed: 1, changed in the meantime',
+    )
     expect(useResolveStore.getState().cache.size).toBe(1)
   })
 

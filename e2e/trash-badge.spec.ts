@@ -126,3 +126,32 @@ test('a deleted empty block is in neither the Trash nor its count, one with a fi
   for (const blockId of [empty, withFile])
     await expect(ipc(page, 'get_block', { blockId })).rejects.toThrow()
 })
+
+test('a very long page title is cut on the one line a Trash row has for it @pages', async ({
+  page,
+}) => {
+  await ipc(page, 'edit_block', {
+    blockId: SEED_IDS.PAGE_GETTING_STARTED,
+    toText: 'A very long page title '.repeat(12).trim(),
+  })
+  await ipc(page, 'delete_block', { blockId: GS_1 })
+  await navigateToView(page, 'Trash')
+
+  const row = page.getByTestId('trash-item')
+  const name = row.getByTestId('trash-item-breadcrumb')
+  await expect(name).toContainText('from: A very long page title')
+  for (const width of [390, 700, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const cut = () =>
+      name.evaluate((el) => {
+        const inner = el.closest('[role="row"]')?.getBoundingClientRect()
+        const { right, height } = el.getBoundingClientRect()
+        return {
+          ellipsis: el.scrollWidth > el.clientWidth,
+          inRow: right <= (inner?.right ?? 0),
+          oneLine: height < 24,
+        }
+      })
+    await expect.poll(cut).toEqual({ ellipsis: true, inRow: true, oneLine: true })
+  }
+})

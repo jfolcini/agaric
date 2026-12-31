@@ -1057,7 +1057,7 @@ describe('StaticBlock', () => {
       expect(onNavigate).toHaveBeenCalledWith('P1')
       expect(onFocus).not.toHaveBeenCalled()
 
-      await user.click(screen.getByText('expr: project'))
+      await user.click(screen.getByText('Blocks tagged with project'))
       expect(onFocus).toHaveBeenCalledWith('B1')
       expect(onNavigate).toHaveBeenCalledTimes(1)
       expect(await axe(container)).toHaveNoViolations()

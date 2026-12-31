@@ -123,7 +123,7 @@ export async function fetchPropertyQuery(
         key: params['key'],
         valueText: params['value'] ?? null,
         valueDate: params['date'] ?? null,
-        operator: null,
+        operator: params['operator'] ?? null,
         cursor: pageCursor ?? null,
         limit: paginationLimit(PAGE_SIZE),
         excludeParentId: null,
@@ -498,7 +498,10 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   //   - backend errors → surfaced only on the INITIAL load (no pages yet);
   //     a failed `fetchNextPage` (load-more) does NOT surface as `error`.
   let error: UiCopy | null = null
-  const errorInText = expression.trim() === '' || queryError instanceof QueryValidationError
+  const errorInText =
+    expression.trim() === '' ||
+    queryError instanceof QueryValidationError ||
+    isValidation(queryError)
   if (expression.trim() === '') {
     error = t('query.expressionEmpty')
   } else if (queryError != null) {

@@ -1266,17 +1266,12 @@ async fn validate_ref_targets(
 
 /// Refuse a value under a name beyond a to z the space of `block_id` does not
 /// have, which would make the property ([`agaric_store::property_names`]).
-/// An ASCII name is the payload's validation to refuse.
 async fn refuse_new_property_name(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
     key: &str,
 ) -> Result<(), AppError> {
-    if key.is_ascii() {
-        return Ok(());
-    }
-    let block = BlockId::from_trusted(block_id);
-    if PropertyNames::of_block(conn, &block).await?.holds(key) {
+    if PropertyNames::block_takes(conn, &BlockId::from_trusted(block_id), key).await? {
         return Ok(());
     }
     Err(agaric_store::op::refused_property_key(key))

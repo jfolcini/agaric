@@ -24,7 +24,7 @@ import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
-import { renameFolder, renameNested } from '@/stores/nested-rename'
+import { renamedMessage, renameFolder, renameNested } from '@/stores/nested-rename'
 import { announcePagesMovedOut } from '@/stores/page-move'
 import { notifyRenameFailure, renameRefusal, savePageTitle } from '@/stores/page-rename'
 import { useSpaceStore } from '@/stores/space'
@@ -146,7 +146,7 @@ export function usePageRowMenu({
   const renameOpenFolder = async (from: string, to: string): Promise<UiCopy | null> => {
     if (to === from || spaceId === null) return null
     try {
-      const { ids, opRefs, taken } = await renameFolder(from, to, spaceId)
+      const { ids, left, opRefs, taken } = await renameFolder(from, to, spaceId)
       if (taken) return t('nestedRename.pagesTaken')
       if (ids.length === 0) {
         notify.error(t('nestedRename.pagesFailed'))
@@ -154,7 +154,7 @@ export function usePageRowMenu({
       }
       recordOffPage(ids, opRefs)
       offerUndo(
-        t('nestedRename.pagesDone', { count: ids.length }),
+        renamedMessage('pages', ids.length, left),
         opRefs,
         () => void takeBack(ids, opRefs),
         { kind: 'success' },

@@ -108,6 +108,7 @@
  * existing user's stored value.
  */
 
+import type { ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import type { FilterPrimitive, PageBuffer } from '@/lib/bindings'
 import {
   DEFAULT_LOCAL_GRAPH_HOPS,
@@ -933,11 +934,7 @@ const SIDE_PANE_SHARE_PREFERENCE: PreferenceDefinition<number> = {
 /** Where the open view was when the app was last hidden (`src/hooks/useScrollRestore.ts`). */
 export interface LastPlace {
   viewKey: string
-  place: {
-    blockId: string | null
-    top: number
-    day?: { id: string; top: number }
-  } | null
+  place: ScrollPlace | null
   top: number
 }
 

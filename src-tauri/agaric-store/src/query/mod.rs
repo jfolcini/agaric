@@ -210,25 +210,25 @@ pub enum GroupKey {
     /// appears once per tag it carries (documented multiplicity).
     Tag,
     /// Group by owning page (`b.page_id`). Blocks with no page bucket under
-    /// the rendered key `"none"`.
+    /// the rendered key `""`.
     Page,
-    /// Group by todo state (`b.todo_state`); NULL state → the `"none"`
+    /// Group by todo state (`b.todo_state`); NULL state → the `""`
     /// bucket.
     State,
     /// Group by block type (`b.block_type`), always non-NULL.
     BlockType,
-    /// Group by priority (`b.priority`); NULL → the `"none"` bucket.
+    /// Group by priority (`b.priority`); NULL → the `""` bucket.
     Priority,
     /// Group by a typed property's `value_text` (correlated lookup on
     /// `block_properties` keyed by `key`); blocks lacking the property →
-    /// the `"none"` bucket. `key` is BOUND as a `?` parameter.
+    /// the `""` bucket. `key` is BOUND as a `?` parameter.
     Property {
         /// The property key to read `value_text` for.
         key: String,
     },
     /// Group by a calendar bucket over a date column. `source` selects the
     /// column / op-log timestamp; `unit` selects the granularity.
-    /// Blocks with no date in the source → the `"none"` bucket.
+    /// Blocks with no date in the source → the `""` bucket.
     DateBucket {
         /// Which date the bucket is computed over.
         source: DateField,
@@ -466,7 +466,7 @@ pub struct QueryResultRow {
 ///
 /// `key` is the RENDERED group key — a tag id, page id, todo state /
 /// priority string, block type, date-bucket label (`YYYY-MM-DD`, a week's
-/// being its Monday, or `YYYY-MM`), or the literal `"none"` for the NULL/absent
+/// being its Monday, or `YYYY-MM`), or the literal `""` for the NULL/absent
 /// bucket. `count` is the FULL bucket size (every matched row in the group,
 /// not just the previewed members). `members` is a BOUNDED preview — the
 /// first N members in the engine's default sort — so a huge bucket cannot
@@ -475,7 +475,7 @@ pub struct QueryResultRow {
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryGroup {
-    /// The rendered group key (or `"none"` for the NULL/absent bucket).
+    /// The rendered group key (or `""` for the NULL/absent bucket).
     pub key: String,
     /// The full size of this bucket (independent of the member preview cap).
     pub count: i64,

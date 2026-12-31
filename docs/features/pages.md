@@ -21,7 +21,7 @@ Once an opened view's sort or filters are changed, *Save changes to …* at the 
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
   The folder then stands in place of your own filter chips; they are back when you close its chip or leave *Pages*.
   A `+` on a folder creates a page in it through the New page dialog.
-  The folder's menu, by right-click or a hold, does the same, and *Rename* there renames every page in the folder, with Undo; when one of the new titles is taken, none is renamed.
+  The folder's menu, by right-click or a hold, does the same, and *Rename* there renames every page in the folder, with Undo; when one of the new titles is taken, none is renamed. A page whose title was changed elsewhere in that moment keeps it, and the message counts it.
 - **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where the page's title stands above the rows and *Select* comes first.
 - **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
   Every sort orders all the pages in the space, not just the loaded ones.

@@ -94,10 +94,10 @@ describe('TrashRowItem', () => {
 
   // The page's name comes after the row, which would grow under a press.
   it.each([
-    ['a line of a page', { page_id: 'PAGE_1' }, 1],
-    ['a page', { id: 'PAGE_1', block_type: 'page', page_id: 'PAGE_1' }, 0],
-  ])('%s keeps the line for where it came from only if it has one', (_name, row, lines) => {
-    renderRow({ block: makeRow(row), pageLabel: null })
+    ['is being read', undefined, 1],
+    ['is none', null, 0],
+  ])('keeps a line for its page while the name %s', (_name, pageLabel, lines) => {
+    renderRow({ pageLabel })
     expect(screen.queryAllByTestId('trash-item-breadcrumb')).toHaveLength(lines)
   })
 

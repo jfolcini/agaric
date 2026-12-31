@@ -354,6 +354,25 @@ describe('usePageRowMenu', () => {
       expect(labels()).toEqual(['Create page under Tag'])
     })
 
+    it('says that a page changed in the meantime was left out', async () => {
+      stubInvoke(mockedInvoke, {
+        list_all_pages_in_space: () => pages,
+        edit_blocks_batch: () => ({
+          skipped: ['P1'],
+          op_refs: [{ device_id: 'D', seq: 7 }],
+        }),
+        batch_resolve: () => [],
+        list_all_tags_in_space: () => [],
+        list_spaces: () => [],
+      })
+      await renameTo('Budget')
+      await waitFor(() =>
+        expect(messagesOf(toast.success)).toEqual([
+          '1 page renamed. Not renamed: 1, changed in the meantime',
+        ]),
+      )
+    })
+
     it('renames the pages in it, and *Undo* takes that back', async () => {
       const opRef = { device_id: 'D', seq: 7 }
       stubInvoke(mockedInvoke, {

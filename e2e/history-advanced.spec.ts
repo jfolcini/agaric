@@ -83,7 +83,7 @@ test.describe('HistoryView — restore to here @pages', () => {
     await expect(firstItem).toBeVisible({ timeout: 5000 })
 
     // Extract the entry's seq from the checkbox's accessible name
-    // ("Select operation create_block #<seq>") so we can assert the
+    // ("Select operation edit_block #<seq>") so we can assert the
     // exact wire args below without hardcoding a seq value.
     const checkboxLabel = await firstItem.getByRole('checkbox').getAttribute('aria-label')
     const seqMatch = checkboxLabel?.match(/#(\d+)/)

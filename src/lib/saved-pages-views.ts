@@ -46,6 +46,17 @@ export function findMatchingSavedPagesView(
   return views.find((v) => viewMatchesTuple(v, tuple)) ?? null
 }
 
+export const isTagChip = (f: FilterPrimitive) => f.type === 'Tag' || f.type === 'TagOrRef'
+
+/** `filters` without the chips of tags the space does not have. */
+export function filtersOnTags(
+  filters: FilterPrimitive[],
+  tags: readonly { tag_id: string }[],
+): FilterPrimitive[] {
+  const ids = new Set(tags.map((tag) => tag.tag_id))
+  return filters.filter((f) => (f.type !== 'Tag' && f.type !== 'TagOrRef') || ids.has(f.tag))
+}
+
 /**
  * A tag chip holds a tag id, which matches nothing in another space.
  * Applying a view drops those, and so does copying the old device-wide views
@@ -55,14 +66,10 @@ export async function dropOtherSpacesTagChips(
   filters: FilterPrimitive[],
   spaceId: string | null,
 ): Promise<FilterPrimitive[]> {
-  const hasTagChip = filters.some((f) => f.type === 'Tag' || f.type === 'TagOrRef')
-  if (spaceId == null || !hasTagChip) return filters
+  if (spaceId == null || !filters.some(isTagChip)) return filters
   try {
     const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))
-    const spaceTagIds = new Set(tags.map((tag) => tag.tag_id))
-    return filters.filter(
-      (f) => (f.type !== 'Tag' && f.type !== 'TagOrRef') || spaceTagIds.has(f.tag),
-    )
+    return filtersOnTags(filters, tags)
   } catch (err) {
     logger.warn('saved-pages-views', 'Could not check a saved view’s tags', { spaceId }, err)
     return filters

@@ -14,7 +14,6 @@ import {
   changeColumnFilter,
   type ColumnFilter,
   dateWordLabel,
-  filterWord,
   namesPage,
   pageOfValue,
 } from '@/lib/column-filter'
@@ -55,13 +54,10 @@ export function columnFilterText(
 /** A press opens the form that made it, filled in. */
 function Chip({
   filter,
-  autoFocus,
   onChange,
   onRemove,
 }: {
   filter: ColumnFilter
-  /** It has just been changed, which made it another chip. */
-  autoFocus: boolean
   onChange: (filter: ColumnFilter) => void
   onRemove: () => void
 }): React.ReactElement {
@@ -74,8 +70,6 @@ function Chip({
         <FilterPill
           label={summary}
           onRemove={onRemove}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- it takes the place of the chip whose form had the focus
-          autoFocus={autoFocus}
           removeAriaLabel={t('filter.remove', { summary })}
           groupAriaLabel={t('filter.group', { summary })}
           // The table's first heading, for the row of chips may go with the last of them.
@@ -124,8 +118,12 @@ export function ColumnFilterChips({
   className?: string
 }): React.ReactElement | null {
   const { t } = useTranslation()
-  const [changed, setChanged] = useState<string | null>(null)
   if (filters.length === 0) return null
+  // By its place among its column's: a chip changed, or changed back by an undo, keeps the focus.
+  const key = (index: number): string => {
+    const { column } = filters[index] as ColumnFilter
+    return `${column}:${filters.slice(0, index).filter((one) => one.column === column).length}`
+  }
   return (
     <fieldset
       aria-label={t('queryResult.filter.applied')}
@@ -133,14 +131,9 @@ export function ColumnFilterChips({
     >
       {filters.map((filter, index) => (
         <Chip
-          key={filterWord([filter])}
+          key={key(index)}
           filter={filter}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the changed filter is a new chip in the place of the one that had the focus
-          autoFocus={filterWord([filter]) === changed}
-          onChange={(next) => {
-            setChanged(filterWord([next]))
-            onChange(changeColumnFilter(filters, index, next))
-          }}
+          onChange={(next) => onChange(changeColumnFilter(filters, index, next))}
           onRemove={() => onChange(filters.filter((_, i) => i !== index))}
         />
       ))}

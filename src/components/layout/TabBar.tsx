@@ -238,15 +238,17 @@ export function TabBar(): React.ReactElement | null {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const all = useTabsStore((s) => selectTabsForSpace(s, currentSpaceId))
   const activeInAll = useTabsStore((s) => selectActiveTabIndexForSpace(s, currentSpaceId))
-  // The empty tab of a space with no page open, in front of those opened behind it, is not shown.
+  // The empty tab of a space with no page open is not shown. Only the first can be empty: tabs
+  // open behind it (`openInBackgroundTab`), and it goes once a page is shown.
   const hidden = all[0] !== undefined && !holdsPage(all[0]) ? 1 : 0
   const tabs = all.slice(hidden)
   const activeTabIndex = activeInAll - hidden
   const currentView = useNavigationStore((s) => s.currentView)
   const store = useTabsStore.getState()
-  const switchTab = (i: number) => store.switchTab(i + hidden)
-  const closeTab = (i: number) => store.closeTab(i + hidden)
-  const closeOtherTabs = (i: number, which?: 'right') => store.closeOtherTabs(i + hidden, which)
+  const inAll = (i: number) => i + hidden
+  const switchTab = (i: number) => store.switchTab(inAll(i))
+  const closeTab = (i: number) => store.closeTab(inAll(i))
+  const closeOtherTabs = (i: number, which?: 'right') => store.closeOtherTabs(inAll(i), which)
   const sensors = useReorderSensors()
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -371,7 +373,7 @@ export function TabBar(): React.ReactElement | null {
     t('tabs.reorderInstructions'),
   )
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over) store.moveTab(indexOf(active.id) + hidden, indexOf(over.id) + hidden)
+    if (over) store.moveTab(inAll(indexOf(active.id)), inAll(indexOf(over.id)))
   }
 
   return (

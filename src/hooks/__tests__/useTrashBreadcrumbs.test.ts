@@ -71,7 +71,7 @@ describe('useTrashBreadcrumbs', () => {
     rerender()
 
     expect(mockedBatchResolve).not.toHaveBeenCalled()
-    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(undefined)
 
     // Hydration is the trigger: the same blocks resolve once a space is known.
     act(() => {
@@ -101,7 +101,7 @@ describe('useTrashBreadcrumbs', () => {
 
     expect(mockedBatchResolve).toHaveBeenCalledWith(['P1'], { kind: 'active', space_id: 'SPACE_1' })
     // Before resolve flushes: page map empty, so neither has a name yet.
-    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
+    expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(undefined)
     expect(result.current.getPageTitle(blocks[0] as BlockRow)).toBe(null)
 
     await waitFor(() => {
@@ -214,7 +214,7 @@ describe('useTrashBreadcrumbs', () => {
       )
     })
 
-    // Page never made it into the map → getPageLabel returns null.
+    // No name is coming, so the row has no line to keep for one.
     expect(result.current.getPageLabel(blocks[0] as BlockRow)).toBe(null)
   })
 })

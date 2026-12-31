@@ -1504,9 +1504,9 @@ async fn group_by_state_counts_with_none_bucket() {
     assert_eq!(counts.get("TODO"), Some(&2));
     assert_eq!(counts.get("DONE"), Some(&1));
     assert_eq!(
-        counts.get("none"),
+        counts.get(""),
         Some(&3),
-        "NULL todo_state must bucket under `none`; got {counts:?}"
+        "NULL todo_state must bucket under `\"\"`; got {counts:?}"
     );
     // total_count is the number of GROUPS on the first page.
     assert_eq!(resp.total_count, Some(3));
@@ -1514,7 +1514,7 @@ async fn group_by_state_counts_with_none_bucket() {
 
     // Buckets are ordered by descending count, the one without a value last.
     let order: Vec<&str> = resp.groups.iter().map(|g| g.key.as_str()).collect();
-    assert_eq!(order, ["TODO", "DONE", "none"]);
+    assert_eq!(order, ["TODO", "DONE", ""]);
 }
 
 #[tokio::test]
@@ -1566,8 +1566,8 @@ async fn group_by_tag_counts_each_tag_with_multiplicity() {
     // counts in BOTH groups (documented multiplicity). BX is in OTHER_SPACE.
     assert_eq!(counts.get(TAG_RED), Some(&2), "got {counts:?}");
     assert_eq!(counts.get(TAG_BLUE), Some(&2), "got {counts:?}");
-    // No `none` bucket for tags — the JOIN drops untagged blocks.
-    assert!(!counts.contains_key("none"), "tags have no none bucket");
+    // No `""` bucket for tags — the JOIN drops untagged blocks.
+    assert!(!counts.contains_key(""), "tags have no \"\" bucket");
 
     // B2 appears as a member in BOTH the RED and BLUE buckets.
     let red = find_group(&resp, TAG_RED);
@@ -1583,14 +1583,14 @@ async fn group_by_page_buckets_under_none_when_pageless() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
 
-    // The seeded content/tag blocks have NULL page_id → all under `none`.
+    // The seeded content/tag blocks have NULL page_id → all under `""`.
     let resp = compile_and_run(&pool, group_req(default_filter(), GroupKey::Page))
         .await
         .unwrap();
     let counts = group_counts(&resp);
     assert!(
-        counts.contains_key("none"),
-        "page-less blocks must bucket under `none`; got {counts:?}"
+        counts.contains_key(""),
+        "page-less blocks must bucket under `\"\"`; got {counts:?}"
     );
 }
 
@@ -1627,13 +1627,10 @@ async fn group_by_date_bucket_due_month_labels() {
     .unwrap();
     let counts = group_counts(&resp);
     // Due dates: B1 2026-03-01, B2 2026-03-05 → "2026-03" = 2. B4 2026-01-01 →
-    // "2026-01" = 1. B3 (NULL due) + tag blocks → "none".
+    // "2026-01" = 1. B3 (NULL due) + tag blocks → "".
     assert_eq!(counts.get("2026-03"), Some(&2), "got {counts:?}");
     assert_eq!(counts.get("2026-01"), Some(&1), "got {counts:?}");
-    assert!(
-        counts.contains_key("none"),
-        "NULL due → none; got {counts:?}"
-    );
+    assert!(counts.contains_key(""), "NULL due → none; got {counts:?}");
 }
 
 /// A week is one group, keyed by its first day, a Monday or a Sunday, whatever
@@ -1742,14 +1739,14 @@ async fn group_by_property_value_text() {
     assert_eq!(counts.get("open"), Some(&2), "got {counts:?}");
     assert_eq!(counts.get("closed"), Some(&1), "got {counts:?}");
     // B4 + tag blocks lack the property → `none`.
-    assert!(counts.contains_key("none"), "got {counts:?}");
+    assert!(counts.contains_key(""), "got {counts:?}");
 }
 
 /// Group by a property DECLARED `number`. Migration `0062`'s
 /// exactly-one-value-column CHECK means such a property lives in `value_num`
 /// with `value_text IS NULL`, so the pre-fix `gp.value_text` group key read
 /// NULL for every one of these blocks and swept all four into the single
-/// `none` bucket. Deliberately not `set_property` (which writes `value_text`
+/// `""` bucket. Deliberately not `set_property` (which writes `value_text`
 /// and would pass either way — the vacuous shape #4553 called out).
 ///
 /// The bucket LABELS are the other half: `value_num` is REAL, so an integral
@@ -1791,7 +1788,7 @@ async fn group_by_property_declared_number_buckets_by_value() {
     );
     // The only other blocks in SPACE are the two tag blocks, which carry no
     // `estimate`. Pre-fix this bucket held all six.
-    assert_eq!(counts.get("none"), Some(&2), "got {counts:?}");
+    assert_eq!(counts.get(""), Some(&2), "got {counts:?}");
     assert_eq!(counts.len(), 4, "no stray bucket (e.g. `3.0`): {counts:?}");
 
     // The member preview re-selects by the RENDERED label (`gkey IN (…)`), so
@@ -1813,7 +1810,7 @@ async fn group_by_property_declared_number_buckets_by_value() {
 
 /// Group by a property DECLARED `date`, which migration `0062`'s
 /// exactly-one-value-column CHECK puts in `value_date` alone, so the pre-fix
-/// key read NULL and swept every such block into `none`. The label is the
+/// key read NULL and swept every such block into `""`. The label is the
 /// stored ISO text verbatim, as the UI shows it — no CAST, no `strftime`.
 #[tokio::test]
 async fn group_by_property_declared_date_buckets_by_value() {
@@ -1843,14 +1840,44 @@ async fn group_by_property_declared_date_buckets_by_value() {
     );
     assert_eq!(counts.get("2026-04-15"), Some(&1), "got {counts:?}");
     // B4 + the two tag blocks carry no `deadline`. Pre-fix this held all six.
-    assert_eq!(counts.get("none"), Some(&3), "got {counts:?}");
+    assert_eq!(counts.get(""), Some(&3), "got {counts:?}");
     assert_eq!(counts.len(), 3, "no stray bucket: {counts:?}");
 }
 
+#[tokio::test]
+async fn a_property_value_spelled_none_is_not_in_the_group_without_a_value() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    set_property(&pool, B1, "size", "none").await;
+    set_property(&pool, B2, "size", "big").await;
+
+    let by = GroupKey::Property {
+        key: "size".to_string(),
+    };
+    let resp = compile_and_run(&pool, group_req(default_filter(), by.clone()))
+        .await
+        .unwrap();
+    let order: Vec<(&str, i64)> = resp
+        .groups
+        .iter()
+        .map(|g| (g.key.as_str(), g.count))
+        .collect();
+    assert_eq!(order, [("big", 1), ("none", 1), ("", 4)]);
+
+    let mut inside = req(default_filter());
+    inside.in_groups = vec![InGroup {
+        by,
+        key: String::new(),
+    }];
+    let rows = compile_and_run(&pool, inside).await.unwrap();
+    assert!(!ids(&rows).contains(B1), "one with a value is not in it");
+    assert_eq!(rows.rows.len(), 4);
+}
+
 /// Group by a property DECLARED `boolean`, which lives in `value_bool`
-/// (INTEGER 0/1) alone, so the pre-fix key bucketed all of these under `none`.
+/// (INTEGER 0/1) alone, so the pre-fix key bucketed all of these under `""`.
 /// Both labels are pinned: `false` is a stored `0`, which a CASE arm must
-/// spell out (handling only the truthy side drops it back into `none`).
+/// spell out (handling only the truthy side drops it back into `""`).
 #[tokio::test]
 async fn group_by_property_declared_bool_buckets_by_value() {
     let (pool, _d) = test_pool().await;
@@ -1883,7 +1910,7 @@ async fn group_by_property_declared_bool_buckets_by_value() {
         "value_bool 0 is a VALUE, not an absence — it labels as `false`: {counts:?}"
     );
     // B4 + the two tag blocks carry no `starred`. Pre-fix this held all six.
-    assert_eq!(counts.get("none"), Some(&3), "got {counts:?}");
+    assert_eq!(counts.get(""), Some(&3), "got {counts:?}");
     assert_eq!(
         counts.len(),
         3,
@@ -1892,7 +1919,7 @@ async fn group_by_property_declared_bool_buckets_by_value() {
 }
 
 /// Group by a property DECLARED `ref`, which lives in `value_ref`
-/// alone, so the pre-fix key bucketed all of these under `none`. The label is
+/// alone, so the pre-fix key bucketed all of these under `""`. The label is
 /// the raw referenced block id, as the UI shows it — no title JOIN.
 #[tokio::test]
 async fn group_by_property_declared_ref_buckets_by_value() {
@@ -1924,7 +1951,7 @@ async fn group_by_property_declared_ref_buckets_by_value() {
     );
     assert_eq!(counts.get(TAG_BLUE), Some(&1), "got {counts:?}");
     // B4 + the two tag blocks carry no `owner`. Pre-fix this held all six.
-    assert_eq!(counts.get("none"), Some(&3), "got {counts:?}");
+    assert_eq!(counts.get(""), Some(&3), "got {counts:?}");
     assert_eq!(counts.len(), 3, "no stray bucket: {counts:?}");
 }
 
@@ -2054,7 +2081,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     assert_eq!(dcounts.get("2026-01"), Some(&2), "got {dcounts:?}");
     assert_eq!(dcounts.get("2026-03"), Some(&2), "got {dcounts:?}");
     assert_eq!(
-        dcounts.get("none"),
+        dcounts.get(""),
         Some(&2),
         "op-less blocks → none; got {dcounts:?}"
     );
@@ -2067,7 +2094,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
         members(find_group(&de, "2026-03")),
         BTreeSet::from([B3.to_string(), B4.to_string()]),
     );
-    assert_eq!(members(find_group(&de, "none")), none_set);
+    assert_eq!(members(find_group(&de, "")), none_set);
 
     // ── Property 'status': block_properties value-text join ───────────────
     let pr = compile_and_run(
@@ -2084,7 +2111,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     let pcounts = group_counts(&pr);
     assert_eq!(pcounts.get("open"), Some(&2), "got {pcounts:?}");
     assert_eq!(pcounts.get("closed"), Some(&2), "got {pcounts:?}");
-    assert_eq!(pcounts.get("none"), Some(&2), "got {pcounts:?}");
+    assert_eq!(pcounts.get(""), Some(&2), "got {pcounts:?}");
     assert_eq!(
         members(find_group(&pr, "open")),
         BTreeSet::from([B1.to_string(), B2.to_string()]),
@@ -2093,7 +2120,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
         members(find_group(&pr, "closed")),
         BTreeSet::from([B3.to_string(), B4.to_string()]),
     );
-    assert_eq!(members(find_group(&pr, "none")), none_set);
+    assert_eq!(members(find_group(&pr, "")), none_set);
 }
 
 /// Compaction deletes old ops, so `Created` reads the ULID's own time
@@ -2248,7 +2275,7 @@ async fn group_by_state_respects_structural_filter() {
     assert_eq!(counts.get("TODO"), Some(&1), "got {counts:?}");
     assert_eq!(counts.get("DONE"), Some(&1), "got {counts:?}");
     assert!(
-        !counts.contains_key("none"),
+        !counts.contains_key(""),
         "filtered set has no NULL-state block; got {counts:?}"
     );
 }
@@ -2747,10 +2774,7 @@ async fn groups_sort_by_a_summary_with_no_value_last_either_way() {
     // Sums as in `per_group_aggregates_correct`: TODO 11, DONE 5, none NULL.
     let mut request = group_req(default_filter(), GroupKey::State);
     request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
-    for (desc, keys) in [
-        (true, ["TODO", "DONE", "none"]),
-        (false, ["DONE", "TODO", "none"]),
-    ] {
+    for (desc, keys) in [(true, ["TODO", "DONE", ""]), (false, ["DONE", "TODO", ""])] {
         request.group_by.as_mut().unwrap().sort = Some(GroupSort {
             aggregate: Some(0),
             desc,
@@ -2769,7 +2793,7 @@ async fn the_group_without_a_value_is_last_though_it_is_the_largest() {
     let resp = compile_and_run(&pool, request.clone()).await.unwrap();
     let largest = resp.groups.iter().max_by_key(|group| group.count).unwrap();
     assert_eq!(
-        largest.key, "none",
+        largest.key, "",
         "the fixture needs the group to win by count"
     );
     for desc in [None, Some(true), Some(false)] {
@@ -2779,7 +2803,7 @@ async fn the_group_without_a_value_is_last_though_it_is_the_largest() {
         });
         let keys = paged_group_keys(&pool, request.clone()).await;
         assert_eq!(keys.len(), resp.groups.len(), "{desc:?}: {keys:?}");
-        assert_eq!(keys.last().unwrap(), "none", "{desc:?}: {keys:?}");
+        assert_eq!(keys.last().unwrap(), "", "{desc:?}: {keys:?}");
     }
 }
 
@@ -2816,7 +2840,7 @@ async fn groups_split_by_a_second_property_keep_both_keys_apart() {
     request.group_by.as_mut().unwrap().inner = Some(property("absent"));
     let resp = compile_and_run(&pool, request).await.unwrap();
     let three = find_group(&resp, "3");
-    assert_eq!(three.groups[0].key, "none");
+    assert_eq!(three.groups[0].key, "");
 }
 
 #[tokio::test]
@@ -2833,7 +2857,7 @@ async fn per_group_aggregates_correct() {
 
     let todo = find_group(&resp, "TODO");
     let done = find_group(&resp, "DONE");
-    let none = find_group(&resp, "none");
+    let none = find_group(&resp, "");
     assert!(
         approx(todo.aggregates[0].value.unwrap(), 11.0),
         "TODO group sum: {:?}",
@@ -2844,7 +2868,7 @@ async fn per_group_aggregates_correct() {
         "DONE group sum: {:?}",
         done.aggregates
     );
-    // The `none` state bucket = B4 ("big", skipped) + RED + BLUE tag blocks (no
+    // The `""` state bucket = B4 ("big", skipped) + RED + BLUE tag blocks (no
     // estimate) → all NULL → fold None.
     assert_eq!(
         none.aggregates[0].value, None,
@@ -3709,7 +3733,7 @@ async fn grouped_date_bucket_key_is_correlated_index_seek_2269() {
     // repeated in the group-page and member-preview statements).
     let plan_rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM (SELECT \
-           COALESCE(strftime('%Y-%m', {} / 1000, 'unixepoch'), 'none') AS gkey \
+           COALESCE(strftime('%Y-%m', {} / 1000, 'unixepoch'), '') AS gkey \
          FROM blocks b WHERE b.deleted_at IS NULL GROUP BY gkey)",
         crate::filters::last_edited_ms_sql("b.id")
     )))
@@ -4216,7 +4240,7 @@ async fn group_by_list_property_puts_a_block_in_each_item_group_6741() {
 
     let counts = group_counts(&resp);
     let expected: std::collections::BTreeMap<String, i64> =
-        [("Ann", 2), ("Bob", 2), ("3", 1), ("none", 2)]
+        [("Ann", 2), ("Bob", 2), ("3", 1), ("", 2)]
             .into_iter()
             .map(|(k, n)| (k.to_string(), n))
             .collect();

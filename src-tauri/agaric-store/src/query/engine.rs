@@ -878,7 +878,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         // The one-row FROM gives the key's join a table to hang from.
         in_groups_sql.push_str(&format!(
             " AND EXISTS (SELECT 1 FROM (SELECT 1){join} \
-             WHERE COALESCE({key_expr}, 'none') = ?{key_pos})"
+             WHERE COALESCE({key_expr}, '') = ?{key_pos})"
         ));
     }
 
@@ -1442,7 +1442,7 @@ fn date_bucket_sql(unit: DateBucketUnit, week_starts_sunday: bool, date: &str) -
 /// expression, join and bind — passing them as one value is what keeps the
 /// three of them agreeing on the key they group, partition and filter by.
 struct GroupKeySql<'a> {
-    /// The rendered `COALESCE(<key>, 'none')`, reused verbatim in SELECT /
+    /// The rendered `COALESCE(<key>, '')`, reused verbatim in SELECT /
     /// GROUP BY / HAVING / PARTITION BY / IN.
     expr: &'a str,
     /// The join the key needs (`" JOIN block_tags …"`), or empty.
@@ -1472,8 +1472,8 @@ fn canonical_number(expr: &str) -> String {
 /// `JOIN` clause, and an optional bound parameter.
 ///
 /// The returned `key_expr` is the RAW key SQL (callers wrap it in
-/// `COALESCE(<expr>, 'none')` so a NULL/absent key renders as the `"none"`
-/// bucket). It is built ENTIRELY from static column literals + literal
+/// `COALESCE(<expr>, '')` so a NULL/absent key renders as the `""` bucket,
+/// which no property value can be: an empty one is refused). It is built ENTIRELY from static column literals + literal
 /// date functions, so it is safe to repeat verbatim wherever the group
 /// key appears (SELECT / GROUP BY / PARTITION BY / IN). The
 /// `block_properties` lookup is materialised in the JOIN clause (a PK seek,
@@ -1523,7 +1523,7 @@ fn group_key_expr(
             // `propertyRowDisplay` shows it: a number (`value_num` or a number
             // item) in canonical form (`3`, not REAL `3.0`; `3.5` stays) and
             // `value_bool` as `true`/`false`, where a stored 0 is a value, not
-            // an absence. An absent key falls through to the `none` bucket.
+            // an absence. An absent key falls through to the `""` bucket.
             format!(
                 "COALESCE({gp}.value_text, {}, {gp}.value_date, {gp}.value_ref, \
                  CASE {gp}.value_bool WHEN 1 THEN 'true' WHEN 0 THEN 'false' END, \
@@ -1561,7 +1561,7 @@ fn group_key_expr(
                 // up to 3× per row (SELECT / PARTITION BY / IN in the member
                 // preview) it is orders of magnitude cheaper for the filtered
                 // candidate sets grouped queries run over.
-                // NULL only for a non-ULID id with no op → the `none` bucket.
+                // NULL only for a non-ULID id with no op → the `""` bucket.
                 DateField::Created => {
                     format!(
                         "{} / 1000, 'unixepoch', 'localtime'",
@@ -1679,10 +1679,10 @@ async fn run_grouped(
     let (raw_key_expr, join, key_bind) =
         group_key_expr(&spec.key, ctx.week_starts_sunday, 1, ctx.next_pos);
     let key_binds: Vec<Bind> = key_bind.into_iter().collect();
-    // The rendered key: NULL/absent → the `"none"` bucket. Reused verbatim in
+    // The rendered key: NULL/absent → the `""` bucket. Reused verbatim in
     // SELECT / GROUP BY / HAVING / PARTITION BY / IN so a single key bind (if
     // any) feeds every occurrence.
-    let gkey_expr = format!("COALESCE({raw_key_expr}, 'none')");
+    let gkey_expr = format!("COALESCE({raw_key_expr}, '')");
     let key_sql = GroupKeySql {
         expr: &gkey_expr,
         join: &join,
@@ -1769,7 +1769,7 @@ async fn nested_groups(
 ) -> Result<Vec<QueryGroup>, AppError> {
     let (raw_key_expr, join, bind) =
         group_key_expr(inner, ctx.week_starts_sunday, 2, outer.first_free_pos(ctx));
-    let inner_expr = format!("COALESCE({raw_key_expr}, 'none')");
+    let inner_expr = format!("COALESCE({raw_key_expr}, '')");
     let join = format!("{}{join}", outer.join);
     let binds: Vec<Bind> = outer.binds.iter().cloned().chain(bind).collect();
     // Both levels as one key, so the members of an inner group are fetched as
@@ -1833,9 +1833,9 @@ fn group_order(sort: Option<&super::GroupSort>, terms: &[AggTerm]) -> (String, &
         None => "COUNT(*)",
     };
     let order = if sort.is_none_or(|sort| sort.desc) {
-        "gkey = 'none', gsort DESC NULLS LAST, gcount DESC, gkey ASC"
+        "gkey = '', gsort DESC NULLS LAST, gcount DESC, gkey ASC"
     } else {
-        "gkey = 'none', gsort ASC NULLS LAST, gcount DESC, gkey ASC"
+        "gkey = '', gsort ASC NULLS LAST, gcount DESC, gkey ASC"
     };
     (format!("CAST({number} AS REAL)"), order)
 }
@@ -1935,7 +1935,7 @@ fn group_keyset(
         }
     };
     // The group without a value comes after every other, so no cursor is past it.
-    (format!(" HAVING (gkey = 'none' OR {having})"), binds)
+    (format!(" HAVING (gkey = '' OR {having})"), binds)
 }
 
 /// One page of buckets, keyset-ordered by [`group_order`].

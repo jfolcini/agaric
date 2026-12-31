@@ -42,7 +42,8 @@ interface TrashRowItemProps {
   block: TrashRow
   isSelected: boolean
   isFocused: boolean
-  pageLabel: string | null
+  /** Where it was deleted from; undefined while that is being read, null for nowhere. */
+  pageLabel: string | null | undefined
   descendantCount: number
   callbacks: RichContentCallbacks
   onTagClick: (tagId: string) => void
@@ -158,7 +159,7 @@ export function TrashRowItem({
       tabIndex={isFocused ? 0 : -1}
     >
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- gridcell in a CSS-grid aria grid; <td> requires table ancestry and breaks the flex layout */}
-      <div role="gridcell" className="trash-item-content flex min-w-0 items-start gap-3">
+      <div role="gridcell" className="trash-item-content flex max-w-full min-w-0 items-start gap-3">
         <Checkbox
           checked={isSelected}
           onCheckedChange={() => onToggleSelection(block.id)}
@@ -192,31 +193,35 @@ export function TrashRowItem({
               })}
             </span>
           )}
-          <span className="text-xs text-muted-foreground break-words">
-            {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
-            {descendantCount > 0 && (
+          <span className="text-xs text-muted-foreground break-words sm:flex">
+            <span className="sm:max-w-full sm:shrink-0">
+              {t(TYPE_KEYS[block.block_type] ?? 'trash.typeBlock')}
+              {descendantCount > 0 && (
+                <>
+                  {' · '}
+                  <span data-testid="trash-descendant-badge">
+                    {t('trash.itemsInBatch', { count: descendantCount })}
+                  </span>
+                </>
+              )}
+              {block.deleted_at != null && (
+                <>
+                  {' · '}
+                  <span className="trash-item-date">
+                    {t('trash.deletedPrefix')}{' '}
+                    <RelativeTime value={block.deleted_at} tabIndex={isFocused ? 0 : -1} />
+                  </span>
+                </>
+              )}
+            </span>
+            {/* Its page's name comes after the row, which must not grow by it: a long one is cut, and narrow rows keep a line for it. */}
+            {pageLabel !== null && (
               <>
-                {' · '}
-                <span data-testid="trash-descendant-badge">
-                  {t('trash.itemsInBatch', { count: descendantCount })}
-                </span>
-              </>
-            )}
-            {block.deleted_at != null && (
-              <>
-                {' · '}
-                <span className="trash-item-date">
-                  {t('trash.deletedPrefix')}{' '}
-                  <RelativeTime value={block.deleted_at} tabIndex={isFocused ? 0 : -1} />
-                </span>
-              </>
-            )}
-            {/* Its page's name comes after the row, which must not grow by it: narrow rows keep a line for it. */}
-            {block.page_id !== null && block.page_id !== block.id && (
-              <>
-                {pageLabel !== null && <span className="max-sm:hidden"> · </span>}
-                <span className="max-sm:block max-sm:truncate" data-testid="trash-item-breadcrumb">
-                  {pageLabel === null ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
+                {pageLabel !== undefined && (
+                  <span className="whitespace-pre max-sm:hidden"> · </span>
+                )}
+                <span className="truncate max-sm:block" data-testid="trash-item-breadcrumb">
+                  {pageLabel === undefined ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
                 </span>
               </>
             )}
