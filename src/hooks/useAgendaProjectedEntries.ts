@@ -19,7 +19,6 @@ import { commands } from '@/lib/bindings'
 import type { ActiveProjectedAgendaEntry, PageResponse } from '@/lib/bindings'
 import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { listProjectedAgendaLimit } from '@/lib/safe-limit'
@@ -59,25 +58,15 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
           if (plan === null || currentSpaceId == null) {
             return { items: [], next_cursor: null, has_more: false, total_count: null }
           }
-          try {
-            return unwrap(
-              await commands.listProjectedAgenda(
-                plan.start,
-                plan.end,
-                pageParam ?? null,
-                AGENDA_PROJECTED_PAGE_SIZE,
-                requireActiveScope(currentSpaceId),
-              ),
-            )
-          } catch (err) {
-            logger.warn(
-              'useAgendaProjectedEntries',
-              'projected agenda fetch failed',
-              undefined,
-              err,
-            )
-            throw err
-          }
+          return unwrap(
+            await commands.listProjectedAgenda(
+              plan.start,
+              plan.end,
+              pageParam ?? null,
+              AGENDA_PROJECTED_PAGE_SIZE,
+              requireActiveScope(currentSpaceId),
+            ),
+          )
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (last) =>

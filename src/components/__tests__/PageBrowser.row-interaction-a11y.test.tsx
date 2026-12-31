@@ -252,6 +252,11 @@ describe('PageBrowser', () => {
       expect(grid).toHaveAttribute('aria-activedescendant', 'page-row-P1')
       expect(grid).not.toHaveFocus()
 
+      // The first ArrowDown shows the cursor where it is.
+      await user.keyboard('{ArrowDown}')
+      expect(grid).toHaveFocus()
+      expect(grid).toHaveAttribute('aria-activedescendant', 'page-row-P1')
+
       // ArrowDown → focus moves to Banana. The grid's
       // `aria-activedescendant` follows the focused row id, and the
       // document-level key brings DOM focus to the grid so the cursor ring
@@ -297,6 +302,8 @@ describe('PageBrowser', () => {
       // Walk the three rows; at every step the referenced id must
       // resolve to exactly one element that is really in the DOM.
       const seen: string[] = []
+      // The first shows the cursor on the first row.
+      await user.keyboard('{ArrowDown}')
       for (let i = 0; i < 3; i++) {
         const active = grid.getAttribute('aria-activedescendant')
         expect(active).not.toBeNull()

@@ -32,6 +32,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { addRecentCommand, getRecentCommands, RECENT_SLASH_PREFIX } from '@/stores/recent-commands'
 import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -713,6 +714,19 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe(caret)
     // The lines are in sight, so no message says they are in.
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('an undo pressed before the template is in waits for it', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', parent_id: 'PAGE_1' })] })
+    let holds = 0
+    vi.mocked(insertTemplateBlocks).mockImplementationOnce(async () => {
+      holds = allUndoHolds().length
+      return ['NEW_1']
+    })
+    const { result } = renderHook(() => useBlockSlashCommands(makeDefaultParams()), { wrapper })
+    await act(() => result.current.handleTemplateSelect('TEMPLATE_1'))
+    expect(holds).toBe(1)
+    expect(allUndoHolds()).toEqual([])
   })
 
   it('inserts at the block the caret is in now, not where it was', async () => {

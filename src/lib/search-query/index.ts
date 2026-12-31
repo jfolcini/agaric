@@ -12,7 +12,6 @@ export {
   detectAutocompleteAnchor,
 } from '@/lib/search-query/autocomplete'
 export { classify, parse, parseQuery } from '@/lib/search-query/classify'
-export { unknownKeyWords } from '@/lib/search-query/classify-word'
 export { EXPANSION_CAP, expandBraces, validateGlob } from '@/lib/search-query/glob-validate'
 export { ensureRegistered } from '@/lib/search-query/register'
 export { looksLikeUnknownPrefix, recognise, registerTokenPrefix } from '@/lib/search-query/registry'

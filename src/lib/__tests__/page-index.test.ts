@@ -12,7 +12,6 @@ import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { logger } from '@/lib/logger'
 import { notifyPageRenamed, notifyTagRenamed } from '@/lib/name-change-bus'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
@@ -78,21 +77,12 @@ describe('pageIndexQuery', () => {
     expect(listings).toEqual([PERSONAL])
   })
 
-  it('logs and rejects when the listing fails', async () => {
+  it('rejects when the listing fails', async () => {
     const failure = new Error('backend down')
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({ list_all_pages_in_space: () => Promise.reject(failure) }),
     )
-    const logged = vi.spyOn(logger, 'error').mockImplementation(() => {})
 
     await expect(queryClient.query(pageIndexQuery(PERSONAL))).rejects.toBe(failure)
-
-    expect(logged).toHaveBeenCalledWith(
-      'page-index',
-      'reading the page list failed',
-      { spaceId: PERSONAL },
-      failure,
-    )
-    logged.mockRestore()
   })
 })

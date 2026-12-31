@@ -75,7 +75,7 @@ export function plainWords(text: string): string | null {
   let more = false
   const words = text.replace(PHRASE_OR_OPERATOR, (part: string, phrase?: string) => {
     if (phrase !== undefined) return phrase.slice(1, -1)
-    more ||= /^(?:or|not)$/i.test(part)
+    more ||= /or|not/i.test(part)
     return ''
   })
   return more ? null : words.replaceAll(/\s+/g, ' ').trim()

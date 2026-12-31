@@ -409,14 +409,16 @@ const TEXTLESS = new Set(['paragraph', 'heading', 'codeBlock', 'blockquote', 'ha
 
 /**
  * Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. A
- * callout shows its title, so it is one only `withCallouts`.
+ * callout shows its title, so it is one only `withCallouts`, and code shows the room made in it.
  */
 function isEmptyLine(block: PMNode, withCallouts = false): boolean {
   let empty = true
   block.descendants((node) => {
     empty &&= node.isText
       ? node.textContent.trim() === ''
-      : TEXTLESS.has(node.type.name) && (withCallouts || !node.attrs['calloutType'])
+      : TEXTLESS.has(node.type.name) &&
+        (withCallouts || !node.attrs['calloutType']) &&
+        (node.type.spec.code !== true || node.content.size === 0)
     return empty
   })
   return empty

@@ -44,11 +44,25 @@ export function foldCase(s: string): string {
   }).join('')
 }
 
-/** `spellings` (`agaric-core/src/text_case.rs`): the letter `c`, in each case {@link foldCase} holds equal. */
+let cases: Map<string, string> | undefined
+
+/** `CASES` (`agaric-core/src/text_case.rs`): every letter outside ASCII that has another case, under its {@link foldCase}. */
+function readCases(): Map<string, string> {
+  const read = new Map<string, string>()
+  for (let code = 0x80; code <= 0x1ffff; code++) {
+    const c = String.fromCodePoint(code)
+    const folded = foldCase(c)
+    if (folded !== c) read.set(folded, (read.get(folded) ?? folded) + c)
+  }
+  return read
+}
+
+/** `spellings` (`agaric-core/src/text_case.rs`): `c`, a letter outside ASCII, in each case {@link foldCase} holds equal. */
 export function spellings(c: string): string {
-  const folded = foldCase(c)
-  const cases = [folded, c, c.toUpperCase(), ...(folded === 'σ' ? ['ς'] : [])]
-  return [...new Set(cases)].filter((other) => foldCase(other) === folded).join('')
+  // Its cases are ASCII, which a caller folds; and the table takes long enough to build to be seen.
+  if (c < '\u0080') return c
+  cases ??= readCases()
+  return cases.get(foldCase(c)) ?? c
 }
 
 // JS `<` on strings compares UTF-16 CODE UNITS; SQLite's default

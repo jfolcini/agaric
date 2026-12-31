@@ -157,8 +157,7 @@ export function usePropertyDefForEdit(
             .then((pages) => {
               if (!stale) setRefPages(pages)
             })
-            .catch((err) => {
-              logger.warn('SortableBlock', 'ref page resolution failed', undefined, err)
+            .catch(() => {
               if (stale) return
               setRefPages(null)
               notify.error(t('pageProperty.loadPagesFailed'))

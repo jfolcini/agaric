@@ -111,6 +111,12 @@ afterEach(() => {
   if (found.length > 0) throw new Error(onceLeakMessage(found))
 })
 
+// A key that moved a list's cursor leaves it painted until the next pointer press, and what the
+// next test's first arrow key does depends on it (`showListCursor`).
+beforeEach(() => {
+  document.documentElement.removeAttribute('data-list-cursor')
+})
+
 // Quiet the app logger in tests. It defaults to `debug` under
 // `import.meta.env.DEV` (which vitest sets), so every `logger.debug`/`info`
 // call leaked structured output into the test console — ~900 lines per run,

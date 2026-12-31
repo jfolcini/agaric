@@ -432,9 +432,10 @@ test.describe('Text dragged into a page is pasted where it is let go (#8047) @ed
     const { height } = page.viewportSize() ?? { height: 0 }
 
     await dragBefore(page, { x: 20, y: height - 20 }, 'this')
+    await dragBefore(page, { x: 20, y: height - 20 }, 'this')
     load()
 
-    await expect.poll(() => backendTexts(page, pageId)).toEqual(['Read only this today'])
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['Read only only this today'])
   })
 
   test('a word dragged out of the line being written moves to the line at rest', async ({

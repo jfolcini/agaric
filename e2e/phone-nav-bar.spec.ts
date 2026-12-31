@@ -305,6 +305,29 @@ test.describe('The bottom bar on a phone held upright (#7609) @mobile @journal @
     await expect(activeSheet(page)).toBeVisible()
     expect(await barOnTop()).toBe(false)
   })
+
+  test('Today scrolls to a day whose name the bar covers', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-29T10:00:00'))
+    await page.reload()
+    await waitForBoot(page)
+    await page.getByRole('button', { name: /^Journal view mode/ }).tap()
+    await page
+      .locator('[data-slot="popover-content"]')
+      .getByRole('button', { name: 'Week', exact: true })
+      .tap()
+    const today = page.locator('section[id="journal-2026-11-29"]').getByRole('heading')
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
+    await mainContent(page).evaluate((el) => el.scrollTo(0, 0))
+    const name = await box(today)
+    await page.setViewportSize({ width: 412, height: Math.ceil(name.y + name.height) + 8 })
+    await mainContent(page).evaluate((el) => el.scrollTo(0, 0))
+    await expect(today).toBeInViewport()
+
+    const bar = await phoneNavBar(page)
+    await bar.getByRole('button', { name: 'Journal', exact: true }).tap()
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
+    await expect(today).toBeInViewport()
+  })
 })
 
 test.describe('The bottom bar on a phone on its side (#7609) @mobile @journal @pages', () => {

@@ -106,6 +106,19 @@ export function idsAfter(
   return ids
 }
 
+/**
+ * Delete the selection of `tr`, which has changed nothing yet, as a cut does: a block whose id the cut takes gives it up to the text
+ * dragged away, so a block left where it was has none.
+ */
+export function dragAway(tr: Transaction, tokens: Tokens): void {
+  const before = tr.doc
+  tr.deleteSelection()
+  const taken = takenIds(before, tr.doc, tr.mapping, tokens)
+  tr.doc.forEach((node, offset, i) => {
+    if (taken.get(i)?.has(blockIdOf(node)) === true) tr.setNodeAttribute(offset, 'blockId', null)
+  })
+}
+
 export function holdsId(doc: PMNode, id: string | null): boolean {
   return doc.children.some((node) => blockIdOf(node) === id)
 }

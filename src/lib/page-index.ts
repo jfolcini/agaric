@@ -8,7 +8,6 @@
 import { unwrap } from '@/lib/app-error'
 import type { PageHeading } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 
@@ -21,16 +20,8 @@ export function pageIndexQuery(spaceId: string): {
 } {
   return {
     queryKey: [PAGE_INDEX_QUERY_ROOT, spaceId],
-    queryFn: async () => {
-      try {
-        return unwrap(
-          await commands.listAllPagesInSpace({ kind: 'active', space_id: spaceId }, null),
-        )
-      } catch (err) {
-        logger.error('page-index', 'reading the page list failed', { spaceId }, err)
-        throw err
-      }
-    },
+    queryFn: async () =>
+      unwrap(await commands.listAllPagesInSpace({ kind: 'active', space_id: spaceId }, null)),
   }
 }
 

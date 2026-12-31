@@ -13,12 +13,9 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { BlockMetadataRow } from '@/components/editor/BlockInlineControls'
 import type { PageResponse, PropertyDefinition } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
+import { propertyDefsQueryKey } from '@/lib/property-caches'
+import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
-
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -93,9 +90,9 @@ describe('BlockMetadataRow marks a value that does not fit (#6206)', () => {
     )
     renderRows()
 
-    await waitFor(() => {
-      expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1)
-    })
+    await waitFor(() =>
+      expect(queryClient.getQueryState(propertyDefsQueryKey('SPACE_1'))?.status).toBe('error'),
+    )
     expect(screen.queryByRole('button', { name: markOf('beta') })).not.toBeInTheDocument()
     expect(screen.getAllByTestId('property-chip')).toHaveLength(2)
   })

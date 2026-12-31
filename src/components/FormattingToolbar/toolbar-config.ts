@@ -281,6 +281,9 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
   ]
 }
 
+/** The *Turn into* button's, which others rank around. */
+export const TURN_INTO_PRIORITY = 94
+
 /**
  * Group 1, the structural inserts. The block-type transforms
  * (ordered list / divider / callout) into the "Turn into" popover; the table
@@ -290,7 +293,7 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
   return [
     {
       // A line break inside the block, the Shift+Enter action for
-      // virtual keyboards, which have no Shift+Enter. Above Turn into (94) so it
+      // virtual keyboards, which have no Shift+Enter. Above Turn into so it
       // survives the overflow collapse at phone width, where it is the only
       // way to type one.
       icon: CornerDownLeft,
@@ -314,7 +317,7 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
  * Indent and Outdent, on touch only: a phone's keyboard has no Tab, and
  * indenting is an outliner's most frequent structural action. Ranked just below
  * the TODO toggle (80), so a bar with room for only some of them keeps TODO, but
- * above it and Turn into (94) beside a Block actions button, whose menu holds
+ * above it and Turn into beside a Block actions button, whose menu holds
  * those: a phone 320 px wide then has room for the two, not for one of them.
  */
 export function createIndentButtons(
@@ -376,7 +379,7 @@ export function createDateButtons(): ToolbarButtonConfig[] {
 /**
  * The Task group's own buttons: the state toggle leads it, Properties ends it, and
  * `buildToolbarItems` sets the priority cycle and the Date menu between them. Beside a
- * Block actions button the toggle ranks just above Turn into (94): one tap against a menu.
+ * Block actions button the toggle ranks just above Turn into: one tap against a menu.
  */
 export function createTaskButtons(hasBlockMenu = false): ToolbarButtonConfig[] {
   return [
@@ -384,7 +387,7 @@ export function createTaskButtons(hasBlockMenu = false): ToolbarButtonConfig[] {
       icon: CheckSquare,
       label: 'toolbar.todoToggle',
       tip: 'toolbar.todoToggleTip',
-      priority: hasBlockMenu ? 94.5 : 80,
+      priority: hasBlockMenu ? TURN_INTO_PRIORITY + 0.5 : 80,
       action: () => dispatchBlockCommand('TOGGLE_TODO_STATE'),
     },
     {

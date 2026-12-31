@@ -45,7 +45,7 @@
 
 import { type Editor, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { type EditorState, Plugin, type Transaction } from '@tiptap/pm/state'
 import type { Decoration, EditorView, NodeView } from '@tiptap/pm/view'
 import { ReactRenderer } from '@tiptap/react'
 import type React from 'react'
@@ -66,7 +66,9 @@ import {
   blockIndex,
   firstTokenPos,
   PageBlock,
+  REKEYED,
   REMOTE_PATCH,
+  startOf,
 } from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
 import {
@@ -109,6 +111,7 @@ import {
   TASK_STATE_LABEL_KEYS,
   taskStateFromMarker,
   type TodoState,
+  TASK_STATE_TO_MARKER,
 } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import {
@@ -785,6 +788,37 @@ export function selectionTodo(
 }
 
 /**
+ * Make block `id` a task once a save has made the block. Where that save is refused the block gets
+ * the marker as text, which becomes the task as any typed one does.
+ */
+function makeTask(
+  editor: Editor,
+  tasks: PageTaskSource,
+  pending: Map<string, TodoState>,
+  id: string,
+  todoState: TodoState,
+): void {
+  pending.set(id, todoState)
+  let now = id
+  const follow = ({ transaction }: { transaction: Transaction }): void => {
+    now = (transaction.getMeta(REKEYED) as Map<string, string> | undefined)?.get(now) ?? now
+  }
+  editor.on('transaction', follow)
+  void Promise.resolve(tasks.setTask(id, todoState)).finally(() => {
+    editor.off('transaction', follow)
+    // Taken off meanwhile, or another put there, it stays so.
+    if (pending.get(id) !== todoState) return
+    pending.delete(id)
+    if (editor.isDestroyed || tasks.blockOf(id) !== undefined) return
+    const { doc, tr } = editor.state
+    const index = blockIndex(doc, now)
+    if (index === null || doc.child(index).child(0).type.name !== 'paragraph') return
+    const marker = `[${TASK_STATE_TO_MARKER[todoState]}] `
+    editor.view.dispatch(tr.insertText(marker, startOf(doc, index) + 2))
+  })
+}
+
+/**
  * Block mode's task keys, on the block the caret is in, the task and priority ones on every
  * block of a selection of several: Enter in a task makes
  * the block it makes a task, unchecked, `cycleTaskState` (Ctrl+Enter) cycles
@@ -798,7 +832,7 @@ export function selectionTodo(
 // Configured only through `pageTasks`, so its options are always set.
 const PageTaskKeys = Extension.create<
   { tasks: PageTaskSource; lists: PageLists },
-  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TaskOrList> }
+  { pending: Map<string, TodoState>; before: MarkerBefore; given: GivenByMarker<TaskOrList> }
 >({
   name: 'pageTaskKeys',
   // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
@@ -806,7 +840,7 @@ const PageTaskKeys = Extension.create<
   priority: 1002,
   addStorage: () => ({
     // The tasks made here whose state waits for the save that makes the block.
-    pending: new Set(),
+    pending: new Map(),
     before: new MarkerBefore((state) => checkboxLength(state) > 0),
     given: new GivenByMarker(),
   }),
@@ -835,10 +869,7 @@ const PageTaskKeys = Extension.create<
             task: todoState,
             style: 'none',
           })
-          storage.pending.add(id)
-          void Promise.resolve(tasks.setTask(id, todoState)).finally(() =>
-            storage.pending.delete(id),
-          )
+          makeTask(editor, tasks, storage.pending, id, todoState)
           return undefined
         },
       }),
@@ -850,7 +881,10 @@ const PageTaskKeys = Extension.create<
       const index = blockIndex(doc, id)
       return index !== null && leadingTask(doc.child(index)) !== null
     })
-    for (const [id, kind] of given) this.options.tasks.setKind(id, kind)
+    for (const [id, kind] of given) {
+      this.storage.pending.delete(id)
+      this.options.tasks.setKind(id, kind)
+    }
   },
   addKeyboardShortcuts() {
     const { tasks } = this.options
@@ -893,8 +927,7 @@ const PageTaskKeys = Extension.create<
         // Ids follow the text, so the block without one before is the one Enter made.
         for (const made of idsIn(editor.state)) {
           if (before.has(made)) continue
-          pending.add(made)
-          void Promise.resolve(tasks.setTask(made, 'TODO')).finally(() => pending.delete(made))
+          makeTask(editor, tasks, pending, made, 'TODO')
         }
         return true
       },

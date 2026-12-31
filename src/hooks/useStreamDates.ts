@@ -193,7 +193,7 @@ export function useStreamDates(hideEmptyDays: boolean): UseStreamDatesResult {
       .then(unwrap)
       .then(async (rows) => {
         const map = journalPageMap(rows)
-        if (hideEmptyDays) {
+        if (hideEmptyDays && !cancelled) {
           const asked = [...map].flatMap(([day, id]) =>
             day === todayStr || listedRef.current.has(id) ? [] : id,
           )

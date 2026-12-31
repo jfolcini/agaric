@@ -35,7 +35,6 @@ import type {
   GroupedBacklinkResponse,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -152,35 +151,23 @@ export function useUnlinkedReferences(
         queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
           // No active space: nothing to list, never dispatch.
           if (spaceId == null) return EMPTY_GROUPED_RESPONSE
-          try {
-            // The count path takes no filters, so a filtered panel
-            // keeps the list call for its post-filter `filtered_count`.
-            if (collapsed && filters.length === 0) {
-              return unwrap(
-                await commands.countUnlinkedReferences(pageId, requireActiveScope(spaceId)),
-              )
-            }
+          // The count path takes no filters, so a filtered panel
+          // keeps the list call for its post-filter `filtered_count`.
+          if (collapsed && filters.length === 0) {
             return unwrap(
-              await commands.listUnlinkedReferences(
-                pageId,
-                filters.length > 0 ? filters : null,
-                sort,
-                pageParam ?? null,
-                groupLimit,
-                requireActiveScope(spaceId),
-              ),
+              await commands.countUnlinkedReferences(pageId, requireActiveScope(spaceId)),
             )
-          } catch (err) {
-            // Log every fetch failure, then rethrow so TanStack captures it
-            // into `isError`.
-            logger.error(
-              'useUnlinkedReferences',
-              'Failed to load unlinked references',
-              { pageId },
-              err,
-            )
-            throw err
           }
+          return unwrap(
+            await commands.listUnlinkedReferences(
+              pageId,
+              filters.length > 0 ? filters : null,
+              sort,
+              pageParam ?? null,
+              groupLimit,
+              requireActiveScope(spaceId),
+            ),
+          )
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

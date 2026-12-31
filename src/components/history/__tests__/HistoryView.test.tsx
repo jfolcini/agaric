@@ -269,6 +269,10 @@ describe('HistoryView', () => {
     const items = screen.getAllByTestId(/^history-item-/)
     expect(items[0]).toHaveClass('list-cursor')
 
+    // The first ArrowDown shows the cursor there
+    await user.keyboard('{ArrowDown}')
+    expect(items[0]).toHaveClass('list-cursor')
+
     // Press ArrowDown to move to second item
     await user.keyboard('{ArrowDown}')
     expect(items[0]).not.toHaveClass('list-cursor')
@@ -305,7 +309,7 @@ describe('HistoryView', () => {
     await user.keyboard('{ArrowDown}')
 
     expect(grid).toHaveFocus()
-    expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
+    expect(screen.getByTestId('history-item-0')).toHaveClass('list-cursor')
   })
 
   it('space toggles checkbox on focused item', async () => {
@@ -538,7 +542,7 @@ describe('HistoryView', () => {
     render(<HistoryView />)
 
     await screen.findByText('entry 1')
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
 
     await user.click(screen.getByRole('button', { name: /Load more/i }))
@@ -1490,6 +1494,7 @@ describe('HistoryView', () => {
       // Navigate down to third item
       await user.keyboard('{ArrowDown}')
       await user.keyboard('{ArrowDown}')
+      await user.keyboard('{ArrowDown}')
       const items = screen.getAllByTestId(/^history-item-/)
       expect(items[2]).toHaveClass('list-cursor')
 
@@ -1729,8 +1734,7 @@ describe('HistoryView screen reader announcements', () => {
   })
 
   describe('a history that does not load', () => {
-    it('says so in the words of the app, and logs those of the failure', async () => {
-      const loggerError = vi.spyOn(logger, 'error')
+    it('says so in the words of the app', async () => {
       stubHistory({
         list_page_history: () =>
           Promise.reject({ kind: 'pool_busy', message: 'Database connection pool timed out' }),
@@ -1741,17 +1745,10 @@ describe('HistoryView screen reader announcements', () => {
       expect((await screen.findByRole('alert')).textContent).toBe(
         `${t('history.loadFailed')}${t('history.retryButton')}`,
       )
-      expect(loggerError).toHaveBeenCalledExactlyOnceWith(
-        'HistoryView',
-        'Failed to load history page',
-        expect.anything(),
-        expect.objectContaining({ message: 'Database connection pool timed out' }),
-      )
-      loggerError.mockRestore()
     })
 
     it('suppresses a typed cancelled AppError without logging, toast, or retry UI', async () => {
-      const loggerError = vi.spyOn(logger, 'error')
+      const loggerWarn = vi.spyOn(logger, 'warn')
       const mockedToastError = vi.mocked(toast.error)
       try {
         stubHistory({
@@ -1767,10 +1764,10 @@ describe('HistoryView screen reader announcements', () => {
         expect(await screen.findByText(t('history.emptyCurrentSpace'))).toBeInTheDocument()
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument()
-        expect(loggerError).not.toHaveBeenCalled()
+        expect(loggerWarn).not.toHaveBeenCalled()
         expect(mockedToastError).not.toHaveBeenCalled()
       } finally {
-        loggerError.mockRestore()
+        loggerWarn.mockRestore()
       }
     })
 

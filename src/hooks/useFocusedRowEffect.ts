@@ -8,8 +8,8 @@
  *      intentional reset` exemption in one place.
  *   2. Scroll the focused row into view (`block: 'nearest'`) when the
  *      focused row id changes.
- *   3. Add `focusClasses` to the focused row's element while it has
- *      focus, removing them on cleanup so a roving focus ring tracks
+ *   3. Add `focusClasses` to the focused row's element once the focus is
+ *      in the list, removing them on cleanup so a roving focus ring tracks
  *      keyboard navigation without React having to re-render the rows.
  *
  * The row is found by querying `[${rowAttr}="${focusedRowId}"]` inside
@@ -69,25 +69,26 @@ export function useFocusedRowEffect({
     const container = containerRef.current
     if (!container || !focusedRowId) return undefined
 
+    let painted: Element | null = null
+    const paint = (): Element | null => {
+      painted = container.querySelector(`[${rowAttr}="${focusedRowId}"]`)
+      painted?.classList.add(...(focusClasses ?? []))
+      return painted
+    }
     // At-rest guard: focusedIndex defaults to 0, so focusedRowId is non-null
     // from the very first render. Scrolling / painting the focus ring must
     // only happen while the user is actually keyboard-navigating the list —
     // i.e. focus is inside the container. Without this, merely mounting a
     // panel scroll-hijacks the page to its first row (broke touch-drag e2e
     // coordinates repo-wide when LinkedReferences regained data-backlink-item).
-    if (!container.contains(document.activeElement)) return undefined
-
-    const el = container.querySelector(`[${rowAttr}="${focusedRowId}"]`) as HTMLElement | null
-    if (!el) return undefined
-
-    el.scrollIntoView({ block: 'nearest' })
-
-    if (focusClasses && focusClasses.length > 0) {
-      for (const cls of focusClasses) el.classList.add(cls)
-      return () => {
-        for (const cls of focusClasses) el.classList.remove(cls)
-      }
+    if (container.contains(document.activeElement)) {
+      paint()?.scrollIntoView({ block: 'nearest' })
+    } else {
+      container.addEventListener('focusin', paint, { once: true })
     }
-    return undefined
+    return () => {
+      container.removeEventListener('focusin', paint)
+      painted?.classList.remove(...(focusClasses ?? []))
+    }
   }, [focusedRowId, containerRef, rowAttr, focusClasses])
 }

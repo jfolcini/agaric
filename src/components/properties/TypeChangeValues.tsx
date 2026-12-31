@@ -27,7 +27,6 @@ import type {
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -120,26 +119,21 @@ function TypeChangeValues({
         // The preview's number: a preview again reads the values again.
         queryKey: ['propertyTypeChangeValues', spaceId, propertyKey, kind, preview.seq],
         queryFn: async ({ pageParam }): Promise<PageResponse<PropertyTypeChangeValue>> => {
-          try {
-            const page = unwrap(
-              await commands.listPropertyTypeChangeValues(
-                spaceId,
-                propertyKey,
-                valueType,
-                options,
-                multiple,
-                separator,
-                kind,
-                pageParam ?? null,
-                PAGINATION_LIMIT,
-              ),
-            )
-            await resolveRefs(page.items, refs)
-            return page
-          } catch (err) {
-            logger.warn('ChangePropertyType', 'failed to load values', { propertyKey, kind }, err)
-            throw err
-          }
+          const page = unwrap(
+            await commands.listPropertyTypeChangeValues(
+              spaceId,
+              propertyKey,
+              valueType,
+              options,
+              multiple,
+              separator,
+              kind,
+              pageParam ?? null,
+              PAGINATION_LIMIT,
+            ),
+          )
+          await resolveRefs(page.items, refs)
+          return page
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

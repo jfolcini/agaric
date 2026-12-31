@@ -35,7 +35,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ShortcutKeys } from '@/components/common/ShortcutKeys'
@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
+import { focusIsFree } from '@/hooks/useFocusOnClose'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { localKeys, storedKeys } from '@/lib/keyboard-config/key-names'
@@ -76,6 +77,16 @@ export function QuickCaptureRow(): React.ReactElement | null {
     queryClient,
   )
 
+  // The field or button a key was pressed on goes, or is off while the chord is tried: the edit
+  // button takes the focus then, or the field when it is still there.
+  const row = useRef<HTMLDivElement>(null)
+  const settles = useRef(false)
+  useEffect(() => {
+    if (!settles.current || pending) return
+    settles.current = false
+    if (focusIsFree()) row.current?.querySelector<HTMLElement>('input, [data-edit]')?.focus()
+  }, [pending, editing])
+
   const handleEdit = useCallback(() => {
     setDraft(localKeys(shortcut, t))
     setRefused(false)
@@ -83,11 +94,13 @@ export function QuickCaptureRow(): React.ReactElement | null {
   }, [shortcut, t])
 
   const handleCancel = useCallback(() => {
+    settles.current = true
     setDraft('')
     setEditing(false)
   }, [])
 
   const save = async (next: string) => {
+    settles.current = true
     if (next === shortcut) {
       setEditing(false)
       return
@@ -158,7 +171,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
   if (isMobilePlatform()) return null
 
   return (
-    <div data-testid="quick-capture-settings-row">
+    <div ref={row} data-testid="quick-capture-settings-row">
       <SettingRow
         label={onWayland ? t('quickCapture.dialogTitle') : t('settings.quickCapture.label')}
         description={
@@ -258,6 +271,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
               size="sm"
               onClick={handleEdit}
               aria-label={t('settings.quickCapture.editButton')}
+              data-edit=""
               data-testid="quick-capture-shortcut-edit"
             >
               {t('settings.quickCapture.editButton')}

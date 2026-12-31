@@ -39,9 +39,9 @@ import { SourceBufferKeys } from '@/editor/source-buffer-keys'
 import { clampSelectionToTokens, SourceBufferUlids } from '@/editor/source-buffer-ulids'
 import {
   blockIdOf,
+  dragAway,
   idsAfter,
   pasteKeepingIds,
-  takenIds,
   type Tokens,
   withPageIds,
 } from '@/editor/token-ids'
@@ -253,21 +253,6 @@ const LINE_TOKENS: Tokens = {
   last: (line, offset) => offset + Math.max(line.content.size, 1),
 }
 
-/**
- * Delete `tr`'s selection as a cut does: a line whose id the cut takes gives it
- * up to the line dragged away, so a line left where it was has none.
- */
-function dragAway(tr: Transaction): void {
-  const before = tr.doc
-  const steps = tr.steps.length
-  tr.deleteSelection()
-  const taken = takenIds(before, tr.doc, tr.mapping.slice(steps), LINE_TOKENS)
-  tr.doc.forEach((line, offset, i) => {
-    const id = blockIdOf(line)
-    if (id !== null && taken.get(i)?.has(id) === true) tr.setNodeAttribute(offset, 'blockId', null)
-  })
-}
-
 /** `Shift+Enter`: break the line at the cursor, a line break in the same block (#5160 D3, #5691 D1). */
 export const breakLine: Command = (state, dispatch) => {
   const tr = state.tr.deleteSelection()
@@ -332,7 +317,7 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
             if (at === null || dropped.size === 0) return false
             const tr = view.state.tr
-            if (moved) dragAway(tr)
+            if (moved) dragAway(tr, LINE_TOKENS)
             tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(at.pos))))
             view.focus()
             view.dispatch(pasteLines(tr, dropped).setMeta('uiEvent', 'drop'))

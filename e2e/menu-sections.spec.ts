@@ -34,6 +34,20 @@ async function expectSectionsAndDeleteLast(page: Page): Promise<void> {
   await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName('Move to Trash')
 }
 
+/** The page's length stands in view under rows that scroll, before and after they are scrolled. */
+async function expectLengthBelowTheRows(page: Page): Promise<void> {
+  const length = page.getByText(/^\d+ words · \d+ blocks$/)
+  const first = pageMenu(page).getByRole('menuitem').first()
+  const last = pageMenu(page).getByRole('menuitem').last()
+  await expect(first).toBeInViewport({ ratio: 1 })
+  await expect(last).not.toBeInViewport()
+  await expect(length).toBeInViewport({ ratio: 1 })
+  await last.scrollIntoViewIfNeeded()
+  await expect(first).not.toBeInViewport()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await expect(length).toBeInViewport({ ratio: 1 })
+}
+
 test.describe('Page ⋮ menu sections on a desktop @pages @markdown', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -56,6 +70,16 @@ test.describe('Page ⋮ menu sections on a desktop @pages @markdown', () => {
     await submenu.getByRole('menuitem', { name: /^Copy as Markdown/ }).click()
     await expect(page.getByText('Markdown copied to clipboard', { exact: true })).toBeVisible()
     expect(await readClipboard(page)).toContain(`# ${PAGE}`)
+  })
+
+  test('says how long the page is below the rows, in a window too low for them', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 420 })
+    await waitForBoot(page)
+    await openPage(page, PAGE)
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await expectLengthBelowTheRows(page)
   })
 
   for (const language of ['en', 'de', 'es', 'fr', 'pt'])
@@ -84,6 +108,16 @@ test.describe('Page ⋮ menu sections on a phone @pages @mobile', () => {
     isMobile: true,
     hasTouch: true,
     deviceScaleFactor: phone.deviceScaleFactor,
+  })
+
+  test('says how long the page is below the rows, on a screen too low for them', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 560 })
+    await waitForBoot(page)
+    await openPageMobile(page, PAGE)
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await expectLengthBelowTheRows(page)
   })
 
   test('drills into Export inside the sheet, and its copy-link row copies the link', async ({

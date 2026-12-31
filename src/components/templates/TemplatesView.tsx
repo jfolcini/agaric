@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
+import { useFocusNear } from '@/hooks/useFocusNear'
 import { hasModifier } from '@/hooks/useListKeyboardNavigation'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useRetainedText } from '@/hooks/useRetainedText'
@@ -106,6 +107,8 @@ export function TemplatesView(): React.ReactElement {
   const [takenName, setTakenName] = useState<string | null>(null)
   const errorId = useId()
   const openPage = useOpenPageOnClick()
+  // On the whole view: the list goes with its last template, and the new name's field stays.
+  const focusNear = useFocusNear<HTMLElement>('li')
 
   const loadTemplates = useCallback(async () => {
     setLoading(true)
@@ -204,7 +207,11 @@ export function TemplatesView(): React.ReactElement {
   const filtered = templates.filter((tpl) => matchesSearchFolded(tpl.content, search))
 
   return (
-    <section className="mx-auto w-full max-w-list space-y-4" aria-label={t('sidebar.templates')}>
+    <section
+      ref={focusNear}
+      className="mx-auto w-full max-w-list space-y-4"
+      aria-label={t('sidebar.templates')}
+    >
       <FeaturePageHeader title={t('sidebar.templates')} />
       <p className="text-sm text-muted-foreground">{t('templates.description')}</p>
 

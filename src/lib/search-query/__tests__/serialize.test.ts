@@ -461,6 +461,7 @@ describe('plainWords', () => {
   it.each([
     ['salt pepper', 'salt pepper'],
     ['salt AND "black or white"', 'salt black or white'],
+    ['and salt', 'salt'],
     ['a 5" pipe', 'a 5" pipe'],
     ['salt or pepper', null],
     ['salt NOT pepper', null],

@@ -21,7 +21,8 @@ test('the list cursor and scroll position survive a load-more @pages', async ({ 
   )
 
   await grid.focus()
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
+  // The first shows the cursor on the first row.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
   await expect(grid).toHaveAttribute('aria-activedescendant', rowIds[5] ?? '')
 
   const loaded = page.getByText(/^Loaded \d+ more pages$/)

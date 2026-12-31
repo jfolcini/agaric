@@ -63,6 +63,18 @@ describe('useBlockContextMenu', () => {
     expect(result.current.contextMenu).toBeNull()
   })
 
+  it('closeContextMenu leaves a menu opened since the one it was given for', () => {
+    const { result } = renderHook(() => useBlockContextMenu())
+    act(() => result.current.openContextMenu(10, 20))
+    const { closeContextMenu } = result.current
+    act(() => closeContextMenu())
+    act(() => result.current.openContextMenu(30, 40))
+
+    act(() => closeContextMenu())
+
+    expect(result.current.contextMenu).toEqual({ x: 30, y: 40 })
+  })
+
   it('setEditingProp and setEditingKey update their respective state slots', () => {
     const { result } = renderHook(() => useBlockContextMenu())
 

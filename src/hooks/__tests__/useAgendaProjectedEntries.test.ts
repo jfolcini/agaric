@@ -20,15 +20,10 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
 }))
 
 vi.mock('@/lib/notify', () => ({ notify: { retry: vi.fn() } }))
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
-
 import { makeProjectedEntry } from '@/__tests__/fixtures'
 import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
 
@@ -170,7 +165,7 @@ describe('useAgendaProjectedEntries', () => {
     expect(result.current.hasMore).toBe(false)
   })
 
-  it('logs and offers a retry when the IPC rejects', async () => {
+  it('offers a retry when the IPC rejects', async () => {
     mockedListProjectedAgenda.mockRejectedValue(new Error('backend down'))
 
     const { result } = renderHook(() => useAgendaProjectedEntries(DEFAULT_FILTERS))
@@ -181,12 +176,6 @@ describe('useAgendaProjectedEntries', () => {
         expect.any(Function),
         { id: 'agenda-projected-failed' },
       ),
-    )
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-      'useAgendaProjectedEntries',
-      'projected agenda fetch failed',
-      undefined,
-      expect.any(Error),
     )
     expect(result.current.entries).toEqual([])
   })

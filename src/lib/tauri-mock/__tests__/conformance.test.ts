@@ -173,10 +173,11 @@ const BACKEND_ONLY_WRITE = new Set<string>([
   'undo_todo_state_batch',
 ])
 
-const RELATED_FIXTURES = new Set([
+const MATCHES_FIXTURES = new Set([
   'query_related_blocks',
   'query_linked_page_blocks',
   'query_below_blocks',
+  'query_page_globs_letter_case',
 ])
 
 describe('tauri-mock ⇄ backend conformance (#763)', () => {
@@ -232,9 +233,9 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
   }
 
   // `run_advanced_query` is backend-only for its order, columns and pages. What
-  // its filters on another block match is compared here, as a set.
+  // its filters on another block or on a page's name match is compared here, as a set.
   for (const { fixture } of fixtures) {
-    if (!RELATED_FIXTURES.has(fixture.name)) continue
+    if (!MATCHES_FIXTURES.has(fixture.name)) continue
     it(`fixture '${fixture.name}' — mock matches the blocks the backend matches`, async () => {
       replayFixtureInSpace(fixture)
       const labels = canonicalLabelMap(canonicalOrder(fixture))

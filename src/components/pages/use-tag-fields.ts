@@ -15,6 +15,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { UiCopy } from '@/lib/i18n'
+import { notify } from '@/lib/notify'
 import { savePropertyList } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -81,7 +82,7 @@ export function useTagRows<T>(
         try {
           return unwrap(await commands.getProperties(tagId))
         } catch (err) {
-          reportIpcError('useTagRows', 'tagProperties.loadFailed', err, t, { tagId })
+          notify.error(t('tagProperties.loadFailed'))
           throw err
         }
       },

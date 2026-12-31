@@ -442,10 +442,9 @@ describe('useAppKeyboardShortcuts — journal nav (document listener)', () => {
     }
   })
 
-  // The shortcut and the header Today button share `goToToday` on the journal
-  // store, so the shortcut must pick the same destination the button does.
-  // The mode rules themselves are pinned on the store's goToToday (journal.test.ts).
-  it("Alt+T runs the store's goToToday: stream lands on today's daily page", () => {
+  // The shortcut and the header Today button share `goToToday`, so the shortcut must pick the same
+  // destination the button does. The mode rules themselves are pinned in go-to-today.test.ts.
+  it("Alt+T runs goToToday: stream lands on today's daily page", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2025, 5, 30, 12))
     try {

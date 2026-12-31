@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
-import { logger } from '@/lib/logger'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -36,14 +35,8 @@ export function useTypedDayPage(query: string, spaceId: string | null): BlockRow
       enabled: spaceId !== null && isDateFormattedPage(day),
       staleTime: 0,
       retry: false,
-      queryFn: async () => {
-        try {
-          return unwrap(await commands.getJournalPageByDate(day, requireActiveScope(spaceId ?? '')))
-        } catch (err) {
-          logger.warn('PageBrowser', 'looking up the typed day failed', { spaceId }, err)
-          throw err
-        }
-      },
+      queryFn: async () =>
+        unwrap(await commands.getJournalPageByDate(day, requireActiveScope(spaceId ?? ''))),
     },
     queryClient,
   )

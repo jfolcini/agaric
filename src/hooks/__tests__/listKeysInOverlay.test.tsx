@@ -181,7 +181,7 @@ describe.each([
     expect(list).toHaveAttribute('data-cursor', '0')
 
     screen.getByRole('option', { name: 'All types' }).blur()
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(list).toHaveAttribute('data-cursor', '1')
   })
 })

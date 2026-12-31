@@ -216,7 +216,6 @@ const AGE_SLOT = 'flex w-24 shrink-0 justify-end whitespace-nowrap max-sm:w-auto
 const MOUSE_PRESS_AREA =
   "not-coarse:relative not-coarse:before:absolute not-coarse:before:content-['']"
 
-/** When the page was last edited, or created where the list is sorted by that. */
 function PageAge({
   pageId,
   lastModifiedAt,

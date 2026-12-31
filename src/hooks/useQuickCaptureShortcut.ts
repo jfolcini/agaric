@@ -8,6 +8,7 @@
  *   1. Brings the window forward (unminimize + show + setFocus) so the
  *      dialog is visible even if the app was hidden / minimized.
  *   2. Opens `QuickCaptureDialog` via `setQuickCaptureOpen(true)`.
+ * *Quick capture* in the tray's menu brings it forward in the same way.
  * Once that dialog closes, a window that was hidden or minimized is so again;
  * one that was only behind others stays, which no system puts back alike.
  *
@@ -27,7 +28,7 @@
  * Desktop-only: `registerGlobalShortcut` itself short-circuits on mobile.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { matchesKeys } from '@/lib/keyboard-config/match'
@@ -102,8 +103,19 @@ export function useQuickCaptureShortcut(
         logger.warn('App', 'window operation failed', { op: 'sendAway' }, err),
       )
   }, [quickCaptureOpen])
-  // Closed to the tray with the dialog open, the window comes back because the user wants it.
+  const comeForward = useCallback(() => {
+    // Best-effort: the dialog opens all the same, and only the window may stay where it was.
+    const from = bringForward().catch((err: unknown) => {
+      logger.warn('App', 'quick-capture window focus failed', undefined, err)
+      return null
+    })
+    // Pressed again with the dialog open, it finds the window on the screen.
+    cameFrom.current ??= from
+  }, [])
   useTauriEventListener<string>('tray', ({ payload }) => {
+    // `useTray` opens the dialog.
+    if (payload === 'capture') comeForward()
+    // Closed to the tray with the dialog open, the window comes back because the user wants it.
     if (payload === 'hide') cameFrom.current = null
   })
 
@@ -145,15 +157,7 @@ export function useQuickCaptureShortcut(
     const accelerator = quickCaptureChord
 
     const handler = () => {
-      // Best-effort window focus. The IPC failures here are non-fatal —
-      // the dialog still opens; only the visibility / focus state may
-      // be wrong if the user already closed the window manually.
-      const from = bringForward().catch((err: unknown) => {
-        logger.warn('App', 'quick-capture window focus failed', undefined, err)
-        return null
-      })
-      // Pressed again with the dialog open, it finds the window on the screen.
-      cameFrom.current ??= from
+      comeForward()
       if (active) setQuickCaptureOpen(true)
     }
 
@@ -176,5 +180,5 @@ export function useQuickCaptureShortcut(
           )
         })
     }
-  }, [quickCaptureChord, setQuickCaptureOpen])
+  }, [quickCaptureChord, comeForward, setQuickCaptureOpen])
 }

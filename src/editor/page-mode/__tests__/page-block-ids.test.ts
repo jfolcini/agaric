@@ -14,9 +14,9 @@
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, type Mark, type NodeType, Slice } from '@tiptap/pm/model'
-import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
+import { type EditorState, type Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
@@ -481,6 +481,29 @@ describe('undo and redo after a peer’s change', () => {
     expect(rowsOf(ed.state.doc)).toEqual(pasted)
   })
 
+  it('mint an id for an empty block a redo brings beside its twin from a peer, not one a peer’s text went under', () => {
+    const ed = build([[A, 0, 'alpha']])
+    caret(ed, 0, 5)
+    press(ed, 'Enter')
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 0))
+    ed.view.dispatch(closeHistory(ed.state.tr))
+    pasteForms(ed.view, '', html)
+    peerTypes(ed, 0, 0, 'peer ')
+    ed.commands.undo()
+    caret(ed, 0, 0)
+    press(ed, 'Enter')
+    const [added] = idsOf(ed.state.doc)
+    ed.commands.undo()
+    peerAdds(ed, 0, added as string, '')
+
+    ed.commands.redo()
+
+    const ids = idsOf(ed.state.doc)
+    expect([ids[0], ids[2]]).toEqual([added, A])
+    expect([added, A, NEW_1, NEW_2]).not.toContain(ids[1])
+  })
+
   it('leave a block a peer brought back its id, though a peer’s text once kept it at an undo', () => {
     const ed = build([
       [B, 0, 'beta'],
@@ -854,6 +877,98 @@ describe('cut and paste', () => {
       [A, 0, 'one'],
     ])
   })
+
+  /** Drag `from`'s first `length` letters to the start of block `to`, through the view's own drop. */
+  function drag(ed: Editor, from: number, length: number, to: number, move = true): void {
+    const start = posIn(ed, from, 0)
+    ed.commands.setTextSelection({ from: start, to: start + length })
+    const { view } = ed
+    view.dragging = { slice: ed.state.selection.content(), move }
+    const pos = posIn(ed, to, 0)
+    vi.spyOn(view, 'posAtCoords').mockImplementation(({ left, top }) =>
+      left === 7 && top === 9 ? { pos, inside: pos - 1 } : null,
+    )
+    const init = { bubbles: true, cancelable: true, ctrlKey: !move, clientX: 7, clientY: 9 }
+    const event = new MouseEvent('drop', init)
+    Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
+    view.dom.dispatchEvent(event)
+  }
+
+  it.each<[string, number, Row[], Row[]]>([
+    [
+      'a line below',
+      1,
+      [
+        [A, 0, 'one'],
+        [B, 1, ''],
+      ],
+      [
+        [NEW_1, 0, ''],
+        [A, 1, 'one'],
+      ],
+    ],
+    [
+      'a line above',
+      0,
+      [
+        [B, 0, ''],
+        [A, 0, 'one'],
+      ],
+      [
+        [A, 0, 'one'],
+        [NEW_1, 0, ''],
+      ],
+    ],
+  ])(
+    'a block’s whole text dragged onto %s that is empty moves the block, and one undo takes it back',
+    (_, to, rows, moved) => {
+      const ed = build(rows)
+      const events = vi.fn()
+      ed.on(
+        'transaction',
+        ({ transaction }) => transaction.docChanged && events(transaction.getMeta('uiEvent')),
+      )
+      const focused = vi.spyOn(ed.view, 'focus')
+      drag(ed, 1 - to, 3, to)
+      // What a paste is read for, a drop is too (`isPaste`), and the next key goes to the text.
+      expect(events).toHaveBeenCalledExactlyOnceWith('drop')
+      expect(focused).toHaveBeenCalled()
+      expect(rowsOf(ed.state.doc)).toEqual(moved)
+      ed.commands.undo()
+      expect(rowsOf(ed.state.doc)).toEqual(rows)
+    },
+  )
+
+  it('a block’s whole text dragged to the start of a line with text leaves that line its id', () => {
+    const ed = build([
+      [A, 0, 'one'],
+      [B, 0, 'two'],
+    ])
+    drag(ed, 0, 3, 1)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [NEW_1, 0, ''],
+      [B, 0, 'onetwo'],
+    ])
+  })
+
+  it('part of a block’s text dragged onto an empty line, or a copy of it all, leaves each its id', () => {
+    const rows: Row[] = [
+      [A, 0, 'one'],
+      [B, 0, ''],
+    ]
+    const ed = build(rows)
+    drag(ed, 0, 2, 1)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'e'],
+      [B, 0, 'on'],
+    ])
+    ed.commands.undo()
+    drag(ed, 0, 3, 1, false)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'one'],
+      [B, 0, 'one'],
+    ])
+  })
 })
 
 /** The position just after the first occurrence of `text` in the document. */
@@ -1205,6 +1320,22 @@ it('runs no rule for typing: a block the rules would change stays as it is until
   const typed = deep.tr.insertText('z', posIn(ed, 0, 1))
 
   expect(plugin.spec.appendTransaction?.([typed], deep, deep.apply(typed))).toBeNull()
+})
+
+it('reads the document on a change of it alone, which a change of the selection can come before', () => {
+  const ed = build([[A, 0, 'one']])
+  const plugin = ed.state.plugins.find((p) => p.spec.key === pageBlockIdsKey) as Plugin
+  const bare = ed.state.reconfigure({ plugins: [] })
+  const read = vi.spyOn(bare.doc, 'forEach')
+  const caretMoved = bare.tr.setSelection(TextSelection.create(bare.doc, posIn(ed, 0, 1)))
+  const moved = bare.apply(caretMoved)
+
+  expect(plugin.spec.appendTransaction?.([caretMoved], bare, moved)).toBeNull()
+  expect(read).not.toHaveBeenCalled()
+
+  const stripped = moved.tr.setNodeAttribute(0, 'blockId', null)
+  const both = [caretMoved, stripped]
+  expect(plugin.spec.appendTransaction?.(both, bare, moved.apply(stripped))?.docChanged).toBe(true)
 })
 
 it('keeps the backend’s ids for a peer’s patch, though an undo is in the same pass', () => {

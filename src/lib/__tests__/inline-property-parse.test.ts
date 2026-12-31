@@ -338,6 +338,15 @@ describe('stripPropertyLines', () => {
     expect(stripPropertyLines('a\\\nk:: v\\\nb', new Set([1]))).toBe('a\\\nb')
   })
 
+  // The break led into the property alone: it would join the lines after it, or read as text.
+  it.each([
+    ['its list item', '- one\\\n  k:: v\n- two', '- one\n- two'],
+    ['its paragraph', 'one\\\nk:: v\n\ntwo', 'one\n\ntwo'],
+    ['the text, in a `\\` of its own', 'one\\\nk:: v\\', 'one'],
+  ])('removes the hard-break marker before a property that ends %s', (_, content, kept) => {
+    expect(stripPropertyLines(content, new Set([1]))).toBe(kept)
+  })
+
   it('does not touch a literal double-backslash when the last line is stripped', () => {
     // `end\\` is an ESCAPED literal backslash (even run) — not a break marker.
     expect(stripPropertyLines('end\\\\\nk:: v', new Set([1]))).toBe('end\\\\')

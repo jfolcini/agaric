@@ -1,11 +1,9 @@
 // @real-backend
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  clearConsoleErrors,
   emitMockEvent,
   expect,
   focusBlockById,
-  getConsoleErrors,
   getInvokeCalls,
   installIpcRecorder,
   ipc,
@@ -98,8 +96,6 @@ test.describe('Done panel @journal', () => {
     const done = page.locator('#journal-done-panel')
     await expect(done.getByRole('alert')).toHaveText(/Failed to load completed items\./)
     await expect(done.getByText('Update dependencies')).toHaveCount(0)
-    expect(getConsoleErrors(page).join('\n')).toContain('Failed to load done items')
-    clearConsoleErrors(page)
 
     await page.evaluate(() => {
       ;(window as unknown as { __failDoneReads__: boolean }).__failDoneReads__ = false

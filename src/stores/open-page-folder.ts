@@ -1,7 +1,6 @@
 /** A folder of a page's path: the page with that title, or Pages at the folder. */
 
 import type { PageHeading } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { pageIndexQuery } from '@/lib/page-index'
 import { descendantGlob } from '@/lib/page-tree'
 import { queryClient } from '@/lib/query-client'
@@ -17,8 +16,8 @@ export async function pageAtPath(path: string): Promise<PageHeading | undefined>
   try {
     const pages = await queryClient.query(pageIndexQuery(currentSpaceId))
     return pages.find((p) => p.content === path)
-  } catch (err) {
-    logger.warn('open-page-folder', 'page list unread', { path }, err)
+  } catch {
+    // The client logs a failure.
     return undefined
   }
 }

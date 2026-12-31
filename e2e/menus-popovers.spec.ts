@@ -22,8 +22,11 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   afterFrame,
+  deleteBlockViaContextMenu,
   expect,
+  focusBlock,
   ipc,
   navigateToView,
   openAddFilter,
@@ -34,6 +37,7 @@ import {
   renderedFrame,
   seedLinksTo,
   test,
+  typeSlashCommand,
   waitForBoot,
 } from './helpers'
 
@@ -143,6 +147,100 @@ test("a right-click menu and a button's label keep 8 px off the window's edge @p
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
   await expect.poll(() => room(menu)).toBe(8)
+})
+
+test('a right-click menu taller than the window scrolls to its last row @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await page.setViewportSize({ width: 1280, height: 70 })
+  // Not a click: a window this low shows nothing of the title to press.
+  await page.getByLabel('Page title', { exact: true }).dispatchEvent('contextmenu')
+  const menu = page.getByRole('menu')
+  const last = menu.getByRole('menuitem').last()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await expect(last).not.toBeInViewport({ ratio: 1 })
+  await menu.hover()
+  await page.mouse.wheel(0, 1000)
+  await expect(last).toBeInViewport({ ratio: 1 })
+})
+
+// ===========================================================================
+// What lies over a message
+// ===========================================================================
+
+test.describe('a message in the corner @editor @pages', () => {
+  const message = (page: Page) => page.locator('[data-sonner-toast]')
+  const row = (page: Page, id: string) =>
+    page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+  const boxOf = async (of: Locator) => {
+    const box = await of.boundingBox()
+    if (!box) throw new Error('it is not on the page')
+    return box
+  }
+  /** Whether `opened`, not the message, hears a press where the two meet. */
+  const hearsThePress = async (page: Page, opened: Locator) => {
+    const [a, b] = [await boxOf(opened), await boxOf(message(page))]
+    const left = Math.max(a.x, b.x)
+    const right = Math.min(a.x + a.width, b.x + b.width)
+    const top = Math.max(a.y, b.y)
+    const foot = Math.min(a.y + a.height, b.y + b.height)
+    expect(Math.min(right - left, foot - top), 'the two overlap').toBeGreaterThan(8)
+    return opened.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [
+      (left + right) / 2,
+      (top + foot) / 2,
+    ] as const)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await deleteBlockViaContextMenu(page, row(page, SEED_IDS.BLOCK_GS_1))
+    await expect(message(page)).toHaveAttribute('data-mounted', 'true')
+  })
+
+  test('the block menu opened over it takes the press', async ({ page }) => {
+    await row(page, SEED_IDS.BLOCK_GS_2).click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Block actions' })
+    await expect(menu.getByRole('menuitem').last()).toBeInViewport({ ratio: 1 })
+    expect(await hearsThePress(page, menu)).toBe(true)
+  })
+
+  test('the page’s menu opened over it takes the press', async ({ page }) => {
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    const menu = activePopover(page)
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    expect(await hearsThePress(page, menu)).toBe(true)
+  })
+
+  test('the list of commands opened over it takes the press', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 640 })
+    await focusBlock(page, 1)
+    await page.keyboard.press('End')
+    await typeSlashCommand(page, '')
+    expect(await hearsThePress(page, page.getByTestId('suggestion-popup'))).toBe(true)
+  })
+
+  test('a button’s label still up as a dialog opens is under its scrim', async ({ page }) => {
+    await page.getByRole('button', { name: /^Go to…/ }).hover()
+    const label = page.locator('[data-slot="tooltip-content"]')
+    await expect(label).toBeVisible()
+    await page.keyboard.press('Control+p')
+    await expect(page.getByTestId('command-palette')).toBeVisible()
+    // It hears no press, so what paints on top is read from the two styles.
+    const level = (el: Element) => Number(getComputedStyle(el).zIndex)
+    const scrim = await page.locator('[data-slot="dialog-overlay"]').evaluate(level)
+    const wrapper = page.locator('[data-radix-popper-content-wrapper]').filter({ has: label })
+    expect(await wrapper.evaluate(level)).toBeLessThanOrEqual(scrim)
+  })
+
+  test('it stays over a dialog’s scrim, where its button works', async ({ page }) => {
+    await page.keyboard.press('Control+p')
+    await expect(page.getByTestId('command-palette')).toBeVisible()
+    await message(page).getByRole('button', { name: 'Undo', exact: true }).click({ timeout: 2000 })
+    await expect(row(page, SEED_IDS.BLOCK_GS_1)).toBeVisible()
+  })
 })
 
 // ===========================================================================
@@ -335,6 +433,17 @@ test.describe('while the editor of a page without text loads @pages @editor', ()
     await openEmptyPage(page)
     release()
     await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toBeFocused()
+  })
+
+  test('the line has what was typed before it was there', async ({ page }) => {
+    const release = await holdBack(page, 'RovingEditorHost')
+    await openEmptyPage(page)
+    await expect(waitingLine(page)).toHaveCount(1)
+    await page.keyboard.type('first ')
+    await waitingLine(page).click()
+    await page.keyboard.type('line')
+    release()
+    await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toHaveText('first line')
   })
 
   test('a menu opened then stays open', async ({ page }) => {

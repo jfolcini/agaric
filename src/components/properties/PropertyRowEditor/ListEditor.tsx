@@ -73,7 +73,7 @@ export function ListEditor({
     const before = lastWrite.current
     writes.current += 1
     setBusy(true)
-    const written = before.then(() => save(change(held.current)))
+    const written = trackWrite(before.then(() => save(change(held.current))))
     lastWrite.current = written
     const ok = await written
     writes.current -= 1
@@ -83,7 +83,7 @@ export function ListEditor({
   const save = async (next: PropertyList): Promise<boolean> => {
     if (next === held.current) return true
     try {
-      const refs = await trackWrite(savePropertyList(blockId, prop.key, next))
+      const refs = await savePropertyList(blockId, prop.key, next)
       held.current = next
       onWritten?.(refs)
       return true
@@ -199,7 +199,15 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
       )
     }
     case 'datetime': {
-      return <DatetimeInput value={null} ariaLabel={ariaLabel} busy={disabled} onCommit={onAdd} />
+      return (
+        <DatetimeInput
+          value={null}
+          ariaLabel={ariaLabel}
+          busy={disabled}
+          onCommit={onAdd}
+          dayAlone="on-leaving"
+        />
+      )
     }
     default: {
       return (

@@ -77,7 +77,7 @@ function measure(editor: Editor, at: TableCaret): Layout | null {
   const row = table?.rows[at.row]
   const cell = row?.cells[at.col]
   if (table == null || row === undefined || cell === undefined) return null
-  const scroller = (table.parentElement ?? table).getBoundingClientRect()
+  const scroller = (table.parentElement as HTMLElement).getBoundingClientRect()
   return {
     table: shown(table.getBoundingClientRect(), scroller),
     row: row.getBoundingClientRect(),
@@ -108,7 +108,7 @@ function dropAt(
   if (table === null) return null
   const tableBox = shown(
     table.getBoundingClientRect(),
-    (table.parentElement ?? table).getBoundingClientRect(),
+    (table.parentElement as HTMLElement).getBoundingClientRect(),
   )
   const boxes =
     axis === 'row'

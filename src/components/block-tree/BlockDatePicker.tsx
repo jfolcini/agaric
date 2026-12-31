@@ -19,6 +19,7 @@ import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
+import { scrollParentY } from '@/lib/scroll-parent'
 import { parseISODate } from '@/stores/journal'
 
 const TITLE_KEYS: Record<DatePickerMode, string> = {
@@ -47,7 +48,18 @@ function BesideChip({
       if (!chip.isConnected) close()
     })
     observer.observe(document.body, { childList: true, subtree: true })
-    return () => observer.disconnect()
+    // Page mode keeps the chip of a block scrolled away: gone as far as block mode takes it out.
+    const inView = new IntersectionObserver(
+      (entries) => {
+        if (entries.at(-1)?.isIntersecting === false) close()
+      },
+      { root: scrollParentY(chip), rootMargin: '200px 0px' },
+    )
+    inView.observe(chip)
+    return () => {
+      observer.disconnect()
+      inView.disconnect()
+    }
   }, [chip])
   return (
     <Popover

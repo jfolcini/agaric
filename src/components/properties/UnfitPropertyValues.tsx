@@ -44,7 +44,6 @@ import type {
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { formatPropertyName, valueTypeName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -334,21 +333,15 @@ function UnfitValueList({ spaceId, definition, listSeq }: UnfitValueListProps): 
     useInfiniteQuery(
       {
         queryKey: ['unfitPropertyValues', spaceId, key, listSeq],
-        queryFn: async ({ pageParam }): Promise<PageResponse<UnfitPropertyValue>> => {
-          try {
-            return unwrap(
-              await commands.listUnfitPropertyValues(
-                spaceId,
-                key,
-                pageParam ?? null,
-                PAGINATION_LIMIT,
-              ),
-            )
-          } catch (err) {
-            logger.warn('UnfitPropertyValues', 'failed to load values', { key }, err)
-            throw err
-          }
-        },
+        queryFn: async ({ pageParam }): Promise<PageResponse<UnfitPropertyValue>> =>
+          unwrap(
+            await commands.listUnfitPropertyValues(
+              spaceId,
+              key,
+              pageParam ?? null,
+              PAGINATION_LIMIT,
+            ),
+          ),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
         // Dropped once closed: the next opening reads the values afresh.

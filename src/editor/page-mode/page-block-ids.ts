@@ -21,7 +21,13 @@
 import { Extension } from '@tiptap/core'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Fragment, type Node as PMNode, type NodeType, Slice } from '@tiptap/pm/model'
-import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 
 import {
@@ -34,6 +40,7 @@ import {
 } from '@/editor/page-mode/page-document'
 import {
   blockIdOf,
+  dragAway,
   goneAt,
   holdsId,
   idsAfter,
@@ -146,7 +153,7 @@ function restoredIds(
       lent.set(before, id)
       return before
     }
-    const back = lent.get(before)
+    const back = before === id ? lent.get(before) : undefined
     return back !== undefined && put.indexOf(id) !== put.lastIndexOf(id) ? back : id
   })
   const sole = (id: string | null): id is string =>
@@ -175,7 +182,7 @@ function idsBefore(
   return ids
 }
 
-/** Whether `node` holds more than one empty textblock. */
+/** Whether `node` is anything but a single empty textblock. */
 function hasContent(node: PMNode): boolean {
   return node.content.size > 2
 }
@@ -208,6 +215,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
           return {}
         },
         appendTransaction(transactions, oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null
           // Before each change, typing too: a block typed in and cleared has held text.
           oldState.doc.forEach((node) => {
             if (hasContent(node)) blank.delete(blockIdOf(node))
@@ -253,6 +261,19 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
             const inBlock = view.state.selection.$from.depth === 2
             const tr = pasteKeepingIds(view.state.tr, slice, inBlock)
             view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste'))
+            return true
+          },
+          // Text dragged onto an empty line moves its block, as cut and pasted there. Any other
+          // drop is ProseMirror's.
+          handleDrop(view, event, slice, moved) {
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            if (!moved || at === null || !holdsPageBlock(slice.content, type)) return false
+            const { doc, tr } = view.state
+            if (doc.resolve(at.pos).parent.content.size > 0) return false
+            dragAway(tr, PAGE_BLOCK_TOKENS)
+            tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(at.pos)))
+            view.focus()
+            view.dispatch(pasteKeepingIds(tr, slice, true).setMeta('uiEvent', 'drop'))
             return true
           },
         },

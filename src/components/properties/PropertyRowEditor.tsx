@@ -198,7 +198,7 @@ export function EditorSlot({
           value={held !== null && isCanonicalDatetime(held) ? held : null}
           ariaLabel={valueLabel}
           onCommit={onSave}
-          dayAlone={held === null && !unfit}
+          dayAlone={held === null && !unfit ? 'at-once' : undefined}
         />
       )
     }

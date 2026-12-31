@@ -61,6 +61,9 @@ test('j / k / Home / End / PageUp / PageDown keep the cursor row in view @pages'
   await page.keyboard.press('j')
   // A navigation key moves DOM focus onto the list, so later keys reach it too.
   await expect(grid).toBeFocused()
+  // The first shows the cursor, which nothing painted yet.
+  await expectCursorAt(0)
+  await page.keyboard.press('j')
   await expectCursorAt(1)
   await page.keyboard.press('j')
   await expectCursorAt(2)

@@ -301,7 +301,7 @@ A block that looks for words never finds itself or another query block.
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date the form does not list, such as `edited:7d`, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs, with a `type:` query said in words over its results; in it `tag:work`, without `#`, lists blocks whose tags start with `work`, and a property's name may hold letters of any alphabet, digits, `_` and `-` (`property:due-date=2026-11-14`).
 
-A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
+A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them (one hidden and shown again is back in its place while the table is open), and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
 *State*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.

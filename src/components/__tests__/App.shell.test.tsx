@@ -15,6 +15,7 @@ import { App } from '@/App'
 import { t } from '@/lib/i18n'
 import { openNewMeetingDialog } from '@/lib/overlay-events'
 import { useBootStore } from '@/stores/boot'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -183,4 +184,19 @@ it('drops the second press of a double click that the view its first one opened 
   fireEvent.mouseDown(document.body, { detail: 1 })
   fireEvent.mouseDown(view, { detail: 2 })
   expect(pressed).toHaveBeenCalledTimes(9)
+})
+
+it("drops the second press of a double click on Week's + in the Day it opens", async () => {
+  useNavigationStore.setState({ currentView: 'journal' })
+  useJournalStore.setState({ mode: 'weekly', currentDate: new Date(2026, 2, 11) })
+  const pressed = vi.fn()
+  render(<App />)
+  await screen.findByRole('combobox', { name: /Switch space/ })
+  const view = screen.getByTestId('view-transition-wrapper')
+  view.addEventListener('click', pressed)
+
+  fireEvent.click(view, { detail: 1 })
+  act(() => useJournalStore.getState().navigateToDate(new Date(2026, 2, 12), 'daily'))
+  expect(fireEvent.click(view, { detail: 2 })).toBe(false)
+  expect(pressed).toHaveBeenCalledTimes(1)
 })

@@ -118,9 +118,17 @@ describe('prepareGlobs pipeline shape', () => {
   it('folds ASCII case, and writes another letter in each of its cases (#381)', () => {
     expect(prepareGlobs(['CAFÉ'])).toEqual(['*caf[éÉ]*'])
   })
+
+  it('leaves a letter in a class as written, and not one after it', () => {
+    expect(prepareGlobs(['[É]É'])).toEqual(['[É][éÉ]'])
+  })
 })
 
 describe('globToRegExp — SQLite GLOB dialect', () => {
+  it('? matches a letter above U+FFFF', () => {
+    expect(globToRegExp('?').test('𐐀')).toBe(true)
+  })
+
   it('* matches any run, ? matches exactly one char', () => {
     expect(globToRegExp('a*').test('abc')).toBe(true)
     expect(globToRegExp('a?').test('ab')).toBe(true)

@@ -272,6 +272,27 @@ describe('useReturnFocus', () => {
       await waitFor(() => expect(letGo).toHaveBeenCalledOnce())
     })
 
+    it('leaves the keys to an open layer, which StrictMode unmounts once as it opens', async () => {
+      focusedEditor()
+      // As a field with `autoFocus` has it: before any effect runs.
+      const own = (field: HTMLInputElement | null) => field?.focus()
+      const { unmount } = render(
+        <StrictMode>
+          <Dialog open>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Layer</DialogTitle>
+              <input aria-label="Autofocused" ref={own} />
+            </DialogContent>
+          </Dialog>
+        </StrictMode>,
+      )
+      const field = await screen.findByLabelText('Autofocused')
+      expect(field).toHaveFocus()
+      expect(fireEvent.keyDown(field, { key: 'x' })).toBe(true)
+      unmount()
+      await anExit()
+    })
+
     it('leaves the keys to what took the focus instead', async () => {
       const editor = focusedEditor()
       const { rerender } = render(<Layer open />)

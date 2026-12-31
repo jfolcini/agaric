@@ -23,6 +23,7 @@ import type { ShortcutBinding } from '@/lib/keyboard-config/catalog'
 import { shortcutMatcher } from '@/lib/keyboard-config/filter'
 import { shortcutText } from '@/lib/keyboard-config/format'
 import { fillKeyCode } from '@/lib/keyboard-config/match'
+import { configKeyToTipTap } from '@/lib/keyboard-config/tiptap'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 
 type Chord = 'C' | 'S' | 'A' | 'M'
@@ -278,6 +279,8 @@ describe('pressedBinding', () => {
       ['Option', 'A', '†', 'KeyT', 'Alt + T', '⌥ + T'],
       ['French Command §', 'M', '§', 'Digit6', 'Ctrl + 6', '⌘ + 6'],
       ['Russian Command', 'M', 'л', 'KeyK', 'Ctrl + K', '⌘ + K'],
+      ['Control', 'C', 'Tab', 'Tab', 'Control + Tab', '⌃ + Tab'],
+      ['Control with others', 'C A S', 'J', 'KeyJ', 'Control + Alt + Shift + J', '⌃ + ⌥ + ⇧ + J'],
     ])('%s', (_name, mods, key, code, binding, shown) => {
       expect(pressed(mods, key, code)).toBe(binding)
       expect(editableKeys(binding)).toBe(shown)
@@ -332,6 +335,7 @@ describe('the defaults a Mac has of its own', () => {
     ['priority2', '⌘⌥⇧2', 'M A S', '”', 'Digit2'],
     ['priority3', '⌘⌥⇧3', 'M A S', '#', 'Digit3'],
     ['priority3', '⌘⌥⇧3', 'M A S', '3', 'Digit3'],
+    ['toggleFocusMode', '⌘⇧R', 'M S', 'R', 'KeyR'],
     ['zoomIn', '⌘⇧O', 'M S', 'O', 'KeyO'],
     ['zoomIn', '⌘⇧O', 'M S', 'Щ', 'KeyO'],
     ['zoomIn', '⌘⇧O', 'M S', 'Ο', 'KeyO'],
@@ -346,17 +350,20 @@ describe('the defaults a Mac has of its own', () => {
 
   it('give way to keys somebody has set, and come back with them reset or typed', () => {
     setCustomShortcut('replaceInPage', '⌃H')
-    expect(getShortcutKeys('replaceInPage')).toBe('Ctrl + H')
+    expect(getShortcutKeys('replaceInPage')).toBe('Control + H')
+    // For the editor's keymap `Mod` is ⌘ alone.
+    expect(configKeyToTipTap(getShortcutKeys('replaceInPage'))).toBe('control-h')
     setCustomShortcut('replaceInPage', editableKeys('Ctrl + Alt + F'))
     expect(getCustomOverrides()).toEqual({})
     // What a press of ⌃Tab writes into the field.
-    setCustomShortcut('nextTab', 'Ctrl + Tab')
+    setCustomShortcut('nextTab', '⌃ + Tab')
     expect(shortcutText('nextTab')).toBe('⌃Tab')
   })
 
   it('are found by the keys as typed, and clash with a key set to the same press', () => {
     const nextTab = getCurrentShortcuts().find((s) => s.id === 'nextTab')
     expect(shortcutMatcher('⌃Tab', t)(nextTab as ShortcutBinding)).toBe(true)
+    expect(shortcutMatcher('ctrl+tab', t)(nextTab as ShortcutBinding)).toBe(true)
     expect(shortcutMatcher('/', t)(nextTab as ShortcutBinding)).toBe(false)
     expect(editableKeys('Control + Shift + Tab')).toBe('⌃ + ⇧ + Tab')
     setCustomShortcut('reopenClosedTab', '⌃Tab')

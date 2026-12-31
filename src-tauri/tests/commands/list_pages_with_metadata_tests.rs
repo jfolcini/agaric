@@ -7,6 +7,7 @@
 
 use sqlx::SqlitePool;
 
+use agaric_core::date_validation::local_day_start;
 use agaric_lib::commands::pages::{
     ListPagesWithMetadataFilter, PageSort, compose_list_pages_with_metadata_sql,
     list_pages_with_metadata_inner, record_page_open_inner,
@@ -808,7 +809,7 @@ async fn compacted_pages_fall_back_to_their_ulid_creation_time_5286() {
     // Two pages last touched at creation, long before the 90-day retention
     // window, and one created early but edited yesterday.
     let jan_ms: i64 = 1_735_689_600_000; // 2025-01-01
-    let jun_ms: i64 = 1_748_736_000_000; // 2025-06-01
+    let jun_ms: i64 = 1_749_945_600_000; // 2025-06-15
     let jan = ulid::Ulid::from_parts(jan_ms.cast_unsigned(), 1).to_string();
     let jun = ulid::Ulid::from_parts(jun_ms.cast_unsigned(), 1).to_string();
     let edited = ulid::Ulid::from_parts(1_704_067_200_000, 1).to_string(); // 2024-01-01
@@ -817,7 +818,7 @@ async fn compacted_pages_fall_back_to_their_ulid_creation_time_5286() {
     seed_page(&pool, &jun, "Jun").await;
     seed_page(&pool, &edited, "Edited").await;
     seed_op_log(&pool, &jan, "2025-01-01T00:00:00Z").await;
-    seed_op_log(&pool, &jun, "2025-06-01T00:00:00Z").await;
+    seed_op_log(&pool, &jun, "2025-06-15T00:00:00Z").await;
     seed_op_log(&pool, &edited, &yesterday).await;
 
     let compacted = agaric_lib::commands::compact_op_log_cmd_inner(&pool, 90)
@@ -3028,12 +3029,12 @@ async fn last_edited_range_bare_end_date_includes_whole_end_day() {
     // Edited just after the end day — must be EXCLUDED (proves the bound is
     // not over-extended past the end day).
     seed_page(&pool, "01PAGE0000000000000000NXT", "NextDay").await;
-    seed_op_log(
-        &pool,
-        "01PAGE0000000000000000NXT",
-        "2026-03-02T00:00:00.000Z",
+    let next_day = local_day_start(
+        chrono::NaiveDate::from_ymd_opt(2026, 3, 2).unwrap(),
+        &chrono::Local,
     )
-    .await;
+    .unwrap();
+    seed_op_log(&pool, "01PAGE0000000000000000NXT", &next_day.to_rfc3339()).await;
     // Edited at 09:00 on the START day — must be INCLUDED (start lower bound
     // is already correct; this guards against a regression there).
     seed_page(&pool, "01PAGE0000000000000000STD", "StartDayDaytime").await;

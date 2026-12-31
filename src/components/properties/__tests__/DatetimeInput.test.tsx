@@ -3,9 +3,9 @@
  * What it writes is pinned through its callers (`ListEditor`, `PropertyRowEditor`).
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { typeDate } from '@/__tests__/helpers/date-field'
@@ -13,6 +13,12 @@ import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { formatCompactDate } from '@/lib/date-utils'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
+
+vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => phone }))
+let phone = false
+afterEach(() => {
+  phone = false
+})
 
 const at = (day: string, time: string): string => localPartsToDatetime(day, time) as string
 const dateField = () =>
@@ -41,7 +47,7 @@ it('a time being typed stays when the day picked before it is saved', async () =
 it('a time typed after a day alone stays when that day is saved with the time it was', async () => {
   const user = userEvent.setup()
   const onCommit = vi.fn()
-  const props = { ariaLabel: 'standup', onCommit, dayAlone: true }
+  const props = { ariaLabel: 'standup', onCommit, dayAlone: 'at-once' as const }
   const { rerender } = render(<DatetimeInput {...props} value={null} />)
 
   await typeDate(user, dateField(), '2026-11-14')
@@ -143,4 +149,65 @@ it('a time changed and put back before the change is saved is saved again', () =
     fireEvent.keyDown(timeField(), { key: 'Enter' })
   }
   expect(onCommit.mock.calls).toEqual([[at('2026-11-14', '11:15')], [at('2026-11-14', '09:30')]])
+})
+
+it.each(['MouseLeft', 'TouchA'])(
+  'a day waiting for its time is written before what a press outside its calendar does (%s)',
+  async (key) => {
+    const user = userEvent.setup()
+    const order: string[] = []
+    const onCommit = vi.fn(() => void order.push('written'))
+    render(
+      <>
+        <DatetimeInput ariaLabel="standup" value={null} onCommit={onCommit} dayAlone="on-leaving" />
+        <button type="button" onClick={() => order.push('pressed')}>
+          Delete property
+        </button>
+      </>,
+    )
+    await typeDate(user, dateField(), '2026-11-14')
+    await user.click(dateField())
+    // The calendar is no outside.
+    await user.pointer({ keys: `[${key}]`, target: screen.getByRole('grid') })
+    expect(order).toEqual([])
+    await user.pointer({ keys: `[${key}]`, target: screen.getByText('Delete property') })
+    expect(order).toEqual(['written', 'pressed'])
+  },
+)
+
+// Such as the press of a select, which the browser sends no mousedown for, or a shortcut.
+it('a day waiting for its time is written when the focus leaves its calendar with no press', async () => {
+  const user = userEvent.setup()
+  const onCommit = vi.fn()
+  render(
+    <>
+      <DatetimeInput ariaLabel="standup" value={null} onCommit={onCommit} dayAlone="on-leaving" />
+      <input aria-label="elsewhere" />
+    </>,
+  )
+  await typeDate(user, dateField(), '2026-11-14')
+  await user.click(dateField())
+  act(() => screen.getByRole('grid').querySelector('button')?.focus())
+  expect(onCommit).not.toHaveBeenCalled()
+  act(() => screen.getByLabelText('elsewhere').focus())
+  expect(onCommit).toHaveBeenCalledOnce()
+})
+
+// The page takes no focus. A phone's sheet gives it back to the button.
+it.each([
+  ['is written', 1, false],
+  ['still waits on a phone', 0, true],
+])('a day waiting for its time %s after a press on the page', async (_what, written, onPhone) => {
+  phone = onPhone
+  const user = userEvent.setup()
+  const onCommit = vi.fn()
+  render(
+    <DatetimeInput ariaLabel="standup" value={null} onCommit={onCommit} dayAlone="on-leaving" />,
+  )
+  await typeDate(user, dateField(), '2026-11-14')
+  await user.click(dateField())
+  fireEvent.mouseDown(document.body)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(dateField()).toHaveFocus())
+  expect(onCommit).toHaveBeenCalledTimes(written)
 })

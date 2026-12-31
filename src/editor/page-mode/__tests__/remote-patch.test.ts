@@ -9,7 +9,7 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
@@ -27,6 +27,7 @@ import {
   treeRows,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { REKEYED } from '@/editor/page-mode/page-document'
 import { makeRoom } from '@/editor/page-mode/page-paste'
 import {
   createSaveState,
@@ -1241,7 +1242,10 @@ describe('what the property found', () => {
     const refused = await savePage(ed.state.doc, state, backend)
     expect(refused.failed).toMatchObject({ kind: 'create', id: B })
 
+    const said = vi.fn()
+    ed.on('transaction', ({ transaction }) => said(transaction.getMeta(REKEYED)))
     applyRemote(ed.view, state, await backend.tree(), idMinter('01KEPT'), new Set([B]))
+    expect(said).toHaveBeenCalledExactlyOnceWith(new Map([[B, idsOf(ed.state.doc)[0]]]))
     await save()
 
     expect(idsOf(ed.state.doc)).not.toContain(B)

@@ -159,7 +159,7 @@ export function PageToolbar({
         () => {
           if (getActiveEditor() !== editor) return null
           // After Ctrl+A the caret is in no block.
-          return caretBlockId(editor.state) ?? (selectedBlockIds(editor.state)[0] as string)
+          return caretBlockId(editor.state) ?? selectedBlockIds(editor.state)[0] ?? null
         },
         pageToolbarCommands(editor, actions, pageStore),
       ),

@@ -115,7 +115,12 @@ import {
   withSections,
 } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
-import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import {
+  changedBlocks,
+  pageDocContent,
+  REKEYED,
+  REMOTE_PATCH,
+} from '@/editor/page-mode/page-document'
 import { isBesideText } from '@/editor/page-mode/page-gutter'
 import { endsClosed, SURFACE, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
@@ -1442,6 +1447,16 @@ function PageModeDocument({
       void flush()
     }
 
+    /** What is typed in a block goes with it to a new id, to be read as the block is left. */
+    const followRekeyed = (transaction: Transaction): void => {
+      const rekeyed = transaction.getMeta(REKEYED) as ReadonlyMap<string, string> | undefined
+      for (const [id, now] of rekeyed ?? []) {
+        const loaded = typedIn.get(id)
+        if (loaded !== undefined) typedIn.set(now, loaded)
+        typedIn.delete(id)
+      }
+    }
+
     const onTransaction = ({
       transaction,
       appendedTransactions,
@@ -1449,6 +1464,7 @@ function PageModeDocument({
       transaction: Transaction
       appendedTransactions: Transaction[]
     }): void => {
+      followRekeyed(transaction)
       const was = caretIn
       caretIn = cursorBlock()
       const depth = undoDepth(editor.state)

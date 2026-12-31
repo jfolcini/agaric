@@ -1,9 +1,11 @@
 import { type RefObject, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 
 import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
+import { lastBlankLine } from '@/hooks/useJournalBlockCreation'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
+import { editBlock } from '@/lib/edit-block'
 import { createBlock } from '@/lib/ipc-helpers'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -40,7 +42,7 @@ interface UseJournalAutoCreateOptions {
    */
   hasJournalTemplate: boolean | undefined
   /** Resolves false when it created nothing. */
-  handleAddBlock: (dateStr: string) => Promise<boolean>
+  handleAddBlock: (dateStr: string, found?: string) => Promise<boolean>
 }
 
 interface JournalAutoCreate {
@@ -60,11 +62,14 @@ function typedLetter(e: KeyboardEvent): string | null {
 const probe = (dateStr: string, spaceId: string) =>
   commands.getJournalPageByDate(dateStr, { kind: 'active', space_id: spaceId }).then(unwrap)
 
-/** Appends `text` to the day `dateStr`, one block a line. */
+/** Puts `text` at the end of the day `dateStr`, one block a line, the first in its blank last one. */
 async function writeLines(dateStr: string, spaceId: string, text: string): Promise<void> {
   const page = await probe(dateStr, spaceId)
   if (page === null) return
-  for (const content of text.split('\n')) {
+  const lines = text.split('\n')
+  const blank = await lastBlankLine(page.id, spaceId)
+  if (blank !== null) unwrap(await editBlock(blank, lines.shift() ?? '', { base: '' }))
+  for (const content of lines) {
     await createBlock({ blockType: 'content', content, parentId: page.id, spaceId })
   }
   await getPageStore(page.id)?.getState().load()
@@ -88,13 +93,19 @@ interface Starts extends Pick<UseJournalAutoCreateOptions, 'spaceId' | 'handleAd
 interface DayStart {
   dateStr: string
   space: string
-  /** The day's page, where it has one. */
-  findPage: () => Promise<unknown>
+  /** The day's page, where it has one: `true` for one the journal shows by now. */
+  findPage: () => Promise<{ id: string } | true | null>
+  /**
+   * The days are read, and this one has no page: one found now is a sync's, made since. Arriving
+   * at a day does not know: the days read can still be the month's it came from.
+   */
+  looksEmpty?: boolean
   /** The letter that starts it. */
   typed?: string
 }
 
-function createPage({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: string) {
+/** Makes the day, or with `found`, the page it has already, a line there. */
+function makeDay({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: string, found?: string) {
   const claim = claimKey(spaceId, dateStr)
   // Rapid double presses fire two probes before either resolves; both see
   // "no page" and would each create one. The first resolution claims the
@@ -102,7 +113,8 @@ function createPage({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: str
   if (makingRef.current?.claim === claim) return makingRef.current.created
   // A day just made has the caret where its template puts it, not in its blank last line.
   useJournalStore.setState({ caretInBlankToday: false })
-  const day: Making = { claim, created: handleAddBlock(dateStr) }
+  const created = found === undefined ? handleAddBlock(dateStr) : handleAddBlock(dateStr, found)
+  const day: Making = { claim, created }
   makingRef.current = day
   void day.created.then((done) => {
     if (!done && makingRef.current === day) makingRef.current = null
@@ -112,11 +124,19 @@ function createPage({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: str
 
 /**
  * Creates the day unless `findPage` has it. What is typed from now on, after `typed`, is its first
- * line: the caret gets there only once the day is made and shown.
+ * line: the caret gets there only once the day is made and shown. A day that looked empty because
+ * a sync has only just made its page gets the text as its last line.
  */
-async function begin(starts: Starts, { dateStr, space, findPage, typed }: DayStart): Promise<void> {
+async function begin(
+  starts: Starts,
+  { dateStr, space, findPage, looksEmpty = false, typed }: DayStart,
+): Promise<void> {
   const { typeAheadRef } = starts
-  const made = findPage().then((page) => (page == null ? createPage(starts, dateStr) : false))
+  const made = findPage().then((page) => {
+    if (page === null) return makeDay(starts, dateStr)
+    if (page === true || !looksEmpty || !typeAheadRef.current?.typed()) return false
+    return makeDay(starts, dateStr, page.id)
+  })
   // The user left, or no line took the caret: the text is the day's last line all the same.
   const keep = (text: string) => {
     made
@@ -218,11 +238,12 @@ export function useJournalAutoCreate({
       e.preventDefault()
       // Asked per press: the page map can be older than the day.
       const findPage = () => probe(dateStr, spaceId)
-      void startDay({ dateStr, space: spaceId, findPage, typed: letter ?? '' })
+      const looksEmpty = !loading && !hasMappedPage(dateStr)
+      void startDay({ dateStr, space: spaceId, findPage, looksEmpty, typed: letter ?? '' })
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [mode, failed, currentDate, spaceId, createdPages])
+  }, [mode, failed, loading, currentDate, spaceId, createdPages])
 
   // Another day opened before the caret came: what is typed now is not for this one.
   useEffect(() => () => void typeAheadRef.current?.drop(), [mode, currentDate, spaceId])

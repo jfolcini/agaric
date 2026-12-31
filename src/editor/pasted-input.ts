@@ -69,7 +69,7 @@ export function takePictures(
   html: string,
   plain: string,
 ): { html: string; plain: string; pictures: File[] } {
-  if (!/data:image\/|src="?file:/i.test(html) || html.includes('data-pm-slice'))
+  if (!/data:image\/|src=["']?file:/i.test(html) || html.includes('data-pm-slice'))
     return { html, plain, pictures: [] }
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   if (body.querySelector('img[src^="file:"]') !== null) {
@@ -165,7 +165,9 @@ const cutAs = (text: string): string[] =>
  */
 export function ownCopy(html: string, plain: string): PasteInput | null {
   // A menu's paste may read the text alone, which `readText` gives as the Document text.
-  const copied = copiedDocumentText(html, plain) ?? (plain === lastCut?.text ? plain : null)
+  // Lines of *Edit as Markdown* are a copy of their own, though they read as the cut did.
+  const isCut = plain === lastCut?.text && !isBufferCopy(html)
+  const copied = copiedDocumentText(html, plain) ?? (isCut ? plain : null)
   if (copied === null) return null
   // Words end no line, so a word that reads as the cut block does is not it.
   if (!copied.endsWith('\n')) return { kind: 'text', text: copied }

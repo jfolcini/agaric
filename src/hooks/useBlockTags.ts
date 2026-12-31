@@ -12,6 +12,7 @@ import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface TagEntry {
   id: string
@@ -148,9 +149,10 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
   const handleAddTag = useCallback(
     async (tagId: string) => {
       if (!blockId) return
+      const { rootParentId } = pageStore.getState()
+      const recorded = holdUndo(rootParentId)
       try {
         const resp = unwrap(await commands.addTag(blockId, tagId))
-        const { rootParentId } = pageStore.getState()
         // Thread the appended op ref(s) so undo is ref-addressed.
         // `op_refs` is EMPTY on an idempotent no-op (tag already attached):
         // nothing was appended, so do NOT push an undo entry — and don't
@@ -171,6 +173,8 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
       } catch (error) {
         logger.error('useBlockTags', 'Failed to add tag', { blockId, tagId }, error)
         notify.error(i18n.t('tags.addFailed'))
+      } finally {
+        recorded()
       }
     },
     [blockId, pageStore],
@@ -179,9 +183,10 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
   const handleRemoveTag = useCallback(
     async (tagId: string) => {
       if (!blockId) return
+      const { rootParentId } = pageStore.getState()
+      const recorded = holdUndo(rootParentId)
       try {
         const resp = unwrap(await commands.removeTag(blockId, tagId))
-        const { rootParentId } = pageStore.getState()
         // See handleAddTag: skip the undo push on an idempotent
         // no-op (`op_refs` empty — the tag was not attached).
         if (rootParentId && resp.op_refs.length > 0) {
@@ -195,6 +200,8 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
       } catch (error) {
         logger.error('useBlockTags', 'Failed to remove tag', { blockId, tagId }, error)
         notify.error(i18n.t('tags.removeFailed'))
+      } finally {
+        recorded()
       }
     },
     [blockId, pageStore],
@@ -221,6 +228,7 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
         return
       }
       let tagId: string
+      const created = holdUndo(pageStore.getState().rootParentId)
       try {
         const resp = unwrap(
           await commands.createBlock('tag', dashed, null, null, requireActiveScope(spaceId), null),
@@ -230,6 +238,8 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
         logger.error('useBlockTags', 'Failed to create tag', { blockId, name: dashed }, error)
         notify.error(i18n.t('tags.createFailed'))
         return
+      } finally {
+        created()
       }
       // The backend answers a name that already exists with that
       // tag, which may already be listed here or applied to this block.
@@ -241,7 +251,7 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
       // `add_tag` rejects a tag that is already applied.
       if (!appliedTagIds.has(tagId)) await handleAddTag(tagId)
     },
-    [appliedTagIds, blockId, handleAddTag],
+    [appliedTagIds, blockId, handleAddTag, pageStore],
   )
 
   return {

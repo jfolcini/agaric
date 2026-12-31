@@ -319,7 +319,8 @@ test.describe('Trash list-view keyboard selection @editor @pages', () => {
 
     const rows = page.locator('[data-testid="trash-item"]')
 
-    // ArrowDown advances the focused index to the second row.
+    // The first ArrowDown shows the cursor on the first row, the next moves it to the second.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     // The second row now owns the focus ring (tabIndex 0 when focused).
     await expect(rows.nth(1)).toHaveAttribute('tabindex', '0')

@@ -13,7 +13,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Trash2, X } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
@@ -43,7 +43,6 @@ import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { displayPageTitle } from '@/lib/date-utils'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
 
@@ -71,16 +70,11 @@ function useMadePages(tagId: string, ids: string[]) {
       queryKey: [...TAGGED_ITEMS_KEY, 'made', tagId, ids],
       enabled: ids.length > 0,
       queryFn: async (): Promise<Rows> => {
-        try {
-          const [rows, properties] = await Promise.all([
-            Promise.all(ids.map(activeRow)),
-            commands.getBatchProperties(ids).then(unwrap),
-          ])
-          return { rows: rows.flat(), properties }
-        } catch (err) {
-          logger.error('TaggedTable', 'failed to load the pages tagged here', { tagId }, err)
-          throw err
-        }
+        const [rows, properties] = await Promise.all([
+          Promise.all(ids.map(activeRow)),
+          commands.getBatchProperties(ids).then(unwrap),
+        ])
+        return { rows: rows.flat(), properties }
       },
       placeholderData: keepPreviousData,
     },
@@ -177,7 +171,14 @@ export function TaggedTable({
   }
 
   // The switch comes with the table, not above it once it is there.
-  if (query.isPending || hasNested === undefined) return <LoadingSkeleton count={3} height="h-10" />
+  const pending = query.isPending || hasNested === undefined
+  // The tag's first field brings in the table, over the section the field was picked in.
+  useEffect(() => {
+    if (pending) return
+    const fields = document.activeElement?.closest('[data-testid="tag-properties"]')
+    fields?.scrollIntoView({ block: 'nearest' })
+  }, [pending])
+  if (pending) return <LoadingSkeleton count={3} height="h-10" />
   const failed = query.isError && !query.isFetching
   const error = (failed || madeFailed) && (
     <ListErrorState

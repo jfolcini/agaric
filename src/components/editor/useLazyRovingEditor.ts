@@ -43,6 +43,7 @@ import {
 import { useEffect } from 'react'
 
 import { EDITOR_PORTAL_SELECTOR } from '@/editor/editor-portal'
+import { startTypeAhead, type TypeAhead } from '@/editor/type-ahead'
 import type {
   MountOptions,
   RovingEditorHandle,
@@ -111,6 +112,8 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
   // Buffers for interactions that happen before the live editor is ready.
   const pendingMountRef = useRef<PendingMount | null>(null)
   const pendingOnUpdateRef = useRef<(() => void) | null>(null)
+  /** What is typed in the waiting block. */
+  const typeAheadRef = useRef<TypeAhead | null>(null)
   // Deliberately still a render-phase write; the `react/refs`
   // finding on it is suppressed at the site, not restructured.
   // `liveHandleRef` is read by
@@ -136,7 +139,13 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
     for (const resolve of waiting.current.splice(0)) resolve()
   }, [])
   // A key that waits holds pastes and letters back until it is let go.
-  useEffect(() => letGo, [letGo])
+  useEffect(
+    () => () => {
+      letGo()
+      typeAheadRef.current?.drop()
+    },
+    [letGo],
+  )
 
   // Prefetch + construct the editor off the critical path once the page has
   // painted, so the first interaction is seamless. `requestLoad` (below) also
@@ -165,6 +174,12 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
           handle.mount(blockId, markdown, opts)
           return
         }
+        if (pendingMountRef.current?.blockId !== blockId) {
+          typeAheadRef.current?.drop()
+          // A field being typed in keeps its keys. A press does not end it: it may be on the block.
+          typeAheadRef.current = focusIsInUse() ? null : startTypeAhead('', () => {})
+          typeAheadRef.current?.handOver()
+        }
         pendingMountRef.current = { blockId, markdown, opts, asker: document.activeElement }
         requestLoad()
       },
@@ -180,6 +195,7 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
         if (handle) return handle.unmount()
         // Nothing was ever live, so no content changed. Drop any buffered mount.
         pendingMountRef.current = null
+        typeAheadRef.current?.drop()
         return null
       },
       get activeBlockId() {
@@ -235,8 +251,10 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
       pendingOnUpdateRef.current = null
       const pending = pendingMountRef.current
       if (pending) {
-        if (userWentElsewhere(pending.asker)) endEditOf(pending.blockId)
-        else handle.mount(pending.blockId, pending.markdown, pending.opts)
+        if (userWentElsewhere(pending.asker)) {
+          typeAheadRef.current?.drop()
+          endEditOf(pending.blockId)
+        } else handle.mount(pending.blockId, pending.markdown, pending.opts)
         pendingMountRef.current = null
       }
       // Now, not at the next render: the stub hands its calls on from here.

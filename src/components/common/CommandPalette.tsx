@@ -989,8 +989,8 @@ export function PaletteBody({
     // oxlint-disable-next-line react/set-state-in-effect -- whether the row is still in the document shows only after the commit, and before the paint, which would put the menu in the window's corner
     if (actionMenu !== null && !actionMenu.row.isConnected) closeActionMenu()
   })
-  // A palette that closes takes the menu along at once: through its exit, the menu would keep the
-  // focus from the view that comes. So does a key that shows the palette's search or its commands.
+  // Any write to the store closes the menu. The palette's closing is one: through its exit, the menu
+  // would keep the focus from the view that comes. A key that shows its search or commands is another.
   useEffect(() => {
     if (actionMenu === null) return undefined
     return useCommandPaletteStore.subscribe(closeActionMenu)

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
 import { commands } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 
@@ -66,18 +65,10 @@ describe('usePageRefs', () => {
     expect(resolve).not.toHaveBeenCalled()
   })
 
-  it('logs a failed lookup and leaves its titles unknown', async () => {
-    const failure = new Error('transport failed')
-    vi.spyOn(commands, 'resolvePageTitle').mockRejectedValue(failure)
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+  it('leaves the titles of a failed lookup unknown', async () => {
+    vi.spyOn(commands, 'resolvePageTitle').mockRejectedValue(new Error('transport failed'))
     const { result } = renderHook(() => usePageRefs(TITLES, 'SPACE_A'))
     await waitFor(() => expect(result.current.pending).toBe(false))
     expect(result.current.pages).toEqual(new Map())
-    expect(warn).toHaveBeenCalledWith(
-      'SearchPanel',
-      'page resolution failed',
-      { spaceId: 'SPACE_A' },
-      failure,
-    )
   })
 })

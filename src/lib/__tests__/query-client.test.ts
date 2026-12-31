@@ -8,7 +8,7 @@
 
 import { onlineManager } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const { mockedRun } = vi.hoisted(() => ({ mockedRun: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -26,6 +26,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
+import { logger } from '@/lib/logger'
 import { propertyKeysQueryKey } from '@/lib/property-keys-cache'
 import { propertyValuesQueryKey } from '@/lib/property-values-cache'
 import { queryClient } from '@/lib/query-client'
@@ -100,5 +101,32 @@ describe('queryClient network mode', () => {
     } finally {
       onlineManager.setOnline(true)
     }
+  })
+})
+
+describe('queryClient failures', () => {
+  const failing = (err: unknown) =>
+    queryClient.query({ queryKey: ['pageRows', 'P1'], queryFn: () => Promise.reject(err) })
+
+  it('logs a failed read once, by the name of its query, and rejects', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    onTestFinished(() => warn.mockRestore())
+    const failure = new Error('backend down')
+
+    await expect(failing(failure)).rejects.toBe(failure)
+
+    expect(warn.mock.calls).toEqual([
+      ['queryClient', 'reading pageRows failed', { queryKey: ['pageRows', 'P1'] }, failure],
+    ])
+  })
+
+  it('does not log a read that was cancelled', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    onTestFinished(() => warn.mockRestore())
+    const cancelled = { kind: 'cancelled', message: 'superseded' }
+
+    await expect(failing(cancelled)).rejects.toBe(cancelled)
+
+    expect(warn).not.toHaveBeenCalled()
   })
 })

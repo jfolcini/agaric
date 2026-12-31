@@ -226,8 +226,7 @@ export function usePropertyRowEditor({
     // half-mounted state from a prior fast-rejection); (2) on rejection
     // close the popover explicitly so the user doesn't stare at an
     // empty page-picker list with no indication that the load failed.
-    // The toast + `logger.error` on the catch path remains the only
-    // failure surface the user sees.
+    // The toast on the catch path is the only failure surface the user sees.
     // b1 — the page listing is required-active. With no active space
     // there are no pages to pick, so short-circuit locally to an empty
     // picker instead of dispatching (a Global scope is rejected by the
@@ -244,8 +243,7 @@ export function usePropertyRowEditor({
         setRefPages(pages)
         setRefPickerOpen(true)
       })
-      .catch((err: unknown) => {
-        logger.error('PropertyRowEditor', 'Failed to load pages for ref picker', undefined, err)
+      .catch(() => {
         notify.error(t('pageProperty.loadPagesFailed'))
         setRefPages(null)
         setRefPickerOpen(false)

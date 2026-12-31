@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PropertyDefinition, TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { getPathHistory } from '@/lib/path-history'
 import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
 
@@ -260,8 +259,7 @@ describe('useAutocompleteSources', () => {
     expect(result.current.items).toEqual([{ value: 'estimate' }])
   })
 
-  it('tag IPC rejection logs via logger.warn and does not throw', async () => {
-    const warnSpy = vi.spyOn(logger, 'warn')
+  it('tag IPC rejection says so and offers nothing', async () => {
     mockListAllTags.mockRejectedValueOnce(new Error('ipc-boom'))
     const anchor: AutocompleteAnchor = { active: 'tag', query: 'x', anchor: 0 }
     const { result } = renderHook(() => useAutocompleteSources({ anchor, spaceId: 'S1' }))
@@ -270,7 +268,6 @@ describe('useAutocompleteSources', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
 
-    expect(warnSpy).toHaveBeenCalled()
     expect(vi.mocked(toast.error).mock.calls).toEqual([[t('search.failed')]])
     expect(result.current.items).toEqual([])
     expect(result.current.loading).toBe(false)

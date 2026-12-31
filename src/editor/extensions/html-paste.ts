@@ -446,7 +446,7 @@ function pasteWithoutHtml(
     return pasteOneLine(view, own?.text ?? plainText, source)
   }
   // Front matter alone reads as no block, which the block path refuses.
-  if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
+  if (inside || parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
   else dispatchPasteBlocks(view, { kind: 'text', text }, plainText)
   return true
 }

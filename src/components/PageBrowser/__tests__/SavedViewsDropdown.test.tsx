@@ -13,9 +13,9 @@
  * skip the portaled menu content entirely.
  */
 
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { playExitAnimations } from '@/__tests__/helpers/exit-animation'
@@ -179,6 +179,21 @@ describe('SavedViewsDropdown', () => {
       const user = await openActionsOfAlpha()
       await user.click(screen.getByRole('button', { name: t('pageBrowser.savedViews.back') }))
       expect(screen.getByRole('button', { name: 'Actions for Alpha' })).toHaveFocus()
+    })
+
+    it('on a phone Back leaves it for the views, then the menu', async () => {
+      const width = window.innerWidth
+      window.innerWidth = 390
+      onTestFinished(() => {
+        window.innerWidth = width
+      })
+      const user = await openActionsOfAlpha()
+      // A phone's Back is an Escape (`useAndroidBack`).
+      await user.keyboard('{Escape}')
+      expect(screen.queryByText('Rows of Alpha')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Actions for Alpha' })).toHaveFocus()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByTestId('saved-views-menu')).not.toBeInTheDocument())
     })
 
     it('stays while the menu fades out, and is gone when it opens again', async () => {

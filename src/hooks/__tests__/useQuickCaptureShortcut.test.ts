@@ -279,6 +279,21 @@ describe('useQuickCaptureShortcut', () => {
     expect(wentAway()).toEqual([])
   })
 
+  it("brings the window forward for the tray's Quick capture, and puts it back", async () => {
+    appWindow.isVisible.mockResolvedValueOnce(false)
+    const { rerender } = renderHook(({ open }) => useQuickCaptureShortcut(open, vi.fn()), {
+      initialProps: { open: false },
+    })
+    await flush()
+    listeners.get('tray')?.({ payload: 'capture' })
+    rerender({ open: true })
+    await vi.waitFor(() => expect(appWindow.setFocus).toHaveBeenCalledTimes(1))
+    expect(appWindow.hide).not.toHaveBeenCalled()
+
+    rerender({ open: false })
+    await vi.waitFor(() => expect(appWindow.hide).toHaveBeenCalledTimes(1))
+  })
+
   it('puts it back too when the dialog closes before the window has come forward', async () => {
     appWindow.isMinimized.mockResolvedValueOnce(true)
     let show = () => {}

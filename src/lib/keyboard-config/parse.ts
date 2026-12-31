@@ -20,10 +20,13 @@
  */
 
 import { isMatchableKeyToken } from '@/lib/keyboard-config/keys'
+import { isMac } from '@/lib/platform'
 
 export interface ParsedChord {
   /** Requires Ctrl (or Cmd — the matcher treats `metaKey` as Ctrl). */
   ctrl: boolean
+  /** On a Mac, that `ctrl` is the ⌃ key and not ⌘, the mod key there. */
+  control?: true
   alt: boolean
   shift: boolean
   /**
@@ -82,12 +85,16 @@ const GLYPH_PREFIX = /^([⌘⌥⌃⇧])\s*(?:[+-]\s*)?/
  */
 export function parseChord(input: string): ParsedChord | null {
   let rest = input.trim()
-  const mods = { ctrl: false, alt: false, shift: false }
+  const mods: Omit<ParsedChord, 'key'> = { ctrl: false, alt: false, shift: false }
+  const hold = (name: string, mod: 'ctrl' | 'alt' | 'shift') => {
+    mods[mod] = true
+    if (/^(?:control|⌃)$/i.test(name) && isMac()) mods.control = true
+  }
   for (;;) {
     const g = GLYPH_PREFIX.exec(rest)
     if (g) {
       // The glyph set is exactly four known modifiers — lookup cannot miss.
-      mods[MODIFIER_ALIASES[g[1] as string] as 'ctrl' | 'alt' | 'shift'] = true
+      hold(g[1] as string, MODIFIER_ALIASES[g[1] as string] as 'ctrl' | 'alt' | 'shift')
       rest = rest.slice(g[0].length)
       continue
     }
@@ -95,7 +102,7 @@ export function parseChord(input: string): ParsedChord | null {
     if (!m) break
     const mod = MODIFIER_ALIASES[(m[1] as string).toLowerCase()]
     if (!mod) break
-    mods[mod] = true
+    hold(m[1] as string, mod)
     rest = rest.slice(m[0].length)
   }
   const key = rest.trim()
@@ -110,7 +117,7 @@ export function parseChord(input: string): ParsedChord | null {
  */
 export function formatParsedChord(chord: ParsedChord): string {
   const parts: string[] = []
-  if (chord.ctrl) parts.push('Ctrl')
+  if (chord.ctrl) parts.push(chord.control ? 'Control' : 'Ctrl')
   if (chord.alt) parts.push('Alt')
   if (chord.shift) parts.push('Shift')
   // `ß` is `SS` in capitals, which no key types.

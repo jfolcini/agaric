@@ -48,7 +48,6 @@ import type {
 } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { withRelativeRead } from '@/lib/relative-filter'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -336,64 +335,57 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
             titles: new Map(),
           }
         }
-        try {
-          // Assemble the wire request from the LIVE inputs (captured by this
-          // render's closure — the `queryKey` guarantees a fresh closure per
-          // input change). `parsedGroupBy` is returned separately because the
-          // post-response branching keys off it.
-          const { request, groupBy: parsedGroupBy } = buildQueryArgs(
-            { filters, filterExpr, sort, groupBy, aggregates, inGroups },
-            weekStartsSunday,
-            currentSpaceId,
-            trimmedFulltext,
-            pageParam,
-          )
-          const response = unwrap(await commands.runAdvancedQuery(request))
+        // Assemble the wire request from the LIVE inputs (captured by this
+        // render's closure — the `queryKey` guarantees a fresh closure per
+        // input change). `parsedGroupBy` is returned separately because the
+        // post-response branching keys off it.
+        const { request, groupBy: parsedGroupBy } = buildQueryArgs(
+          { filters, filterExpr, sort, groupBy, aggregates, inGroups },
+          weekStartsSunday,
+          currentSpaceId,
+          trimmedFulltext,
+          pageParam,
+        )
+        const response = unwrap(await commands.runAdvancedQuery(request))
 
-          // GROUPED mode: the engine returns `groups` (and leaves `rows`
-          // empty), paginating over groups via the same cursor. Resolve the
-          // parent-page titles of every previewed member so the member rows
-          // render links.
-          if (parsedGroupBy != null) {
-            const pageGroups = response.groups ?? []
-            // For Tag/Page grouping the bucket key is a raw block id (a tag's /
-            // page's block id), not a human label — fold those keys into the
-            // same `batchResolve` so the header renders the resolved title.
-            const { members, ids: groupKeyIds } = titleSources(pageGroups, groupKeys(parsedGroupBy))
-            const memberRows = members as unknown as BlockRow[]
-            const titles = await resolvePageTitles(memberRows, currentSpaceId, groupKeyIds)
-            return {
-              rows: [],
-              groups: pageGroups,
-              groupedBy: parsedGroupBy,
-              nextCursor: response.nextCursor,
-              hasMore: response.hasMore,
-              totalCount: response.totalCount,
-              aggregates: response.aggregates ?? null,
-              titles,
-            }
-          }
-
-          // FLAT mode. `QueryResultRow` is `{ score } & ActiveBlockRow` —
-          // wire-compatible with `BlockRow` (identical 12 columns), so render
-          // the rows directly.
-          const items = response.rows as unknown as BlockRow[]
-          const titles = await resolvePageTitles(items, currentSpaceId)
+        // GROUPED mode: the engine returns `groups` (and leaves `rows`
+        // empty), paginating over groups via the same cursor. Resolve the
+        // parent-page titles of every previewed member so the member rows
+        // render links.
+        if (parsedGroupBy != null) {
+          const pageGroups = response.groups ?? []
+          // For Tag/Page grouping the bucket key is a raw block id (a tag's /
+          // page's block id), not a human label — fold those keys into the
+          // same `batchResolve` so the header renders the resolved title.
+          const { members, ids: groupKeyIds } = titleSources(pageGroups, groupKeys(parsedGroupBy))
+          const memberRows = members as unknown as BlockRow[]
+          const titles = await resolvePageTitles(memberRows, currentSpaceId, groupKeyIds)
           return {
-            rows: items,
-            groups: null,
-            groupedBy: null,
+            rows: [],
+            groups: pageGroups,
+            groupedBy: parsedGroupBy,
             nextCursor: response.nextCursor,
             hasMore: response.hasMore,
             totalCount: response.totalCount,
             aggregates: response.aggregates ?? null,
             titles,
           }
-        } catch (e) {
-          // Log every fetch failure, then rethrow so TanStack captures it into
-          // `error`.
-          logger.warn('useAdvancedQuery', 'advanced query failed', { filtersKey }, e)
-          throw e
+        }
+
+        // FLAT mode. `QueryResultRow` is `{ score } & ActiveBlockRow` —
+        // wire-compatible with `BlockRow` (identical 12 columns), so render
+        // the rows directly.
+        const items = response.rows as unknown as BlockRow[]
+        const titles = await resolvePageTitles(items, currentSpaceId)
+        return {
+          rows: items,
+          groups: null,
+          groupedBy: null,
+          nextCursor: response.nextCursor,
+          hasMore: response.hasMore,
+          totalCount: response.totalCount,
+          aggregates: response.aggregates ?? null,
+          titles,
         }
       },
       initialPageParam: undefined as string | undefined,

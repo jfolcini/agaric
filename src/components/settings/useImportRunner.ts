@@ -25,7 +25,6 @@ import {
   type AdoptionPreview,
   type ImportAnchor,
   type ImportMerge,
-  type ImportProgressUpdate,
   type ImportResult,
   commands,
 } from '@/lib/bindings'
@@ -510,28 +509,6 @@ function importView(count: number, title: string | null): ImportView | null {
   return count > 1 ? 'pages' : { title }
 }
 
-/** The bar of the file being imported, from the events its import streams. */
-function showBlocks(update: ImportProgressUpdate): void {
-  switch (update.kind) {
-    case 'started': {
-      updateImportRun({ currentFileBlocksDone: 0, currentFileBlocksTotal: update.blocks_total })
-      break
-    }
-    case 'progress': {
-      updateImportRun({
-        currentFileBlocksDone: update.blocks_done,
-        currentFileBlocksTotal: update.blocks_total,
-      })
-      break
-    }
-    // It arrives once the backend has committed: the bar stays full.
-    case 'complete': {
-      updateImportRun({ currentFileBlocksDone: update.blocks_created })
-      break
-    }
-  }
-}
-
 /** Import every unit in turn, asking first about the pages it would update. */
 export async function runImport(opts: RunOptions): Promise<RunOutcome> {
   const { loggerFailLabel, initialFailures } = opts
@@ -594,7 +571,17 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
           path,
           spaceId,
           dialect,
-          showBlocks,
+          (update) => {
+            // It arrives once the backend has committed: the bar stays full.
+            if (update.kind === 'complete') {
+              updateImportRun({ currentFileBlocksDone: update.blocks_created })
+              return
+            }
+            updateImportRun({
+              currentFileBlocksDone: update.kind === 'progress' ? update.blocks_done : 0,
+              currentFileBlocksTotal: update.blocks_total,
+            })
+          },
           vaultFiles,
           vaultNotes,
           // Only a file that can merge needs the run's pages; the rest import as new pages anyway.

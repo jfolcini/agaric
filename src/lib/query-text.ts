@@ -27,14 +27,8 @@ import { isEscapableChar } from '@/editor/markdown-parse/parser'
 import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
-import {
-  type FilterToken,
-  parseQuery,
-  type SearchQueryAST,
-  tokenize,
-  unknownKeyWords,
-} from '@/lib/search-query'
-import { isOrWord } from '@/lib/search-query/classify-word'
+import { type FilterToken, parseQuery, type SearchQueryAST, tokenize } from '@/lib/search-query'
+import { isOrWord, unknownKeyWords } from '@/lib/search-query/classify-word'
 import {
   canonical,
   compileFilterTree,

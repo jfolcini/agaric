@@ -213,6 +213,22 @@ body:has(
   pointer-events: auto;
 }
 
+/* What the user has just opened (a menu, a popover, a select, the editor's own lists)
+   lies over a toast, and a toast over a modal and its scrim, which are at 50. A modal
+   opened after a menu stays over it. `!important` for the inline copy of `z-50` that
+   Radix gives its wrapper; `[role]` leaves out the block menu's backdrop, so a toast
+   beside that menu can be pressed. */
+[data-sonner-toaster][data-sonner-toaster] {
+  z-index: 60;
+}
+body
+  > :is([data-radix-popper-content-wrapper], [data-editor-portal][role]):not(
+    [data-slot],
+    :has(~ [data-slot$='-overlay'])
+  ) {
+  z-index: 70 !important;
+}
+
 /* A toast that slides in under a press takes no part in it, or the button pressed
    would hear no click. `:active` is on every element around the one pressed. */
 html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {

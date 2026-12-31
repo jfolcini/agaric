@@ -1,4 +1,7 @@
+import type * as React from 'react'
+
 import { PopoverContent, type PopoverContentProps } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
 /**
@@ -21,12 +24,37 @@ import { cn } from '@/lib/utils'
  *    they pick `w-72` / `w-56` based on field layout, not menu density)
  *  - the breadcrumb overflow popover (auto-shrinks to fit longest crumb)
  */
-const MenuPopoverContent = ({ ref, className, ...props }: PopoverContentProps) => (
+const MenuPopoverContent = ({
+  ref,
+  className,
+  footer,
+  children,
+  ...props
+}: PopoverContentProps & {
+  /** Below the rows, outside what scrolls. */
+  footer?: React.ReactNode
+}) => (
   <PopoverContent
     ref={ref}
-    className={cn('w-64 max-w-[calc(100vw-1.5rem)] p-1', className)}
+    className={cn(
+      'w-64 max-w-[calc(100vw-1.5rem)] p-1',
+      footer != null && 'flex flex-col overflow-hidden',
+      className,
+    )}
     {...props}
-  />
+  >
+    {footer == null ? (
+      children
+    ) : (
+      <>
+        {/* No room kept for a bar, or the rows' lines would end short of the footer's. */}
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block overflow-y-auto!">
+          {children}
+        </ScrollArea>
+        {footer}
+      </>
+    )}
+  </PopoverContent>
 )
 
 MenuPopoverContent.displayName = 'MenuPopoverContent'

@@ -9,15 +9,10 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { ReferencingSections } from '@/components/pages/ReferencingSections'
 import type { BlockRow, ReferencingKey } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
-
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
 
 const FRANK = 'PAGE0000000000000000000001'
 const DUNE = makeBlockRow({
@@ -187,7 +182,7 @@ describe('ReferencingSections', () => {
     expect(await findSection('Editor')).toBeInTheDocument()
   })
 
-  it('shows nothing, and logs why, when the keys cannot be read', async () => {
+  it('shows nothing when the keys cannot be read', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
         list_referencing_keys: () => {
@@ -197,12 +192,7 @@ describe('ReferencingSections', () => {
     )
     const { container } = render(<ReferencingSections pageId={FRANK} />)
     await waitFor(() =>
-      expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-        'ReferencingSections',
-        'failed to read the keys',
-        { pageId: FRANK },
-        expect.any(Error),
-      ),
+      expect(queryClient.getQueryState(['referencing', FRANK])?.status).toBe('error'),
     )
     expect(container).toBeEmptyDOMElement()
   })
@@ -213,7 +203,6 @@ describe('ReferencingSections', () => {
     render(<ReferencingSections pageId={FRANK} />)
     const books = await findSection(BOOKS)
     expect(within(books).getByRole('alert')).toHaveTextContent(`Failed to load ${BOOKS}`)
-    expect(vi.mocked(logger.error)).toHaveBeenCalled()
 
     held = { author: [DUNE], co_editors: [NOTE] }
     await user.click(within(books).getByRole('button', { name: 'Retry' }))
