@@ -397,6 +397,36 @@ test.describe('The Sync row @sync @mobile', () => {
   }
 })
 
+test.describe('The bottom bar at the largest text size of Android @mobile @journal', () => {
+  test.use({ ...pixel, viewport: { width: 360, height: 700 } })
+
+  for (const language of ['en', 'de', 'es', 'fr', 'pt']) {
+    test(`names its views whole in ${language}`, async ({ page }) => {
+      // Its web view multiplies every font size by 2, `html`'s too.
+      await page.addInitScript((l) => {
+        localStorage.setItem('agaric-language', l)
+        const text = new CSSStyleSheet()
+        text.replaceSync('html { font-size: 32px !important }')
+        document.adoptedStyleSheets = [text]
+      }, language)
+      await page.goto('/')
+      const bar = page.getByTestId('phone-nav-bar')
+      await expect(bar).toBeVisible()
+      const names = await bar
+        .locator('button > span:last-child:not(:only-child)')
+        .evaluateAll((spans) =>
+          spans.map((el) => {
+            // As the lit cell is.
+            el.style.fontWeight = '500'
+            return { name: el.textContent, cut: el.scrollWidth > el.clientWidth }
+          }),
+        )
+      expect(names).toHaveLength(4)
+      expect(names.filter(({ cut }) => cut)).toEqual([])
+    })
+  }
+})
+
 /** A message with two buttons has them below its words, which no language leaves room beside. */
 test.describe('A message with two buttons @journal @mobile', () => {
   const phone = (width: number) => ({ ...pixel, viewport: { width, height: 700 } })

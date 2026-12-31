@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { InPageFind } from '@/components/query/InPageFind'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Sheet,
   SheetBody,
@@ -267,16 +268,21 @@ export function SearchSheet(): React.ReactElement {
             )}
           </SheetBody>
         ) : (
-          // Not a SheetBody: only the results scroll, between the field and the
-          // escalation card, which stay in sight above the keyboard.
+          // Not a SheetBody, which takes its content's height: here the results take the room
+          // the field and the escalation card leave above the keyboard. In a window too low
+          // for three of them beside the card, the sheet scrolls to it.
           //
           // PaletteBody is the inner cmdk surface. The escalation
           // footer it renders runs `setPendingViewQuery → onClose →
           // setView('search')`; our `handlePaletteClose` closes the
           // sheet too.
-          <div className="min-h-0 flex-1" data-testid="search-sheet-all-pages">
+          <ScrollArea
+            className="min-h-0 flex-1"
+            viewportClassName="[&>div]:block! [&>div]:h-full [&_[data-slot=command]]:overflow-visible [&_[data-slot=command-list]]:min-h-[min(8rem,var(--cmdk-list-height))]"
+            data-testid="search-sheet-all-pages"
+          >
             <PaletteBody onClose={handlePaletteClose} onResultOpened={handleResultOpened} />
-          </div>
+          </ScrollArea>
         )}
       </SheetContent>
     </Sheet>

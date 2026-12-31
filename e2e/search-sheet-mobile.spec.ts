@@ -205,6 +205,25 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     expect((await box(card)).top).toBeGreaterThanOrEqual((await box(list)).bottom)
   })
 
+  test('a low window keeps three results in sight and scrolls to the card', async ({ page }) => {
+    await page.setViewportSize({ width: 740, height: 336 })
+    await waitForBoot(page)
+    const sheet = await openSearchSheet(page)
+    await page.getByTestId('command-palette-input').fill('e')
+    const body = page.getByTestId('search-sheet-all-pages')
+    const list = sheet.getByRole('listbox')
+    await expect
+      .poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(0)
+    const bottom = (await box(body)).bottom
+    expect(Math.min((await box(list)).bottom, bottom) - (await box(list)).top).toBeGreaterThan(115)
+    const card = page.getByTestId('palette-escalation-footer')
+    await body.locator('[data-slot="scroll-area-viewport"]').evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect(card).toBeInViewport({ ratio: 1 })
+  })
+
   test('the rule between the find tools stands in the middle of their row', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')
