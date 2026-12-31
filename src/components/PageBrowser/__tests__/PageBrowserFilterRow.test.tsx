@@ -66,7 +66,7 @@ describe('pageFilterSummary', () => {
   const cases: ReadonlyArray<[string, FilterPrimitive, string]> = [
     ['Orphan', { type: 'Orphan' }, 'No links in or out'],
     ['Stub', { type: 'Stub' }, 'Empty page'],
-    ['HasNoInboundLinks', { type: 'HasNoInboundLinks' }, 'No inbound links'],
+    ['HasNoInboundLinks', { type: 'HasNoInboundLinks' }, 'No incoming links'],
     ['Tag', { type: 'Tag', tag: 'urgent' }, 'tag: urgent'],
     ['Priority', { type: 'Priority', values: ['A'], is_null: false, exclude: false }, 'priority A'],
     [

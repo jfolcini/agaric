@@ -262,7 +262,7 @@ test.describe('Import markdown @markdown', () => {
     })
 
     // Success toast should appear
-    await expect(page.getByText(/Imported \d+ blocks/)).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(/Imported \d+ blocks?/)).toBeVisible({ timeout: 5000 })
 
     // The import result card should show the page title and block count
     const importResult = page.locator('[data-testid="import-result"]')
@@ -288,7 +288,7 @@ test.describe('Import markdown @markdown', () => {
     })
 
     // Wait for import to complete
-    await expect(page.getByText(/Imported \d+ blocks/)).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(/Imported \d+ blocks?/)).toBeVisible({ timeout: 5000 })
 
     // Navigate to Pages and verify the imported page is listed
     await page
@@ -337,7 +337,7 @@ test.describe('Import markdown @markdown', () => {
         buffer: Buffer.from(mdContent),
       })
 
-      await expect(page.getByText(/Imported \d+ blocks/)).toBeVisible({ timeout: 5000 })
+      await expect(page.getByText(/Imported \d+ blocks?/)).toBeVisible({ timeout: 5000 })
 
       const importResult = page.locator('[data-testid="import-result"]')
       await expect(importResult).toBeVisible()

@@ -444,6 +444,7 @@ describe('ConvertUnfitValues', () => {
       expect(await axe(dialog)).toHaveNoViolations()
 
       fireEvent.change(timeField(dialog), { target: { value: '09:30' } })
+      fireEvent.blur(timeField(dialog))
       await user.click(setAll(dialog, 2))
       expect(
         within(dialog).getByText(t('propertiesView.convertSummary', { count: 2 })),
@@ -504,6 +505,7 @@ describe('ConvertUnfitValues', () => {
       await findRow(dialog, '2026-03-30')
 
       fireEvent.change(timeField(dialog), { target: { value: '02:30' } })
+      fireEvent.blur(timeField(dialog))
       await user.click(setAll(dialog, 2))
 
       expect(

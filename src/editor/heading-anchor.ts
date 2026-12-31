@@ -4,6 +4,7 @@
  * to the heading a link names. The system opener cannot open a bare `#slug`.
  */
 
+import { follow } from '@/hooks/useScrollToFocus'
 import { blockFindText } from '@/lib/in-page-find/block-text'
 import { logger } from '@/lib/logger'
 import { mountedTreeStores } from '@/stores/block-command-bus'
@@ -43,9 +44,9 @@ export function scrollToAnchor(slug: string, link: Element): boolean {
     logger.warn('heading-anchor', 'no heading has the slug', { slug })
     return false
   }
-  // A jump, as the outline's: rows on the way of a glide grow as they are drawn, and the
-  // heading ends screens below.
-  target.scrollIntoView({ block: 'start' })
+  // A jump, as the outline's: rows on the way of a glide take their own height as they are drawn,
+  // and the heading ends screens away. Those drawn above it after the jump move it once more.
+  follow(() => target, { block: 'start' })
   return true
 }
 

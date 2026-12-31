@@ -1,4 +1,7 @@
-/** The palette's *Focus mode* command: found by other words, run once the palette has closed. */
+/**
+ * The palette's *Focus mode* command: found by other words, run once the palette has closed; and
+ * that it is remembered among the recents, where *Quit Agaric* is not.
+ */
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,6 +14,7 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { t } from '@/lib/i18n'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { TOGGLE_FOCUS_MODE_EVENT } from '@/lib/overlay-events'
+import { getRecentCommands } from '@/stores/recent-commands'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => false) }))
@@ -63,4 +67,12 @@ it('is not offered on a phone, which has no room for it', () => {
   open('')
   expect(screen.getByTestId('palette-commands-action')).toBeInTheDocument()
   expect(screen.queryByTestId(ROW)).not.toBeInTheDocument()
+})
+
+it('is remembered among the recents; Quit is not, which would end the next start with one key', async () => {
+  const user = userEvent.setup()
+  open('')
+  await user.click(screen.getByTestId(ROW))
+  await user.click(screen.getByTestId('palette-cmd-quit'))
+  expect(getRecentCommands().map(({ id }) => id)).toEqual(['toggle-focus-mode'])
 })

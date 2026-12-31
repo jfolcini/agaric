@@ -71,7 +71,8 @@ import '@/components/TrashView'
 
 // Replace `setWindowTitle` with a vitest spy so we can assert the
 // App-level effect calls it with `"<SpaceName> · Agaric"`.
-vi.mock('@/lib/platform/window', () => ({
+vi.mock('@/lib/platform/window', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   setWindowTitle: vi.fn().mockResolvedValue(undefined),
 }))
 

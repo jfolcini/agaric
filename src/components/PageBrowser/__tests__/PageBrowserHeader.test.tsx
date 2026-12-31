@@ -29,6 +29,7 @@ import {
   PageBrowserHeader,
   type PageBrowserHeaderProps,
 } from '@/components/PageBrowser/PageBrowserHeader'
+import { usePaneAtLeast } from '@/hooks/usePaneAtLeast'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { PrimaryFocusProvider, usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { t } from '@/lib/i18n'
@@ -36,6 +37,7 @@ import { type NewPageRequest, OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-e
 import { useNavigationStore } from '@/stores/navigation'
 
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => false) }))
+vi.mock('@/hooks/usePaneAtLeast', () => ({ usePaneAtLeast: vi.fn(() => true) }))
 
 function makeProps(overrides: Partial<PageBrowserHeaderProps> = {}): PageBrowserHeaderProps {
   return {
@@ -328,6 +330,18 @@ describe('PageBrowserHeader', () => {
         expect(screen.queryByRole('button', { name: new RegExp(t(labelKey)) })).toBeNull()
       }
     })
+  })
+
+  it('beside the sidebar in a narrow window, takes the one row a phone has', () => {
+    vi.mocked(usePaneAtLeast).mockReturnValue(false)
+    const { container } = render(<PageBrowserHeader {...makeProps({ totalCount: 12 })} />)
+    vi.mocked(usePaneAtLeast).mockReturnValue(true)
+
+    expect(container.querySelectorAll('.page-browser-header > div')).toHaveLength(1)
+    expect(screen.queryByTestId('page-browser-count')).toBeNull()
+    expect(screen.getByRole('button', { name: t('pageBrowser.moreMenu') })).toBeInTheDocument()
+    // No capture button stands under it, so New page stays the filled one.
+    expect(screen.getByRole('button', { name: t('pageBrowser.newPage') })).toHaveClass('bg-primary')
   })
 
   // ── phone ──────────────────────────────────────

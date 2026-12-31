@@ -16,6 +16,7 @@ import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SidePane } from '@/components/layout/SidePane'
 import { ViewDispatcher } from '@/components/pages/ViewDispatcher'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
+import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -277,7 +278,7 @@ describe('SidePane — a crash stays on its side of the divider', () => {
     await openInPane(user, 'BROKEN')
 
     const pane = screen.getByRole('complementary')
-    expect(await within(pane).findByRole('alert')).toHaveTextContent('the pane blew up')
+    expect(await within(pane).findByRole('alert')).toHaveTextContent(t('errorBoundary.dataSafe'))
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByTestId('page-editor-VIEW_PAGE')).toBeInTheDocument()
 
@@ -289,7 +290,7 @@ describe('SidePane — a crash stays on its side of the divider', () => {
   it('a crash in the view leaves the pane', async () => {
     const user = userEvent.setup()
     renderShell('BROKEN')
-    expect(await screen.findByRole('alert')).toHaveTextContent('the view blew up')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errorBoundary.dataSafe'))
 
     await openInPane(user, 'PANE_PAGE')
 
@@ -297,7 +298,7 @@ describe('SidePane — a crash stays on its side of the divider', () => {
     expect(within(pane).getByTestId('page-reader-PANE_PAGE')).toBeInTheDocument()
     expect(within(pane).queryByRole('alert')).not.toBeInTheDocument()
     expect(within(screen.getByRole('main')).getByRole('alert')).toHaveTextContent(
-      'the view blew up',
+      t('errorBoundary.dataSafe'),
     )
   })
 

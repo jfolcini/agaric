@@ -14,7 +14,6 @@ export const tags: Record<string, string> = {
   'tags.nameTooLong': 'Tag name must be under 100 characters',
   'tags.duplicateName': 'A tag with that name already exists.',
   'tags.nameHasWhitespace': "A tag name can't contain spaces. Use - instead, as in deep-work.",
-  'tags.renameSuccess': 'Tag renamed successfully.',
   'tags.renameFailed': 'Failed to rename tag',
 
   // Translators: Tags view: Rename tag dialog title, body text and input placeholder.
@@ -114,9 +113,10 @@ export const tags: Record<string, string> = {
   'tags.pageTitleTaken':
     'A tag and its notes page are renamed together, and another page or tag already has that name. Rename or delete it first.',
 
-  // Translators: Error toasts: adding a tag to a block failed; removing a tag from a block, or
-  // deleting a tag in the Tags view, failed; creating a tag failed.
+  // Translators: Error toasts: adding a tag to a block failed; taking a tag off a block, which
+  // leaves the tag itself, failed; deleting a tag in the Tags view failed; creating a tag failed.
   'tags.addFailed': 'Failed to add tag',
+  'tags.removeFailed': "Couldn't remove the tag",
   'tags.deleteFailed': 'Failed to delete tag',
   'tags.createFailed': 'Failed to create tag',
 

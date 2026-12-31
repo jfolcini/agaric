@@ -108,7 +108,7 @@ test.describe('palette commands @search @settings @journal', () => {
       .toMatchObject({ content: 'Draft two' })
 
     await blurEditors(page)
-    await runCommand(page, '>delete page', 'Delete page')
+    await runCommand(page, '>delete page', 'Move to Trash')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)

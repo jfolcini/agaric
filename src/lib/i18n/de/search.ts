@@ -88,8 +88,7 @@ export const search: Record<string, string> = {
   'search.filterCategory.scheduled': 'Geplantes Datum',
   'search.filterCategory.lastEdited': 'Zuletzt bearbeitet',
   'search.filterCategory.prop': 'Eigenschaft',
-  'search.filterCategoryTip':
-    'Tippe `tag:` oder `path:` direkt ein, um dieses Menü zu überspringen',
+  'search.filterCategoryTip': 'Tippe tag: oder path: direkt ein, um dieses Menü zu überspringen',
   'search.removeFilter': 'Filter {{token}} entfernen',
   'search.autocompleteListLabel': 'Filtervorschläge',
   'search.invalidGlob': '{{message}}',
@@ -223,7 +222,7 @@ export const search: Record<string, string> = {
   'search.history.enable': 'Suchverlauf aktivieren',
   'search.history.disabledNotice': 'Der Suchverlauf ist ausgeschaltet',
   'search.filterGroupLabel': 'Filter: {{value}}',
-  'search.invalidRegex': '{{message}}',
+  'search.invalidRegex': 'Dieses Muster ist ungültig: {{message}}',
   'search.statusError': 'Suche fehlgeschlagen',
   'search.errorTitle': 'Suche fehlgeschlagen',
   'search.errorBody': 'Beim Ausführen deiner Suche ist etwas schiefgelaufen. Versuche es erneut.',

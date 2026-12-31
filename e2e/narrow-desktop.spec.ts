@@ -95,3 +95,30 @@ test('Pages keeps search, count, sort, Saved views and New page on one row @page
   // The search field gives way, down to the 12rem floor the row wraps at.
   expect(search?.width).toBeGreaterThanOrEqual(192)
 })
+
+test('Pages takes its one short row in half a screen beside the sidebar @pages', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 768 })
+  await navigateToView(page, 'Pages')
+  const header = page.locator('.page-browser-header')
+  const search = header.getByRole('textbox', { name: 'Search pages...' })
+  const newPage = header.getByRole('button', { name: 'New page', exact: true })
+  await expect(header.getByRole('button', { name: 'More Pages options' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Templates' })).toHaveCount(0)
+  const [field, create, box] = await Promise.all(
+    [search, newPage, header].map(async (part) => {
+      const at = await part.boundingBox()
+      if (at === null) throw new Error('a Pages header control is not laid out')
+      return at
+    }),
+  )
+  expect(create?.y).toBeCloseTo(field?.y ?? 0, 0)
+  // One row of controls under the title, where the full header has three.
+  expect(box?.height).toBeLessThan(110)
+
+  // With the sidebar folded away there is room for all of it again.
+  await page.keyboard.press('Control+b')
+  await expect(header.getByTestId('page-browser-count')).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Templates' })).toBeVisible()
+})

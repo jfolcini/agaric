@@ -184,14 +184,20 @@ describe('useImportRunner merges', () => {
       results: [{ ...imported('NEW', null), blocks_created: 2 }, imported('SAME', [])],
       view: 'pages',
       upToDate: false,
-      said: ['success', t('data.importedMessage', { totalBlocks: 2, count: 2 })],
+      said: [
+        'success',
+        t('data.importedMessage', { blocks: t('data.importedBlocks', { count: 2 }), count: 2 }),
+      ],
     },
     {
       name: 'an update beside a page already up to date',
       results: [imported('PLAN', [{ device_id: 'D', seq: 7 }]), imported('SAME', [])],
       view: 'pages',
       upToDate: false,
-      said: ['success', t('data.importedMessage', { totalBlocks: 0, count: 2 })],
+      said: [
+        'success',
+        t('data.importedMessage', { blocks: t('data.importedBlocks', { count: 0 }), count: 2 }),
+      ],
     },
     {
       name: 'nothing but a page already up to date',

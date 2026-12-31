@@ -342,7 +342,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
       'Find in page',
       'Edit as blocks',
       'Properties…',
-      'Delete page',
+      'Move to Trash',
     ])
     await menu.getByRole('menuitem', { name: 'Edit as blocks' }).tap()
     await expect(day).toHaveCount(0)

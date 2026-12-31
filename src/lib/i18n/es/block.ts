@@ -102,6 +102,7 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Pegar como texto',
   'block.pasteUndoStale':
     'La página ha cambiado después de pegar, así que ya no se puede deshacer aquí',
+  'block.pasting': 'Pegando…',
   'moveToPage.title': 'Mover a una página',
   'moveToPage.description': 'Elige la página a la que mover los bloques. Van al final.',
   'moveToPage.searchPlaceholder': 'Buscar páginas…',
@@ -216,8 +217,8 @@ export const block: Record<string, string> = {
   'status.syncError': 'Error',
   'status.syncOffline': 'Sin conexión',
   'status.syncStateLabel': 'Estado de la sincronización: {{state}}',
-  'status.peerLabel_one': 'Par',
-  'status.peerLabel_other': 'Pares',
+  'status.peerLabel_one': 'Dispositivo',
+  'status.peerLabel_other': 'Dispositivos',
   'status.lastSyncedLabel': 'Última sincronización',
   'status.importingMessage': 'Importando...',
   'blockTree.updateFailedMessage': 'No se han podido actualizar {{failCount}} de {{totalCount}}',

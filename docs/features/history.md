@@ -15,7 +15,7 @@ Opened from the Trash's *Edit history* button.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
 - **Edits in a row**: edits of one block within five minutes, with no other change between them, are one row that says how many; its button lists them.
   Ticked while closed, the row stands for all of them.
-- **Filter bar**: filter by op type. A kind with no changes says so and offers *Clear filter*.
+- **Filter bar**: filter by kind of change. A kind with no changes says so and offers *Clear filter*.
   There is no user-vs-agent or date-range filter.
 - **Diff toggle**: word-level diff for edits.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first. The message afterwards offers *Undo*, and the list stays where it was.

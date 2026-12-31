@@ -228,7 +228,7 @@ describe('PageBrowser', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('list_pages_with_metadata', {
           filter: { sort: 'alphabetical', spaceId: 'SPACE_TEST', filters: [] },
           cursor: 'cursor_abc',
-          limit: 50,
+          limit: 100,
         })
       })
 

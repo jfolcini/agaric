@@ -974,7 +974,7 @@ describe('toast feedback', () => {
   })
 
   it.each([
-    ['create_block', 'Undid create block'],
+    ['create_block', 'Undid new block'],
     ['edit_block', 'Undid edit'],
     ['delete_block', 'Undid delete'],
     ['move_block', 'Undid move'],
@@ -1022,7 +1022,7 @@ describe('toast feedback', () => {
   })
 
   it.each([
-    ['create_block', 'Redid create block'],
+    ['create_block', 'Redid new block'],
     ['edit_block', 'Redid edit'],
     ['delete_block', 'Redid delete'],
     ['move_block', 'Redid move'],

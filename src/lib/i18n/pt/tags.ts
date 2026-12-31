@@ -10,7 +10,6 @@ export const tags: Record<string, string> = {
   'tags.duplicateName': 'Já existe uma etiqueta com esse nome.',
   'tags.nameHasWhitespace':
     'O nome de uma etiqueta não pode conter espaços. Use - no lugar, como em trabalho-focado.',
-  'tags.renameSuccess': 'Etiqueta renomeada.',
   'tags.renameFailed': 'Não foi possível renomear a etiqueta',
   'tags.renameTitle': 'Renomear etiqueta',
   'tags.renameDescription': 'Digite um novo nome para esta etiqueta.',
@@ -61,6 +60,7 @@ export const tags: Record<string, string> = {
   'tags.pageTitleTaken':
     'Uma etiqueta e a sua página de notas são renomeadas juntas, e outra página ou etiqueta já tem esse nome. Renomeie-a ou exclua-a primeiro.',
   'tags.addFailed': 'Não foi possível adicionar a etiqueta',
+  'tags.removeFailed': 'Não foi possível remover a etiqueta',
   'tags.deleteFailed': 'Não foi possível excluir a etiqueta',
   'tags.createFailed': 'Não foi possível criar a etiqueta',
   'tagList.deleteTagLabel': 'Excluir etiqueta',
