@@ -8,7 +8,7 @@ All three are in a folder's import and were red first in `src/lib/__tests__/vaul
 
 - **A `.markdown`, `.mdx` or `.txt` note in a subfolder kept the heading.** The same note at the top of the folder lost it, and so did a `.md` one anywhere.
 - **A heading under a blank line was rewritten to the whole title and stayed.** The backend takes the heading off only from the first line, or the first after the front matter, so the page of `Ideas/Ideas.md` came to say *Ideas/Ideas*. It stays as written now.
-- **A Notion export with folders `pages/` and `journals/` was read as a Logseq graph.** Its pages kept Notion's 32-character ids in their titles and lost their folders. A pick whose file names say Notion is Notion's now, whatever its folders are called.
+- **A Notion export with folders `pages/` and `journals/` was read as a Logseq graph.** Its pages kept Notion's 32-character ids in their titles and lost their folders. A pick whose file names say Notion is Notion's now, whatever its folders are called, unless it holds `logseq/config.edn`: a graph may be full of pages copied from Notion.
 
 ## Code that went
 
@@ -18,7 +18,7 @@ All three are in a folder's import and were red first in `src/lib/__tests__/vaul
 
 ## A message with two buttons (#8203's note on #7338)
 
-*Open* and *Undo* after a capture left its words a column a few letters wide at 320 px. The buttons of such a message now always stand below its words (`src/styles/controls.css`), with no limit of width: the review measured German at 412 px, where *Öffnen* and *Rückgängig* left the words 72 px, and a message on a computer is narrower still. `e2e/nothing-cut-off.spec.ts` measures a 320 px phone, a 412 px one and a computer, the latter two in German, each red first.
+*Open* and *Undo* after a capture left its words a column a few letters wide at 320 px. The buttons of such a message now always stand below its words (`src/styles/controls.css`), with no limit of width: the review measured German at 412 px, where *Seite öffnen* and *Rückgängig* left the words 72 px, and a message on a computer is narrower still. `e2e/nothing-cut-off.spec.ts` measures a 320 px phone, a 412 px one and a computer, the latter two in German, each red first.
 
 ## Checked, and nothing to change
 

@@ -1730,6 +1730,20 @@ describe('Notion export (#6032)', () => {
     ])
   })
 
+  it('reads a Logseq graph full of pages copied from Notion as the graph it is', async () => {
+    const files = [
+      folderFile(['{}'], 'config.edn', 'Graph/logseq/config.edn'),
+      folderFile(['- x'], `Plan ${PLAN}.md`, `Graph/pages/Plan ${PLAN}.md`),
+      folderFile(['title:: Ann\n\n- y'], `Ann ${OTHER}.md`, `Graph/pages/Ann ${OTHER}.md`),
+      folderFile(['- z'], '2024_01_02.md', 'Graph/journals/2024_01_02.md'),
+    ]
+    expect(await loadedNotes(files)).toMatchObject([
+      { path: `Plan ${PLAN}.md` },
+      { path: 'Ann.md' },
+      { path: '2024-01-02.md' },
+    ])
+  })
+
   it('keeps a text note of the export as written, reading only its Markdown pages as Notion', async () => {
     const files = [
       ...notionFiles(),
