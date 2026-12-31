@@ -95,7 +95,10 @@ interface DayStart {
   space: string
   /** The day's page, where it has one: `true` for one the journal shows by now. */
   findPage: () => Promise<{ id: string } | true | null>
-  /** The days are read, and this one has no page: one found now is a sync's, made since. */
+  /**
+   * The days are read, and this one has no page: one found now is a sync's, made since. Arriving
+   * at a day does not know: the days read can still be the month's it came from.
+   */
   looksEmpty?: boolean
   /** The letter that starts it. */
   typed?: string
@@ -209,7 +212,7 @@ export function useJournalAutoCreate({
       const page = await probe(dateStr, spaceId)
       return page ?? (cancelled || hasCreatedPage(dateStr) || null)
     }
-    void startDay({ dateStr, space: spaceId, findPage, looksEmpty: !hasMappedPage(dateStr) })
+    void startDay({ dateStr, space: spaceId, findPage })
     return () => {
       cancelled = true
     }

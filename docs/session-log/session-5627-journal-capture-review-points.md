@@ -7,7 +7,7 @@ Ten are fixed, two are struck.
 
 - Letters typed on a day that looked empty because a sync had just made its page go on on that page.
   `begin` (`useJournalAutoCreate.ts`) hands the page its probe found to `handleAddBlock`, so the typing takes the path of a new day and is kept too when the user leaves.
-  While the days are still being read, or on a day the journal shows, they are dropped as before: they would be a stray last line under its notes.
+  While the days are still being read, on arrival at today, or on a day the journal shows, they are dropped as before: they would be a stray last line under its notes.
 - Text kept for a day the user left goes into the day's blank last line and no longer under it.
 - Month keeps the day a tap chose when *today* moves at midnight.
   The choice carries its month and is cleared when the month turns, so turning away and back does not revive it.
@@ -35,7 +35,7 @@ Ten are fixed, two are struck.
 
 **Reds and suites**
 
-The review found five points, all fixed here: the stray line under a shown day, the bar's padding, the search field, an unneeded wait in `writeLines`, and two guards without a test.
+The review found five points, all fixed here: the stray line under a shown day (in its second look, still on a today reached from another month), the bar's padding, the search field, an unneeded wait in `writeLines`, and two guards without a test.
 Each test was red on the old code, or with its line broken by `just falsify`:
 
 - `useJournalAutoCreate.test.ts`: `handleAddBlock` not called with the found page; the lines after the blank block and not in it.

@@ -336,6 +336,8 @@ describe('useJournalAutoCreate', () => {
       act(() => {
         useJournalStore.setState({ currentDate: today })
       })
+      // Nor is a letter pressed before the answer a last line under what is there.
+      fireEvent.keyDown(document.body, { key: 'W' })
 
       expect(handleAddBlock).not.toHaveBeenCalled()
       await waitFor(() => {
