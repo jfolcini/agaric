@@ -29,3 +29,20 @@ Ten are fixed, two are struck.
 
 - The journal hears the backend's `blocks:changed`, so a spec for a page made behind its back holds the answer of `list_journal_pages_in_range`.
 - The mock Tauri runtime always calls a window visible: only `e2e-tauri/keep-running.e2e.ts` shows that the tray's capture hides it again.
+
+**Reds and suites**
+
+Each test was red on the old code, or with its line broken by `just falsify`:
+
+- `useJournalAutoCreate.test.ts`: `handleAddBlock` not called with the found page; the lines after the blank block and not in it.
+  `journal-add-block-reuses-empty.spec.ts` on the bridge: no editor with `page === true || unread ||` as `true ||`; an extra blank line with `found` ignored.
+- `MonthlyView.test.tsx`, `useStreamDates.test.ts`, `typed-day.test.ts`: the new cases, on the old code.
+- `go-to-today.test.ts`: two cases of the table, with the old guess of 96 px put back.
+- `App.shell.test.tsx`: the second press reached Day.
+  `useQuickCaptureShortcut.test.ts`: the window was not put back.
+- `QuickCaptureRow.test.tsx`: both focus tests, with `if (focusIsFree())` as `if (false)`; the `O` on a Mac, with `Control` left out of `pressedAccelerator`.
+  `SpaceNameEditor.test.tsx` and `TemplatesView.test.tsx`: the focus on the page's body.
+- `keyboard-layouts.test.ts`: four cases, `Ctrl` for `Control` and `F11` for `⌘⇧R`.
+
+Run: typecheck, lint, knip, clippy, the tray tests, the vitest files above and their neighbours, and the mock specs of the journal, keyboard, Focus mode, capture, templates, spaces and Settings.
+The whole Playwright and bridge lanes are CI's.

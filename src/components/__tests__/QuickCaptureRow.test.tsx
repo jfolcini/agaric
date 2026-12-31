@@ -306,10 +306,9 @@ describe('QuickCaptureRow — the focus', () => {
     render(<QuickCaptureRow />)
     await user.click(edit())
     fireEvent.keyDown(field(), { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
-    // As a browser does with the focus of what is switched off.
-    const save = button(t('keyboard.settings.saveButton'))
-    fireEvent.click(save)
-    act(() => (document.activeElement as HTMLElement).blur())
+    // A browser takes the focus from what is switched off while the chord is tried; jsdom does not.
+    act(() => field().blur())
+    fireEvent.click(button(t('keyboard.settings.saveButton')))
     await waitFor(() => expect(notify.error).toHaveBeenCalled())
     await waitFor(() => expect(field()).toHaveFocus())
   })
