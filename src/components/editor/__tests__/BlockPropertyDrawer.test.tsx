@@ -1517,6 +1517,30 @@ describe('BlockPropertyDrawer', () => {
       mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
     })
 
+    it('removed as its first item is refused, writes no delete', async () => {
+      const user = userEvent.setup()
+      mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+        if (cmd === 'set_property') throw new Error('locked')
+        return dispatch(cmd, args)
+      })
+      renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
+      await waitFor(() => {
+        expect(screen.queryByTestId('block-property-drawer-loading')).not.toBeInTheDocument()
+      })
+      await user.click(screen.getByRole('button', { name: 'Add property' }))
+      await user.click(await screen.findByText('Scores'))
+      await user.type(addItem(), '3')
+      await user.click(screen.getByRole('button', { name: 'Delete property Scores' }))
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Delete property Scores' }),
+        ).not.toBeInTheDocument(),
+      )
+      expect(mockedInvoke).toHaveBeenCalledWith('set_property', expect.anything())
+      expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
+    })
+
     it('adds a list from its definition as a draft, then writes and re-reads its items', async () => {
       const user = userEvent.setup()
       renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)

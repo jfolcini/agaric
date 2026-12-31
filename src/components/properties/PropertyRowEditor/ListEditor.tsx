@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { afterPress } from '@/hooks/useEditorBlur'
+import { useHeldDuringPress } from '@/hooks/useEditorBlur'
 import type { OpRef, PropertyDefinition, PropertyList, PropertyRow } from '@/lib/bindings'
 import { isComposingKey } from '@/lib/composing-key'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
@@ -49,6 +49,8 @@ export interface ListEditorProps {
   /** The list's name, `{{key}} value`. */
   ariaLabel: string
   onWritten?: ((refs: OpRef[]) => void) | undefined
+  /** Hears each write as it starts; it resolves whether the list was stored. */
+  onWrite?: ((write: Promise<boolean>) => void) | undefined
 }
 
 export function ListEditor({
@@ -58,26 +60,17 @@ export function ListEditor({
   refPicker,
   ariaLabel,
   onWritten,
+  onWrite,
 }: ListEditorProps): React.ReactElement {
   const { t } = useTranslation()
-  const stored = prop.value_list
-  const [items, setItems] = useState(stored ?? [])
   // A press outside the fields writes what they hold, and a new line of chips would move the
-  // pressed button from under it before its click.
-  useEffect(() => {
-    let latest = true
-    afterPress(() => {
-      if (latest) setItems(stored ?? [])
-    })
-    return () => {
-      latest = false
-    }
-  }, [stored])
+  // pressed button.
+  const items = useHeldDuringPress(prop.value_list) ?? []
   const [busy, setBusy] = useState(false)
   const writes = useRef(0)
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve())
   // The list as last written: a change made before `prop` shows it builds on it.
-  const held = useRef(items)
+  const held = useRef(prop.value_list ?? [])
   useEffect(() => {
     if (writes.current === 0) held.current = prop.value_list ?? []
   }, [prop.value_list])
@@ -88,6 +81,7 @@ export function ListEditor({
     setBusy(true)
     const written = trackWrite(before.then(() => save(change(held.current))))
     lastWrite.current = written
+    onWrite?.(written)
     const ok = await written
     writes.current -= 1
     if (writes.current === 0) setBusy(false)

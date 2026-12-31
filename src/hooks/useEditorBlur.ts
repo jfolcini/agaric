@@ -15,7 +15,14 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
@@ -37,11 +44,37 @@ import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 let primaryPressDown = false
 /** What the press that is down holds back, as the editor-to-static swap. */
 let heldBack: (() => void)[] = []
+/** A press is down, or has ended and not yet let go of what it held back. */
+let pressHolds = false
+const pressHoldsListeners = new Set<() => void>()
 
 /** Runs `change` once the press that is down has ended, or at once: it may move what is pressed. */
 export function afterPress(change: () => void): void {
   if (primaryPressDown) heldBack.push(change)
   else change()
+}
+
+function setPressHolds(holds: boolean): void {
+  pressHolds = holds
+  for (const listener of pressHoldsListeners) listener()
+}
+
+function subscribeToPressHolds(listener: () => void): () => void {
+  pressHoldsListeners.add(listener)
+  return () => pressHoldsListeners.delete(listener)
+}
+
+/**
+ * `value`, or while a press is down what it was when the press began: drawing the new one could
+ * move the pressed button from under the press, which then gets no click. `value` keeps its
+ * identity until it changes.
+ */
+export function useHeldDuringPress<T>(value: T): T {
+  const holds = useSyncExternalStore(subscribeToPressHolds, () => pressHolds)
+  const [shown, setShown] = useState(value)
+  if (holds) return shown
+  if (shown !== value) setShown(value)
+  return value
 }
 
 function endPress(): void {
@@ -56,6 +89,9 @@ window.addEventListener(
   'pointerdown',
   (e) => {
     primaryPressDown = e.button === 0 && e.pointerType !== 'touch'
+    if (!primaryPressDown) return
+    setPressHolds(true)
+    afterPress(() => setPressHolds(false))
   },
   true,
 )
