@@ -269,8 +269,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
             if (!moved || at === null || !holdsPageBlock(slice.content, type)) return false
             const { doc, tr } = view.state
-            const $at = doc.resolve(at.pos)
-            if ($at.depth !== 2 || $at.parent.content.size > 0) return false
+            if (doc.resolve(at.pos).parent.content.size > 0) return false
             dragAway(tr, PAGE_BLOCK_TOKENS)
             tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(at.pos)))
             view.focus()
