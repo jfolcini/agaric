@@ -136,6 +136,21 @@ test('a card moves to another column from its menu, and the toast takes it back 
   await expect(card(page, 'No value', 'Board spec mover')).toHaveCount(0)
 })
 
+test('Ctrl+Z takes a board move back, and Ctrl+Y makes it again @search', async ({ page }) => {
+  await seedSearchBlocks(page, [{ content: 'Board spec undone', todo: 'TODO' }])
+  await openStateBoard(page)
+  await moveCard(page, 'TODO', 'Board spec undone', 'DOING')
+  await expect(card(page, 'DOING', 'Board spec undone')).toHaveCount(1)
+
+  await page.keyboard.press('Control+z')
+  await expect(card(page, 'TODO', 'Board spec undone')).toHaveCount(1)
+  await expect(card(page, 'DOING', 'Board spec undone')).toHaveCount(0)
+
+  await page.keyboard.press('Control+y')
+  await expect(card(page, 'DOING', 'Board spec undone')).toHaveCount(1)
+  await expect(card(page, 'TODO', 'Board spec undone')).toHaveCount(0)
+})
+
 test('undo on the card’s page, opened after a board move, leaves the move alone @search @editor', async ({
   page,
 }) => {

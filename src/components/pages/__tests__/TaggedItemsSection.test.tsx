@@ -8,6 +8,7 @@ import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import type { AdvancedQueryResponse, BlockRow } from '@/lib/bindings'
 import { EMBED_MOUNT_LIMIT } from '@/lib/embed-token'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
@@ -363,6 +364,19 @@ describe('TaggedItemsSection', () => {
     act(() => invalidateNameCaches())
 
     expect(await screen.findByText('Plans')).toBeInTheDocument()
+  })
+
+  // The tag's page open in the side pane, beside the block being written.
+  it('follows an edit of a tagged block', async () => {
+    let block = PLUMBER
+    stub({ page: () => response([]), content: () => response([block]) })
+    render(<TaggedItemsSection tagId={TAG} tagName="idea" />)
+    await screen.findByText('Call the plumber')
+
+    block = { ...PLUMBER, content: 'Call the electrician' }
+    act(() => invalidateDomains(['structure']))
+
+    expect(await screen.findByText('Call the electrician')).toBeInTheDocument()
   })
 
   it('opens Search on under:#tag, which also matches what inherits the tag', async () => {

@@ -12,7 +12,6 @@ import {
   releaseRows,
   usePressedRow,
   usePressedRows,
-  useRowsHeld,
   useRowsInPlace,
 } from '@/hooks/pressed-rows'
 import { DEBOUNCE_MS, recordBlockPropertyChange } from '@/lib/block-property-events'
@@ -123,29 +122,29 @@ describe('useRowsInPlace', () => {
 })
 
 describe('a pressed row', () => {
-  const drawn = () => renderHook(() => ({ row: usePressedRow('A'), held: useRowsHeld() })).result
+  const drawn = () => renderHook(() => usePressedRow('A')).result
 
   it('is drawn as the press left it before the write answers, and by its list again after the hold', async () => {
     const row = drawn()
     const rows = renderHook(() => usePressedRows()).result
-    expect(row.current).toEqual({ row: undefined, held: false })
+    expect(row.current).toBeUndefined()
     act(() => {
       void pressRow('A', { todo_state: 'DONE' }, () => new Promise(() => {}))
     })
-    expect(row.current).toEqual({ row: { todo_state: 'DONE' }, held: true })
+    expect(row.current).toEqual({ todo_state: 'DONE' })
     await press({ priority: '2' })
     expect(rows.current.get('A')).toEqual({ todo_state: 'DONE', priority: '2' })
     await pass(HOLD_MS)
-    expect(row.current).toEqual({ row: undefined, held: false })
+    expect(row.current).toBeUndefined()
     expect(rows.current.size).toBe(0)
   })
 
   it('is drawn as it is stored when its write is refused', async () => {
     const row = drawn()
     await press({ todo_state: 'DONE' }, () => Promise.resolve(false))
-    expect(row.current).toEqual({ row: { todo_state: 'TODO' }, held: true })
+    expect(row.current).toEqual({ todo_state: 'TODO' })
     await pass(HOLD_MS)
-    expect(row.current.held).toBe(false)
+    expect(row.current).toBeUndefined()
   })
 
   it('is drawn as it is stored when its write is refused after the next press', async () => {
@@ -161,9 +160,9 @@ describe('a pressed row', () => {
       void pressRow('B', { todo_state: 'DONE' }, () => written)
     })
     await act(async () => refuse())
-    expect(row.current.row).toEqual({ todo_state: 'DONE' })
+    expect(row.current).toEqual({ todo_state: 'DONE' })
     await act(async () => answer())
-    expect(row.current.row).toEqual({ todo_state: 'TODO' })
+    expect(row.current).toEqual({ todo_state: 'TODO' })
   })
 
   it('is drawn as an undo leaves it, and stands two seconds more', async () => {
@@ -172,11 +171,11 @@ describe('a pressed row', () => {
     await pass(HOLD_MS - DEBOUNCE_MS - 1)
     stored.todo_state = 'TODO'
     await changed()
-    expect(row.current.row).toEqual({ todo_state: 'TODO' })
+    expect(row.current).toEqual({ todo_state: 'TODO' })
     await pass(HOLD_MS - 1)
-    expect(row.current.held).toBe(true)
+    expect(row.current).toBeDefined()
     await pass(1)
-    expect(row.current.held).toBe(false)
+    expect(row.current).toBeUndefined()
   })
 
   it('does not stand longer for a change of something else', async () => {
@@ -185,7 +184,7 @@ describe('a pressed row', () => {
     stored.priority = '3'
     await changed()
     await pass(HOLD_MS - DEBOUNCE_MS)
-    expect(row.current.held).toBe(false)
+    expect(row.current).toBeUndefined()
   })
 
   it('keeps the last press over an answer asked for before it', async () => {
@@ -204,6 +203,6 @@ describe('a pressed row', () => {
     await changed()
     await press({ todo_state: 'CANCELLED' })
     await act(async () => answer())
-    expect(row.current.row).toEqual({ todo_state: 'CANCELLED' })
+    expect(row.current).toEqual({ todo_state: 'CANCELLED' })
   })
 })

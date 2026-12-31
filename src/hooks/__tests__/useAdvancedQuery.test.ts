@@ -7,7 +7,7 @@
  * cursor. IPC is mocked at the hand-written wrapper boundary.
  */
 
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // `runAdvancedQuery` and `batchResolve` retired their
@@ -31,6 +31,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import type {
   AdvancedQueryResponse,
@@ -40,6 +41,8 @@ import type {
   QueryGroup,
   SortKey,
 } from '@/lib/bindings'
+import { recordBlockPropertyChange } from '@/lib/block-property-events'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
@@ -330,5 +333,80 @@ describe('useAdvancedQuery — grouped mode', () => {
     await waitFor(() =>
       expect(mockedResolve).toHaveBeenCalledWith(['PAGE_2', 'PAGE_1'], expect.anything()),
     )
+  })
+})
+
+describe('useAdvancedQuery — a change made elsewhere', () => {
+  const leaf = (value: string): FilterExpr => ({
+    type: 'Leaf',
+    primitive: { type: 'State', values: [value], exclude: false },
+  })
+  const askedFor = (value: string): unknown[] =>
+    mockedRun.mock.calls.filter(([request]) => JSON.stringify(request.filter).includes(value))
+
+  it.each([
+    ['the graph structure', recordGraphStructureChange],
+    ['a block property', recordBlockPropertyChange],
+  ])('re-reads every loaded page in place when %s changes', async (_axis, record) => {
+    let content = 'before'
+    mockedRun.mockImplementation(async ({ cursor }: { cursor?: string }) =>
+      makeResponse(
+        cursor === undefined
+          ? { rows: [makeBlockRow({ id: 'A', content })], nextCursor: 'C1', hasMore: true }
+          : { rows: [makeBlockRow({ id: 'B', content })] },
+      ),
+    )
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+    await waitFor(() => expect(result.current.hasMore).toBe(true))
+    act(() => result.current.handleLoadMore())
+    await waitFor(() => expect(result.current.results).toHaveLength(2))
+
+    content = 'after'
+    act(() => record())
+
+    await waitFor(() =>
+      expect(result.current.results.map((row) => [row.id, row.content])).toEqual([
+        ['A', 'after'],
+        ['B', 'after'],
+      ]),
+    )
+  })
+
+  // `loading` dims the rows and takes no press on them.
+  it('leaves the rows in reach while it reads them again', async () => {
+    mockedRun.mockResolvedValue(makeResponse({ rows: [makeBlockRow({ id: 'A' })] }))
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    let answer: () => void = () => {}
+    mockedRun.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(makeResponse({ rows: [makeBlockRow({ id: 'B' })] }))
+        }),
+    )
+
+    act(() => recordGraphStructureChange())
+    await waitFor(() => expect(mockedRun).toHaveBeenCalledTimes(2))
+
+    expect(result.current.results.map((row) => row.id)).toEqual(['A'])
+    expect(result.current.loading).toBe(false)
+    answer()
+    await waitFor(() => expect(result.current.results.map((row) => row.id)).toEqual(['B']))
+  })
+
+  it('reads each column of a board once', async () => {
+    const { result } = renderHook(() => [
+      useAdvancedQuery({ filters: [], filterExpr: leaf('TODO') }),
+      useAdvancedQuery({ filters: [], filterExpr: leaf('DONE') }),
+    ])
+    await waitFor(() => expect(result.current.every((column) => !column.loading)).toBe(true))
+    mockedRun.mockClear()
+
+    act(() => recordBlockPropertyChange())
+
+    await waitFor(() => expect(mockedRun).toHaveBeenCalled())
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(askedFor('TODO')).toHaveLength(1)
+    expect(askedFor('DONE')).toHaveLength(1)
   })
 })

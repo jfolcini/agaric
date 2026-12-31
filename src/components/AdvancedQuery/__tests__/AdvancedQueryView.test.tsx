@@ -14,6 +14,7 @@ import type {
   FilterPrimitive,
   GroupSpec,
 } from '@/lib/bindings'
+import { _resetBlockPropertyEventsForTest } from '@/lib/block-property-events'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { loadSavedViews } from '@/lib/saved-views'
@@ -881,6 +882,8 @@ describe('AdvancedQueryView', () => {
       })
       await add('Dune', 5, 'Herbert')
       await add('Emma', 3)
+      // The mock says each write; those of the seeding would read the results again mid-test.
+      _resetBlockPropertyEventsForTest()
       useAdvancedQueryStore.getState().addLeaf(SPACE, [], book)
     })
 

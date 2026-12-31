@@ -45,18 +45,19 @@ import {
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { SectionHeading } from '@/components/ui/section-heading'
-import { tagText } from '@/editor/source-buffer-pickers'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { SPACE_TAGS_KEY } from '@/hooks/useSpaceTags'
 import type { BacklinkGroup, BlockRow, QueryResultRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
+import { tagText } from '@/lib/name-tokens'
 import { queryClient } from '@/lib/query-client'
 import { tokenSource } from '@/lib/search-query'
 import { useNavigationStore } from '@/stores/navigation'
@@ -97,6 +98,8 @@ export function TaggedItemsSection({
   // A value written or removed moves a block into the table or out of it.
   const { invalidationKey } = useBlockPropertyEvents()
   useInvalidateOnCounter(invalidationKey, TAGGED_ITEMS_KEY)
+  // The rows show their text, which an edit beside this page changes.
+  useInvalidateOnGraphStructure(TAGGED_ITEMS_KEY)
   // The tag's own list of fields is a property too, which a sync can change.
   useInvalidateOnCounter(invalidationKey, TAG_FIELDS_KEY)
 

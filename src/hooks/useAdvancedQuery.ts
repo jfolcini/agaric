@@ -26,7 +26,10 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import { useRowsHeld, useRowsInPlace } from '@/hooks/pressed-rows'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
+import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import { useWeekStart } from '@/hooks/useWeekStart'
@@ -296,18 +299,36 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   // The serialised `*Key` strings are the change-detector: value-stable
   // across the parent's churning identities, so the query re-runs exactly
   // when a structural input changes.
-  const queryKey = [
-    'advancedQuery',
-    currentSpaceId,
-    filtersKey,
-    filterExprKey,
-    trimmedFulltext,
-    sortKey,
-    groupByKey,
-    aggregatesKey,
-    inGroupsKey,
-    weekStartsSunday,
-  ]
+  const queryKey = useMemo(
+    () => [
+      'advancedQuery',
+      currentSpaceId,
+      filtersKey,
+      filterExprKey,
+      trimmedFulltext,
+      sortKey,
+      groupByKey,
+      aggregatesKey,
+      inGroupsKey,
+      weekStartsSunday,
+    ],
+    [
+      currentSpaceId,
+      filtersKey,
+      filterExprKey,
+      trimmedFulltext,
+      sortKey,
+      groupByKey,
+      aggregatesKey,
+      inGroupsKey,
+      weekStartsSunday,
+    ],
+  )
+  // An undo, a sync or an agent changes what matches while the view is open. Each
+  // reader invalidates its own key: a board has one per column.
+  const { invalidationKey } = useBlockPropertyEvents()
+  useInvalidateOnGraphStructure(queryKey)
+  useInvalidateOnCounter(invalidationKey, queryKey)
   const {
     data: read,
     dataUpdatedAt,
@@ -315,6 +336,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     isFetching,
     isFetchingNextPage,
     isFetchNextPageError,
+    isPlaceholderData,
     hasNextPage,
     fetchNextPage,
     refetch,
@@ -413,7 +435,6 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   )
 
   const data = useRowsInPlace(read, queryKey.join('|'))
-  const held = useRowsHeld()
 
   // FLAT rows accumulated across pages (empty in grouped mode, where each page
   // carries `rows: []`).
@@ -472,13 +493,10 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     groups,
     groupedBy: data?.pages[0]?.groupedBy ?? null,
     aggregates: aggregateResults,
-    // `loading` = a PAGE-1 fetch is in flight (initial load, input-change
-    // refetch, or explicit retry) — NOT a load-more, which is surfaced via
-    // `loadingMore`. `isLoading` alone is wrong here: with `keepPreviousData` it stays
-    // false during an input-change refetch (placeholder data present), so the
-    // "keep prior results dimmed + aria-busy while refetching" UX would break.
-    // Rows held for the next press are not dimmed, which would take that press.
-    loading: isFetching && !isFetchingNextPage && !(held && data !== undefined),
+    // The answer to what is asked now is still to come; the rows of the question before
+    // stand dimmed meanwhile. Rows only read again are not dimmed, which would take a press
+    // on them.
+    loading: isFetching && (data === undefined || isPlaceholderData),
     error,
     hasMore: hasNextPage,
     loadingMore: isFetchingNextPage,

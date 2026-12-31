@@ -89,8 +89,8 @@ const keepsHeadings = (layout: QueryViewMode, totalCount: number | null): boolea
   layout === 'table' && totalCount !== null
 
 /**
- * The results while they are read again. A table's stay in reach: a cell's
- * write starts a read, and the next press is on the next cell.
+ * The results while a changed query is read. A table's stay in reach: a press on a
+ * heading starts a read, and the next press is on a heading too.
  */
 const staleClass = (layout: QueryViewMode): string =>
   cn('opacity-60 transition-opacity', layout !== 'table' && 'pointer-events-none')

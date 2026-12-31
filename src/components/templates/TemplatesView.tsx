@@ -6,9 +6,10 @@
  * or removing template status, which takes both.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { LayoutTemplate, ListMinus, Plus, Search } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -27,7 +28,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
+import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useFocusNear } from '@/hooks/useFocusNear'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { hasModifier } from '@/hooks/useListKeyboardNavigation'
 import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { useRetainedText } from '@/hooks/useRetainedText'
@@ -35,9 +39,9 @@ import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
+import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type ListedTemplate, loadListedTemplates } from '@/lib/template-utils'
@@ -91,14 +95,31 @@ function moveBetweenTemplates(e: React.KeyboardEvent<HTMLElement>): void {
   next.focus()
 }
 
+const TEMPLATES_KEY = ['templates'] as const
+const NO_TEMPLATES: ListedTemplate[] = []
+
 export function TemplatesView(): React.ReactElement {
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const [templates, setTemplates] = useState<ListedTemplate[]>([])
-  const [loading, setLoading] = useState(true)
-  // A failed load must not render "No templates yet".
-  const [loadError, setLoadError] = useState(false)
+  const {
+    data: templates = NO_TEMPLATES,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery(
+    {
+      queryKey: [...TEMPLATES_KEY, currentSpaceId],
+      staleTime: 0,
+      enabled: currentSpaceId !== null,
+      queryFn: () => loadListedTemplates(currentSpaceId ?? ''),
+    },
+    queryClient,
+  )
+  // A sync brings templates while this is open; a row shows its page's title and first block.
+  const { invalidationKey } = useBlockPropertyEvents()
+  useInvalidateOnCounter(invalidationKey, TEMPLATES_KEY)
+  useInvalidateOnGraphStructure(TEMPLATES_KEY)
   const [search, setSearch] = useRetainedText('templates')
   const [pendingRemoval, setPendingRemoval] = useState<ListedTemplate | null>(null)
   const [newTemplateName, setNewTemplateName] = useState('')
@@ -109,31 +130,6 @@ export function TemplatesView(): React.ReactElement {
   const openPage = useOpenPageOnClick()
   // On the whole view: the list goes with its last template, and the new name's field stays.
   const focusNear = useFocusNear<HTMLElement>('li')
-
-  const loadTemplates = useCallback(async () => {
-    setLoading(true)
-    setLoadError(false)
-    // No active space: nothing to list, never dispatch.
-    if (currentSpaceId == null) {
-      setTemplates([])
-      setLoading(false)
-      return
-    }
-    try {
-      setTemplates(await loadListedTemplates(currentSpaceId))
-    } catch (err) {
-      // The list's inline alert is the user's one report.
-      setLoadError(true)
-      logger.error('TemplatesView', 'failed to load templates', undefined, err)
-    }
-    setLoading(false)
-  }, [currentSpaceId])
-
-  useEffect(() => {
-    // `loadTemplates` reports its own failure inline; never rejects.
-    // oxlint-disable-next-line react/set-state-in-effect -- kicks off the template-page + journal-template IPC load; `loadTemplates` sets loading/error state around those awaits, not a render-time derivation; see #4407
-    void loadTemplates()
-  }, [loadTemplates])
 
   const handleCreateTemplate = useCallback(async () => {
     const name = newTemplateName.trim()
@@ -194,7 +190,9 @@ export function TemplatesView(): React.ReactElement {
         if (isTemplate) await withoutStep(commands.deleteProperty(id, 'template').then(unwrap))
         if (isJournalTemplate)
           await withoutStep(commands.deleteProperty(id, 'journal-template').then(unwrap))
-        setTemplates((prev) => prev.filter((tpl) => tpl.id !== id))
+        queryClient.setQueriesData<ListedTemplate[]>({ queryKey: TEMPLATES_KEY }, (listed) =>
+          listed?.filter((tpl) => tpl.id !== id),
+        )
         notify.success(t('templates.templateRemoved', { name }))
       } catch (err) {
         reportIpcError('TemplatesView', 'templates.removeTemplateFailed', err, t, { id, name })
@@ -256,11 +254,11 @@ export function TemplatesView(): React.ReactElement {
       </form>
 
       <ListViewState
-        loading={loading}
+        loading={isLoading}
         items={templates}
         skeleton={<LoadingSkeleton count={3} height="h-14" data-testid="templates-loading" />}
-        error={loadError && t('slash.templateLoadFailed')}
-        onRetry={() => void loadTemplates()}
+        error={isError && t('slash.templateLoadFailed')}
+        onRetry={() => void refetch()}
         empty={<EmptyState icon={LayoutTemplate} message={t('templates.empty')} />}
       >
         {() => (

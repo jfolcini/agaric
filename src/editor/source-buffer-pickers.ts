@@ -22,7 +22,7 @@ import { fenceBefore } from '@/editor/source-buffer-blocks'
 import { insideUlidToken } from '@/editor/source-buffer-ulids'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
-import { scanNameTokens } from '@/lib/name-tokens'
+import { tagText } from '@/lib/name-tokens'
 
 type Search = (query: string) => PickerItem[] | Promise<PickerItem[]>
 
@@ -43,25 +43,6 @@ export function pickerOpen(state: EditorState): boolean {
   return [pagePickerKey, tagPickerKey, blockRefPickerKey].some(
     (key) => (key.getState(state) as { active?: boolean } | undefined)?.active === true,
   )
-}
-
-/**
- * `#name`, or `#[[name]]` when the bare form would not read back as that tag
- * between `before` and `after`: the export's rule (`tag_reads_back_bare`),
- * so `#deep work`, `#C++` and `#works` are bracketed.
- */
-export function tagText(name: string, before: string, after: string): string {
-  // The characters either side, a whole code point each, as the Rust probe takes them.
-  const left = /[^]$/u.exec(before)?.[0] ?? ''
-  const probe = `${left}#${name}${/^[^]/u.exec(after)?.[0] ?? ''}`
-  const bare = scanNameTokens(probe).some(
-    (token) =>
-      token.kind === 'tag' &&
-      token.name === name &&
-      token.start === left.length &&
-      token.end === left.length + 1 + name.length,
-  )
-  return bare ? `#${name}` : `#[[${name}]]`
 }
 
 /**
