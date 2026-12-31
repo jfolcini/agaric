@@ -102,13 +102,15 @@ export function DatetimeInput({
   // A press on what takes no focus shuts the calendar with no blur that names it. Heard before the
   // click, which can delete the property.
   const onMouseDown = useEffectEvent((e: MouseEvent) => leaveCalendar(e.target as Node))
+  const writesOnLeaving = dayAlone === 'on-leaving'
   useEffect(() => {
+    if (!writesOnLeaving) return
     const listeners = new AbortController()
     const { signal } = listeners
     window.addEventListener('pagehide', () => onPageHide(), { signal })
     window.addEventListener('mousedown', (e) => onMouseDown(e), { signal, capture: true })
     return () => listeners.abort()
-  }, [])
+  }, [writesOnLeaving])
 
   return (
     /* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the blur and Escape bubble up from the two fields; the wrapper takes no focus itself */
