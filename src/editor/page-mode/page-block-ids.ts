@@ -137,16 +137,16 @@ function restoredIds(
   ids: ReadonlyArray<string | null>,
   had: ReadonlyMap<number, string | null>,
   blank: ReadonlySet<string | null>,
-  lent: Map<string, string | null>,
+  lent: Map<string | null, string | null>,
 ): Array<string | null> {
   const put = doc.children.map(blockIdOf)
   const held = put.map((id, i) => {
     const before = had.get(i) ?? null
-    if (before !== null && blank.has(id) && hasContent(doc.child(i)) && !put.includes(before)) {
+    if (blank.has(id) && hasContent(doc.child(i)) && !put.includes(before)) {
       lent.set(before, id)
       return before
     }
-    const back = before !== null && before === id ? lent.get(before) : undefined
+    const back = lent.get(before)
     return back !== undefined && put.indexOf(id) !== put.lastIndexOf(id) ? back : id
   })
   const sole = (id: string | null): id is string =>
@@ -199,7 +199,7 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
     // The ids minted here for a block that has had nothing in it since.
     const blank = new Set<string | null>()
     // By the id a peer's text kept in an undo, the one the undo had put back (`restoredIds`).
-    const lent = new Map<string, string | null>()
+    const lent = new Map<string | null, string | null>()
     return [
       new Plugin({
         key: pageBlockIdsKey,
@@ -209,11 +209,9 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
         },
         appendTransaction(transactions, oldState, newState) {
           // Before each change, typing too: a block typed in and cleared has held text.
-          if (blank.size > 0) {
-            oldState.doc.forEach((node) => {
-              if (hasContent(node)) blank.delete(blockIdOf(node))
-            })
-          }
+          oldState.doc.forEach((node) => {
+            if (hasContent(node)) blank.delete(blockIdOf(node))
+          })
           const remote = transactions.some((tr) => tr.getMeta(REMOTE_PATCH) === true)
           const structural = transactions.some((tr) => tr.docChanged && changesBlocks(tr, type))
           if (!remote && !structural && !takesIds(transactions)) return null

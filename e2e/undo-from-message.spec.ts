@@ -14,11 +14,13 @@ import { pageRow, pickInPageMenu } from './domain'
 import {
   activeAlertDialog,
   activeDialog,
+  answerHeld,
   attachFile,
   deleteBlockViaContextMenu,
   emitMockEvent,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   navigateToView,
   openPage,
@@ -242,6 +244,37 @@ test('a deleted file comes back before the words typed just ahead of it @attachm
   await expect.poll(read).toEqual({ line: 'Tail', files: 1 })
   for (let i = 0; i < 2; i++) await page.keyboard.press('Control+y')
   await expect.poll(read).toEqual({ line: 'Tail end', files: 0 })
+})
+
+test('a deleted file comes back before the words whose save answers after it @attachments @editor', async ({
+  page,
+}) => {
+  const { last, texts } = await openEdited(page)
+  await attachFile(page, last, 'notes.txt', 'text/plain', 'a note')
+  await openPage(page, 'Quick Notes')
+  await openPageByTitle(page, TITLE)
+  await outlastUndoGroup(page)
+  await page.getByRole('button', { name: /^\d attachments?$/ }).click()
+  await focusBlockById(page, last)
+  await page.keyboard.press('Control+End')
+  await holdAnswer(page, 'edit_block', 'Tail')
+  await page.keyboard.type(' end')
+  await saveBlock(page, 'Escape')
+  await page.getByRole('list', { name: 'Attachments' }).getByText('notes.txt').hover()
+  // Its name changes with the first press, which asks.
+  const remove = page.getByRole('button', { name: /delet.* notes\.txt/i })
+  await remove.click()
+  await remove.click()
+  await expect(toast(page, /^Deleted.*notes\.txt/)).toBeVisible()
+  await answerHeld(page)
+  await settleBackend(page)
+
+  await page.keyboard.press('Control+z')
+  await expect(page.getByRole('list', { name: 'Attachments' })).toContainText('notes.txt')
+  await settleBackend(page)
+  expect((await texts())[1]).toBe('Tail end')
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await texts())[1]).toBe('Tail')
 })
 
 test('a deleted block’s message names it in short, and goes once Ctrl+Z brought it back @editor', async ({

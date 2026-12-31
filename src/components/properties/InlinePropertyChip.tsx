@@ -146,17 +146,18 @@ function BooleanPropertyChip({
 }): React.ReactElement {
   const { t } = useTranslation()
   const shownOn = usePageBlockStoreOptional((s) => s.rootParentId)
+  // A press shows at once, so that the next one, before the write is read back, is its opposite.
+  const pressed = useSavedDraft(String(checked))
   const { handleSave } = usePropertySave({
     blockId,
     logTag: 'InlinePropertyChip',
     onWritten: (refs) => {
+      pressed.wrote(refs)
       if (shownOn) {
         useUndoStore.getState().onNewAction(shownOn, refs, undefined, { merge: false })
       }
     },
   })
-  // A press shows at once, so that the next one, before the write is read back, is its opposite.
-  const pressed = useSavedDraft(String(checked))
   const isOn = pressed.value === 'true'
   const toggle = (): void => {
     pressed.send(String(!isOn))

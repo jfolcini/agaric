@@ -4,7 +4,7 @@ import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import type { TodoState } from '@/lib/task-states'
 
 import { settleBackend } from './backend'
-import { afterFrame } from './navigation'
+import { afterFrame, waitForBoot } from './navigation'
 
 /**
  * Click into a static block's right padding, level with its last line, to enter
@@ -49,6 +49,18 @@ export async function focusBlock(page: Page, index = 0) {
  */
 export async function focusBlockById(page: Page, blockId: string) {
   return editBlock(page, page.locator(`[data-testid="block-static"][data-block-id="${blockId}"]`))
+}
+
+/** Boot with the editor's code held back until the function returned is called. */
+export async function holdEditor(page: Page): Promise<() => void> {
+  let load = () => {}
+  const held = new Promise<void>((resolve) => (load = resolve))
+  await page.route('**/assets/RovingEditorHost-*.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  await waitForBoot(page)
+  return load
 }
 
 /**

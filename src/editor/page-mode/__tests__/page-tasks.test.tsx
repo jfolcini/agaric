@@ -20,7 +20,8 @@ import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
-import { AllSelection, NodeSelection } from '@tiptap/pm/state'
+import { closeHistory } from '@tiptap/pm/history'
+import { AllSelection, NodeSelection, Selection } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -50,7 +51,7 @@ import {
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { toggleFold } from '@/editor/page-mode/page-collapse'
-import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED } from '@/editor/page-mode/page-rendered'
@@ -1430,6 +1431,38 @@ describe('Backspace and Delete at a task', () => {
     },
   )
 
+  it.each(['- two', '> two', '# two'])(
+    'Backspace at the start of the task %j takes the checkbox alone off',
+    (text) => {
+      const tasks = new FakeTasks()
+      tasks.setBlock(B, { todo_state: 'TODO' })
+      const rows: Row[] = [
+        [A, 0, 'one'],
+        [B, 0, text],
+      ]
+      const { editor } = mount(rows, tasks)
+      const start = Selection.near(editor.state.doc.resolve(startOf(editor.state.doc, 1)))
+      act(() => editor.view.dispatch(editor.state.tr.setSelection(start)))
+
+      expect(pressIn(editor, 'Backspace')).toBe(true)
+      expect(tasks.setTask).toHaveBeenCalledExactlyOnceWith(B, null)
+      expect(rowsOf(editor.state.doc)).toEqual(rows)
+    },
+  )
+
+  it('Backspace at the start of a table leaves its task one', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { editor } = mount([[A, 0, '| h |\n| --- |\n| x |']], tasks)
+    act(() => {
+      editor.commands.setTextSelection(Selection.atStart(editor.state.doc).from)
+    })
+
+    pressIn(editor, 'Backspace')
+
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
   it('inside the text, or with text selected, both are the editor’s', () => {
     const { tasks, editor } = taskBetween()
     act(() => caret(editor, 1, 1))
@@ -1439,6 +1472,10 @@ describe('Backspace and Delete at a task', () => {
     act(() => {
       editor.commands.setTextSelection({ from: posIn(editor, 1, 0), to: posIn(editor, 1, 2) })
     })
+    pressIn(editor, 'Backspace')
+    act(() =>
+      editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc))),
+    )
     pressIn(editor, 'Backspace')
 
     expect(tasks.setTask).not.toHaveBeenCalled()
@@ -1472,6 +1509,157 @@ describe('Backspace and Delete at a task', () => {
 
     expect(rowsOf(editor.state.doc)).toEqual([[B, 0, 'two']])
     expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+})
+
+describe('a task marker typed at a block’s start', () => {
+  /** Block A as `markdown`, then block B, the caret at A's `offset`; `lists` gives A a style. */
+  function open(markdown: string, offset = 0) {
+    const tasks = new FakeTasks()
+    const { editor, lists } = mount(
+      [
+        [A, 0, markdown],
+        [B, 0, 'after'],
+      ],
+      tasks,
+    )
+    act(() => caret(editor, 0, offset))
+    return {
+      tasks,
+      editor,
+      lists,
+      type: (text: string) => act(() => typeText(editor, text)),
+      text: () => rowsOf(editor.state.doc)[0]?.[2],
+    }
+  }
+
+  it.each([
+    ['[ ] ', 'TODO'],
+    ['[] ', 'TODO'],
+    ['[x] ', 'DONE'],
+    ['[/] ', 'DOING'],
+  ])('`%s` makes the block that task, without the marker', (marker, state) => {
+    const { tasks, type, text } = open('buy milk')
+
+    type(marker)
+
+    expect(text()).toBe('buy milk')
+    expect(tasks.setTask.mock.calls).toEqual([[A, state]])
+  })
+
+  it('that comes in one piece with other text leaves that text', () => {
+    const { tasks, editor, text } = open('milk')
+    const { from } = editor.state.selection
+    act(() => {
+      editor.view.someProp('handleTextInput', (f) =>
+        f(editor.view, from, from, '[ ] buy ', () => editor.state.tr),
+      )
+    })
+
+    expect(text()).toBe('buy milk')
+    expect(tasks.setTask.mock.calls).toEqual([[A, 'TODO']])
+  })
+
+  it.each([
+    ['in a list in the block', '- one', 1],
+    ['in a quote', '> one', 1],
+    ['in a heading', '# one', 0],
+  ])('%s stays text', (_, markdown, inside) => {
+    const { tasks, editor, type } = open(markdown)
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 0, inside))
+    })
+
+    type('[ ] ')
+
+    expect(editor.state.doc.child(0).textContent).toBe('[ ] one')
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('in the block’s second paragraph stays text', () => {
+    const { tasks, editor, type } = open('one\n\ntwo')
+    act(() => {
+      editor.commands.setTextSelection(posIn(editor, 0, 'one'.length + 2))
+    })
+
+    type('[ ] ')
+
+    expect(editor.state.doc.child(0).textContent).toBe('one[ ] two')
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('that the block held as text stays text as more is typed after it', () => {
+    const { tasks, type, text } = open('\\[ \\] milk', '[ ] '.length)
+
+    type('buy ')
+
+    expect(text()).toBe('\\[ \\] buy milk')
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('undone is text again, the block what it was; redone the task, a peer’s change in between', () => {
+    const { tasks, editor, lists, type, text } = open('milk')
+    act(() => void lists.want(A, 'bullet'))
+    type('[x] ')
+    tasks.setKind.mockClear()
+
+    act(() => void editor.commands.undo())
+    expect(text()).toBe('\\[x\\] milk')
+    expect(tasks.setKind.mock.calls).toEqual([[A, { task: null, style: 'bullet' }]])
+
+    tasks.setKind.mockClear()
+    act(() => {
+      const { tr } = editor.state
+      editor.view.dispatch(
+        tr
+          .insertText('!', posIn(editor, 1, 'after'.length))
+          .setMeta(REMOTE_PATCH, true)
+          .setMeta('addToHistory', false),
+      )
+    })
+    expect(tasks.setKind).not.toHaveBeenCalled()
+    act(() => void editor.commands.redo())
+
+    expect(text()).toBe('milk')
+    expect(tasks.setKind.mock.calls).toEqual([[A, { task: 'DONE', style: 'none' }]])
+  })
+
+  it('of a block deleted since is given nothing by the undo that brings the block back', () => {
+    const { tasks, editor, type } = open('milk')
+    type('[x] ')
+    tasks.setKind.mockClear()
+
+    act(() => {
+      const { tr } = editor.state
+      editor.view.dispatch(closeHistory(tr).delete(0, tr.doc.child(0).nodeSize))
+    })
+    expect(rowsOf(editor.state.doc)).toEqual([[B, 0, 'after']])
+    act(() => void editor.commands.undo())
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, 'milk'],
+      [B, 0, 'after'],
+    ])
+    expect(tasks.setKind).not.toHaveBeenCalled()
+  })
+
+  it('makes the block a task for its keys until the write settles, and then its row says', async () => {
+    const { tasks, editor, type, text } = open('milk')
+    let settleWrite = (): void => {}
+    // A write refused: the row never holds the task.
+    tasks.setTask.mockImplementation(() => new Promise<void>((done) => (settleWrite = done)))
+    type('[ ] ')
+    tasks.setTask.mockClear()
+
+    expect(pressIn(editor, 'Backspace')).toBe(true)
+    expect(tasks.setTask.mock.calls).toEqual([[A, null]])
+
+    type('[ ] ')
+    tasks.setTask.mockClear()
+    await act(async () => settleWrite())
+    pressIn(editor, 'Backspace')
+    expect(tasks.setTask).not.toHaveBeenCalled()
+    expect(text()).toBe('milk')
   })
 })
 
@@ -1849,6 +2037,12 @@ describe('leadingTask', () => {
     expect(first('\\[/\\] buy milk')).toEqual({ todoState: 'DOING', length: 4 })
   })
 
+  it('reads `[] ` as a task to do at the start alone', () => {
+    expect(first('\\[\\] buy milk')).toEqual({ todoState: 'TODO', length: 3 })
+    expect(first('\\- \\[\\] buy milk')).toEqual({ todoState: 'TODO', length: 5 })
+    expect(first('\\[ \\] fill in \\[\\] here')).toEqual({ todoState: 'TODO', length: 4 })
+  })
+
   it('counts an inline node one character, and finds none in plain text, `TODO` or a code block', () => {
     expect(first(`\\[ \\] [[${B}]] x`)).toEqual({ todoState: 'TODO', length: 4 })
     expect(first(`\\[ \\][[${B}]] x`)).toBeNull()
@@ -1899,6 +2093,8 @@ describe('commitPageTask', () => {
     expect(backend.live()).toEqual([[id, 0, 'buy milk']])
     expect(result).toEqual({ refs: [{ device_id: 'fake', seq: 1 }], markdown: 'buy milk' })
     expect(save.writes).toBe(1)
+    // What a reread then brings is the app's own text, not a peer's.
+    expect(save.saved.get(id)?.committed).toEqual(['buy milk'])
   })
 
   it('a marker typed into a block that held none before becomes its state', async () => {

@@ -386,7 +386,7 @@ function toEdge(
   return true
 }
 
-const pageKeysKey = new PluginKey('pageKeys')
+const pageKeysKey = new PluginKey()
 
 /**
  * Whether deleting `block` would lose more than its text: what `PageKeysOptions.carries` counts, or
@@ -404,6 +404,9 @@ function carriesMore(state: EditorState, block: PMNode, withKind = false): boole
   return linked
 }
 
+/** What a block with no text can hold. */
+const TEXTLESS = new Set(['paragraph', 'heading', 'codeBlock', 'blockquote', 'hardBreak'])
+
 /**
  * Whether `block` shows no text: a heading or a quote begun and left is as empty as a blank line. A
  * callout shows its title, so it is one only `withCallouts`.
@@ -412,16 +415,15 @@ function isEmptyLine(block: PMNode, withCallouts = false): boolean {
   let empty = true
   block.descendants((node) => {
     empty &&= node.isText
-      ? node.text?.trim() === ''
-      : /^(paragraph|heading|blockquote|hardBreak)$/.test(node.type.name) &&
-        (withCallouts || !node.attrs['calloutType'])
+      ? node.textContent.trim() === ''
+      : TEXTLESS.has(node.type.name) && (withCallouts || !node.attrs['calloutType'])
     return empty
   })
-  // An empty code block, too: its own two ends are all it holds.
-  return empty || block.content.size === 2
+  return empty
 }
 
-const isFramed = (line: PMNode): boolean => /^(heading|blockquote)$/.test(line.child(0).type.name)
+const isFramed = (line: PMNode): boolean =>
+  ['heading', 'blockquote'].includes(line.child(0).type.name)
 
 /**
  * Whether `line` over `block` is empty and `joinEmptyLine` is to join the two: not where neither
@@ -459,19 +461,28 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
   const goes = !keeps && (carriesMore(state, block, true) || !carriesMore(state, line, true))
   // One under the line comes to its level, and any that joins it; the block's sub-lines follow.
   const shift = depthOf(line) - depthOf(block)
-  if (!goes || shift < 0) {
+  if (goes ? shift < 0 : shift !== 0) {
     for (let i = index; i < subtreeEnd(doc, index); i += 1) {
       tr.setNodeAttribute(startOf(doc, i), 'depth', depthOf(doc.child(i)) + shift)
     }
   }
   if (goes) return tr.delete(lineStart, lineStart + line.nodeSize)
-  const caret = state.selection.from - startOf(doc, index)
   tr.delete(startOf(doc, index), startOf(doc, index + 1))
-  const content = contentIn(line, block)
-  tr.replaceWith(lineStart + 1, lineStart + 1 + line.content.size, content)
-  // A quote's text is one deeper.
-  const inQuote = content.firstChild?.type.name === 'blockquote' && content !== block.content
-  return tr.setSelection(TextSelection.create(tr.doc, lineStart + caret + (inQuote ? 1 : 0)))
+  tr.replaceWith(lineStart + 1, lineStart + 1 + line.content.size, contentIn(line, block))
+  return tr.setSelection(
+    TextSelection.create(tr.doc, firstTokenPos(tr.doc.child(above), lineStart)),
+  )
+}
+
+/** `dispatch` of a join that also opens `line`'s fold where the block at `index`, joined to it, brings blocks. */
+function unfolding(
+  state: EditorState,
+  line: PMNode,
+  index: number,
+  dispatch: ((tr: Transaction) => void) | undefined,
+): typeof dispatch {
+  if (dispatch === undefined || foldAt(state, index) === null) return dispatch
+  return (tr) => dispatch(tr.docChanged ? tr.setMeta(pageCollapseKey, [blockIdOf(line)]) : tr)
 }
 
 /**
@@ -494,15 +505,13 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
-  const brings = above !== index - 1 && foldAt(state, index) !== null
-  const unfolds = (joined: Transaction): Transaction =>
-    brings && joined.docChanged ? joined.setMeta(pageCollapseKey, [blockIdOf(line)]) : joined
+  const send = unfolding(state, line, index, dispatch)
   if (joinsEmpty(state, line, $from.node(1))) {
-    dispatch?.(unfolds(joinEmptyLine(state, above, index)).scrollIntoView())
+    send?.(joinEmptyLine(state, above, index).scrollIntoView())
     return true
   }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
-  if (above === index - 1) return join(state, dispatch, view)
+  if (above === index - 1) return join(state, send, view)
   // ProseMirror joins a block to the one just before it: the block goes there first.
   const tr = state.tr
   const block = $from.node(1)
@@ -515,11 +524,11 @@ export const joinBackward: Command = (state, dispatch, view) => {
   })
   return join(
     moved,
-    dispatch &&
+    send &&
       ((joined) => {
         for (const step of joined.steps) tr.step(step)
         tr.setSelection(TextSelection.create(tr.doc, joined.selection.from))
-        dispatch(unfolds(tr).scrollIntoView())
+        send(tr.scrollIntoView())
       }),
   )
 }
@@ -534,12 +543,14 @@ const leaveCodeOrQuote: Command = (state, dispatch, view) => {
   return $from.node(2).type.name === 'blockquote' && lift(state, dispatch, view)
 }
 
+const deleteBack = chainCommands(leaveCodeOrQuote, joinBackward)
+
 /** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
 function joinedByDelete(state: EditorState): number | null {
   const { $from, empty } = state.selection
-  if (!empty || (!inOwnTextblock($from) && !isEmptyLine($from.node(1), true))) return null
-  const atEnd = $from.parentOffset === $from.parent.content.size
-  if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
+  if (!empty || tableCaret(state) !== null) return null
+  // Only the ends of what holds the caret's text stand between it and the block's end.
+  if ($from.pos + $from.depth - 1 !== $from.end(1)) return null
   const index = $from.index(0)
   const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
   return hides ? carriedEnd(state, index) : index + 1
@@ -579,7 +590,7 @@ const joinForward: Command = (state, dispatch, view) => {
   const block = state.selection.$from.node(1)
   if (edge !== null) return toEdge(state, edge, dispatch, carriesMore(state, block))
   if (next === state.selection.$from.index(0) + 1 && !isEmptyLine(block, true))
-    return joinTextblockForward(state, dispatch, view)
+    return joinTextblockForward(state, unfolding(state, block, next, dispatch), view)
   if (next < state.doc.childCount) {
     const at = startOf(state.doc, next)
     const selection = TextSelection.create(state.doc, firstTokenPos(state.doc.child(next), at))
@@ -690,8 +701,15 @@ function headingBlocks(view: EditorView, level: number): void {
   view.dispatch(tr.scrollIntoView())
 }
 
+/** What a key does, with the editor's own dispatch and view: never asked as a check. */
+type KeyCommand = (
+  state: EditorState,
+  dispatch: (tr: Transaction) => void,
+  view: EditorView,
+) => boolean
+
 /** Up from the page's first line: into its title. */
-function toTitle(state: EditorState, view: EditorView): boolean {
+const toTitle: KeyCommand = (state, _dispatch, view) => {
   const { $head, empty } = state.selection
   if (!empty || $head.start() !== Selection.atStart(state.doc).from) return false
   return view.endOfTextblock('up') && focusTitleAbove(view.dom)
@@ -701,13 +719,13 @@ function toTitle(state: EditorState, view: EditorView): boolean {
  * Shift+Down (`dir` 1) or Shift+Up (-1) with the other end of the selection outside the table
  * this end is in or comes to: past the table, which prosemirror-tables would take cells of alone.
  */
-function extendPastTable(dir: 1 | -1): Command {
+function extendPastTable(dir: 1 | -1): KeyCommand {
   return ({ doc, selection: { $anchor, $head }, tr }, dispatch, view) => {
     // Everything is selected.
     if ($head.depth === 0) return false
     let table = tableAround($head, $anchor)
-    if (table === null && view?.endOfTextblock(dir > 0 ? 'down' : 'up')) {
-      const side = dir > 0 ? $head.after() : $head.before()
+    if (table === null && view.endOfTextblock(dir === 1 ? 'down' : 'up')) {
+      const side = dir === 1 ? $head.after() : $head.before()
       const next = Selection.findFrom(doc.resolve(side), dir, true)
       table = next && tableAround(next.$head, $anchor)
     }
@@ -716,13 +734,13 @@ function extendPastTable(dir: 1 | -1): Command {
     let edge = 0
     // Tables in a row have no line between them to stop at.
     while (table !== null) {
-      edge = dir > 0 ? table.end : table.start
+      edge = dir === 1 ? table.end : table.start
       past = Selection.findFrom(doc.resolve(edge), dir, true)
       table = past && tableAround(past.$head, $anchor)
     }
     const { $head: $to } = past ?? Selection.near(doc.resolve(edge), -dir)
     const selection = overTable(doc, $anchor, $to)
-    if (selection) dispatch?.(tr.setSelection(selection).scrollIntoView())
+    if (selection) dispatch(tr.setSelection(selection).scrollIntoView())
     return true
   }
 }
@@ -736,9 +754,9 @@ function overTable(doc: PMNode, $anchor: ResolvedPos, $head: ResolvedPos): Selec
   if (tableAround($anchor, $head) === null && tableAround($head, $anchor) === null) {
     return TextSelection.create(doc, $anchor.pos, $head.pos)
   }
-  const down = $head.pos > $anchor.pos
-  const $from = down ? $anchor : $head
-  let $to = down ? $head : $anchor
+  const $from = $anchor.min($head)
+  let $to = $anchor.max($head)
+  const down = $from === $anchor
   while ($to.parentOffset === 0) {
     const before = Selection.findFrom(doc.resolve($to.before()), -1, true)
     if (before === null || before.head <= $from.pos) return null
@@ -759,16 +777,16 @@ function overTable(doc: PMNode, $anchor: ResolvedPos, $head: ResolvedPos): Selec
 export const SURFACE = 'data-page-mode-surface'
 
 /** Escape: leave the text, which saves it, for the box around it. */
-function leaveText(view: EditorView): boolean {
+const leaveText: KeyCommand = (_state, _dispatch, view) => {
   view.dom.closest<HTMLElement>(`[${SURFACE}]`)?.focus({ preventScroll: true })
   return true
 }
 
 /** Deletes a selection that goes from a line into a table. */
-const deleteOverTable: Command = (state, dispatch) => {
+const deleteOverTable: KeyCommand = (state, dispatch) => {
   const { $from, $to } = state.selection
   if (tableAround($to, $from) === null) return false
-  dispatch?.(deleteSelected(state).scrollIntoView())
+  dispatch(deleteSelected(state).scrollIntoView())
   return true
 }
 
@@ -807,7 +825,7 @@ export const PageKeys = Extension.create<PageKeysOptions>({
     const picking = () => pickerHasChoice(this.editor)
     const run =
       (
-        command: Command,
+        command: KeyCommand,
         when: (state: EditorState) => boolean = () => true,
         busy: (state: EditorState, view: EditorView) => boolean = pickerOpen,
       ) =>
@@ -827,15 +845,15 @@ export const PageKeys = Extension.create<PageKeysOptions>({
         undefined,
         picking,
       ),
-      ...onBackspaces(run(chainCommands(deleteOverTable, leaveCodeOrQuote, joinBackward))),
-      ...onDeletes(run(chainCommands(deleteOverTable, joinForward))),
+      ...onBackspaces(run((...at) => deleteOverTable(...at) || deleteBack(...at))),
+      ...onDeletes(run((...at) => deleteOverTable(...at) || joinForward(...at))),
       ArrowDown: run(leavePageEnd),
       Tab: run(indentBlocks, tabIndents, picking),
       'Shift-Tab': run(outdentBlocks, tabIndents, picking),
-      ArrowUp: run((state, _dispatch, view) => toTitle(state, view as EditorView)),
+      ArrowUp: run(toTitle),
       'Shift-ArrowDown': run(extendPastTable(1)),
       'Shift-ArrowUp': run(extendPastTable(-1)),
-      Escape: run((_state, _dispatch, view) => leaveText(view as EditorView)),
+      Escape: run(leaveText),
     }
   },
   addProseMirrorPlugins() {

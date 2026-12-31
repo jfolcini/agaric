@@ -1225,6 +1225,20 @@ describe('MarkdownReveal for headings', () => {
     expect(markdown(ed)).toBe('***both*X** x')
   })
 
+  it('a click between two opening markers puts the caret between them, in the order drawn', () => {
+    const ed = createEditor('***both*** x')
+    ed.commands.setTextSelection(3)
+    ed.view.posAtCoords = () => ({ pos: 1, inside: -1 })
+    // Drawn `**` over 0..20 and `*` over 20..30: a click at 22 is past bold's open, before italic's.
+    layOut(ed, 1, [
+      [0, 20],
+      [20, 30],
+    ])
+    expect(clickAt(ed, 1, 22)).toBe(true)
+    type(ed, 'X')
+    expect(markdown(ed)).toBe('**X*both*** x')
+  })
+
   it('a click at a closing bold marker in a heading leaves the # run where it is', () => {
     // `## **a** x`: `a` is 1..2, so its markers sit at 1 and 2 and the `#` run at 1.
     const ed = createEditor('## **a** x')

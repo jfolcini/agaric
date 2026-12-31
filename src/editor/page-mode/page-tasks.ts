@@ -61,7 +61,13 @@ import { serialize } from '@/editor/markdown-serializer'
 import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
-import { blockDocJson, blockIndex, PageBlock, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import {
+  blockDocJson,
+  blockIndex,
+  firstTokenPos,
+  PageBlock,
+  REMOTE_PATCH,
+} from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
 import {
   blockDeleteJoins,
@@ -80,6 +86,7 @@ import {
   type PageBlockMetadataProps,
 } from '@/editor/page-mode/PageBlockMetadata'
 import { pastedFiles } from '@/editor/pasted-input'
+import { tableCaret } from '@/editor/table-edit'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
@@ -813,11 +820,16 @@ const PageTaskKeys = Extension.create<
         undoable: false,
         handler: ({ state, match }) => {
           const { $from } = state.selection
-          const id = fromBlockId(state)
-          const todoState = taskStateFromMarker(match[1] || ' ')
-          if (id === null || todoState === null || !inOwnTextblock($from)) return null
-          if ($from.index(1) !== 0 || $from.parent.type.name !== 'paragraph') return null
+          if (
+            !inOwnTextblock($from) ||
+            $from.index(1) !== 0 ||
+            $from.parent.type.name !== 'paragraph'
+          )
+            return null
           if (storage.before.isIn(state, editor.state)) return null
+          const id = blockIdOf($from.node(1)) as string
+          // `find` takes no other marker than a state's.
+          const todoState = taskStateFromMarker(match[1] || ' ') as TodoState
           state.tr.delete($from.start(), $from.start() + checkboxLength(state))
           storage.given.give(id, taskOrListOf(id, tasks.blockOf(id), lists), {
             task: todoState,
@@ -892,9 +904,9 @@ const PageTaskKeys = Extension.create<
       // instead of joining, the task stays one.
       ...onBackspaces(({ editor: { state } }: { editor: Editor }) => {
         const { $from, empty } = state.selection
-        const atStart = $from.parentOffset === 0 && $from.index(1) === 0
-        if (pickerOpen(state) || !empty || !inOwnTextblock($from) || !atStart) return false
-        if (isUnderEdge(state)) return false
+        if (pickerOpen(state) || !empty) return false
+        if ($from.pos !== firstTokenPos($from.node(1), $from.before(1))) return false
+        if (isUnderEdge(state) || tableCaret(state) !== null) return false
         return leaveTask(blockIdOf($from.node(1)))
       }),
       ...onDeletes(

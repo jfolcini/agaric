@@ -4,7 +4,7 @@
  * command palette has to reopen it where the caret was.
  */
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
-import type { Editor } from '@tiptap/react'
+import type { Editor, TiptapEditorHTMLElement } from '@tiptap/react'
 
 import { getActiveEditor, getActiveRoving } from '@/editor/active-editor'
 import type { TextPoint, TextSpan } from '@/editor/click-caret'
@@ -74,11 +74,19 @@ export async function heldBlockLetGo(blockId: string): Promise<void> {
 }
 
 /**
- * Opens block `blockId` at its start, if what kept it from its caret also closed it. False where it
- * is gone, or blocks have been selected since.
+ * Gives block `blockId` the focus: its editor where one has opened meanwhile, else at its start, if
+ * what kept it from its caret also closed it. An editor still to come takes the focus itself. False
+ * where the block is gone, or blocks have been selected since.
  */
 export function openAgain(blockId: string): boolean {
   const { focusedBlockId, selectedBlockIds, setFocused } = useBlockStore.getState()
+  if (focusedBlockId === blockId) {
+    const text = document.querySelector<TiptapEditorHTMLElement>(
+      `[data-block-id="${blockId}"] .ProseMirror`,
+    )
+    text?.editor?.view.focus()
+    return true
+  }
   if (focusedBlockId !== null || selectedBlockIds.length > 0) return false
   if (storedText(blockId) === undefined) return false
   setFocused(blockId, 'start')

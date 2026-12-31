@@ -29,15 +29,17 @@ export function QueryCheckboxCell({
   prop,
 }: QueryCheckboxCellProps): React.ReactElement {
   const { t } = useTranslation()
+  // A press shows at once, so that the next one, before the refetch, is its opposite.
+  const pressed = useSavedDraft(prop.value_bool === null ? '' : String(prop.value_bool === 1))
   const { handleSave } = usePropertySave({
     blockId: block.id,
     // No `setProperties`: the row is read again by the refetch a write starts.
     logTag: 'QueryCheckboxCell',
-    onWritten: (refs) =>
-      recordBlockWrite(block, refs, t('queryResult.cell.updated', { column: label })),
+    onWritten: (refs) => {
+      pressed.wrote(refs)
+      recordBlockWrite(block, refs, t('queryResult.cell.updated', { column: label }))
+    },
   })
-  // A press shows at once, so that the next one, before the refetch, is its opposite.
-  const pressed = useSavedDraft(prop.value_bool === null ? '' : String(prop.value_bool === 1))
   return (
     // The cell is the touch target, so the box keeps its own size and place,
     // and its hit area is the cell's.

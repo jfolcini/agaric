@@ -908,14 +908,14 @@ describe('a standing sync error is not colour-only (#6528)', () => {
 // A paired device that is away reads as waiting: the button names the
 // device and its own last sync, in a neutral tone and glyph, never as an error.
 describe('an away device reads as waiting, not as a failure (#6523)', () => {
-  const lastSyncedAt = new Date(Date.now() - 5 * 60_000).toISOString()
-  const peer: PeerInfo = { peerId: 'PEER1', lastSyncedAt, resetCount: 0, name: 'Pixel 8' }
   const waiting = t('sync.waitingForPeer', {
     peer: 'Pixel 8',
     time: t('sidebar.minutesAgo', { count: 5 }),
   })
 
   beforeEach(() => {
+    const lastSyncedAt = new Date(Date.now() - 5 * 60_000).toISOString()
+    const peer: PeerInfo = { peerId: 'PEER1', lastSyncedAt, resetCount: 0, name: 'Pixel 8' }
     useSyncStore.setState({ peers: [peer] })
     useSyncStore.getState().setWaiting('PEER1')
   })
