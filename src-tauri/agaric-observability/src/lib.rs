@@ -50,8 +50,8 @@
 //! # Metrics (local-file, off by default)
 //!
 //! ```text
-//!   process-global atomics ──► observable counters ┐
-//!   record_ipc_duration / _op_apply ──► histograms ┤
+//!   process-global atomics ──► observable counters  ┐
+//!   record_ipc_duration, time_op_apply ► histograms ┤
 //!                                                   ▼
 //!                                          SdkMeterProvider
 //!                                            ├─ Resource(service.name/version)
@@ -154,7 +154,7 @@ pub use sampling::{sampling_ratio, set_sampling_ratio};
 // a no-op, so these compile to a couple of moves into a no-op instrument. The
 // IPC helper is called from the `lib.rs` invoke wrapper; the apply helper from
 // `materializer::handlers::apply::apply_op`.
-pub use metrics::{ipc_metrics_enabled, record_ipc_duration, record_op_apply_duration};
+pub use metrics::{ipc_metrics_enabled, record_ipc_duration, time_op_apply};
 pub use propagation::extract_trace_context;
 
 use tracing_subscriber::Layer;

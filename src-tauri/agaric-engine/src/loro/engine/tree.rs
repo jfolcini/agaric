@@ -485,15 +485,12 @@ impl LoroEngine {
                     index.insert(bid, node);
                 }
                 Some(indexed) => {
-                    let rank = |node: TreeID| {
+                    let mut pair = [*indexed, node];
+                    pair.sort_by_key(|&node| {
                         let placed = self.own_placement(node).map(|placed| placed.at);
                         (std::cmp::Reverse(placed), node)
-                    };
-                    let (kept, twin) = if rank(node) < rank(*indexed) {
-                        (node, *indexed)
-                    } else {
-                        (*indexed, node)
-                    };
+                    });
+                    let [kept, twin] = pair;
                     *indexed = kept;
                     twins.push((twin, bid));
                 }

@@ -2344,7 +2344,7 @@ const ENGINE_BLOCK_TAGS_OWNER: &str = "the tag writers in agaric-engine: \
      apply arms, the op-log recovery arms) and the SQL-only fallback that runs them without \
      the engine, reproject_block_tags_from_engine (sync import, engine-first recovery), \
      project_dropped_tags (a tag the FK guard dropped while the tag had no row, at a sync \
-     import that gives a tag block its row and at the end of engine-first recovery), and \
+     import that gives a tag block its row), and \
      the purge cascades: SQL shows one tag set while peers and an engine-first recovery use \
      the engine's";
 
@@ -2546,7 +2546,7 @@ const ENGINE_BLOCK_PROPERTIES_OWNER: &str = "the property writers in agaric-engi
      reproject_key_values (the retype a SetPropertyDef or RewriteProperties runs, and the \
      import's definitions pass), project_property_value_writes (RewriteProperties), \
      project_dropped_refs (a ref the FK guard dropped while its target had no row, at a sync \
-     import that gives a block its row and at the end of engine-first recovery), \
+     import that gives a block its row), \
      project_rename_property_key_to_sql / project_rename_property_option_to_sql, and the purge \
      cascades: SQL shows one value while peers and an engine-first recovery use the engine's";
 
@@ -3295,9 +3295,10 @@ async fn dump_projected_agenda_cache(
 ///     `count` when `seq` is absent, and `0` when `count <= seq` — the arm that
 ///     silently stops a finished series;
 ///   * two windows: every occurrence in
-///     `[today - BACKWARD_WINDOW_DAYS, today - 1]`, uncapped, then
+///     `[today - BACKWARD_WINDOW_DAYS, today]`, uncapped, then
 ///     `range_start = today` with `NaiveDate::MAX` as the end sentinel, capped
-///     at `HORIZON_OCCURRENCES` occurrences PER SOURCE.
+///     at `HORIZON_OCCURRENCES` occurrences PER SOURCE. Today is in both, and
+///     the set holds it once.
 ///
 /// So a divergence here means the wrong blocks were projected, or the right
 /// ones with the wrong bounds — not that a `RRULE` was expanded incorrectly.
@@ -3416,7 +3417,7 @@ fn fold_projected_agenda_from_base(
             remaining,
             today,
             today - chrono::Duration::days(agaric_store::cache::BACKWARD_WINDOW_DAYS),
-            today - chrono::Duration::days(1),
+            today,
             None,
             &mut insert,
         );

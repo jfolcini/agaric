@@ -6187,8 +6187,8 @@ export type ValidationCode =
 "MirrorFolderHoldsData" | 
 /**
  *  More at once than `MAX_BATCH_BLOCK_IDS` (`ensure_batch_within_cap`),
- *  which is also what one undo can revert. Coded so the app can say it in
- *  the user's language.
+ *  which is also what one undo can revert, for reads and writes alike. Coded
+ *  so the app can say it in the user's language.
  */
 "BatchTooLarge";
 

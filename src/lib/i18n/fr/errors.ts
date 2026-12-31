@@ -86,5 +86,5 @@ export const errors: Record<string, string> = {
   'errorCode.mirrorFolderHoldsData':
     'Ce dossier contient les données d’Agaric ou se trouve dedans. Choisissez-en un autre.',
   'errorCode.batchTooLarge':
-    'C’est plus que ce qu’une seule annulation peut défaire, rien n’a donc changé. Procédez par parties plus petites.',
+    'C’est trop à la fois, rien n’a donc changé. Procédez par parties plus petites.',
 }

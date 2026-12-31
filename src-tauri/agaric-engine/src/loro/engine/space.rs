@@ -85,25 +85,19 @@ impl LoroEngine {
         // A space's own block is placed nowhere.
         let itself = read_string(&meta, FIELD_BLOCK_ID).ok();
         let before = before.filter(|space| itself.as_deref() != Some(space));
-        let mut latest = before.map(|space| Placed {
+        let before = before.map(|space| Placed {
             space: space.to_owned(),
             at: self.moved_at(node).unwrap_or(0),
         });
+        let mut placements = Vec::from_iter(before);
         meta.for_each(|key, value| {
-            if !key.starts_with(FIELD_SPACE_PREFIX) {
-                return;
-            }
-            let Some(placed) = read_placed(&value) else {
-                return;
-            };
-            let later = latest
-                .as_ref()
-                .is_none_or(|latest| (placed.at, &latest.space) > (latest.at, &placed.space));
-            if later {
-                latest = Some(placed);
+            if key.starts_with(FIELD_SPACE_PREFIX) {
+                placements.extend(read_placed(&value));
             }
         });
-        latest
+        placements
+            .into_iter()
+            .max_by(|a, b| (a.at, &b.space).cmp(&(b.at, &a.space)))
     }
 
     /// When the move that put `node` in its document before the conversion was

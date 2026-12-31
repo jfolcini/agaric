@@ -447,12 +447,12 @@ impl ValueTypes {
 }
 
 /// [`reproject_blocks_from_engine`]'s projection of every live block of the
-/// loaded `engine`. Returns how many there are and how many it skipped, or
-/// `None` when the definitions do not read.
+/// loaded `engine`. Returns whether it projected them all, or `None` when the
+/// definitions do not read.
 async fn reproject_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     engine: &mut agaric_engine::loro::engine::LoroEngine,
-) -> Result<Option<(usize, usize)>, agaric_core::error::AppError> {
+) -> Result<Option<bool>, agaric_core::error::AppError> {
     // A doc saved before a seeded space's block joined it (#7457) gets the
     // block as every device's does, with its default name and colour.
     for genesis in &agaric_engine::loro::engine::SEEDED_GENESES {
@@ -476,25 +476,23 @@ async fn reproject_engine(
     let Some(value_types) = project_engine_property_defs(tx, engine, &own).await? else {
         return Ok(None);
     };
-    let total = own.len() + rest.len();
-    let mut skipped = 0;
-    for block_ids in [own, rest] {
-        skipped += project_blocks(tx, engine, &value_types, &block_ids).await?;
+    // The spaces go again: the FK guard dropped each tag and ref they hold to a
+    // block that had no row yet.
+    let mut complete = true;
+    for block_ids in [&own, &rest, &own] {
+        complete &= project_blocks(tx, engine, &value_types, block_ids).await?;
     }
-    Ok(Some((total, skipped)))
+    Ok(Some(complete))
 }
 
 /// [`reproject_engine`]'s projection of `block_ids`, core columns
-/// then the derived rows. Returns how many it skipped.
+/// then the derived rows. Returns whether it skipped none.
 async fn project_blocks(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     engine: &agaric_engine::loro::engine::LoroEngine,
     value_types: &ValueTypes,
     block_ids: &[agaric_core::ulid::BlockId],
-) -> Result<usize, agaric_core::error::AppError> {
-    if block_ids.is_empty() {
-        return Ok(0);
-    }
+) -> Result<bool, agaric_core::error::AppError> {
     // Per-block skip flags. A block flagged here is excluded from every later
     // pass, so a failure in one pass can't cascade into a hard error in the
     // next (e.g. a tag edge onto a block whose core row never landed).
@@ -503,7 +501,7 @@ async fn project_blocks(
     let states = read_engine_block_states(engine, block_ids, &mut skipped);
     project_engine_core_rows(tx, block_ids, &core, &mut skipped).await?;
     project_engine_derived_rows(tx, block_ids, &core, &states, value_types, &mut skipped).await?;
-    Ok(skipped.iter().filter(|&&s| s).count())
+    Ok(!skipped.contains(&true))
 }
 
 /// [`reproject_engine`]'s definitions pass: upsert every definition the doc
@@ -539,54 +537,6 @@ async fn project_engine_property_defs(
         value_types.of_space.insert(space.to_owned(), types);
     }
     Ok(Some(value_types))
-}
-
-/// [`reproject_blocks_from_engine`]'s ref pass: the FK guard dropped each ref to
-/// a block projected after its holder, and every block has its row now. `false`
-/// when the holders do not read, which leaves the refs dropped and the rebuild
-/// incomplete, as a block whose properties do not read does: recovery
-/// runs at pool init, and a `?` here would fail every boot on one bad map. No
-/// engine write makes a map that does not read, so that arm has no test.
-async fn project_engine_dropped_refs(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engine: &agaric_engine::loro::engine::LoroEngine,
-) -> Result<bool, agaric_core::error::AppError> {
-    let unread = std::cell::Cell::new(false);
-    agaric_engine::loro::projection::project_dropped_refs(tx, |space, key| {
-        Ok(engine.read_property_holders(space, key).unwrap_or_else(|e| {
-            tracing::error!(
-                space_id = %space,
-                error = %e,
-                "recovery (#6236): the property holders do not read; the dropped refs stay dropped"
-            );
-            unread.set(true);
-            Vec::new()
-        }))
-    })
-    .await?;
-    Ok(!unread.get())
-}
-
-/// [`reproject_blocks_from_engine`]'s tag pass, beside its ref pass
-/// [`project_engine_dropped_refs`]. `false` when the tag maps do not read. No
-/// engine write makes a tag map that does not read, so that arm has no test.
-async fn project_engine_dropped_tags(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engine: &agaric_engine::loro::engine::LoroEngine,
-) -> Result<bool, agaric_core::error::AppError> {
-    match engine.read_tag_edges() {
-        Ok(edges) => {
-            agaric_engine::loro::projection::project_dropped_tags(tx, &edges).await?;
-            Ok(true)
-        }
-        Err(e) => {
-            tracing::error!(
-                error = %e,
-                "recovery (#6236): the tag maps do not read; the dropped tags stay dropped"
-            );
-            Ok(false)
-        }
-    }
 }
 
 /// [`reproject_blocks_from_engine`]'s post-commit rebuild of the
@@ -700,13 +650,10 @@ pub(crate) async fn reproject_blocks_from_engine(
     // must NOT `?`-abort the whole rebuild and roll back the blocks that
     // projected cleanly. What was skipped arms the retry marker below, so the
     // next boot re-attempts it.
-    let Some((blocks, skipped_blocks)) = reproject_engine(&mut tx, &mut engine).await? else {
+    let Some(complete) = reproject_engine(&mut tx, &mut engine).await? else {
         tx.rollback().await?;
         return not_rebuilt(pool).await;
     };
-    let refs_projected = project_engine_dropped_refs(&mut tx, &engine).await?;
-    let tags_projected = project_engine_dropped_tags(&mut tx, &engine).await?;
-    let anything_skipped = skipped_blocks > 0 || !refs_projected || !tags_projected;
 
     // Arm-or-clear the engine-reproject retry marker ATOMICALLY with the
     // reprojected content. If any block was skipped the reprojection is
@@ -715,28 +662,24 @@ pub(crate) async fn reproject_blocks_from_engine(
     // this-boot-only `blocks_recovered` gate would otherwise never re-fire,
     // permanently and silently losing the skipped remote content). Only a
     // fully-clean reprojection clears it.
-    set_engine_reproject_pending(&mut *tx, anything_skipped).await?;
+    set_engine_reproject_pending(&mut *tx, !complete).await?;
 
     tx.commit().await?;
 
     rebuild_caches_after_engine_reproject(pool).await;
 
-    let blocks_reprojected = blocks - skipped_blocks;
-    if anything_skipped {
-        // Log a greppable summary of what was lost this boot at error severity
-        // so the partial recovery is observable.
+    if complete {
+        tracing::warn!(
+            "recovery (#2504): rebuilt SQL primary state from the Loro engine snapshot — \
+             remote-authored content restored (engine-first disaster recovery)"
+        );
+    } else {
+        // At error severity, so the partial recovery is observable; each skipped
+        // block has its own line above.
         tracing::error!(
-            blocks_reprojected,
-            skipped_blocks,
             "recovery (#2920): engine reprojection committed the good content but SKIPPED some \
              blocks — reprojection INCOMPLETE; retry marker armed so the next boot \
              re-attempts (remote content for the skipped blocks is missing until then)"
-        );
-    } else {
-        tracing::warn!(
-            blocks_reprojected,
-            "recovery (#2504): rebuilt SQL primary state from the Loro engine snapshot — \
-             remote-authored content restored (engine-first disaster recovery)"
         );
     }
     Ok(true)

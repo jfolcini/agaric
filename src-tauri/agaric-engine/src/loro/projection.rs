@@ -1066,50 +1066,27 @@ pub async fn project_remove_tag_to_sql(
 /// Project an `AddPageAlias` into `page_aliases`.
 ///
 /// `page_aliases.alias` is unique across pages, so an alias another page
-/// already holds stays with it. The write path refuses such an alias before it
-/// appends the op, so only a replay of an older op lands here, and it must not
-/// take a row from a newer one; the losing claim is logged and stays in the
-/// engine. A merge settles a contest by page id instead, in
-/// [`reproject_page_aliases_from_engine`]. Re-adding a spelling of an alias the
-/// page holds respells its row. A page with no `blocks` row writes nothing.
+/// already holds stays with it, and the losing claim stays in the engine. The
+/// write path refuses such an alias before it appends the op: it comes here from
+/// a replay of an older op, which must not take a newer one's row, or from
+/// [`reproject_page_aliases_from_engine`] for the higher page id of a contest.
+/// Re-adding a spelling of an alias the page holds respells its row. A page with
+/// no `blocks` row writes nothing.
 pub async fn project_add_page_alias_to_sql(
     conn: &mut SqliteConnection,
     page_id: &str,
     alias: &str,
 ) -> Result<(), AppError> {
     let alias = alias.trim();
-    let holder = sqlx::query_scalar!("SELECT page_id FROM page_aliases WHERE alias = ?", alias)
-        .fetch_optional(&mut *conn)
-        .await?;
-    match holder {
-        None => {
-            sqlx::query!(
-                "INSERT INTO page_aliases (page_id, alias) \
-                 SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?1)",
-                page_id,
-                alias,
-            )
-            .execute(&mut *conn)
-            .await?;
-        }
-        Some(holder) if holder == page_id => {
-            sqlx::query!(
-                "UPDATE page_aliases SET alias = ?1 WHERE page_id = ?2 AND alias = ?1",
-                alias,
-                page_id,
-            )
-            .execute(&mut *conn)
-            .await?;
-        }
-        Some(holder) => {
-            tracing::warn!(
-                page_id,
-                alias,
-                holder = %holder,
-                "page alias is already another page's; that page keeps it (#5387)"
-            );
-        }
-    }
+    sqlx::query!(
+        "INSERT INTO page_aliases (page_id, alias) \
+         SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?1) \
+         ON CONFLICT DO UPDATE SET alias = excluded.alias WHERE page_id = excluded.page_id",
+        page_id,
+        alias,
+    )
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 
@@ -1161,14 +1138,6 @@ pub async fn reproject_attachments_from_engine(
         let fs_path =
             agaric_core::attachment_path::AttachmentFsPath::coerce_from_peer(&f.fs_path, id);
         let fs_path = fs_path.as_str();
-        if filename != f.filename || fs_path != f.fs_path {
-            tracing::warn!(
-                attachment_id = id,
-                filename = %f.filename,
-                fs_path = %f.fs_path,
-                "sanitized an unsafe attachment filename or fs_path on reprojection (#5608)"
-            );
-        }
         sqlx::query!(
             "INSERT INTO attachments \
                  (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, content_hash) \

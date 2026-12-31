@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO page_aliases (page_id, alias) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?1) ON CONFLICT DO UPDATE SET alias = excluded.alias WHERE page_id = excluded.page_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "f9e2f374c85bc3cd13dc49934d5de99aae8474c54b866a3faacbacab3985a58a"
+}

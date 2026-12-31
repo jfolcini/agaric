@@ -1630,7 +1630,7 @@ async fn group_by_date_bucket_due_month_labels() {
     // "2026-01" = 1. B3 (NULL due) + tag blocks → "".
     assert_eq!(counts.get("2026-03"), Some(&2), "got {counts:?}");
     assert_eq!(counts.get("2026-01"), Some(&1), "got {counts:?}");
-    assert!(counts.contains_key(""), "NULL due → none; got {counts:?}");
+    assert!(counts.contains_key(""), "NULL due → \"\"; got {counts:?}");
 }
 
 /// A week is one group, keyed by its first day, a Monday or a Sunday, whatever
@@ -2051,7 +2051,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     const B4: &str = "01B4000000000000000000000";
 
     // op_log (created_at = epoch-ms). LastEdited buckets on MAX(created_at):
-    //   B1,B2 → 2026-01   B3,B4 → 2026-03   TAG_RED,TAG_BLUE (no op) → none.
+    //   B1,B2 → 2026-01   B3,B4 → 2026-03   TAG_RED,TAG_BLUE (no op) → "".
     // B1 carries a SECOND, EARLIER op so MAX (not MIN) drives the bucket and
     // the block still yields exactly one member row (no duplicate member).
     let ins_op = |bid: &'static str, seq: i64, ms: i64| {
@@ -2076,7 +2076,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     ins_op(B3, 4, 1_772_668_800_000).await; // 2026-03-05
     ins_op(B4, 5, 1_774_051_200_000).await; // 2026-03-21
 
-    // block_properties 'status': B1,B2 → open   B3,B4 → closed   rest → none.
+    // block_properties 'status': B1,B2 → open   B3,B4 → closed   rest → "".
     let ins_prop = |bid: &'static str, val: &'static str| {
         let pool = pool.clone();
         async move {
@@ -2117,13 +2117,13 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     .await
     .unwrap();
     let dcounts = group_counts(&de);
-    // Three-way tie at count 2 (order gcount DESC, gkey ASC → 2026-01,2026-03,none).
+    // Three-way tie at count 2 (order gcount DESC, gkey ASC, the one without a value last).
     assert_eq!(dcounts.get("2026-01"), Some(&2), "got {dcounts:?}");
     assert_eq!(dcounts.get("2026-03"), Some(&2), "got {dcounts:?}");
     assert_eq!(
         dcounts.get(""),
         Some(&2),
-        "op-less blocks → none; got {dcounts:?}"
+        "op-less blocks → \"\"; got {dcounts:?}"
     );
     assert_eq!(
         members(find_group(&de, "2026-01")),
@@ -2890,7 +2890,7 @@ async fn per_group_aggregates_correct() {
     seed_estimates(&pool).await;
     // States: B1 TODO (est 3), B3 TODO (est 8) → TODO sum 11.
     //         B2 DONE (est 5)                  → DONE sum 5.
-    //         B4 none (est "big" skipped)      → none sum NULL.
+    //         B4 none (est "big" skipped)      → "" sum NULL.
     let mut request = group_req(default_filter(), GroupKey::State);
     request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
     let resp = compile_and_run(&pool, request).await.unwrap();

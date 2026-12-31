@@ -87,5 +87,5 @@ export const errors: Record<string, string> = {
   'errorCode.mirrorFolderHoldsData':
     'Dieser Ordner enthält Agarics eigene Daten oder liegt darin. Wähle einen anderen.',
   'errorCode.batchTooLarge':
-    'Das ist mehr, als sich mit einem Schritt rückgängig machen lässt, deshalb wurde nichts geändert. Mach es in kleineren Teilen.',
+    'Das ist zu viel auf einmal, deshalb wurde nichts geändert. Mach es in kleineren Teilen.',
 }
