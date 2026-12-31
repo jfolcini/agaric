@@ -30,6 +30,7 @@ import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { readText } from '@/lib/clipboard'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
+import { filesOnClipboard, isReadingPaste } from '@/lib/gtk-clipboard'
 import { t } from '@/lib/i18n'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -72,7 +73,11 @@ export async function readClipboard(): Promise<ClipboardContent> {
   } catch (err) {
     logger.debug('block-clipboard', 'clipboard.read unavailable; reading text', { err })
   }
-  return { html: '', plain: await readText(), files: [] }
+  const text = readText()
+  // Even where the text is refused: `xclip` answers for it with the picture it holds.
+  const files = await filesOnClipboard(await text.catch(() => ''))
+  if (files !== null) return { html: '', plain: '', files }
+  return { html: '', plain: await text, files: [] }
 }
 
 /** Bring `ids` into view, the first of them last, so that one shows if not all fit. */
@@ -196,22 +201,23 @@ export function useBlockPaste(
         : (selectionByPage(pageStore, selected).at(-1)?.roots.at(-1) ?? selected.at(-1))
 
     let readInstead: ReturnType<typeof setTimeout> | undefined
+    const readUnlessPasted = (paste: () => Promise<void>): void => {
+      clearTimeout(readInstead)
+      readInstead = setTimeout(() => {
+        if (!isReadingPaste()) void paste().catch(reportPasteFailure)
+      }, PASTE_EVENT_WAIT_MS)
+    }
     const onKeyDown = (e: KeyboardEvent): void => {
       const isCut = matchesShortcutBinding(e, 'cutBlocks')
       if (!isCut && !matchesShortcutBinding(e, 'pasteBlocks')) return
       const selected = ownSelection(e)
       if (!isCut && !isPageCovered() && pasteOver(e.target) !== null) {
-        clearTimeout(readInstead)
-        const pasteInstead = async () => {
+        readUnlessPasted(async () => {
           await copyInFlight()
           const clipboard = await readClipboard()
           if (isEmpty(clipboard)) return
           await pasteOver(null)?.(asDataTransfer(clipboard))
-        }
-        readInstead = setTimeout(
-          () => void pasteInstead().catch(reportPasteFailure),
-          PASTE_EVENT_WAIT_MS,
-        )
+        })
         return
       }
       if (selected === null) return
@@ -223,8 +229,7 @@ export function useBlockPaste(
         holdPastesUntil(copy(selected, true)).catch(reportCopyFailed)
         return
       }
-      clearTimeout(readInstead)
-      const pasteBelowSelection = async () => {
+      readUnlessPasted(async () => {
         await copyInFlight()
         // A cut that was under way has selected another block.
         const { focusedBlockId, selectedBlockIds } = useBlockStore.getState()
@@ -232,8 +237,7 @@ export function useBlockPaste(
         if (focusedBlockId !== null) return
         const anchor = anchorOf(selectedBlockIds.length > 0 ? selectedBlockIds : selected)
         if (anchor !== undefined) await pasteFromClipboard(anchor)
-      }
-      readInstead = setTimeout(() => void pasteBelowSelection(), PASTE_EVENT_WAIT_MS)
+      })
     }
     const onPaste = (e: ClipboardEvent): void => {
       const selected = ownSelection(e)

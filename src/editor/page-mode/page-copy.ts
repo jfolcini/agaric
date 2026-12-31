@@ -23,7 +23,7 @@ import { pickerOpen, treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import { makeRoom } from '@/editor/page-mode/page-paste'
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
-import { copiedAgain, rememberCut } from '@/editor/pasted-input'
+import { copiedAgain, pasteFiles, rememberCut } from '@/editor/pasted-input'
 import { blockIdOf, holdsId } from '@/editor/token-ids'
 import { type CopiedForms, lastCopied } from '@/lib/clipboard'
 import { holdPastesUntil } from '@/lib/copy-in-flight'
@@ -153,8 +153,8 @@ const isBlank = (block: PMNode): boolean =>
 
 /** Paste the clipboard after block `id` and what it carries, or into the block where it is blank. */
 export async function pasteAfterBlock(view: EditorView, id: string): Promise<void> {
-  const { html, plain } = await readClipboard()
-  if ((html === '' && plain === '') || view.isDestroyed) return
+  const { html, plain, files } = await readClipboard()
+  if ((html === '' && plain === '' && files.length === 0) || view.isDestroyed) return
   const { state } = view
   const index = blockIndex(state.doc, id)
   if (index === null) return
@@ -169,7 +169,9 @@ export async function pasteAfterBlock(view: EditorView, id: string): Promise<voi
   }
   view.dispatch(makeRoom(tr.setSelection(Selection.near(tr.doc.resolve(at)))))
   view.focus()
-  pasteForms(view, plain, ownHtml(view, plain) ?? (html === '' ? null : html))
+  // The rest of a clipboard with files only describes them (`pastedFiles`).
+  if (files.length > 0) pasteFiles(view.dom, files)
+  else pasteForms(view, plain, ownHtml(view, plain) ?? (html === '' ? null : html))
 }
 
 /** The Document text of a selection over several blocks, as the document holds them. */

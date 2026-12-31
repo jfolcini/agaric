@@ -1,6 +1,6 @@
 //! What another Linux program copied, selected or drags here that WebKitGTK keeps from the page:
-//! its paste and drop events carry no files, and a middle click's paste event carries the
-//! clipboard in place of the selection. Empty on every other system, whose webview gives all three.
+//! its paste and drop events carry no files and no picture, and a middle click's paste event carries
+//! the clipboard in place of the selection. Empty on every other system, whose webview gives all three.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,8 @@ pub struct OutsideFile {
     pub bytes: Option<String>,
 }
 
-/// The files copied in another program, or those last dragged over the window when `dragged`.
+/// The files copied in another program, or the picture where it copied one and no file; those last
+/// dragged over the window when `dragged`.
 #[tauri::command]
 #[tracing::instrument(skip(app), err(level = "info"))]
 pub async fn read_outside_files<R: Runtime>(
@@ -34,9 +35,27 @@ pub async fn read_outside_files<R: Runtime>(
     } else {
         gtk_side::copied_files(&app).await
     };
-    tokio::task::spawn_blocking(move || read_files(paths))
-        .await
-        .map_err(|e| sanitize_internal_error(AppError::Internal(e.to_string())))
+    let picture = if dragged || !paths.is_empty() {
+        None
+    } else {
+        gtk_side::copied_picture(&app).await
+    };
+    tokio::task::spawn_blocking(move || match picture {
+        Some((name, bytes)) => vec![picture_file(name, &bytes)],
+        None => read_files(paths),
+    })
+    .await
+    .map_err(|e| sanitize_internal_error(AppError::Internal(e.to_string())))
+}
+
+/// The picture `bytes` as a file, with no bytes when it is too large to attach.
+fn picture_file(name: &str, bytes: &[u8]) -> OutsideFile {
+    let size_bytes = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+    OutsideFile {
+        name: name.to_owned(),
+        size_bytes,
+        bytes: (size_bytes <= MAX_ATTACHMENT_SIZE).then(|| STANDARD.encode(bytes)),
+    }
 }
 
 /// The text selected last in any program, which a middle click pastes.
@@ -82,13 +101,21 @@ mod gtk_side {
     use std::path::PathBuf;
     use std::sync::Mutex;
 
-    use gtk::gdk::{SELECTION_CLIPBOARD, SELECTION_PRIMARY};
+    use gtk::gdk::{Atom, SELECTION_CLIPBOARD, SELECTION_PRIMARY};
     use gtk::glib::GString;
     use gtk::prelude::WidgetExt as _;
     use tauri::{AppHandle, Runtime, WebviewWindow};
     use tokio::sync::oneshot;
 
     use crate::main_thread;
+
+    /// The kinds of picture to ask for, the one that loses nothing first, and what each is called.
+    const PICTURES: [(&str, &str); 4] = [
+        ("image/png", "image.png"),
+        ("image/jpeg", "image.jpg"),
+        ("image/webp", "image.webp"),
+        ("image/gif", "image.gif"),
+    ];
 
     static DRAGGED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
@@ -125,6 +152,30 @@ mod gtk_side {
                 .request_uris(|_, uris| drop(answer.send(local_files(uris))));
         })
         .await
+    }
+
+    /// The picture on the clipboard as its program gives it, and a name for it.
+    pub(super) async fn copied_picture<R: Runtime>(
+        app: &AppHandle<R>,
+    ) -> Option<(&'static str, Vec<u8>)> {
+        for (kind, name) in PICTURES {
+            let bytes: Vec<u8> = ask(app, move |answer| {
+                let kind = Atom::intern(kind);
+                gtk::Clipboard::get(&SELECTION_CLIPBOARD).request_contents(
+                    &kind,
+                    move |_, data| {
+                        // `xclip` answers with what it holds, text too, whatever it is asked for.
+                        let is_kind = data.data_type() == kind;
+                        drop(answer.send(if is_kind { data.data() } else { Vec::new() }));
+                    },
+                );
+            })
+            .await;
+            if !bytes.is_empty() {
+                return Some((name, bytes));
+            }
+        }
+        None
     }
 
     pub(super) async fn primary_selection<R: Runtime>(app: &AppHandle<R>) -> String {
@@ -208,6 +259,12 @@ mod gtk_side {
         Vec::new()
     }
 
+    pub(super) async fn copied_picture<R: Runtime>(
+        _app: &AppHandle<R>,
+    ) -> Option<(&'static str, Vec<u8>)> {
+        None
+    }
+
     pub(super) async fn primary_selection<R: Runtime>(_app: &AppHandle<R>) -> String {
         String::new()
     }
@@ -226,6 +283,22 @@ mod tests {
             .unwrap();
         let (size_bytes, bytes) = read_file(largest.path()).unwrap();
         assert_eq!((size_bytes, bytes.is_some()), (MAX_ATTACHMENT_SIZE, true));
+    }
+
+    #[test]
+    fn a_picture_too_large_to_attach_has_its_size_and_no_bytes() {
+        let largest = usize::try_from(MAX_ATTACHMENT_SIZE).unwrap();
+        let mut bytes = vec![0; largest];
+        assert!(picture_file("image.png", &bytes).bytes.is_some());
+        bytes.push(0);
+        assert_eq!(
+            picture_file("image.png", &bytes),
+            OutsideFile {
+                name: "image.png".into(),
+                size_bytes: MAX_ATTACHMENT_SIZE + 1,
+                bytes: None,
+            }
+        );
     }
 
     #[test]

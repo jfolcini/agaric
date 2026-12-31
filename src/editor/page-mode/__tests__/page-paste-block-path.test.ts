@@ -661,6 +661,30 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
     expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['one!', 'last'])
   })
 
+  it('from the menu, a picture goes to a block of its own', async () => {
+    const { ed, idOf } = openRows([
+      ['one', 0],
+      ['last', 0],
+    ])
+    // As WebKitGTK answers.
+    vi.spyOn(navigator.clipboard, 'read').mockRejectedValue(new Error('not allowed'))
+    vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue('')
+    const picture = { name: 'image.png', size_bytes: 1, bytes: btoa('x') }
+    vi.mocked(invoke).mockImplementation(async (cmd, args) =>
+      cmd === 'read_outside_files' ? [picture] : dispatch(cmd, args),
+    )
+    const pasted: Array<[number, string[]]> = []
+    ed.view.dom.addEventListener('paste', (event) => {
+      const files = Array.from((event as ClipboardEvent).clipboardData?.files ?? [])
+      pasted.push([ed.state.selection.$from.index(0), files.map((file) => file.name)])
+    })
+
+    await pasteAfterBlock(ed.view, idOf('one'))
+
+    expect(pasted).toEqual([[1, ['image.png']]])
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['one', '', 'last'])
+  })
+
   /** Copy or cut block `index` of the page, one line, as the menu does. */
   const byMenu = (ed: Editor, index: number, cut: boolean) =>
     copyPageBlocks(ed.view, [rowsOf(ed.state.doc)[index]?.[0] as string], cut)

@@ -22,20 +22,21 @@ import { ImageNodeView } from '@/editor/extensions/ImageNodeView'
 /**
  * Schemes the app legitimately mounts as `<img src>` besides http(s). These
  * mirror the "local" srcs `external-image-policy` (`shouldLoadExternalImage`)
- * loads directly: in-app attachments (`asset:` / `tauri:`), inline/pasted data
- * (`data:` / `blob:`), and the Tauri asset host. Any other explicit scheme
+ * loads directly: in-app attachments (`asset:` / `tauri:`), inline data
+ * (`data:`), and the Tauri asset host. Not `blob:`, whose address dies with the
+ * page it was made in: saved in a block it is a lost picture. Any other explicit scheme
  * (e.g. `javascript:`, `ftp:`) is rejected so the input rule won't mint a node
  * for a hostile/garbage src — symmetric with how the link rule gates on
  * `isValidHttpUrl`. `attachment:` is the internal ref for a pasted/dropped image
  * stored as an attachment; it resolves to the attachment's bytes at
  * render time and is always a trusted local src.
  */
-const SAFE_IMAGE_SCHEMES = ['data:', 'blob:', 'asset:', 'tauri:', 'attachment:']
+const SAFE_IMAGE_SCHEMES = ['data:', 'asset:', 'tauri:', 'attachment:']
 
 /**
  * Whether `src` is an acceptable image source for node creation. Accepts a
  * valid http(s) URL (same predicate the link path uses), a known-safe local
- * scheme (`data:`/`blob:`/`asset:`/`tauri:`), or a scheme-less relative path
+ * scheme (`data:`/`asset:`/`tauri:`), or a scheme-less relative path
  * (e.g. `c.png`, `./img/x.png`) — i.e. anything WITHOUT an explicit unknown
  * scheme. A src carrying any other explicit `scheme:` (`javascript:`, `ftp:`, …)
  * is rejected.
