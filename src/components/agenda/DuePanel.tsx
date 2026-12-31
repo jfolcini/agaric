@@ -571,7 +571,7 @@ export function DuePanel({
           >
             {/* Six tabs do not fit a phone's width: the row scrolls sideways. Beside the
                 notes they stand in two rows of three. */}
-            {/* `px-3 pt-2` in the hung viewport: a tab's focus ring, clear of the clip. */}
+            {/* `px-3 pt-2` in the hung viewport: a tab's focus and drop rings, clear of the clip. */}
             <ScrollArea
               orientation="horizontal"
               className="-mx-3 -mt-2 shrink-0"
@@ -586,7 +586,11 @@ export function DuePanel({
                   <TabsTrigger
                     key={value}
                     value={value}
-                    className={cn('px-0 tasks-beside:justify-self-start', DROP_DAY_CLASS)}
+                    // A day held over a tab shows its drop box alone: the layer is wider than it.
+                    className={cn(
+                      'px-0 tasks-beside:justify-self-start data-drop-over:before:hidden',
+                      DROP_DAY_CLASS,
+                    )}
                     data-testid={`due-panel-tab-${value}`}
                     data-drop-date={tabDay(value) ?? undefined}
                   >
