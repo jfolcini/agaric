@@ -383,11 +383,11 @@ describe('mdFilesToUnits', () => {
     const topic = folderFile(['- body'], 'topic.md', 'Vault/sub/topic.md')
     const twin = folderFile(['- twin'], 'twin.md', 'Vault/twin.md')
     const deepTwin = folderFile(['- deep twin'], 'twin.md', 'Vault/a/twin.md')
-    const files = [home, topic, twin, deepTwin]
+    const files = [home, topic, deepTwin, twin]
 
     const [homeUnit, topicUnit] = mdFilesToUnits(files, indexVaultFiles(files), false)
 
-    expect((await homeUnit?.load())?.vaultNotes).toEqual(['sub/topic.md', 'twin.md', 'a/twin.md'])
+    expect((await homeUnit?.load())?.vaultNotes).toEqual(['sub/topic.md', 'a/twin.md', 'twin.md'])
     expect((await topicUnit?.load())?.vaultNotes).toEqual([])
   })
 
@@ -1347,6 +1347,8 @@ describe('folder picks of other note formats (#6032)', () => {
       folderFile([new Uint8Array([1])], 'pic.png', 'Vault/pic.png', 'image/png'),
     ]
 
+    const units = mdFilesToUnits(files, indexVaultFiles(files), false)
+    expect(await units[0]?.load()).toMatchObject({ attached: [] })
     expect(await loadAll(files)).toEqual([
       { path: 'one.md', content: '- one' },
       { path: 'two.md', content: '- two' },
@@ -1690,6 +1692,8 @@ describe('Notion export (#6032)', () => {
         `Export/Plan ${PLAN}.md`,
       ),
       folderFile(['# Ann\n\nHi'], `Ann ${OTHER}.md`, `${dir}/Ann ${OTHER}.md`),
+      // Not a page of Notion's, so its lines say nothing about a relation.
+      folderFile(['Owner: me'], 'readme.txt', 'Export/readme.txt', 'text/plain'),
     ])
 
     expect(plan?.content).toBe('owner:: [[People/Ann]]\ndue:: 2026-12-30\n')
@@ -1753,6 +1757,15 @@ describe('Notion export (#6032)', () => {
     const loaded = await loadAll(files)
 
     expect(loaded[3]).toEqual({ path: 'readme.md', content: '# readme\n\nStatus: draft' })
+  })
+
+  it('titles a page by its heading', async () => {
+    const page = folderFile(
+      ['# Trip: Oslo\n\nx'],
+      `Trip Oslo ${PLAN}.md`,
+      `Export/Trip Oslo ${PLAN}.md`,
+    )
+    expect(await loadedNotes([page])).toMatchObject([{ path: 'Trip: Oslo.md', content: 'x' }])
   })
 
   it('leaves a plain folder alone when only some names end in an id', async () => {
@@ -2538,6 +2551,9 @@ describe('a heading that repeats the file name', () => {
     expect(await heading('Ideas/Ideas.md', '# Ideas\n\nbody')).toBe('# Ideas/Ideas\n\nbody')
     expect(await heading('a/b/Note.md', '---\nx: 1\n---\n\n# Note \r\nbody')).toBe(
       '---\nx: 1\n---\n\n# a/b/Note\r\nbody',
+    )
+    expect(await heading('a/b/Note.md', '---\nx: 1\ny: 2\n---\n\n\n# Note')).toBe(
+      '---\nx: 1\ny: 2\n---\n\n\n# a/b/Note',
     )
   })
 

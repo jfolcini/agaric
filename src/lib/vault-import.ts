@@ -711,7 +711,7 @@ function importPath(file: VaultEntry, extension: string, notion: boolean): strin
 
 /** `path` below the folder `from` as it is below `to`; one outside `from` as it is. */
 function movedPath(path: string, from: string, to: string): string {
-  if (from === to || !path.startsWith(`${from}/`)) return path
+  if (!path.startsWith(`${from}/`)) return path
   return to === '' ? path.slice(from.length + 1) : `${to}${path.slice(from.length)}`
 }
 
