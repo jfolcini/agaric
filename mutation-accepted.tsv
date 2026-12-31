@@ -27,8 +27,6 @@
 # #6108 page-gutter: every sender and listener reads the constant, so its text is never compared
 # #6108 page-gutter: index.css matches the attribute's presence, not its value
 # #6108 page-gutter: a leave listener left on after destroy() hides a frame already out of the document
-# page-block-ids: ProseMirror asks `posAtCoords` of the same point before it calls `handleDrop` and returns on null, so the check is for the type
-frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	27	1	if (!moved || at === null || !holdsPageBlock(slice.content, type)) return false
 frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (!holdsPageBlock(slice.content, type)) return false
 frontend	src/editor/page-mode/page-block-ids.ts	StringLiteral	46	1	export const pageBlockIdsKey = new PluginKey('pageBlockIds')
 frontend	src/editor/page-mode/page-block-ids.ts	StringLiteral	7	1	name: 'pageBlockIds',

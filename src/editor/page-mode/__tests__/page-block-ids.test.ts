@@ -951,6 +951,14 @@ describe('cut and paste', () => {
     ])
   })
 
+  it('a drop the page has no position for is left to ProseMirror', () => {
+    const { view, state } = build([[A, 0, 'one']])
+    const slice = state.doc.slice(0)
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(null)
+    const drop = Object.assign(new MouseEvent('drop'), { dataTransfer: new DataTransfer() })
+    expect(view.someProp('handleDrop', (handle) => handle(view, drop, slice, true))).toBeUndefined()
+  })
+
   it('part of a block’s text dragged onto an empty line, or a copy of it all, leaves each its id', () => {
     const rows: Row[] = [
       [A, 0, 'one'],
