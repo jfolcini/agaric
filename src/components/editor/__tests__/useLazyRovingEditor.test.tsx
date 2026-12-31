@@ -183,9 +183,10 @@ describe('useLazyRovingEditor (#2939)', () => {
     }
     const load = (live: RovingEditorHandle) => act(async () => capturedOnReady?.(live, MockSurface))
 
-    it('goes into the block, also past a second mount of it', async () => {
+    it('goes into the block, also past a press on it', async () => {
       await openBlock()
       type('mi')
+      fireEvent.pointerDown(document.body)
       act(() => latest?.rovingEditor.mount('BLK_1', ''))
       type('lk')
       const { editor, live } = liveEditor()
