@@ -82,11 +82,11 @@ asset   tauri-driver any e30cb8c0fed79ad2b125538070ab988296d72dfb67db7acfb2c53a0
 version cargo-fuzz    0.13.2   crate:cargo-fuzz
 asset   cargo-fuzz any 5acfd01930e49823e58c30dd8012d3338a620377d7c7d4cc140ca4b2169400e2 https://static.crates.io/crates/cargo-fuzz/cargo-fuzz-{version}.crate
 
-version prek          0.6.1    taiki:prek
-asset   prek linux-x86_64   438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-unknown-linux-musl.tar.gz
-asset   prek linux-aarch64  fd0c04a65fbfa32ad9be76de1ec8c22959dd7f1e2aab36718bfdd21ce5c50cc8 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-unknown-linux-musl.tar.gz
-asset   prek darwin-x86_64  c33d0ed219970ee3eb1bd0c3ff62743bf60bec29018addaaabb97a4bc02b1dfa https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-apple-darwin.tar.gz
-asset   prek darwin-arm64   eb5fbb30a3e66f0c574dc2aa2459151809a47c5263f9979f20a9a991036441e8 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-apple-darwin.tar.gz
+version prek          0.6.2    taiki:prek
+asset   prek linux-x86_64   5153e6944cf40e8df272b0cdc0e738d0c2af8fd00ab0182f1b8e497c15d0db8d https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-unknown-linux-musl.tar.gz
+asset   prek linux-aarch64  3081cc84fdd3e6b774564c866deaf9ac181efb07f72cd507df81e3b607a649d6 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-unknown-linux-musl.tar.gz
+asset   prek darwin-x86_64  b1bcbbd6266271e8054e0675ad66d7065a218b2a8aa27e3d47196c16afdda264 https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-apple-darwin.tar.gz
+asset   prek darwin-arm64   81e19d8896b08786084373f37a85181df9972c7f0cc8ed4efd1f7034e3f64bc5 https://github.com/j178/prek/releases/download/v{version}/prek-aarch64-apple-darwin.tar.gz
 
 version zizmor        1.33.1   taiki:zizmor
 asset   zizmor linux-x86_64   3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-x86_64-unknown-linux-gnu.tar.gz
