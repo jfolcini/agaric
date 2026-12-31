@@ -148,6 +148,7 @@ impl Arrived {
             buffer.source,
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids,
             },
         )

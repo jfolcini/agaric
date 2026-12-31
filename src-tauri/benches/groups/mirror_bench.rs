@@ -455,6 +455,7 @@ fn bench_ingest_merge(c: &mut Criterion) {
                         buffer.source,
                         SourceSaveFlags {
                             merge: true,
+                            front_block: false,
                             line_ids: buffer.line_ids,
                         },
                     )

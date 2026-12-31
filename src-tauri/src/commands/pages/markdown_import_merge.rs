@@ -3,9 +3,11 @@
 //! [`merge_into_page`], and the read the import dialog lists those pages
 //! through, [`list_import_merges`].
 
+use agaric_core::tag_norm::name_key;
+
 use super::*;
 use crate::commands::blocks::crud::remove_deleted_fts;
-use crate::commands::spaces::SpacePageNames;
+use crate::commands::spaces::{PageNameHolder, SpacePageNames};
 use crate::commands::tag_pages::import_tag_page_naming;
 
 /// A file an import places ([`create_import_page`]): the space it lands in,
@@ -50,6 +52,9 @@ pub(super) struct MergedPage {
     pub(super) title: String,
     pub(super) saved: WithOps<PageSourceReport>,
     pub(super) source: MergeSource,
+    /// Whether the file is a Logseq note of a folder, whose `((uuid))` may
+    /// name a block of another of its notes.
+    pub(super) defers: bool,
 }
 
 /// Whether a file merges into the page of its title that holds blocks.
@@ -101,7 +106,7 @@ async fn title_pages(
     let matches = snapshot_page_link_matches(conn, space_id, titles).await?;
     let ids: Vec<Option<&String>> = titles
         .iter()
-        .map(|title| matches.folded.get(&agaric_core::tag_norm::name_key(title)))
+        .map(|title| matches.folded.get(&name_key(title)))
         .collect();
     let ids_json = serde_json::to_string(&ids.iter().flatten().collect::<Vec<_>>())?;
     // A block is empty by the rule `list_trash` leaves one out by.
@@ -145,44 +150,74 @@ async fn title_pages(
 pub(super) enum ImportTarget {
     /// Create a page titled this.
     Create(String),
-    /// Write into this page, which has no blocks.
-    Adopt(String),
+    /// Write into `page_id`, titled `title`, which has no blocks.
+    Adopt { page_id: String, title: String },
     /// Merge into `page_id`, titled `title`.
     Merge { page_id: String, title: String },
 }
 
 /// What `file` does with the page of its title in its space. It adopts one
 /// with no blocks (the placeholder a `[[link]]` in an earlier file created),
-/// so the links to it resolve. It merges into one with blocks
-/// when its rule lets it; otherwise it is a new page under
-/// the first free `Title (n)`, with a warning, and leaves the page of its
-/// title alone. With no page of that title, it is a new page of its title.
+/// so the links to it resolve. It merges into one with blocks, unless an
+/// earlier file of its run wrote that page: the file is then the first
+/// `Title (n)` none of them wrote, by the same rule, so the notes of one title
+/// that made `Title` and `Title (2)` update both when they are imported again.
+/// With no page of that title, it is a new page of it.
 pub(super) async fn import_target(
     conn: &mut sqlx::SqliteConnection,
     file: &ImportFile<'_>,
     warnings: &mut Vec<String>,
 ) -> Result<ImportTarget, AppError> {
     let (space_id, title, rule) = (file.space_id, file.title, &file.rule);
-    let page = title_pages(conn, space_id, &[title.to_owned()])
-        .await?
-        .pop();
-    Ok(match page.flatten() {
-        None => ImportTarget::Create(title.to_owned()),
-        Some(page) if !page.has_blocks => ImportTarget::Adopt(page.id),
-        Some(page) if rule.merges(&page.id) => ImportTarget::Merge {
-            page_id: page.id,
-            title: page.title,
-        },
-        Some(_) => {
-            let names = SpacePageNames::read(conn, space_id).await?;
-            let free = crate::repair::name_collisions::first_free_title(&names, title);
-            warnings.push(format!(
-                "an earlier file of this import wrote the page '{title}'; the file was imported \
-                 as '{free}'"
-            ));
-            ImportTarget::Create(free)
-        }
-    })
+    let titled = async |conn: &mut sqlx::SqliteConnection, title: &str| {
+        let page = title_pages(conn, space_id, &[title.to_owned()]).await?;
+        Ok::<_, AppError>(match page.into_iter().next().flatten() {
+            None => Some(ImportTarget::Create(title.to_owned())),
+            Some(page) if !page.has_blocks => Some(ImportTarget::Adopt {
+                page_id: page.id,
+                title: title.to_owned(),
+            }),
+            Some(page) if rule.merges(&page.id) => Some(ImportTarget::Merge {
+                page_id: page.id,
+                title: page.title,
+            }),
+            Some(_) => None,
+        })
+    };
+    if let Some(target) = titled(&mut *conn, title).await? {
+        return Ok(target);
+    }
+    let names = SpacePageNames::read(conn, space_id).await?;
+    let numbered = numbered_title(&names, title, |page_id, _| {
+        page_id.is_some_and(|id| !rule.merges(id))
+    });
+    let target = titled(conn, &numbered).await?.ok_or_else(|| {
+        AppError::Internal(format!("the page '{numbered}' was written by this import"))
+    })?;
+    warnings.push(format!(
+        "an earlier file of this import wrote the page '{title}'; the file was imported as \
+         '{numbered}'"
+    ));
+    Ok(target)
+}
+
+/// The first `Title (n)`, from 2, that no page holds as an alias and no earlier
+/// file of the run wrote, as `written` tells from the page holding it and the
+/// title itself.
+fn numbered_title(
+    names: &SpacePageNames,
+    title: &str,
+    written: impl Fn(Option<&str>, &str) -> bool,
+) -> String {
+    let base = title.trim();
+    (2_u64..)
+        .map(|n| format!("{base} ({n})"))
+        .find(|numbered| match names.holder(numbered, None) {
+            Some(PageNameHolder::Alias(_)) => false,
+            Some(PageNameHolder::Title(id)) => !written(Some(&id), numbered),
+            None => !written(None, numbered),
+        })
+        .expect("a run has fewer files than numbers")
 }
 
 /// Merge `file` into the page `page_id` as an Edit as Markdown save writes
@@ -245,15 +280,16 @@ pub(super) async fn merge_into_page(
     if let (Some(outline), Some(placeholders)) = (outline, &placeholders) {
         // A block's placeholder is the id of the block its line paired with,
         // and the lines holding refs to it pair again as refs.
-        let (linked, fresh, folds) =
-            link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed, names);
+        let (linked, fresh, marked) =
+            link_outline_ids(&text, placeholders, &line_ids, &outline.marked, names);
         line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors, names);
         text = linked;
         source.named.extend(fresh);
-        source.collapsed = folds;
+        source.marked = marked;
     }
     let flags = SourceSaveFlags {
         merge: false,
+        front_block: false,
         line_ids,
     };
     let saved = capture_op_refs(Box::pin(async {
@@ -328,7 +364,8 @@ pub struct ImportMerge {
 /// The pages of `space_id` that importing `filenames`, each a Markdown file
 /// sent with no vault, merges into, as the import dialog lists them: the page
 /// each file's title names that holds content, once each, in the order the
-/// files name them. A page with nothing but empty blocks loses
+/// files name them, and for a second file of one title the `Title (n)` that
+/// `import_target` takes it to. A page with nothing but empty blocks loses
 /// nothing to a merge.
 ///
 /// # Errors
@@ -341,12 +378,21 @@ pub async fn list_import_merges_inner(
     filenames: Vec<String>,
 ) -> Result<Vec<ImportMerge>, AppError> {
     let mut tx = pool.begin().await?;
+    let names = SpacePageNames::read(&mut tx, space_id).await?;
     let mut titles = Vec::with_capacity(filenames.len());
+    let mut written = HashSet::new();
     for name in filenames {
         let title = import_title(Some(name));
         // A spaced name under `Tag/` imports under its dashed title.
         let naming = import_tag_page_naming(&mut tx, space_id, &title).await?;
-        titles.push(naming.map_or(title, |(_, title)| title));
+        let mut title = naming.map_or(title, |(_, title)| title);
+        if !written.insert(name_key(&title)) {
+            title = numbered_title(&names, &title, |_, title| {
+                written.contains(&name_key(title))
+            });
+            written.insert(name_key(&title));
+        }
+        titles.push(title);
     }
     let pages = title_pages(&mut tx, space_id, &titles).await?;
     tx.commit().await?;

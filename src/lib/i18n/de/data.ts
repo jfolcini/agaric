@@ -238,6 +238,19 @@ export const data: Record<string, string> = {
   'data.mirrorIngestedWarningsFiles_one': '{{count}} Datei wurde mit Warnungen eingelesen',
   'data.mirrorIngestedWarningsFiles_other': '{{count}} Dateien wurden mit Warnungen eingelesen',
   'data.mirrorFailedItem': '{{path}}: {{message}}',
+  'data.mirrorFailedByNoAccess': 'Agaric darf sie nicht lesen oder schreiben',
+  'data.mirrorFailedByDiskFull': 'Der Datenträger ist voll',
+  'data.mirrorFailedByDisk': 'Sie konnte nicht gelesen oder geschrieben werden: {{error}}',
+  'data.mirrorFailedByNotUtf8': 'Sie ist kein UTF-8-Text; speichere sie als UTF-8',
+  'data.mirrorFailedByEmpty': 'Sie ist leer, deshalb behält ihre Seite ihre Blöcke',
+  'data.mirrorFailedByTitleTaken': 'Der Bereich hat bereits eine Seite mit dem Titel „{{title}}“',
+  'data.mirrorFailedByOutsideSpaces': 'Dateien werden nur im Ordner eines Bereichs gelesen',
+  'data.mirrorFailedByMovedOutsideSpaces':
+    'Sie wurde aus den Ordnern der Bereiche verschoben; verschiebe sie zurück in einen davon',
+  'data.mirrorFailedBySpaceNotMirrored':
+    'Sie wurde in einen Bereich verschoben, der nicht gespiegelt wird',
+  'data.mirrorFailedByLosesProperties':
+    'Dieser Bereich definiert ihre Eigenschaften anders, das Verschieben würde also Werte entfernen; verschiebe die Seite in Agaric',
   'data.mirrorReadBackTrashed':
     '{{path}} wurde aus dem Spiegelordner gelöscht, daher ist die zugehörige Seite in den Papierkorb gewandert',
   'data.mirrorReadBackRenamed':

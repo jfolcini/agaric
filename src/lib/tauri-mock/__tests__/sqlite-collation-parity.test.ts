@@ -21,8 +21,8 @@
  * sort (`compareCursorValue`), which only shares its helper with the pinned
  * sort.
  *
- * Probe pairs: `Ärger` / `är` for the ASCII-only fold (`Ä` is C3 84, never
- * folded there) and for the property texts, which fold every letter; `ｱ`
+ * Probe pairs: `Ärger` / `är` for the tag prefix and the property texts, which
+ * fold every letter; `ｱ`
  * (U+FF71, EF BD B1) and `🍎` (U+1F34E, F0 9F 8D 8E) for the byte compare,
  * where UTF-16 code units put the apple first (its leading surrogate D83C is
  * below FF71).
@@ -80,8 +80,8 @@ beforeEach(() => {
   clearMock()
 })
 
-describe('LIKE folds ASCII only', () => {
-  it('a filtered_blocks_query tag prefix does not reach Ärger from är', () => {
+describe('a tag prefix folds the case of every letter', () => {
+  it('a filtered_blocks_query tag prefix reaches Ärger from är, not from ar', () => {
     tag(id('T1'), 'Ärger')
     blocks.set(id('B1'), makeBlock(id('B1'), 'text', 'holder', null, 1))
     setSpace(id('B1'), SPACE)
@@ -97,8 +97,8 @@ describe('LIKE folds ASCII only', () => {
         }) as { items: Array<Record<string, unknown>> }
       ).items.map((b) => b['id'])
 
-    // `tc.name LIKE 'är%'` (`commands/queries.rs`) folds `A`-`Z` only.
-    expect(ids('är')).toEqual([])
+    expect(ids('är')).toEqual([id('B1')])
+    expect(ids('ar')).toEqual([])
     expect(ids('Är')).toEqual([id('B1')])
   })
 })

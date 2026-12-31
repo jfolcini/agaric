@@ -877,6 +877,15 @@ async function orgPickTargets(
   return { ids, titles }
 }
 
+interface UnitOptions {
+  /** The titles an export's space file records, by path. */
+  titles?: ReadonlyMap<string, string>
+  /** Counts the Logseq queries left as code blocks. */
+  keptQueries?: { count: number }
+  /** Whether the folder is to be its space's mirror folder. */
+  inPlace?: boolean
+}
+
 /**
  * Folder/vault/file producer: one unit per note, a file with one of the
  * {@link NOTE_EXTENSIONS} outside {@link AGARIC_DIR}, so a folder pick's other
@@ -900,9 +909,7 @@ export function mdFilesToUnits(
   files: VaultEntry[],
   vaultIndex: VaultIndex | null,
   notion: boolean,
-  titles: ReadonlyMap<string, string> = new Map(),
-  keptQueries?: { count: number },
-  inPlace = false,
+  { titles, keptQueries, inPlace = false }: UnitOptions = {},
 ): ImportUnit[] {
   const repeatsNames =
     !inPlace &&
@@ -914,7 +921,7 @@ export function mdFilesToUnits(
     const relative = vaultRelativePath(file.webkitRelativePath)
     if (extension === null || relative.startsWith(AGARIC_DIR)) return []
     if (logseq && isLogseqAppFile(relative)) return []
-    const title = titles.get(relative)
+    const title = titles?.get(relative)
     const path = title === undefined ? importPath(file, extension, notion) : `${title}.md`
     return [{ file, extension, path }]
   })

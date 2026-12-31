@@ -34,6 +34,7 @@
 
 pub mod adopt;
 pub mod assets;
+pub mod failure;
 pub mod ingest;
 pub mod paths;
 pub mod read_back;
@@ -55,6 +56,7 @@ use agaric_sync::sync_events::SyncEvent;
 
 use crate::commands::pages::{PageFile, get_page_file_inner};
 use crate::db::ReadPool;
+use failure::FailureReason;
 use ingest::{Ingest, NotIngested};
 use store::{Head, PageState, Shadow, StateDir};
 
@@ -138,7 +140,7 @@ pub struct MirrorFile {
 pub struct MirrorFailure {
     pub page_id: String,
     pub path: String,
-    pub message: String,
+    pub reason: FailureReason,
 }
 
 /// What the mirror is doing (#5363).
@@ -170,7 +172,7 @@ pub struct MirrorStatus {
     pub ask_mass_change: bool,
     /// The space folders whose changed files hold reading back until the
     /// user reads them in ([`MirrorState::hold_mass_change`]), an adopted one
-    /// by its space's name; each is listed under `failed` with why.
+    /// by its space's name; each is listed under `failed` too.
     pub held: Vec<String>,
     /// The spaces not mirrored; every other one is, a new one included.
     pub unmirrored_spaces: Vec<String>,
@@ -213,26 +215,27 @@ struct Inner {
     /// clears it.
     start_error: Option<Pause>,
     diverged: BTreeMap<String, String>,
-    failed: BTreeMap<String, (String, String)>,
+    failed: BTreeMap<String, (String, FailureReason)>,
     /// The ticks [`MirrorState::due_retries`] counted, which pace `backoff`.
     tick: u64,
     /// Each page listed under `diverged` or `failed`, by its failures in a
     /// row and the tick it is next due ([`Inner::back_off`]).
     backoff: HashMap<String, (u32, u64)>,
     /// New files no page owns that could not be read onto a page, by path.
-    failed_files: BTreeMap<String, String>,
+    failed_files: BTreeMap<String, FailureReason>,
     /// Copies changed outside Agaric, wanted or not, left in place, by path.
     kept_copies: Vec<String>,
     /// Copies that could not be written, and why, by path.
-    failed_copies: BTreeMap<String, String>,
+    failed_copies: BTreeMap<String, FailureReason>,
     last_pass_ms: Option<i64>,
     /// The folder chosen again while it is emptied, or while the vault is
     /// older than it: the next tick drops its states and writes every page
     /// there as new.
     start_fresh: bool,
-    /// The space folders whose changed files hold reading back, and why
-    /// ([`MirrorState::hold_mass_change`]); none while nothing does.
-    held: BTreeMap<String, String>,
+    /// The space folders whose changed files hold reading back
+    /// ([`MirrorState::hold_mass_change`]), each listed as failed; none while
+    /// nothing does.
+    held: BTreeMap<String, FailureReason>,
     /// The files the user chose to read in, which hold nothing while they
     /// stay changed as they were shown.
     confirmed: HashSet<read_back::MirrorPending>,
@@ -364,19 +367,7 @@ impl MirrorState {
         // A choice lasts while its file stays changed as it was shown: one
         // shown as edited and deleted since is asked about again.
         inner.confirmed.retain(|file| now.contains(file));
-        let held: BTreeMap<String, String> =
-            read_back::mass_changed(changed, &inner.confirmed, adopted)
-                .into_iter()
-                .map(|(folder, count)| {
-                    let why = format!(
-                        "{count} of its files changed or vanished outside Agaric at once, more \
-                     than {}: nothing is read back until you turn reading changes back on and \
-                     read them in, or turn off asking before reading in many changes",
-                        read_back::MASS_CHANGE
-                    );
-                    (folder.to_owned(), why)
-                })
-                .collect();
+        let held = read_back::mass_changed(changed, &inner.confirmed, adopted);
         if inner.held.is_empty() && !held.is_empty() {
             tracing::warn!(?held, "the Markdown mirror holds reading back");
         }
@@ -385,7 +376,10 @@ impl MirrorState {
             // read in now, not once their wait runs out.
             inner.backoff.clear();
         }
-        inner.held = held;
+        inner.held = held
+            .into_keys()
+            .map(|folder| (folder.to_owned(), FailureReason::Held))
+            .collect();
         !inner.held.is_empty()
     }
 
@@ -458,10 +452,10 @@ impl MirrorState {
                 .failed
                 .iter()
                 .filter(|_| on)
-                .map(|(page_id, (path, message))| MirrorFailure {
+                .map(|(page_id, (path, reason))| MirrorFailure {
                     page_id: page_id.clone(),
                     path: path.clone(),
-                    message: message.clone(),
+                    reason: reason.clone(),
                 })
                 .chain(
                     inner
@@ -470,10 +464,10 @@ impl MirrorState {
                         .chain(&inner.failed_copies)
                         .chain(&inner.held)
                         .filter(|_| on)
-                        .map(|(path, message)| MirrorFailure {
+                        .map(|(path, reason)| MirrorFailure {
                             page_id: String::new(),
                             path: path.clone(),
-                            message: message.clone(),
+                            reason: reason.clone(),
                         }),
                 )
                 .collect(),
@@ -495,14 +489,15 @@ impl MirrorState {
             .retain(|path, _| paths.contains(path));
     }
 
-    fn file_failed(&self, path: &str, why: &str) {
+    fn file_failed(&self, path: &str, why: FailureReason) {
+        let logged = format!("{why:?}");
         let mut inner = self.lock();
-        if inner
-            .failed_files
-            .insert(path.to_owned(), why.to_owned())
-            .is_none()
-        {
-            tracing::warn!(path, why, "the Markdown mirror cannot read a new file");
+        if inner.failed_files.insert(path.to_owned(), why).is_none() {
+            tracing::warn!(
+                path,
+                why = logged,
+                "the Markdown mirror cannot read a new file"
+            );
         }
     }
 
@@ -520,7 +515,7 @@ impl MirrorState {
         self.lock().behind = true;
     }
 
-    fn set_copies(&self, kept: Vec<String>, failed: BTreeMap<String, String>) {
+    fn set_copies(&self, kept: Vec<String>, failed: BTreeMap<String, FailureReason>) {
         let mut inner = self.lock();
         inner.kept_copies = kept;
         inner.failed_copies = failed;
@@ -584,13 +579,18 @@ impl MirrorState {
         inner.back_off(page_id);
     }
 
-    fn page_failed(&self, page_id: &str, path: &str, error: &dyn std::fmt::Display) {
+    fn page_failed(&self, page_id: &str, path: &str, why: FailureReason) {
+        let logged = format!("{why:?}");
         let mut inner = self.lock();
         inner.diverged.remove(page_id);
         inner.back_off(page_id);
-        let failure = (path.to_owned(), error.to_string());
+        let failure = (path.to_owned(), why);
         if inner.failed.insert(page_id.to_owned(), failure).is_none() {
-            tracing::warn!(page_id, error = %error, "the Markdown mirror cannot write a page");
+            tracing::warn!(
+                page_id,
+                why = logged,
+                "the Markdown mirror cannot write a page"
+            );
         }
     }
 
@@ -742,7 +742,7 @@ pub struct Mirror {
     /// unknown and a full pass removes none for being unlinked.
     unrendered: bool,
     /// Copies that could not be written, and why, by path.
-    copy_failed: BTreeMap<String, String>,
+    copy_failed: BTreeMap<String, FailureReason>,
     /// The spaces neither written nor read, as of this tick.
     unmirrored: HashSet<String>,
     /// The folder's adoption as one space's, as of this tick.
@@ -795,13 +795,13 @@ struct Seen {
     settling: HashMap<String, Vec<u8>>,
     /// The bytes an ingest refused, and why: refused again without a try
     /// until they change.
-    refused: HashMap<String, (Vec<u8>, String)>,
+    refused: HashMap<String, (Vec<u8>, FailureReason)>,
     /// Each folder below the mirror's as last listed, re-listed only when
     /// its modification time changes.
     folders: HashMap<PathBuf, Listing>,
     /// As `settling` and `refused`, for new files no page owns, by path.
     settling_new: HashMap<String, Vec<u8>>,
-    refused_new: HashMap<String, (Vec<u8>, String)>,
+    refused_new: HashMap<String, (Vec<u8>, FailureReason)>,
     /// The pages whose file vanished, by the ticks it has been missing.
     missing: HashMap<String, u8>,
     /// Each space's property names beyond a to z, if any, which every file of it is
@@ -1231,6 +1231,10 @@ impl Mirror {
         // full one.
         let mut settings = store::settings(&self.pool).await?;
         self.follow(&mut settings);
+        // Turned off while the last tick ran, which held them after.
+        if settings.folder.is_none() || !self.read_back {
+            self.state.lock().held.clear();
+        }
         let Some(folder) = settings.folder else {
             self.state.set_paused(None);
             self.full_due = true;
@@ -1390,15 +1394,10 @@ impl Mirror {
             .flatten()
             .and_then(|bytes| Some((self.renamed_from(&bytes)?, bytes)));
         match moved {
-            Some((page_id, bytes)) => self.refuse_rename(
-                &page_id,
-                path,
-                bytes,
-                "moved outside the space folders; move it back into a space's folder",
-            ),
-            None => self
-                .state
-                .file_failed(path, "files are read only inside a space's folder"),
+            Some((page_id, bytes)) => {
+                self.refuse_rename(&page_id, path, bytes, FailureReason::MovedOutsideSpaces);
+            }
+            None => self.state.file_failed(path, FailureReason::OutsideSpaces),
         }
     }
 
@@ -1414,12 +1413,13 @@ impl Mirror {
         path: &str,
     ) -> Result<bool, AppError> {
         let target = root.join(path);
-        let read = store::read_optional(&target).inspect_err(|e| {
-            self.state
-                .file_failed(path, &format!("the file cannot be read: {e}"));
-        });
-        let Ok(Some(bytes)) = read else {
-            return Ok(true);
+        let bytes = match store::read_optional(&target) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => return Ok(true),
+            Err(e) => {
+                self.state.file_failed(path, e.into());
+                return Ok(true);
+            }
         };
         let left_alone = (self.adoption.as_ref()).is_some_and(|a| a.leaves_alone(path, &bytes));
         if left_alone || !self.seen.new_file_settled(path, &bytes) {
@@ -1435,12 +1435,7 @@ impl Mirror {
                 // Left where it is, its page held where it was: a page whose
                 // file moved into a space not mirrored is neither moved there
                 // nor trashed.
-                self.refuse_rename(
-                    &page_id,
-                    path,
-                    bytes,
-                    "the space it was moved to is not mirrored",
-                );
+                self.refuse_rename(&page_id, path, bytes, FailureReason::SpaceNotMirrored);
             } else {
                 self.read_renamed_file(ingest, &page_id, space_id, title, path, bytes)
                     .await;
@@ -1467,7 +1462,7 @@ impl Mirror {
         let (page_id, ingested) = match created {
             Ok(created) => created,
             Err(NotIngested::Refused(why)) => {
-                self.state.file_failed(path, &why);
+                self.state.file_failed(path, why.clone());
                 self.seen.refused_new.insert(path.to_owned(), (bytes, why));
                 return Ok(true);
             }
@@ -1544,7 +1539,7 @@ impl Mirror {
         let event = match renamed {
             Ok(event) => event,
             Err(why) => {
-                self.refuse_rename(page_id, path, bytes, &why);
+                self.refuse_rename(page_id, path, bytes, why);
                 return;
             }
         };
@@ -1564,11 +1559,9 @@ impl Mirror {
     /// List the renamed file at `path` as refused, and why, and hold the page
     /// whose file it is: it is neither written again nor trashed while the
     /// file stays as it was.
-    fn refuse_rename(&mut self, page_id: &str, path: &str, bytes: Vec<u8>, why: &str) {
-        self.state.file_failed(path, why);
-        self.seen
-            .refused_new
-            .insert(path.to_owned(), (bytes, why.to_owned()));
+    fn refuse_rename(&mut self, page_id: &str, path: &str, bytes: Vec<u8>, why: FailureReason) {
+        self.state.file_failed(path, why.clone());
+        self.seen.refused_new.insert(path.to_owned(), (bytes, why));
         self.seen
             .refused_renames
             .insert(page_id.to_owned(), path.to_owned());
@@ -1843,7 +1836,7 @@ impl Mirror {
                 Err(e) => Err(e),
             };
             if let Err(e) = removed {
-                self.state.page_failed(id, &state.path, &e);
+                self.state.page_failed(id, &state.path, e.into());
                 frozen.insert(id.clone());
             } else if target.is_none() {
                 self.forget(id);
@@ -1882,10 +1875,10 @@ impl Mirror {
                 self.state.set_paused(Some(why));
                 return false;
             }
-            Ok(Wrote::Refused(why)) => self.state.page_failed(page_id, path, &why),
+            Ok(Wrote::Refused(why)) => self.state.page_failed(page_id, path, why),
             Err(e) => {
                 self.unrendered = true;
-                self.state.page_failed(page_id, path, &e);
+                self.state.page_failed(page_id, path, e.into());
             }
         }
         true
@@ -2102,7 +2095,7 @@ impl Mirror {
             if self.copy_failed.insert(copy.clone(), why.clone()).is_none() {
                 tracing::warn!(
                     path = copy,
-                    why,
+                    ?why,
                     "the Markdown mirror cannot copy an attachment"
                 );
             }
@@ -2291,7 +2284,7 @@ enum Wrote {
     /// The folder lost its marker; nothing was written.
     Paused(Pause),
     /// The file's edit was refused, and why; nothing was written.
-    Refused(String),
+    Refused(FailureReason),
 }
 
 /// Whether `bytes` hold nothing but whitespace and a BOM.

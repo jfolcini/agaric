@@ -46,7 +46,11 @@ export async function folderGroup(
   const keptQueries = { count: 0 }
   return {
     spaceId,
-    units: mdFilesToUnits(files, vaultIndex, notion, restored.titles, keptQueries, inPlace),
+    units: mdFilesToUnits(files, vaultIndex, notion, {
+      titles: restored.titles,
+      keptQueries,
+      inPlace,
+    }),
     initialWarnings: restored.warnings,
     finalWarnings: (attached) => {
       const skipped = skippedFiles(files, notion, attached)

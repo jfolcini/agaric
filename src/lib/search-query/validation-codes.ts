@@ -65,4 +65,6 @@ export const ValidationCode = {
   MirrorFolderNotEmpty: 'MirrorFolderNotEmpty',
   MirrorFolderOtherDevice: 'MirrorFolderOtherDevice',
   MirrorFolderHoldsData: 'MirrorFolderHoldsData',
+  /** More at once than one undo can revert. */
+  BatchTooLarge: 'BatchTooLarge',
 } as const satisfies { [K in GeneratedValidationCode]: K }

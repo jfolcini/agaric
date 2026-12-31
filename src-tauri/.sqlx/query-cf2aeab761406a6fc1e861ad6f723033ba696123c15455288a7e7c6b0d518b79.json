@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT tag_id, name, usage_count, updated_at\n         FROM tags_cache tc\n         WHERE name LIKE ?1 ESCAPE '\\'\n           AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)\n         ORDER BY name LIMIT ?3",
+  "query": "SELECT tag_id, name, usage_count, updated_at\n             FROM tags_cache tc\n             WHERE name GLOB ?1\n               AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)\n             ORDER BY name LIMIT ?3",
   "describe": {
     "columns": [
       {
@@ -58,5 +58,5 @@
       false
     ]
   },
-  "hash": "5061c2152db93d013fae8460fd35ae7e36789a729d58cc60b852c9a30d22865e"
+  "hash": "cf2aeab761406a6fc1e861ad6f723033ba696123c15455288a7e7c6b0d518b79"
 }

@@ -2143,7 +2143,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
 async fn created_and_last_edited_use_ulid_creation_time_5286() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    // Created 2025-03-15, last edited 2025-04-01.
+    // Created 2025-03-15, last edited 2025-04-01, at noon: one day in every zone.
     let edited = ulid::Ulid::from_parts(1_742_040_000_000, 1).to_string();
     // Created 2025-05-20; its ops were compacted away.
     let untouched = ulid::Ulid::from_parts(1_747_742_400_000, 1).to_string();
@@ -2152,7 +2152,7 @@ async fn created_and_last_edited_use_ulid_creation_time_5286() {
     }
     sqlx::query(
         "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
-         VALUES ('dev', 1, 'h1', 'edit', '{}', 1743465600000, ?)",
+         VALUES ('dev', 1, 'h1', 'edit', '{}', 1743508800000, ?)",
     )
     .bind(&edited)
     .execute(&pool)

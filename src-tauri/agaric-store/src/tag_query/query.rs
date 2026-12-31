@@ -2,13 +2,13 @@
 
 use sqlx::SqlitePool;
 
-use super::resolve::{
-    compile_candidate_subquery, prefix_leaf_subquery_body, tag_leaf_subquery_body,
-};
+use super::resolve::{compile_candidate_subquery, prefix_leaf_subquery, tag_leaf_subquery_body};
 use super::{TagCacheRow, TagExpr};
 use crate::pagination::{ActiveBlockRow, Cursor, PageRequest, PageResponse};
 use agaric_core::error::AppError;
 use agaric_core::sql_utils::escape_like;
+
+use crate::fts::glob_spellings;
 
 /// Evaluate a boolean tag expression and return a paginated set of blocks.
 ///
@@ -50,12 +50,8 @@ pub async fn eval_tag_query(
             (build_projection_sql(&candidate_clause), binds)
         }
         TagExpr::Prefix(prefix) => {
-            let escaped = format!("{}%", escape_like(prefix));
-            let candidate_clause = prefix_leaf_candidate_clause(include_inherited);
-            // The LIKE pattern is bound once per UNION arm.
-            let arms = if include_inherited { 3 } else { 2 };
-            let binds = std::iter::repeat_n(escaped, arms).collect();
-            (build_projection_sql(&candidate_clause), binds)
+            let (body, binds) = prefix_leaf_subquery(prefix, include_inherited);
+            (build_projection_sql(&format!("b.id IN ({body})")), binds)
         }
         TagExpr::And(_) | TagExpr::Or(_) | TagExpr::Not(_) => {
             // Compile the whole boolean tree to a SINGLE id-set
@@ -103,16 +99,6 @@ struct ProjectionParams<'a> {
 /// (caller binds 2 non-inherited / 3 inherited).
 fn tag_leaf_candidate_clause(include_inherited: bool) -> String {
     format!("b.id IN ({})", tag_leaf_subquery_body(include_inherited))
-}
-
-/// Candidate-set predicate for a single `TagExpr::Prefix` leaf.
-///
-/// SINGLE-SOURCED with the resolver: wraps the SHARED
-/// [`prefix_leaf_subquery_body`] as `b.id IN (<body>)` (see
-/// [`tag_leaf_candidate_clause`]). The LIKE pattern is bound once per UNION
-/// arm (caller binds 2 non-inherited / 3 inherited).
-fn prefix_leaf_candidate_clause(include_inherited: bool) -> String {
-    format!("b.id IN ({})", prefix_leaf_subquery_body(include_inherited))
 }
 
 /// Build the paginated projection SELECT for a given candidate clause.
@@ -318,19 +304,38 @@ pub async fn list_tags_by_prefix(
         }
         None => MAX_TAGS_PREFIX,
     };
-    let mut rows = sqlx::query_as!(
-        TagCacheRow,
-        r#"SELECT tag_id, name, usage_count, updated_at
-         FROM tags_cache tc
-         WHERE name LIKE ?1 ESCAPE '\'
-           AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)
-         ORDER BY name LIMIT ?3"#,
-        like_pattern,
-        space_id,
-        effective_limit
-    )
-    .fetch_all(pool)
-    .await?;
+    // `LIKE` folds ASCII letters only: another letter needs a `GLOB` that
+    // spells out its cases, which starts with the `*` of a text that contains.
+    let mut rows = if let Some(glob) = glob_spellings(prefix, false) {
+        let glob_pattern = glob.trim_start_matches('*');
+        sqlx::query_as!(
+            TagCacheRow,
+            r#"SELECT tag_id, name, usage_count, updated_at
+             FROM tags_cache tc
+             WHERE name GLOB ?1
+               AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)
+             ORDER BY name LIMIT ?3"#,
+            glob_pattern,
+            space_id,
+            effective_limit
+        )
+        .fetch_all(pool)
+        .await?
+    } else {
+        sqlx::query_as!(
+            TagCacheRow,
+            r#"SELECT tag_id, name, usage_count, updated_at
+             FROM tags_cache tc
+             WHERE name LIKE ?1 ESCAPE '\'
+               AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)
+             ORDER BY name LIMIT ?3"#,
+            like_pattern,
+            space_id,
+            effective_limit
+        )
+        .fetch_all(pool)
+        .await?
+    };
 
     // Guarantee the exact (case-insensitive) match is present even when
     // it would otherwise fall off the `LIMIT` page. `tags_cache.name` is
@@ -2044,11 +2049,11 @@ mod tests {
     /// hand-written copy of the leaf UNION SQL, documented to "Mirror
     /// resolve_tag_leaves / resolve_tag_prefix_leaves EXACTLY" but with
     /// nothing enforcing it. It is now SINGLE-SOURCED on the shared
-    /// bodies (`tag_leaf_subquery_body` / `prefix_leaf_subquery_body`,
+    /// bodies (`tag_leaf_subquery_body` / `prefix_leaf_subquery`,
     /// resolve.rs) — the same bodies `compile_candidate_subquery` composes
     /// for the And/Or/Not pushdown — wrapped as `b.id IN (<body>)`.
     ///
-    /// This test pins that single-source byte-for-byte: each fast-path
+    /// This test pins that single-source byte-for-byte: the tag leaf's
     /// candidate clause must equal `b.id IN (<shared body>)` exactly. If
     /// anyone ever re-inlines a divergent copy of the leaf SQL into the
     /// fast path (or alters the shared body without the wrapper following),
@@ -2067,13 +2072,6 @@ mod tests {
                 format!("b.id IN ({})", tag_leaf_subquery_body(include_inherited)),
                 "Tag leaf fast-path clause must be EXACTLY the shared \
                  tag_leaf_subquery_body wrapped as `b.id IN (...)` \
-                 (single-source drift guard, #1661; include_inherited={include_inherited})"
-            );
-            assert_eq!(
-                prefix_leaf_candidate_clause(include_inherited),
-                format!("b.id IN ({})", prefix_leaf_subquery_body(include_inherited)),
-                "Prefix leaf fast-path clause must be EXACTLY the shared \
-                 prefix_leaf_subquery_body wrapped as `b.id IN (...)` \
                  (single-source drift guard, #1661; include_inherited={include_inherited})"
             );
         }

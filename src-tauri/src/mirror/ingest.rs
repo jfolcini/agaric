@@ -16,12 +16,14 @@ use std::sync::Arc;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::word_diff::equal_pairs;
+use agaric_engine::import::front_matter_fence;
 use agaric_store::op::OpRef;
 use agaric_store::property_names::PropertyNames;
 
 use super::assets::{self, Links};
+use super::failure::FailureReason;
 use super::splice::splice;
 use super::store::{PageState, Shadow};
 use crate::commands::pages::{
@@ -118,7 +120,7 @@ pub enum NotIngested {
     /// is, listed as diverged.
     NoBase,
     /// The file or the save was refused, and why: the page is unchanged.
-    Refused(String),
+    Refused(FailureReason),
 }
 
 /// An ingested file as it is to be written back: the file with the anchors
@@ -135,13 +137,11 @@ pub struct Ingested {
 /// LF. Refused when it is not UTF-8, or holds nothing, as a file emptied mid
 /// save does, which would otherwise delete every block.
 pub fn file_text(bytes: &[u8]) -> Result<String, NotIngested> {
-    let text = std::str::from_utf8(bytes)
-        .map_err(|_| NotIngested::Refused("the file is not UTF-8".into()))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| NotIngested::Refused(FailureReason::NotUtf8))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.trim().is_empty() {
-        return Err(NotIngested::Refused(
-            "the file is empty; its page keeps its blocks".into(),
-        ));
+        return Err(NotIngested::Refused(FailureReason::Empty));
     }
     Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
@@ -162,7 +162,7 @@ pub async fn ingest(
     render: &PageFile,
     links: &Links,
 ) -> Result<Ingested, NotIngested> {
-    let refused = |e: AppError| NotIngested::Refused(e.to_string());
+    let refused = |e: AppError| NotIngested::Refused(e.into());
     let text = file_text(bytes)?;
     let shadow = closest(&state.shadows, &text).ok_or(NotIngested::NoBase)?;
     // A text written before ingests kept no buffer: the page's own serves
@@ -183,7 +183,12 @@ pub async fn ingest(
         .collect();
     let anchors = only(anchors, &known);
     let (written, written_ids) = free_of(&shadow.text, &shadow.line_ids, names);
-    let line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors, names);
+    let mut line_ids = pair_unanchored_lines(&written, &written_ids, &edited, &anchors, names);
+    let in_front = in_front_matter(&written, &written_ids)
+        .filter(|id| front_lines(&edited) > 0 && !line_ids.contains(&Some((*id).clone())));
+    if let Some(id) = in_front {
+        line_ids[0] = Some(id.clone());
+    }
     let source = assets::delocalize(read_pool, &edited)
         .await
         .map_err(refused)?;
@@ -196,6 +201,7 @@ pub async fn ingest(
         base,
         SourceSaveFlags {
             merge: true,
+            front_block: true,
             line_ids: line_ids.clone(),
         },
     )))
@@ -217,10 +223,23 @@ pub async fn ingest(
         read_pool,
         page_id,
         (&text, &edited, &kept, &line_ids),
+        in_front.and_then(|_| shadow.base()),
         links,
     )
     .await;
     Ok(Ingested { shadow, event })
+}
+
+/// The block an adopted file's front matter lines are text in, which stands on
+/// a line of that front matter, where the save and [`splice`] look for it.
+fn in_front_matter<'a>(text: &str, line_ids: &'a [Option<String>]) -> Option<&'a String> {
+    line_ids.iter().take(front_lines(text)).flatten().next()
+}
+
+/// How many lines of `text` are its front matter.
+fn front_lines(text: &str) -> usize {
+    let front = front_matter_fence(text).and_then(|(_, len)| text.get(..len));
+    front.map_or(0, |front| front.matches('\n').count())
 }
 
 /// Read `bytes`, a new file at `path` that no page owns, onto a new page of
@@ -245,7 +264,7 @@ pub async fn create(
     bytes: &[u8],
     links: &Links,
 ) -> Result<(String, Ingested), NotIngested> {
-    let refused = |e: AppError| NotIngested::Refused(e.to_string());
+    let refused = |e: AppError| NotIngested::Refused(e.into());
     let text = file_text(bytes)?;
     let names = property_names(read_pool, space_id).await.map_err(refused)?;
     let (edited, _, kept) = anchor_free_kept(&text, &names);
@@ -265,9 +284,9 @@ pub async fn create(
     .await
     .map_err(refused)?;
     let Some((page, report)) = created.inner else {
-        return Err(NotIngested::Refused(format!(
-            "the space already has a page titled \"{title}\""
-        )));
+        return Err(NotIngested::Refused(FailureReason::TitleTaken {
+            title: title.to_owned(),
+        }));
     };
     let page_id = page.into_string();
     let event = MirrorIngested {
@@ -281,6 +300,7 @@ pub async fn create(
         read_pool,
         &page_id,
         (&text, &edited, &kept, &line_ids),
+        None,
         links,
     )
     .await;
@@ -321,13 +341,12 @@ pub async fn rename(
     space_id: &str,
     title: &str,
     path: &str,
-) -> Result<MirrorIngested, String> {
-    let refused = |e: AppError| e.to_string();
+) -> Result<MirrorIngested, FailureReason> {
     let page = BlockId::from_trusted(page_id);
     let now = sqlx::query!("SELECT content, space_id FROM blocks WHERE id = ?", page_id)
         .fetch_one(read_pool)
         .await
-        .map_err(|e| refused(e.into()))?;
+        .map_err(AppError::from)?;
     let mut op_refs = Vec::new();
     if now.space_id.as_deref() != Some(space_id) {
         let moved = capture_op_refs(Box::pin(move_blocks_to_space_inner(
@@ -339,7 +358,7 @@ pub async fn rename(
             &[],
         )))
         .await
-        .map_err(refused)?;
+        .map_err(|e| refused_title(e, now.content.as_deref().unwrap_or_default()))?;
         op_refs = moved.op_refs;
     }
     if now.content.as_deref() != Some(title) {
@@ -359,7 +378,7 @@ pub async fn rename(
                 {
                     tracing::warn!(page_id, error = %back, "cannot move back a page whose rename was refused");
                 }
-                return Err(refused(e));
+                return Err(refused_title(e, title));
             }
         }
     }
@@ -372,6 +391,16 @@ pub async fn rename(
     })
 }
 
+/// `e`, which refused a page titled `title`.
+fn refused_title(e: AppError, title: &str) -> FailureReason {
+    if e.validation_code() == Some(ValidationCode::DuplicatePageTitle) {
+        return FailureReason::TitleTaken {
+            title: title.to_owned(),
+        };
+    }
+    e.into()
+}
+
 /// Move `page_id` to the Trash, its file at `path` deleted outside Agaric
 /// (#5363 slice 3): a soft delete, so it can be restored, one undo step.
 pub async fn trash(
@@ -379,7 +408,7 @@ pub async fn trash(
     device_id: &str,
     page_id: &str,
     path: &str,
-) -> Result<MirrorIngested, String> {
+) -> Result<MirrorIngested, FailureReason> {
     let page = BlockId::from_trusted(page_id);
     let deleted = capture_op_refs(Box::pin(delete_block_inner(
         &ingest.pool,
@@ -387,8 +416,7 @@ pub async fn trash(
         &ingest.materializer,
         page,
     )))
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     Ok(MirrorIngested {
         kind: IngestKind::Trashed,
         page_id: page_id.to_owned(),
@@ -401,11 +429,12 @@ pub async fn trash(
 /// The file read, `(text, edited, kept, saved_ids)` as [`write_back`] takes
 /// them, written back over the page's render after its save, linking
 /// attachments as `links` does; `None` when the page cannot be rendered, and
-/// the file is left for the next pass.
+/// the file is left for the next pass. `before` as [`write_back`] takes it.
 async fn rendered_back(
     read_pool: &SqlitePool,
     page_id: &str,
     (text, edited, kept, saved_ids): (&str, &str, &[usize], &[Option<String>]),
+    base: Option<(&str, &[Option<String>])>,
     links: &Links,
 ) -> Option<Shadow> {
     match get_page_file_inner(read_pool, page_id).await {
@@ -414,6 +443,7 @@ async fn rendered_back(
             edited,
             kept,
             saved_ids,
+            base,
             &links.localize(now),
         )),
         Err(e) => {
@@ -427,12 +457,16 @@ async fn rendered_back(
 /// each of its lines is, `saved_ids` the ids it was saved with) spliced with
 /// `now`, the page's render after the save: the blocks the save created get
 /// their ids by pairing against the render, and only the blocks the render
-/// writes differently, an anchor added or dropped, take its lines.
+/// writes differently, an anchor added or dropped, take its lines. With
+/// `base`, the render the file was last written from, given for a file whose
+/// front matter holds lines a block has as text, what renders as it did keeps
+/// the file's lines, those among them.
 fn write_back(
     text: &str,
     edited: &str,
     kept: &[usize],
     saved_ids: &[Option<String>],
+    base: Option<(&str, &[Option<String>])>,
     now: &PageFile,
 ) -> Shadow {
     let (rendered, rendered_ids) = free_of(&now.text, &now.line_ids, &now.property_names);
@@ -454,7 +488,7 @@ fn write_back(
     let (text, line_ids) = splice(
         text,
         &ids,
-        None,
+        base,
         &now.text,
         &now.line_ids,
         &now.property_names,

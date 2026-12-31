@@ -11,7 +11,7 @@
 
 import type { BlockRow, OpRef } from '@/lib/bindings'
 import { dashedTagName, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
-import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
+import { compareUtf8Bytes, foldCase } from '@/lib/sqlite-collation'
 import {
   type TagExprNode,
   type TypedHandlers,
@@ -105,14 +105,14 @@ function evalTagQuery(
   const spaceId = readActiveSpaceScope(cmd, a)
 
   const prefixTagIds = (prefix: string): Set<string> => {
-    const lp = foldAsciiUppercase(prefix)
+    const lp = foldCase(prefix)
     const ids = new Set<string>()
     for (const [, b] of blocks) {
       if (
         b['block_type'] === 'tag' &&
         !b['deleted_at'] &&
         typeof b['content'] === 'string' &&
-        foldAsciiUppercase(b['content'] as string).startsWith(lp)
+        foldCase(b['content'] as string).startsWith(lp)
       ) {
         ids.add(b['id'] as string)
       }
@@ -288,11 +288,11 @@ export const tagsHandlers = {
   },
 
   // `tags_cache` prefix scan over one space's tags: `name LIKE ?1 ESCAPE '\\'
-  // ORDER BY name LIMIT ?3` (`tag_query::list_tags_by_prefix`). LIKE folds
-  // ASCII case, the prefix is a literal (`escape_like`), the limit is validated
-  // to `[1, MAX_TAGS_PREFIX]` and defaults to the cap, and splices the
-  // exact (case-insensitive) match into name order when the LIMIT page left it
-  // out. The space filter is `list_all_tags_in_space`'s.
+  // ORDER BY name LIMIT ?3` (`tag_query::list_tags_by_prefix`), or a `GLOB`
+  // that spells out the letters LIKE does not fold. The prefix is a literal,
+  // the limit is validated to `[1, MAX_TAGS_PREFIX]` and defaults to the cap,
+  // and splices the exact (case-insensitive) match into name order when the
+  // LIMIT page left it out. The space filter is `list_all_tags_in_space`'s.
   list_tags_by_prefix: (args) => {
     const a = args as Record<string, unknown>
     const spaceId = readActiveSpaceScope('list_tags_by_prefix', a)
@@ -304,11 +304,9 @@ export const tagsHandlers = {
       )
     }
     const effectiveLimit = limit ?? MAX_TAGS_PREFIX
-    const asciiFolded = foldAsciiUppercase(prefix)
+    const start = foldCase(prefix)
     const cache = tagCacheRows().filter((r) => blocks.get(r.tag_id)?.['space_id'] === spaceId)
-    const rows = cache
-      .filter((r) => foldAsciiUppercase(r.name).startsWith(asciiFolded))
-      .slice(0, effectiveLimit)
+    const rows = cache.filter((r) => foldCase(r.name).startsWith(start)).slice(0, effectiveLimit)
     if (prefix !== '') {
       // The exact match keeps `toLowerCase`: the backend falls back from the
       // ASCII-only NOCASE index to `normalize_tag_name`'s full-Unicode fold,

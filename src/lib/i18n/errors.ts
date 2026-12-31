@@ -158,4 +158,8 @@ export const errors: Record<string, string> = {
     "That folder is another device's mirror. Each device needs a folder of its own.",
   'errorCode.mirrorFolderHoldsData':
     "That folder holds Agaric's own data or is inside it. Choose another.",
+  // Translators: when an action would change more blocks than one Undo can take back (over a
+  // thousand); in a toast, or after the path of a Markdown mirror's file ("Personal/Alpha.md: ").
+  'errorCode.batchTooLarge':
+    'That is more than one undo can take back, so nothing changed. Do it in smaller parts.',
 }

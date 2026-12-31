@@ -545,6 +545,40 @@ async fn pushdown_pages_match_the_exists_oracle_for_every_filter_shape() {
     }
 }
 
+/// The oracle's `LIKE` folds `A`-`Z` alone, so a prefix with another letter is
+/// checked by its rows: a direct tag, an inline ref and an inherited one.
+#[tokio::test]
+async fn a_tag_prefix_ignores_the_case_of_letters_beyond_a_z() {
+    let (pool, _dir) = test_pool().await;
+    seed_corpus(&pool).await;
+    const TAG: &str = "FBP_TAG_AERGER";
+    insert_block(&pool, TAG, "tag", "Ärger", None, None).await;
+    exec(
+        &pool,
+        "INSERT INTO tags_cache (tag_id, name, usage_count, updated_at) \
+         VALUES (?, 'Ärger', 0, '2025-01-01T00:00:00Z')",
+        &[TAG],
+    )
+    .await;
+    exec(&pool, DIRECT_TAG, &["FBP_C01", TAG]).await;
+    exec(&pool, TAG_REF, &["FBP_C02", TAG]).await;
+    exec(&pool, INHERITED_TAG, &["FBP_C03", TAG, PAGE]).await;
+
+    let found = filtered_blocks_query_inner(
+        &pool,
+        vec![],
+        Some(tags(&[], &["är"], "or", true)),
+        None,
+        &SpaceScope::Active(SpaceId::from_trusted(TEST_SPACE_ID)),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let ids: Vec<_> = found.items.iter().map(|row| row.id.as_str()).collect();
+    assert_eq!(ids, ["FBP_C01", "FBP_C02", "FBP_C03"]);
+}
+
 /// Without `sqlite_stat1` (a fresh database, or this test pool) the planner
 /// must still drive from the candidate sets rather than walk the space.
 #[tokio::test]

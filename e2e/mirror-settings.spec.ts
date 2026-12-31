@@ -212,7 +212,7 @@ test.describe('Settings › Data: asking before many changes @settings @markdown
           folder,
           read_back: false,
           held: ['Personal'],
-          failed: [{ page_id: '', path: 'Personal', message: '6 of its files changed' }],
+          failed: [{ page_id: '', path: 'Personal', reason: { kind: 'held' } }],
           pending: [{ path: 'Personal/A.md', kind: 'edited' }],
         }
       }

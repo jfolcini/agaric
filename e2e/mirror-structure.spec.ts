@@ -185,7 +185,7 @@ test.describe('Markdown mirror, renamed and moved files (#5363) @markdown @pages
         .poll(
           async () =>
             (await status(page)).failed.some(
-              (f) => f.path === outside && f.message.includes('outside the space folders'),
+              (f) => f.path === outside && f.reason.kind === 'moved_outside_spaces',
             ),
           { timeout: 30_000 },
         )

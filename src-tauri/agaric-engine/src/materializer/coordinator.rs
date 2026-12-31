@@ -1149,29 +1149,29 @@ impl Materializer {
     }
 
     fn check_queue_pressure(&self) {
-        let fg_depth = self
-            .fg_sender()
-            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
-        let bg_depth = self
-            .bg_sender()
-            .map_or(0, |tx| tx.max_capacity() - tx.capacity());
+        let (fg_depth, fg_capacity) = self.fg_sender().map_or((0, 0), |tx| {
+            (tx.max_capacity() - tx.capacity(), tx.max_capacity())
+        });
+        let (bg_depth, bg_capacity) = self.bg_sender().map_or((0, 0), |tx| {
+            (tx.max_capacity() - tx.capacity(), tx.max_capacity())
+        });
         let episodes = &self.pressure_episodes;
-        if fg_depth > FOREGROUND_CAPACITY * QUEUE_PRESSURE_NUMERATOR / QUEUE_PRESSURE_DENOMINATOR {
+        if fg_depth > fg_capacity * QUEUE_PRESSURE_NUMERATOR / QUEUE_PRESSURE_DENOMINATOR {
             if !episodes.fg_pressured.swap(true, Ordering::Relaxed) {
                 tracing::warn!(
                     depth = fg_depth,
-                    capacity = FOREGROUND_CAPACITY,
+                    capacity = fg_capacity,
                     "foreground queue pressure"
                 );
             }
         } else {
             episodes.fg_pressured.store(false, Ordering::Relaxed);
         }
-        if bg_depth > BACKGROUND_CAPACITY * QUEUE_PRESSURE_NUMERATOR / QUEUE_PRESSURE_DENOMINATOR {
+        if bg_depth > bg_capacity * QUEUE_PRESSURE_NUMERATOR / QUEUE_PRESSURE_DENOMINATOR {
             if !episodes.bg_pressured.swap(true, Ordering::Relaxed) {
                 tracing::warn!(
                     depth = bg_depth,
-                    capacity = BACKGROUND_CAPACITY,
+                    capacity = bg_capacity,
                     "background queue pressure"
                 );
             }

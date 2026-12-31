@@ -2934,7 +2934,11 @@ async fn save_text(
         page.as_str(),
         text,
         base.to_owned(),
-        SourceSaveFlags { merge, line_ids },
+        SourceSaveFlags {
+            merge,
+            front_block: false,
+            line_ids,
+        },
     )
     .await;
     settle(mat).await;
@@ -4222,6 +4226,7 @@ async fn apply_page_source_op_refs_undo_the_whole_save() {
         base.clone(),
         SourceSaveFlags {
             merge: false,
+            front_block: false,
             line_ids,
         },
     ))
@@ -4415,6 +4420,7 @@ async fn apply_page_source_merge_op_refs_undo_the_whole_save() {
         base,
         SourceSaveFlags {
             merge: true,
+            front_block: false,
             line_ids,
         },
     ))
@@ -4831,6 +4837,7 @@ async fn apply_page_source_by_line_ids_of_the_wrong_length_is_refused() {
             source.clone(),
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids: ids,
             },
         )
@@ -4845,6 +4852,36 @@ async fn apply_page_source_by_line_ids_of_the_wrong_length_is_refused() {
         Vec::<String>::new(),
         "nothing written"
     );
+}
+
+/// Two `---` dividers typed around a page's blocks read as front matter: the
+/// save is refused, whichever of the lines carries an id, and the blocks
+/// between them stay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apply_page_source_by_line_ids_refuses_blocks_between_two_dividers() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Dividers").await;
+    dup_child(&pool, &mat, &page, "One").await;
+    dup_child(&pool, &mat, &page, "Two").await;
+    dup_child(&pool, &mat, &page, "Three").await;
+    settle(&mat).await;
+    let (source, lines) = buffer_lines(&pool, &page).await;
+    let before = last_seq(&pool).await;
+    let divider = |id: &Option<String>| ("---".to_owned(), id.clone());
+
+    let (above, below) =
+        lines.split_at(lines.iter().position(|(line, _)| line == "Three").unwrap());
+
+    for top in [divider(&None), divider(&below[0].1)] {
+        let edited = [&[top], above, &[divider(&None)], below].concat();
+        let result = save_by_line(&pool, &mat, &page, &edited, &source, false).await;
+        assert!(
+            matches!(&result, Err(AppError::Validation { message, .. }) if message.contains("is not a `key: value` line")),
+            "{result:?}"
+        );
+    }
+    assert_eq!(ops_after(&pool, before).await, Vec::<String>::new());
 }
 
 /// #5160 D5 by id: a fence left open ends before the next line carrying an id, and
@@ -19820,6 +19857,51 @@ async fn a_folder_import_links_logseq_refs_across_its_files() {
           preserved"
         ]
     );
+    mat.shutdown();
+}
+
+/// Red: a Logseq graph imported again keeps the refs between its files, to a
+/// block it held, to one the second import adds and to one it adds that refers
+/// to another new block, where each turned back into the `((uuid))` of the file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_logseq_folder_imported_again_keeps_the_refs_across_its_files() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let first = format!("- cross (({LOGSEQ_OTHER}))\n- mine\n");
+    let second = format!("- target\n  id:: {LOGSEQ_OTHER}\n");
+    let code = format!("- ```\n  (({LOGSEQ_OWN}))\n  ```\n");
+    let citing = "64f0c0de-5555-4bbb-8ccc-444444444444";
+    let import = async |first: &str, second: &str| {
+        let notes = [("g/L1.md", first), ("g/L2.md", second)];
+        let dialect = ImportDialect::LogseqOrg;
+        import_folder_as(&pool, &mat, dir.path(), &notes, &[], dialect).await
+    };
+    let children = async |title: &str| {
+        let [page] = <[String; 1]>::try_from(pages_titled(&pool, title).await).unwrap();
+        dup_children(&pool, &BlockId::from_trusted(&page)).await
+    };
+    import(&first, &second).await;
+    let before = children("g/L1").await;
+    let target = children("g/L2").await[0].0.clone();
+    assert_eq!(before[0].1, format!("cross (({target}))"));
+
+    let warnings = import(
+        &format!("{first}- new (({LOGSEQ_OWN}))\n{code}- far (({citing}))\n"),
+        &format!(
+            "{second}- added\n  id:: {LOGSEQ_OWN}\n- cites (({LOGSEQ_OWN}))\n  id:: {citing}\n"
+        ),
+    )
+    .await;
+
+    let after = children("g/L1").await;
+    let there = children("g/L2").await;
+    let (added, cites) = (&there[1].0, &there[2]);
+    assert_eq!(cites.1, format!("cites (({added}))"));
+    assert_eq!(after[..2], before);
+    assert_eq!(after[2].1, format!("new (({added}))"));
+    assert_eq!(after[3].1, format!("```\n(({LOGSEQ_OWN}))\n```"));
+    assert_eq!(after[4].1, format!("far (({}))", cites.0));
+    assert_eq!(warnings, Vec::<String>::new());
     mat.shutdown();
 }
 

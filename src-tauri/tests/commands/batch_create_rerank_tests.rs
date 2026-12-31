@@ -260,6 +260,7 @@ async fn a_save_records_where_a_moved_block_sat_behind_a_block_it_created() {
         base,
         SourceSaveFlags {
             merge: false,
+            front_block: false,
             line_ids,
         },
     )

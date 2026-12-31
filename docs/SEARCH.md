@@ -291,7 +291,8 @@ Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ, and so d
 - `{a,b,c}` is any of the alternatives (no nesting).
 
 A value with no wildcard matches anywhere in the title: `path:"Project Alpha"` matches *Project Alpha*, *Project Alpha 2* and *Old Project Alpha*.
-Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` does not match *CAFÉ*.
+Globs ignore case in every alphabet: `path:café` matches *CAFÉ*.
+An accent still counts: `path:cafe` does not.
 
 ### Worked examples
 

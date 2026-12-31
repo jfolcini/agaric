@@ -577,7 +577,7 @@ export async function stubFolderPick(page: Page, folder: string): Promise<void> 
 export interface MirrorStatus {
   last_pass_ms: number | null
   diverged: Array<{ page_id: string; path: string }>
-  failed: Array<{ page_id: string; path: string; message: string }>
+  failed: Array<{ page_id: string; path: string; reason: { kind: string } }>
 }
 
 /** Point the bridge vault's Markdown mirror at `folder` and wait for its first pass there. */

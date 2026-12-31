@@ -18,7 +18,15 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlock, ipc, navigateToView, test, waitForBoot } from './helpers'
+import {
+  expect,
+  focusBlock,
+  ipc,
+  navigateToDataSettings,
+  navigateToView,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The labels this spec navigates by, per language: the option that picks it,
@@ -241,3 +249,29 @@ test('in German, the lists, menus and dates of every day hold no English @settin
   await page.getByRole('button', { name: 'Bearbeitungsverlauf', exact: true }).click()
   await expect(page.getByText('Status → TODO')).toBeVisible()
 })
+
+for (const language of ['de', 'fr'])
+  test(`the import buttons stay in their card on a tablet in ${language} @settings`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 780, height: 900 })
+    await waitForBoot(page)
+    await navigateToDataSettings(page)
+    await page.evaluate((l) => localStorage.setItem('agaric-language', l), language)
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', language)
+    await expect(page.getByTestId('import-bib-button')).toBeVisible()
+
+    const outside = await page
+      .locator('[data-slot="setting-row"]')
+      .evaluateAll((rows) =>
+        rows.flatMap((row) =>
+          [...row.querySelectorAll('button')]
+            .filter(
+              (el) => el.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5,
+            )
+            .map((el) => el.textContent),
+        ),
+      )
+    expect(outside).toEqual([])
+  })

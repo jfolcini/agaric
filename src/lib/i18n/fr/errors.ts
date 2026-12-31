@@ -85,4 +85,6 @@ export const errors: Record<string, string> = {
     'Ce dossier est le miroir d’un autre appareil. Chaque appareil a besoin de son propre dossier.',
   'errorCode.mirrorFolderHoldsData':
     'Ce dossier contient les données d’Agaric ou se trouve dedans. Choisissez-en un autre.',
+  'errorCode.batchTooLarge':
+    'C’est plus que ce qu’une seule annulation peut défaire, rien n’a donc changé. Procédez par parties plus petites.',
 }

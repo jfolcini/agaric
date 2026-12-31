@@ -114,6 +114,7 @@ describe('ValidationCode (#1061/#2251 shared contract)', () => {
       MirrorFolderNotEmpty: 'MirrorFolderNotEmpty',
       MirrorFolderOtherDevice: 'MirrorFolderOtherDevice',
       MirrorFolderHoldsData: 'MirrorFolderHoldsData',
+      BatchTooLarge: 'BatchTooLarge',
     })
   })
 

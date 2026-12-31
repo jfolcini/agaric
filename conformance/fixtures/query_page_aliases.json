@@ -183,7 +183,7 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "resolve_ascii_fold_keeps_the_two_umlaut_spellings_apart",
+      "name": "resolve_keeps_two_umlaut_spellings_apart",
       "rows": ["B6#title=Umlaut Upper"],
       "total_count": null
     },
@@ -199,16 +199,24 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "prefix_ascii_fold_reaches_one_spelling_at_a_time",
-      "rows": ["B6#alias=Ärger#title=Umlaut Upper"],
+      "name": "resolve_finds_the_other_case_of_an_umlaut",
+      "rows": ["B5#title=Alias Zoo"],
       "total_count": null
     },
     {
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "prefix_lower_spelling_is_the_other_arm",
-      "rows": ["B5#alias=ärger#title=Alias Zoo"],
+      "name": "prefix_reaches_both_umlaut_spellings",
+      "rows": ["B6#alias=Ärger#title=Umlaut Upper", "B5#alias=ärger#title=Alias Zoo"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "prefix_lower_spelling_reaches_both_too",
+      "rows": ["B6#alias=Ärger#title=Umlaut Upper", "B5#alias=ärger#title=Alias Zoo"],
       "total_count": null
     },
     {
@@ -355,8 +363,8 @@
         }
       },
       "command": "resolve_page_by_alias",
-      "comment": "`UNIQUE(alias COLLATE NOCASE)` folds ASCII only, so `Ärger` (S6) and `ärger` (S5) are two rows, and `= 'Ärger' COLLATE NOCASE` reaches exactly one of them. S5 is seeded FIRST, so a resolver that folds through `toLowerCase` merges the pair and answers S5 with the wrong title.",
-      "name": "resolve_ascii_fold_keeps_the_two_umlaut_spellings_apart"
+      "comment": "`UNIQUE(alias COLLATE NOCASE)` folds ASCII only, so `Ärger` (S6) and `ärger` (S5) are two rows, and an alias spelled as asked comes first: `Ärger` answers S6. S5 is seeded FIRST, so a resolver that only compares without case answers S5 with the wrong title.",
+      "name": "resolve_keeps_two_umlaut_spellings_apart"
     },
     {
       "args": {
@@ -372,6 +380,18 @@
     },
     {
       "args": {
+        "alias": "öl",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "resolve_page_by_alias",
+      "comment": "No alias is spelled `öl`, so S5's `Öl` answers: the case of a letter outside ASCII finds a page when nothing is spelled as asked.",
+      "name": "resolve_finds_the_other_case_of_an_umlaut"
+    },
+    {
+      "args": {
         "prefix": "Ärg",
         "scope": {
           "kind": "active",
@@ -379,8 +399,8 @@
         }
       },
       "command": "list_page_aliases_by_prefix",
-      "comment": "`LIKE '%Ärg%' COLLATE NOCASE` folds `A`-`Z` only, so the capital-Ä query reaches S6's `Ärger` and NOT S5's `ärger`. A `toLowerCase` fold answers both rows.",
-      "name": "prefix_ascii_fold_reaches_one_spelling_at_a_time"
+      "comment": "The case of a letter outside ASCII counts no more than of one inside it: the capital-Ä query reaches S6's `Ärger` and S5's `ärger`, where a `LIKE` alone, which folds `A`-`Z` only, reaches the first.",
+      "name": "prefix_reaches_both_umlaut_spellings"
     },
     {
       "args": {
@@ -391,8 +411,8 @@
         }
       },
       "command": "list_page_aliases_by_prefix",
-      "comment": "The lowercase arm: S5's `ärger` alone. Paired with the step above so neither arm is a half-covered match.",
-      "name": "prefix_lower_spelling_is_the_other_arm"
+      "comment": "The lowercase arm answers the same two rows, so neither spelling is the one that is folded.",
+      "name": "prefix_lower_spelling_reaches_both_too"
     },
     {
       "args": {

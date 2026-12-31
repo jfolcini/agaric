@@ -870,7 +870,7 @@ async fn merge_ctx<'a>(
         blocks_total: 0,
         lines,
         warnings: Vec::new(),
-        folder: false,
+        folder: merged.defers,
         deferred: Vec::new(),
     })
 }
@@ -887,13 +887,19 @@ async fn finish_merged_import(
         page_id,
         title,
         mut saved,
-        source,
+        mut source,
+        defers,
     } = merged;
+    // Found by their text, so before `finish_merge` edits it.
+    let marked = std::mem::take(&mut source.marked);
+    let (collapsed, anchors) = find_marked_blocks(&ctx, marked).await?;
     let ops = finish_merge(&mut ctx, &source, vault_files).await?;
     saved.op_refs.extend(ops);
-    let collapsed = fold_ids(&ctx, source.collapsed).await?;
     let mut result = merged_result(ctx.progress, page_id, title, saved);
-    result.collapsed = collapsed;
+    (result.collapsed, result.anchors) = (collapsed, anchors);
+    if defers {
+        result.deferred = deferred_logseq_refs(&ctx).await?;
+    }
     result.warnings.extend(ctx.warnings);
     Ok(result)
 }

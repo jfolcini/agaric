@@ -75,8 +75,8 @@ pub(super) struct MergeSource {
     pub(super) block_files: Vec<(String, String)>,
     /// The `^name` blocks the save creates, which its links refer to.
     pub(super) named: Vec<NewNamedBlock>,
-    /// The blocks an outline file folds ([`link_outline_ids`]).
-    pub(super) collapsed: Vec<Fold>,
+    /// The blocks an outline file folds or names ([`link_outline_ids`]).
+    pub(super) marked: Vec<Marked>,
 }
 
 /// `text`, a file's lines less its title, as a buffer save reads what an
@@ -99,7 +99,7 @@ pub(super) fn merge_source(
         page_files: Vec::new(),
         block_files: Vec::new(),
         named: Vec::new(),
-        collapsed: Vec::new(),
+        marked: Vec::new(),
     };
     let fence = import::foreign_front_matter_fence(text, true, names)
         .and_then(|(yaml, len)| Some((yaml, text.get(len..)?)));

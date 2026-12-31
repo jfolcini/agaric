@@ -399,6 +399,44 @@ async fn a_title_an_earlier_file_of_the_run_wrote_is_imported_as_title_2() {
     mat.shutdown();
 }
 
+/// Red: files of one title that made `Meeting` and `Meeting (2)` update both
+/// when the run is repeated, where the second made a `Meeting (3)`, and the
+/// import dialog's read names both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_notes_of_one_title_update_their_pages_when_imported_again() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    dup_page(&pool, &mat, "Standup").await;
+    let dir = dir.path();
+    let first = import_in_run(&pool, &mat, dir, ("Meeting.md", "one"), &[]).await;
+    let run = [first.page_id.clone()];
+    let second = import_in_run(&pool, &mat, dir, ("Meeting.md", "two"), &run).await;
+
+    let names = vec!["Meeting.md".to_string(); 3];
+    let merges = list_import_merges_inner(&pool, TEST_SPACE_ID, names)
+        .await
+        .unwrap();
+    let merges: Vec<_> = merges.into_iter().map(|page| page.title).collect();
+    assert_eq!(merges, ["Meeting", "Meeting (2)"]);
+
+    let again = import_in_run(&pool, &mat, dir, ("Meeting.md", "one"), &[]).await;
+    let run = [again.page_id.clone()];
+    let edited = import_in_run(&pool, &mat, dir, ("Meeting.md", "two, edited"), &run).await;
+    assert_eq!(again.page_id, first.page_id);
+    assert_eq!(edited.page_id, second.page_id);
+    assert_eq!(
+        edited.warnings,
+        [
+            "an earlier file of this import wrote the page 'Meeting'; the file was imported as \
+             'Meeting (2)'"
+        ],
+        "the page may be the user's own, so the import names it"
+    );
+    assert_eq!(contents(&pool, &second.page_id).await, ["two, edited"]);
+    assert!(pages_titled(&pool, "Meeting (3)").await.is_empty());
+    mat.shutdown();
+}
+
 /// The import dialog's read lists the pages an import of the files merges
 /// into: each file's title's page that holds content, matched as the import
 /// matches it (case-folded, never by alias), once each, in file order.
@@ -1031,6 +1069,48 @@ async fn a_merged_files_obsidian_anchor_on_a_new_block_is_its_ref() {
     let fresh = &kids[1].0;
     let texts: Vec<&str> = kids.iter().map(|(_, text)| text.as_str()).collect();
     assert_eq!(texts, ["old", "fresh", &format!("see (({fresh}))")]);
+    mat.shutdown();
+}
+
+/// A value the new block's property refuses becomes a line of its text, and
+/// the block is still the one its `^name` and its fold are of.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_block_keeping_a_refused_value_as_text_keeps_its_anchor_and_its_fold() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Notes").await;
+    dup_child(&pool, &mat, &page, "old").await;
+    let graph = dup_page(&pool, &mat, "Graph").await;
+    dup_child(&pool, &mat, &graph, "old").await;
+    let refused = "fresh\npriority:: urgent";
+
+    let md = "- old\n- fresh ^two\n  priority:: urgent\n- see [[Notes#^two]]\n";
+    let result = import(&pool, &mat, dir.path(), "Notes.md", md)
+        .await
+        .unwrap();
+    assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
+    let kids = children(&pool, page.as_str()).await;
+    let texts: Vec<&str> = kids.iter().map(|(_, text)| text.as_str()).collect();
+    let link = format!("see (({}))", kids[1].0);
+    assert_eq!(texts, ["old", refused, &link]);
+
+    // The block of exactly the named text is the one, over one that keeps more.
+    let twins = dup_page(&pool, &mat, "Twins").await;
+    dup_child(&pool, &mat, &twins, "old").await;
+    let md = "- old\n- fresh ^two\n- fresh\n  priority:: urgent\n- see [[Twins#^two]]\n";
+    import(&pool, &mat, dir.path(), "Twins.md", md)
+        .await
+        .unwrap();
+    let kids = children(&pool, twins.as_str()).await;
+    assert_eq!(kids[3].1, format!("see (({}))", kids[1].0));
+
+    let md = "- old\n- fresh\n  priority:: urgent\n  collapsed:: true\n\t- under\n";
+    let result = import_outline(&pool, &mat, dir.path(), "Graph.md", md)
+        .await
+        .unwrap();
+    let kids = children(&pool, graph.as_str()).await;
+    assert_eq!(kids[1].1, refused);
+    assert_eq!(result.collapsed, [kids[1].0.clone()]);
     mat.shutdown();
 }
 
