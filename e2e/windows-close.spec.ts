@@ -32,9 +32,9 @@ import {
 } from './helpers'
 import { modeSwitch, PAGE_EDITOR } from './page-mode'
 
-const holdExits = (page: Page) =>
+const holdExits = (page: Page, what = '[role="dialog"]') =>
   page.addStyleTag({
-    content: '[role="dialog"][data-state="closed"] { animation-play-state: paused !important; }',
+    content: `${what}[data-state="closed"] { animation-play-state: paused !important; }`,
   })
 
 const endExit = (dialog: Locator) =>
@@ -393,9 +393,7 @@ test.describe('A closing overlay holds its last frame @editor @pages @search @se
         await expect(part).toHaveCSS('animation-fill-mode', 'none')
       }
 
-      await page.addStyleTag({
-        content: '[data-state="closed"] { animation-play-state: paused !important; }',
-      })
+      await holdExits(page, '')
       await close(page)
       for (const part of parts) {
         await expect(part).toHaveAttribute('data-state', 'closed')
