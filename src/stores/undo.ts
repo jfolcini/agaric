@@ -111,6 +111,8 @@ export interface UndoStackEntry {
   offPage?: boolean | undefined
   /** What its message calls it (`undo.op.*`), where its ops alone do not say: a card's move. */
   name?: string | undefined
+  /** Pushed by a `merge: false` action: what was written before it is no part of it. */
+  apart?: boolean | undefined
 }
 
 interface PageUndoState {
@@ -340,6 +342,26 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
   const idx = undoStack.indexOf(entry)
   if (idx < 0) return undoStack
   return [...undoStack.slice(0, idx), ...undoStack.slice(idx + 1)]
+}
+
+/** Whether all of `entry` was written after `refs`. */
+function isNewer(entry: UndoStackEntry, refs: readonly OpRef[] | undefined): boolean {
+  const last = refs?.at(-1)
+  const first = entry.refs?.[0]
+  return first !== undefined && first.device_id === last?.device_id && first.seq > last.seq
+}
+
+/**
+ * The entries above and below the place of a write of `refs`: a newer change can have answered
+ * before it, and stays above it unless the write is part of it (`joins`).
+ */
+function splitAtPlace(
+  undoStack: UndoStackEntry[],
+  refs: readonly OpRef[] | undefined,
+  joins: (entry: UndoStackEntry) => boolean,
+): [newer: UndoStackEntry[], older: UndoStackEntry[]] {
+  const place = undoStack.findIndex((entry) => joins(entry) || !isNewer(entry, refs))
+  return place === -1 ? [undoStack, []] : [undoStack.slice(0, place), undoStack.slice(place)]
 }
 
 /** The stack without the entries' `undone` refs; itself where it holds none. */
@@ -808,21 +830,31 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       // What follows a change at once joins it, unless one of them was made outside the page.
       const inTime = (top: UndoStackEntry) =>
         !opens && !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
+      const isSameKey = (top: UndoStackEntry) =>
+        coalesceKey !== undefined && top.coalesceKey === coalesceKey
+      const apart = !merge || undefined
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
       const joinable = opens && !action?.opened ? undefined : joined
       set((state) => {
+        let written: UndoStackEntry[] = []
         let pages = setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
-          const top = base.undoStack[0]
+          const [newer, older] = splitAtPlace(
+            base.undoStack,
+            opRefs,
+            (entry) =>
+              entry === joinable || isSameKey(entry) || (merge && !entry.apart && inTime(entry)),
+          )
+          const top = older[0]
+          const at = Math.min(now, ...newer.map((entry) => entry.at))
           // Never coalesce into the entry an in-flight `undo()` is reverting
           // (see `undoInProgressEntry`); push a fresh entry above it instead.
           const topIsInFlightUndo = undoInProgressEntry.get(pageId) === top
           const growable =
             top !== undefined && !topIsInFlightUndo && !changedAfter(state, pageId, top)
-          const sameKeyGroup =
-            growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
+          const sameKeyGroup = growable && isSameKey(top)
           const withinWindow = growable && inTime(top)
           const sameAction = !topIsInFlightUndo && joinable === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
@@ -832,7 +864,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             opRefs === undefined ||
             top.refs.length + opRefs.length <=
               (sameAction ? MAX_REVERT_OPS : MAX_COALESCED_UNDO_REFS)
-          let undoStack: UndoStackEntry[]
+          let entry: UndoStackEntry
           if (
             merge &&
             top !== undefined &&
@@ -842,26 +874,27 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             // The merged entry stays ref-addressed only if both sides carry
             // refs; otherwise the positional fallback reverts the burst, which
             // the backend groups over the same window.
-            const merged: UndoStackEntry =
+            entry =
               top.refs !== null && opRefs !== undefined
-                ? { refs: [...top.refs, ...opRefs], at: now, coalesceKey }
-                : { refs: null, at: now, coalesceKey }
-            merged.offPage = offPage || top.offPage
+                ? { refs: [...top.refs, ...opRefs], at, coalesceKey }
+                : { refs: null, at, coalesceKey }
+            entry.offPage = offPage || top.offPage
+            entry.apart = top.apart
             // A new card's text is part of the new card; another change is not.
-            if (sameKeyGroup) merged.name = top.name
-            undoStack = [merged, ...base.undoStack.slice(1)]
+            if (sameKeyGroup) entry.name = top.name
+            older.shift()
           } else {
-            const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage, name }
-            undoStack = [pushed, ...base.undoStack].slice(0, MAX_UNDO_STACK)
+            entry = { refs: opRefs ?? null, at, coalesceKey, offPage, name, apart }
           }
-          if (action) Object.assign(action, { entry: undoStack[0] }, opens && { opened: true })
+          written = [entry]
+          const undoStack = [...newer, entry, ...older].slice(0, MAX_UNDO_STACK)
+          if (action) Object.assign(action, { entry }, opens && { opened: true })
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
         })
-        const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []
         for (const id of otherPages) {
           pages = setPageState(pages, id, (current = emptyPageState()) => ({
             ...current,
-            undoStack: [...entries, ...current.undoStack.filter((e) => e !== joined)],
+            undoStack: [...written, ...current.undoStack.filter((e) => e !== joined)],
             redoStack: [],
             redoGroupSizes: [],
           }))

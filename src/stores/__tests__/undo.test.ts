@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import {
@@ -1262,6 +1262,33 @@ describe('useUndoStore', () => {
 
         onNewAction('page1', [ref(3)])
         expect(names()).toEqual([undefined])
+      })
+
+      it('a save answered after a newer change goes under it, with the typing before it', () => {
+        const { onNewAction } = useUndoStore.getState()
+        onNewAction('page1', [ref(1)], 'edit:A')
+        onNewAction('page1', [ref(3)], undefined, { merge: false })
+        onNewAction('page1', [ref(2)], 'edit:A')
+        onNewAction('page1', [ref(4)], undefined, { merge: false })
+        const stack = useUndoStore.getState().pages.get('page1')?.undoStack
+        expect(stack?.map((entry) => entry.refs)).toEqual([[ref(4)], [ref(3)], [ref(1), ref(2)]])
+      })
+
+      it('of two late answers of one burst the older one joins, and after the burst it goes under', () => {
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+        onTestFinished(() => now.mockRestore())
+        const { onNewAction } = useUndoStore.getState()
+        const refsOf = () =>
+          useUndoStore
+            .getState()
+            .pages.get('page1')
+            ?.undoStack.map((entry) => entry.refs)
+        onNewAction('page1', [ref(3)], 'edit:B')
+        onNewAction('page1', [ref(2)], 'edit:A')
+        expect(refsOf()).toEqual([[ref(3), ref(2)]])
+        now.mockReturnValue(1_000_000 + UNDO_GROUP_WINDOW_MS + 1)
+        onNewAction('page1', [ref(1)], 'edit:C')
+        expect(refsOf()?.at(-1)).toEqual([ref(1)])
       })
 
       it('a DIFFERENT coalesceKey (another block) does NOT merge across the window gap', () => {
