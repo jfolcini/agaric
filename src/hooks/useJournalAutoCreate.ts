@@ -113,8 +113,7 @@ function makeDay({ makingRef, spaceId, handleAddBlock }: Starts, dateStr: string
   if (makingRef.current?.claim === claim) return makingRef.current.created
   // A day just made has the caret where its template puts it, not in its blank last line.
   useJournalStore.setState({ caretInBlankToday: false })
-  const created = found === undefined ? handleAddBlock(dateStr) : handleAddBlock(dateStr, found)
-  const day: Making = { claim, created }
+  const day: Making = { claim, created: handleAddBlock(dateStr, found) }
   makingRef.current = day
   void day.created.then((done) => {
     if (!done && makingRef.current === day) makingRef.current = null

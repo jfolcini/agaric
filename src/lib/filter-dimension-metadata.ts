@@ -37,9 +37,21 @@ export function getPriorityChoices(): string[] {
   return [...PRIORITY_LEVELS]
 }
 
+/** A date choice. Saved filters hold its English name, and a renamed or removed one has no label. */
+export type DateChoice =
+  | 'Today'
+  | 'This week'
+  | 'This month'
+  | 'Overdue'
+  | 'Next 7 days'
+  | 'Next 14 days'
+  | 'Next 30 days'
+  | 'Last 7 days'
+  | 'Last 30 days'
+
 export const DIMENSION_OPTIONS: Record<
   AgendaFilterDimension,
-  { labelKey: string; choices: string[] | null | (() => string[]) }
+  { labelKey: string; choices: DateChoice[] | null | (() => string[]) }
 > = {
   status: { labelKey: 'agendaFilter.status', choices: getTaskStates },
   priority: { labelKey: 'agendaFilter.priority', choices: getPriorityChoices },

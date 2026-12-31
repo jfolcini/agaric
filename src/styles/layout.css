@@ -353,7 +353,7 @@
     @variant coarse {
       @media (max-width: 767px) {
         --nav-bar-h: 4rem;
-        --message-room: 4rem;
+        --message-room: 4.5rem;
       }
       @media (max-device-height: 499px) {
         --nav-bar-h: 3rem;

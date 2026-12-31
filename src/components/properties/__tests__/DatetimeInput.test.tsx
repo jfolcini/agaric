@@ -211,3 +211,20 @@ it.each([
   await waitFor(() => expect(dateField()).toHaveFocus())
   expect(onCommit).toHaveBeenCalledTimes(written)
 })
+
+it('Escape that only closes the calendar keeps a typed time, and Escape on the date drops it', async () => {
+  const user = userEvent.setup()
+  render(<DatetimeInput ariaLabel="standup" value={null} onCommit={vi.fn()} />)
+
+  await user.type(timeField(), '0930')
+  await user.click(dateField())
+  await screen.findByRole('grid')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(dateField()).toHaveFocus())
+  expect(screen.queryByRole('grid')).toBeNull()
+  expect(timeField()).toHaveValue('09:30')
+
+  // Nothing is left to close: this one leaves the field, as in the time.
+  await user.keyboard('{Escape}')
+  expect(timeField()).toHaveValue('')
+})

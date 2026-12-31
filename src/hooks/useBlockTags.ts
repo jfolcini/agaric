@@ -228,6 +228,7 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
         return
       }
       let tagId: string
+      // The app's end waits for this one too, or a quit here would create the tag and not apply it.
       const created = holdUndo(pageStore.getState().rootParentId)
       try {
         const resp = unwrap(

@@ -30,6 +30,7 @@ import {
   ALL_DIMENSIONS,
   type AgendaFilter,
   type AgendaFilterDimension,
+  type DateChoice,
   DIMENSION_OPTIONS,
   dimensionLabel,
 } from '@/lib/filter-dimension-metadata'
@@ -57,7 +58,7 @@ function formatPropertyPill(values: string[], t: TFunction): string {
 }
 
 /** The date choices, each stored by its English name: its words in the reader's language. */
-const NAMED_WINDOWS: Record<string, [key: string, days?: number]> = {
+const NAMED_WINDOWS: Record<DateChoice, [key: string, days?: number]> = {
   Today: ['agenda.today'],
   Overdue: ['agenda.overdue'],
   'This week': ['duePanel.tabThisWeek'],
@@ -69,15 +70,16 @@ const NAMED_WINDOWS: Record<string, [key: string, days?: number]> = {
   'Last 30 days': ['agendaFilter.lastDays', 30],
 }
 
-function dateChoiceLabel(value: string): string {
-  const [key, days] = NAMED_WINDOWS[value] ?? [value]
+function dateChoiceLabel(choice: DateChoice): string {
+  const [key, days] = NAMED_WINDOWS[choice]
   return i18n.t(key, { days })
 }
 
 /** What a choice is called: a priority as its badge calls it. */
 function choiceLabel(dimension: AgendaFilterDimension, value: string): string {
   if (dimension === 'priority') return priorityLabel(value)
-  return dimension.endsWith('Date') ? dateChoiceLabel(value) : value
+  // A date filter's values are its picker's choices.
+  return dimension.endsWith('Date') ? dateChoiceLabel(value as DateChoice) : value
 }
 
 function choicePill({ dimension, values }: AgendaFilter): string {

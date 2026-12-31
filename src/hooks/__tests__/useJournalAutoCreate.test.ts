@@ -85,7 +85,7 @@ describe('useJournalAutoCreate', () => {
 
       rerender({ ...opts, hasJournalTemplate: false })
       await waitFor(() => {
-        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr)
+        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
       })
       expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
     })
@@ -96,7 +96,7 @@ describe('useJournalAutoCreate', () => {
       const opts = makeOptions({ pageMapFetchedThisMount: true })
       renderHook(() => useJournalAutoCreate(opts))
       await waitFor(() => {
-        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr)
+        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
       })
       expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
       expect(probeCalls()).toHaveLength(0)
@@ -118,7 +118,7 @@ describe('useJournalAutoCreate', () => {
       const opts = makeOptions({ pageMapFetchedThisMount: false })
       renderHook(() => useJournalAutoCreate(opts))
       await waitFor(() => {
-        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr)
+        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
       })
       expect(probeCalls()).toHaveLength(1)
     })
@@ -289,7 +289,7 @@ describe('useJournalAutoCreate', () => {
       switchToSpaceB()
 
       await waitFor(() => {
-        expect(handleAddBlock).toHaveBeenCalledWith(todayStr)
+        expect(handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
       })
       // B's fresh map lands after the create: the claim keeps it to one.
       await waitFor(() => {
@@ -309,7 +309,7 @@ describe('useJournalAutoCreate', () => {
       })
 
       await waitFor(() => {
-        expect(handleAddBlock).toHaveBeenCalledWith(todayStr)
+        expect(handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
       })
       expect(handleAddBlock).toHaveBeenCalledTimes(1)
       expect(probeCalls()).toHaveLength(0)
@@ -356,7 +356,7 @@ describe('useJournalAutoCreate', () => {
     const opts = makeOptions()
     renderHook(() => useJournalAutoCreate(opts))
     await waitFor(() => {
-      expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr)
+      expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr, undefined)
     })
   })
 
@@ -588,7 +588,7 @@ describe('useJournalAutoCreate', () => {
     })
 
     await waitFor(() => {
-      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr)
+      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, undefined)
     })
   })
 
@@ -616,7 +616,7 @@ describe('useJournalAutoCreate', () => {
       const opts = makeOptions({ currentDate: pastDate })
       renderHook(() => useJournalAutoCreate(opts))
       type('n', 'o', 'w')
-      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr))
+      await waitFor(() => expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, undefined))
       type('!')
       await caretComes()
       expect(editor.getText()).toBe('now!')
@@ -838,7 +838,7 @@ describe('useJournalAutoCreate', () => {
     await waitFor(() => {
       expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
     })
-    expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr)
+    expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, undefined)
 
     // The race is at the probe level — both probes fired…
     const probes = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'get_journal_page_by_date')
@@ -868,7 +868,7 @@ describe('useJournalAutoCreate', () => {
     })
 
     await waitFor(() => {
-      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr)
+      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, undefined)
     })
   })
 
@@ -997,7 +997,7 @@ describe('useJournalAutoCreate', () => {
     })
 
     await waitFor(() => {
-      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr)
+      expect(opts.handleAddBlock).toHaveBeenCalledWith(pastDateStr, undefined)
     })
     button.remove()
   })
