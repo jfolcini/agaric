@@ -209,8 +209,8 @@ const isWhole = (date: Locator) => date.evaluate((el) => el.scrollWidth <= el.cl
 
 for (const { width, week, across } of [
   { width: 320, week: LONG_DATES.en.days, across: LONG_DATES.en.across },
-  { width: 360, week: LONG_DATES.en.week, across: LONG_DATES.en.acrossLong },
-  { width: 380, week: LONG_DATES.en.week, across: LONG_DATES.en.acrossLong },
+  { width: 360, week: LONG_DATES.en.week, across: LONG_DATES.en.across },
+  { width: 390, week: LONG_DATES.en.week, across: LONG_DATES.en.across },
 ]) {
   test(`a ${width} px window with a mouse says the whole date @journal`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -232,8 +232,32 @@ for (const { width, week, across } of [
     // Back stays; Forward has the mouse's button and its key.
     await expect(topBar(page).getByRole('button', { name: 'Back', exact: true })).toBeVisible()
     await expect(topBar(page).getByRole('button', { name: 'Forward', exact: true })).toHaveCount(
-      width < 380 ? 0 : 1,
+      width < 390 ? 0 : 1,
     )
+  })
+}
+
+for (const [width, across] of [
+  [361, LONG_DATES.pt.across],
+  [380, LONG_DATES.pt.across],
+  [390, LONG_DATES.pt.across],
+  [463, LONG_DATES.pt.across],
+  [464, LONG_DATES.pt.acrossLong],
+] as const) {
+  test(`a week over two months is whole in Portuguese in a ${width} px window with a mouse @journal`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('agaric-language', 'pt'))
+    await page.setViewportSize({ width, height: 800 })
+    await page.clock.setFixedTime(new Date('2026-09-30T10:00:00'))
+    await waitForBoot(page)
+    await topBar(page)
+      .getByRole('button', { name: /^Modo de visualização do diário/ })
+      .click()
+    await page.locator('[data-slot="popover-content"] li button').nth(1).click()
+    const date = page.getByTestId('date-display')
+    await expect(date).toHaveText(across, { useInnerText: true })
+    expect(await isWhole(date)).toBe(true)
   })
 }
 

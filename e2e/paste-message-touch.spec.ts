@@ -3,7 +3,7 @@ import { devices, type Page } from '@playwright/test'
 import { emitMockEvent, expect, focusBlockById, pasteText, test, waitForBoot } from './helpers'
 import { openPageByTitle, seedPage } from './page-mode'
 
-/** On touch the message that says how many blocks were pasted covers neither the toolbar nor the cursor. */
+/** On touch the message that says how many blocks were pasted covers neither the toolbar nor the cursor's row. */
 
 const LINES = Array.from({ length: 30 }, (_, i) => `line ${i}`)
 
@@ -13,7 +13,8 @@ const LINES = Array.from({ length: 30 }, (_, i) => `line ${i}`)
  */
 const covered = (page: Page) =>
   page.evaluate(() => {
-    const message = document.querySelector('[data-sonner-toast]') as HTMLElement
+    const message = document.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]')
+    if (message === null) return null
     const bottom = (message.parentElement as Element).getBoundingClientRect().bottom
     const { left, right } = message.getBoundingClientRect()
     const over = { top: bottom - message.offsetHeight, bottom, left, right }
@@ -23,11 +24,13 @@ const covered = (page: Page) =>
         on.top < over.bottom &&
         on.right >= over.left &&
         on.left < over.right)
+    const row = getSelection()?.focusNode?.parentElement?.closest('li')?.getBoundingClientRect()
     return {
       toolbar: lies(
         document.querySelector('.formatting-toolbar[data-pinned]')?.getBoundingClientRect(),
       ),
       cursor: lies(getSelection()?.getRangeAt(0).getBoundingClientRect()),
+      row: lies(row),
     }
   })
 
@@ -48,7 +51,38 @@ for (const [name, device] of [
       await pasteText(page.locator('[data-testid="block-editor"] .ProseMirror'), LINES.join('\n\n'))
 
       await expect(page.locator('[data-sonner-toast]')).toContainText('Pasted 30 blocks')
-      await expect.poll(() => covered(page)).toEqual({ toolbar: false, cursor: false })
+      await expect.poll(() => covered(page)).toMatchObject({ toolbar: false, cursor: false })
+    })
+
+    test('nor does it lie on that row where only the words are clear of it', async ({ page }) => {
+      await waitForBoot(page)
+      const { ids } = await seedPage(
+        page,
+        'Pasted on touch',
+        LINES.map((line) => [0, line]),
+      )
+      await openPageByTitle(page, 'Pasted on touch')
+      await focusBlockById(page, ids[12] as string)
+      const editor = page.locator('[data-testid="block-editor"] .ProseMirror')
+      await pasteText(editor, 'one\n\ntwo')
+      const message = page.locator('[data-sonner-toast][data-front="true"]')
+      await expect(message).toContainText('Pasted 2 blocks')
+      // The next paste puts the cursor a row down, its words ending where the message begins.
+      await message.evaluate((el: HTMLElement) => {
+        const words = getSelection()?.getRangeAt(0).getBoundingClientRect() as DOMRect
+        const top = (el.parentElement as Element).getBoundingClientRect().bottom - el.offsetHeight
+        const row = getSelection()?.focusNode?.parentElement?.closest('li') as Element
+        const scroller = row.closest('[data-slot="scroll-area-viewport"]') as Element
+        scroller.scrollTop += words.bottom + row.getBoundingClientRect().height - top + 1
+      })
+      // Not pressed, which would take the focus from the block.
+      await message.getByRole('button', { name: 'Close' }).dispatchEvent('click')
+      await expect(message).toHaveCount(0)
+      await pasteText(editor, 'three\n\nfour')
+      await expect(message).toBeVisible()
+      const free = { toolbar: false, cursor: false, row: false }
+      // Before the message goes, or a failure would name none.
+      await expect.poll(() => covered(page), { timeout: 3000 }).toEqual(free)
     })
   })
 }

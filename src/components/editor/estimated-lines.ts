@@ -6,8 +6,10 @@
 
 /** Characters on a line of the reading column (`max-w-reading`). */
 const LINE = 84
-/** The room a character takes in a window narrower than the column: 45 characters on a phone. */
-const CHARACTER_PX = 8.6
+/** The room a character takes in a view narrower than the column, line ends included. */
+const CHARACTER_PX = 8.2
+/** What the view keeps free on both sides of the text. */
+const SIDES_PX = 64
 /** `--indent-width`, which each level takes from the line. */
 const INDENT_PX = 24
 
@@ -18,10 +20,10 @@ const TABLE_ROW_LINES = 1.4
 /** The frame and the bar of a code block. */
 const CODE_FRAME_LINES = 2
 
-export function estimatedLines(content: string, windowWidth: number, depth: number): number {
+export function estimatedLines(content: string, viewWidth: number, depth: number): number {
   const perLine = Math.max(
     1,
-    Math.min(LINE, windowWidth / CHARACTER_PX) - (depth * INDENT_PX) / CHARACTER_PX,
+    Math.min(LINE, (viewWidth - SIDES_PX) / CHARACTER_PX) - (depth * INDENT_PX) / CHARACTER_PX,
   )
   let lines = 0
   let inCode = false
@@ -44,8 +46,12 @@ export function estimatedLines(content: string, windowWidth: number, depth: numb
   return lines
 }
 
-/** The height of a row of `content` in the window as it is, in the text's own measures. */
+/**
+ * The height of a row of `content` in the view as it is, in the text's own measures. The sidebar
+ * and the side pane take their room from the view, not from the window.
+ */
 export function estimatedRowHeight(content: string | null, depth: number): string {
-  const lines = estimatedLines(content ?? '', window.innerWidth, depth)
+  const viewWidth = document.getElementById('main-content')?.clientWidth ?? window.innerWidth
+  const lines = estimatedLines(content ?? '', viewWidth, depth)
   return `calc(var(--block-first-line) * ${lines} + 2 * var(--block-pad))`
 }

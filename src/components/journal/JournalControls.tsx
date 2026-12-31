@@ -172,12 +172,13 @@ export function JournalControls(): React.ReactElement {
     }
     const numeric = dateFormatter({ day: 'numeric', month: 'numeric' })
     const text = `${numeric.format(start)}–${numeric.format(end)}`
+    // With a mouse the bar has a Forward button too, so the months give way sooner.
     // A range over two years names both of them, which no bar as narrow has room for.
     return isSameYear(start, end)
       ? either(
           text,
-          'max-[360px]:hidden coarse:max-[412px]:hidden coarse:md:max-[820px]:hidden',
-          'hidden max-[360px]:inline coarse:max-[412px]:inline coarse:md:max-[820px]:inline',
+          'not-coarse:max-[464px]:hidden coarse:max-[412px]:hidden coarse:md:max-[820px]:hidden',
+          'hidden not-coarse:max-[464px]:inline coarse:max-[412px]:inline coarse:md:max-[820px]:inline',
         )
       : either(text, 'max-sm:hidden', 'hidden max-sm:inline')
   }

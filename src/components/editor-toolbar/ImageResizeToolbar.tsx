@@ -83,15 +83,27 @@ export function ImageResizeToolbar({
     if (picture && bar.offsetWidth > picture.clientWidth) setAbove(true)
   }, [])
   // Over the middle of its picture, but never past the edge of the view, where a small picture at
-  // the side of a phone would have it. After each render: a new size or place moves the picture.
+  // the side of a phone would have it. After each render, as a new size or place moves the picture,
+  // and as the view's own size changes: a phone turned, the side pane dragged wider.
   useLayoutEffect(() => {
     const bar = barRef.current
     if (!bar) return
-    bar.style.transform = ''
-    const { left, right } = bar.getBoundingClientRect()
-    const view = (scrollParentY(bar) ?? document.documentElement).getBoundingClientRect()
-    const shift = Math.max(view.left + BAR_ROOM - left, Math.min(0, view.right - BAR_ROOM - right))
-    if (shift !== 0) bar.style.transform = `translateX(${shift}px)`
+    const scrolling = scrollParentY(bar) ?? document.documentElement
+    const fit = () => {
+      const view = scrolling.getBoundingClientRect()
+      bar.style.maxWidth = `${view.width - 2 * BAR_ROOM}px`
+      bar.style.transform = ''
+      const { left, right } = bar.getBoundingClientRect()
+      const shift = Math.max(
+        view.left + BAR_ROOM - left,
+        Math.min(0, view.right - BAR_ROOM - right),
+      )
+      if (shift !== 0) bar.style.transform = `translateX(${shift}px)`
+    }
+    fit()
+    const resized = new ResizeObserver(fit)
+    resized.observe(scrolling)
+    return () => resized.disconnect()
   })
 
   const handleWidth = useCallback(
@@ -126,13 +138,13 @@ export function ImageResizeToolbar({
     <div
       ref={place}
       className={cn(
-        'absolute left-1/2 z-10 -translate-x-1/2',
+        'absolute left-1/2 z-10 w-max -translate-x-1/2',
         above ? 'bottom-full pb-2' : 'top-2',
       )}
     >
       <div
-        // Two lines on a phone too narrow for one.
-        className="flex w-max max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
+        // Two lines in a view too narrow for one.
+        className="flex flex-wrap items-center gap-1 whitespace-nowrap rounded-md bg-popover border border-border shadow-(--shadow-floating) p-1"
         data-testid="image-resize-toolbar"
       >
         <ToggleGroup

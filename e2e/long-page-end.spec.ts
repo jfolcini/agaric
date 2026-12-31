@@ -19,28 +19,34 @@ function text(i: number): string {
   return `${i} ${WORDS.repeat(5)}`.slice(0, [70, 30, 160, 400, 80, 240, 15, 100][i % 8])
 }
 
-test('End reaches the last block of a long page the first time @editor @pages', async ({
-  page,
-}) => {
-  await waitForBoot(page)
-  const rows = [...Array.from({ length: 79 }, (_, i) => text(i)), LAST]
-  const { ids } = await seedPage(
+for (const { name, width } of [
+  { name: 'a wide window', width: 1280 },
+  { name: 'a window whose sidebar leaves the page little room', width: 768 },
+]) {
+  test(`End reaches the last block of a long page the first time, in ${name} @editor @pages`, async ({
     page,
-    TITLE,
-    rows.map((row) => [0, row] as const),
-  )
-  await openPageByTitle(page, TITLE)
-  await expect(page.getByTestId('block-static').first()).toBeVisible()
-  await expect(page.locator(`li[data-block-id="${ids.at(-1)}"]`)).toHaveAttribute(
-    'data-placeholder',
-    '',
-  )
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await waitForBoot(page)
+    const rows = [...Array.from({ length: 79 }, (_, i) => text(i)), LAST]
+    const { ids } = await seedPage(
+      page,
+      TITLE,
+      rows.map((row) => [0, row] as const),
+    )
+    await openPageByTitle(page, TITLE)
+    await expect(page.getByTestId('block-static').first()).toBeVisible()
+    await expect(page.locator(`li[data-block-id="${ids.at(-1)}"]`)).toHaveAttribute(
+      'data-placeholder',
+      '',
+    )
 
-  await page.locator('#main-content').focus()
-  await page.keyboard.press('End')
-  const last = page.getByTestId('block-static').filter({ hasText: LAST })
-  await expect(last).toBeInViewport({ ratio: 1 })
-  // Still there once the rows round it are drawn and have their own heights.
-  await expect(page.locator('li[data-placeholder]:near(li:last-child, 100)')).toHaveCount(0)
-  await expect(last).toBeInViewport({ ratio: 1 })
-})
+    await page.locator('#main-content').focus()
+    await page.keyboard.press('End')
+    const last = page.getByTestId('block-static').filter({ hasText: LAST })
+    await expect(last).toBeInViewport({ ratio: 1 })
+    // Still there once the rows round it are drawn and have their own heights.
+    await expect(page.locator('li[data-placeholder]:near(li:last-child, 100)')).toHaveCount(0)
+    await expect(last).toBeInViewport({ ratio: 1 })
+  })
+}

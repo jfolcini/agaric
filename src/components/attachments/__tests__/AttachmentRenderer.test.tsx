@@ -282,7 +282,7 @@ describe('AttachmentRenderer', () => {
     expect(files?.className).not.toMatch(/justify-/)
   })
 
-  it('shows the image resize toolbar on the hovered picture of two alone', async () => {
+  it('shows the image resize toolbar on the hovered picture of two alone, then on the focused one again', async () => {
     render(
       <AttachmentRenderer
         {...baseProps}
@@ -290,12 +290,19 @@ describe('AttachmentRenderer', () => {
       />,
     )
     await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2))
-    const second = screen.getAllByTestId('image-resize-wrapper')[1] as HTMLElement
+    const [first, second] = screen.getAllByTestId('image-resize-wrapper') as [
+      HTMLElement,
+      HTMLElement,
+    ]
     // The first keeps the focus it got back from the viewer.
-    act(() => (screen.getAllByTestId('image-resize-wrapper')[0] as HTMLElement).focus())
+    act(() => first.focus())
     fireEvent.pointerEnter(second, { pointerType: 'mouse' })
     expect(screen.getAllByTestId('image-resize-toolbar')).toEqual([
       within(second).getByTestId('image-resize-toolbar'),
+    ])
+    fireEvent.pointerLeave(second, { pointerType: 'mouse' })
+    expect(screen.getAllByTestId('image-resize-toolbar')).toEqual([
+      within(first).getByTestId('image-resize-toolbar'),
     ])
   })
 
