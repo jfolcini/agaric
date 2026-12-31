@@ -38,8 +38,9 @@ import { logger } from '@/lib/logger'
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    // Every failed read is logged here, so no `queryFn` logs its own. The message names the
-    // query: the logger limits how often one message is written.
+    // Every read that throws is logged here, so its `queryFn` logs nothing; one that answers a
+    // fallback instead logs its own. The message names the query: the logger limits how often
+    // one message is written.
     onError: (err, { queryKey }) => {
       if (isCancellation(err)) return
       logger.warn('queryClient', `reading ${String(queryKey[0])} failed`, { queryKey }, err)

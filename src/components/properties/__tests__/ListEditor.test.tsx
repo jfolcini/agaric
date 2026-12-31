@@ -484,6 +484,8 @@ describe('ListEditor', () => {
       expect(date()).toHaveFocus()
       return user
     }
+    /** A write reaches the backend a few promises after the blur. */
+    const flushed = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const writes = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property').length
 
     it('is written with the time it is once the fields are left', async () => {
@@ -516,6 +518,39 @@ describe('ListEditor', () => {
       expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '09:30')])
     })
 
+    it('waits while another window has the focus, and is written if the app ends there', async () => {
+      const user = await pickDay()
+      // What the browser sends then: the field stays the active element.
+      fireEvent.blur(date())
+      await flushed()
+      expect(writes()).toBe(0)
+      expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
+
+      act(() => void window.dispatchEvent(new Event('pagehide')))
+      await waitFor(() => expect(writes()).toBe(1))
+      await user.tab()
+      await user.tab()
+      await flushed()
+      expect(writes()).toBe(1)
+    })
+
+    it('is written when a press elsewhere closes the editor opened on it again', async () => {
+      const user = await pickDay()
+      const elsewhere = document.createElement('button')
+      document.body.append(elsewhere)
+      onTestFinished(() => elsewhere.remove())
+      await user.click(date())
+      await user.click(elsewhere)
+      await waitFor(() =>
+        expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '14:05')]),
+      )
+    })
+
+    it('keeps the focus on a press of its button, which a Mac takes away', async () => {
+      await pickDay()
+      expect(fireEvent.mouseDown(date())).toBe(false)
+    })
+
     it('goes on Escape, and waits while another is picked', async () => {
       const user = await pickDay()
       await user.click(date())
@@ -527,8 +562,7 @@ describe('ListEditor', () => {
       expect(date()).toHaveTextContent(t('taskRow.menuPickDate'))
       await user.tab({ shift: true })
       expect(date()).not.toHaveFocus()
-      // A write reaches the backend a few promises after the blur.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      await flushed()
       expect(writes()).toBe(0)
     })
   })

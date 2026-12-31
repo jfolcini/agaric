@@ -97,7 +97,11 @@ test.describe('A property that holds several values @editor', () => {
 })
 
 test.describe('A list of dates with times @editor', () => {
-  for (const leave of ['the next field', 'closing the drawer'] as const) {
+  for (const leave of [
+    'the next field',
+    'a press beside its calendar',
+    'closing the drawer',
+  ] as const) {
     test(`a day picked alone is kept by ${leave}`, async ({ page }) => {
       await ipc(page, 'create_property_def', {
         spaceId: SEED_IDS.SPACE_PERSONAL,
@@ -126,6 +130,12 @@ test.describe('A list of dates with times @editor', () => {
       if (leave === 'the next field') {
         await time.focus()
         await page.keyboard.press('Tab')
+        await expect.poll(visits).toHaveLength(1)
+      } else if (leave === 'a press beside its calendar') {
+        await sheet.getByRole('button', { name: /Visits, date$/ }).click()
+        await expect(activePopover(page)).toBeVisible()
+        expect(await visits()).toEqual([])
+        await sheet.getByText('Block properties').click()
         await expect.poll(visits).toHaveLength(1)
       }
       await sheet.getByRole('button', { name: 'Close', exact: true }).click()

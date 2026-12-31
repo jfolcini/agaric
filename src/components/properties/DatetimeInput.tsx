@@ -7,7 +7,7 @@
  */
 
 import type React from 'react'
-import { useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
@@ -53,7 +53,7 @@ export function DatetimeInput({
     day.send(onDay)
     time.send(at)
     const canonical = localPartsToDatetime(onDay, at)
-    lone.current = canonical === null ? onDay : ''
+    lone.current = canonical === null && dayAlone === 'on-leaving' ? onDay : ''
     if (canonical === null) return
     if (canonical === value && !isSending) {
       day.drop()
@@ -69,24 +69,37 @@ export function DatetimeInput({
 
   /** A picked day is written only by leaving the fields. */
   const waiting = dayAlone === 'on-leaving' && day.value !== ''
-  const writeLoneDay = (e: React.FocusEvent<HTMLElement>): void => {
-    if (dayAlone !== 'on-leaving' || lone.current === '') return
+  const writeLoneDay = (): void => {
+    if (lone.current !== '') commit(lone.current, localTimeNow())
+  }
+  const fieldsRef = useRef<HTMLDivElement>(null)
+  const onBlur = (e: React.FocusEvent<HTMLElement>): void => {
     const fields = e.currentTarget
     if (!fields.contains(e.target) || fields.contains(e.relatedTarget)) return
+    // Another window took the focus, and gives it back.
+    if (document.activeElement === e.target) return
     // Into the date's own editor, to pick another.
     if (fields.querySelector('[aria-expanded="true"]')) return
-    commit(lone.current, localTimeNow())
+    writeLoneDay()
   }
+  // The end of the app blurs nothing while another window has the focus.
+  const onPageHide = useEffectEvent(writeLoneDay)
+  useEffect(() => {
+    const write = () => onPageHide()
+    window.addEventListener('pagehide', write)
+    return () => window.removeEventListener('pagehide', write)
+  }, [])
 
   return (
     /* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the blur and Escape bubble up from the two fields; the wrapper takes no focus itself */
     <div
       className="flex min-w-0 flex-1 items-center gap-1"
-      onBlur={writeLoneDay}
+      ref={fieldsRef}
+      onBlur={onBlur}
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || !e.currentTarget.contains(e.target as Node)) return
         time.drop()
-        if (dayAlone !== 'on-leaving') return
+        if (!waiting) return
         day.drop()
         lone.current = ''
       }}
@@ -99,6 +112,9 @@ export function DatetimeInput({
           commit(picked, time.value === '' && dayAlone === 'at-once' ? localTimeNow() : time.value)
         }
         unsaved={waiting}
+        onClosed={() => {
+          if (!fieldsRef.current?.contains(document.activeElement)) writeLoneDay()
+        }}
       />
       <TimeInput
         size="sm"
