@@ -885,8 +885,10 @@ describe('cut and paste', () => {
     const { view } = ed
     view.dragging = { slice: ed.state.selection.content(), move }
     const pos = posIn(ed, to, 0)
-    vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos, inside: pos - 1 })
-    const init = { bubbles: true, cancelable: true, ctrlKey: !move }
+    vi.spyOn(view, 'posAtCoords').mockImplementation(({ left, top }) =>
+      left === 7 && top === 9 ? { pos, inside: pos - 1 } : null,
+    )
+    const init = { bubbles: true, cancelable: true, ctrlKey: !move, clientX: 7, clientY: 9 }
     const event = new MouseEvent('drop', init)
     Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
     view.dom.dispatchEvent(event)
