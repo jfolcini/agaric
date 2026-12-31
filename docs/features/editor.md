@@ -489,6 +489,7 @@ A reload that fails keeps the blocks on screen and says so in a message at the b
 A block left blank and carrying nothing (no children, no task state or dates, no properties, tags or attachments, and unreferenced) is removed when you leave it, and never the last block of a page.
 Blocks already stored that way go to the Trash at startup, so they are recoverable.
 Neither delete takes a slot on the undo stack: `Ctrl+Z` stays yours.
+A line you made in this session takes the step that made it along, so the next `Ctrl+Z` undoes the change before it.
 
 ### Page-open prefetch
 

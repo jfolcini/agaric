@@ -283,7 +283,8 @@ export function LinkedReferences({
 
   useFocusedRowEffect({
     containerRef: listRef,
-    focusedRowId: focusedBlockId,
+    // A panel opened again has a new list to mark the row in.
+    focusedRowId: expanded ? focusedBlockId : null,
     rowAttr: 'data-backlink-item',
     focusClasses: BACKLINK_FOCUS_CLASSES,
     setFocusedIndex,

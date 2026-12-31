@@ -269,6 +269,10 @@ describe('HistoryView', () => {
     const items = screen.getAllByTestId(/^history-item-/)
     expect(items[0]).toHaveClass('list-cursor')
 
+    // The first ArrowDown shows the cursor there
+    await user.keyboard('{ArrowDown}')
+    expect(items[0]).toHaveClass('list-cursor')
+
     // Press ArrowDown to move to second item
     await user.keyboard('{ArrowDown}')
     expect(items[0]).not.toHaveClass('list-cursor')
@@ -305,7 +309,7 @@ describe('HistoryView', () => {
     await user.keyboard('{ArrowDown}')
 
     expect(grid).toHaveFocus()
-    expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
+    expect(screen.getByTestId('history-item-0')).toHaveClass('list-cursor')
   })
 
   it('space toggles checkbox on focused item', async () => {
@@ -538,7 +542,7 @@ describe('HistoryView', () => {
     render(<HistoryView />)
 
     await screen.findByText('entry 1')
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
 
     await user.click(screen.getByRole('button', { name: /Load more/i }))
@@ -1488,6 +1492,7 @@ describe('HistoryView', () => {
       await screen.findByText('item 1')
 
       // Navigate down to third item
+      await user.keyboard('{ArrowDown}')
       await user.keyboard('{ArrowDown}')
       await user.keyboard('{ArrowDown}')
       const items = screen.getAllByTestId(/^history-item-/)

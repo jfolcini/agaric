@@ -490,9 +490,12 @@ describe('UnlinkedReferences', () => {
     const container = rowButton.closest('[role="group"]') as HTMLElement
     rowButton.focus()
 
+    // The first shows the cursor on the first row.
     await user.keyboard('{ArrowDown}')
-
     expect(container).toHaveFocus()
+    expect(container).toHaveAttribute('aria-activedescendant', 'unlinked-ref-row-B1')
+
+    await user.keyboard('{ArrowDown}')
     expect(container).toHaveAttribute('aria-activedescendant', 'unlinked-ref-row-B2')
   })
 

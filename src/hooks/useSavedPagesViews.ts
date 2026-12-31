@@ -17,7 +17,6 @@ import {
 } from '@/lib/saved-pages-views'
 import { saveView } from '@/lib/saved-views'
 import { selectLoadedView, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
-import { LEGACY_SPACE_KEY } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 export interface UseSavedPagesViewsReturn {
@@ -70,8 +69,7 @@ export function useSavedPagesViews(currentTuple?: PagesViewTuple): UseSavedPages
     (isAsOpened ? loadedView : null)
   const changedView = activeView || loading ? null : loadedView
   const keepLoadedView = useCallback(
-    (id: string) =>
-      usePageBrowserFiltersStore.getState().setLoadedView(spaceId ?? LEGACY_SPACE_KEY, id),
+    (id: string) => usePageBrowserFiltersStore.getState().setLoadedView(spaceId, id),
     [spaceId],
   )
 

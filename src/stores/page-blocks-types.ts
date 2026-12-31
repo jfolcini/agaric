@@ -20,7 +20,9 @@ export type { FlatBlock }
  * the user did not ask for (the leaked-empty-block cleanup): the delete
  * still appends its op, syncs and lands in Trash, but the undo store is not
  * told, so it neither takes the next Ctrl+Z nor drops a pending Ctrl+Y. Trash
- * is its recovery. Every user-initiated delete keeps the default.
+ * is its recovery. A block made in this session goes by undoing what made it
+ * instead, and its steps leave the undo store. Every user-initiated delete keeps
+ * the default.
  */
 export interface DeleteBlockOptions {
   /** Default `true`; `false` is housekeeping. */

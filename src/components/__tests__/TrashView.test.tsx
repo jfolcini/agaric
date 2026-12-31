@@ -636,7 +636,7 @@ describe('TrashView', () => {
     render(<TrashView />)
     await screen.findByText('item 1')
     const grid = screen.getByRole('grid')
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(grid).toHaveAttribute('aria-activedescendant', 'trash-item-B2')
 
     await user.click(screen.getByRole('button', { name: /Load more/i }))
@@ -3014,7 +3014,7 @@ describe('TrashView  batch toolbar interaction', () => {
     await user.keyboard('{ArrowDown}')
 
     expect(grid).toHaveFocus()
-    expect(grid).toHaveAttribute('aria-activedescendant', 'trash-item-B2')
+    expect(grid).toHaveAttribute('aria-activedescendant', 'trash-item-B1')
   })
 
   it('Shift+R triggers batch restore (gated by the >5 confirm)', async () => {

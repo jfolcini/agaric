@@ -23,6 +23,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { isFirstKeyAfterPress } from '@/lib/input-modality'
 import { type ChordEvent, chordKey } from '@/lib/keyboard-config/match'
 
 export interface UseListKeyboardNavigationOptions {
@@ -142,6 +143,8 @@ interface KeyRule {
   preventDefault?: boolean
   /** Enter / Space act on the cursor's row instead of moving the cursor. */
   selects?: boolean
+  /** A press while the cursor sits unseen on row 0 shows it there instead of moving it on. */
+  reveals?: boolean
 }
 
 function isPrevKey(key: string, o: ResolvedNavOptions): boolean {
@@ -184,6 +187,7 @@ const KEY_RULES: readonly KeyRule[] = [
   {
     matches: (e, o) => isNextKey(chordKey(e), o),
     apply: (setIndex, o) => setIndex((prev) => stepNext(prev, o)),
+    reveals: true,
   },
   // Home → first item
   {
@@ -239,21 +243,36 @@ export function isListCursorShown(): boolean {
   return document.documentElement.hasAttribute('data-list-cursor')
 }
 
+/** Whether nothing marks the cursor's row in `list`: neither its paint nor the ring of `list-cursor`. */
+function isCursorUnseen(list: HTMLElement): boolean {
+  if (isListCursorShown()) return false
+  if (isFirstKeyAfterPress()) return true
+  const focused = document.querySelector(':focus-visible')
+  return focused !== list && !focused?.parentElement?.querySelector(':scope > .list-cursor')
+}
+
+/** The top of a list that scrolls itself, whose first row may not be mounted, and the row in one that does not. */
+const toFirstRow = (list: HTMLElement): void => {
+  list.scrollTop = 0
+  list.querySelector('.list-cursor')?.scrollIntoView({ block: 'nearest' })
+}
+
 /**
  * A key that moves the cursor, pressed on a control in a row (its checkbox, its
  * date), moves it from that row: the row takes the focus and the cursor first,
- * so both go on to the next one and it scrolls into view.
+ * so both go on to the next one and it scrolls into view. True when it did.
  */
 function cursorToPressedRow(
   e: React.KeyboardEvent | KeyboardEvent,
   setIndex: Dispatch<SetStateAction<number>>,
-): void {
-  if (!(e.target instanceof Element)) return
+): boolean {
+  if (!(e.target instanceof Element)) return false
   const row = e.target.closest<HTMLElement>('[data-row-index]')
   // Pressed on a row, the cursor may be ahead of the focus: a jump is still scrolling to it.
-  if (row === null || row === e.target) return
+  if (row === null || row === e.target) return false
   row.focus({ preventScroll: true })
   flushSync(() => setIndex(Number(row.dataset['rowIndex'])))
+  return true
 }
 
 /** Where the row at `index` of `before` is now, else the next one that stayed, else the one before. */
@@ -341,14 +360,17 @@ export function useListKeyboardNavigation(
     for (const rule of KEY_RULES) {
       if (!rule.matches(e, opts)) continue
       if (rule.preventDefault) e.preventDefault()
-      if (!rule.selects) {
-        cursorToPressedRow(e, setFocusedIndex)
-        showListCursor()
-      }
-      rule.apply(setFocusedIndex, opts, focusedIndex)
+      const list = options.listRef?.current
+      const reveals = rule.reveals && focusedIndex === 0 && list && isCursorUnseen(list)
+      const fromPressedRow = !rule.selects && cursorToPressedRow(e, setFocusedIndex)
+      if (!rule.selects) showListCursor()
+      const shows = reveals && !fromPressedRow
+      if (!shows) rule.apply(setFocusedIndex, opts, focusedIndex)
       if (!document.activeElement?.closest(KEEPS_FOCUS_SELECTOR)) {
-        options.listRef?.current?.focus({ preventScroll: true })
+        list?.focus({ preventScroll: true })
       }
+      // Once the focus is in the list: some mark the row only then (`useFocusedRowEffect`).
+      if (shows) toFirstRow(list)
       return true
     }
     return false

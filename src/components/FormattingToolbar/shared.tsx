@@ -102,16 +102,17 @@ export function toolbarPressHandlers(
   }
 }
 
+/** What ends `arrowsGoTo` for a menu that has it. */
+const arrowsEnd = new WeakMap<HTMLElement, () => void>()
+
 /**
  * While `menu` is open and the text has the focus, Down and Up go to the menu's
  * first and last row instead of moving the caret.
  */
 function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
   const listen = (e: KeyboardEvent): void => {
-    if (!menu.isConnected || menu.dataset['state'] !== 'open') {
-      document.removeEventListener('keydown', listen, true)
-      return
-    }
+    // It is closed while it fades out.
+    if (menu.dataset['state'] !== 'open') return
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     // The words an input method offers, and an open `[[` or `/` list, have the arrows first.
     if (e.isComposing || isSuggestionPopupVisible()) return
@@ -122,6 +123,7 @@ function arrowsGoTo(menu: HTMLElement, editor: Editor): void {
     stops.at(e.key === 'ArrowDown' ? 0 : -1)?.focus()
   }
   document.addEventListener('keydown', listen, true)
+  arrowsEnd.set(menu, () => document.removeEventListener('keydown', listen, true))
 }
 
 /**
@@ -158,6 +160,7 @@ export function toolbarMenuClose(
     },
     onCloseAutoFocus: (e) => {
       e.preventDefault()
+      arrowsEnd.get(e.currentTarget as HTMLElement)?.()
       if (document.activeElement === document.body && !editor.isDestroyed) editor.view.focus()
     },
   }

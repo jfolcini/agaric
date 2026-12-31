@@ -519,7 +519,8 @@ describe('PageBrowser', () => {
       await user.type(search, 'meet{Enter}')
       expect(onPageSelect).toHaveBeenLastCalledWith('P2', 'Meeting agenda')
 
-      await user.keyboard('{ArrowDown}')
+      // The first shows the cursor on the first page found.
+      await user.keyboard('{ArrowDown}{ArrowDown}')
       expect(search).toHaveFocus()
       const row = document.getElementById(search.getAttribute('aria-activedescendant') ?? '')
       expect(row).toHaveTextContent('Meeting notes')
@@ -550,7 +551,7 @@ describe('PageBrowser', () => {
       await user.keyboard('{Enter}')
       expect(onPageSelect).not.toHaveBeenCalled()
       await user.keyboard('{ArrowDown}{Enter}')
-      expect(onPageSelect.mock.calls).toEqual([['P2', 'Beta']])
+      expect(onPageSelect.mock.calls).toEqual([['P1', 'Alpha']])
     })
 
     it('Enter offers to create a page once every page is loaded and none matches', async () => {
