@@ -195,11 +195,11 @@ export function TrashListView({
           }}
         >
           {/* Sized spacer: total height of all rows so the scrollbar
-                  reflects the full list while only the windowed slice is
-                  mounted. Each `TrashRowItem` is itself absolutely
-                  positioned at its virtual offset (mirrors DonePanel /
-                  PageBrowser, where the `role="row"` element IS the
-                  positioned + measured node so it stays a direct grid child). */}
+              reflects the full list while only the windowed slice is
+              mounted. Each `TrashRowItem` is itself absolutely
+              positioned at its virtual offset (mirrors DonePanel /
+              PageBrowser, where the `role="row"` element IS the
+              positioned + measured node so it stays a direct grid child). */}
           <div
             ref={rowsRef}
             className="trash-view-list-inner relative"

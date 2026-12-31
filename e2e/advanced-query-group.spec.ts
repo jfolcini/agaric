@@ -3,7 +3,7 @@
  * The group-by picker offers `GroupKey::Property` and
  * `GroupKey::DateBucket`.
  *
- * The backend labels a bucket by its value (`none` for the seed, which has
+ * The backend labels a bucket by its value (`""` for the seed, which has
  * no `status` and no due dates). So the first test asserts that a grouped
  * result renders for a property key and that the date-bucket controls work;
  * real bucket labels are pinned by the engine tests (`agaric-store/src/query/tests.rs`)

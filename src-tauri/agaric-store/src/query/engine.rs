@@ -1473,9 +1473,10 @@ fn canonical_number(expr: &str) -> String {
 ///
 /// The returned `key_expr` is the RAW key SQL (callers wrap it in
 /// `COALESCE(<expr>, '')` so a NULL/absent key renders as the `""` bucket,
-/// which no property value can be: an empty one is refused). It is built ENTIRELY from static column literals + literal
-/// date functions, so it is safe to repeat verbatim wherever the group
-/// key appears (SELECT / GROUP BY / PARTITION BY / IN). The
+/// which no property value can be: an empty one is refused). It is built
+/// ENTIRELY from static column literals + literal date functions, so it is
+/// safe to repeat verbatim wherever the group key appears (SELECT / GROUP BY /
+/// PARTITION BY / IN). The
 /// `block_properties` lookup is materialised in the JOIN clause (a PK seek,
 /// one row per list item), so it is evaluated ONCE per candidate row instead
 /// of re-run at every occurrence; the op_log MIN/MAX date buckets

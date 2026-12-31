@@ -19,6 +19,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Kbd } from '@/components/ui/kbd'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -220,9 +221,9 @@ export function TrashRowItem({
                 {pageLabel !== undefined && (
                   <span className="whitespace-pre max-sm:hidden"> · </span>
                 )}
-                <span className="truncate max-sm:block" data-testid="trash-item-breadcrumb">
+                <TruncatedText className="max-sm:block" data-testid="trash-item-breadcrumb">
                   {pageLabel === undefined ? '\u00A0' : t('trash.fromPage', { page: pageLabel })}
-                </span>
+                </TruncatedText>
               </>
             )}
           </span>

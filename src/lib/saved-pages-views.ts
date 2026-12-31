@@ -54,7 +54,7 @@ export function filtersOnTags(
   tags: readonly { tag_id: string }[],
 ): FilterPrimitive[] {
   const ids = new Set(tags.map((tag) => tag.tag_id))
-  return filters.filter((f) => (f.type !== 'Tag' && f.type !== 'TagOrRef') || ids.has(f.tag))
+  return filters.filter((f) => !isTagChip(f) || ids.has(f.tag))
 }
 
 /**

@@ -1738,7 +1738,7 @@ async fn group_by_property_value_text() {
     let counts = group_counts(&resp);
     assert_eq!(counts.get("open"), Some(&2), "got {counts:?}");
     assert_eq!(counts.get("closed"), Some(&1), "got {counts:?}");
-    // B4 + tag blocks lack the property → `none`.
+    // B4 + tag blocks lack the property → `""`.
     assert!(counts.contains_key(""), "got {counts:?}");
 }
 

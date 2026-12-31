@@ -208,25 +208,41 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expectEditing(page, GS_3)
   })
 
-  for (const { command, option, column } of [
-    { command: 'due', option: 'DUE — Set due date on block', column: 'due_date' },
+  const dateColumn = (column: 'due_date' | 'scheduled_date') => async (page: Page) =>
+    (await ipc<Record<typeof column, string | null>>(page, 'get_block', { blockId: GS_3 }))[column]
+  for (const { command, query, option, read } of [
+    {
+      command: 'due',
+      query: 'due',
+      option: 'DUE — Set due date on block',
+      read: dateColumn('due_date'),
+    },
     {
       command: 'schedule',
+      query: 'schedule',
       option: 'SCHEDULED — Set scheduled date on block',
-      column: 'scheduled_date',
+      read: dateColumn('scheduled_date'),
     },
-  ] as const) {
+    {
+      command: 'repeat-until',
+      query: 'repeat',
+      option: 'REPEAT UNTIL — Stop repeating after a date',
+      read: async (page: Page) => {
+        const args = { blockId: GS_3, key: 'repeat-until' }
+        return (
+          (await ipc<{ value_date: string } | null>(page, 'get_property', args))?.value_date ?? null
+        )
+      },
+    },
+  ]) {
     test(`after /${command}, the date is undone first and then the text typed before it`, async ({
       page,
     }) => {
-      const date = async () =>
-        (await ipc<Record<typeof column, string | null>>(page, 'get_block', { blockId: GS_3 }))[
-          column
-        ]
+      const date = () => read(page)
       await focusBlockById(page, GS_3)
       await page.keyboard.press('End')
       await page.keyboard.type(' typed')
-      await runSlashCommand(page, command, option)
+      await runSlashCommand(page, query, option)
       // The date is looked for in the picker, longer than an undo group lasts.
       await passUndoGroupWindow()
       await pickDate(page, await page.evaluate(() => new Date().toLocaleDateString('sv')))
@@ -238,7 +254,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
       await page.keyboard.press('Control+z')
       await expect.poll(date).toBeNull()
       expect(await stored(page, GS_3)).toBe(typed)
-      await expect(editor(page)).not.toContainText(`/${command}`)
+      await expect(editor(page)).not.toContainText(`/${query}`)
       await page.keyboard.press('Control+z')
       await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
       await expect(editor(page)).toHaveText(GS_3_TEXT)

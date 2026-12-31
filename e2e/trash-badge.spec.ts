@@ -154,4 +154,6 @@ test('a very long page title is cut on the one line a Trash row has for it @page
       })
     await expect.poll(cut).toEqual({ ellipsis: true, inRow: true, oneLine: true })
   }
+  await name.hover()
+  await expect(name).toHaveAttribute('title', /^from: (A very long page title ?){12}$/)
 })
