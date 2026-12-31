@@ -197,6 +197,7 @@ export async function processFileAttachments(
   blockId: string,
   t: TFunction,
   rovingEditor: Pick<RovingEditorHandle, 'editor' | 'activeBlockId'>,
+  earlier?: readonly Promise<void>[],
 ): Promise<void> {
   for (const file of files) {
     const info = await extractFileInfo(file)
@@ -216,17 +217,23 @@ export async function processFileAttachments(
       // node lands in the doc the user is editing, not a stale/other block). A
       // non-image, or an image dropped onto an unmounted block, stays a plain
       // block attachment.
-      await attachFile(pageId, blockId, attached, (row) => {
-        const { editor, activeBlockId } = rovingEditor
-        if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
-          return false
-        // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
-        const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
-        const alt = MADE_UP_NAME.test(info.filename) ? '' : info.filename
-        chain.insertImage({ src: attachmentRef(row.id), alt }).run()
-        pictureInserted(blockId, row)
-        return true
-      })
+      await attachFile(
+        pageId,
+        blockId,
+        attached,
+        (row) => {
+          const { editor, activeBlockId } = rovingEditor
+          if (!isImageMime(info.mimeType) || editor === null || activeBlockId !== blockId)
+            return false
+          // The upload took its time: whoever went on to the title or a dialog keeps the keyboard.
+          const chain = focusIsFree() ? editor.chain().focus() : editor.chain()
+          const alt = MADE_UP_NAME.test(info.filename) ? '' : info.filename
+          chain.insertImage({ src: attachmentRef(row.id), alt }).run()
+          pictureInserted(blockId, row)
+          return true
+        },
+        earlier,
+      )
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
       notify.success(t('blockTree.attachedFileMessage', { filename: info.filename }))
     } catch (err) {

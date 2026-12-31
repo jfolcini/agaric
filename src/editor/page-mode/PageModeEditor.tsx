@@ -228,7 +228,7 @@ import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { useSpaceStore } from '@/stores/space'
-import { holdUndo, holdUndoWhile } from '@/stores/undo-holds'
+import { allUndoHolds, holdUndo, holdUndoWhile } from '@/stores/undo-holds'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 const BlockDatePicker = lazyPart(() =>
@@ -1187,15 +1187,17 @@ function PageModeDocument({
     // reads the page again itself.
     const attach = (id: string, files: File[], inline: boolean): void => {
       let attached = false
+      const earlier = allUndoHolds()
       void afterSave(id, async () => {
         attached = true
-        await processFileAttachments(files, save.pageId, id, t, {
+        const caret = {
           editor: inline ? editor : null,
           // Read once uploaded, as block mode's roving handle is: the caret may have moved on.
           get activeBlockId() {
             return cursorBlock()
           },
-        })
+        }
+        await processFileAttachments(files, save.pageId, id, t, caret, earlier)
       }).then(() => {
         // The block was gone, or its save failed: say so rather than drop the files.
         if (!attached) notify.error(t('blockTree.attachFileFailed'))
