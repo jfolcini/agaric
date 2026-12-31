@@ -21,7 +21,13 @@
 import { Extension } from '@tiptap/core'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import { Fragment, type Node as PMNode, type NodeType, Slice } from '@tiptap/pm/model'
-import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 
 import {
@@ -34,6 +40,7 @@ import {
 } from '@/editor/page-mode/page-document'
 import {
   blockIdOf,
+  dragAway,
   goneAt,
   holdsId,
   idsAfter,
@@ -254,6 +261,20 @@ export const PageBlockIds = Extension.create<PageBlockIdsOptions>({
             const inBlock = view.state.selection.$from.depth === 2
             const tr = pasteKeepingIds(view.state.tr, slice, inBlock)
             view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste'))
+            return true
+          },
+          // Text dragged onto an empty line moves its block, as cut and pasted there. Any other
+          // drop is ProseMirror's.
+          handleDrop(view, event, slice, moved) {
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            if (!moved || at === null || !holdsPageBlock(slice.content, type)) return false
+            const { doc, tr } = view.state
+            const $at = doc.resolve(at.pos)
+            if ($at.depth !== 2 || $at.parent.content.size > 0) return false
+            dragAway(tr, PAGE_BLOCK_TOKENS)
+            tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(at.pos)))
+            view.focus()
+            view.dispatch(pasteKeepingIds(tr, slice, true).setMeta('uiEvent', 'drop'))
             return true
           },
         },
