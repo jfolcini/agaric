@@ -286,28 +286,29 @@ jobs:
             msstore submission update "$PRODUCT_ID" "$dir/draft.json" >/dev/null
           }
           submit() {
-            # Sets `status` to the last one the Store gave, and `code` to how the
-            # CLI ended. `poll` also ends, with 0, at the first error the Store
-            # names, while the status is still CommitStarted.
-            code=0 status=CommitFailed
-            msstore submission publish "$PRODUCT_ID" || { code=$?; return 0; }
+            # The Store's status decides, not how the CLI ends: `publish` can fail
+            # after the Store took the submission, and `poll` ends with 0 at the
+            # first error the Store names, while the status is still CommitStarted.
+            msstore submission publish "$PRODUCT_ID" || true
             status=CommitStarted
             while [ "$status" = CommitStarted ]; do
               code=0
-              msstore submission poll "$PRODUCT_ID" | tee "$dir/poll.txt" || code=$?
+              msstore submission poll "$PRODUCT_ID" --output-stream stdout | tee "$dir/poll.txt" || code=$?
               status="$(grep 'Submission Status' "$dir/poll.txt" | grep -oE '[A-Z][A-Za-z]+' | tail -n 1 || true)"
               [ "$status" != CommitStarted ] || sleep 30
             done
           }
+          refused() { [ "$status" = CommitFailed ] || [ "$status" = PendingCommit ]; }
           draft
           node scripts/msstore-pictures.mjs "$MSIX" || true # it has warned
           [ "$SEND" = submission ] || exit 0
           submit
-          if [ "$status" = CommitFailed ]; then
+          if refused; then
             # The Store looks at the pictures only now, and the release goes out
             # with or without them.
-            echo "::warning title=Microsoft Store pictures::The Store refused the submission (its answer is above), so the release is sent again without new pictures."
+            echo "::warning title=Microsoft Store pictures::The Store did not take the submission (its answer is above), so the release is sent again without new pictures."
             draft
             submit
+            ! refused || exit 1
           fi
           exit "$code"
