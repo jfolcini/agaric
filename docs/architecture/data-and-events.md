@@ -493,7 +493,7 @@ Class (1) could shrink to mark-dirty-and-rebuild (deleting the 1 min → 1 h bac
 
 ### Crash recovery (boot)
 
-`recover_at_boot` runs once per process: the ops past the apply cursor (their index fan-out again, or a replay boot's re-apply), leftover `loro_sync_inbox` slots, then draft reconciliation.
+`recover_at_boot` runs once per process: the ops past the apply cursor (their index fan-out again, or a replay boot's re-apply), leftover `loro_sync_inbox` slots, then draft reconciliation. The inbox replay alone also runs in the app, after a sync import whose rows were not written ([crdt-and-recovery.md](crdt-and-recovery.md), Recovery step 2).
 The steps and the draft supersession rule are in [crdt-and-recovery.md](crdt-and-recovery.md#crash-recovery).
 
 ## BE→FE change-notification contract

@@ -9,7 +9,7 @@ The product target is **interactive commands ≤ 200 ms p95 at 100K blocks**. `s
 
 **Two vault shapes are supported targets.** An *outliner* vault has few pages and many blocks: the `FIXTURE_SIZE` fixtures, whose blocks sit under `PAGE_COUNT` pages or none. A *page-heavy* vault has many pages of few blocks each, as a folder imported from Obsidian leaves: `page_heavy::PAGES` pages of `BLOCKS_PER_PAGE` blocks in one engine-backed space (`page_heavy::bench_page_heavy_vault`). Every probe runs on the outliner shape. The page-heavy fixture runs only the probes whose cost grows with the number of pages: `create_page_in_space`, `list_all_pages_in_space`, the pages list's first page, `resolve_page_title` and a one-block file import, the unit of a folder import. They are measurement-only until `bench-slo` has measured them, and no page count is declared as a ceiling.
 
-**The Loro engine is gated in the same run** (`interactive_slo`'s `loro_engine` module), on one space of 10K blocks after ten rounds of one edit to every block: `export_snapshot`, the rehydrate boot runs, and the cold first sync that one dispatch must finish inside `HANDSHAKE_TIMEOUT`. A fourth probe has two engines rewrite one block between syncs, then exchange updates, over `MERGE_ROUNDS` rounds; the block's text stays a fixed size, so only a merge whose cost grows with the history grows the probe. 10K, not 100K: a cold first sync at 100K takes about half a minute a sample (§ [Loro engine cost](#loro-engine-cost-6563)).
+**The Loro engine is gated in the same run** (`interactive_slo`'s `loro_engine` module), on one space of 10K blocks after ten rounds of one edit to every block: `export_snapshot`, the rehydrate boot runs, and the cold first sync, which is one dispatch. A fourth probe has two engines rewrite one block between syncs, then exchange updates, over `MERGE_ROUNDS` rounds; the block's text stays a fixed size, so only a merge whose cost grows with the history grows the probe. 10K, not 100K: a cold first sync at 100K takes about half a minute a sample (§ [Loro engine cost](#loro-engine-cost-6563)).
 
 The harness intentionally does not compute a percentile over Criterion batch means. Individual-call latencies are not retained, so such a percentile would still dilute a slow-call tail; genuine p95 enforcement would require per-call timing. The ≤200 ms p95 figure therefore remains the product target, while the accumulated mean under the per-command budget is the metric enforced today.
 
@@ -113,18 +113,18 @@ That runs the Loro group (`src-tauri/benches/groups/loro_snapshot_bench.rs`) and
 
 The numbers below are from a release build without LTO on a 4-core cloud container: 10K blocks twice, 100K once. Each cell is the band of the runs' medians, then the lowest and highest sample of either run.
 
-| Space | Snapshot | Export | Rehydrate (import + index) | Heap after rehydrate (peak) | Cold first sync (of 120 s) |
+| Space | Snapshot | Export | Rehydrate (import + index) | Heap after rehydrate (peak) | Cold first sync |
 |---|---|---|---|---|---|
-| 10K × 0 edits | 0.85 MB | 1.2–1.4 ms [1.2–3.0] | 39–48 ms [38–65] | 11.5 MB (13.0) | 2.38–2.50 s [2.20–2.64] (2.0–2.1%) |
-| 10K × 10 | 1.38 MB | 2.8–3.1 ms [2.6–10.1] | 54–56 ms [44–72] | 11.7 MB (13.5) | 2.47–2.62 s [2.27–2.81] (2.1–2.2%) |
-| 100K × 0 | 8.77 MB | 12.6 ms [11.6–31.8] | 1,117 ms [981–1,169] | 86.7 MB (125.8) | 26.7 s [25.3–27.6] (22.3%) |
-| 100K × 10 | 14.17 MB | 28.4 ms [26.7–62.5] | 1,336 ms [1,297–1,390] | 89.5 MB (131.5) | 28.1 s [26.2–29.2] (23.4%) |
+| 10K × 0 edits | 0.85 MB | 1.2–1.4 ms [1.2–3.0] | 39–48 ms [38–65] | 11.5 MB (13.0) | 2.38–2.50 s [2.20–2.64] |
+| 10K × 10 | 1.38 MB | 2.8–3.1 ms [2.6–10.1] | 54–56 ms [44–72] | 11.7 MB (13.5) | 2.47–2.62 s [2.27–2.81] |
+| 100K × 0 | 8.77 MB | 12.6 ms [11.6–31.8] | 1,117 ms [981–1,169] | 86.7 MB (125.8) | 26.7 s [25.3–27.6] |
+| 100K × 10 | 14.17 MB | 28.4 ms [26.7–62.5] | 1,336 ms [1,297–1,390] | 89.5 MB (131.5) | 28.1 s [26.2–29.2] |
 
-Export is `export_snapshot`, what a save writes to `loro_doc_state` and a snapshot catch-up sends. Rehydrate is what boot does: import into an empty engine, rebuild the `block_id` index, read one block. Heap is the counting allocator's total of live Rust allocations after that rehydrate, and its highest on the way: not the process's resident set, and without SQLite's pages. Cold first sync is `apply_remote` of the snapshot into an empty vault: the inbox write, the import, the diff and the SQL projection of every block, which is one sync dispatch against `HANDSHAKE_TIMEOUT` (`src-tauri/agaric-sync/src/transport/driver.rs`).
+Export is `export_snapshot`, what a save writes to `loro_doc_state` and a snapshot catch-up sends. Rehydrate is what boot does: import into an empty engine, rebuild the `block_id` index, read one block. Heap is the counting allocator's total of live Rust allocations after that rehydrate, and its highest on the way: not the process's resident set, and without SQLite's pages. Cold first sync is `apply_remote` of the snapshot into an empty vault: the inbox write, the import, the diff and the SQL projection of every block, which is one sync dispatch (`src-tauri/agaric-sync/src/transport/driver.rs`).
 
 What they say:
 
-- **A first sync is the number near a limit.** 100K blocks take 27 to 28 s of the 120 s dispatch on this box, and 10× the blocks took about 11× as long (2.4 to 2.5 s at 10K). The Loro import and index are a little over a second of it (the rehydrate column); the rest is SQL projection and its diff, whose split was not measured. A phone is slower than this container, and its row is missing.
+- **A first sync is the long wait, and no clock cuts it.** 100K blocks take 27 to 28 s on this box, and 10× the blocks took about 11× as long (2.4 to 2.5 s at 10K). The Loro import and index are a little over a second of it (the rehydrate column); the rest is SQL projection and its diff, whose split was not measured. A phone is slower than this container, and its row is missing.
 - **Ten rounds of one edit to every block** add 62% to the snapshot at 100K, 125% to its export and 20% to its rehydrate. The heap after rehydrate does not follow: it moved by 3 MB.
 - **A pulled vault carries the update, not the snapshot, until a compaction folds it.** After a cold first sync `loro_doc_delta` holds one row of 10.3 MB at 100K × 0 (the snapshot is 8.77 MB), 23.8 MB at 100K × 10 (14.17 MB), both far past `DELTA_COMPACTION_BYTES`.
 - **Memory is per engine and held for the process's life.** At 100K blocks one space is about 88 MB of heap, 130 MB at its peak.

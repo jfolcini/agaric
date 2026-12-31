@@ -28,6 +28,8 @@
 //!
 //! Only the boot walk (`recovery::sync_inbox::replay_sync_inbox` →
 //! [`super::loro_sync::replay_inbox_batch`]) calls [`note_unresolved_slot`].
+//! The running app makes the same walk after an import whose rows were not
+//! written (`recovery::owed_rows`) and notes nothing: a slot is charged per boot.
 //! The live `apply_remote` path INSERTs a fresh row per delivery, so a live keep
 //! is always attempt #0 of a brand-new slot and must not count toward any
 //! budget; counting it would let three redeliveries of one unsatisfiable blob

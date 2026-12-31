@@ -23,8 +23,7 @@
 //! - `rehydrate` — import into an empty engine, index rebuild, one block read;
 //! - `cold_first_sync` — `apply_remote` of the snapshot into a fresh vault with
 //!   no engine for the space: inbox write, import, and the SQL projection of
-//!   every block. One such call is one sync dispatch, so it is printed next to
-//!   `HANDSHAKE_TIMEOUT`, the dispatch limit it must fit.
+//!   every block. One such call is one sync dispatch.
 //!
 //! - `convert` — `convert_saved_docs`, the first start with one document for
 //!   the whole vault (#7901), of a vault saved in the old form. Its peak heap is
@@ -56,7 +55,6 @@ use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_engine::loro::snapshot::convert::convert_saved_docs;
 use agaric_lib::db::init_pool;
 use agaric_store::space::SpaceId;
-use agaric_sync::sync_constants::HANDSHAKE_TIMEOUT;
 use agaric_sync::sync_files::find_missing_attachments;
 use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
 use agaric_sync::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
@@ -450,13 +448,6 @@ fn bench_case(c: &mut Criterion, rt: &Runtime, n: usize, rounds: usize) {
     report(GROUP, "export", &scale, &export);
     report(GROUP, "rehydrate", &scale, &rehydrated);
     report(GROUP, "cold_first_sync", &scale, &cold);
-    if let Some(summary) = cold.summary() {
-        println!(
-            "{GROUP}: cold_first_sync @ {scale} median is {:.1}% of the {} s dispatch limit",
-            summary.median.as_secs_f64() * 100.0 / HANDSHAKE_TIMEOUT.as_secs_f64(),
-            HANDSHAKE_TIMEOUT.as_secs()
-        );
-    }
     bench_convert(c, rt, &scale, &snapshot);
 }
 

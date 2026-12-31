@@ -26,7 +26,8 @@
 //!   -E 'test(search_random_histories)'
 //! ```
 //!
-//! `EVERYDAY_MOVES=1` moves pages between spaces in the search as well.
+//! `EVERYDAY_MOVES=1` moves pages between spaces in the search as well, and
+//! `EVERYDAY_FAILED_WRITES=1` has a sync fail to write its rows now and then.
 //!
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
@@ -186,6 +187,12 @@ enum Step {
         from: usize,
         killed: bool,
     },
+    /// The document takes what came, the write of its rows fails, and the app
+    /// goes on.
+    Unwritten {
+        to: usize,
+        from: usize,
+    },
     Restart {
         d: usize,
         save: bool,
@@ -251,6 +258,12 @@ impl std::fmt::Display for Step {
                 dev(from)
             ),
             Step::Pull { to, from, .. } => write!(f, "{} syncs from {}", dev(to), dev(from)),
+            Step::Unwritten { to, from } => write!(
+                f,
+                "{} syncs from {} and cannot write what came",
+                dev(to),
+                dev(from)
+            ),
             Step::Restart { d, save: true } => write!(f, "{} is saved and restarted", dev(d)),
             Step::Restart { d, .. } => write!(f, "{} is killed and started again", dev(d)),
             Step::Undo { d } => write!(f, "{} undoes its last step", dev(d)),
@@ -504,6 +517,12 @@ impl World {
                 self.seen[*to].extend(news);
                 return true;
             }
+            Step::Unwritten { to, from } => {
+                // What came is on no screen yet: `seen` waits for the pull
+                // that shows it.
+                pull_unwritten(&self.devs[*to], &self.devs[*from]).await;
+                return true;
+            }
             Step::Restart { d, save } => {
                 restart(&mut self.devs[*d], *save).await;
                 return true;
@@ -528,11 +547,26 @@ impl World {
         let Some(id) = self.target(target) else {
             return false;
         };
-        let Some(row) = self.row(d, id.as_str()).await else {
+        let Some(mut row) = self.row(d, id.as_str()).await else {
             return false;
         };
         if row.trashed.is_some() {
             return false;
+        }
+        // After a sync whose rows were not written, the first command writes
+        // them before its own, and refuses a step on a block they take away.
+        // Typing is still made on the text the screen showed. Every other step
+        // is chosen from the rows the command reads, as the backend checks it.
+        let pool = &self.devs[d].pool;
+        if agaric_sync::recovery::owed_rows::due_before_a_command(pool) {
+            agaric_sync::recovery::owed_rows::write_before_a_command(pool).await;
+            let Some(now) = (self.row(d, id.as_str()).await).filter(|r| r.trashed.is_none()) else {
+                return false;
+            };
+            row = Row {
+                text: row.text,
+                ..now
+            };
         }
         let block = id.to_string();
         match step {
@@ -540,7 +574,7 @@ impl World {
                 let mut text: Vec<char> = row.text.chars().collect();
                 text.insert((*at).min(text.len()), *tok);
                 let text: String = text.into_iter().collect();
-                self.devs[d].edit(&id, &text).await;
+                self.devs[d].type_in(&id, &row.text, &text).await;
                 self.typed.entry(block).or_default().insert(*tok);
                 self.typed_by.insert(*tok, (d, self.last_op(d).await));
             }
@@ -548,7 +582,8 @@ impl World {
                 if !row.text.contains(*tok) {
                     return false;
                 }
-                self.devs[d].edit(&id, &row.text.replace(*tok, "")).await;
+                let text = row.text.replace(*tok, "");
+                self.devs[d].type_in(&id, &row.text, &text).await;
                 self.erase(d, *tok);
             }
             Step::Set { key, v, .. } => {
@@ -615,6 +650,7 @@ impl World {
                 self.wrote(d, &block, "space", to);
             }
             Step::Pull { .. }
+            | Step::Unwritten { .. }
             | Step::Restart { .. }
             | Step::Undo { .. }
             | Step::Purge { .. }
@@ -1008,6 +1044,7 @@ pub(super) async fn restart(dev: &mut Device, save: bool) {
         boots_from_saved_rows(&dev.pool).await.unwrap(),
         "the next start is a replay"
     );
+    dev.host = std::sync::Arc::new(mat.clone());
     dev.mat = mat;
 }
 
@@ -1030,6 +1067,27 @@ async fn pull_and_die(devs: &mut [Device], to: usize, from: usize) {
         .await
         .unwrap();
     restart(&mut devs[to], false).await;
+}
+
+/// `to` pulls from `from`, and the write of the rows fails after the document
+/// took what came. The app goes on.
+async fn pull_unwritten(to: &Device, from: &Device) {
+    // `IF NOT EXISTS`: a connection that has not looked since another dropped
+    // the trigger still lists it.
+    sqlx::query(
+        "CREATE TRIGGER IF NOT EXISTS unwritten BEFORE DELETE ON loro_sync_inbox \
+         BEGIN SELECT RAISE(ABORT, 'the rows are not written'); END",
+    )
+    .execute(&to.pool)
+    .await
+    .unwrap();
+    to.pull_news(from)
+        .await
+        .expect_err("the import's rows are not written");
+    sqlx::query("DROP TRIGGER unwritten")
+        .execute(&to.pool)
+        .await
+        .unwrap();
 }
 
 /// The vaults every history starts from, built once: two pages of two blocks
@@ -1182,15 +1240,24 @@ async fn finish(mut w: World) -> Faults {
     bad
 }
 
+/// What a search adds to the everyday steps.
+#[derive(Clone, Copy, Default)]
+struct Also {
+    /// Pages move between spaces.
+    moves: bool,
+    /// A sync fails to write its rows now and then.
+    failed_writes: bool,
+}
+
 /// Run a random history. What ran is in `steps`, also when it panics.
-async fn history(start: &Start, seed: u64, moves: bool, steps: &mut Vec<Step>) -> Faults {
+async fn history(start: &Start, seed: u64, also: Also, steps: &mut Vec<Step>) -> Faults {
     let mut rng = Rng(seed);
     let mut w = world(start).await;
     let devices = start.devices;
     for _ in 0..=rng.below(4) {
         for d in 0..devices {
             for _ in 0..rng.below(4) {
-                if let Some(step) = w.choose(d, moves, &mut rng).await {
+                if let Some(step) = w.choose(d, also.moves, &mut rng).await {
                     w.take(step, steps).await;
                 }
                 if rng.below(6) == 0 {
@@ -1206,7 +1273,12 @@ async fn history(start: &Start, seed: u64, moves: bool, steps: &mut Vec<Step>) -
             let to = rng.below(devices);
             let from = (to + 1 + rng.below(devices - 1)) % devices;
             let killed = rng.below(3) == 0;
-            w.take(Step::Pull { to, from, killed }, steps).await;
+            let step = if also.failed_writes && !killed && rng.below(3) == 0 {
+                Step::Unwritten { to, from }
+            } else {
+                Step::Pull { to, from, killed }
+            };
+            w.take(step, steps).await;
         }
     }
     finish(w).await
@@ -1275,14 +1347,14 @@ fn started(devices: usize) -> Start {
 /// Run the history of each of `seeds` from `start`, and panic with each that
 /// fails: its seed, its shortest form and its faults. Only the first few are
 /// shortened.
-fn check(start: &Start, seeds: impl IntoIterator<Item = u64>, moves: bool) {
+fn check(start: &Start, seeds: impl IntoIterator<Item = u64>, also: Also) {
     const SHORTENED: usize = 5;
     let devices = start.devices;
     let (mut ran, mut failed) = (0, Vec::new());
     for seed in seeds {
         ran += 1;
         let mut steps = Vec::new();
-        let mut bad = caught(history(start, seed, moves, &mut steps));
+        let mut bad = caught(history(start, seed, also, &mut steps));
         if bad.is_empty() {
             continue;
         }
@@ -1308,7 +1380,15 @@ fn two_devices_lose_nothing_in_everyday_use(part: Part) {
     // 188, without moves, adds a block under one that is deleted for good
     // elsewhere.
     for seed in part.of((1..10).chain([188])) {
-        check(&start, [seed], seed != 188);
+        let moves = seed != 188;
+        check(
+            &start,
+            [seed],
+            Also {
+                moves,
+                ..Also::default()
+            },
+        );
     }
 }
 agaric_store::in_parts! {
@@ -1317,11 +1397,79 @@ agaric_store::in_parts! {
 }
 
 fn three_devices_lose_nothing_in_everyday_use(part: Part) {
-    check(&started(3), part.of(1..9), true);
+    let moves = Also {
+        moves: true,
+        ..Also::default()
+    };
+    check(&started(3), part.of(1..9), moves);
 }
 agaric_store::in_parts! {
     three_devices_lose_nothing_in_everyday_use:
         part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7
+}
+
+/// The histories write the rows a sync owed before a step, to know whether the
+/// step is refused. In the app the command does it, as here.
+#[test]
+fn a_command_writes_the_rows_a_sync_owed_before_its_own() {
+    let start = started(2);
+    block_on(async {
+        let w = world(&start).await;
+        let (a, b) = (&w.devs[0], &w.devs[1]);
+        let [from_a, other] = [0, 1].map(|n| w.blocks[n].clone().unwrap());
+        let shown = b.row(&from_a).await.unwrap().0;
+        let typed = format!("{shown}{}", nth_char(90));
+        a.type_in(&from_a, &shown, &typed).await;
+        pull_unwritten(b, a).await;
+        assert_eq!(b.row(&from_a).await.unwrap().0, shown);
+
+        let there = b.row(&other).await.unwrap().0;
+        b.type_in(&other, &there, "").await;
+
+        assert_eq!(b.row(&from_a).await.unwrap().0, typed);
+        // The next session has the views reload, once.
+        let told =
+            || agaric_sync::recovery::owed_rows::write_as_a_session_starts(&b.pool, &b.host, b.id);
+        assert_eq!([told().await, told().await], [true, false]);
+    });
+}
+
+/// The shortest history the search found for each thing a sync cost whose rows
+/// were not written.
+#[test]
+fn a_sync_whose_rows_were_not_written_costs_nothing() {
+    let start = started(2);
+    let undone_with_what_came = [
+        Step::Insert {
+            d: 0,
+            b: 0,
+            at: 1,
+            tok: nth_char(90),
+        },
+        Step::Unwritten { to: 1, from: 0 },
+        Step::Insert {
+            d: 1,
+            b: 0,
+            at: 1,
+            tok: nth_char(91),
+        },
+        Step::Undo { d: 1 },
+    ];
+    assert_eq!(
+        caught(replay(&start, &undone_with_what_came)),
+        Faults::new()
+    );
+
+    let kept_after_its_purge = [
+        Step::Trash {
+            d: 1,
+            what: Target::Block(2),
+        },
+        whole_pull(0, 1),
+        Step::Purge { d: 0 },
+        Step::Unwritten { to: 1, from: 0 },
+    ];
+    assert_eq!(caught(replay(&start, &kept_after_its_purge)), Faults::new());
 }
 
 #[test]
@@ -1337,6 +1485,9 @@ fn search_random_histories() {
     check(
         &started(usize::try_from(number("EVERYDAY_DEVICES", 2)).unwrap()),
         first..first + number("EVERYDAY_HISTORIES", 20),
-        number("EVERYDAY_MOVES", 0) != 0,
+        Also {
+            moves: number("EVERYDAY_MOVES", 0) != 0,
+            failed_writes: number("EVERYDAY_FAILED_WRITES", 0) != 0,
+        },
     );
 }
