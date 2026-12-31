@@ -3,6 +3,9 @@
 //! page exists, where a web view is white, and the size in the page's own pixels,
 //! because that plugin's is in the screen's, and a screen of another scale halves
 //! or doubles the window.
+//!
+//! No lane shows the first frame, or a window under Wayland, where GTK draws its title bar and
+//! shadow. Both are checked by hand: `gnome-shell --headless` gives a container a Wayland desktop.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -72,15 +75,28 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             Ok(())
         })
         .on_webview_ready(|webview| {
-            let background = webview
-                .state::<Mutex<State>>()
-                .lock()
-                .unwrap()
-                .start
-                .background;
-            if let Some([r, g, b]) = background
-                && let Err(e) = webview.set_background_color(Some(Color(r, g, b, 255)))
+            let start = webview.state::<Mutex<State>>().lock().unwrap().start;
+            // GTK counts in the page's own pixels on every screen, so the size need not wait for the
+            // page, and a window that opens maximized gets it too.
+            #[cfg(target_os = "linux")]
+            if let Some((width, height)) = start.size
+                && let Err(e) = webview.window().set_size(LogicalSize::new(width, height))
             {
+                tracing::warn!(error = %e, "could not size the empty window");
+            }
+            let Some([r, g, b]) = start.background else {
+                return;
+            };
+            let color = Some(Color(r, g, b, 255));
+            // GTK shows the window before the web view has drawn anything.
+            #[cfg(target_os = "linux")]
+            let painted = webview
+                .window()
+                .set_background_color(color)
+                .and_then(|()| webview.set_background_color(color));
+            #[cfg(not(target_os = "linux"))]
+            let painted = webview.set_background_color(color);
+            if let Err(e) = painted {
                 tracing::warn!(error = %e, "could not paint the empty window");
             }
         })
@@ -141,9 +157,28 @@ pub fn keep_size<R: Runtime>(app: &AppHandle<R>) {
     if !sized || !has_own_size(&window) {
         return;
     }
-    if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
-        let size = size.to_logical::<f64>(scale);
-        keep(app, |start| start.size = Some((size.width, size.height)));
+    match size_to_set(&window) {
+        Ok(size) => keep(app, |start| start.size = Some(size)),
+        Err(e) => tracing::warn!(error = %e, "could not read the window's size"),
+    }
+}
+
+/// The size that `set_size` makes the window this large with.
+fn size_to_set<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<(f64, f64)> {
+    // Under Wayland `inner_size` counts the title bar and the shadow, which `set_size` does not,
+    // so the window grew by them at every start.
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::GtkWindowExt;
+        let (width, height) = window.gtk_window()?.size();
+        Ok((width.into(), height.into()))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let size = window
+            .inner_size()?
+            .to_logical::<f64>(window.scale_factor()?);
+        Ok((size.width, size.height))
     }
 }
 

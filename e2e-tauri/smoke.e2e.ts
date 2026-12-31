@@ -21,6 +21,8 @@
 // `browser`, `$`, and `expect` are provided as globals by @wdio/globals at
 // runtime (typed via @wdio/globals/types in tsconfig.wdio.json).
 
+import { execFileSync } from 'node:child_process'
+
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
@@ -215,5 +217,88 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
       }
     })
     expect(pane).toEqual({ focused: true, byKeyboard: true, outline: 'none' })
+  })
+
+  // WebKitGTK's own scrollbar lies over the lower two thirds of the row.
+  it('takes a click on the last row of a table wider than the page, closed and open', async () => {
+    const title = runScopedMarker('table')
+    const row = (cell: string) => `| ${Array.from({ length: 12 }, () => cell).join(' | ')} |\n`
+    await importMarkdownPage(
+      title,
+      `- ${row('a wide column')}  |${' --- |'.repeat(12)}\n  ${row('first')}  ${row('last')}`,
+    )
+    await openPageTitled(title)
+    await $('[data-testid="rich-table"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    const clickLow = async (box: string, column: number) => {
+      const at = await browser.execute(
+        (selector: string, n: number) => {
+          const cell = document.querySelector(`${selector} tbody tr:last-child > :nth-child(${n})`)
+          const { left, bottom } = (cell as Element).getBoundingClientRect()
+          return { x: Math.round(left + 20), y: Math.round(bottom - 6) }
+        },
+        box,
+        column,
+      )
+      // Over the row first: the bar shows, and takes the press, once the pointer moves there.
+      const above = { x: at.x, y: at.y - 4 }
+      await browser.action('pointer').move(above).move(at).pause(300).down().up().perform()
+    }
+
+    await clickLow('.markdown-table', 2)
+    const open = '[data-testid="block-editor"] .tableWrapper'
+    await $(open).waitForDisplayed({
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the click on the last row did not open the block',
+    })
+    // WebKit first gives the block its height without the scrollbar.
+    await browser.waitUntil(
+      () =>
+        browser.execute((selector: string) => {
+          const box = document.querySelector(selector)
+          const block = box?.closest('[data-block-id]')
+          return (
+            box != null &&
+            block != null &&
+            box.getBoundingClientRect().bottom <= block.getBoundingClientRect().bottom
+          )
+        }, open),
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the table’s scrollbar lies over the next block' },
+    )
+    await clickLow(open, 3)
+    await browser.waitUntil(
+      () =>
+        browser.execute((selector: string) => {
+          const cell = document.querySelector(`${selector} tr:last-child > :nth-child(3)`)
+          return cell?.contains(getSelection()?.focusNode ?? null) === true
+        }, open),
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the click did not reach the last row’s third cell' },
+    )
+  })
+
+  it('closes a tooltip as the pointer leaves the window sideways from its trigger', async () => {
+    const xdotool = (...args: string[]) =>
+      execFileSync('xdotool', args, { encoding: 'utf8' }).trim()
+    const app = xdotool('getactivewindow')
+    xdotool('windowmove', '--sync', app, '100', '60')
+    const { x, y } = await browser.execute(() => {
+      const box = document.querySelector('[aria-label="Switch space"]') as Element
+      const { left, top } = box.getBoundingClientRect()
+      return { x: Math.round(left) + 4, y: Math.round(top) + 8 }
+    })
+    const tooltip = () =>
+      browser.execute(
+        () => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null,
+      )
+    xdotool('mousemove', '--window', app, String(x + 40), String(y))
+    xdotool('mousemove', '--window', app, String(x), String(y))
+    await browser.waitUntil(async () => (await tooltip()) !== null, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the space switcher never showed its tooltip',
+    })
+    xdotool('mousemove', '--window', app, '--', '-60', String(y))
+    await browser.waitUntil(async () => (await tooltip()) === null, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the tooltip stayed with the pointer outside the window',
+    })
   })
 })

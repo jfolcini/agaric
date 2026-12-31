@@ -133,6 +133,15 @@ function Tooltip({ openOnLongPress = false, open, onOpenChange, ...props }: Tool
     return () => observer.disconnect()
   }, [internalOpen, handleOpenChange])
 
+  // Radix closes on the next move of the pointer after it leaves the trigger, and
+  // outside the window there is none.
+  React.useEffect(() => {
+    if (!internalOpen) return
+    const close = () => handleOpenChange(false)
+    document.documentElement.addEventListener('mouseleave', close)
+    return () => document.documentElement.removeEventListener('mouseleave', close)
+  }, [internalOpen, handleOpenChange])
+
   const longPress = useLongPress({ onLongPress: () => setInternalOpen(true) })
   const context = React.useMemo(
     () => ({ setTrigger, setPressed, longPress: openOnLongPress ? longPress : null }),

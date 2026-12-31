@@ -1,0 +1,38 @@
+# Session 5640 — five faults found by hand on a Linux desktop
+
+Asked: five faults seen on GNOME 46 under Wayland with the packaged app, fixed for 1.2.0.
+
+## What changed for a user
+
+- **The window keeps its size.** Under Wayland it came back 52 px wider and 89 px taller at every start.
+- **A dark start is dark from the first frame.** The window was the desktop theme's light grey for some 80 ms.
+- **The last row of a wide table takes the mouse.** The table's scrollbar has its own room under the table, as a diagram's does. A table that fits has no bar and looks as it did.
+- **Blocks → Page keeps the line at the top** when a picture above it is still loading.
+- **A tooltip closes when the mouse leaves the window** from the control it belongs to.
+
+## How
+
+- `keep_size` keeps `gtk_window().size()` on Linux, the size `gtk_window_resize` takes. tao's `inner_size` counts the title bar and the shadow under Wayland.
+- That alone left two faults, seen under a headless GNOME Shell: the window-state plugin still keeps tao's size, so each start opened too large and jumped back once the page was up; and a window that was maximized, restarted and restored had the plugin's size and still grew. So on Linux the kept size is set as the web view is made, before the first frame. GTK counts in logical pixels, which is why it need not wait for the page as on Windows and macOS. It is held to the screen's room only once the page is up, as before: until the window is placed, the screen it asks about can be another one.
+- The plugin keeps its own `SIZE` flag. Without a width and height it does not restore the position under X11.
+- GTK shows the window before WebKit draws, so the window has the kept colour too. On Linux alone: the light frame was seen there, and a macOS title bar can take a tint from the window's colour.
+- The table uses the `::-webkit-scrollbar` rules every `ScrollArea` has (`controls.css`).
+- `PageModeEditor` holds the place (`holdScroll`) instead of setting it once. `holdScroll` takes the mode whose rows it looks for, because block mode's tree is still on screen as page mode opens. A wheel, a press or a key ends the hold.
+- The tooltip: Radix closes on the next `pointermove` after the pointer has left the trigger, and outside the window there is none. The shared `Tooltip` listens for `mouseleave` on the document's root while it is open.
+
+## Traps
+
+- WebKitGTK gives an opened block its height before the table has its bar, and does not lay the block out again. The block was 10 px short until a key was typed. A 1 ms animation of the box's padding (`table-bar-room`) has it laid out once more.
+- `browser.click()` on the Blocks | Page switch scrolls the page up to it first, so a test of the place at the top presses `Ctrl+E`.
+- `tr:last-child` finds the header row of the static table, which stands alone in its `thead`.
+- GNOME Shell runs in a container with `--headless --no-x11`, and with `DBUS_SYSTEM_BUS_ADDRESS` set to the session bus. Without a system bus its start fails.
+
+## Not covered by a lane
+
+The size under Wayland and the colour of the first frame: every lane runs under X11, where `inner_size` and GTK's size are the same, and WebDriver sees no frame before the page. `window_start.rs` says so.
+
+## Shown red
+
+- `npx vitest run src/components/ui/__tests__/tooltip.test.tsx src/editor/page-mode/__tests__/page-mode-switch.test.ts`: without the `mouseleave` listener "closes" finds the tooltip still there; with `holdScroll` ignoring its mode or its null offset, the two "holdScroll on the way to page mode" tests are red.
+- On the binary of `main` (`just e2e-real`): in `smoke.e2e.ts` "the click on the last row did not open the block", then, with that part passed, "the click did not reach the last row’s third cell", and "the tooltip stayed with the pointer outside the window"; in `page-mode-reveal.e2e.ts` Line 7 at the top where Line 17 was. Without `table-bar-room`: "the table’s scrollbar lies over the next block".
+- By hand under GNOME Shell 46, Wayland, WebKitGTK 2.52.6: `main` went 1024 × 768, 1076 × 857, 1128 × 946 over three starts, and the frame was (246,245,244) for 84 ms before the kept colour. With the fix the size was the same over eight starts, two of them maximized and two restored, each from its first frame; and the kept colour was the first one drawn.

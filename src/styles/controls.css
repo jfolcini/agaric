@@ -378,7 +378,9 @@ html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
  *
  * `.search-result-listbox` is the one virtualized list still on a bare
  * overflow container (not yet migrated to ScrollArea), so it's covered
- * here directly via the same selectors. */
+ * here directly via the same selectors. So is a table in a block, which cannot
+ * take a ScrollArea (`renderTableBlock`): the overlay bar took the clicks on its
+ * last row. */
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-scrollbar'] {
   display: none;
@@ -398,19 +400,22 @@ html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
 }
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-viewport']::-webkit-scrollbar,
-.search-result-listbox::-webkit-scrollbar {
+.search-result-listbox::-webkit-scrollbar,
+:is(.markdown-table, .ProseMirror .tableWrapper)::-webkit-scrollbar {
   display: block;
   width: 10px;
   height: 10px;
 }
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-viewport']::-webkit-scrollbar-track,
-.search-result-listbox::-webkit-scrollbar-track {
+.search-result-listbox::-webkit-scrollbar-track,
+:is(.markdown-table, .ProseMirror .tableWrapper)::-webkit-scrollbar-track {
   background: transparent;
 }
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb,
-.search-result-listbox::-webkit-scrollbar-thumb {
+.search-result-listbox::-webkit-scrollbar-thumb,
+:is(.markdown-table, .ProseMirror .tableWrapper)::-webkit-scrollbar-thumb {
   background-color: var(--border);
   background-clip: padding-box;
   border: 2px solid transparent;
@@ -418,7 +423,8 @@ html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
 }
 :is([data-slot='scroll-area'], [data-slot='main-content']:not([data-touch] *))
   > [data-slot='scroll-area-viewport']::-webkit-scrollbar-thumb:hover,
-.search-result-listbox::-webkit-scrollbar-thumb:hover {
+.search-result-listbox::-webkit-scrollbar-thumb:hover,
+:is(.markdown-table, .ProseMirror .tableWrapper)::-webkit-scrollbar-thumb:hover {
   background-color: var(--muted-foreground);
 }
 
