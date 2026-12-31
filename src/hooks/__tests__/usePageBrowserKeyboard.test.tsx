@@ -118,8 +118,11 @@ describe('usePageBrowserKeyboard', () => {
   it('arrows on a focused button still move the cursor', async () => {
     const { user, list } = setup()
     screen.getByRole('button', { name: 'Star' }).focus()
+    // The first shows the cursor on the first row.
+    await user.keyboard('{ArrowDown}')
+    expect(list).toHaveAttribute('data-cursor', '0')
+    expect(list).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(list).toHaveAttribute('data-cursor', '1')
-    expect(list).toHaveFocus()
   })
 })
