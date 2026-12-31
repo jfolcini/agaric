@@ -13,7 +13,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -588,6 +588,35 @@ describe('TemplatesView', () => {
         key: 'template',
       })
       expect(useUndoStore.getState().passedOver).toBe(true)
+    })
+
+    it('by key hands the focus to the next template, and after the last to the new name', async () => {
+      const user = userEvent.setup()
+      const templates = ['Alpha', 'Beta', 'Gamma'].map((name) => makeTemplate(name, name))
+      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) =>
+        cmd === 'query_by_property' &&
+        (args as { request: { key: string } }).request.key === 'template'
+          ? { ...emptyPage, items: templates }
+          : emptyPage,
+      )
+      render(<TemplatesView />)
+      const remove = (name: string) =>
+        screen.getByRole('button', { name: `Stop using ${name} as a template` })
+      const removeByKey = async () => {
+        await user.keyboard('{Enter}')
+        const confirm = await screen.findByRole('button', { name: 'Stop using' })
+        act(() => confirm.focus())
+        await user.keyboard('{Enter}')
+      }
+      await screen.findByText('Alpha')
+      act(() => remove('Alpha').focus())
+      await removeByKey()
+      await waitFor(() => expect(remove('Beta')).toHaveFocus())
+
+      await removeByKey()
+      await waitFor(() => expect(remove('Gamma')).toHaveFocus())
+      await removeByKey()
+      await waitFor(() => expect(screen.getByLabelText('New template name')).toHaveFocus())
     })
 
     it('does not remove template when dialog is cancelled', async () => {

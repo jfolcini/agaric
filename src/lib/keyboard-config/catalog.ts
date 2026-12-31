@@ -823,6 +823,8 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   {
     id: 'toggleFocusMode',
     keys: 'F11',
+    // F11 is Show Desktop there, and these are Safari's Reader.
+    macKeys: 'Ctrl + Shift + R',
     category: 'keyboard.category.global',
     description: 'keyboard.toggleFocusMode',
   },

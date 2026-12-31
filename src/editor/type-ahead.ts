@@ -11,6 +11,8 @@ export interface TypeAhead {
   handOver: () => void
   /** It still keeps what is typed. */
   listens: () => boolean
+  /** What it keeps so far. */
+  typed: () => string
   /** No page opens, or its editor gets the text otherwise: what was typed. */
   drop: () => string
 }
@@ -110,6 +112,7 @@ export function startTypeAhead(typed = '', onLeft?: (text: string) => void): Typ
   if (!onLeft) window.addEventListener('pointerdown', drop, true)
   return {
     listens: () => listening,
+    typed: () => text,
     handOver: () => {
       window.addEventListener('focusin', onFocusIn)
       giveUp = setTimeout(drop, GIVE_UP_MS)

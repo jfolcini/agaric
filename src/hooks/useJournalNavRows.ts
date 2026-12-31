@@ -8,6 +8,7 @@ import { CheckSquare } from 'lucide-react'
 import type { ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { goToToday } from '@/hooks/go-to-today'
 import { JOURNAL_NAV_ITEM } from '@/lib/nav-items'
 import { scrollViewToTop } from '@/lib/scroll-view-to-top'
 import { activeSpaceKey } from '@/stores/active-space'
@@ -29,7 +30,6 @@ export function useJournalNavRows(
   const { t } = useTranslation()
   const mode = useJournalStore((s) => s.mode)
   const setMode = useJournalStore((s) => s.setMode)
-  const goToToday = useJournalStore((s) => s.goToToday)
   const onAgenda = mode === 'agenda'
   const onJournal = currentView === 'journal' && !onAgenda
   return [

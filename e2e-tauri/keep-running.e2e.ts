@@ -420,7 +420,7 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await $('[data-testid="date-display"]').waitForDisplayed({ timeout: NAV_TIMEOUT })
   })
 
-  it('opens Quick capture from the tray', async () => {
+  it('opens Quick capture from the tray, and is hidden again once it closes', async () => {
     await closeWindow()
     pressInTray('Quick capture')
     await waitForWindow('visible')
@@ -428,6 +428,9 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await dialog.waitForDisplayed({ timeout: ACTION_TIMEOUT })
     await browser.keys(['Escape'])
     await dialog.waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await waitForWindow('hidden')
+    pressInTray('Open Agaric')
+    await waitForWindow('visible')
   })
 
   it('Quit ends the app and keeps the line being typed; the icon is back at the next start', async () => {

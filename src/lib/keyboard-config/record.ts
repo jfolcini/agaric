@@ -30,6 +30,7 @@ export function pressedBinding(
   if (e.getModifierState('AltGraph') && key.length === 1) return null
   return formatParsedChord({
     ctrl,
+    ...(isMac() && !e.metaKey && { control: true }),
     alt: e.altKey,
     // The Shift that types a `+` or a `?` is not part of the chord: another layout needs none.
     shift: e.shiftKey && !isSymbolKey(key),

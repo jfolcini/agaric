@@ -19,6 +19,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { goToToday } from '@/hooks/go-to-today'
 import { DROP_DAY_CLASS, onceDragEnds, useDropHold } from '@/hooks/useDropDay'
 import { useToday } from '@/hooks/useToday'
 import { getDateLocale } from '@/lib/date-locale'
@@ -74,14 +75,13 @@ export function journalPanelId(mode: string): string {
 
 export function JournalControls(): React.ReactElement {
   const { t } = useTranslation()
-  const { mode, currentDate, openMode, step, navigateToDate, goToToday } = useJournalStore(
+  const { mode, currentDate, openMode, step, navigateToDate } = useJournalStore(
     useShallow((s) => ({
       mode: s.mode,
       currentDate: s.currentDate,
       openMode: s.openMode,
       step: s.step,
       navigateToDate: s.navigateToDate,
-      goToToday: s.goToToday,
     })),
   )
   const today = useToday()

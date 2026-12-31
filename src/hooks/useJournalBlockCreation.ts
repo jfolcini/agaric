@@ -22,7 +22,8 @@
  *    day: a sync can merge the created page onto another device's.
  *  - `handleAddBlock(dateStr)` — the orchestrator; idempotent against
  *    `pageMap`/`createdPages`, surface-level error reporting via notify.
- *    Resolves false when it added nothing.
+ *    Resolves false when it added nothing. A page the day turned out to have, which `pageMap`
+ *    does not know yet, is given as `found`.
  *  - `forgetCreatedPage(dateStr)` — drop a deleted page from `createdPages`,
  *    which would otherwise keep rendering it where the re-fetched `pageMap` has no page.
  */
@@ -41,7 +42,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { loadJournalTemplatePreview } from '@/lib/template-utils'
 import { buildFlatTree, type FlatBlock } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
-import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
+import { addBlockAtEnd, blankTail } from '@/stores/empty-block-cleanup'
 import { getPageStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -57,11 +58,34 @@ export interface UseJournalBlockCreationResult {
   createdPages: Map<string, string>
   /**
    * Add a new block under `dateStr`'s page, creating the page if needed. False when it added
-   * nothing: it failed, or the block another call is adding to that day is still blank.
+   * nothing: it failed, or the block another call is adding to that day is still blank. `found` is
+   * the page the backend has for the day where the journal has not read it.
    */
-  handleAddBlock: (dateStr: string) => Promise<boolean>
+  handleAddBlock: (dateStr: string, found?: string) => Promise<boolean>
   /** Forget `dateStr`'s locally-created page once it has been deleted. */
   forgetCreatedPage: (dateStr: string) => void
+}
+
+/** The blank block page `pageId` ends in, as the backend has it. */
+export async function lastBlankLine(pageId: string, spaceId: string): Promise<string | null> {
+  const { blocks } = unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId)))
+  return blankTail(buildFlatTree(blocks, pageId), pageId)
+}
+
+/** Shows page `pageId`, which the journal has not read, with the caret in a blank line at its end. */
+async function writeOnFound(
+  pageId: string,
+  spaceId: string | null,
+  show: () => void,
+): Promise<void> {
+  if (spaceId === null) throw new Error('No active space; cannot write on the journal page')
+  const lineId =
+    (await lastBlankLine(pageId, spaceId)) ??
+    (await createBlock({ blockType: 'content', content: '', parentId: pageId, spaceId })).id
+  show()
+  // The journal can have read it meanwhile, without the new line.
+  await getPageStore(pageId)?.getState().load()
+  useBlockStore.getState().setFocused(lineId)
 }
 
 /**
@@ -151,7 +175,7 @@ export function useJournalBlockCreation({
   const inFlightRef = useRef(new Map<string, FlatBlock | undefined>())
 
   const handleAddBlock = useCallback(
-    async (dateStr: string) => {
+    async (dateStr: string, found?: string) => {
       const currentSpaceId = useSpaceStore.getState().currentSpaceId
       const day = `${currentSpaceId}|${dateStr}`
       let pageId = pageMap.get(dateStr) ?? createdPages.get(dateStr) ?? null
@@ -159,6 +183,10 @@ export function useJournalBlockCreation({
       if (inFlight.has(day) && !asksForNext(pageId, inFlight.get(day))) return false
       inFlight.set(day, undefined)
       try {
+        if (found !== undefined) {
+          await writeOnFound(found, currentSpaceId, () => onPageCreated(dateStr, found))
+          return true
+        }
         const isNewPage = !pageId
 
         if (!pageId) {

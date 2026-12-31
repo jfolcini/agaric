@@ -29,8 +29,12 @@ export function linkedDays(text: string): string[] {
   if (next === null) return []
   const read = MONTH_DAY.exec(shown)
   if (read === null || read.groups?.['year'] !== undefined) return [next]
-  const before = parseDate(`${Number(next.slice(0, 4)) - 1}${next.slice(4)}`)
-  return before === null ? [next] : [next, before]
+  // Eight years can lie between two Feb 29.
+  for (let ago = 1; ago <= 8; ago++) {
+    const before = parseDate(`${Number(next.slice(0, 4)) - ago}${next.slice(4)}`)
+    if (before !== null) return [next, before]
+  }
+  return [next]
 }
 
 const SHORT_WORDS = new Map([

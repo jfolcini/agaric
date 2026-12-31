@@ -209,5 +209,8 @@ test.describe('Keys on a Mac @editor @spaces', () => {
     await focusBlock(page)
     await page.keyboard.press('Meta+Shift+KeyO')
     await expect(page.getByRole('navigation', { name: /zoom breadcrumbs/i })).toBeVisible()
+
+    await page.keyboard.press('Meta+Shift+KeyR')
+    await expect(page.getByRole('button', { name: 'Exit Focus mode' })).toBeVisible()
   })
 })

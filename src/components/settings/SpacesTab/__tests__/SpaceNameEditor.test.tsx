@@ -4,8 +4,8 @@
  * Coverage:
  *  - Renders the input with the canonical name pre-filled.
  *  - Blur commits the trimmed value via `editBlock`.
- *  - Enter commits and blurs (single keystroke == blur path).
- *  - Escape discards a typed name: no IPC, the canonical name back, blurred.
+ *  - Enter commits once and keeps the focus, which a touch screen drops with its keyboard.
+ *  - Escape discards a typed name: no IPC, the canonical name back, still focused.
  *  - Empty trim is a no-op (no IPC).
  *  - Unchanged trim is a no-op (no IPC).
  *  - IPC failure → toast.error + revert to canonical name.
@@ -23,9 +23,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SpaceNameEditor } from '@/components/settings/SpacesTab/SpaceNameEditor'
 import { t } from '@/lib/i18n'
+import { detectTouch } from '@/lib/touch'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
+
+vi.mock('@/lib/touch', async (original) => ({
+  ...(await original<typeof import('@/lib/touch')>()),
+  detectTouch: vi.fn(() => false),
 }))
 
 const mockedInvoke = vi.mocked(invoke)
@@ -66,7 +72,8 @@ describe('SpaceNameEditor', () => {
     })
   })
 
-  it('Enter triggers blur which commits the value', async () => {
+  it.each([false, true])('Enter commits once and stays, unless on touch (%s)', async (touch) => {
+    vi.mocked(detectTouch).mockReturnValue(touch)
     const user = userEvent.setup()
     render(<SpaceNameEditor spaceId="SPACE_1" spaceName="Personal" onRefresh={() => {}} />)
 
@@ -80,6 +87,9 @@ describe('SpaceNameEditor', () => {
         expect.objectContaining({ blockId: 'SPACE_1', toText: 'Home' }),
       )
     })
+    expect(document.activeElement).toBe(touch ? document.body : input)
+    input.blur()
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'edit_block')).toHaveLength(1)
   })
 
   it('Escape discards a typed name, and the next edit still commits', async () => {
@@ -94,7 +104,7 @@ describe('SpaceNameEditor', () => {
     await waitFor(() => {
       expect(input.value).toBe('Personal')
     })
-    expect(input).not.toHaveFocus()
+    expect(input).toHaveFocus()
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
     expect(onRefresh).not.toHaveBeenCalled()
 

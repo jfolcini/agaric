@@ -39,6 +39,7 @@
 
 import { useEffect, useEffectEvent } from 'react'
 
+import { goToToday } from '@/hooks/go-to-today'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom, sayInterfaceZoom } from '@/hooks/useInterfaceZoom'
@@ -127,7 +128,7 @@ interface JournalShortcut {
 const JOURNAL_SHORTCUTS: ReadonlyArray<JournalShortcut> = [
   { binding: 'prevDayWeekMonth', run: (s) => s.step(-1), inJournal: true },
   { binding: 'nextDayWeekMonth', run: (s) => s.step(1), inJournal: true },
-  { binding: 'goToToday', run: (s) => s.goToToday() },
+  { binding: 'goToToday', run: goToToday },
   { binding: 'journalDay', run: (s) => s.openMode('daily') },
   { binding: 'journalWeek', run: (s) => s.openMode('weekly') },
   { binding: 'journalMonth', run: (s) => s.openMode('monthly') },

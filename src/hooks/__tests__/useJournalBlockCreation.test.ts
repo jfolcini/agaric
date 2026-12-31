@@ -279,6 +279,27 @@ describe('useJournalBlockCreation', () => {
     expect(pageCreatedCalls).toHaveLength(0)
   })
 
+  it.each([
+    ['its blank last line', [makeBlockRow({ id: 'B_BLANK', content: '', parent_id: 'PSYNC' })], 0],
+    ['a new line', [makeBlockRow({ id: 'B_TEXT', content: 'synced', parent_id: 'PSYNC' })], 1],
+  ])('shows the page a sync made, with the caret in %s', async (_name, blocks, creates) => {
+    stubInvoke({
+      load_page_subtree: () => ({ blocks, properties: {}, truncated: false, total: 1 }),
+      create_block: () => createdBlock('PSYNC', 2),
+    })
+    const { result, pageCreatedCalls } = setup()
+
+    await act(async () => {
+      await result.current.handleAddBlock('2025-06-15', 'PSYNC')
+    })
+
+    const sent = mockedInvoke.mock.calls.map(([cmd]) => cmd)
+    expect(sent).not.toContain('create_page_in_space')
+    expect(sent.filter((cmd) => cmd === 'create_block')).toHaveLength(creates)
+    expect(pageCreatedCalls).toEqual([{ dateStr: '2025-06-15', pageId: 'PSYNC' }])
+    expect(useBlockStore.getState().focusedBlockId).toBe(creates ? 'B1' : 'B_BLANK')
+  })
+
   it('does not call createBlock when no template is configured', async () => {
     // Explicit regression: when the space has no journal template, the
     // hook must not call `create_block`. Seed-block creation is delegated to
