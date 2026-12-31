@@ -93,6 +93,9 @@ export async function readPlainText(): Promise<string> {
     const { readText: pluginReadText } = await import('@tauri-apps/plugin-clipboard-manager')
     return await pluginReadText()
   } catch (err) {
+    // The desktop plugin's answer for a clipboard that holds no text.
+    // content-regex-allow: the plugin gives no code, only arboard's fixed sentence, never user prose
+    if (String(err).includes('the clipboard is empty')) return ''
     logger.warn('clipboard', 'plugin unavailable, falling back to navigator', undefined, err)
     return await navigator.clipboard.readText()
   }

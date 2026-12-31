@@ -22,7 +22,7 @@ fi
 missing=()
 driver=${TAURI_DRIVER_PATH:-$HOME/.cargo/bin/tauri-driver}
 [[ -x $driver ]] || missing+=("tauri-driver at $driver (bash scripts/pins.sh install tauri-driver)")
-for pair in WebKitWebDriver:webkit2gtk-driver xvfb-run:xvfb openbox:openbox dbus-run-session:dbus-daemon; do
+for pair in WebKitWebDriver:webkit2gtk-driver xvfb-run:xvfb openbox:openbox dbus-run-session:dbus-daemon xclip:xclip; do
   command -v "${pair%%:*}" >/dev/null || missing+=("${pair%%:*} (apt package ${pair#*:})")
 done
 if ((${#missing[@]} > 0)); then

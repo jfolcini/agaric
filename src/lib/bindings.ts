@@ -777,7 +777,10 @@ export const commands = {
 	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
-	/** The files copied in another program, or those last dragged over the window when `dragged`. */
+	/**
+	 * The files copied in another program, or the picture where it copied one and no file; those last
+	 * dragged over the window when `dragged`.
+	 */
 	readOutsideFiles: (dragged: boolean, options?: InvokeOptions) => typedError<OutsideFile[], AppError>(__TAURI_INVOKE("read_outside_files", { dragged }, options)),
 	/** The text selected last in any program, which a middle click pastes. */
 	readPrimarySelection: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("read_primary_selection", undefined, options)),
