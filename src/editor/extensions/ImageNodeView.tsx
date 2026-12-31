@@ -8,7 +8,7 @@
  * (placeholder showing the domain + a "Load" button in `click` mode; a muted
  * blocked state in `never` mode) until policy/allowlist permits them — no
  * `<img src>` is mounted while withheld, so no network request is made. Local /
- * `data:` / `asset:` / same-origin srcs load directly and keep the
+ * `data:` / `blob:` / `asset:` / same-origin srcs load directly and keep the
  * Broken-image fallback on load error.
  *
  * The collapse toggle comes with `CollapsibleImage`, which wraps

@@ -3,7 +3,7 @@
  *
  * The `![alt](src)` input rule must gate `src` like the link rule gates on
  * `isValidHttpUrl`: a valid http(s) URL or a legitimate local image scheme
- * (`data:`/`blob:`/`asset:`/`tauri:`) or a relative path mints an image node,
+ * (`data:`/`asset:`/`tauri:`) or a relative path mints an image node,
  * but a garbage/hostile-scheme src (e.g. `javascript:`) no-ops the rule, leaving
  * the literal `![alt](src)` text. Covers the exported `isValidImageSrc`
  * predicate plus the rule firing through a real editor.
