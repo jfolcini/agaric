@@ -107,10 +107,6 @@ frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	14	1
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	const last = spaceId === null ? '' : readPreference(PREFERENCES.meetingTemplate, spaceId)
 # #6435 meeting-dialog: create runs only on the form's submit, which neither the button (disabled while no space is chosen) nor Enter (implicit submission skips a form whose default button is disabled) fires without a space; the guard narrows space_id's type
 frontend	src/components/attachments/MeetingDialog.tsx	ConditionalExpression	5	1	if (spaceId === null) return
-# #6435 meeting-dialog: a file input's `files` is never null; the `?.` is for the DOM type
-frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	27	1	onChange={(e) => setAudio(e.target.files?.[0] ?? null)}
-frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	32	1	onChange={(e) => setTranscript(e.target.files?.[0] ?? null)}
-frontend	src/components/attachments/MeetingDialog.tsx	OptionalChaining	33	1	onChange={(e) => setSummaryFile(e.target.files?.[0] ?? null)}
 # #5962 page-save: an edit is planned only for a block `state.saved` holds (`planOps` skips any other) and nothing earlier in the save drops a kept block's entry; the `?.` is for Map.get's type
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 # #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
@@ -413,21 +409,6 @@ frontend	src/hooks/useAutoScrollOnDrag.ts	EqualityOperator	5	1	if (distFromEnd <
 frontend	src/hooks/useAppDialogs.ts	ObjectLiteral	56	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
 frontend	src/hooks/useAppDialogs.ts	StringLiteral	65	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
 frontend	src/hooks/useAppDialogs.ts	BooleanLiteral	77	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
-# block-value-write: the stacks of these pages have just started over, so doing it again changes nothing.
-frontend	src/hooks/block-value-write.ts	ObjectLiteral	39	1	reloadChangedPageStores([...pageIds], { reanchorUndo: false })
-frontend	src/hooks/block-value-write.ts	BooleanLiteral	55	1	reloadChangedPageStores([...pageIds], { reanchorUndo: false })
-# block-value-write: a write of a block on no page made no undo entry, and no visited page has the id a mutant gives it.
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	5	1	if (pageId !== null && entry !== undefined && latestUndoEntry(pageId) === entry) {
-frontend	src/hooks/block-value-write.ts	ArrayDeclaration	34	1	await takeBack(pageId === null ? [] : [pageId], refs)
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	16	1	await takeBack(pageId === null ? [] : [pageId], refs)
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	5	1	if (pageId !== null && refs.length > 0) {
-frontend	src/hooks/block-value-write.ts	ArrayDeclaration	70	1	const pageIds = [...new Set(moving.flatMap((task) => task.page_id ?? []))]
-# block-value-write: nothing is read off the text `moving` starts with but a page it does not have.
-frontend	src/hooks/block-value-write.ts	ArrayDeclaration	26	1	let moving: BlockRow[] = []
-# block-value-write: no date is before today: `null < today` is false.
-frontend	src/hooks/block-value-write.ts	ConditionalExpression	38	1	const late = moving.filter((task) => task[field] != null && task[field] < today)
-# block-value-write: of one task every date moves, so `moved` is set.
-frontend	src/hooks/block-value-write.ts	StringLiteral	49	1	return taskDatesMessage(first.task, { [moved ?? 'due_date']: to })
 # useStarredPages: reads more than changed, with the same answer.
 frontend	src/hooks/useStarredPages.ts	ObjectLiteral	37	1	() => queryClient.invalidateQueries({ queryKey: key }),
 # block-value-write: the answer `false` reads the pressed row again, and it holds what it draws: `state` was just read.
@@ -531,9 +512,7 @@ frontend	src/components/templates/CompactionCard.tsx	ArrayDeclaration	4	1	}, [])
 frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	settle({ status: 'ready', sourcePageId, sourcePageTitle, isPageTarget, retry })
 # import-runner: `adoptions` is only a dependency of MirrorSection's status effect, which reruns on any change of it, so counting down reads the status as counting up does
 # import-runner: the name is shown only while `currentFileIndex` is set, and both are set in one update
-# import-runner: `importAlone` clears the flag before every run, so its value at load is never read
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
-frontend	src/components/settings/useImportRunner.ts	BooleanLiteral	23	1	let cancelRequested = false
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
 # outline-row: class names; the layout they give is Playwright's.
 frontend	src/components/agenda/outline-row.ts	StringLiteral	1	1	'pl-[calc(0.75rem+var(--block-task-shift))] two-line:pl-[calc(0.75rem+var(--block-task-shift))] after:inset-x-3 focus-visible:-outline-offset-3 [&>.task-marker]:absolute [&>.task-marker]:left-2.5 two-line:[&>.task-marker]:ml-0'
@@ -638,14 +617,8 @@ frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	3	6	: []),
 frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	37	1	if (!canSelect || !onSelect) return []
 frontend	src/components/editor/BlockContextMenu.tsx	ArrayDeclaration	38	1	if (isBulk || !onInsertEmoji) return []
 # block-value-write: the text of a log entry; what the user is told is the toast beside it, which has its tests
-frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
-frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
 frontend	src/hooks/block-value-write.ts	ObjectLiteral	66	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
-frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
-frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
 frontend	src/hooks/block-value-write.ts	StringLiteral	13	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
-frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'moving tasks to today failed', { count: tasks.length }, err)
-frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'undoing a value write failed', { pageIds }, err)
 frontend	src/hooks/block-value-write.ts	StringLiteral	34	1	logger.warn('block-value-write', 'writing a block value failed', { blockId: block.id }, err)
 # move-to-page: the text of a log entry; what the user is told is the toast beside it, which has its tests
 frontend	src/components/block-tree/move-to-page.ts	ObjectLiteral	55	1	logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
@@ -1000,5 +973,3 @@ frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	38	1	if (!onBlock &&
 # #8031 page-keys: a key named by the mutant's text is one no keyboard sends
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? ['Alt-Backspace'] : []),
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
-# 30 December, meeting-dialog: add_meeting names every page it makes (the title, or its default, and the day), so its content is never null; the fallback only types it
-frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
