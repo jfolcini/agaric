@@ -119,6 +119,34 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await expectEditing(page, GS_3)
   })
 
+  test('a second press while the first still runs takes one more step', async ({ page }) => {
+    const gs1 = await stored(page, GS_1)
+    for (const id of [GS_1, GS_3]) {
+      await focusBlockById(page, id)
+      await replaceEditorText(page, 'changed')
+      await saveBlock(page, 'Escape')
+      await expect.poll(() => stored(page, id)).toBe('changed')
+      await passUndoGroupWindow()
+    }
+    await focusBlockById(page, GS_3)
+    await holdAnswer(page, 'undo_op')
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => stored(page, GS_3)).toBe(GS_3_TEXT)
+    await page.keyboard.press('Control+z')
+    await answerHeld(page)
+    await expect.poll(() => stored(page, GS_1)).toBe(gs1)
+    await expectEditing(page, GS_3)
+
+    await holdAnswer(page, 'redo_page_op')
+    await page.keyboard.press('Control+y')
+    await expect.poll(() => stored(page, GS_1)).toBe('changed')
+    await page.keyboard.press('Control+y')
+    await answerHeld(page)
+    await expect.poll(() => stored(page, GS_3)).toBe('changed')
+    await expectEditing(page, GS_3)
+  })
+
   test('after moving to another block, the edit left behind is undone', async ({ page }) => {
     await focusBlockById(page, GS_3)
     await replaceEditorText(page, 'changed')

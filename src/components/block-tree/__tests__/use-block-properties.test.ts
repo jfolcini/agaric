@@ -59,12 +59,17 @@ function todoRow(args: Record<string, unknown>): CommandReturns['set_todo_state'
   )
 }
 
+const PRIORITY_REF: OpRef = { device_id: 'dev1', seq: 5 }
+
 /** The row `set_priority` echoes back. */
 function priorityRow(args: Record<string, unknown>): CommandReturns['set_priority'] {
-  return makeBlockRow({
-    id: args['blockId'] as string,
-    priority: args['level'] as string | null,
-  })
+  return {
+    ...makeBlockRow({
+      id: args['blockId'] as string,
+      priority: args['level'] as string | null,
+    }),
+    op_refs: [PRIORITY_REF],
+  }
 }
 
 /**
@@ -614,7 +619,7 @@ describe('useBlockProperties undo notifications', () => {
     expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [ref])
   })
 
-  it('handleTogglePriority calls onNewAction after successful IPC', async () => {
+  it('handleTogglePriority calls onNewAction with the refs after successful IPC', async () => {
     pageStore.setState({
       blocks: [makeBlock({ id: 'BLOCK_1', priority: '1' })],
       rootParentId: 'PAGE_1',
@@ -626,7 +631,7 @@ describe('useBlockProperties undo notifications', () => {
       await result.current.handleTogglePriority('BLOCK_1')
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1')
+    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [PRIORITY_REF])
   })
 
   it('handleToggleTodo does not call onNewAction on IPC failure', async () => {
@@ -931,7 +936,7 @@ describe('useBlockProperties #2922 rapid toggle race', () => {
     })
 
     await act(async () => {
-      first.resolve(makeBlockRow({ id: 'BLOCK_1', priority: '2' }))
+      first.resolve(withOps(makeBlockRow({ id: 'BLOCK_1', priority: '2' })))
       await secondToggle
     })
 
@@ -1322,7 +1327,7 @@ describe('setBlockPriority', () => {
     useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
     await setBlockPriority(pageStore, 'PAGE_1', 'BLOCK_1', '1')
     expect(priority()).toBe('1')
-    expect(onNewAction.mock.calls).toEqual([['PAGE_1']])
+    expect(onNewAction.mock.calls).toEqual([['PAGE_1', [PRIORITY_REF]]])
   })
 
   it('leaves no undo step where there is no page', async () => {

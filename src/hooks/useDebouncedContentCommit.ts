@@ -77,7 +77,11 @@ export function useDebouncedContentCommit(params: {
   isFocused: boolean
   blockId: string
   rovingEditorRef: RefObject<RovingEditorHandle>
-  edit: (blockId: string, content: string, options?: { baseText?: string }) => Promise<boolean>
+  edit: (
+    blockId: string,
+    content: string,
+    options?: { baseText?: string; undoGroup?: string },
+  ) => Promise<boolean>
   whenEditsSettle: (blockId: string) => Promise<void>
 }): {
   /**
@@ -100,49 +104,55 @@ export function useDebouncedContentCommit(params: {
 
   // Extracted so both the debounce timer AND the export "flush now" bridge
   // share exactly one commit implementation.
-  const commitNow = useCallback(async (): Promise<void> => {
-    const re = rovingEditorRef.current
-    // Stale-fire guard: the active block may have switched between schedule
-    // and fire (block→block focus move).
-    if (!re || re.activeBlockId !== blockId) return
-    const md = re.getMarkdown()
-    if (md === null) return
-    // Nothing new since the last commit (or since mount) — skip.
-    if (md === re.storedMarkdown) return
-    // Defer to the blur flush for all of its classifications (inline
-    // `key:: value` lines, multi-block content, a leading GFM task
-    // marker, and a `#name` still text, which the flush makes a tag once it is
-    // no longer being typed). Those branches (`runUnmountFlush`) only run when blur's
-    // `unmount()` reports a delta; committing here would rebase the baseline
-    // (`markCommitted`), so a user who pauses past the debounce window before
-    // blurring would get a null delta at flush and the content would silently
-    // stay literal with nothing written. Skipping keeps the baseline unrebased
-    // — blur re-commits through the classifying flush path. The decision is
-    // the flush's own, against the same baseline: several
-    // paragraphs, a `key:: value` line or a task marker the block was LOADED
-    // with is plain text to both, so only an edit that INTRODUCED one pauses
-    // the mid-typing CRDT commits. A `#name` held as text is a tag whether the
-    // block was loaded with it or not, so a block holding one commits on blur only.
-    if (classifyUnmountFlush(re.originalMarkdown, md).kind !== 'edit') return
+  const commitNow = useCallback(
+    async (undoGroup?: string): Promise<void> => {
+      const re = rovingEditorRef.current
+      // Stale-fire guard: the active block may have switched between schedule
+      // and fire (block→block focus move).
+      if (!re || re.activeBlockId !== blockId) return
+      const md = re.getMarkdown()
+      if (md === null) return
+      // Nothing new since the last commit (or since mount) — skip.
+      if (md === re.storedMarkdown) return
+      // Defer to the blur flush for all of its classifications (inline
+      // `key:: value` lines, multi-block content, a leading GFM task
+      // marker, and a `#name` still text, which the flush makes a tag once it is
+      // no longer being typed). Those branches (`runUnmountFlush`) only run when blur's
+      // `unmount()` reports a delta; committing here would rebase the baseline
+      // (`markCommitted`), so a user who pauses past the debounce window before
+      // blurring would get a null delta at flush and the content would silently
+      // stay literal with nothing written. Skipping keeps the baseline unrebased
+      // — blur re-commits through the classifying flush path. The decision is
+      // the flush's own, against the same baseline: several
+      // paragraphs, a `key:: value` line or a task marker the block was LOADED
+      // with is plain text to both, so only an edit that INTRODUCED one pauses
+      // the mid-typing CRDT commits. A `#name` held as text is a tag whether the
+      // block was loaded with it or not, so a block holding one commits on blur only.
+      if (classifyUnmountFlush(re.originalMarkdown, md).kind !== 'edit') return
 
-    const { mountCount } = re
-    try {
-      // The baseline stays the editor's own text after a rebased commit, so
-      // each later commit is rebased from it too.
-      const ok = await edit(blockId, md, { baseText: re.storedMarkdown })
-      // Rebase the delta baseline ONLY after a durable commit, and only if
-      // the editor is still mounted on this block. On failure — or if the
-      // block was blurred while the IPC was in flight — leave the baseline
-      // untouched so the blur `unmount()` re-commits `md` (the tail is never
-      // lost); the worst case is a benign duplicate near-empty op.
-      if (!ok) return
-      const cur = rovingEditorRef.current
-      // Nor when a command mounted its own text meanwhile, which is the baseline then.
-      if (cur.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
-    } catch (err) {
-      logger.warn('editor', 'debounced content commit failed', { blockId }, err)
-    }
-  }, [blockId, edit, rovingEditorRef])
+      const { mountCount } = re
+      try {
+        // The baseline stays the editor's own text after a rebased commit, so
+        // each later commit is rebased from it too.
+        const ok = await edit(blockId, md, {
+          baseText: re.storedMarkdown,
+          ...(undoGroup !== undefined && { undoGroup }),
+        })
+        // Rebase the delta baseline ONLY after a durable commit, and only if
+        // the editor is still mounted on this block. On failure — or if the
+        // block was blurred while the IPC was in flight — leave the baseline
+        // untouched so the blur `unmount()` re-commits `md` (the tail is never
+        // lost); the worst case is a benign duplicate near-empty op.
+        if (!ok) return
+        const cur = rovingEditorRef.current
+        // Nor when a command mounted its own text meanwhile, which is the baseline then.
+        if (cur.activeBlockId === blockId && cur.mountCount === mountCount) cur.markCommitted(md)
+      } catch (err) {
+        logger.warn('editor', 'debounced content commit failed', { blockId }, err)
+      }
+    },
+    [blockId, edit, rovingEditorRef],
+  )
 
   const debounced = useDebouncedCallback(() => {
     void commitNow()
@@ -171,9 +181,9 @@ export function useDebouncedContentCommit(params: {
     // to export entry points outside the editor's component subtree. Cancel
     // the pending timer first so a stale trailing tick can't race the
     // immediate commit and re-send stale content afterward.
-    return registerActiveDraftFlush(blockId, async () => {
+    return registerActiveDraftFlush(blockId, async (undoGroup) => {
       debounced.cancel()
-      await commitNow()
+      await commitNow(undoGroup)
       // With nothing to save, the block's create may still be unanswered, and a
       // slash command writes to the block next.
       await whenEditsSettle(blockId)

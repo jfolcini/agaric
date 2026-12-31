@@ -309,28 +309,65 @@ describe('useUndoShortcuts', () => {
     unmount()
   })
 
-  it('leaves a press alone while a block’s own undo runs, and drops a second of those', async () => {
-    const { unmount } = renderHook(() => useUndoShortcuts())
-    const first = deferred<void>()
-    const second = vi.fn(async () => {})
+  describe('a press made while a block’s own undo runs', () => {
+    it('waits, and runs in its own direction in the block the editor is back on', async () => {
+      const { unmount } = renderHook(() => useUndoShortcuts())
+      const first = deferred<void>()
+      const ran: string[] = []
+      const editor = (direction: 'undo' | 'redo') => {
+        ran.push(direction)
+        return ran.length === 1 ? first.promise : Promise.resolve()
+      }
 
-    runBlockPageHistory(() => first.promise)
-    runBlockPageHistory(second)
-    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
-    expect(second).not.toHaveBeenCalled()
-    expect(mockUndo).not.toHaveBeenCalled()
+      runBlockPageHistory('undo', editor)
+      expect(fireEvent.keyDown(document, { key: 'y', ctrlKey: true })).toBe(false)
+      expect(ran).toEqual(['undo'])
 
-    first.resolve()
-    await vi.waitFor(() => {
-      runBlockPageHistory(second)
-      expect(second).toHaveBeenCalledOnce()
+      first.resolve()
+      await vi.waitFor(() => expect(ran).toEqual(['undo', 'redo']))
+      expect(mockUndo).not.toHaveBeenCalled()
+      expect(mockRedo).not.toHaveBeenCalled()
+
+      unmount()
     })
-    await Promise.resolve()
-    await Promise.resolve()
-    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
-    expect(mockUndo).toHaveBeenCalledOnce()
 
-    unmount()
+    it('is one press, the last, however many were made', async () => {
+      const first = deferred<void>()
+      const ran: string[] = []
+      const editor = (direction: 'undo' | 'redo') => {
+        ran.push(direction)
+        return ran.length === 1 ? first.promise : Promise.resolve()
+      }
+
+      runBlockPageHistory('undo', editor)
+      runBlockPageHistory('undo', editor)
+      runBlockPageHistory('redo', editor)
+      first.resolve()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(ran).toEqual(['undo', 'redo'])
+    })
+
+    it.each([
+      ['takes the page’s next step with no block to go back to', false, 1],
+      ['goes with the view it was made in', true, 0],
+    ])('%s', async (_, viewLeft, undone) => {
+      const { unmount } = renderHook(() => useUndoShortcuts())
+      const first = deferred<void>()
+      let editing = true
+      const editor = () => (editing ? first.promise : null)
+
+      runBlockPageHistory('undo', editor)
+      fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+      editing = false
+      if (viewLeft) mockedUndoGetState.mockReturnValue({ ...useUndoStore.getState(), viewStart: 1 })
+      first.resolve()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(mockUndo).toHaveBeenCalledTimes(undone)
+
+      unmount()
+    })
   })
 
   it('does NOT fire when pageStack is empty', () => {

@@ -132,14 +132,15 @@ export function useBlockPageHistory({
     [visibleIdsRef, preserveEmptyBlockIdsRef, edit, splitBlock, pageStore],
   )
 
-  return useCallback(
-    (direction: 'undo' | 'redo'): boolean => {
+  const runInEditor = useCallback(
+    (direction: 'undo' | 'redo') => {
       const handle = rovingEditorRef.current
       const blockId = handle?.activeBlockId
-      if (!handle || !blockId || !rootParentId) return false
-      runBlockPageHistory(() => run(handle, blockId, rootParentId, direction === 'redo'))
-      return true
+      if (!handle || !blockId || !rootParentId) return null
+      return run(handle, blockId, rootParentId, direction === 'redo')
     },
     [rovingEditorRef, rootParentId, run],
   )
+
+  return useCallback((direction) => runBlockPageHistory(direction, runInEditor), [runInEditor])
 }

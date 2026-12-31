@@ -101,16 +101,9 @@ interface DatePickContext {
 
 type DatePickHandler = (ctx: DatePickContext) => Promise<void> | void
 
-/**
- * `opRefs` threads a command's `op_refs` into the undo store (ref-addressed
- * undo). `setDueDate` / `setScheduledDate` return none, so their handlers omit
- * it (positional-fallback entry).
- */
-function notifyUndo(rootParentId: string | null, opRefs?: OpRef[]): void {
-  if (!rootParentId) return
-  const { onNewAction } = useUndoStore.getState()
-  if (opRefs) onNewAction(rootParentId, opRefs)
-  else onNewAction(rootParentId)
+/** `opRefs` threads a command's `op_refs` into the undo store (ref-addressed undo). */
+function notifyUndo(rootParentId: string | null, opRefs: OpRef[]): void {
+  if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, opRefs)
 }
 
 function formatIsoDate(d: Date): string {
@@ -156,14 +149,12 @@ async function writeDueDate(ctx: DateWriteContext, date: string | null): Promise
   if (!blockId) return
   await ctx.pageStore.getState().optimisticWrite(blockId, () => ({
     patch: { due_date: date },
-    send: async () => {
-      unwrap(await commands.setDueDate(blockId, date))
-    },
+    send: async () => unwrap(await commands.setDueDate(blockId, date)).op_refs,
     failed: () => {
       notify.error(ctx.t('blockTree.setDueDateFailed'))
     },
-    commit: () => {
-      notifyUndo(ctx.rootParentId)
+    commit: (opRefs: OpRef[]) => {
+      notifyUndo(ctx.rootParentId, opRefs)
       announceDate(ctx.t, 'announce.dueDateSet', date)
     },
   }))
@@ -199,14 +190,12 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
   if (!blockId) return
   await ctx.pageStore.getState().optimisticWrite(blockId, () => ({
     patch: { scheduled_date: date },
-    send: async () => {
-      unwrap(await commands.setScheduledDate(blockId, date))
-    },
+    send: async () => unwrap(await commands.setScheduledDate(blockId, date)).op_refs,
     failed: () => {
       notify.error(ctx.t('blockTree.setScheduledDateFailed'))
     },
-    commit: () => {
-      notifyUndo(ctx.rootParentId)
+    commit: (opRefs: OpRef[]) => {
+      notifyUndo(ctx.rootParentId, opRefs)
       announceDate(ctx.t, 'announce.scheduledDateSet', date)
     },
   }))

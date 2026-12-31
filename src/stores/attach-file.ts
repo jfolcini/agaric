@@ -3,7 +3,7 @@ import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { allUndoHolds, holdUndo } from '@/stores/undo-holds'
 
 /**
  * Attach `file` to a block of `pageId`, as a step of the page's undo. `placed` may show it in the
@@ -15,6 +15,7 @@ export async function attachFile(
   file: { filename: string; mimeType: string; blob: Blob },
   placed: (row: AttachmentRow & { op_refs: OpRef[] }) => boolean = () => false,
 ): Promise<void> {
+  const earlier = Promise.all(allUndoHolds())
   const recorded = holdUndo(pageId)
   try {
     const bytes = await blobToBase64(file.blob)
@@ -22,6 +23,8 @@ export async function attachFile(
       await commands.addAttachmentWithBytes(blockId, file.filename, file.mimeType, bytes),
     )
     if (placed(row) || pageId === null) return
+    // A save sent before this, on any page, can answer after it: its step goes in first.
+    await earlier
     useUndoStore.getState().onNewAction(pageId, row.op_refs, undefined, { merge: false })
   } finally {
     recorded()

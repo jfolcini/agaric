@@ -58,15 +58,13 @@ export function setBlockPriority(
 ): Promise<void> {
   return pageStore.getState().optimisticWrite(blockId, () => ({
     patch: { priority: level },
-    send: async () => {
-      unwrap(await commands.setPriority(blockId, level))
-    },
+    send: async () => unwrap(await commands.setPriority(blockId, level)).op_refs,
     failed: (err: unknown) => {
       logger.error('BlockTree', 'Failed to set priority', { blockId, priority: level }, err)
       notify.error(i18n.t('blockTree.setPriorityFailed'))
     },
-    commit: () => {
-      if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
+    commit: (opRefs: OpRef[]) => {
+      if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, opRefs)
     },
   }))
 }
@@ -228,15 +226,13 @@ export function useBlockProperties(
         const nextState = next(state.blocksById.get(blockId)?.priority ?? null)
         return {
           patch: { priority: nextState },
-          send: async () => {
-            unwrap(await commands.setPriority(blockId, nextState))
-          },
+          send: async () => unwrap(await commands.setPriority(blockId, nextState)).op_refs,
           failed: () => {
             notify.error(i18n.t('blockTree.setPriorityFailed'))
           },
-          commit: () => {
+          commit: (opRefs: OpRef[]) => {
             const { rootParentId } = pageStore.getState()
-            if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
+            if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, opRefs)
             announce(
               nextState === null
                 ? i18n.t('announce.priorityCleared')

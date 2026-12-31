@@ -639,7 +639,7 @@ function PageModeDocument({
     PageTaskActions & {
       pick: (step: () => Promise<void>, readAgain: boolean) => void
       setDueDate: (id: string, date: string | null) => void
-      setKind: (id: string, kind: TaskOrList) => void
+      setKind: (id: string, kind: TaskOrList) => Promise<void> | void
       setListStyle: (id: string, style: ListStyle, always?: boolean) => void
       clearLists: (ids: string[]) => Promise<OpRef[]>
       command: (item: PickerItem) => void
@@ -1227,8 +1227,8 @@ function PageModeDocument({
       setTask: (id, state) => afterSave(id, () => setTask(id, state)),
       setKind: (id, { task, style }) => {
         // The task may still be on its way, so the style is written where the block shows it already.
-        if (style === 'none') void actions.current.setTask(id, task)
-        else actions.current.setListStyle(id, style, true)
+        if (style === 'none') return actions.current.setTask(id, task)
+        actions.current.setListStyle(id, style, true)
       },
       // Block mode's batch toolbar's write.
       setTodo: (ids, state) =>
@@ -1502,7 +1502,7 @@ function PageModeDocument({
           const before = beforeTask.get(id)
           return before !== undefined && blockById(doc, id)?.eq(before) === true
         })
-        for (const [id, kind] of given) actions.current.setKind(id, kind)
+        for (const [id, kind] of given) void actions.current.setKind(id, kind)
         dueBy ??= Date.now() + DRAFT_MAX_LATENCY_MS
         clearTimeout(timer)
         timer = setTimeout(

@@ -327,13 +327,36 @@ export async function performPageUndo(pageId: string): Promise<boolean> {
  */
 let blockPageHistoryRunning = false
 
-/** Runs a block's chained page undo / redo; a press while one runs is dropped. */
-export function runBlockPageHistory(run: () => Promise<void>): void {
-  if (blockPageHistoryRunning) return
+/** The last press made while one runs. */
+let waitingPress: { direction: Direction; viewStart: number } | null = null
+
+function waitForBlockPageHistory(direction: Direction): void {
+  waitingPress = { direction, viewStart: useUndoStore.getState().viewStart }
+}
+
+/**
+ * Runs a block's chained page undo / redo; `run` answers null with the editor on no block. Of the
+ * presses made while one runs, the last runs after it, unless its view was left.
+ */
+export function runBlockPageHistory(
+  direction: Direction,
+  run: (direction: Direction) => Promise<void> | null,
+): boolean {
+  if (blockPageHistoryRunning) {
+    waitForBlockPageHistory(direction)
+    return true
+  }
+  const running = run(direction)
+  if (running === null) return false
   blockPageHistoryRunning = true
-  void run().finally(() => {
+  void running.finally(() => {
     blockPageHistoryRunning = false
+    const next = waitingPress
+    waitingPress = null
+    if (next === null || next.viewStart !== useUndoStore.getState().viewStart) return
+    if (!runBlockPageHistory(next.direction, run)) void stepInView(next.direction)
   })
+  return true
 }
 
 /** The redo twin of `performPageUndo`, shared by Ctrl+Y / Ctrl+Shift+Z here and in a block, and the page menu. */
@@ -466,6 +489,13 @@ export function useUndoShortcuts(): void {
         return
       }
 
+      const direction = undo ? 'undo' : 'redo'
+      if (blockPageHistoryRunning) {
+        e.preventDefault()
+        waitForBlockPageHistory(direction)
+        return
+      }
+
       // Skip while the roving block editor is mounted. A `data-editor-portal`
       // overlay (context menu, date picker) can hold DOM focus on a plain
       // button while the editor's blur is suppressed (useEditorBlur Step 4a),
@@ -475,11 +505,8 @@ export function useUndoShortcuts(): void {
       // content back, silently re-applying the undone edit and wiping the redo
       // stack. While a block is focused the block's own key handler owns
       // Ctrl+Z and chains to page undo after a flush.
-      if (useBlockStore.getState().focusedBlockId != null || blockPageHistoryRunning) {
-        return
-      }
+      if (useBlockStore.getState().focusedBlockId != null) return
 
-      const direction = undo ? 'undo' : 'redo'
       if (historyPageId(direction) === null && !showsPages() && pendingSteps().length === 0) return
       e.preventDefault()
       void stepInView(direction)

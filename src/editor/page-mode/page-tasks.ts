@@ -142,7 +142,7 @@ export interface PageTaskActions {
   /** Set block `id`'s task state once it is saved, as its checkbox and Enter in a task do. */
   setTask: (id: string, state: TodoState | null) => void | Promise<void>
   /** Give block `id` the task state or the list style of `kind`, once it is saved. */
-  setKind: (id: string, kind: TaskOrList) => void
+  setKind: (id: string, kind: TaskOrList) => Promise<void> | void
   /** Step block `id`'s priority, as block mode's badge and menu do. */
   cyclePriority: (id: string, next?: PriorityStep) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
@@ -797,6 +797,7 @@ function makeTask(
   pending: Map<string, TodoState>,
   id: string,
   todoState: TodoState,
+  written: Promise<void> | void = tasks.setTask(id, todoState),
 ): void {
   pending.set(id, todoState)
   let now = id
@@ -804,7 +805,7 @@ function makeTask(
     now = (transaction.getMeta(REKEYED) as Map<string, string> | undefined)?.get(now) ?? now
   }
   editor.on('transaction', follow)
-  void Promise.resolve(tasks.setTask(id, todoState)).finally(() => {
+  void Promise.resolve(written).finally(() => {
     editor.off('transaction', follow)
     // Taken off meanwhile, or another put there, it stays so.
     if (pending.get(id) !== todoState) return
@@ -875,15 +876,18 @@ const PageTaskKeys = Extension.create<
       }),
     ]
   },
-  onTransaction({ editor: { state }, transaction }) {
+  onTransaction({ editor, transaction }) {
     if (!transaction.docChanged || transaction.getMeta(REMOTE_PATCH) === true) return
-    const given = this.storage.given.changed(transaction, state, (doc, id) => {
+    const { pending } = this.storage
+    const { tasks } = this.options
+    const given = this.storage.given.changed(transaction, editor.state, (doc, id) => {
       const index = blockIndex(doc, id)
       return index !== null && leadingTask(doc.child(index)) !== null
     })
     for (const [id, kind] of given) {
-      this.storage.pending.delete(id)
-      this.options.tasks.setKind(id, kind)
+      pending.delete(id)
+      const written = tasks.setKind(id, kind)
+      if (kind.task !== null) makeTask(editor, tasks, pending, id, kind.task, written)
     }
   },
   addKeyboardShortcuts() {

@@ -10,7 +10,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo, undoHolds } from '@/stores/undo-holds'
+import { allUndoHolds, holdUndo } from '@/stores/undo-holds'
 
 export interface UseBlockAttachmentsReturn {
   attachments: AttachmentRow[]
@@ -44,7 +44,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
     async (attachmentId: string) => {
       if (!blockId) return
       const { rootParentId } = pageStore.getState()
-      const earlier = Promise.all(undoHolds(rootParentId))
+      const earlier = Promise.all(allUndoHolds())
       const recorded = holdUndo(rootParentId)
       try {
         const refs = unwrap(await commands.deleteAttachment(attachmentId))
@@ -57,7 +57,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
         // The id always comes from this same list; the fallback only satisfies
         // `find`'s possibly-undefined type.
         notify.success(i18n.t('attachments.deleted', { name: deleted?.filename ?? attachmentId }))
-        // A save sent before this can answer after it: its step goes in first, under this one.
+        // A save sent before this, on any page, can answer after it: its step goes in first.
         await earlier
         if (rootParentId) {
           useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
@@ -81,7 +81,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
     async (attachmentId: string, newFilename: string) => {
       if (!blockId) return
       const { rootParentId } = pageStore.getState()
-      const earlier = Promise.all(undoHolds(rootParentId))
+      const earlier = Promise.all(allUndoHolds())
       const recorded = holdUndo(rootParentId)
       try {
         const refs = unwrap(await commands.renameAttachment(attachmentId, newFilename))
@@ -90,7 +90,7 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
         )
         // Invalidate the page-level batch cache.
         batchProvider?.invalidate(blockId)
-        // A save sent before this can answer after it: its step goes in first, under this one.
+        // A save sent before this, on any page, can answer after it: its step goes in first.
         await earlier
         if (rootParentId) {
           useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })

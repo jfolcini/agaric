@@ -104,7 +104,9 @@ function stubListenerInvoke(overrides: TypedInvokeHandlers = {}): void {
       ...makeBlockRow({ id: args['blockId'] as string, content: args['toText'] as string }),
     }),
     set_priority: (args) =>
-      makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
+      withOps(
+        makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
+      ),
     set_todo_state: (args) =>
       withOps(
         makeBlockRow({ id: args['blockId'] as string, todo_state: args['state'] as string | null }),
