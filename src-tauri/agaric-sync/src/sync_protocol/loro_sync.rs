@@ -45,6 +45,7 @@ use sqlx::SqlitePool;
 
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
+use agaric_engine::draft::{DraftOverRow, merge_arrived_drafts, settle_arrived_drafts};
 use agaric_engine::loro::doc_key::DocKey;
 use agaric_engine::loro::registry::LoroEngineRegistry;
 use loro::{Counter, PeerID, VersionVector};
@@ -1968,11 +1969,17 @@ fn clearable_slot_ids(
     Ok(clearable_ids)
 }
 
-/// What an import resolved, or why it failed, and the Loro update it added to
-/// the engine's op log either way, and the hold on exports an import that wrote
-/// ops of this device's own took.
+/// What an import resolved and the blocks it merged kept edits into, or why it failed, and the Loro update it added to the engine's op
+/// log either way, and the hold on exports an import that wrote ops of this
+/// device's own took.
 type ImportedWithDelta = (
-    Result<agaric_engine::loro::engine::ImportDelta, AppError>,
+    Result<
+        (
+            agaric_engine::loro::engine::ImportDelta,
+            Vec<agaric_core::ulid::BlockId>,
+        ),
+        AppError,
+    >,
     Option<Vec<u8>>,
     Option<agaric_engine::loro::registry::ExportHold>,
 );
@@ -1984,6 +1991,9 @@ type ImportedWithDelta = (
 /// atomicity vs concurrent mutation is unchanged). The `!Send` guard is fine
 /// inside the closure — it runs inline on this same worker thread. See
 /// [`cpu_block_in_place`] for the current-thread-runtime fallback.
+///
+/// What `drafts` kept for a block the import brings is merged under the same
+/// lock, so the projection writes the merged text.
 ///
 /// The space is marked dirty only when the import added something to
 /// its op log, so a redelivered or empty update leaves it clean.
@@ -1998,11 +2008,12 @@ pub(super) fn import_payload_into_engine(
     device_id: &str,
     doc_key: &DocKey,
     payload: agaric_engine::loro::engine::ImportPayload<'_>,
+    drafts: Vec<DraftOverRow>,
 ) -> Result<ImportedWithDelta, AppError> {
     cpu_block_in_place(|| {
         registry.with_engine(doc_key, device_id, |engine| {
             let own = engine.own_op_count();
-            let (imported, delta) = engine.capturing_delta(|engine| match payload {
+            let import = |engine: &mut agaric_engine::loro::engine::LoroEngine| match payload {
                 agaric_engine::loro::engine::ImportPayload::Single(bytes) => {
                     engine.import_with_changed_purged_tagscope(bytes)
                 }
@@ -2015,7 +2026,9 @@ pub(super) fn import_payload_into_engine(
                 agaric_engine::loro::engine::ImportPayload::Batch(blobs) => {
                     engine.import_batch_with_changed_purged_tagscope(blobs)
                 }
-            })?;
+            };
+            let (imported, delta) =
+                engine.capturing_delta(|engine| merge_arrived_drafts(engine, drafts, import))?;
             let wrote = engine.own_op_count() != own;
             Ok((imported, delta, wrote.then(|| registry.hold_exports())))
         })
@@ -2134,7 +2147,7 @@ pub(crate) async fn import_and_project(
     delivery: InboundDeliveryKind,
 ) -> Result<Projected, AppError> {
     let mut unsaved = Unsaved::default();
-    let projected = import_and_project_saving(
+    let projected = Box::pin(import_and_project_saving(
         pool,
         registry,
         device_id,
@@ -2145,7 +2158,7 @@ pub(crate) async fn import_and_project(
         require_covered,
         delivery,
         &mut unsaved,
-    )
+    ))
     .await;
     // The engine keeps what the import added whatever became of its
     // projection, and a retry of the same bytes adds nothing, so what the
@@ -2161,7 +2174,7 @@ pub(crate) async fn import_and_project(
     }
     if let Some(delta) = unsaved.delta
         && let Err(error) =
-            agaric_engine::loro::delta::save_held_delta(pool, registry, doc_key, &delta).await
+            save_unprojected_delta(pool, registry, doc_key, &delta, &unsaved.merged).await
     {
         tracing::warn!(
             space_id = doc_key.as_str(),
@@ -2171,6 +2184,44 @@ pub(crate) async fn import_and_project(
         );
     }
     projected
+}
+
+/// Import `payload` with the kept edits of the blocks it brings, and leave in
+/// `unsaved` what that added to the engine.
+async fn import_with_kept_edits(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    doc_key: &DocKey,
+    payload: agaric_engine::loro::engine::ImportPayload<'_>,
+    unsaved: &mut Unsaved,
+) -> Result<agaric_engine::loro::engine::ImportDelta, AppError> {
+    let drafts = agaric_engine::draft::drafts_over_rows(tx).await?;
+    let (imported, delta, exports) =
+        import_payload_into_engine(registry, device_id, doc_key, payload, drafts)?;
+    unsaved.delta = delta;
+    unsaved._exports = exports;
+    let (imported, merged) = imported?;
+    settle_arrived_drafts(tx, &merged).await?;
+    unsaved.merged = merged;
+    Ok(imported)
+}
+
+/// Save what an import added to the engine when its projection did not commit.
+/// The kept edits it merged are in there, and a write-back of their drafts
+/// would make them a second time. When this save fails too, on a full disk, the
+/// drafts stay: that may write the text twice, and dropping them could lose it.
+async fn save_unprojected_delta(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    doc_key: &DocKey,
+    delta: &[u8],
+    merged: &[agaric_core::ulid::BlockId],
+) -> Result<(), AppError> {
+    if agaric_engine::loro::delta::save_held_delta(pool, registry, doc_key, delta).await? {
+        settle_arrived_drafts(&mut *pool.acquire().await?, merged).await?;
+    }
+    Ok(())
 }
 
 /// What an import changed in SQL.
@@ -2188,8 +2239,11 @@ pub(crate) struct Projected {
 struct Unsaved {
     delta: Option<Vec<u8>>,
     purged: Vec<agaric_core::ulid::BlockId>,
-    /// Held while the import's own ops (what it took out of a removal) are in
-    /// no saved row: a peer must not have them before this device is sure to.
+    /// The blocks the import merged kept edits into.
+    merged: Vec<agaric_core::ulid::BlockId>,
+    /// Held while the import's own ops (what it took out of a removal, the
+    /// kept edits) are in no saved row: a peer must not have them before this
+    /// device is sure to.
     _exports: Option<agaric_engine::loro::registry::ExportHold>,
 }
 
@@ -2281,10 +2335,6 @@ async fn import_and_project_saving(
     // the inherited-tag cache — falling back to a whole-tree enumeration +
     // global rebuild on any diff shape it cannot resolve.
     let mut tx = begin_projection_tx(pool).await?;
-    let (imported, engine_delta, exports) =
-        import_payload_into_engine(registry, device_id, doc_key, payload)?;
-    unsaved.delta = engine_delta;
-    unsaved._exports = exports;
     let agaric_engine::loro::engine::ImportDelta {
         changed: changed_blocks,
         // The subset of `changed_blocks` whose ONLY altered projected
@@ -2304,7 +2354,7 @@ async fn import_and_project_saving(
         kept,
         failed,
         ..
-    } = imported?;
+    } = import_with_kept_edits(&mut tx, registry, device_id, doc_key, payload, unsaved).await?;
     unsaved.purged.clone_from(&purged_blocks);
 
     let clearable_ids = clearable_slot_ids(

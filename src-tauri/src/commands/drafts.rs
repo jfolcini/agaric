@@ -281,7 +281,7 @@ pub async fn flush_all_drafts_inner(
 }
 
 /// Tauri command: save a draft for a block, with the text its editor started
-/// from. Delegates to [`draft::save_draft`].
+/// from. Delegates to [`draft::autosave_draft`].
 #[tauri::command]
 pub async fn save_draft(
     ctx: State<'_, WriteCtx>,
@@ -289,12 +289,13 @@ pub async fn save_draft(
     content: String,
     base_text: Option<String>,
 ) -> Result<(), AppError> {
-    // Pass `device_id` so `save_draft` can capture the local op-log
+    // Pass `device_id` so the save can capture the local op-log
     // high-water as the draft's monotonic supersession anchor (migration 0092).
-    draft::save_draft(
+    draft::autosave_draft(
         ctx.pool(),
+        ctx.materializer().loro_state(),
         ctx.device_id(),
-        block_id.as_str(),
+        &block_id,
         &content,
         base_text.as_deref(),
     )

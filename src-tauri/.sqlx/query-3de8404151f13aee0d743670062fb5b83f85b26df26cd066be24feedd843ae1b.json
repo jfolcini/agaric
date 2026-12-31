@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO block_drafts (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device, base_text) SELECT id, ?2, ?3, (SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?4), ?4, COALESCE(content, '') FROM blocks WHERE id = ?1 ON CONFLICT(block_id) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at, draft_anchor_seq = excluded.draft_anchor_seq, draft_anchor_device = excluded.draft_anchor_device, base_text = COALESCE(base_text, excluded.base_text)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "3de8404151f13aee0d743670062fb5b83f85b26df26cd066be24feedd843ae1b"
+}

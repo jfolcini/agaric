@@ -12,13 +12,14 @@ use agaric_core::ulid::BlockId;
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_delete_block_via_loro,
     apply_remove_page_alias_via_loro, apply_rename_attachment_via_loro,
-    apply_restore_block_via_loro, on_engine_block,
+    apply_restore_block_via_loro, engine_block_content, on_engine_block,
 };
 use agaric_engine::apply::pages_cache::{PreOpState, maintain_pages_cache_counts_after_op};
 use agaric_engine::apply::property_defs::{
     apply_rename_property_key_via_loro, apply_rename_property_option_via_loro,
     apply_rewrite_properties_via_loro, apply_set_property_def_via_loro,
 };
+use agaric_engine::draft::keep_until_block_arrives;
 use agaric_engine::reverse::{forward_definition_key, forward_property_key};
 use agaric_store::op::{OpPayload, OpRef, PropertyList, SetPropertyDefPayload, UndoResult};
 use agaric_store::op_log;
@@ -1219,6 +1220,9 @@ async fn apply_reverse_edit_block(
     p: &agaric_store::op::EditBlockPayload,
 ) -> Result<(), AppError> {
     let block_id_str = p.block_id.as_str();
+    if engine_block_content(state, device_id, &p.block_id)?.is_none() {
+        keep_until_block_arrives(tx, device_id, block_id_str, &p.to_text).await?;
+    }
     // The raw content UPDATE lives behind the `blocks`-owning engine crate
     // (`set_active_block_content`: `UPDATE ... WHERE id = ? AND deleted_at IS NULL`).
     let rows_affected =

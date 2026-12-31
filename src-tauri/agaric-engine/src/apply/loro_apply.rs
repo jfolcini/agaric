@@ -144,11 +144,16 @@ fn group_of_new_block(
 }
 
 /// Apply EditBlock through the engine then project to SQL.
+///
+/// An edit of a block the engine lacks is kept for the sync that brings it
+/// ([`crate::draft::keep_until_block_arrives`]). A replayed one is not: a peer
+/// may have had it already, and it would then be made twice.
 pub async fn apply_edit_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &LoroState,
     device_id: &str,
     p: &EditBlockPayload,
+    replay: bool,
 ) -> Result<(), AppError> {
     let block = p.block_id.as_str();
     let snapshot = on_engine_block(state, device_id, "edit_block", block, |engine| {
@@ -156,6 +161,9 @@ pub async fn apply_edit_block_via_loro(
         engine.read_block(block)
     })?;
     let Some(snapshot) = snapshot.flatten() else {
+        if !replay {
+            crate::draft::keep_until_block_arrives(conn, device_id, block, &p.to_text).await?;
+        }
         return apply_edit_block_sql_only(conn, p.clone()).await;
     };
     crate::loro::projection::project_edit_block_to_sql(conn, &snapshot).await
@@ -700,7 +708,8 @@ struct NewInGroup {
 /// siblings by `sql_ranks` (keyed by id) when given, else by their stamps,
 /// and a top-level block after every root (`LoroEngine::apply_append_root_block`).
 /// With `only`, see [`SeedRank::Sql`].
-/// Returns the post-seed sibling order of every parent group actually touched.
+/// Returns the ids seeded, and the post-seed sibling order of every parent group
+/// actually touched.
 /// The root group's starts at the block before the first one seeded, the one
 /// `reproject_dense_tail` checks: a space's root holds every page and tag it
 /// has, and a seed there changes no rank before its own.
@@ -711,7 +720,7 @@ fn seed_nodes_into_engine(
     nodes: &[BlockRow],
     sql_ranks: Option<&std::collections::HashMap<String, i64>>,
     only: Option<&std::collections::HashSet<String>>,
-) -> Result<Vec<NewInGroup>, AppError> {
+) -> Result<(Vec<String>, Vec<NewInGroup>), AppError> {
     let mut guard = registry.for_doc_recording(doc_key, device_id, revert)?;
     let engine = guard.engine_mut();
     let mut touched_parents: Vec<Option<String>> = Vec::new();
@@ -756,7 +765,7 @@ fn seed_nodes_into_engine(
     }
     let groups = seeded_groups(engine, touched_parents, &seeded, roots_before)?;
     drop(guard);
-    Ok(groups)
+    Ok((seeded.into_iter().map(str::to_owned).collect(), groups))
 }
 
 /// The post-seed order of each of `parents`' groups. `roots_before` is how
@@ -952,7 +961,7 @@ pub async fn hydrate_page_subtree_into_engine(
     //    guard is `!Send`, so NO `.await` may run while it is alive. Skip nodes
     //    already present (idempotent), and record the post-seed sibling order of
     //    every parent group we actually touched for the dense reprojection.
-    let touched = seed_nodes_into_engine(
+    let (seeded, touched) = seed_nodes_into_engine(
         engines,
         device_id,
         doc_key,
@@ -960,6 +969,8 @@ pub async fn hydrate_page_subtree_into_engine(
         sql_ranks.as_ref(),
         only,
     )?;
+    // The seed is each row's text, what was kept for its block included.
+    crate::draft::settle_arrived_drafts(conn, &seeded).await?;
 
     // 4. Reproject each touched parent group so the engine's sibling order and
     //    the SQL dense positions agree (mirrors the create path). Empty on a

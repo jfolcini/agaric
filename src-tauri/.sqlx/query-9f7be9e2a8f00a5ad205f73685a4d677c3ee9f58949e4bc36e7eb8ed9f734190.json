@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE block_drafts SET base_text = ? WHERE block_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9f7be9e2a8f00a5ad205f73685a4d677c3ee9f58949e4bc36e7eb8ed9f734190"
+}
