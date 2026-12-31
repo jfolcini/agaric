@@ -392,7 +392,12 @@ async fn add_meeting_in_tx(
             ))
             .await?
         }
-        _ => tx,
+        (Some(MeetingSummary::Text(_)), None) => {
+            return Err(AppError::InvalidOperation(
+                "the meeting has no block to put its summary above".into(),
+            ));
+        }
+        (Some(MeetingSummary::File(_)) | None, _) => tx,
     };
     let mut attachments = Vec::with_capacity(written.len());
     if let Some(recording) = &recording {

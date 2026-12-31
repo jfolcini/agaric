@@ -1066,12 +1066,12 @@ pub async fn project_remove_tag_to_sql(
 /// Project an `AddPageAlias` into `page_aliases`.
 ///
 /// `page_aliases.alias` is unique across pages, so an alias another page
-/// already holds stays with it. The write path refuses such an alias before it
-/// appends the op, so only a replay of an older op lands here, and it must not
-/// take a row from a newer one; the losing claim stays in the engine. A merge
-/// settles a contest by page id instead, in
-/// [`reproject_page_aliases_from_engine`]. Re-adding a spelling of an alias the
-/// page holds respells its row. A page with no `blocks` row writes nothing.
+/// already holds stays with it, and the losing claim stays in the engine. The
+/// write path refuses such an alias before it appends the op: it comes here from
+/// a replay of an older op, which must not take a newer one's row, or from
+/// [`reproject_page_aliases_from_engine`] for the higher page id of a contest.
+/// Re-adding a spelling of an alias the page holds respells its row. A page with
+/// no `blocks` row writes nothing.
 pub async fn project_add_page_alias_to_sql(
     conn: &mut SqliteConnection,
     page_id: &str,

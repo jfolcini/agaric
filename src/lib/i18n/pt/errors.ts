@@ -84,5 +84,5 @@ export const errors: Record<string, string> = {
   'errorCode.mirrorFolderHoldsData':
     'Essa pasta contém os dados do Agaric ou está dentro deles. Escolha outra.',
   'errorCode.batchTooLarge':
-    'Isso é mais do que dá para desfazer de uma vez, por isso nada foi alterado. Faça em partes menores.',
+    'Isso é demais de uma vez, por isso nada foi alterado. Faça em partes menores.',
 }

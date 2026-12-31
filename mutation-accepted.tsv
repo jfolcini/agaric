@@ -540,50 +540,20 @@ frontend	src/components/FormattingToolbar/pinned-toolbar.ts	OptionalChaining	16	
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
 rust	agaric-store/src/derivations.rs	replace Derivation::version -> i64 with 1	match self {
-# apply.rs OpApplyTimer: the drop only adds to the op-latency metric, which no query, view or sync reads
-rust	agaric-engine/src/materializer/handlers/apply.rs	replace * with / in <impl Drop for OpApplyTimer>::drop	self.started.elapsed().as_secs_f64() * 1000.0,
-rust	agaric-engine/src/materializer/handlers/apply.rs	replace * with + in <impl Drop for OpApplyTimer>::drop	self.started.elapsed().as_secs_f64() * 1000.0,
-rust	agaric-engine/src/materializer/handlers/apply.rs	replace <impl Drop for OpApplyTimer>::drop with ()	agaric_observability::record_op_apply_duration(
 # engine_missing_blocks: the condition only decides whether a warning is logged
 rust	agaric-engine/src/repair/engine_missing_blocks.rs	replace < with <= in hydrate_engine_missing_blocks	if hydrated < missing.len() {
 rust	agaric-engine/src/repair/engine_missing_blocks.rs	replace < with == in hydrate_engine_missing_blocks	if hydrated < missing.len() {
 rust	agaric-engine/src/repair/engine_missing_blocks.rs	replace < with > in hydrate_engine_missing_blocks	if hydrated < missing.len() {
-# repair.rs: the label only names the repair in log lines
-rust	src/repair.rs	replace Repair::label -> &'static str with ""	match self {
-rust	src/repair.rs	replace Repair::label -> &'static str with "xyzzy"	match self {
-# reconciliation_oracle: the first window ends the day before the second starts; one more day repeats occurrences the second window holds, and the result is a set
-rust	src/reconciliation_oracle.rs	replace - with + in fold_projected_agenda_from_base	today - chrono::Duration::days(1),
-# recovery/engine.rs: the count is a log field
-# recovery/engine.rs: no engine write makes property holders or a tag map that does not read, so neither pass reports one; the other two `||` of the line share this key and are killed by the `…_arms_retry_2920` tests
-# projection: an alias another page holds has no row of this page, so the guarded UPDATE changes nothing; the guard only chooses whether to log
-rust	agaric-engine/src/loro/projection.rs	replace match guard holder == page_id with true in project_add_page_alias_to_sql	Some(holder) if holder == page_id => {
-# projection: the condition only decides whether a warning is logged
-rust	agaric-engine/src/loro/projection.rs	replace != with == in reproject_attachments_from_engine	if filename != f.filename || fs_path != f.fs_path {
-rust	agaric-engine/src/loro/projection.rs	replace || with && in reproject_attachments_from_engine	if filename != f.filename || fs_path != f.fs_path {
 # projection: the error is returned either way; the code only decides whether a hint is logged
 rust	agaric-engine/src/loro/projection.rs	replace == with != in project_block_full_to_sql	.is_some_and(|code| code == "787")
 # projection: `datetime` is called once on each side of a `!=`, and negating both sides changes nothing
 rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str_values	let datetime = |value_type| value_type == Some("datetime");
-# snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
-rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
-rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 # doc_key: words a log line and an error
 rust	agaric-engine/src/loro/doc_key.rs	replace <impl fmt::Display for DocKey>::fmt -> fmt::Result with Ok(Default::default())	self.0.fmt(f)
 # space: two placements of one device at one time are one placement, since each move is dated after the last
 rust	agaric-engine/src/loro/engine/space.rs	replace > with >= in LoroEngine::place_in_space	if own.is_some_and(|own| own.at > at) {
-# space: two entries of one time and one space are equal
-rust	agaric-engine/src/loro/engine/space.rs	replace > with >= in LoroEngine::own_placement	.is_none_or(|latest| (placed.at, &latest.space) > (latest.at, &placed.space));
 # loro_sync: the closure runs inline either way; `block_in_place` only lets a sibling worker run meanwhile
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete match arm Ok(RuntimeFlavor::MultiThread) in cpu_block_in_place	Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
-# loro_sync: the count of rounds only decides whether a warning is logged
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in resolve_changed_page_ids	rounds += 1;
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with < in resolve_changed_page_ids	if rounds > 1 {
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with == in resolve_changed_page_ids	if rounds > 1 {
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace > with >= in resolve_changed_page_ids	if rounds > 1 {
-# loro_sync: the report is a log line; the caller returns the error either way
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in report_parent_fk_violation	if !is_fk_violation {
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace == with != in report_parent_fk_violation	.is_some_and(|code| code == "787");
-rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violation with ()	let is_fk_violation = err
 # loro_sync: the condition only decides whether a warning is logged
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
 # loro_sync: the count is a log field
@@ -895,13 +865,6 @@ frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('
 # #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
 rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
 rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
-# #7901 recovery/engine: `false` says a map of the document does not read, which no engine write makes; the functions' docs say so, and the second `||` joins the two; the first shares its key and is killed by the bad-block test
-rust	src/db/recovery/engine.rs	replace project_engine_dropped_refs -> Result<bool, agaric_core::error::AppError> with Ok(true)	let unread = std::cell::Cell::new(false);
-rust	src/db/recovery/engine.rs	replace project_engine_dropped_tags -> Result<bool, agaric_core::error::AppError> with Ok(true)	match engine.read_tag_edges() {
-rust	src/db/recovery/engine.rs	replace || with && in reproject_blocks_from_engine	let anything_skipped = skipped_blocks > 0 || !refs_projected || !tags_projected;
-# #7901 recovery/engine: the count of blocks goes only into a log line
-rust	src/db/recovery/engine.rs	replace + with * in reproject_engine	let total = own.len() + rest.len();
-rust	src/db/recovery/engine.rs	replace - with + in reproject_blocks_from_engine	let blocks_reprojected = blocks - skipped_blocks;
 # #7901 purged: `true` sends an import down the path that works the index out anew, which comes to the same; the shortcut only saves its cost
 rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::purges_fall_otherwise -> bool with true	if purges.is_empty() && !self.wrote_on_what_is_gone(had) {
 rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::wrote_on_what_is_gone -> bool with true	if self.gone.is_empty() {
@@ -910,8 +873,6 @@ rust	agaric-engine/src/loro/engine/apply.rs	replace | with ^ in LoroEngine::crea
 # #7901 filed: the parts of the id share no bit, and the id of the device that is now has the mark's bit clear
 rust	agaric-engine/src/loro/engine/filed.rs	replace | with ^ in converted_peer	CONVERTED | u64::from(space_tag(space)) << WRITER_BITS | writer
 rust	agaric-engine/src/loro/engine/filed.rs	replace | with ^ in own_before	spaces.flat_map(|space| [peer, peer | CONVERTED].map(|peer| converted_peer(peer, space)));
-# #7901 tree: the rank ends in the node's own id, so no two are equal
-rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::rebuild_index	let (kept, twin) = if rank(node) < rank(*indexed) {
 # #7901 join: how large a piece is changes the memory it takes, not what comes out
 rust	agaric-engine/src/loro/engine/join.rs	replace < with <= in LoroEngine::join_space	while ops < OPS_AT_ONCE
 rust	agaric-engine/src/loro/engine/join.rs	replace += with *= in LoroEngine::join_space	ops += change.ops.len();

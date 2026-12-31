@@ -111,18 +111,27 @@ pub struct TrashMatch {
 fn rows_with_text<'a>(deleted: &'a [BlockRow], query: &str) -> HashMap<&'a str, Option<String>> {
     let query = fold_for_search(query);
     let words: Vec<&str> = query.split_whitespace().collect();
-    let has_all = |text: &str| {
-        let text = fold_for_search(text);
-        words.iter().all(|word| text.contains(word))
-    };
     let line_with_query = |block: &BlockRow| -> Option<String> {
-        let text = block.content.as_deref().filter(|text| has_all(text))?;
+        let lines: Vec<(&str, String)> = block
+            .content
+            .as_deref()?
+            .lines()
+            .map(|line| (line, fold_for_search(line)))
+            .collect();
+        let on_a_line = |word: &&str| lines.iter().any(|(_, folded)| folded.contains(word));
+        if !words.iter().all(on_a_line) {
+            return None;
+        }
         // The words can stand on different lines; the first to hold one is shown then.
-        let line = text.lines().find(|line| has_all(line)).or_else(|| {
-            text.lines()
-                .find(|line| words.iter().any(|w| fold_for_search(line).contains(w)))
-        });
-        line.map(str::to_owned)
+        let line = lines
+            .iter()
+            .find(|(_, folded)| words.iter().all(|word| folded.contains(word)))
+            .or_else(|| {
+                lines
+                    .iter()
+                    .find(|(_, folded)| words.iter().any(|word| folded.contains(word)))
+            });
+        line.map(|(line, _)| (*line).to_owned())
     };
     let by_id: HashMap<&str, &BlockRow> = deleted.iter().map(|b| (b.id.as_str(), b)).collect();
     // The parent, if it went to the Trash in the same delete; none for a row of the Trash.
@@ -187,16 +196,13 @@ pub async fn search_trash(
             let deleted_at = deleted_at.ok_or_else(|| {
                 AppError::validation("cursor deleted_at missing or not an integer".into())
             })?;
-            Some((std::cmp::Reverse(deleted_at), c.id.as_str()))
+            Some((std::cmp::Reverse(Some(deleted_at)), c.id.as_str()))
         }
     };
     let rows: Vec<TrashMatch> = deleted
         .iter()
         .filter(|b| {
-            let key = (
-                std::cmp::Reverse(b.deleted_at.unwrap_or_default()),
-                b.id.as_str(),
-            );
+            let key = (std::cmp::Reverse(b.deleted_at), b.id.as_str());
             after.is_none_or(|after| key > after)
         })
         .filter_map(|b| {
