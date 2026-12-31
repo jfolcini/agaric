@@ -97,6 +97,12 @@ test.describe('Attachment section exists @attachments', () => {
     const badge = page.getByTestId('attachment-badge').first()
     await expect(badge).toBeVisible()
     await expect(badge).toContainText('1')
+
+    // The file starts where the text above it does.
+    const block = page.locator(`[data-testid="sortable-block"][data-block-id="${BLOCK_GS_1}"]`)
+    const text = await block.getByTestId('block-static').locator('p, span').first().boundingBox()
+    const file = await block.getByTestId('attachment-section').getByRole('button').boundingBox()
+    expect(file?.x).toBeCloseTo(text?.x ?? Number.NaN, 0)
   })
 
   test('clicking badge toggles attachment list open', async ({ page }) => {

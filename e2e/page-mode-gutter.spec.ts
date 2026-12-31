@@ -184,7 +184,12 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     const box = async (locator: Locator) => {
       const at = await locator.boundingBox()
       if (at === null) throw new Error('no box')
-      return { ...at, right: at.x + at.width, middle: at.y + at.height / 2 }
+      return {
+        ...at,
+        right: at.x + at.width,
+        center: at.x + at.width / 2,
+        middle: at.y + at.height / 2,
+      }
     }
     // The bordered frame around the text and the footer.
     const frame = await box(page.locator('[data-page-mode-surface]').locator('..'))
@@ -196,19 +201,19 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     const parentText = await text(ids[0])
     const parentGrip = await box(grip(page))
     const parentChevron = await box(chevron(page, ids[0]))
-    // In the frame, the grip just left of the chevron, the chevron just clear of the text, on its line.
+    // In the frame, the grip one cell left of the chevron, the chevron just clear of the text, on its line.
     expect(parentGrip.x).toBeGreaterThanOrEqual(frame.x)
-    expect(parentChevron.x - parentGrip.right).toBeCloseTo(0, 0)
+    expect(parentChevron.center - parentGrip.center).toBeCloseTo(24, 0)
     expect(parentChevron.right).toBeLessThanOrEqual(parentText.x - 1.5)
     expect(Math.abs(parentGrip.middle - parentText.middle)).toBeLessThanOrEqual(1)
     expect(Math.abs(parentChevron.middle - parentText.middle)).toBeLessThanOrEqual(1)
-    // A block with no chevron has its grip as far left of its text as one with a chevron.
+    // A block with no chevron has its grip where a chevron would stand.
     await block(page, ids[1]).hover()
     await expect(chevron(page, ids[1])).toHaveCount(0)
     const childText = await text(ids[1])
     await expect
-      .poll(async () => (await box(grip(page))).right)
-      .toBe(parentGrip.right + childText.x - parentText.x)
+      .poll(async () => childText.x - (await box(grip(page))).center)
+      .toBeCloseTo(parentText.x - parentChevron.center, 0)
     expect(Math.abs((await box(grip(page))).middle - childText.middle)).toBeLessThanOrEqual(1)
 
     expect(await axeViolations(page, '.page-editor')).toEqual([])
@@ -311,13 +316,9 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await drag(page, ids[1], await lowerHalf(page, ids[0]), { dx: 72, hold: true })
     const bar = page.getByTestId('page-drop-indicator')
     await expect(bar).toBeVisible()
-    const step = await page.evaluate(() =>
-      Number.parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue('--indent-width'),
-      ),
-    )
-    // One indent step past the task's text, as the block's text lands, to the text's end.
-    expect(await left(bar)).toBeCloseTo(taskText + step, 0)
+    // One step in from the task's checkbox, which is where the task's own text starts and
+    // the block's lands, to the text's end.
+    expect(await left(bar)).toBeCloseTo(taskText, 0)
     const right = async (locator: Locator) => {
       const box = await locator.boundingBox()
       return (box?.x ?? Number.NaN) + (box?.width ?? 0)
@@ -329,10 +330,7 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await page.mouse.up()
 
     await expect(block(page, ids[1])).toHaveAttribute('data-depth', '1')
-    expect(await left(block(page, ids[1]).locator('.page-block-content'))).toBeCloseTo(
-      taskText + step,
-      0,
-    )
+    expect(await left(block(page, ids[1]).locator('.page-block-content'))).toBeCloseTo(taskText, 0)
   })
 
   test('Escape, or the window losing focus, cancels a drag, and the release then moves nothing', async ({

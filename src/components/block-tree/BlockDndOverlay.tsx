@@ -141,7 +141,10 @@ export function BlockDndOverlay({
             className="sortable-block-overlay"
             data-testid="sortable-block-overlay"
             aria-hidden="true"
-            style={{ paddingLeft: `calc(var(--indent-width) * ${depth})` }}
+            // The card's text stands where the block's will: less its border and padding.
+            style={{
+              paddingLeft: `calc(var(--block-hang) + var(--indent-width) * ${depth} - 0.75rem - 1px)`,
+            }}
           >
             {/* As wide as its text, which truncates inside it: on the box it would cut the badge. */}
             <div className="relative w-fit max-w-md rounded-md border bg-card px-3 py-1.5 font-note text-sm shadow-(--shadow-floating)">

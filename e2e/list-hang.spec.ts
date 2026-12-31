@@ -150,9 +150,10 @@ test.describe('wrapped list lines hang under the text @editor @pages', () => {
       await expectHangs(tenth, `item 10, ${mode}`, ENGLISH)
       const starts = await lineStarts(ninth, ENGLISH)
       expect(await lineStarts(tenth, ENGLISH), mode).toEqual(starts)
-      // The narrower number starts its column; the wider one keeps the space before the text.
-      expect((await numberEdges(ninth)).start, mode).toBe((starts[0] as number) - 26)
-      expect((await numberEdges(tenth)).end, mode).toBe((starts[0] as number) - 6)
+      // The narrower number starts its cell of the outline's grid; the wider one keeps the
+      // space before the text.
+      expect((await numberEdges(ninth)).start, mode).toBe((starts[0] as number) - 24)
+      expect((await numberEdges(tenth)).end, mode).toBe((starts[0] as number) - 8)
     }
     await openPageByTitle(page, 'List hang ten')
     const atRest = (id: string) =>

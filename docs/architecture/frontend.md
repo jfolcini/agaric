@@ -115,7 +115,7 @@ Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Sc
 
 ## Drag and drop
 
-`@dnd-kit` with split sensors (mouse: distance; touch: delay) so scrolling doesn't accidentally start drags. Depth projection on every drag move: `horizontal_offset / indent_width`, clamped to sibling bounds. Drop indicator is a thin bar styled with `margin-left: calc(var(--indent-width) * depth)`. Auto-scroll near viewport edges via `useAutoScrollOnDrag` (rAF + reduced-motion-aware).
+`@dnd-kit` with split sensors (mouse: distance; touch: delay) so scrolling doesn't accidentally start drags. Depth projection on every drag move: `horizontal_offset / indent_width`, clamped to sibling bounds. Drop indicator is a thin bar that starts where the dropped block's text will (`--block-hang` plus one `--indent-width` per level). Auto-scroll near viewport edges via `useAutoScrollOnDrag` (rAF + reduced-motion-aware).
 
 Sentinel-drop-zone behind every block prevents the "no drop target on the empty area" UX bug.
 

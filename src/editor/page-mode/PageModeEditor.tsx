@@ -1708,7 +1708,7 @@ function PageModeDocument({
         }}
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
-          isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0 border-t-0',
+          isTouch && phoneLayout && 'rounded-none border-x-0 border-t-0',
         )}
         data-editing={editing || undefined}
       >
@@ -1718,7 +1718,7 @@ function PageModeDocument({
           <EditorContent
             editor={editor}
             tabIndex={-1}
-            // A phone's lane is narrower (`index.css`).
+            // A phone's chevrons end their lines, and it has no grip (`editor.css`).
             className={cn(
               'relative rounded-md focus-ring-visible',
               isTouch && phoneLayout && 'page-mode-phone',

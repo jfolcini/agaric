@@ -3,11 +3,11 @@
  * block mode against the mock: the page title, Add block, the references
  * heading and each top-level block's first glyph (its text, or a task's
  * checkbox) start at one x, the grip and the chevron hanging left of it; a
- * child starts one indent step in, wider on a phone than before; a faint guide
+ * child starts one indent step in; a faint guide
  * runs down each nesting level from its block's bullet without taking a click;
  * a parent's chevron sits just clear of its first glyph, folding its children,
- * except a top-level parent's on a phone, which ends its row with a 44 px
- * target and leaves the checkbox's whole hit area to a top-level task. A
+ * except on a phone, where it ends its row with a 44 px target and leaves the
+ * checkbox's whole hit area to a task. A
  * bullet's dot anchors its guide and, collapsed, wears a ring in place of its
  * resting chevron; hover marks the whole row, grip and chevron inside.
  */
@@ -115,7 +115,7 @@ async function box(locator: Locator) {
 
 const pixel = devices['Pixel 7']
 const PROFILES = {
-  desktop: { use: { viewport: { width: 1440, height: 900 } }, indent: 24 },
+  desktop: { use: { viewport: { width: 1440, height: 900 } } },
   phone: {
     use: {
       viewport: { width: 412, height: 915 },
@@ -123,7 +123,6 @@ const PROFILES = {
       hasTouch: true,
       isMobile: true,
     },
-    indent: 20,
   },
 } as const
 
@@ -176,14 +175,14 @@ for (const [name, profile] of Object.entries(PROFILES)) {
       expect(Math.abs(line.end - textEnd), 'and ends with the text').toBeLessThanOrEqual(1)
     })
 
-    test(`a child starts one ${profile.indent} px step in, and a faint guide per level takes no click`, async ({
+    test('a child starts one 24 px step in, and a faint guide per level takes no click', async ({
       page,
     }) => {
       const parent = await blockGlyphX(page, ids[PARENT])
       const child = await blockGlyphX(page, ids[CHILD])
       const grandchild = await blockGlyphX(page, ids[GRANDCHILD])
-      expect(child - parent, 'child vs parent').toBeCloseTo(profile.indent, 0)
-      expect(grandchild - child, 'grandchild vs child').toBeCloseTo(profile.indent, 0)
+      expect(child - parent, 'child vs parent').toBeCloseTo(24, 0)
+      expect(grandchild - child, 'grandchild vs child').toBeCloseTo(24, 0)
 
       const guides = row(page, ids[GRANDCHILD]).getByTestId('indent-guide')
       await expect(guides, 'one guide per level above the grandchild').toHaveCount(2)
@@ -219,11 +218,10 @@ for (const [name, profile] of Object.entries(PROFILES)) {
       }
     })
 
-    test("a parent's chevron sits just clear of its first glyph, or ends a phone's top-level row, and folds its children", async ({
+    test("a parent's chevron sits just clear of its first glyph, or ends a phone's row, and folds its children", async ({
       page,
     }) => {
-      // Every depth on a desktop; on a phone, a nested parent only.
-      for (const i of phone ? [CHILD] : [PARENT, TASK_PARENT]) {
+      for (const i of phone ? [] : [PARENT, CHILD, TASK_PARENT]) {
         const parent = row(page, ids[i])
         const chevron = parent.getByTestId('collapse-toggle')
         const glyph = await blockGlyphX(page, ids[i])
@@ -232,19 +230,11 @@ for (const [name, profile] of Object.entries(PROFILES)) {
           glyph - 1.5,
         )
         expect(at.x, `${ROWS[i]?.[1]}: chevron right beside it`).toBeGreaterThanOrEqual(glyph - 24)
-        if (phone) {
-          const area = await chevron.evaluate((el) => {
-            const s = getComputedStyle(el, '::before')
-            return { w: Number.parseFloat(s.width), h: Number.parseFloat(s.height) }
-          })
-          expect(area.w, `${ROWS[i]?.[1]}: touch target width`).toBeGreaterThanOrEqual(44)
-          expect(area.h, `${ROWS[i]?.[1]}: touch target height`).toBeGreaterThanOrEqual(44)
-        }
       }
       if (phone) {
-        // A top-level parent's margin is too narrow for a 44 px target, so its
-        // chevron ends the row, right of its text.
-        for (const i of [PARENT, TASK_PARENT]) {
+        // The cell before the text is too narrow for a 44 px target, so at every
+        // level the chevron ends the row, right of its text.
+        for (const i of [PARENT, CHILD, TASK_PARENT]) {
           const parent = row(page, ids[i])
           const at = await box(parent.getByTestId('collapse-toggle'))
           const text = await box(parent.getByTestId('block-static'))
@@ -315,6 +305,20 @@ test.describe('the outline on one left edge, a touch tablet with the sidebar ope
     expect(hitWidth, 'chevron hit area width').toBe(44)
   })
 })
+
+for (const width of [1440, 820]) {
+  test.describe(`the outline on one left edge, the journal at ${width} px @editor @journal`, () => {
+    test.use({ viewport: { width, height: 900 }, colorScheme: 'light' })
+
+    test("a day's heading starts where its blocks do", async ({ page }) => {
+      await waitForBoot(page)
+      const blocks = page.getByTestId('sortable-block')
+      await expect(blocks.first()).toBeVisible()
+      const heading = await glyphX(page.getByRole('heading', { level: 1 }))
+      expect(await glyphX(blocks.first().getByTestId('block-static'))).toBeCloseTo(heading, 0)
+    })
+  })
+}
 
 test.describe('the outline on one left edge, a bullet parent on a desktop @editor @pages', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })

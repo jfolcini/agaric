@@ -1,59 +1,56 @@
 /**
- * A block's gutter on desktop, laid out alike in block mode and page mode
- * against the mock backend: a line's text lands at one x in both modes, at
- * every font size; a plain line reserves no room for a task's checkbox, which
- * starts where a plain line's text does; block mode's grip and chevron hang
- * left of the page column, the chevron between the grip and the text, while a
- * task's checkbox sits inside it; page mode's sit inside its frame, the grip's
- * glyph `SLACK` px clear of its edge; hovering a row moves no text; a child's
- * text starts one indent step past its parent's, a task's included, and moves
- * as its parent becomes a task or stops being one; on a phone, where neither
- * mode moves a task's children, a child starts where a plain block's would, and
- * a task's text where block mode's does; and `/todo`, Ctrl+Enter and the block
- * menu each still make a plain line a task, read back from the backend.
+ * The outline's spacing grid, as painted: what leads a line stands in cells
+ * 1.5 text sizes wide. A text starts on its level's edge, or one cell on after
+ * a checkbox, bullet or number; a child starts one cell in, under a task too;
+ * with a mouse the chevron and the grip stand in the cells before the edge, a
+ * tablet's chevron in the one beside it and a phone's at the row's end. Each
+ * outline line runs through the centre of a cell in every row it passes, and
+ * neither through a chevron or a grip nor inside a row's frame, which starts
+ * just left of its outermost glyph and is even above and below the capitals.
+ * Block mode and page mode alike, at every text size, against the mock backend.
+ * Then `/todo`, Ctrl+Enter and the block menu each make a plain line a task.
  */
 
-import { devices, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
   expect,
+  expect44,
   focusBlockById,
   ipc,
+  openPage,
   openPageMobile,
   test,
   typeSlashCommand,
   waitForBoot,
 } from './helpers'
+import { caret } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
-/** The space between a task's checkbox and its text column (`gap-1`), and the text box's own inset (`px-3`). */
-const GAP = 4
-const INSET = 12
-/** How far the grip's glyph sits inside the box, at least. */
-const SLACK = 6
 
-type Row = [depth: number, text: string, todo?: 'TODO']
+type Mark = 'TODO' | 'bullet' | 'ordered'
+type Row = [depth: number, text: string, mark?: Mark]
 
-/** One of each shape: a task, a plain parent, a plain leaf, a task with a child. */
-const SHAPES: readonly Row[] = [
-  [0, 'a task', 'TODO'],
-  [0, 'a plain parent'],
-  [1, 'its child'],
-  [0, 'a plain leaf'],
-  [0, 'a task parent', 'TODO'],
-  [1, 'its subtask'],
+/** Each text starts with a flat-topped capital, whose ink gives the capitals' height. */
+const ROWS: readonly Row[] = [
+  [0, 'Harvest plan'],
+  [1, 'Hire the press', 'TODO'],
+  [2, 'Haul the crates'],
+  [2, 'Hose them down', 'TODO'],
+  [1, 'Hoe', 'bullet'],
+  [0, 'Hedge the path', 'TODO'],
+  [1, 'Hazel'],
+  [0, 'Hang the nets', 'bullet'],
+  [1, 'Hooks', 'ordered'],
+  [0, 'Hut'],
 ]
-/** Each shape's row in `SHAPES`. */
-const SHAPE = { task: 0, parent: 1, leaf: 3, taskParent: 4 } as const
-type Shape = keyof typeof SHAPE
-const NAMES = Object.keys(SHAPE) as Shape[]
-const HAS_CHEVRON: ReadonlySet<Shape> = new Set(['parent', 'taskParent'])
-const IS_TASK: ReadonlySet<Shape> = new Set(['task', 'taskParent'])
+const depthOf = (i: number): number => ROWS[i]?.[0] ?? 0
+const isParent = (i: number): boolean => i + 1 < ROWS.length && depthOf(i + 1) > depthOf(i)
 
-async function seed(page: Page, title: string, rows: readonly Row[]) {
+async function seed(page: Page, title: string, rows: readonly Row[]): Promise<string[]> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
     content: title,
@@ -61,32 +58,31 @@ async function seed(page: Page, title: string, rows: readonly Row[]) {
   })
   const ids: string[] = []
   const atDepth: string[] = [pageId]
-  for (const [depth, content, todo] of rows) {
-    const row = await ipc<{ id: string }>(page, 'create_block', {
+  for (const [depth, content, mark] of rows) {
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
       blockType: 'content',
       content,
       parentId: atDepth[depth],
       index: null,
       scope: SCOPE,
     })
-    if (todo !== undefined) await ipc(page, 'set_todo_state', { blockId: row.id, state: todo })
-    atDepth[depth + 1] = row.id
-    ids.push(row.id)
+    if (mark === 'TODO') await ipc(page, 'set_todo_state', { blockId: id, state: mark })
+    else if (mark !== undefined) {
+      await ipc(page, 'set_property', {
+        blockId: id,
+        key: 'listStyle',
+        value: { value_text: mark },
+      })
+    }
+    atDepth[depth + 1] = id
+    ids.push(id)
   }
-  return { pageId, ids }
+  return ids
 }
 
-async function open(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
-}
+type Mode = 'Blocks' | 'Page'
 
-async function mode(page: Page, name: 'Blocks' | 'Page'): Promise<void> {
+async function setMode(page: Page, name: Mode): Promise<void> {
   await page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name }).click()
   if (name === 'Page') await expect(page.locator(EDITOR)).toBeVisible()
   else await expect(page.getByTestId('block-tree')).toBeVisible()
@@ -94,341 +90,379 @@ async function mode(page: Page, name: 'Blocks' | 'Page'): Promise<void> {
 
 const blockRow = (page: Page, id: string | undefined): Locator =>
   page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
-const blockText = (page: Page, id: string | undefined): Locator =>
-  blockRow(page, id).locator('[data-testid="block-static"]')
 const pageBlock = (page: Page, id: string | undefined): Locator =>
   page.locator(`${EDITOR} [data-page-block-id="${id}"]`)
-const pageText = (page: Page, id: string | undefined): Locator =>
-  pageBlock(page, id).locator(':scope > .page-block-content')
+const rowOf = (page: Page, mode: Mode, id: string | undefined): Locator =>
+  mode === 'Blocks' ? blockRow(page, id) : pageBlock(page, id)
 
-const pageCheckbox = (page: Page, id: string | undefined): Locator =>
-  pageBlock(page, id).locator(':scope > .page-block-controls [data-testid="task-marker"]')
-/** The checkbox's drawn box, inside its button's `p-0.5`. */
-const drawn = (marker: Locator): Locator => marker.locator('.task-checkbox')
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+const middle = (box: Box | null | undefined): number =>
+  box ? (box.left + box.right) / 2 : Number.NaN
 
-/** Put page mode's cursor at the end of block `index`'s text, and focus the document. */
-async function caretAtEnd(page: Page, index: number): Promise<void> {
-  await page.evaluate(
-    ({ selector, index: i }) => {
-      const { editor } = document.querySelector(selector) as HTMLElement & {
-        editor: {
-          state: {
-            doc: {
-              child: (n: number) => { nodeSize: number; firstChild: { content: { size: number } } }
+const middleY = (box: Box | null): number => (box ? (box.top + box.bottom) / 2 : Number.NaN)
+
+/** The boxes that hold a row's glyphs, null for one it does not show, and its text's size. */
+function boxes(row: Locator) {
+  return row.evaluate((el) => {
+    const plain = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom })
+    const own = (selector: string): Element | undefined =>
+      [...el.querySelectorAll(selector)].find(
+        (found) => found.closest('[data-page-block], [data-testid="sortable-block"]') === el,
+      )
+    const shown = (glyph: Element | null | undefined) =>
+      glyph && getComputedStyle(glyph.closest('button') ?? glyph).opacity === '1'
+        ? plain(glyph.getBoundingClientRect())
+        : null
+    const text = own('.page-block-content, .ProseMirror, [data-testid="block-static"]') as Element
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) =>
+        node.textContent?.trim() && !node.parentElement?.closest('.list-marker')
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP,
+    })
+    const node = walker.nextNode() as Text
+    const letter = document.createRange()
+    letter.setStart(node, 0)
+    letter.setEnd(node, 1)
+    const grip = el.hasAttribute('data-page-grip-on')
+      ? document.querySelector('[data-page-grip] svg')
+      : own('[data-testid="drag-handle"] svg')
+    const marker = own('.task-checkbox, .list-marker')
+    return {
+      size: Number.parseFloat(getComputedStyle(node.parentElement as Element).fontSize),
+      row: plain(el.getBoundingClientRect()),
+      frame: own('[data-testid="block-frame"]')?.getBoundingClientRect().toJSON() as
+        | Box
+        | undefined,
+      letter: plain(letter.getBoundingClientRect()),
+      mark: marker ? plain(marker.getBoundingClientRect()) : null,
+      grip: shown(grip),
+      chevron: shown(own('[data-testid="collapse-toggle"] svg')),
+    }
+  })
+}
+
+/**
+ * What the screen shows now: the extent of the ink inside each box of `inks`, and
+ * whether a line is painted at each point of `lines`, told from the ground beside it.
+ */
+async function painted(
+  page: Page,
+  inks: Record<string, Box | null>,
+  lines: ReadonlyArray<{ x: number; y: number }>,
+): Promise<{ ink: Record<string, Box | null>; line: boolean[] }> {
+  const png = (await page.screenshot()).toString('base64')
+  return page.evaluate(
+    async ({ data, regions, points }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.codePointAt(0) ?? 0)
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      ctx.drawImage(image, 0, 0)
+      const scale = image.width / innerWidth
+      const { data: px } = ctx.getImageData(0, 0, image.width, image.height)
+      const apart = (x: number, y: number, x0: number, y0: number): number => {
+        const [a, b] = [(y * image.width + x) * 4, (y0 * image.width + x0) * 4]
+        return [0, 1, 2].reduce((sum, i) => sum + Math.abs((px[a + i] ?? 0) - (px[b + i] ?? 0)), 0)
+      }
+      const ink: Record<
+        string,
+        { left: number; right: number; top: number; bottom: number } | null
+      > = {}
+      for (const [name, box] of Object.entries(regions)) {
+        ink[name] = null
+        if (box === null) continue
+        const [x0, x1] = [Math.floor(box.left * scale), Math.ceil(box.right * scale)]
+        const [y0, y1] = [Math.floor(box.top * scale), Math.ceil(box.bottom * scale)]
+        const xs: number[] = []
+        const ys: number[] = []
+        for (let y = y0; y < y1; y += 1) {
+          for (let x = x0; x < x1; x += 1) {
+            if (apart(x, y, x0, y0) > 60) {
+              xs.push(x)
+              ys.push(y)
             }
           }
-          commands: { setTextSelection: (pos: number) => boolean }
-          view: { focus: () => void }
+        }
+        if (xs.length === 0) continue
+        ink[name] = {
+          left: Math.min(...xs) / scale,
+          right: (Math.max(...xs) + 1) / scale,
+          top: Math.min(...ys) / scale,
+          bottom: (Math.max(...ys) + 1) / scale,
         }
       }
-      let pos = 0
-      for (let k = 0; k < i; k += 1) pos += editor.state.doc.child(k).nodeSize
-      editor.commands.setTextSelection(pos + 2 + editor.state.doc.child(i).firstChild.content.size)
-      editor.view.focus()
+      const line = points.map(({ x, y }) => {
+        const [cx, cy] = [Math.round(x * scale), Math.round(y * scale)]
+        // A hairline stands within a pixel of its centre; 7 px off is clear of every glyph.
+        return [-1, 0, 1].some((dx) => apart(cx + dx, cy, cx - 7 * scale, cy) > 6)
+      })
+      return { ink, line }
     },
-    { selector: EDITOR, index },
-  )
-  await expect(page.locator(EDITOR)).toBeFocused()
-}
-
-/** The left edge of the first character of `locator`'s text. */
-function textX(locator: Locator): Promise<number> {
-  return locator.evaluate((el) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) =>
-        (n.textContent ?? '').trim() === '' ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT,
-    })
-    const node = walker.nextNode()
-    if (node === null) throw new Error('no text')
-    const range = document.createRange()
-    range.setStart(node, 0)
-    range.setEnd(node, 1)
-    return range.getBoundingClientRect().left
-  })
-}
-
-async function box(locator: Locator) {
-  const at = await locator.boundingBox()
-  if (at === null) throw new Error('no box')
-  return { x: at.x, right: at.x + at.width }
-}
-
-/** `inner` lies across no edge of `outer`. */
-function expectInside(
-  inner: { x: number; right: number },
-  outer: { x: number; right: number },
-  what: string,
-): void {
-  expect(inner.x, `${what}'s left edge`).toBeGreaterThanOrEqual(outer.x)
-  expect(inner.right, `${what}'s right edge`).toBeLessThanOrEqual(outer.right)
-}
-
-/** Each shape's text x. */
-async function textXs(
-  text: (id: string | undefined) => Locator,
-  ids: string[],
-): Promise<Record<Shape, number>> {
-  const out = {} as Record<Shape, number>
-  for (const name of NAMES) out[name] = await textX(text(ids[SHAPE[name]]))
-  return out
-}
-
-/** A task with a plain child and grandchild, and a plain block with the same. */
-const NESTED: readonly Row[] = [
-  [0, 'a task', 'TODO'],
-  [1, 'its plain child'],
-  [2, 'its grandchild'],
-  [0, 'a plain block'],
-  [1, 'its own child'],
-  [2, 'its own grandchild'],
-]
-/** Each row's parent in `NESTED`, by index. */
-const PARENT: ReadonlyMap<number, number> = new Map([
-  [1, 0],
-  [2, 1],
-  [4, 3],
-  [5, 4],
-])
-
-/** `--indent-width`, in px. */
-function indentStep(page: Page): Promise<number> {
-  return page.evaluate(() =>
-    Number.parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--indent-width'),
-    ),
+    { data: png, regions: inks, points: lines },
   )
 }
 
-/** Each child's text starts one indent step past its parent's. */
-async function expectIndented(
-  text: (index: number) => Locator,
-  step: number,
-  what: string,
-): Promise<(index: number) => number> {
-  const xs: number[] = []
-  for (let i = 0; i < NESTED.length; i += 1) xs.push(await textX(text(i)))
-  const x = (index: number): number => xs[index] ?? Number.NaN
-  for (const [child, parent] of PARENT) {
-    expect(
-      x(child) - x(parent),
-      `${what}: "${NESTED[child]?.[1]}" vs "${NESTED[parent]?.[1]}"`,
-    ).toBeCloseTo(step, 0)
+type Device = 'mouse' | 'phone' | 'tablet'
+
+/** Where the grid puts things, from the column's edge and the text's size. */
+function grid(edge: number, size: number, device: Device) {
+  const cell = 1.5 * size
+  /** The first box's centre: a finger's checkbox is an eighth larger. */
+  const center = (device === 'mouse' ? 0.5 : 0.5625) * size
+  return {
+    cell,
+    level: (depth: number) => edge + depth * cell,
+    /** The centre of the cell `back` cells before the edge of `depth`. */
+    middle: (depth: number, back = 0) => edge + (depth - back) * cell + center,
   }
-  return x
 }
 
-for (const size of ['small', 'medium', 'large'] as const) {
-  test.describe(`gutter layout, font size ${size} @editor @pages`, () => {
-    test.use({ viewport: { width: 1280, height: 800 } })
-
-    test.beforeEach(async ({ page }) => {
-      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
-      await waitForBoot(page)
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-    })
-
-    test('text lands at one x in both modes, a plain line keeps no checkbox room, the controls stay in the box, and hovering moves no text', async ({
-      page,
-    }) => {
-      const { ids } = await seed(page, `Gutter ${size}`, SHAPES)
-      await open(page, `Gutter ${size}`)
-      await mode(page, 'Blocks')
-
-      // Block mode's box: the page column (`PageEditor`'s root), which the title starts.
-      const column = await box(page.locator('.page-editor'))
-      const blockXs = await textXs((id) => blockText(page, id), ids)
-      // A plain line's text starts where a task's checkbox does, and a task's text the
-      // gap and the inset past where its checkbox's button ends.
-      const marker = blockRow(page, ids[SHAPE.task]).getByTestId('task-marker')
-      const blockCheckbox = await box(drawn(marker))
-      expect(blockXs.parent - blockCheckbox.x, 'plain parent').toBeCloseTo(0, 0)
-      expect(blockXs.leaf - blockCheckbox.x, 'plain leaf').toBeCloseTo(0, 0)
-      expect(blockXs.leaf - column.x, 'plain leaf vs the column').toBeCloseTo(0, 0)
-      expect(blockXs.task - (await box(marker)).right, 'task').toBeCloseTo(GAP + INSET, 0)
-      for (const name of NAMES) {
-        const row = blockRow(page, ids[SHAPE[name]])
-        await row.hover()
-        const grip = row.getByTestId('drag-handle')
-        await expect(grip).toHaveCSS('opacity', '1')
-        expect(await textX(blockText(page, ids[SHAPE[name]])), `${name}: x, hovered`).toBe(
-          blockXs[name],
-        )
-        const gripBox = await box(grip)
-        expect(gripBox.right, `${name}: grip left of the column`).toBeLessThanOrEqual(column.x)
-        if (HAS_CHEVRON.has(name)) {
-          const chevron = await box(row.getByTestId('collapse-toggle'))
-          expect(chevron.x, `${name}: chevron right of the grip`).toBeGreaterThanOrEqual(
-            gripBox.right,
-          )
-          expect(chevron.right, `${name}: chevron left of the column`).toBeLessThanOrEqual(column.x)
-        }
-        // No checkbox on a plain line, even hovered.
-        if (IS_TASK.has(name)) {
-          expectInside(
-            await box(drawn(row.getByTestId('task-marker'))),
-            column,
-            `${name}: checkbox`,
-          )
-        } else {
-          await expect(row.getByTestId('task-marker')).toHaveCount(0)
-        }
-      }
-
-      await mode(page, 'Page')
-      // Page mode's box: its frame, the bordered box around the toolbar, the text and the footer.
-      const frame = await box(page.locator('[data-page-mode-surface]').locator('..'))
-      await expect(pageCheckbox(page, ids[SHAPE.task])).toBeVisible()
-      const pageXs = await textXs((id) => pageText(page, id), ids)
-      for (const name of NAMES) {
-        expect(
-          Math.abs(pageXs[name] - blockXs[name]),
-          `${name}: page x vs block x`,
-        ).toBeLessThanOrEqual(1)
-      }
-      const pageBox = await box(drawn(pageCheckbox(page, ids[SHAPE.task])))
-      expect(pageXs.parent - pageBox.x, 'page plain parent').toBeCloseTo(0, 0)
-      expect(pageXs.leaf - pageBox.x, 'page plain leaf').toBeCloseTo(0, 0)
-      expect(
-        pageXs.task - (await box(pageCheckbox(page, ids[SHAPE.task]))).right,
-        'page task',
-      ).toBeCloseTo(GAP + INSET, 0)
-      for (const name of NAMES) {
-        const at = pageBlock(page, ids[SHAPE[name]])
-        await at.hover()
-        await expect(at).toHaveAttribute('data-page-grip-on', '')
-        const grip = page.locator('[data-page-grip]')
-        await expect(grip).toBeVisible()
-        expect(await textX(pageText(page, ids[SHAPE[name]])), `${name}: page x, hovered`).toBe(
-          pageXs[name],
-        )
-        expectInside(await box(grip), frame, `${name}: page grip`)
-        expect(
-          (await box(grip.locator('svg'))).x - frame.x,
-          `${name}: page grip glyph inside the frame`,
-        ).toBeGreaterThanOrEqual(SLACK)
-        if (HAS_CHEVRON.has(name)) {
-          const chevron = at.locator(
-            ':scope > .page-block-gutter > [data-testid="collapse-toggle"]',
-          )
-          expectInside(await box(chevron), frame, `${name}: page chevron`)
-        }
-        if (IS_TASK.has(name)) {
-          expectInside(
-            await box(pageCheckbox(page, ids[SHAPE[name]])),
-            frame,
-            `${name}: page checkbox`,
-          )
-        } else {
-          await expect(at.getByTestId('task-marker')).toHaveCount(0)
-        }
-      }
-    })
-
-    test("a child's text starts one indent step past its parent's, a task's too, and follows its parent's task state", async ({
-      page,
-    }) => {
-      const { ids } = await seed(page, `Indent ${size}`, NESTED)
-      await open(page, `Indent ${size}`)
-      await mode(page, 'Blocks')
-      const step = await indentStep(page)
-      expect(step, '--indent-width').toBe(24)
-      // The edited row's text is its editor's.
-      const blockAt = (i: number) =>
-        blockRow(page, ids[i]).locator('[data-testid="block-static"], .ProseMirror').first()
-      const blockXs = await expectIndented(blockAt, step, 'block mode')
-
-      // The plain block becomes a task: its text moves past the checkbox, and its
-      // children's with it, measured as they redraw.
-      const shift = blockXs(0) - blockXs(3)
-      await focusBlockById(page, ids[3] as string)
-      await page.keyboard.press('Control+Enter')
-      await expect(blockRow(page, ids[3]).getByTestId('task-checkbox-todo')).toBeVisible()
-      await expect
-        .poll(() => textX(blockAt(4)), 'block mode: child under the new task')
-        .toBeCloseTo(blockXs(4) + shift, 0)
-      await expectIndented(blockAt, step, 'block mode, both tasks')
-      // And back: four more cycles take the task off.
-      for (let k = 0; k < 4; k += 1) await page.keyboard.press('Control+Enter')
-      await expect(blockRow(page, ids[3]).getByTestId('task-marker')).toHaveCount(0)
-      await expect
-        .poll(() => textX(blockAt(4)), 'block mode: child, task off')
-        .toBeCloseTo(blockXs(4), 0)
-      await expectIndented(blockAt, step, 'block mode, task off')
-
-      await mode(page, 'Page')
-      await expect(pageCheckbox(page, ids[0])).toBeVisible()
-      const pageAt = (i: number) => pageText(page, ids[i])
-      const pageXs = await expectIndented(pageAt, step, 'page mode')
-      for (let i = 0; i < NESTED.length; i += 1) {
-        expect(
-          Math.abs(pageXs(i) - blockXs(i)),
-          `"${NESTED[i]?.[1]}": page x vs block x`,
-        ).toBeLessThanOrEqual(1)
-      }
-      await caretAtEnd(page, 3)
-      await page.keyboard.press('Control+Enter')
-      await expect(pageCheckbox(page, ids[3])).toBeVisible()
-      await expect
-        .poll(() => textX(pageAt(4)), 'page mode: child under the new task')
-        .toBeCloseTo(pageXs(4) + shift, 0)
-      await expectIndented(pageAt, step, 'page mode, both tasks')
-      for (let k = 0; k < 4; k += 1) await page.keyboard.press('Control+Enter')
-      await expect(pageBlock(page, ids[3]).getByTestId('task-marker')).toHaveCount(0)
-      await expect
-        .poll(() => textX(pageAt(4)), 'page mode: child, task off')
-        .toBeCloseTo(pageXs(4), 0)
-      await expectIndented(pageAt, step, 'page mode, task off')
-    })
-  })
-}
-
-test.describe('gutter layout on a phone @editor @pages @mobile', () => {
-  const iPhone13 = devices['iPhone 13']
-  test.use({
-    viewport: iPhone13.viewport,
-    hasTouch: iPhone13.hasTouch,
-    isMobile: iPhone13.isMobile,
-    deviceScaleFactor: iPhone13.deviceScaleFactor,
-    userAgent: iPhone13.userAgent,
-  })
-
-  test.beforeEach(async ({ page }) => {
-    await waitForBoot(page)
-  })
-
-  test("a task's children start where a plain block's would, in both modes", async ({ page }) => {
-    const { ids } = await seed(page, 'Indent phone', NESTED)
-    await openPageMobile(page, 'Indent phone')
-    const step = await indentStep(page)
-    expect(step, '--indent-width').toBe(20)
-    await expect(blockText(page, ids[5])).toBeVisible()
-    // A phone's column cannot spare a checkbox per nested task (`--block-tree-task-shift`).
-    const expectLikePlain = async (text: (index: number) => Locator, what: string) => {
-      const x = async (i: number) => textX(text(i))
-      expect((await x(4)) - (await x(3)), `${what}: plain child vs plain block`).toBeCloseTo(
-        step,
-        0,
-      )
-      expect(await x(1), `${what}: a task's child vs a plain block's`).toBeCloseTo(await x(4), 0)
-      expect(await x(2), `${what}: a task's grandchild vs a plain block's`).toBeCloseTo(
-        await x(5),
-        0,
-      )
-    }
-    await expectLikePlain((i) => blockText(page, ids[i]), 'phone block mode')
-    const blockTask = await textX(blockText(page, ids[0]))
-
-    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
-    await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
-    await expect(pageCheckbox(page, ids[0])).toBeVisible()
-    await expectLikePlain((i) => pageText(page, ids[i]), 'phone page mode')
-    // A task's text starts past its checkbox, as block mode's does.
-    expect(await textX(pageText(page, ids[0])), 'phone page mode: task vs block mode').toBeCloseTo(
-      blockTask,
+/** Every row of `ROWS` at rest: its text, its mark, a finger's chevron, and the lines past it. */
+async function expectRowsOnGrid(
+  page: Page,
+  mode: Mode,
+  ids: readonly string[],
+  device: Device,
+  size: number,
+): Promise<ReturnType<typeof grid> & { end: number | undefined }> {
+  const plain = await boxes(rowOf(page, mode, ids.at(-1)))
+  expect(plain.size, `${mode}: text size`).toBe(size)
+  const at = grid(plain.letter.left, size, device)
+  const ends: number[] = []
+  for (const [i, [depth, text, mark]] of ROWS.entries()) {
+    const what = `${mode}, "${text}"`
+    const row = await boxes(rowOf(page, mode, ids[i]))
+    expect(row.letter.left, `${what}: text`).toBeCloseTo(
+      at.level(depth) + (mark === undefined ? 0 : at.cell),
       0,
     )
+    const y = (row.letter.top + row.letter.bottom) / 2
+    const levels = Array.from({ length: depth }, (_, level) => level)
+    // A number's marker box holds its full stop too; its text's start says enough.
+    const { ink, line } = await painted(
+      page,
+      { mark: mark === 'ordered' ? null : row.mark, chevron: row.chevron },
+      levels.map((level) => ({ x: at.middle(level), y })),
+    )
+    if (mark !== undefined && mark !== 'ordered') {
+      expect(Math.abs(middle(ink['mark']) - at.middle(depth)), `${what}: mark`).toBeLessThan(0.8)
+    }
+    const beside = device === 'tablet' && isParent(i)
+    expect(line, `${what}: lines at rest`).toEqual(
+      levels.map((level) => !(beside && level === depth - 1)),
+    )
+    if (device === 'mouse' || !isParent(i)) {
+      expect(row.chevron, `${what}: no chevron at rest`).toBeNull()
+    } else if (beside) {
+      expect(
+        Math.abs(middle(ink['chevron']) - at.middle(depth, 1)),
+        `${what}: chevron`,
+      ).toBeLessThan(0.8)
+    } else ends.push(middle(ink['chevron']))
+  }
+  // A phone's stand under one another at the rows' ends, whatever their level.
+  if (device === 'phone') {
+    expect(ends).toHaveLength(ROWS.filter((_, i) => isParent(i)).length)
+    for (const end of ends) expect(end).toBe(ends[0])
+    expect(ends[0]).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 60)
+  }
+  return { ...at, end: ends[0] }
+}
+
+for (const [name, size] of [
+  ['small', 14],
+  ['medium', 16],
+  ['large', 18],
+] as const) {
+  test.describe(`the outline's grid with a mouse, ${name} text @editor @pages`, () => {
+    test.use({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 2,
+      colorScheme: 'light',
+    })
+
+    test('text, marks, grip, chevron, lines and frame in both modes', async ({ page }) => {
+      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), name)
+      await waitForBoot(page)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const ids = await seed(page, 'Grid', ROWS)
+      await openPage(page, 'Grid')
+      const lefts: number[][] = []
+      for (const mode of ['Blocks', 'Page'] as const) {
+        await setMode(page, mode)
+        await page.mouse.move(1270, 790)
+        const at = await expectRowsOnGrid(page, mode, ids, 'mouse', size)
+        const texts: number[] = []
+        lefts.push(texts)
+        for (const [i, [depth, text]] of ROWS.entries()) {
+          const what = `${mode}, the mouse on "${text}"`
+          const row = rowOf(page, mode, ids[i])
+          const { letter: rest } = await boxes(row)
+          await row.hover()
+          if (mode === 'Page') await expect(row).toHaveAttribute('data-page-grip-on', '')
+          else await expect(row.getByTestId('drag-handle')).toHaveCSS('opacity', '1')
+          const { letter, grip, chevron, frame } = await boxes(row)
+          texts.push(letter.left)
+          expect(letter.left, `${what}: moves no text`).toBe(rest.left)
+          const cells = isParent(i) ? 2 : 1
+          const levels = Array.from({ length: depth }, (_, level) => level)
+          // Between two rows of the grip's dots, above the point of the chevron.
+          const y = ((grip?.top ?? 0) + (grip?.bottom ?? 0)) / 2 - 0.13 * size
+          const { ink, line } = await painted(page, { grip, chevron, letter }, [
+            ...levels.map((level) => ({ x: at.middle(level), y })),
+            ...levels.map((level) => ({ x: at.middle(level), y: (frame?.top ?? 0) + 2 })),
+            ...levels.map((level) => ({ x: at.middle(level), y: (frame?.bottom ?? 0) - 2 })),
+          ])
+          expect(
+            Math.abs(middle(ink['grip']) - at.middle(depth, cells)),
+            `${what}: grip`,
+          ).toBeLessThan(0.8)
+          if (cells === 2) {
+            expect(
+              Math.abs(middle(ink['chevron']) - at.middle(depth, 1)),
+              `${what}: chevron`,
+            ).toBeLessThan(0.8)
+          } else expect(chevron, `${what}: no chevron`).toBeNull()
+          const clear = levels.map((level) => level < depth - cells)
+          expect(line.slice(0, depth), `${what}: no line through a glyph`).toEqual(clear)
+          if (mode === 'Page') continue
+          expect(line.slice(depth), `${what}: no line in the fill`).toEqual([...clear, ...clear])
+          if (frame === undefined) throw new Error('no frame')
+          expect(frame.left, `${what}: fill just left of the grip`).toBeCloseTo(
+            at.middle(depth, cells) - 0.75 * size,
+            0,
+          )
+          const above = (ink['letter']?.top ?? Number.NaN) - frame.top
+          const below = frame.bottom - (ink['letter']?.bottom ?? Number.NaN)
+          expect(
+            Math.abs(above - below),
+            `${what}: fill ${above} above the capitals, ${below} below`,
+          ).toBeLessThanOrEqual(1.5)
+        }
+      }
+      for (const [i, x] of (lefts[0] ?? []).entries()) {
+        expect(lefts[1]?.[i], `"${ROWS[i]?.[1]}" in page mode as in block mode`).toBeCloseTo(x, 0)
+      }
+    })
+
+    test('the editing box starts where the fill does, with no line inside', async ({ page }) => {
+      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), name)
+      await waitForBoot(page)
+      const ids = await seed(page, 'Grid', ROWS)
+      await openPage(page, 'Grid')
+      const at = grid((await boxes(blockRow(page, ids.at(-1)))).letter.left, size, 'mouse')
+      for (const i of [1, 2]) {
+        const row = blockRow(page, ids[i])
+        const { letter: rest } = await boxes(row)
+        await focusBlockById(page, ids[i] as string)
+        await page.mouse.move(1270, 790)
+        const { frame, letter } = await boxes(row)
+        if (frame === undefined) throw new Error('no frame')
+        const [depth, text] = ROWS[i] as Row
+        expect(letter.left, `"${text}": its text stays`).toBeCloseTo(rest.left, 0)
+        expect(frame.left, `"${text}": box`).toBeCloseTo(
+          at.middle(depth, isParent(i) ? 2 : 1) - 0.75 * size,
+          0,
+        )
+        const inside = at.middle(depth - 1)
+        const across = (within: number) =>
+          [frame.top - 3, frame.top + within, frame.bottom - within].map((y) => ({ x: inside, y }))
+        const { line } = await painted(page, {}, across(3))
+        expect(line, `"${text}": the line stops at the box`).toEqual([true, false, false])
+        await page.keyboard.press('Escape')
+        await expect(page.locator('li:focus').filter({ has: row })).toBeVisible()
+        // Inside the ring's own stroke.
+        const { line: ringed } = await painted(page, {}, across(5))
+        expect(ringed, `"${text}": and at the keyboard's ring`).toEqual([true, false, false])
+      }
+    })
+
+    test('no line through a folded chevron, nor a grip beside a selection checkbox', async ({
+      page,
+    }) => {
+      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), name)
+      await waitForBoot(page)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const ids = await seed(page, 'Grid', ROWS)
+      await openPage(page, 'Grid')
+      const at = grid((await boxes(blockRow(page, ids.at(-1)))).letter.left, size, 'mouse')
+      const selected = blockRow(page, ids[2])
+      await selected.getByTestId('block-static').click({ modifiers: ['Control'] })
+      await selected.hover()
+      await expect(selected.getByTestId('drag-handle')).toHaveCSS('opacity', '1')
+      const { grip } = await boxes(selected)
+      expect(Math.abs(middle(grip) - at.middle(0)), 'the grip, a cell further out').toBeLessThan(1)
+      const beside = { x: at.middle(0), y: middleY(grip) - 0.13 * size }
+      expect((await painted(page, {}, [beside])).line, 'no line through it').toEqual([false])
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('batch-toolbar')).toHaveCount(0)
+
+      const folded = blockRow(page, ids[1])
+      await folded.hover()
+      await folded.getByTestId('collapse-toggle').click()
+      for (const mode of ['Blocks', 'Page'] as const) {
+        await setMode(page, mode)
+        await page.mouse.move(1270, 790)
+        const { letter, chevron } = await boxes(rowOf(page, mode, ids[1]))
+        expect(chevron, `${mode}: a folded chevron shows at rest`).not.toBeNull()
+        // Just above the chevron's arms, and above the gap they stand in.
+        const { line } = await painted(page, {}, [
+          { x: at.middle(0), y: middleY(chevron) - 0.4 * size },
+          { x: at.middle(0), y: letter.top - 4 },
+        ])
+        expect(line, `${mode}: the line breaks around it`).toEqual([false, true])
+      }
+    })
   })
-})
+}
+
+for (const [device, viewport, name, size] of [
+  ['phone', { width: 360, height: 800 }, 'medium', 16],
+  ['phone', { width: 360, height: 800 }, 'large', 18],
+  ['tablet', { width: 820, height: 1180 }, 'medium', 16],
+] as const) {
+  test.describe(`the outline's grid with a finger, ${device}, ${name} text @editor @pages @mobile`, () => {
+    test.use({
+      viewport,
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+      colorScheme: 'light',
+    })
+
+    test('text, marks, chevrons and lines in both modes, each target 44 px', async ({ page }) => {
+      await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), name)
+      await waitForBoot(page)
+      const ids = await seed(page, 'Grid', ROWS)
+      await (device === 'phone' ? openPageMobile(page, 'Grid') : openPage(page, 'Grid'))
+      const ends: Array<number | undefined> = []
+      for (const mode of ['Blocks', 'Page'] as const) {
+        if (device === 'tablet') await setMode(page, mode)
+        else if (mode === 'Page') {
+          await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+          await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
+          await expect(page.locator(EDITOR)).toBeVisible()
+        }
+        await expect(rowOf(page, mode, ids.at(-1))).toBeVisible()
+        ends.push((await expectRowsOnGrid(page, mode, ids, device, size)).end)
+        await expect(page.getByTestId('drag-handle')).toHaveCount(0)
+        if (device === 'phone') {
+          await expect44(
+            rowOf(page, mode, ids[1]).getByTestId('collapse-toggle').first(),
+            `${mode}: a nested parent's chevron`,
+          )
+        }
+      }
+      expect(ends[1], "page mode's chevrons under block mode's").toBe(ends[0])
+    })
+  })
+}
 
 test.describe('gutter layout: setting a task @editor @pages', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
@@ -443,15 +477,14 @@ test.describe('gutter layout: setting a task @editor @pages', () => {
   test('block mode: /todo, Ctrl+Enter and the context menu each make a plain line a task', async ({
     page,
   }) => {
-    const { ids } = await seed(page, 'Tasks blocks', [
+    const ids = await seed(page, 'Tasks blocks', [
       [0, 'one'],
       [0, 'two'],
       [0, 'three'],
     ])
-    await open(page, 'Tasks blocks')
-    await mode(page, 'Blocks')
+    await openPage(page, 'Tasks blocks')
 
-    await blockText(page, ids[2]).click({ button: 'right' })
+    await blockRow(page, ids[2]).getByTestId('block-static').click({ button: 'right' })
     await activeMenu(page).getByRole('menuitem', { name: 'Set as TODO' }).click()
     await expect.poll(() => todo(page, ids[2])).toBe('TODO')
     await expect(blockRow(page, ids[2]).getByTestId('task-checkbox-todo')).toBeVisible()
@@ -469,25 +502,25 @@ test.describe('gutter layout: setting a task @editor @pages', () => {
   test('page mode: /todo, Ctrl+Enter and the block menu each make a plain line a task', async ({
     page,
   }) => {
-    const { ids } = await seed(page, 'Tasks page', [
+    const ids = await seed(page, 'Tasks page', [
       [0, 'one'],
       [0, 'two'],
       [0, 'three'],
     ])
-    await open(page, 'Tasks page')
-    await mode(page, 'Page')
+    await openPage(page, 'Tasks page')
+    await setMode(page, 'Page')
 
-    await caretAtEnd(page, 0)
+    await caret(page, 0, 'end')
     await page.keyboard.type(' /todo')
     await expect(page.locator('#suggestion-todo')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
     await expect.poll(() => todo(page, ids[0])).toBe('TODO')
 
-    await caretAtEnd(page, 1)
+    await caret(page, 1, 'end')
     await page.keyboard.press('Control+Enter')
     await expect.poll(() => todo(page, ids[1])).toBe('TODO')
 
-    await pageText(page, ids[2]).click({ button: 'right' })
+    await pageBlock(page, ids[2]).locator('.page-block-content').click({ button: 'right' })
     await page
       .getByRole('menu', { name: 'Block actions' })
       .getByRole('menuitem', { name: 'Set as TODO' })

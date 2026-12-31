@@ -20,8 +20,8 @@ import { t } from '@/lib/i18n'
 
 // Mock SortableBlock
 vi.mock('@/components/editor/SortableBlock', () => ({
-  SortableBlock: (props: { blockId: string; tasksAbove?: number }) => (
-    <div data-testid={`sortable-block-${props.blockId}`} data-tasks-above={props.tasksAbove}>
+  SortableBlock: (props: { blockId: string }) => (
+    <div data-testid={`sortable-block-${props.blockId}`}>
       SortableBlock
       <span data-type="block-link" data-id={`LINK_${props.blockId}`}>
         link
@@ -383,36 +383,6 @@ describe('BlockListRenderer', () => {
     }
   })
 
-  it('gives each row the tasks above it, and the dragged and over rows those above the projection', () => {
-    const blocks = [
-      makeBlock({ id: 'A', depth: 0, todo_state: 'TODO' }),
-      makeBlock({ id: 'B', depth: 1, parent_id: 'A' }),
-      makeBlock({ id: 'C', depth: 2, parent_id: 'B', todo_state: 'DONE' }),
-      makeBlock({ id: 'D', depth: 0 }),
-      makeBlock({ id: 'E', depth: 1, parent_id: 'D' }),
-    ]
-    const tasksAbove = (id: string) =>
-      screen.getByTestId(`sortable-block-${id}`).getAttribute('data-tasks-above')
-    const { rerender } = render(
-      <BlockListRenderer {...makeProps({ visibleItems: blocks, blocks })} />,
-    )
-    expect(['A', 'B', 'C', 'D', 'E'].map(tasksAbove)).toEqual(['0', '1', '1', '0', '0'])
-
-    // E dragged over D, to land under C: two tasks above it there.
-    rerender(
-      <BlockListRenderer
-        {...makeProps({
-          visibleItems: blocks,
-          blocks,
-          activeId: 'E',
-          overId: 'D',
-          projected: { depth: 3, parentId: 'C', maxDepth: 3, minDepth: 0 },
-        })}
-      />,
-    )
-    expect(['A', 'B', 'C', 'D', 'E'].map(tasksAbove)).toEqual(['0', '1', '1', '2', '2'])
-  })
-
   it('leaves all indent guides faint when there is no projection (#993)', () => {
     const blocks = [makeBlock({ id: 'A', depth: 0 }), makeBlock({ id: 'B', depth: 1 })]
     render(
@@ -447,6 +417,24 @@ describe('BlockListRenderer', () => {
 
     const sentinelLi = container.querySelector('li[aria-hidden]')
     expect(sentinelLi).toHaveClass('bg-(--accent-blue)/5')
+  })
+
+  it('starts the landing line after the last block where the dropped text will', () => {
+    const blocks = [makeBlock({ id: 'BLK001', content: 'First' })]
+    const { container } = render(
+      <BlockListRenderer
+        {...makeProps({
+          visibleItems: blocks,
+          blocks,
+          activeId: 'BLK001',
+          overId: '__drop-after-last__',
+          projected: { depth: 2, parentId: null, maxDepth: 2, minDepth: 0 },
+        })}
+      />,
+    )
+
+    const line = container.querySelector<HTMLElement>('li[aria-hidden] > div')
+    expect(line?.style.marginLeft).toBe('calc(var(--block-hang) + var(--indent-width) * 2)')
   })
 
   it('does not tint the sentinel drop zone when it is not the over-target (#991)', () => {

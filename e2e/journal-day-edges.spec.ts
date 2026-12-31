@@ -74,7 +74,8 @@ for (const width of [1100, 1440, 1680]) {
       const noteTask = page.getByTestId('block-static').filter({ hasText: 'Task in the notes' })
       const column = (await textEnds(note)).left
       const text = (await textEnds(noteTask)).left
-      expect(text - column).toBeGreaterThan(30)
+      // One cell of the outline's grid.
+      expect(text - column).toBeCloseTo(size === 'large' ? 27 : 24, 0)
 
       const tasks = page.getByTestId('due-panel-header')
       const linked = page.locator('.linked-references-header')

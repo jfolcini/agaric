@@ -6,6 +6,7 @@ import {
   activeMenu,
   chooseForSelection,
   expect,
+  expect44,
   fingerTap,
   ipc,
   openPage,
@@ -243,8 +244,11 @@ test.describe('Batch block operations @editor', () => {
     expect(text.left).toBe(restingText.left)
     expect(handle.right).toBeLessThanOrEqual(checkbox.left)
     expect(checkbox.right).toBeLessThanOrEqual(text.left)
-    // At rest the grip sits beside the text, in the slot the checkbox takes.
-    expect(restingHandle.right).toBeCloseTo(checkbox.right, 0)
+    // The checkbox stands on the centre the grip has at rest, beside the text.
+    expect((checkbox.left + checkbox.right) / 2).toBeCloseTo(
+      (restingHandle.left + restingHandle.right) / 2,
+      0,
+    )
   })
 
   test("the cursor's focus ring wraps the block's row, not the gutter", async ({ page }) => {
@@ -413,20 +417,9 @@ test.describe('A selected block shows its checkbox alone on a phone @editor @mob
     const chevron = await nested.getByTestId('collapse-toggle').first().boundingBox()
     expect(slot).not.toBeNull()
     expect(chevron).not.toBeNull()
-    // The chevron starts past the checkbox's whole tap box, not inside it.
+    // The chevron ends the row, so nothing lies over the checkbox's whole tap box.
     expect(chevron?.x ?? 0).toBeGreaterThanOrEqual((slot?.x ?? 0) + (slot?.width ?? 0))
-    // And ends its clearance (2 px) short of the block's first glyph, as it does with no checkbox.
-    const glyphLeft = await text.evaluate((el) => {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-      let first = walker.nextNode()
-      while (first && !first.textContent?.trim()) first = walker.nextNode()
-      const glyph = document.createRange()
-      glyph.setStart(first as Node, 0)
-      glyph.setEnd(first as Node, 1)
-      return glyph.getBoundingClientRect().left
-    })
-    const icon = await nested.getByTestId('collapse-toggle').first().locator('svg').boundingBox()
-    expect(Math.abs(glyphLeft - (icon?.x ?? 0) - (icon?.width ?? 0) - 2)).toBeLessThanOrEqual(1)
+    await expect44(selectedCheckboxes(nested), 'the selection checkbox')
   })
 
   test('the batch bar paints over the rows scrolled under it', async ({ page }) => {

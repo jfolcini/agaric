@@ -205,13 +205,11 @@
 /* Page mode (#5691): the page as one document, laid out as GitLab's rich text
    editor lays one out (decision of 2026-10-28): no box per block and no mark on
    the one the cursor is in, a document's spacing between blocks, and the indent
-   per depth and per task above (`PageBlock` sets it as a margin). The text sits in a frame
+   per depth (`PageBlock` sets it as a margin). The text sits in a frame
    (`PageModeEditor`) that starts what block mode's row hangs (`--block-hang`)
    left of the column, so the text starts the column's edge, as block mode's
-   does: past the lane (`::before` below) that holds a block's grip, the gap
-   and the inset, where its chevron sits, less the frame's border. A task's
-   checkbox, its gap and the inset push its text further in, as block mode's
-   row does. With a mouse the text ends where block mode's does too, so a
+   does: past the cells of a block's grip and chevron, less the frame's border.
+   What leads a line stands in the cells block mode's does (`--block-cell`). With a mouse the text ends where block mode's does too, so a
    switch breaks its lines where they were. */
 .page-mode-frame {
   margin-left: calc(-1 * var(--block-hang));
@@ -221,13 +219,13 @@
   padding-right: calc(var(--block-inset) - 1px);
   padding-left: calc(var(--block-hang) - 1px);
   min-height: 0;
-
-  @variant coarse {
-    @apply pr-4;
-  }
 }
 .page-mode-editor [data-page-block] {
   @apply relative;
+}
+/* Its outline lines (`page-tasks.ts`) reach up over the space above the block. */
+.page-mode-editor .indent-guide {
+  --reach: var(--page-block-gap, 0px);
 }
 /* Paragraph spacing, tighter between list items (`page-tasks.ts` marks them);
    the lane reaches up over it, so the grip stays as the pointer moves down. */
@@ -266,52 +264,61 @@
    first line: its box (`min-h-block-line`) counts block mode's `--block-pad`, which
    page mode's text lacks, so it starts that much above the text. */
 .page-mode-editor .page-block-controls {
-  @apply absolute -top-(--block-pad) -left-(--block-controls-lead) select-none;
+  @apply absolute -top-(--block-pad) -left-(--block-inset) select-none;
 }
 .page-mode-editor [data-page-block][data-todo-state] {
   padding-left: var(--block-task-shift);
 }
-/* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
+/* A block's chevron (`page-gutter.ts`) stands in the cell beside its edge, on the first line,
+   its centre where the outline line through that cell runs. */
 .page-mode-editor .page-block-gutter {
-  @apply absolute -top-(--block-pad) right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
+  @apply absolute -top-(--block-pad) right-full z-10 flex min-h-block-line items-center select-none;
+  margin-right: calc(var(--block-inset) - var(--block-mark-center) + var(--block-box) / 2);
+  font-size: var(--block-box);
 }
 /* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
-   left corner of the block under the pointer and moved from there into that
-   block's lane, left of the gap and the inset the chevron sits in. The text's
-   font size, as the lane's. */
+   left corner of the block under the pointer and moved from there into the cell
+   beside that block's edge, or the one before its chevron's, its button's
+   `p-0.5` hanging. */
 .page-grip {
-  @apply absolute -mt-(--block-pad) -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
-  font-size: var(--agaric-font-size, 1rem);
+  @apply absolute -mt-(--block-pad) flex min-h-block-line -translate-x-full items-center select-none;
+  margin-left: calc(0.125rem - var(--block-inset));
+  font-size: var(--block-box);
+}
+.page-grip[data-beside-chevron] {
+  margin-left: calc(0.125rem - var(--block-inset) - var(--block-cell));
 }
 /* Its block's chevron stays shown while the pointer is on the grip, outside the
    block, as it is while the pointer is on the block. */
 .page-mode-editor [data-page-grip-on] > .page-block-gutter > .collapse-toggle {
   @apply pointer-events-auto opacity-100;
 }
-/* The block's lane, the gutter and the gap after it, is the block's too, so
+/* What stands left of the block is the block's too, so
    pointing anywhere in it puts the grip there and shows the chevron. */
 .page-mode-editor [data-page-block]::before {
   content: '';
   @apply absolute bottom-0 right-full w-(--block-hang);
   top: calc(-1 * var(--page-block-gap, 0px));
 }
-/* On a phone (`PageModeEditor`) the frame runs to the screen's sides, with no
-   side borders, so the text starts the column's edge as block mode's does. */
+/* On a phone (`PageModeEditor`) the frame has no side borders, so the text
+   starts and ends where block mode's does without the border's pixel. */
 .page-mode-phone > .page-mode-editor {
   padding-left: var(--block-hang);
+  padding-right: var(--block-inset);
 }
-/* There a top-level block's chevron ends its line, as block mode's does: the
-   margin left of the column is too narrow for a 44 px target. Its hit area
-   (`touch-hit-area`) stays centred on the first line, so the line keeps its
-   height. */
-.page-mode-phone [data-page-block][data-depth='0']:has(> .page-block-gutter) {
+/* On a phone a block's chevron ends its line, as block mode's does, its glyph
+   where the text ends. Its hit area (`touch-hit-area`) stays centred on the
+   first line, so the line keeps its height. */
+.page-mode-phone [data-page-block]:has(> .page-block-gutter) {
   padding-right: var(--touch-target);
 }
-.page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter {
-  @apply right-0 mr-0;
+.page-mode-phone [data-page-block] > .page-block-gutter {
+  @apply mr-0;
+  right: calc(-1 * var(--block-inset));
 }
-.page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter > .collapse-toggle {
-  @apply w-(--touch-target);
+.page-mode-phone [data-page-block] > .page-block-gutter > .collapse-toggle {
+  @apply w-(--touch-target) justify-end;
+  padding-right: var(--block-inset);
 }
 /* And no grip: a tap brought it to the tapped block, a drag handle a phone
    does without; the toolbar's Block actions opens the menu it would (#7040). */
@@ -444,10 +451,12 @@
   overflow-wrap: break-word;
   word-break: break-word;
 }
-/* A divider is in the middle of its row, which is as high as a line of text. */
+/* A divider is in the middle of its row, which is as high as a line of text: it has no
+   capitals for the row's lift (`--frame-lift`) to centre. */
 .sortable-block .block-static:has(> hr) {
   display: grid;
   align-content: center;
+  padding-top: calc(var(--block-pad) + 2 * var(--frame-lift));
   min-height: calc(var(--block-first-line) + 2 * var(--block-pad));
 }
 
