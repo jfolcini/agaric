@@ -43,6 +43,7 @@
 
 use sqlx::SqlitePool;
 
+use crate::recovery::owed_rows::UntilWritten;
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
 use agaric_engine::loro::doc_key::DocKey;
@@ -1367,6 +1368,7 @@ async fn clear_inbox_slots(
 /// commit, so they are owed whether or not the caller lives to run them.
 async fn commit_projection(
     mut tx: agaric_store::db::WriteTx,
+    owed: UntilWritten,
     pool: &SqlitePool,
     doc_key: &DocKey,
     block_states: &[ProjectedBlockState],
@@ -1379,7 +1381,7 @@ async fn commit_projection(
         purged_blocks,
     )
     .await?;
-    if let Err(err) = tx.commit().await {
+    if let Err(err) = owed.commit(tx).await {
         let parent_edges: Vec<(&str, &str)> = block_states
             .iter()
             .filter_map(|(snapshot, _)| {
@@ -2283,8 +2285,7 @@ async fn import_and_project_saving(
     let mut tx = begin_projection_tx(pool).await?;
     let (imported, engine_delta, exports) =
         import_payload_into_engine(registry, device_id, doc_key, payload)?;
-    unsaved.delta = engine_delta;
-    unsaved._exports = exports;
+    (unsaved.delta, unsaved._exports) = (engine_delta, exports);
     let agaric_engine::loro::engine::ImportDelta {
         changed: changed_blocks,
         // The subset of `changed_blocks` whose ONLY altered projected
@@ -2306,6 +2307,9 @@ async fn import_and_project_saving(
         ..
     } = imported?;
     unsaved.purged.clone_from(&purged_blocks);
+    // After `tx`, so that a drop marks the rows owed before the write lock is
+    // released: the command that takes it next reads the mark.
+    let owed = UntilWritten::of(pool, delivery == InboundDeliveryKind::Live);
 
     let clearable_ids = clearable_slot_ids(
         registry,
@@ -2330,7 +2334,7 @@ async fn import_and_project_saving(
     let (mut changed_blocks, rank_only_blocks, tag_scope, def_keys) = if noop_diff {
         if noop_import_is_trusted(&mut tx, doc_key, inbox_ids, delivery).await? {
             clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
-            tx.commit().await?;
+            owed.commit(tx).await?;
             *unsaved = Unsaved::default();
             // A purge that changed no row still kept what this device wrote.
             let projected = Projected {
@@ -2366,7 +2370,7 @@ async fn import_and_project_saving(
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
 
     let changed = with_reprojected(changed_blocks, retyped, also_changed);
-    commit_projection(tx, pool, doc_key, &block_states, &changed, &purged).await?;
+    commit_projection(tx, owed, pool, doc_key, &block_states, &changed, &purged).await?;
     *unsaved = Unsaved::default();
 
     // A `((ref))` to a purged block no longer shows its text.

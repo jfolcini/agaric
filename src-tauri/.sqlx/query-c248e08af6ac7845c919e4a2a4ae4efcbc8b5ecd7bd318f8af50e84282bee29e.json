@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT COUNT(*) FROM loro_sync_inbox)\n                + (SELECT COUNT(*) FROM loro_sync_quarantine) as \"n!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "n!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c248e08af6ac7845c919e4a2a4ae4efcbc8b5ecd7bd318f8af50e84282bee29e"
+}

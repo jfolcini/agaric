@@ -208,7 +208,7 @@ pub struct SyncService {
 /// — and it is a slot leak in the shape most likely to be written, because it reads
 /// like ordinary destructuring and the thing it discards is the field named to look
 /// discardable. The permit drops *there*, at the top of the handler, while the session
-/// it was accounting for runs on for up to `RECV_TIMEOUT`. The cap would still be
+/// it was accounting for runs on. The cap would still be
 /// enforced; it would simply stop measuring anything, and nothing would fail.
 ///
 /// With the impl, that line does not compile (E0509), so the streams cannot be
@@ -1224,11 +1224,9 @@ mod tests {
              of the database, so this window covers peer-side work and a handshake \
              budget does not fit it"
         );
-        // The old TLS constant's own doc draws this line: connection setup is "distinct
-        // from (and far below) the 120 s per-message HANDSHAKE_TIMEOUT and 180 s
-        // RECV_TIMEOUT, which cover the established session, not connection setup". That
-        // remains true of the handshake half — and it is precisely why the first-frame
-        // half belongs with RECV_TIMEOUT instead.
+        // Connection setup is distinct from (and far below) the 180 s RECV_TIMEOUT,
+        // which covers the established session. That is true of the handshake half,
+        // and it is why the first-frame half belongs with RECV_TIMEOUT instead.
         assert!(
             CONNECTION_SETUP_TIMEOUT < FIRST_FRAME_TIMEOUT,
             "a handshake that is allowed as long as a first message has collapsed the \

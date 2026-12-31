@@ -379,7 +379,15 @@ impl CommandTx {
     /// Inside an MCP write tool's `with_space_guard`, the tool's space check
     /// runs here, in this transaction.
     pub async fn begin_immediate(pool: &SqlitePool, label: &'static str) -> Result<Self, AppError> {
-        let mut inner = begin_immediate_logged(pool, label).await?;
+        let mut inner = loop {
+            let inner = begin_immediate_logged(pool, label).await?;
+            if !agaric_sync::recovery::owed_rows::due_before_a_command(pool) {
+                break inner;
+            }
+            // The replay takes the write lock itself.
+            inner.rollback().await?;
+            agaric_sync::recovery::owed_rows::write_before_a_command(pool).await;
+        };
         #[cfg(test)]
         record_write_step(WriteStep::OpenTx);
         check_space_guard(&mut inner).await?;

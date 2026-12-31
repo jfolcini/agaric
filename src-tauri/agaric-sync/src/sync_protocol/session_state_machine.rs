@@ -562,8 +562,20 @@ impl SyncOrchestrator {
         }
     }
 
+    /// Before a session brings more: an import that fails to write its rows
+    /// leaves them owed ([`crate::recovery::owed_rows`]).
+    async fn write_owed_rows(&self) {
+        crate::recovery::owed_rows::write_as_a_session_starts(
+            &self.pool,
+            &self.host,
+            &self.device_id,
+        )
+        .await;
+    }
+
     /// Generate the initial `HeadExchange` message to kick off sync.
     pub async fn start(&mut self) -> Result<SyncMessage, AppError> {
+        self.write_owed_rows().await;
         let heads = get_local_heads(&self.pool).await?;
         // Advertise our Loro version vectors so the responder can
         // Ship deltas (Update) instead of full snapshots (#87 §10.5).
@@ -742,6 +754,7 @@ impl SyncOrchestrator {
         engine_format_version: u32,
         sender_device_id: Option<String>,
     ) -> Result<Option<SyncMessage>, AppError> {
+        self.write_owed_rows().await;
         // Gate raw-byte Loro merges by engine format before doing any
         // import work. An incompatible peer is refused up front
         // rather than failing mid-session on a raw-byte merge: this side

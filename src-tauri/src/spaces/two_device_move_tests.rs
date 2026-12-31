@@ -13,12 +13,16 @@ use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::space::SpaceId;
+use agaric_sync::apply_host::ApplyHost;
 use agaric_sync::sync_protocol::types::SpaceVersionVector;
+use std::sync::Arc;
 
 pub(super) struct Device {
     pub(super) pool: SqlitePool,
     pub(super) mat: Materializer,
     pub(super) id: &'static str,
+    /// `mat` as the sync daemon holds it. A start replaces both.
+    pub(super) host: Arc<dyn ApplyHost>,
     _dir: TempDir,
 }
 
@@ -34,6 +38,7 @@ impl Device {
             .unwrap();
         Self {
             pool,
+            host: Arc::new(mat.clone()),
             mat,
             id,
             _dir: dir,
@@ -49,6 +54,7 @@ impl Device {
         let mat = Materializer::new(pool.clone());
         Self {
             pool,
+            host: Arc::new(mat.clone()),
             mat,
             id,
             _dir: dir,
@@ -111,6 +117,21 @@ impl Device {
             &self.mat,
             block.clone(),
             content.to_owned(),
+        )
+        .await
+        .unwrap();
+        self.mat.flush_background().await.unwrap();
+    }
+
+    /// [`Device::edit`] as the editor sends it: with the text it started from.
+    pub(super) async fn type_in(&self, block: &BlockId, shown: &str, content: &str) {
+        crate::commands::edit_block_inner_with_base(
+            &self.pool,
+            self.id,
+            &self.mat,
+            block.clone(),
+            content.to_owned(),
+            Some(shown.to_owned()),
         )
         .await
         .unwrap();
@@ -182,6 +203,10 @@ impl Device {
 
     async fn pull_past(&self, from: &Device, has: Option<&[u8]>) -> Result<(), AppError> {
         use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
+        agaric_sync::recovery::owed_rows::write_as_a_session_starts(
+            &self.pool, &self.host, self.id,
+        )
+        .await;
         let msg = prepare_outgoing(&from.pool, from.registry(), &DocKey::vault(), from.id, has)
             .await
             .unwrap();

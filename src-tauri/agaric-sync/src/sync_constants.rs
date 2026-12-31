@@ -10,14 +10,6 @@
 
 use std::time::Duration;
 
-// Per-`handle_message` budget on both sides of the sync session loop.
-// Generous enough to absorb a large multi-device frontier merge or a
-// one-shot snapshot apply without spuriously aborting, while still
-// guaranteeing forward progress against a stuck remote / dead-loop in
-// the state machine. Used by both initiator (`sync_daemon::session_supervisor`)
-// and responder (`sync_daemon::server`) message loops.
-pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(120);
-
 // How often a wait on the peer re-reads the daemon's cancel flag, a bare
 // `AtomicBool` nothing can await: the file-transfer receive loop
 // (`sync_files`), and the dial and each session receive
@@ -78,14 +70,13 @@ pub const MAX_OP_LOG_BATCH_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 // *before* the connection is admitted; when the service is already at capacity
 // the freshly accepted connection is refused immediately rather than spending
 // the CPU and file-descriptor cost of setting it up. The permit is then held
-// for the whole responder session, which can live up to
-// `transport::session::RECV_TIMEOUT` (180 s).
+// for the whole responder session.
 //
 // This is a *stability* bound, not adversarial DoS hardening — per AGENTS.md
 // §"Threat Model" the sync peers are the user's own paired devices and there is
 // no malicious actor. The value bounds task / file-descriptor fan-out so that a
 // flurry of reconnect attempts (device wake, network flap, a peer retry-looping)
-// cannot pin an unbounded number of 180 s sessions and the DB connections they
+// cannot pin an unbounded number of sessions and the DB connections they
 // contend for.
 //
 // Sizing: a single user pairs a handful of devices; 16 leaves generous headroom
@@ -109,9 +100,8 @@ pub const MAX_CONCURRENT_RESPONDER_SESSIONS: usize = 16;
 // Sizing: one LAN connection setup. Ten seconds is generous headroom for a
 // slow or loaded device, or a brief network hiccup, while still writing off a
 // dead address fast enough that a peer with several stale addresses does not
-// consume the round. Distinct from (and far below) the 120 s per-message
-// `HANDSHAKE_TIMEOUT`, which covers an established session rather than
-// connection setup.
+// consume the round. Distinct from (and far below) the session's receive
+// clock, which covers an established session rather than connection setup.
 //
 // The responder's mirror of this bound is `transport::service`'s
 // `CONNECTION_SETUP_TIMEOUT`, which states its own rationale rather than

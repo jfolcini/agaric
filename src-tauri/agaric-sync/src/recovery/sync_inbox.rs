@@ -18,7 +18,6 @@ use std::collections::HashSet;
 
 use agaric_core::error::AppError;
 use agaric_engine::loro::registry::LoroEngineRegistry;
-use agaric_engine::materializer::Materializer;
 
 /// Replay every leftover row in `loro_sync_inbox`, oldest first.
 ///
@@ -48,7 +47,7 @@ use agaric_engine::materializer::Materializer;
 /// # Inbound cache/FTS fan-out
 ///
 /// The live inbound path always follows `import_and_project` with
-/// [`Materializer::enqueue_inbound_sync_rebuilds`] (see
+/// [`ApplyHost::enqueue_inbound_sync_rebuilds`](crate::apply_host::ApplyHost::enqueue_inbound_sync_rebuilds) (see
 /// `session_state_machine.rs`) because the per-block projection does NOT
 /// refresh the derived read caches or the FTS index. This boot replay runs
 /// the SAME import+project, so it owes the same fan-out: the per-row changed
@@ -84,7 +83,7 @@ pub async fn replay_sync_inbox(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    materializer: &Materializer,
+    materializer: &dyn crate::apply_host::ApplyHost,
 ) -> Result<u64, AppError> {
     crate::sync_protocol::loro_sync_quarantine::readmit_slots_the_engine_holds(
         pool, registry, device_id,
@@ -239,6 +238,7 @@ mod tests {
     use super::*;
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::engine::LoroEngine;
+    use agaric_engine::materializer::Materializer;
     use agaric_store::test_support::init_pool;
     use tempfile::TempDir;
 

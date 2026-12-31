@@ -28,12 +28,15 @@
 //!
 //! Only the boot walk (`recovery::sync_inbox::replay_sync_inbox` →
 //! [`super::loro_sync::replay_inbox_batch`]) calls [`note_unresolved_slot`].
+//! The running app makes the same walk after an import whose rows were not
+//! written (`recovery::owed_rows`), and each such walk counts as a boot does: a
+//! slot it quarantines holds content the engine has, which the next walk takes back.
 //! The live `apply_remote` path INSERTs a fresh row per delivery, so a live keep
 //! is always attempt #0 of a brand-new slot and must not count toward any
 //! budget; counting it would let three redeliveries of one unsatisfiable blob
 //! quarantine themselves before a single retry had run.
 //!
-//! Within a boot, a slot is noted at most once: `replay_sync_inbox` advances its
+//! Within a walk, a slot is noted at most once: `replay_sync_inbox` advances its
 //! `id > last_seen` cursor past every row BEFORE attempting it, and inside
 //! `replay_inbox_batch` a slot is accounted for in EITHER the batch-success arm
 //! or the per-row fallback arm, never both (the fallback runs only when the
