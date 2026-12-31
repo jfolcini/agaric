@@ -10,7 +10,6 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import type { AdvancedQueryResponse, BlockRow } from '@/lib/bindings'
 import { EMBED_MOUNT_LIMIT } from '@/lib/embed-token'
-import { logger } from '@/lib/logger'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { _resetPrefetchPageSubtreeForTest } from '@/lib/prefetch-page-subtree'
 import { queryClient } from '@/lib/query-client'
@@ -19,9 +18,6 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
 
 const mockedInvoke = vi.mocked(invoke)
@@ -320,7 +316,7 @@ describe('TaggedItemsSection', () => {
     expect(screen.queryByText(/^Nothing has this tag yet/)).not.toBeInTheDocument()
   })
 
-  it('logs a failed load and retries it', async () => {
+  it('says that a load failed and retries it', async () => {
     const user = userEvent.setup()
     let fail = true
     stub({
@@ -332,12 +328,6 @@ describe('TaggedItemsSection', () => {
 
     expect(await within(await findPanel('Pages')).findByRole('alert')).toHaveTextContent(
       'Failed to load what this tag is on.',
-    )
-    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'useQueryRows',
-      'failed to load rows',
-      { queryKey: ['taggedItems', TAG, { kind: 'page' }, expect.any(String)] },
-      expect.any(Error),
     )
 
     fail = false

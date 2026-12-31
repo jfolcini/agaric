@@ -13,7 +13,7 @@
  * budget without forcing each handler into its own micro-component.
  */
 
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { unwrap } from '@/lib/app-error'
@@ -55,16 +55,12 @@ export function usePageTemplateMeta(
   t: (key: string) => UiCopy,
   onAfterToggle: () => void,
 ): UsePageTemplateMetaReturn {
-  const { data: props, error } = usePageProperties(pageId)
+  const { data: props } = usePageProperties(pageId)
   const isTemplate = isTrue(props, 'template')
   const isJournalTemplate = isTrue(props, 'journal-template')
   // `t('space.moveTo')` is hidden on a space block: spaces cannot be
   // moved into other spaces.
   const isSpaceBlock = isTrue(props, 'is_space')
-
-  useEffect(() => {
-    if (error) logger.warn('PageHeader', 'Failed to load template properties', { pageId }, error)
-  }, [error, pageId])
 
   // The factory sits under `useMemo` keyed on `pageId/t`, which keeps
   // the two derived handlers stable across renders, matching the

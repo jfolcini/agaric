@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import {
   SCOPE,
   seedBlock,
@@ -35,6 +36,7 @@ import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
@@ -179,6 +181,21 @@ describe('the Canvas row of the page header menu (#7214)', () => {
       await useUndoStore.getState().undo(pageId)
     })
     expect(storedMarker(pageId)).toBe('true')
+  })
+
+  it('an undo pressed before the page is a canvas waits for it', async () => {
+    const user = userEvent.setup()
+    const pageId = seedPlainPage('Plain')
+    seedBlock(pageId, 'Fresh')
+    render(<PageEditor pageId={pageId} title="Plain" />)
+    await waitFor(() => expect(outline()).toHaveAttribute('data-count', '1'))
+    const read = heldDuring(vi.mocked(invoke), 'get_batch_properties')
+    const written = heldDuring(vi.mocked(invoke), 'set_canvas_properties')
+    await user.click(canvasRow(await openPageActions(user)) as HTMLElement)
+    expect(await screen.findByRole('application')).toBeInTheDocument()
+
+    expect([read[0], ...written]).toEqual([true, true])
+    await waitFor(() => expect(allUndoHolds()).toEqual([]))
   })
 
   it('past one call’s cap, places what one call holds and leaves the rest unplaced', async () => {

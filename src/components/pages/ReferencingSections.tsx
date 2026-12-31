@@ -25,7 +25,6 @@ import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { unwrap } from '@/lib/app-error'
 import { commands, type ReferencingKey } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -57,14 +56,8 @@ export function ReferencingSections({
     {
       queryKey: [...REFERENCING_KEY, pageId],
       staleTime: 0,
-      queryFn: async (): Promise<ReferencingKey[]> => {
-        try {
-          return unwrap(await commands.listReferencingKeys(pageId))
-        } catch (err) {
-          logger.error('ReferencingSections', 'failed to read the keys', { pageId }, err)
-          throw err
-        }
-      },
+      queryFn: async (): Promise<ReferencingKey[]> =>
+        unwrap(await commands.listReferencingKeys(pageId)),
     },
     queryClient,
   )

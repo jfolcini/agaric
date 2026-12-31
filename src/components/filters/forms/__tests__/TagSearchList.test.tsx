@@ -15,7 +15,6 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import type { TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -260,21 +259,13 @@ describe('TagSearchList', () => {
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 
-  it('logs a failed read and shows the empty state', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+  it('shows the empty state when the read failed', async () => {
     stubInvoke(mockedInvoke, {
       list_all_tags_in_space: () => Promise.reject(new Error('tag backend unavailable')),
     })
     render(<TagSearchList onSelect={vi.fn()} />)
 
     expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
-    expect(warn).toHaveBeenCalledWith(
-      'useSpaceTags',
-      'reading the tags failed',
-      { spaceId: 'SPACE_TEST' },
-      expect.any(Error),
-    )
-    warn.mockRestore()
   })
 
   it('has no axe violations with results listed', async () => {

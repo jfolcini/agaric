@@ -28,7 +28,6 @@ import { unwrap } from '@/lib/app-error'
 import type { PageResponse, PropertyLoss, PropertyLossValue } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { propertyRowDisplay } from '@/lib/query-result-columns'
 import { useResolveStore } from '@/stores/resolve'
@@ -146,22 +145,17 @@ function LossValues({
       {
         queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
         queryFn: async ({ pageParam }): Promise<PageResponse<PropertyLossValue>> => {
-          try {
-            const page = unwrap(
-              await commands.listPropertyLossValues(
-                ids,
-                targetSpaceId,
-                propertyKey,
-                pageParam ?? null,
-                PAGINATION_LIMIT,
-              ),
-            )
-            await resolveRefValues(page.items)
-            return page
-          } catch (err) {
-            logger.warn('SpaceMoveConfirmDialog', 'failed to load values', { propertyKey }, err)
-            throw err
-          }
+          const page = unwrap(
+            await commands.listPropertyLossValues(
+              ids,
+              targetSpaceId,
+              propertyKey,
+              pageParam ?? null,
+              PAGINATION_LIMIT,
+            ),
+          )
+          await resolveRefValues(page.items)
+          return page
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

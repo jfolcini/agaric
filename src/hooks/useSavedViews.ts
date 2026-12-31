@@ -10,7 +10,6 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
@@ -38,14 +37,7 @@ export function useSavedViews(): UseSavedViewsReturn {
   const { data } = useQuery(
     {
       queryKey: savedViewsQueryKey(spaceId ?? ''),
-      queryFn: async () => {
-        try {
-          return await loadSavedViews(spaceId ?? '')
-        } catch (err) {
-          logger.warn('useSavedViews', 'reading the saved views failed', { spaceId }, err)
-          throw err
-        }
-      },
+      queryFn: () => loadSavedViews(spaceId ?? ''),
       enabled: spaceId != null,
     },
     queryClient,

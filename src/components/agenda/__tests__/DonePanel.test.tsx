@@ -61,15 +61,6 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: 0 })),
 }))
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}))
-
 vi.mock('lucide-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('lucide-react')>()),
   ChevronRight: (props: Record<string, unknown>) => <svg data-testid="chevron-right" {...props} />,
@@ -126,7 +117,6 @@ vi.mock('@/components/pages/PageLink', () => ({
 import { makeBlock } from '@/__tests__/fixtures'
 import { DonePanel } from '@/components/agenda/DonePanel'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 
 const emptyResponse = {
@@ -729,7 +719,7 @@ describe('DonePanel', () => {
 
   // 14. queryByProperty rejects on initial load → renders a distinct
   // error + retry state (NOT the empty `null`, which is indistinguishable from
-  // "no completed items today") + logs error.
+  // "no completed items today").
   it('renders an error + retry state when queryByProperty rejects on initial load', async () => {
     mockedQueryByProperty.mockRejectedValueOnce(new Error('backend error'))
 
@@ -743,13 +733,6 @@ describe('DonePanel', () => {
     expect(screen.queryByText(t('donePanel.noneYet'))).not.toBeInTheDocument()
     // A retry affordance is present.
     expect(screen.getByRole('button', { name: t('donePanel.retryLabel') })).toBeInTheDocument()
-    // Logger.error should have been called
-    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'DonePanel',
-      'Failed to load done items',
-      undefined,
-      expect.any(Error),
-    )
     // batchResolve should not have been called since queryByProperty failed first
     expect(mockedBatchResolve).not.toHaveBeenCalled()
   })

@@ -137,33 +137,16 @@ export function HistoryView(): React.ReactElement {
             blocks: new Map(),
           }
         }
-        try {
-          const result = unwrap(
-            await commands.listPageHistory(
-              historyPageId,
-              opTypeFilter ?? null,
-              requireActiveScope(currentSpaceId),
-              pageParam ?? null,
-              PAGINATION_LIMIT,
-            ),
-          )
-          return { ...result, blocks: await loadBlocks(result.items, currentSpaceId) }
-        } catch (err) {
-          if (!isCancellation(err)) {
-            logger.error(
-              'HistoryView',
-              'Failed to load history page',
-              {
-                pageId: historyPageId,
-                opTypeFilter: opTypeFilter ?? null,
-                spaceId: currentSpaceId,
-                cursor: pageParam ?? null,
-              },
-              err,
-            )
-          }
-          throw err
-        }
+        const result = unwrap(
+          await commands.listPageHistory(
+            historyPageId,
+            opTypeFilter ?? null,
+            requireActiveScope(currentSpaceId),
+            pageParam ?? null,
+            PAGINATION_LIMIT,
+          ),
+        )
+        return { ...result, blocks: await loadBlocks(result.items, currentSpaceId) }
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

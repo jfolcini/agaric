@@ -22,6 +22,7 @@ import { siblingSlot } from '@/stores/page-blocks-reducers'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 export interface TemplatePagePreview {
   id: string
@@ -81,6 +82,7 @@ export function useTemplateSelection({
     async (templatePageId: string) => {
       setTemplatePickerOpen(false)
       if (!focusedBlockId) return
+      const recorded = holdUndo(rootParentId)
       try {
         // What was typed before the command, saved: the reload below reads it back.
         await flushActiveDraft()
@@ -120,6 +122,8 @@ export function useTemplateSelection({
       } catch (err) {
         logger.warn('useTemplateSelection', 'template insert failed', { templatePageId }, err)
         notify.error(t('slash.templateInsertFailed'))
+      } finally {
+        recorded()
       }
     },
     [focusedBlockId, pageStore, rootParentId, load, t],

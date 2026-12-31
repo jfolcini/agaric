@@ -28,6 +28,8 @@ export interface DateFieldProps {
   onClear?: (() => void) | undefined
   /** The field is in a form that is a sheet on a phone: its editor opens over it, not in a second sheet. */
   inSheet?: boolean
+  /** The shown date is not saved yet (`unsaved-field.ts`). */
+  unsaved?: boolean | undefined
   id?: string
   testId?: string | undefined
   className?: string
@@ -39,6 +41,7 @@ export function DateField({
   onPick,
   onClear,
   inSheet = false,
+  unsaved,
   id,
   testId,
   className,
@@ -58,6 +61,7 @@ export function DateField({
           aria-label={ariaLabel}
           aria-describedby={valueId}
           data-testid={testId}
+          data-unsaved={unsaved || undefined}
         >
           <span id={valueId} className={cn('truncate', value === '' && 'text-muted-foreground')}>
             {isIsoDate(value) ? formatCompactDate(value) : value || t('taskRow.menuPickDate')}

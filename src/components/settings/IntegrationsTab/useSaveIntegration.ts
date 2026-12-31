@@ -17,16 +17,8 @@ export const INTEGRATIONS_LOG_MODULE = 'IntegrationsTab'
 
 /** Re-read the list after a change; a failure shows as the tab's load error. */
 export async function refreshAfterChange(): Promise<void> {
-  try {
-    await refreshIntegrations()
-  } catch (err) {
-    logger.warn(
-      INTEGRATIONS_LOG_MODULE,
-      'reading the integrations after a change failed',
-      undefined,
-      err,
-    )
-  }
+  // The client logs a failure.
+  await refreshIntegrations().catch(() => undefined)
 }
 
 /** "Connected as @account", for an entry saved with a token. */

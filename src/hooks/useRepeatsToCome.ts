@@ -15,7 +15,6 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { ActiveProjectedAgendaEntry, PageResponse } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { listProjectedAgendaLimit } from '@/lib/safe-limit'
@@ -72,7 +71,6 @@ export function useRepeatsToCome(days: string[], enabled: boolean): ActiveProjec
 
   useEffect(() => {
     if (error === null) return
-    logger.warn('useRepeatsToCome', 'projected agenda fetch failed', undefined, error)
     // The id of `useOpenTasks`: one message when both fail.
     notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
   }, [error])

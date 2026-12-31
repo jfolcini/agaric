@@ -107,14 +107,7 @@ export function useStarredPages(): UseStarredPagesReturn {
   const { data, isSuccess } = useQuery(
     {
       queryKey: bookmarksQueryKey(spaceId ?? ''),
-      queryFn: async () => {
-        try {
-          return await loadBookmarks(spaceId ?? '')
-        } catch (err) {
-          logger.warn('useStarredPages', 'reading the bookmarks failed', { spaceId }, err)
-          throw err
-        }
-      },
+      queryFn: () => loadBookmarks(spaceId ?? ''),
       enabled: spaceId != null,
     },
     queryClient,

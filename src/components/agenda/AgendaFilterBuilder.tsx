@@ -56,19 +56,22 @@ function formatPropertyPill(values: string[], t: TFunction): string {
   return name
 }
 
-const NAMED_WINDOWS: Record<string, string> = {
-  Today: 'agenda.today',
-  Overdue: 'agenda.overdue',
-  'This week': 'duePanel.tabThisWeek',
-  'This month': 'agendaFilter.thisMonth',
+/** The date choices, each stored by its English name: its words in the reader's language. */
+const NAMED_WINDOWS: Record<string, [key: string, days?: number]> = {
+  Today: ['agenda.today'],
+  Overdue: ['agenda.overdue'],
+  'This week': ['duePanel.tabThisWeek'],
+  'This month': ['agendaFilter.thisMonth'],
+  'Next 7 days': ['agendaFilter.nextDays', 7],
+  'Next 14 days': ['agendaFilter.nextDays', 14],
+  'Next 30 days': ['agendaFilter.nextDays', 30],
+  'Last 7 days': ['agendaFilter.lastDays', 7],
+  'Last 30 days': ['agendaFilter.lastDays', 30],
 }
 
-/** A date choice is stored by its English name and shown in the reader's language. */
 function dateChoiceLabel(value: string): string {
-  const named = NAMED_WINDOWS[value]
-  if (named) return i18n.t(named)
-  const key = value.startsWith('Last') ? 'agendaFilter.lastDays' : 'agendaFilter.nextDays'
-  return i18n.t(key, { days: value.split(' ')[1] })
+  const [key, days] = NAMED_WINDOWS[value] ?? [value]
+  return i18n.t(key, { days })
 }
 
 /** What a choice is called: a priority as its badge calls it. */

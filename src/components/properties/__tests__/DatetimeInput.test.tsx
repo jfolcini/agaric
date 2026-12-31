@@ -41,7 +41,7 @@ it('a time being typed stays when the day picked before it is saved', async () =
 it('a time typed after a day alone stays when that day is saved with the time it was', async () => {
   const user = userEvent.setup()
   const onCommit = vi.fn()
-  const props = { ariaLabel: 'standup', onCommit, dayAlone: true }
+  const props = { ariaLabel: 'standup', onCommit, dayAlone: 'at-once' as const }
   const { rerender } = render(<DatetimeInput {...props} value={null} />)
 
   await typeDate(user, dateField(), '2026-11-14')

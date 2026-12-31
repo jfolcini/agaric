@@ -21,7 +21,7 @@ import { setPageIcon, usePageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { invalidateNameCaches, notifyPageRenamed } from '@/lib/name-change-bus'
-import { invalidatePageIcons } from '@/lib/page-icons'
+import { invalidatePageIcons, pageIconsQueryKey } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
 import { validationRejection } from '@/lib/tauri-mock/handlers/shared'
 import { blocks, makeBlock, properties, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -139,21 +139,16 @@ describe('usePageIcon', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('logs a read that failed and shows no icon', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+  it('shows no icon when the read failed', async () => {
     refuseInvoke(vi.mocked(invoke), ['query_by_property'])
     const { result } = renderHook(() => usePageIcon(QN))
 
     await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith(
-        'usePageIcons',
-        'reading the page icons failed',
-        { spaceId: SEED_IDS.SPACE_PERSONAL },
-        expect.anything(),
+      expect(queryClient.getQueryState(pageIconsQueryKey(SEED_IDS.SPACE_PERSONAL))?.status).toBe(
+        'error',
       ),
     )
     expect(result.current).toBeUndefined()
-    warn.mockRestore()
   })
 })
 

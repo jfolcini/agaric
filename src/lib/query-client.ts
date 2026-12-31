@@ -31,9 +31,20 @@
  * caches that can drift and duplicate the materializer's invalidation job.
  */
 
-import { QueryClient } from '@tanstack/react-query'
+import { QueryCache, QueryClient } from '@tanstack/react-query'
+
+import { isCancellation } from '@/lib/app-error'
+import { logger } from '@/lib/logger'
 
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    // Every failed read is logged here, so no `queryFn` logs its own. The message names the
+    // query: the logger limits how often one message is written.
+    onError: (err, { queryKey }) => {
+      if (isCancellation(err)) return
+      logger.warn('queryClient', `reading ${String(queryKey[0])} failed`, { queryKey }, err)
+    },
+  }),
   defaultOptions: {
     queries: {
       // Reads are sub-ms and the source of truth invalidates via

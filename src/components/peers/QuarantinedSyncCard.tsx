@@ -37,16 +37,11 @@ import { LIST_QUARANTINED_SYNC_SLOTS_MAX, safeLimit } from '@/lib/safe-limit'
 const QUERY_KEY = ['quarantinedSyncSlots']
 
 async function fetchQuarantinedSlots() {
-  try {
-    return unwrap(
-      await commands.listQuarantinedSyncSlots(
-        safeLimit(LIST_QUARANTINED_SYNC_SLOTS_MAX, LIST_QUARANTINED_SYNC_SLOTS_MAX),
-      ),
-    )
-  } catch (err) {
-    logger.warn('QuarantinedSyncCard', 'listing quarantined sync deltas failed', undefined, err)
-    throw err
-  }
+  return unwrap(
+    await commands.listQuarantinedSyncSlots(
+      safeLimit(LIST_QUARANTINED_SYNC_SLOTS_MAX, LIST_QUARANTINED_SYNC_SLOTS_MAX),
+    ),
+  )
 }
 
 export function QuarantinedSyncCard(): React.ReactElement | null {

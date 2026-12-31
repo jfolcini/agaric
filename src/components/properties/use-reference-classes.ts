@@ -11,7 +11,6 @@ import { TAG_FIELDS_KEY } from '@/components/pages/use-tag-fields'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef, type ReferenceClass } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
 import { savePropertyList } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -29,15 +28,8 @@ export function useReferenceClasses(key: string | null): ReferenceClass[] | unde
       queryKey: [...TAG_FIELDS_KEY, 'reference', spaceId, key],
       staleTime: 0,
       enabled: spaceId !== null && key !== null,
-      queryFn: async (): Promise<ReferenceClass[]> => {
-        try {
-          return unwrap(await commands.listReferenceClasses(spaceId ?? '', key ?? ''))
-        } catch (err) {
-          // Every page is still offered, without an order.
-          logger.warn('useReferenceClasses', 'reading the tags of a key failed', { key }, err)
-          throw err
-        }
-      },
+      queryFn: async (): Promise<ReferenceClass[]> =>
+        unwrap(await commands.listReferenceClasses(spaceId ?? '', key ?? '')),
     },
     queryClient,
   )

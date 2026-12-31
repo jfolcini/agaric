@@ -11,21 +11,11 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 
 import type { PropertyDefinition } from '@/lib/bindings'
 import { foldPropertyKey } from '@/lib/inline-property-parse'
-import { logger } from '@/lib/logger'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NO_CHOICES, type PropertyChoices, selectOptions } from '@/lib/property-fit'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
-
-async function loadDefs(spaceId: string): Promise<PropertyDefinition[]> {
-  try {
-    return await listAllPropertyDefs(spaceId)
-  } catch (err) {
-    logger.warn('useSpacePropertyDefs', 'failed to load property definitions', { spaceId }, err)
-    throw err
-  }
-}
 
 function byKey(defs: PropertyDefinition[]): ReadonlyMap<string, PropertyDefinition> {
   return new Map(defs.map((def) => [def.key, def]))
@@ -34,7 +24,7 @@ function byKey(defs: PropertyDefinition[]): ReadonlyMap<string, PropertyDefiniti
 function defsQuery(spaceId: string | null) {
   return queryOptions({
     queryKey: propertyDefsQueryKey(spaceId),
-    queryFn: spaceId === null ? skipToken : () => loadDefs(spaceId),
+    queryFn: spaceId === null ? skipToken : () => listAllPropertyDefs(spaceId),
   })
 }
 
@@ -58,8 +48,10 @@ export function useSpacePropertyDefs(): ReadonlyMap<string, PropertyDefinition> 
 export function propertyChoices(key: string, spaceId: string | null): PropertyChoices {
   if (spaceId === null) return NO_CHOICES
   const { queryKey } = defsQuery(spaceId)
-  // `loadDefs` has logged a failure.
-  void queryClient.query({ queryKey, queryFn: () => loadDefs(spaceId) }).catch(() => undefined)
+  // The client logs a failure.
+  void queryClient
+    .query({ queryKey, queryFn: () => listAllPropertyDefs(spaceId) })
+    .catch(() => undefined)
   const folded = foldPropertyKey(key)
   const def = queryClient
     .getQueryData<PropertyDefinition[]>(queryKey)

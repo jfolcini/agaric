@@ -16,6 +16,7 @@ import {
   openSettingsTab,
   reopenPage,
   test,
+  typeDate,
   typeSlashCommand,
   waitForBoot,
 } from './helpers'
@@ -93,6 +94,47 @@ test.describe('A property that holds several values @editor', () => {
     await expect(items.getByRole('button', { name: 'Remove draft', exact: true })).toBeVisible()
     await expect(items.getByRole('button', { name: 'Remove review', exact: true })).toBeVisible()
   })
+})
+
+test.describe('A list of dates with times @editor', () => {
+  for (const leave of ['the next field', 'closing the drawer'] as const) {
+    test(`a day picked alone is kept by ${leave}`, async ({ page }) => {
+      await ipc(page, 'create_property_def', {
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+        key: 'visits',
+        valueType: 'datetime',
+        options: null,
+        multiple: true,
+      })
+      const visits = async () => {
+        const rows = await ipc<Array<{ key: string; value_list?: string[] | null }>>(
+          page,
+          'get_properties',
+          { blockId: GS_1 },
+        )
+        return rows.find((row) => row.key === 'visits')?.value_list ?? []
+      }
+      await openPage(page, 'Getting Started')
+      const sheet = await openBlockDrawer(page, GS_1)
+      await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
+      await activePopover(page)
+        .getByRole('button', { name: /^Visits/ })
+        .click()
+      await typeDate(page, sheet.getByRole('button', { name: /Visits, date$/ }), '2030-01-10')
+      const time = sheet.getByLabel(/Visits, time$/)
+      expect(await visits()).toEqual([])
+      if (leave === 'the next field') {
+        await time.focus()
+        await page.keyboard.press('Tab')
+        await expect.poll(visits).toHaveLength(1)
+      }
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect.poll(visits).toHaveLength(1)
+
+      await reopenPage(page, 'Getting Started')
+      await expect(blockRow(page, GS_1).getByTestId('property-chip')).toContainText('2030')
+    })
+  }
 })
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }

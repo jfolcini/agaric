@@ -15,7 +15,6 @@ import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
@@ -73,11 +72,7 @@ export function DayDone({
   const { data } = useQuery(
     {
       queryKey: ['dayDone', spaceId, dateStr, invalidationKey],
-      queryFn: () =>
-        readDone(spaceId ?? '', dateStr).catch((err: unknown) => {
-          logger.error('DayDone', 'finished tasks could not be read', { dateStr }, err)
-          throw err
-        }),
+      queryFn: () => readDone(spaceId ?? '', dateStr),
       enabled: spaceId !== null,
       refetchOnMount: 'always',
       placeholderData: keepPreviousData,

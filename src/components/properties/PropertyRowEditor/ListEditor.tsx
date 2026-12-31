@@ -199,7 +199,15 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
       )
     }
     case 'datetime': {
-      return <DatetimeInput value={null} ariaLabel={ariaLabel} busy={disabled} onCommit={onAdd} />
+      return (
+        <DatetimeInput
+          value={null}
+          ariaLabel={ariaLabel}
+          busy={disabled}
+          onCommit={onAdd}
+          dayAlone="on-leaving"
+        />
+      )
     }
     default: {
       return (

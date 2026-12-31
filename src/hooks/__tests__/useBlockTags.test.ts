@@ -24,6 +24,7 @@ import {
   mockInvokeCommands,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { useBlockTags } from '@/hooks/useBlockTags'
 import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
@@ -32,6 +33,7 @@ import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/s
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
+import { allUndoHolds } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -239,6 +241,33 @@ describe('useBlockTags appliedTagIds', () => {
       )
     })
   })
+})
+
+it.each([
+  ['add_tag', 'handleAddTag'],
+  ['remove_tag', 'handleRemoveTag'],
+  ['create_block', 'handleCreateTag'],
+] as const)('an undo pressed before %s answers waits for it', async (command, handler) => {
+  const answer = {
+    block_id: 'BLOCK_1',
+    tag_id: 'TAG_1',
+    op_refs: [{ device_id: 'dev1', seq: 7 }],
+  }
+  stubInvoke({
+    list_inherited_tags_for_block: () => [],
+    list_all_tags_in_space: () => [],
+    list_tags_for_block: () => [],
+    add_tag: () => answer,
+    remove_tag: () => answer,
+    create_block: () => withOps(makeBlock({ id: 'TAG_1', block_type: 'tag' })),
+  })
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+  const held = heldDuring(mockedInvoke, command)
+  const { result } = renderHook(() => useBlockTags('BLOCK_1'), { wrapper })
+  await waitFor(() => expect(result.current.loading).toBe(false))
+  await act(() => result.current[handler]('TAG_1'))
+  expect(held).toEqual([true])
+  expect(allUndoHolds()).toEqual([])
 })
 
 // ---------------------------------------------------------------------------
