@@ -4,7 +4,7 @@ Five leftovers. Three are code (`makeDay`, the date choices of the agenda filter
 
 ## Decisions
 
-- **Escape on a `datetime`'s date button keeps dropping a typed time.** With the calendar closed it leaves the whole field, as Escape in the time does. Escape that only closes the calendar never reached the fields: the calendar is a portal. `DatetimeInput.test.tsx` pins both.
+- **Escape on a `datetime`'s date button keeps dropping a typed time.** With the calendar closed it leaves the whole field, as Escape in the time does. Escape that only closes the calendar does reach the wrapper, through the portal, and its `contains` check ignores it. `DatetimeInput.test.tsx` pins both.
 - **The first `holdUndo` of `useBlockTags.handleCreateTag` stays.** It was noted as covering a write with no undo entry. Removing it changes two things: the app's end no longer waits for `create_block`, so a quit there creates the tag and never applies it; and an undo pressed meanwhile is sent before `add_tag` instead of after it. The comment names the first.
 - **`--message-room` is 4.5rem on a phone held upright.** At 320 px the buttons of *Pasted N blocks* take two rows in German, Spanish and French, and at the end of the page the message lay 2 px over the last line's row, its words 8 px clear. English and Portuguese fit one row.
 
@@ -20,3 +20,7 @@ Five leftovers. Three are code (`makeDay`, the date choices of the agenda filter
 - The same file and `ListEditor.test.tsx` with the window listeners' condition inverted: the two page-press and page-hide tests.
 - `npm run typecheck`: a choice in a list that `DateChoice` lacks, and a `DateChoice` with no label.
 - `npx playwright test e2e/paste-message-touch.spec.ts -g French` at 4rem: 2 px over.
+
+## Ran green
+
+`just check-fe` (149 related test files), and `npx playwright test` over the agenda, journal, date property, paste, caret and cut-off specs. The bridge, WebdriverIO and whole Playwright lanes are CI's.

@@ -37,7 +37,7 @@ export function getPriorityChoices(): string[] {
   return [...PRIORITY_LEVELS]
 }
 
-/** A date choice, stored by its English name. */
+/** A date choice. Saved filters hold its English name, and a renamed or removed one has no label. */
 export type DateChoice =
   | 'Today'
   | 'This week'
