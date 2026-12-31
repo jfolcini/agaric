@@ -34,6 +34,7 @@ import {
   blockDocJson,
   depthOf,
   PAGE_BLOCK,
+  REKEYED,
   REMOTE_PATCH,
   restoreSelection,
   selectionEnds,
@@ -281,7 +282,7 @@ function dropDeleted(
   tr: Transaction,
   save: PageSaveState,
   freshIds: ReadonlySet<string>,
-  mintId: () => string,
+  rekey: (pos: number, id: string) => void,
 ): { dropped: string[]; keptAsNew: number; removed: number } {
   const dropped = [...save.tree.parentOf.keys()].filter((id) => !freshIds.has(id))
   let keptAsNew = 0
@@ -294,7 +295,7 @@ function dropDeleted(
       tr.delete(at.pos, at.pos + node.nodeSize)
       removed += 1
     } else {
-      tr.setNodeAttribute(at.pos, 'blockId', mintId())
+      rekey(at.pos, id)
       keptAsNew += 1
     }
   }
@@ -313,14 +314,14 @@ function rekeyRefused(
   save: PageSaveState,
   live: ReadonlyMap<string, string>,
   refused: ReadonlySet<string>,
-  mintId: () => string,
+  rekey: (pos: number, id: string) => void,
 ): void {
   if (refused.size === 0) return
   tr.doc.forEach((node, pos) => {
     const id = blockIdOf(node) as string
     const unsent = !save.saved.has(id) && !save.deletedAt.has(id)
     if (live.has(id) || !(refused.has(id) || unsent)) return
-    tr.setNodeAttribute(pos, 'blockId', mintId())
+    rekey(pos, id)
   })
 }
 
@@ -384,13 +385,19 @@ export function remotePatch(
   // Judged on the document as the user left it: a parent removed or rekeyed
   // below would otherwise read as a move made here of the blocks under it.
   const moved = movedElsewhere(state.doc, save, fresh.tree)
+  const rekeyed = new Map<string, string>()
+  const rekey = (pos: number, id: string): void => {
+    const now = mintId()
+    rekeyed.set(id, now)
+    tr.setNodeAttribute(pos, 'blockId', now)
+  }
   const { dropped, keptAsNew, removed } = dropDeleted(
     tr,
     save,
     new Set(fresh.content.keys()),
-    mintId,
+    rekey,
   )
-  rekeyRefused(tr, save, fresh.content, refused, mintId)
+  rekeyRefused(tr, save, fresh.content, refused, rekey)
   const shown = new Set<string>()
   tr.doc.forEach((node) => shown.add(blockIdOf(node) as string))
   const type = state.schema.nodes[PAGE_BLOCK] as NodeType
@@ -412,7 +419,7 @@ export function remotePatch(
     tr.delete(startOf(tr.doc, tr.doc.childCount - 1), tr.doc.content.size)
   if (tr.docChanged) restoreSelection(tr, ends)
   patchTexts(state, tr, save, fresh.content, written)
-  tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true)
+  tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true).setMeta(REKEYED, rekeyed)
   return { tr, rows, written, dropped, keptAsNew, reshaped: removed > 0 || moved.size > 0 }
 }
 

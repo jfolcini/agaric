@@ -21,7 +21,12 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { performPageRedo, performPageUndo, runBlockPageHistory } from '@/hooks/useUndoShortcuts'
 import { useBlockStore } from '@/stores/blocks'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import {
+  classifyUnmountFlush,
+  runUnmountFlush,
+  tagsWrittenAsText,
+  type UnmountFlushDeps,
+} from '@/stores/unmount-flush'
 
 export interface UseBlockPageHistoryParams {
   rovingEditorRef: RefObject<RovingEditorHandle | null>
@@ -49,6 +54,23 @@ function caretAfter(old: string, text: string, sameBlock: boolean) {
   return end ? { ...end, bias: 'before' as const } : ({ textOffset: 0, bias: 'after' } as const)
 }
 
+/**
+ * Save what the block's editor held; `unread` is text saved as it reads. Text already saved waits
+ * only to be read for tags and properties: not before the undo, which may take it back. Nor is a
+ * new name in it made a tag then, or the undo would leave the space a tag nothing has.
+ */
+function saveBefore(
+  redo: boolean,
+  deps: UnmountFlushDeps,
+): { unread: string | null; saved: Promise<boolean> | void } {
+  const { blockId, loaded, changed, base, edit } = deps
+  if (changed === base) return { unread: changed, saved: undefined }
+  const makesTags =
+    tagsWrittenAsText(changed).length > 0 && classifyUnmountFlush(loaded, changed).kind !== 'split'
+  if (redo || !makesTags) return { unread: null, saved: runUnmountFlush(deps).outcome }
+  return { unread: changed, saved: edit(blockId, changed, { baseText: base }) }
+}
+
 export function useBlockPageHistory({
   rovingEditorRef,
   rootParentId,
@@ -73,11 +95,9 @@ export function useBlockPageHistory({
       // Leaving the block for the undo is not leaving it empty: an Enter stub stays.
       preserveEmptyBlockIdsRef.current.add(blockId)
       useBlockStore.getState().setFocused(null)
-      // Text already saved waits only to be read for tags and properties: not before the undo, which
-      // may take it back.
-      const unread = changed === base ? changed : null
-      if (changed !== null && unread === null) {
-        const flushed = runUnmountFlush({
+      let unread: string | null = null
+      if (changed !== null) {
+        const before = saveBefore(redo, {
           blockId,
           loaded,
           changed,
@@ -87,7 +107,8 @@ export function useBlockPageHistory({
           rootParentId: pageId,
           pageStore,
         })
-        if ((await flushed.outcome) === false) {
+        unread = before.unread
+        if ((await before.saved) === false) {
           // The text did not save: put it back unsaved, and undo nothing over it.
           useBlockStore.getState().setFocused(blockId)
           handle.mount(blockId, changed)

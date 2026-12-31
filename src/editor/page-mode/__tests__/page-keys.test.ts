@@ -1536,6 +1536,26 @@ describe('Backspace and Delete between an empty line and the one under it', () =
     })
   })
 
+  it.each(
+    WAYS.flatMap(([key]) => ['```\n\n\n```', '```\n  \n```'].map((code) => [key, code] as const)),
+  )('%s beside code with only room made in it, %j, leaves the code', (key, code) => {
+    const ed = buildWith(
+      [
+        [A, 0, 'a'],
+        [B, 0, code],
+        [C, 0, 'c'],
+      ],
+      tasks(),
+    )
+    const { doc, tr } = ed.state
+    const between = doc.resolve(startOf(doc, 2))
+    const at = PMSelection.findFrom(between, key === 'Backspace' ? 1 : -1, true) as PMSelection
+    ed.view.dispatch(tr.setSelection(at))
+    press(ed, key)
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toContain(B)
+    expect(ed.state.doc.child(1).child(0).type.name).toBe('codeBlock')
+  })
+
   it.each(WAYS)('%s takes away a line with only a line break in it', (key) => {
     const held = tasks()
     dated(held, C)

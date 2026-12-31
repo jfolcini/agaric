@@ -80,9 +80,10 @@ export function useBlockContextMenu(): UseBlockContextMenuReturn {
     [],
   )
 
+  // An action closes its own menu once it is done, not one opened since.
   const closeContextMenu = useCallback(() => {
-    setContextMenu(null)
-  }, [])
+    setContextMenu((now) => (now === contextMenu ? null : now))
+  }, [contextMenu])
 
   return {
     contextMenu,

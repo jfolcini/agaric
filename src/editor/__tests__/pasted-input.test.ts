@@ -73,6 +73,13 @@ describe('blocks copied or cut in Agaric', () => {
     })
   })
 
+  it('are none in lines copied from Edit as Markdown that read as the block cut', () => {
+    rememberCut(['A'], 'apple\n')
+    const { text, html } = copiedFromBuffer('apple\n')
+    expect(text).toBe('apple\n')
+    expect(ownCopy(html, text)).toBeNull()
+  })
+
   it('that cannot be read fall back to the rest of the clipboard, logged', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const html = '<ul data-agaric-blocks="%%"><li>one</li></ul>'
@@ -116,9 +123,9 @@ describe('anything else', () => {
 })
 
 describe('takePictures', () => {
-  it('says that pictures named by a file on disk, as Word’s are, stay behind', () => {
+  it.each(['"', "'", ''])('says that pictures named by a file on disk stay behind, in %j', (q) => {
     const said = vi.spyOn(notify, 'info')
-    const html = '<p>a</p><img width=1 src="file:///C:/Users/x/image001.png">'
+    const html = `<p>a</p><img width=1 src=${q}file:///C:/Users/x/image001.png${q}>`
     expect(takePictures(html, 'a')).toMatchObject({ plain: 'a', pictures: [] })
     expect(said).toHaveBeenCalledExactlyOnceWith(t('block.picturesNotPasted'), {
       id: 'pictures-not-pasted',

@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { holdInvoke } from '@/__tests__/helpers/invoke'
+import { holdInvoke, refuseInvoke } from '@/__tests__/helpers/invoke'
 import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,
@@ -2701,6 +2701,61 @@ describe('PageModeEditor tasks (#5743)', () => {
     await waitFor(() => expect(backendText(ids[1] as string)).toBe('\\- \\[ \\] call Ann'))
     expect(docTexts(editor)).toEqual(['first', '\\- \\[ \\] call Ann'])
     expect(backendState(ids[1] as string)).toBeNull()
+  })
+
+  it.each<[string, number, (editor: Editor) => void]>([
+    ['typed in a new block', 1, (editor) => typeKeys(editor, '[ ] ')],
+    ['typed in a new block', Number.POSITIVE_INFINITY, (editor) => typeKeys(editor, '[ ] ')],
+    ['of the task Enter made', Number.POSITIVE_INFINITY, () => {}],
+  ])(
+    'a marker %s is text until read again where %d saves are refused',
+    async (how, times, mark) => {
+      const { pageId, ids } = seedPage(['first', 'second'])
+      if (how.includes('Enter')) dispatch('set_todo_state', { blockId: ids[0], state: 'TODO' })
+      const { container, handle } = renderPageMode(pageId)
+      const editor = await editorIn(container)
+      const creates = ['create_block', 'create_blocks_batch']
+      const heal = refuseInvoke(mockedInvoke, creates, times)
+
+      act(() => {
+        editor.commands.setTextSelection(at(editor, 0, 5))
+      })
+      press(editor, 'Enter')
+      mark(editor)
+      await waitFor(() => expect(docTexts(editor)[1]).toMatch(/^\\\[ \\\]/))
+      typeKeys(editor, 'milk')
+      expect(docTexts(editor)[1]).toBe('\\[ \\] milk')
+
+      heal()
+      caretTo(editor, 2)
+      await act(async () => {
+        await handle.current?.flush()
+      })
+
+      await waitFor(() => expect(docTexts(editor)).toEqual(['first', 'milk', 'second']))
+      const [, made] = backendPage(pageId)
+      expect(made?.[1]).toBe('milk')
+      expect(backendState(made?.[0] as string)).toBe('TODO')
+    },
+  )
+
+  it('a marker taken off before its save is refused stays off', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container, handle } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    refuseInvoke(mockedInvoke, ['create_block', 'create_blocks_batch'])
+    act(() => {
+      editor.commands.setTextSelection(at(editor, 0, 5))
+    })
+    press(editor, 'Enter')
+
+    typeKeys(editor, '[ ] ')
+    press(editor, 'Backspace')
+    await act(async () => {
+      await handle.current?.flush()
+    })
+
+    expect(docTexts(editor)).toEqual(['first', ''])
   })
 
   it('a marker whose state write is refused stays text, and says so', async () => {

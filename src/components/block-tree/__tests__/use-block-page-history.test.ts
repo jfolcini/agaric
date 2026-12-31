@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +8,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
 import { createPageBlockStore } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 const performPageUndo = vi.fn(async (_pageId: string) => true)
 const performPageRedo = vi.fn(async (_pageId: string) => true)
@@ -97,6 +99,48 @@ describe('useBlockPageHistory (#6556)', () => {
     await waitFor(() => expect(handle.mount).toHaveBeenCalled())
     expect(edit).not.toHaveBeenCalled()
     expect(handle.readAsTyped).not.toHaveBeenCalled()
+  })
+
+  it.each(['see #project', '- [ ] see #project'])(
+    'makes no tag of unsaved text the undo takes back: %s',
+    async (typed) => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE' })
+      const handle = makeHandle('A')
+      handle.originalMarkdown = 'loaded'
+      handle.storedMarkdown = 'loaded'
+      vi.mocked(handle.unmount).mockReturnValue(typed)
+      const edit = vi.fn(async () => true)
+      const pageHistory = renderPageHistory(handle, edit)
+
+      act(() => {
+        pageHistory.current('undo')
+      })
+
+      await waitFor(() => expect(handle.mount).toHaveBeenCalled())
+      expect(edit).toHaveBeenCalledExactlyOnceWith('A', typed, { baseText: 'loaded' })
+      expect(vi.mocked(invoke).mock.calls.map(([command]) => command)).toEqual([])
+      expect(performPageUndo).toHaveBeenCalledOnce()
+      expect(handle.readAsTyped).not.toHaveBeenCalled()
+    },
+  )
+
+  it('reads unsaved text with a tag as typed when the undo leaves it as it was', async () => {
+    const handle = makeHandle('A')
+    handle.originalMarkdown = 'loaded'
+    handle.storedMarkdown = 'loaded'
+    vi.mocked(handle.unmount).mockReturnValue('#restored')
+    const { current: pageHistory, pageStore } = renderPageHistory(
+      handle,
+      vi.fn(async () => true),
+    )
+    const block = makeBlock({ id: 'A', content: '#restored' })
+    pageStore.setState({ blocks: [block], blocksById: new Map([['A', block]]) })
+
+    act(() => {
+      pageHistory('undo')
+    })
+
+    await waitFor(() => expect(handle.readAsTyped).toHaveBeenCalledExactlyOnceWith('loaded'))
   })
 
   it.each(['undo', 'redo'] as const)(
