@@ -12,6 +12,8 @@ import {
   LayoutTemplate,
   Link,
   List,
+  ListChevronsDownUp,
+  ListChevronsUpDown,
   MoreVertical,
   Network,
   Printer,
@@ -74,6 +76,10 @@ export interface PageHeaderMenuProps {
   onOpenOutline: () => void
   /** Opens the search sheet on this page; the row is hidden without it. */
   onFindInPage?: (() => void) | undefined
+  /** Fold every heading, or unfold them all; the two rows are hidden without it. */
+  onFoldHeadings?: ((fold: boolean) => void) | undefined
+  /** What stands under the rows, its rule included. */
+  foot?: React.ReactNode
   onShowInGraph: () => void
   /** The page has an icon, which the row then changes. */
   hasIcon: boolean
@@ -403,6 +409,37 @@ function IconRows({
   )
 }
 
+function FoldRows({
+  onFoldHeadings,
+  itemProps,
+}: Pick<PageHeaderMenuProps, 'onFoldHeadings'> & { itemProps: ItemProps }): React.ReactNode {
+  const { t } = useTranslation()
+  if (onFoldHeadings == null) return null
+  const row = menuRowVariants()
+  return (
+    <>
+      <button
+        type="button"
+        className={row}
+        onClick={() => onFoldHeadings(true)}
+        {...itemProps('foldHeadings')}
+      >
+        <ListChevronsDownUp />
+        {t('pageHeader.foldHeadings')}
+      </button>
+      <button
+        type="button"
+        className={row}
+        onClick={() => onFoldHeadings(false)}
+        {...itemProps('unfoldHeadings')}
+      >
+        <ListChevronsUpDown />
+        {t('pageHeader.unfoldHeadings')}
+      </button>
+    </>
+  )
+}
+
 /**
  * A phone's rows for the page's view: its editing mode, and on a canvas page's outline the
  * canvas, as the header's switch offers them elsewhere.
@@ -455,6 +492,8 @@ export function PageHeaderMenu({
   onOpenHistory,
   onOpenOutline,
   onFindInPage,
+  onFoldHeadings,
+  foot,
   onShowInGraph,
   hasIcon,
   onSetIcon,
@@ -713,6 +752,7 @@ export function PageHeaderMenu({
           <List />
           {t('pageHeader.openOutline')}
         </button>
+        <FoldRows onFoldHeadings={onFoldHeadings} itemProps={menuItemProps} />
         {onOpenHistory != null && (
           <button
             type="button"
@@ -849,6 +889,7 @@ export function PageHeaderMenu({
         <Trash2 />
         {t('pageHeader.deletePage')}
       </button>
+      {foot}
     </>
   )
 

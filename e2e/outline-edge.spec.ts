@@ -158,6 +158,22 @@ for (const [name, profile] of Object.entries(PROFILES)) {
       for (const [what, x] of Object.entries(xs)) {
         expect(Math.abs(x - edge), `${what} at ${x} vs the title at ${edge}`).toBeLessThanOrEqual(1)
       }
+
+      // On a phone the line under the header runs from edge to edge of the screen.
+      if (phone) return
+      const line = await page.locator('.page-header').evaluate((el) => {
+        const { left } = el.getBoundingClientRect()
+        const start = left + Number.parseFloat(getComputedStyle(el).paddingLeft)
+        return { start, end: start + Number.parseFloat(getComputedStyle(el, '::after').width) }
+      })
+      const textEnd = await row(page, ids[0])
+        .getByTestId('block-static')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(el).paddingRight),
+        )
+      expect(Math.abs(line.start - edge), 'the line starts at the title').toBeLessThanOrEqual(1)
+      expect(Math.abs(line.end - textEnd), 'and ends with the text').toBeLessThanOrEqual(1)
     })
 
     test(`a child starts one ${profile.indent} px step in, and a faint guide per level takes no click`, async ({

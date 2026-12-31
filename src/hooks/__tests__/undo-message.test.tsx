@@ -149,6 +149,24 @@ describe('a message that offers Undo for a write (#8019)', () => {
     expect(held()).toBe('new')
   })
 
+  it('leaves a due date alone that was set again since it was removed', async () => {
+    const set = (value: string | null) =>
+      (dispatch('set_property_batch', { blockIds: [BLOCK], key: 'due_date', value }) as WithOps)
+        .op_refs
+    const due = () => (dispatch('get_block', { blockId: BLOCK }) as { due_date: string }).due_date
+    set('2026-03-05')
+    const removed = set(null)
+    recordOffPage([PAGE], removed)
+    act(() => offerPropertyBack(PAGE, BLOCK, 'due_date', removed))
+    recordOffPage([PAGE], set('2026-04-01'))
+    await waitFor(() => expect(messages()).toHaveLength(1))
+
+    await pressUndo()
+
+    await waitFor(() => expect(said()).toContain(t('undo.stale')))
+    expect(due()).toBe('2026-04-01')
+  })
+
   it('records nothing for a write without ops or without a page', () => {
     recordOffPage([PAGE], [])
     recordOffPage([], [{ device_id: 'dev', seq: 1 }])

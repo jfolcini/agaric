@@ -385,6 +385,8 @@ export function EmojiPicker({ onSelect, className }: EmojiPickerProps) {
     [focused, emojiRowIndices, entriesAtRow, focusCell],
   )
 
+  // The one Enter takes from the search field.
+  const [firstFound] = isSearching ? entriesAtRow(0) : []
   const showFrequent = query.trim() === '' && frequent.length > 0
   const focusedRowIndex = emojiRowIndices[focused.r]
 
@@ -428,6 +430,10 @@ export function EmojiPicker({ onSelect, className }: EmojiPickerProps) {
           if (e.key === 'ArrowDown' && focusedRowIndex !== undefined) {
             e.preventDefault()
             focusCell(focusedRowIndex, focused.c)
+          }
+          if (e.key === 'Enter' && firstFound && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            handleSelect(firstFound)
           }
         }}
       />
@@ -600,7 +606,10 @@ export function EmojiPicker({ onSelect, className }: EmojiPickerProps) {
                               aria-label={entry.name}
                               tabIndex={isFocused ? 0 : -1}
                               onClick={() => handleSelect(entry)}
-                              className="grid size-9 place-items-center rounded-md text-xl leading-none hover:bg-accent focus-ring-visible coarse:size-(--touch-target) touch-target"
+                              className={cn(
+                                'grid size-9 place-items-center rounded-md text-xl leading-none hover:bg-accent focus-ring-visible coarse:size-(--touch-target) touch-target',
+                                entry === firstFound && 'bg-accent',
+                              )}
                             >
                               {char}
                             </button>

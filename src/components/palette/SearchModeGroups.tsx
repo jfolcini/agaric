@@ -64,7 +64,7 @@ export function SearchModeGroups({
             />
             <SnippetHighlight
               snippet={markWords(displayPageTitle(group.pageTitle), query)}
-              className="flex-1 truncate"
+              className="flex-1 truncate bidi-plaintext"
             />
             {!group.hasPageNameMatch && group.alias !== undefined && (
               // Metadata, not a subtitle.

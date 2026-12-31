@@ -79,8 +79,13 @@ export function offerPropertyBack(
   )
 }
 
+/** Columns of the block, which `get_properties` does not list. */
+const COLUMN_KEYS = ['todo_state', 'priority', 'due_date', 'scheduled_date'] as const
+
 async function isHeld(blockId: string, key: string): Promise<boolean> {
+  const column = COLUMN_KEYS.find((name) => name === key)
   try {
+    if (column) return unwrap(await commands.getBlock(blockId))[column] !== null
     return unwrap(await commands.getProperties(blockId)).some((p) => p.key === key)
   } catch (err) {
     logger.warn('undo-message', 'reading a property before its undo failed', { blockId, key }, err)

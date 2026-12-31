@@ -57,11 +57,13 @@ export const pageHeader: Record<string, string> = {
   // "already used" strings are error toasts; "Trash" is the app's Trash view. The input has a
   // placeholder and an aria-label. Add / Done / Edit are small buttons: add the typed alias, stop
   // editing, start editing aliases ("Done" is not a task state). {{alias}} = an alias, in the
-  // aria-label of a chip's remove (x) button.
+  // aria-label of a chip's remove (x) button. "own title" and "already" stand under the input.
   'pageHeader.aliases': 'Also known as:',
   'pageHeader.aliasUpdateFailed': 'Failed to update aliases',
   'pageHeader.aliasTaken':
     'That alias is already used by another page, which may be in another space or in the Trash',
+  'pageHeader.aliasIsTitle': "That is the page's own title",
+  'pageHeader.aliasRepeated': 'The page has that alias already',
   'pageHeader.loadAliasesFailed': 'Failed to load aliases',
   'pageHeader.newAliasPlaceholder': 'New alias...',
   'pageHeader.newAliasInput': 'New alias input',
@@ -78,8 +80,10 @@ export const pageHeader: Record<string, string> = {
   // Translators: aria-label of the emoji button in the page's tag picker.
   'pageHeader.insertEmoji': 'Insert emoji',
 
-  // Translators: PageHeader tag row: aria-label of the "+" button that opens the tag picker, and of
-  // a tag chip's remove (x) button; {{name}} = a tag name.
+  // Translators: PageHeader tag row: the noun beside the "+" of a page without a tag, the aria-label
+  // of that button, which opens the tag picker, and of a tag chip's remove (x) button; {{name}} = a
+  // tag name.
+  'pageHeader.tag': 'Tag',
   'pageHeader.addTag': 'Add tag',
   'pageHeader.removeTag': 'Remove tag {{name}}',
   // Inherited (derived) tag chips. The screen-reader text marks the
@@ -203,6 +207,8 @@ export const pageHeader: Record<string, string> = {
   // Translators: PageHeader kebab menu items: open the outline (list of the page's headings), show
   // the page in the Graph view, open this page's edit history.
   'pageHeader.openOutline': 'Open outline',
+  'pageHeader.foldHeadings': 'Collapse all headings',
+  'pageHeader.unfoldHeadings': 'Expand all headings',
   'pageHeader.showInGraph': 'Show in graph',
   'pageHeader.pageHistory': 'Page history',
 
@@ -214,4 +220,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Page outline',
   'pages.tags.empty': 'No more tags',
   'pages.outline.empty': 'No headings found',
+  'pages.outline.emptyHint': 'Type # and a space at the start of a line to make one.',
 }

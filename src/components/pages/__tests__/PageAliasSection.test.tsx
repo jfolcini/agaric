@@ -57,6 +57,16 @@ describe('PageAliasSection rendering', () => {
     expect(screen.getByRole('button', { name: /edit/i })).toBeInTheDocument()
   })
 
+  it.each([
+    ['title', "That is the page's own title"],
+    ['repeated', 'The page has that alias already'],
+  ] as const)('says under the field that an alias is refused: %s', (why, words) => {
+    render(<PageAliasSection {...defaultProps} editingAliases aliasRefusal={why} />)
+    const field = screen.getByRole('textbox', { name: /new alias/i })
+    expect(field).toHaveAccessibleDescription(words)
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('renders editing form when editingAliases is true', () => {
     render(<PageAliasSection {...defaultProps} aliases={['my-alias']} editingAliases />)
 

@@ -142,6 +142,13 @@ describe('htmlBodyToOutline — block structure', () => {
     expect(convert('<div><p>wrapped</p></div>')).toEqual([{ content: 'wrapped', depth: 0 }])
   })
 
+  it.each([
+    '<ul><li>a</li><li>b</li><li></li></ul>',
+    '<ul><li>a</li><li>b<ul><li><p>&nbsp;</p></li></ul></li></ul>',
+  ])('drops an empty item a selection ends in: %s', (html) => {
+    expect(convert(html).map((block) => block.content)).toEqual(['a', 'b'])
+  })
+
   it('returns [] for whitespace-only / structurally-empty HTML', () => {
     expect(convert('<div>   </div>')).toEqual([])
   })

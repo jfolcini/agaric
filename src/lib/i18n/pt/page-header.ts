@@ -43,6 +43,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.aliasUpdateFailed': 'Não foi possível atualizar os aliases',
   'pageHeader.aliasTaken':
     'Esse alias já é usado por outra página, que pode estar em outro espaço ou na Lixeira',
+  'pageHeader.aliasIsTitle': 'Esse é o título da própria página',
+  'pageHeader.aliasRepeated': 'A página já tem esse alias',
   'pageHeader.loadAliasesFailed': 'Não foi possível carregar os aliases',
   'pageHeader.newAliasPlaceholder': 'Novo alias...',
   'pageHeader.newAliasInput': 'Campo de novo alias',
@@ -55,6 +57,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.copy': 'Copiar',
   'pageHeader.paste': 'Colar',
   'pageHeader.insertEmoji': 'Inserir emoji',
+  'pageHeader.tag': 'Etiqueta',
   'pageHeader.addTag': 'Adicionar etiqueta',
   'pageHeader.removeTag': 'Remover etiqueta {{name}}',
   'pageHeader.inheritedTag': 'Etiqueta herdada {{name}}',
@@ -119,6 +122,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Tentar novamente',
   'pageHeader.breadcrumbLabel': 'Trilha de navegação da página',
   'pageHeader.openOutline': 'Abrir esquema',
+  'pageHeader.foldHeadings': 'Recolher todos os títulos',
+  'pageHeader.unfoldHeadings': 'Expandir todos os títulos',
   'pageHeader.showInGraph': 'Mostrar no grafo',
   'pageHeader.pageHistory': 'Histórico da página',
   'outline.title': 'Esquema',
@@ -126,4 +131,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Esquema da página',
   'pages.tags.empty': 'Não há mais etiquetas',
   'pages.outline.empty': 'Nenhum título encontrado',
+  'pages.outline.emptyHint': 'Digite # e um espaço no início de uma linha para criar um.',
 }

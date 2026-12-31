@@ -3,10 +3,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
-import { ownCopy, pastedFiles, pastedInput, rememberCut } from '@/editor/pasted-input'
+import { ownCopy, pastedFiles, pastedInput, rememberCut, takePictures } from '@/editor/pasted-input'
 import { parsePastedText } from '@/editor/source-buffer-document'
 import { rememberCopy } from '@/lib/clipboard'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 
 const SOURCE = '- [ ] tâche\n  - child\n'
 const base64 = (text: string): string =>
@@ -110,6 +112,20 @@ describe('anything else', () => {
       'title: x',
       '---',
     ])
+  })
+})
+
+describe('takePictures', () => {
+  it('says that pictures named by a file on disk, as Word’s are, stay behind', () => {
+    const said = vi.spyOn(notify, 'info')
+    const html = '<p>a</p><img width=1 src="file:///C:/Users/x/image001.png">'
+    expect(takePictures(html, 'a')).toMatchObject({ plain: 'a', pictures: [] })
+    expect(said).toHaveBeenCalledExactlyOnceWith(t('block.picturesNotPasted'), {
+      id: 'pictures-not-pasted',
+    })
+    takePictures('<p>a</p><img src="https://a.b/c.png">', 'a')
+    expect(said).toHaveBeenCalledOnce()
+    said.mockRestore()
   })
 })
 

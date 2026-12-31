@@ -30,7 +30,7 @@ export const pages: Record<string, string> = {
   'pages.nameTieRenamed_other':
     '{{count}} páginas cujos nomes já eram usados por outra página do mesmo espaço foram renomeadas. O Histórico lista cada renomeação.',
   'pageTree.pagesIn': 'Páginas em {{path}}',
-  'pagesTree.title': 'Árvore de páginas',
+  'pagesTree.title': 'Páginas dentro',
   'pagesTree.empty': 'Nenhuma página filha.',
   'pagesTree.ariaLabel': 'Páginas filhas de {{title}}',
 }

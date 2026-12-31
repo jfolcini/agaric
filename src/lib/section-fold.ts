@@ -47,6 +47,15 @@ export function canFold(outline: Outline, index: number): boolean {
   return index + 1 < outline.length && !ends(outline, index, index + 1)
 }
 
+/** The ids of the headings with something to fold. */
+export function foldableHeadings(outline: Outline): string[] {
+  const ids: string[] = []
+  for (let index = 0; index < outline.length; index += 1) {
+    if (outline.level(index) !== null && canFold(outline, index)) ids.push(outline.id(index))
+  }
+  return ids
+}
+
 /** Each row's flag: whether a folded row above it hides it. */
 export function hiddenRows(outline: Outline, folded: (index: number) => boolean): boolean[] {
   const hidden: boolean[] = []

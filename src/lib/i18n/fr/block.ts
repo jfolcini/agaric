@@ -103,6 +103,8 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Coller en tant que texte',
   'block.pasteUndoStale':
     'La page a changé après le collage\u00A0; il n’est donc plus possible de l’annuler ici',
+  'block.picturesNotPasted':
+    'Les images de ce texte n’ont pas pu être collées. Copiez-les une par une.',
   'block.pasting': 'Collage en cours…',
   'moveToPage.title': 'Déplacer vers une page',
   'moveToPage.description': 'Choisissez la page où déplacer les blocs. Ils vont à la fin.',
@@ -116,6 +118,9 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Ouvrir la page',
   'moveToPage.linkFailed': 'Les blocs ont été déplacés, mais le lien n’a pas été ajouté',
   'moveToPage.undoStale': 'Le déplacement ne peut plus être annulé ici',
+  'turnIntoPage.done': '{{title}} est maintenant une page',
+  'turnIntoPage.isThisPage': 'Ce bloc est déjà sur la page {{title}}',
+  'turnIntoPage.noTitle': 'Ce bloc n’a pas de mots pour le titre d’une page',
   'block.attachments_one': '{{count}} pièce jointe',
   'block.attachments_other': '{{count}} pièces jointes',
   'block.attachmentsTip_one': '{{count}} pièce jointe — cliquez pour afficher ou masquer',

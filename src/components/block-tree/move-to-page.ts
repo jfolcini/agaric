@@ -10,19 +10,24 @@
 import type { StoreApi } from 'zustand'
 
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { parse } from '@/editor/markdown-serializer'
 import { offerUndo } from '@/hooks/undo-message'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { retryOnPoolBusy, unwrap, validationCode } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
+import { blockFirstLineOr } from '@/lib/block-title'
+import { stripBlockMarker } from '@/lib/block-type-convert'
 import { displayPageTitle } from '@/lib/date-utils'
-import { t } from '@/lib/i18n'
+import { editBlock } from '@/lib/edit-block'
+import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { requireActiveScope } from '@/lib/space-scope'
 import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
+import { shownTitle } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { latestUndoEntry, type UndoStackEntry } from '@/stores/undo'
@@ -110,19 +115,113 @@ export async function moveToPage({
   } finally {
     recorded()
   }
-  const entry = latestUndoEntry(rootParentId)
+  const message = t('moveToPage.moved', { count, title: displayPageTitle(target.title) })
+  await showMoved(message, rootParentId, load, refs, target)
+  return true
+}
 
+/** Show both pages as the move left them, and offer to open `target` or take the move back. */
+async function showMoved(
+  message: UiCopy,
+  pageId: string,
+  load: () => Promise<void>,
+  refs: OpRef[],
+  target: TargetPage,
+): Promise<void> {
+  const entry = latestUndoEntry(pageId)
   await load()
   reloadChangedPageStores([target.id], { reanchorUndo: false })
-
-  const message = t('moveToPage.moved', { count, title: displayPageTitle(target.title) })
   const cancel = {
     label: t('moveToPage.openPage'),
     onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
   }
   if (entry === undefined) notify(message, { cancel })
-  else offerUndo(message, refs, () => void undoMove(rootParentId, entry), { cancel })
-  return true
+  else offerUndo(message, refs, () => void undoMove(pageId, entry), { cancel })
+}
+
+/**
+ * *Turn into › Page*: a page titled by the block's first line takes the blocks under it, and the
+ * block links to it in that line's place. What a title cannot hold (a link, a picture, bold)
+ * stays in the line itself, which opens the page. One undo entry, which leaves the page empty.
+ */
+export async function turnIntoPage(
+  pageStore: StoreApi<PageBlockState>,
+  blockId: string,
+  onCreatePage: (title: string) => Promise<string>,
+  /** What a folded heading hides beside it goes to the page too. */
+  folded: readonly string[] = [],
+): Promise<void> {
+  const { blocks, blocksById, rootParentId, load } = pageStore.getState()
+  const { currentSpaceId } = useSpaceStore.getState()
+  const content = blocksById.get(blockId)?.content ?? ''
+  if (rootParentId === null || currentSpaceId === null) return
+  const [line = '', ...rest] = content.split('\n')
+  const text = stripBlockMarker(line)
+  const title = shownTitle(blockFirstLineOr(text)).trim()
+  if (!canBeTitle(content, text)) {
+    notify.error(t('turnIntoPage.noTitle'))
+    return
+  }
+
+  // As the writes answer, so what landed before one failed can be undone.
+  const refs: OpRef[] = []
+  let target: TargetPage
+  const recorded = holdUndo(rootParentId)
+  try {
+    target = { id: await onCreatePage(title), title }
+    if (target.id === rootParentId) {
+      notify.error(t('turnIntoPage.isThisPage', { title: displayPageTitle(title) }))
+      return
+    }
+    if (title !== text.trim()) {
+      const scope = requireActiveScope(currentSpaceId)
+      const kept = await retryOnPoolBusy(() =>
+        commands.createBlock('content', text, target.id, null, scope, null).then(unwrap),
+      )
+      refs.push(...kept.op_refs)
+    }
+    const inside = blocks.filter((b) => b.parent_id === blockId).map((b) => b.id)
+    const under = computeSelectionRoots(blocks, [...inside, ...folded])
+    if (under.length > 0) {
+      const moved = await retryOnPoolBusy(() =>
+        commands.moveBlocksBatch(under, target.id, Number.MAX_SAFE_INTEGER).then(unwrap),
+      )
+      refs.push(...moved.op_refs)
+    }
+    const marker = line.slice(0, line.length - text.length)
+    const linked = [`${marker}[[${target.id}]]`, ...rest].join('\n')
+    const edited = await retryOnPoolBusy(() =>
+      editBlock(blockId, linked, { base: content }).then(unwrap),
+    )
+    refs.push(...edited.op_refs)
+  } catch (err) {
+    logger.error('move-to-page', 'Failed to turn a block into a page', { blockId }, err)
+    notify.error(validationCode(err) === null ? t('slash.turnIntoFailed') : err)
+    await load()
+    return
+  } finally {
+    if (refs.length > 0) notifyUndoNewAction(rootParentId, refs, undefined, { merge: false })
+    recorded()
+  }
+  const message = t('turnIntoPage.done', { title: displayPageTitle(title) })
+  await showMoved(message, rootParentId, load, refs, target)
+}
+
+/** What stands for another page, block or tag: a line of only these is no title of its own. */
+const REFERENCES = /\[\[[^\]]*\]\]|\(\([^)]*\)\)|#\[[^\]]*\]/g
+
+/**
+ * Whether `content` opens with words, not a table, a rule, a code block, an equation, a query or a
+ * picture. `text` is its first line without the marker.
+ */
+function canBeTitle(content: string, text: string): boolean {
+  const [first] = parse(content).content ?? []
+  return (
+    first !== undefined &&
+    !['table', 'horizontalRule', 'codeBlock'].includes(first.type) &&
+    !/^(?:\{\{|!\[|\$\$(?:.*\$\$)?$)/.test(text) &&
+    text.replace(REFERENCES, '').trim() !== ''
+  )
 }
 
 export interface PickedMove {

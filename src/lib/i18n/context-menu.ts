@@ -98,4 +98,5 @@ export const contextMenu: Record<string, string> = {
   'contextMenu.turnIntoType.numberedList': 'Ordered list',
   'contextMenu.turnIntoType.bulletList': 'Bullet list',
   'contextMenu.turnIntoType.callout': 'Callout',
+  'contextMenu.turnIntoType.page': 'Page',
 }

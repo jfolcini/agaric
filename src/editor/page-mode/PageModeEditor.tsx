@@ -76,7 +76,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { writeAtJoin } from '@/components/block-tree/paste-into-block'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
@@ -107,7 +107,12 @@ import { CARET_PROPS } from '@/editor/caret-props'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { focusSoon } from '@/editor/focus-soon'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
-import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
+import {
+  unfoldHeading,
+  foldAllHeadings,
+  unfoldOver,
+  withSections,
+} from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { isBesideText } from '@/editor/page-mode/page-gutter'
@@ -196,6 +201,7 @@ import { lazyPart } from '@/lib/lazy-with-preload'
 import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { FOLD_HEADINGS_EVENT, type FoldHeadingsRequest } from '@/lib/overlay-events'
 import type { PriorityStep } from '@/lib/priority-levels'
 import { searchPropertyKeys } from '@/lib/slash-commands'
 import type { TodoState } from '@/lib/task-states'
@@ -634,6 +640,7 @@ function PageModeDocument({
       openDatesPicker: (ids: string[], mode: 'due' | 'schedule') => void
       /** The block menu's and the slash menu's *Move to page…*: ask where to, then move. */
       openMoveToPage: (ids: string[]) => void
+      turnIntoPage: (id: string) => void
       moveToPage: (ids: string[], pick: PagePick, leaveLink: boolean) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
@@ -665,6 +672,7 @@ function PageModeDocument({
     openHistory: () => {},
     turnInto: () => {},
     openMoveToPage: () => {},
+    turnIntoPage: () => {},
     moveToPage: () => {},
     pasteOnBlockPath: () => {},
   })
@@ -1342,6 +1350,11 @@ function PageModeDocument({
       },
       turnInto: runAfterSave,
       openMoveToPage: setMovingIds,
+      turnIntoPage: (id) =>
+        void afterSaveAll(withSections(editor.state, [id]), async ([, ...folded]) => {
+          await read()
+          await turnIntoPage(pageStore, id, createPage, folded)
+        }),
       // The store's change takes the blocks out of the document, as one made elsewhere does.
       moveToPage: (ids, pick, leaveLink) =>
         void afterSaveAll(
@@ -1564,6 +1577,16 @@ function PageModeDocument({
   useEffect(() => {
     if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
   }, [editor, revealBlockId])
+
+  useEffect(() => {
+    if (editor === null) return
+    const onFoldHeadings = (e: Event): void => {
+      const { pageId: asked, fold } = (e as CustomEvent<FoldHeadingsRequest>).detail
+      if (asked === pageId) foldAllHeadings(editor.view, fold)
+    }
+    window.addEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+    return () => window.removeEventListener(FOLD_HEADINGS_EVENT, onFoldHeadings)
+  }, [editor, pageId])
 
   useImperativeHandle(
     ref,
