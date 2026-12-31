@@ -161,6 +161,11 @@ async fn replayed_all(
         .map_err(|error| error.to_string())?;
     if wrote > 0 {
         debt.untold.store(true, Ordering::Release);
+        // The command that follows reads what is derived from these rows, as
+        // one after a session does: the page of a block that changed pages.
+        // The wait fails only at shutdown.
+        host.fire_pending_inbound_rebuild();
+        let _ = host.flush().await;
     }
     let vault = agaric_engine::loro::doc_key::DocKey::vault();
     let vault = vault.as_str();
