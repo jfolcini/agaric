@@ -256,15 +256,19 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
         { timeout: ACTION_TIMEOUT, timeoutMsg: `the shortcut list never played \`${name}\`` },
       )
 
-    await browser.keys('?')
-    const opening = await ends('enter')
-    await browser.keys(['Escape'])
-    const closing = await ends('exit')
-    await $(SHEET).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
-    await browser.execute(() => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.slice(0, -1)
-    })
-    expect({ opening, closing }).toEqual({ opening: [1, 0], closing: [0, 1] })
+    try {
+      await browser.keys('?')
+      const opening = await ends('enter')
+      await browser.keys(['Escape'])
+      const closing = await ends('exit')
+      await $(SHEET).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+      expect({ opening, closing }).toEqual({ opening: [1, 0], closing: [0, 1] })
+    } finally {
+      // Left in place, it would hold every sheet the later tests open.
+      await browser.execute(() => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.slice(0, -1)
+      })
+    }
   })
 
   // WebKitGTK's own scrollbar lies over the lower two thirds of the row.
