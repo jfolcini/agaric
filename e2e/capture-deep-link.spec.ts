@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  atRest,
   clearConsoleErrors,
   emitMockEvent,
   expect,
@@ -98,9 +99,7 @@ test.describe('a toast over an open dialog (#7165) @journal', () => {
 
     // A press where the button is drawn, once the toast has slid in: under a
     // modal the body takes no pointer events.
-    await failure.evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((slide) => slide.finished)),
-    )
+    await atRest(failure)
     const close = await failure.locator('[data-close-button]').boundingBox()
     expect(close).not.toBeNull()
     await page.mouse.click(

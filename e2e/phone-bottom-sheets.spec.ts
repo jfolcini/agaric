@@ -18,6 +18,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expectToastCloseInside, runSlashCommand } from './domain'
 import {
+  atRest,
   afterFrame,
   activeMenu,
   activePopover,
@@ -479,7 +480,7 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
     await dialog.getByRole('button', { name: 'Restore all', exact: true }).tap()
     const toast = page.locator('[data-sonner-toast]', { hasText: '2 items restored' })
     await expect(toast).toBeVisible()
-    await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await atRest(toast)
     await expect(page.locator('.trash-restore-all-confirm[data-state="closed"]')).toHaveCount(1)
 
     // A bare tap: Playwright's own would wait until nothing lay on the button.

@@ -66,6 +66,10 @@ test.describe('Done panel @journal', () => {
   })
 
   test('a Done panel whose read failed says so, and Retry loads it', async ({ page }) => {
+    // The panel has read once: the read that fails is the event's below. Were it this first one,
+    // the event's would come after the flag drops, load the list, and leave no Retry to press.
+    const done = page.locator('#journal-done-panel')
+    await expect(done.getByText('Update dependencies')).toBeVisible()
     // Every completed-items read fails until the flag drops; the other reads pass.
     await page.evaluate(() => {
       const w = window as unknown as {
@@ -93,7 +97,6 @@ test.describe('Done panel @journal', () => {
       block_id: SEED_IDS.PAGE_PROJECTS,
       changed_keys: ['effort'],
     })
-    const done = page.locator('#journal-done-panel')
     await expect(done.getByRole('alert')).toHaveText(/Failed to load completed items\./)
     await expect(done.getByText('Update dependencies')).toHaveCount(0)
 

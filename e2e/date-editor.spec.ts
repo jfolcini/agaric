@@ -3,6 +3,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expectBeside, pageRow } from './domain'
 import {
+  atRest,
   activeDialog,
   activeMenu,
   activePopover,
@@ -154,7 +155,7 @@ test('the calendar follows a typed date, and nothing moves while it is typed @ed
   await date.click()
   const field = editor.getByRole('textbox', { name: 'Type a date' })
   await expect(field).toBeFocused()
-  await editor.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await atRest(editor)
   const places = () =>
     Promise.all(
       [field, editor.getByRole('button', { name: 'Tomorrow' }), editor.getByRole('grid')].map(

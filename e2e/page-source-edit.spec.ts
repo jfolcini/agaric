@@ -4,6 +4,7 @@ import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  atRest,
   activeAlertDialog,
   activeDialog,
   activeMenu,
@@ -919,9 +920,7 @@ test.describe('Edit as Markdown on a 390 px phone @editor @pages @markdown @mobi
     await expect(editSource).toBeVisible()
     // Its rows overflow this screen: a click while the sheet still slides in
     // scrolls them to reach the row, so the slide ends first.
-    await activeSheet(page).evaluate((sheet) =>
-      Promise.all(sheet.getAnimations().map((slide) => slide.finished)),
-    )
+    await atRest(activeSheet(page))
     // The row may sit below the fold of the sheet, and the click's own scroll
     // to it is not the movement under test.
     await editSource.scrollIntoViewIfNeeded()
@@ -962,9 +961,7 @@ test.describe('Edit as Markdown on a 390 px phone @editor @pages @markdown @mobi
     await pageActions(page).click()
     const editSource = page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true })
     await expect(editSource).toBeVisible()
-    await activeSheet(page).evaluate((sheet) =>
-      Promise.all(sheet.getAnimations().map((slide) => slide.finished)),
-    )
+    await atRest(activeSheet(page))
     // On a busy main thread the closed sheet's exit starts late, so it still
     // sits where it was open when the next tap comes. Freezing every animation
     // holds it there.

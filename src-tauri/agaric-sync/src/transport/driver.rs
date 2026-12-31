@@ -1001,10 +1001,12 @@ mod tests {
         connector.close().await;
     }
 
-    /// A host whose fan-out, the last local work of a pull, waits to be let go.
+    /// A host whose fan-out, the last local work of a pull, says when it is reached
+    /// and waits to be let go.
     #[derive(Debug)]
     struct HeldSave {
         host: RecordingApplyHost,
+        reached: tokio::sync::Notify,
         let_go: tokio::sync::Semaphore,
     }
 
@@ -1018,6 +1020,7 @@ mod tests {
             changed: &[agaric_core::ulid::BlockId],
             purged: &[agaric_core::ulid::BlockId],
         ) -> Result<(), AppError> {
+            self.reached.notify_one();
             self.let_go.acquire().await.expect("never closed").forget();
             self.host
                 .enqueue_inbound_sync_rebuilds(changed, purged)
@@ -1034,11 +1037,14 @@ mod tests {
     /// A first sync of a very large vault: the device that pulls saves for longer
     /// than any clock of the session. It is not cut while it saves, and the device
     /// it pulls from, which is sent nothing meanwhile, waits for it.
-    #[tokio::test(flavor = "multi_thread")]
+    ///
+    /// One thread, so that the test can move the clock on: the save outlasts it
+    /// without anybody waiting.
+    #[tokio::test]
     async fn a_save_longer_than_the_receive_clock_ends_the_session_on_both_devices() {
         const BLOCK: &str = "01HZSAVE0BLKXXXXXXXXXXXXXX";
-        /// Long enough for every frame of a session between two idle endpoints.
-        const CLOCK: Duration = Duration::from_secs(1);
+        /// Shorter than the 15 s after which iroh gives up a path it hears nothing on.
+        const CLOCK: Duration = Duration::from_secs(10);
         let limits = SessionLimits {
             recv: CLOCK,
             ..SessionLimits::default()
@@ -1094,6 +1100,7 @@ mod tests {
 
         let saving = Arc::new(HeldSave {
             host: RecordingApplyHost::new(),
+            reached: tokio::sync::Notify::new(),
             let_go: tokio::sync::Semaphore::new(0),
         });
         let initiator = tokio::spawn({
@@ -1118,7 +1125,14 @@ mod tests {
             }
         });
 
-        tokio::time::sleep(CLOCK * 3).await;
+        tokio::time::timeout(TEST_TIMEOUT, saving.reached.notified())
+            .await
+            .expect("the pull reaches its save");
+        tokio::time::pause();
+        tokio::time::advance(CLOCK + Duration::from_secs(1)).await;
+        tokio::time::resume();
+        // A clock that ran out ends its session within this.
+        tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(
             !initiator.is_finished(),
             "the device that pulls was cut while it saved: {:?}",

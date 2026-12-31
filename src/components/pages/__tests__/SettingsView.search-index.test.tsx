@@ -104,6 +104,13 @@ it.each(SECTIONS)(
 
 it.each(SECTIONS)('%s on a %s has no a11y violations', async (tab, device) => {
   const { container, expectSameRows } = await openSection(tab, device)
+  if (tab === 'keyboard') {
+    // One shortcut stands for the list, which `KeyboardTab.test.tsx` audits whole.
+    fireEvent.change(screen.getByRole('textbox', { name: t('keyboard.filterLabel') }), {
+      target: { value: t('keyboard.undoLastPageOp') },
+    })
+    expect(screen.getAllByTestId('kbd-keys-column')).toHaveLength(1)
+  }
   expect(await axe(container)).toHaveNoViolations()
   expectSameRows()
 })

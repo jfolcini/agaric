@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prints one line per change on the open PRs, for the Monitor an orchestrator keeps running
 # (.claude/skills/batch-issues/SKILL.md § Leave them alone): a PR that merged or closed, a failed
-# check, a conflict with main, a PR that can merge, room in CI while drafts wait, a red main. The
-# first pass prints the state as it is, so a restarted watch misses nothing.
+# or cancelled check, a conflict with main, a PR that can merge, room in CI while drafts wait, a red
+# main. The first pass prints the state as it is, so a restarted watch misses nothing.
 #
 # With a PR number it watches that PR alone and ends after its first line, for the session that owns
 # the PR (.claude/skills/agaric-pr/SKILL.md § Watch your PR).
@@ -34,20 +34,39 @@ while true; do
     now+="$n "
     open[$n]=1
     [ "$draft" = true ] && held+=" #$n"
-    # An aggregator only repeats the job behind it, so that job is named. A job that ran into its
-    # time limit ends `cancelled`, as do those a failed one stops: they are named when nothing failed.
+    # An aggregator only repeats the job behind it, so that job is named. When no job failed, what
+    # it repeats is a cancelled one: a job past its time limit ends so, as does a run somebody
+    # stopped, and only the job's annotations tell which.
     # shellcheck disable=SC2016 # `$last` and the like are jq's
     red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
       [.check_runs | group_by(.name)[] | max_by(.id)] as $last
       | [$last[] | select(.conclusion == "failure")] as $failed
       | [$failed[] | select(.name | test("validate-all$|^e2e-tauri-gate$") | not)] as $jobs
-      | if $jobs != [] or $failed == [] then $jobs else [$last[] | select(.conclusion == "cancelled")] end
-      | map(.name) | join(", ")' 2>/dev/null)
+      | [$last[] | select(.conclusion == "cancelled")] as $stopped
+      | if $jobs == [] and $failed != [] and $stopped != []
+        then "cancelled", ($stopped[] | "\(.id) \(.name)")
+        else (if $jobs == [] then $failed else $jobs end) | map(.name) | join(", ") end' 2>/dev/null)
+    if [[ "$red" == cancelled$'\n'* ]]; then
+      late=""
+      while read -r id name; do
+        [ "$(gh api "$R/check-runs/$id/annotations" \
+          --jq 'any(.[]; .message | contains("exceeded the maximum execution time"))' 2>/dev/null)" = true ] \
+          && late+="${late:+, }$name"
+      done <<<"${red#*$'\n'}"
+      red=$late
+      [ -n "$red" ] || say "cancelled: #$n at ${sha:0:7}: no job failed, and its checks need another run"
+    fi
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
-    case "$(gh api "$R/pulls/$n" --jq .mergeable_state 2>/dev/null)" in
+    read -r state repairs < <(gh api "$R/pulls/$n" \
+      --jq "\"\(.mergeable_state) \((.body // \"\") | contains(\"${main%% *}\"))\"" 2>/dev/null)
+    case "${state:-}" in
       dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
-      # `merge-ready.sh` refuses while main is red, so its owner is not woken for it yet.
-      clean | unstable) [ -n "$only" ] && [ -n "$main" ] || say "can merge: #$n at ${sha:0:7}" ;;
+      # `merge-ready.sh` refuses while main is red, so its owner is not woken for it yet, unless
+      # it is the PR that repairs main, whose body names the red run.
+      clean | unstable)
+        [ -n "$only" ] && [ -n "$main" ] && [ "$repairs" != true ] \
+          || say "can merge: #$n at ${sha:0:7}"
+        ;;
     esac
   done <<<"$prs"
   for n in "${!open[@]}"; do

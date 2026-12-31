@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { runSlashCommand } from './domain'
 import {
+  atRest,
   activeDialog,
   activeMenu,
   activeRoleDialog,
@@ -548,10 +549,10 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
         return out
       })
     for (const id of ids) {
-      const atRest = await ends(row(page, id))
-      expect(atRest.length).toBeGreaterThan(1)
+      const resting = await ends(row(page, id))
+      expect(resting.length).toBeGreaterThan(1)
       await focusBlockById(page, id)
-      expect(await ends(editor(page))).toEqual(atRest)
+      expect(await ends(editor(page))).toEqual(resting)
       await page.keyboard.press('Escape')
     }
   })
@@ -565,11 +566,11 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
   ] as const) {
     test(`the words after ${name} hold still`, async ({ page }) => {
       const { ids } = await open(page, [text, 'Tail'])
-      const atRest = await boxOf(row(page, ids[0]), 'before noon')
+      const resting = await boxOf(row(page, ids[0]), 'before noon')
       await focusBlockById(page, ids[0] as string)
       const edited = await boxOf(editor(page), 'before noon')
-      expect(Math.abs(edited.x - atRest.x)).toBeLessThan(0.6)
-      expect(Math.abs(edited.y - atRest.y)).toBeLessThan(0.6)
+      expect(Math.abs(edited.x - resting.x)).toBeLessThan(0.6)
+      expect(Math.abs(edited.y - resting.y)).toBeLessThan(0.6)
     })
   }
 
@@ -580,7 +581,7 @@ test.describe('A line looks the same at rest and edited @editor @pages @attachme
     await row(page, ids[1]).click({ button: 'right' })
     await expect(activeMenu(page)).toBeVisible()
     await activeMenu(page).getByRole('menuitem').first().hover()
-    await frame.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await atRest(frame)
     expect(await frame.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
       'rgba(0, 0, 0, 0)',
     )

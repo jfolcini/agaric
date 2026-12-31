@@ -1,5 +1,6 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  atRest,
   activeMenu,
   activePopover,
   activeSheet,
@@ -31,7 +32,7 @@ test('a press in a sheet that is sliding in waits for it to arrive @editor', asy
   const sheet = activeSheet(page)
   await sheet.getByRole('button', { name: 'Add property', exact: true }).hover()
   await page.mouse.down()
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
+  await atRest(sheet)
   await page.mouse.up()
 
   await expect(

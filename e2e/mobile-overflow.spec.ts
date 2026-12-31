@@ -28,9 +28,10 @@
  *   npx playwright test e2e/mobile-overflow.spec.ts --workers=1
  */
 
-import { devices, type Locator } from '@playwright/test'
+import { devices } from '@playwright/test'
 
 import {
+  atRest,
   activePopover,
   activeRoleDialog,
   activeSheet,
@@ -71,19 +72,6 @@ function pick(device: (typeof devices)[string]) {
     deviceScaleFactor: device.deviceScaleFactor,
     userAgent: device.userAgent,
   }
-}
-
-/** A surface measured mid-animation (a sheet sliding in) is not where it rests. */
-async function settled(surface: Locator): Promise<void> {
-  await surface.evaluate((el) =>
-    Promise.all(
-      el
-        .getAnimations({ subtree: true })
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        // A cancelled animation rejects `finished`; it is not running either way.
-        .map((a) => a.finished.catch(() => null)),
-    ),
-  )
 }
 
 // Top-level views, keyed by the label `navigateToView` takes (the i18n
@@ -249,7 +237,7 @@ for (const profile of PROFILES) {
       const shortcutsSheet = activeSheet(page)
       const surface = (await shortcutsSheet.count()) > 0 ? shortcutsSheet : activeRoleDialog(page)
       await expect(surface).toBeVisible()
-      await settled(surface)
+      await atRest(surface)
       await expectNoHorizontalOverflow(page, surface, `Shortcuts dialog @ ${profile.name}`)
     })
 
@@ -288,7 +276,7 @@ for (const profile of PROFILES) {
       await expect(
         dialog.getByRole('button', { name: /have a code from the other device/i }),
       ).toBeVisible()
-      await settled(dialog)
+      await atRest(dialog)
       await expectNoHorizontalOverflow(page, dialog, `Pairing dialog · host @ ${profile.name}`)
 
       // Then the joiner surface, which hosts the entry-mode toggle — reached
@@ -296,7 +284,7 @@ for (const profile of PROFILES) {
       // also what declares the joiner role (replacing the old chooser).
       await dialog.getByRole('button', { name: /have a code from the other device/i }).click()
       await expect(dialog.getByRole('tab', { name: 'Type passphrase', exact: true })).toBeVisible()
-      await settled(dialog)
+      await atRest(dialog)
       await expectNoHorizontalOverflow(page, dialog, `Pairing dialog · joiner @ ${profile.name}`)
     })
 
@@ -493,7 +481,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
     await page.getByRole('button', { name: /Open calendar picker$/ }).click()
     const picker = page.getByRole('dialog', { name: 'Date picker' })
     await expect(picker).toBeVisible()
-    await picker.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await atRest(picker)
     const rect = await picker.evaluate((el) => el.getBoundingClientRect().toJSON())
     expect(rect.left, 'calendar left edge').toBeGreaterThanOrEqual(0)
     expect(rect.right, 'calendar right edge').toBeLessThanOrEqual(360)

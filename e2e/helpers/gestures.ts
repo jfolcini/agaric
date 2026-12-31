@@ -78,6 +78,22 @@ export async function renderedFrame(page: Page): Promise<void> {
 }
 
 /**
+ * Nothing in `surface` moves any more, so that what is read next is where and how it rests. A
+ * move cut short rejects its `finished`, and one that replaces it is waited for too.
+ */
+export function atRest(surface: Locator): Promise<void> {
+  return surface.evaluate(async (el) => {
+    const moves = () =>
+      el
+        .getAnimations({ subtree: true })
+        .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)
+    for (let now = moves(); now.length > 0; now = moves()) {
+      await Promise.allSettled(now.map((a) => a.finished))
+    }
+  })
+}
+
+/**
  * Stop the installed clock, so only `runFor` moves it. It stops a minute ahead: `pauseAt` refuses a
  * time already past, and a slow page takes over a second to stop.
  */

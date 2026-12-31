@@ -8,6 +8,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  atRest,
   activeAlertDialog,
   activeDialog,
   afterFrame,
@@ -103,9 +104,7 @@ async function secondPress(page: Page) {
 /** The message where it comes to rest. */
 async function restingToast(page: Page) {
   await expect(toast(page)).toHaveAttribute('data-mounted', 'true')
-  await toast(page).evaluate((el) =>
-    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-  )
+  await atRest(toast(page))
   return boxOf(toast(page))
 }
 

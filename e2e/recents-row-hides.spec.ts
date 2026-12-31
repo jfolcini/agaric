@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  atRest,
   activeMenu,
   expect,
   focusBlock,
@@ -145,9 +146,7 @@ async function above(page: Page): Promise<{ overHeader: number; overText: number
 
 /** Once the row has come or gone. */
 async function settled(page: Page): Promise<void> {
-  await page
-    .locator('[data-slot="sidebar-inset"]')
-    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await atRest(page.locator('[data-slot="sidebar-inset"]'))
 }
 
 const VIEWS: { name: string; open: (page: Page) => Promise<Locator> }[] = [
