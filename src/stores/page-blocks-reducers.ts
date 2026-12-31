@@ -25,6 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
+import { PAGINATION_LIMIT } from '@/lib/constants'
 import { editBlock } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
@@ -94,6 +95,34 @@ export function notifyUndoNewAction(
   }
   // Now, not at the change feed: expires subtrees prefetched before this write.
   recordGraphStructureChange()
+}
+
+const undoStackOf = (pageId: string | null) =>
+  useUndoStore.getState().pages.get(pageId ?? '')?.undoStack ?? []
+
+/**
+ * The ops with which Ctrl+Z would take back the making of `blockId` and what was done to it since,
+ * oldest first; `undefined` where it would not reach its making.
+ */
+async function undoableMaking(
+  pageId: string | null,
+  blockId: string,
+): Promise<OpRef[] | undefined> {
+  const refs = undoStackOf(pageId).flatMap((entry) => entry.refs ?? [])
+  if (refs.length === 0) return undefined
+  try {
+    const { items } = unwrap(await commands.getBlockHistory(blockId, null, null, PAGINATION_LIMIT))
+    const own = items.filter((op) =>
+      refs.some(({ device_id, seq }) => op.device_id === device_id && op.seq === seq),
+    )
+    // A redo makes the block with a restore.
+    if (!own.some((op) => op.op_type === 'create_block' || op.op_type === 'restore_block'))
+      return undefined
+    return own.toReversed().map(({ device_id, seq }) => ({ device_id, seq }))
+  } catch (err) {
+    logger.warn('page-blocks', 'Reading what made the block failed', { blockId }, err)
+    return undefined
+  }
 }
 
 /**
@@ -587,11 +616,18 @@ export function createReducers({
         if (turn) await turn
         // Released before the rollback, which may load.
         const deleted = () => retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
-        const madeBy = options?.madeBy
+        // A line tidied away because it was emptied belongs to the edit that emptied it: that
+        // edit alone cannot be undone while the line is gone.
+        const emptied = `edit:${blockId}`
+        const joinsEmptying = () =>
+          !undoable && undoStackOf(rootParentId)[0]?.coalesceKey === emptied
+        const madeBy =
+          options?.madeBy ??
+          (undoable || joinsEmptying() ? undefined : await undoableMaking(rootParentId, blockId))
         const unmade = madeBy
-          ? commands
-              .undoOps(madeBy.toReversed())
-              .then(unwrap)
+          ? useUndoStore
+              .getState()
+              .undoRefs(madeBy)
               .then(() => ({ op_refs: [], affected_page_ids: [] }))
               .catch((err: unknown) => {
                 logger.warn('page-blocks', 'Block not unmade, deleting it', { blockId }, err)
@@ -621,13 +657,7 @@ export function createReducers({
         // Chips pointing into the removed subtree render deleted.
         useResolveStore.getState().markDeleted(spaceId, [...removedIds, ...resp.affected_page_ids])
         // Callers manage focus after remove() resolves.
-        // A line tidied away because it was emptied belongs to the edit that emptied it: that
-        // edit alone cannot be undone while the line is gone.
-        const emptied = `edit:${blockId}`
-        const joins =
-          !undoable &&
-          useUndoStore.getState().pages.get(rootParentId ?? '')?.undoStack[0]?.coalesceKey ===
-            emptied
+        const joins = joinsEmptying()
         notifyUndoNewAction(rootParentId, resp.op_refs, joins ? emptied : undefined, {
           undoable: undoable || joins,
         })

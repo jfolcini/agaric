@@ -648,6 +648,11 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
       '- \\[draft] plan\n- $$ Italian\n- tea\n# eggs',
       '[draft] plan\n$$ Italian\ntea\neggs',
     ],
+    [
+      'dollars that a later line holds and does not end with',
+      '- $$ tier\n- tea\n- price $$5\n# eggs',
+      '$$ tier\ntea\nprice $$5\neggs',
+    ],
     ['amounts', 'rent\n- 20 EUR\n+ €5\n- tea', 'rent\n- 20 EUR\n+ €5\ntea'],
     ['a callout', '> [!NOTE] Mind\n> - this\n>_<', 'Mind\nthis\n>_<'],
     ['a blank line in a quote', '> one\n>\n> two', 'one\n\ntwo'],

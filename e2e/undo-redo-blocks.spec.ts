@@ -1,6 +1,7 @@
 // @real-backend
 import type { Page } from '@playwright/test'
 
+import type { BlockRow } from '../src/lib/bindings'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   afterFrame,
@@ -148,6 +149,35 @@ test.describe('Block-level undo/redo @editor', () => {
     await page.keyboard.press('Control+y')
     await expect(rows(page)).toHaveCount(2)
     expect(await storedText(page, blank)).toBe('')
+  })
+
+  test('Ctrl+Z after a blank line was tidied away takes back the change before the line', async ({
+    page,
+  }) => {
+    const { ids } = await seedPage(page, 'Tidied blank', [[0, 'one']])
+    const id = ids[0] as string
+    await openPageByTitle(page, 'Tidied blank')
+    await focusBlockById(page, id)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' two')
+    await page.keyboard.press('Enter')
+    await expect(rows(page)).toHaveCount(2)
+    const blank = (await rows(page).nth(1).getAttribute('data-block-id')) ?? ''
+    await page.keyboard.press('Tab')
+    await expect
+      .poll(async () => (await ipc<BlockRow>(page, 'get_block', { blockId: blank })).parent_id)
+      .toBe(id)
+    await page.keyboard.press('Escape')
+    await expect(rows(page)).toHaveCount(1)
+    await expect.poll(() => storedText(page, blank)).toBeNull()
+
+    await pageHistory(page, 'Control+z', 'Undid edit')
+    await expect.poll(() => storedText(page, id)).toBe('one')
+
+    await openGettingStarted(page)
+    await openPageByTitle(page, 'Tidied blank')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(row(page, id)).toHaveText(/one$/)
   })
 
   test('undo and redo of an edit keep what another device wrote in the line', async ({

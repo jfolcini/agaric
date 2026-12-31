@@ -78,7 +78,7 @@ export interface PageHeaderMenuProps {
   onFindInPage?: (() => void) | undefined
   /** Fold every heading, or unfold them all; the two rows are hidden without it. */
   onFoldHeadings?: ((fold: boolean) => void) | undefined
-  /** What stands under the rows, its rule included. */
+  /** What stands under the rows, outside what scrolls, its rule included. */
   foot?: React.ReactNode
   onShowInGraph: () => void
   /** The page has an icon, which the row then changes. */
@@ -316,7 +316,6 @@ function CanvasToggleRow({
 
 /** What the page can become: a template, the journal's, a canvas. A tag's page is none of them. */
 function TemplateSection({
-  isTagPage,
   isTemplate,
   isJournalTemplate,
   onToggleTemplate,
@@ -328,7 +327,6 @@ function TemplateSection({
   itemProps,
 }: Pick<
   PageHeaderMenuProps,
-  | 'isTagPage'
   | 'isTemplate'
   | 'isJournalTemplate'
   | 'onToggleTemplate'
@@ -339,9 +337,8 @@ function TemplateSection({
   separator: React.ReactNode
   className: string
   itemProps: ItemProps
-}): React.ReactElement | null {
+}): React.ReactElement {
   const { t } = useTranslation()
-  if (isTagPage) return null
   return (
     <>
       {separator}
@@ -792,18 +789,19 @@ export function PageHeaderMenu({
           </button>
         )}
       </div>
-      <TemplateSection
-        isTagPage={isTagPage}
-        isTemplate={isTemplate}
-        isJournalTemplate={isJournalTemplate}
-        onToggleTemplate={onToggleTemplate}
-        onToggleJournalTemplate={onToggleJournalTemplate}
-        isCanvas={isCanvas}
-        onToggleCanvas={onToggleCanvas}
-        separator={separator}
-        className={row}
-        itemProps={menuItemProps}
-      />
+      {!isTagPage && (
+        <TemplateSection
+          isTemplate={isTemplate}
+          isJournalTemplate={isJournalTemplate}
+          onToggleTemplate={onToggleTemplate}
+          onToggleJournalTemplate={onToggleJournalTemplate}
+          isCanvas={isCanvas}
+          onToggleCanvas={onToggleCanvas}
+          separator={separator}
+          className={row}
+          itemProps={menuItemProps}
+        />
+      )}
       {separator}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see ExportRows */}
       <div role="group" aria-label={t('pageHeader.sectionEdit')}>
@@ -889,7 +887,6 @@ export function PageHeaderMenu({
         <Trash2 />
         {t('pageHeader.deletePage')}
       </button>
-      {foot}
     </>
   )
 
@@ -902,6 +899,7 @@ export function PageHeaderMenu({
         onOpenChange={onKebabOpenChange}
         title={t('pageHeader.pageActions')}
         trigger={trigger}
+        footer={foot}
         onCloseAutoFocus={onCloseAutoFocus}
         // Android's Back, which comes as Escape, leaves the drilled-in rows first.
         onEscapeKeyDown={(e) => {
@@ -922,6 +920,7 @@ export function PageHeaderMenu({
         align={align}
         className="w-96"
         {...menuProps}
+        footer={foot}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         {sections}

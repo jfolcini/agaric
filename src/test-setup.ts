@@ -101,6 +101,12 @@ afterEach(() => {
 // chain is dropped silently (its test already failed via the other guard)
 // instead of being blamed on the following test — which would reproduce, in
 // this guard, the very misattribution it exists to fix.
+// A key that moved a list's cursor leaves it painted until the next pointer press, and what the
+// next test's first arrow key does depends on it (`showListCursor`).
+beforeEach(() => {
+  document.documentElement.removeAttribute('data-list-cursor')
+})
+
 beforeEach(() => {
   takeOnceLeaks()
   beginOnceResidueTest()

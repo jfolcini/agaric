@@ -100,7 +100,7 @@ function unmarked(line: string): string {
 
 /**
  * What ends the code or display math `line` opens, in a list item too, or null if it opens none.
- * Math that no line of `rest` ends is a line of text.
+ * Math that no line of `rest` ends with its closing sign is a line of text.
  */
 function verbatimEnd(line: string, rest: readonly string[]): ((line: string) => boolean) | null {
   const fence = documentFenceOpener(line)
@@ -111,8 +111,9 @@ function verbatimEnd(line: string, rest: readonly string[]): ((line: string) => 
     ['$$', '$$'],
     ['\\[', '\\]'],
   ] as const) {
-    const ends = (later: string): boolean => later.includes(close)
-    if (text.startsWith(open) && !ends(text.slice(open.length)) && rest.some(ends)) return ends
+    const ends = (later: string): boolean => later.trimEnd().endsWith(close)
+    const opens = text.startsWith(open) && !text.slice(open.length).includes(close)
+    if (opens && rest.some(ends)) return ends
   }
   return null
 }

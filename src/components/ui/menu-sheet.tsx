@@ -27,6 +27,8 @@ interface MenuSheetProps extends Omit<React.ComponentProps<typeof SheetContent>,
   title: string
   /** The name of what was held, in one muted line above the rows. */
   subject?: string | undefined
+  /** Below the rows, outside what scrolls. */
+  footer?: React.ReactNode
   /** A `SheetTrigger`, when the sheet has one. */
   trigger?: React.ReactNode
 }
@@ -36,6 +38,7 @@ export function MenuSheet({
   onOpenChange,
   title,
   subject,
+  footer,
   trigger,
   className,
   children,
@@ -68,6 +71,7 @@ export function MenuSheet({
         <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!block">
           {open ? children : rowsWhileOpen}
         </ScrollArea>
+        {footer}
       </SheetContent>
     </Sheet>
   )

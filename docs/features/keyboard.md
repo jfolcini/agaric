@@ -230,7 +230,7 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `↑` / `↓` or `j` / `k` | Move down / up the list (History view) |
+| `↑` / `↓`, in History `j` / `k` too | Move up / down the list (Pages, Trash, History); the first `↓` shows the cursor on the first row |
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
 | `Space` | Toggle selection on the focused row (Pages, Trash, History) |

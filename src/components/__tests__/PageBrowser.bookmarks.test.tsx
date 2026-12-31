@@ -456,6 +456,10 @@ describe('PageBrowser', () => {
       expect(initialFocused).not.toBeNull()
       expect(initialFocused?.querySelector('.page-browser-item-title')?.textContent).toBe('Banana')
 
+      // The first ArrowDown shows the cursor there.
+      fireEvent.keyDown(document, { key: 'ArrowDown' })
+      expect(initialFocused).toHaveAttribute('aria-selected', 'true')
+
       // ArrowDown → focus the next page (Apple) — header row is skipped
       // by the page-only iterator inside `useListKeyboardNavigation`.
       fireEvent.keyDown(document, { key: 'ArrowDown' })
@@ -671,7 +675,12 @@ describe('PageBrowser', () => {
       const cursorRow = () => document.querySelector('[role="row"][aria-selected="true"]')?.id
       const grid = screen.getByRole('grid')
       expect(cursorRow()).toBe('page-row-P1')
-      for (const id of ['page-row-P2', 'page-row-folder:work', 'page-row-nested:P1']) {
+      for (const id of [
+        'page-row-P1',
+        'page-row-P2',
+        'page-row-folder:work',
+        'page-row-nested:P1',
+      ]) {
         fireEvent.keyDown(document, { key: 'ArrowDown' })
         expect(cursorRow()).toBe(id)
         expect(grid).toHaveAttribute('aria-activedescendant', id)

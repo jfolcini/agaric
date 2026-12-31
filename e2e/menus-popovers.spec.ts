@@ -145,6 +145,25 @@ test("a right-click menu and a button's label keep 8 px off the window's edge @p
   await expect.poll(() => room(menu)).toBe(8)
 })
 
+test('a right-click menu taller than the window scrolls to its last row @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await page.setViewportSize({ width: 1280, height: 70 })
+  // Not a click: a window this low shows nothing of the title to press.
+  await page
+    .getByLabel('Page title', { exact: true })
+    .dispatchEvent('contextmenu', { clientX: 200, clientY: 20 })
+  const menu = page.getByRole('menu')
+  const last = menu.getByRole('menuitem').last()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await expect(last).not.toBeInViewport({ ratio: 1 })
+  await menu.hover()
+  await page.mouse.wheel(0, 1000)
+  await expect(last).toBeInViewport({ ratio: 1 })
+})
+
 // ===========================================================================
 // 3. Add filter in Search
 // ===========================================================================

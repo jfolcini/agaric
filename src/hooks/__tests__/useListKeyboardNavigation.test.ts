@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import {
+  isListCursorShown,
   resolveNavOptions,
   useKeepListFocus,
   useListKeyboardNavigation,
@@ -1004,6 +1005,39 @@ describe('listRef (document-level consumers)', () => {
     })
 
     expect(document.activeElement).toBe(list)
+    cleanup()
+  })
+
+  it('the first key down shows the cursor on row 0 and scrolls to it, the second moves it', () => {
+    const { list, cleanup } = mountList()
+    Object.assign(list.style, { height: '10px', overflow: 'auto' })
+    list.scrollTop = 40
+    const { result } = renderHook(() =>
+      useListKeyboardNavigation({ itemCount: 3, listRef: { current: list } }),
+    )
+    const press = (key: string) => act(() => void result.current.handleKeyDown(keyEvent(key)))
+
+    press('ArrowDown')
+    expect(result.current.focusedIndex).toBe(0)
+    expect(isListCursorShown()).toBe(true)
+    expect(list.scrollTop).toBe(0)
+    press('ArrowDown')
+    expect(result.current.focusedIndex).toBe(1)
+    cleanup()
+  })
+
+  it.each([
+    ['from a row a click chose', () => {}, 1],
+    ['from where the focus ring already shows it', (list: HTMLElement) => list.focus(), 0],
+  ])('the first key down moves the cursor %s', (_where, before, from) => {
+    const { list, cleanup } = mountList()
+    const { result } = renderHook(() =>
+      useListKeyboardNavigation({ itemCount: 3, listRef: { current: list } }),
+    )
+    before(list)
+    act(() => result.current.setFocusedIndex(from))
+    act(() => void result.current.handleKeyDown(keyEvent('ArrowDown')))
+    expect(result.current.focusedIndex).toBe(from + 1)
     cleanup()
   })
 

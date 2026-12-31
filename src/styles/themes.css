@@ -443,11 +443,10 @@
   --primary-foreground: oklch(0.22 0.04 210);
   --secondary-foreground: oklch(0.83 0.01 195);
   --muted: oklch(0.3 0.04 210);
-  /* base0 lifted 0.62 → 0.69: on the lifted --popover (L 0.27) base0 was 4.1:1,
-   * and 0.66 left it 4.3:1 on --muted and 4.1:1 on --accent; 0.69 clears 4.5:1
-   * on every surface it sits on (#6160). */
-  --muted-foreground: oklch(0.69 0.01 200);
-  --accent: oklch(0.32 0.05 235);
+  /* base0 lifted 0.62 → 0.71: clears 4.5:1 on every surface it sits on, --accent
+   * the lightest (#6160). */
+  --muted-foreground: oklch(0.71 0.01 200);
+  --accent: oklch(0.34 0.05 235);
   --accent-foreground: oklch(0.75 0.12 235);
   /* A lightness step above the inherited brand red (#7040). */
   --destructive: oklch(0.76 0.14 30);
@@ -543,9 +542,9 @@
   --primary-foreground: oklch(0.28 0.03 275);
   --secondary-foreground: oklch(0.96 0.01 90);
   --muted: oklch(0.37 0.03 275);
-  /* 4.5:1 on --muted and --accent, which 0.70 missed at 3.9:1 and 4.0:1 (#6160). */
-  --muted-foreground: oklch(0.75 0.06 275);
-  --accent: oklch(0.37 0.07 335);
+  /* Clears 4.5:1 on every surface it sits on, --accent the lightest (#6160). */
+  --muted-foreground: oklch(0.76 0.06 275);
+  --accent: oklch(0.39 0.07 335);
   --accent-foreground: oklch(0.85 0.18 335); /* pink */
   /* Red, light enough to clear 4.5:1 as text on --muted and --accent too. */
   --destructive: oklch(0.78 0.14 22);
@@ -616,21 +615,21 @@
    Applied via `.dark .theme-one-dark-pro`. */
 .theme-one-dark-pro {
   --background: oklch(0.29 0.02 260);
-  --foreground: oklch(0.86 0.02 255);
+  --foreground: oklch(0.875 0.02 255);
   /* #1097: lift card/popover above --background (L 0.29) for elevation;
    * sits below --muted (selection, L 0.35). */
   --card: oklch(0.33 0.02 260);
   --popover: oklch(0.33 0.02 260);
   --primary: oklch(0.73 0.13 235); /* blue */
   --primary-foreground: oklch(0.29 0.02 260);
-  --secondary-foreground: oklch(0.86 0.02 255);
+  --secondary-foreground: oklch(0.875 0.02 255);
   --muted: oklch(0.35 0.02 260);
   /* Clears 4.5:1 on every surface it sits on, --accent the lightest (#6160). */
-  --muted-foreground: oklch(0.75 0.02 260);
-  --accent: oklch(0.37 0.05 235);
+  --muted-foreground: oklch(0.77 0.02 260);
+  --accent: oklch(0.39 0.05 235);
   --accent-foreground: oklch(0.78 0.12 235);
   /* Red, a lightness step above the inherited brand red (#7040). */
-  --destructive: oklch(0.76 0.14 22);
+  --destructive: oklch(0.79 0.12 22);
   --destructive-foreground: oklch(0.29 0.02 260);
   --border: oklch(0.35 0.02 260);
   --input: oklch(0.35 0.02 260);
@@ -685,7 +684,7 @@
   --task-custom: oklch(0.72 0.11 60);
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
-  --block-ref-foreground: oklch(0.77 0.17 300);
+  --block-ref-foreground: oklch(0.8 0.15 300);
   /* Star/favourite */
   --star: oklch(0.81 0.13 80);
   /* Sync status */

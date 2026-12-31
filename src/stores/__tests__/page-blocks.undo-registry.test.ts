@@ -67,11 +67,13 @@ vi.mock('@/lib/block-id', () => ({
 const mockOnNewAction = vi.fn()
 const mockBeginVisit = vi.fn()
 const mockEndVisit = vi.fn()
+const mockUndoRefs = vi.fn()
 const mockUndoPages = new Map<string, { undoStack: { coalesceKey: string }[] }>()
 vi.mock('@/stores/undo', () => ({
   useUndoStore: {
     getState: () => ({
       onNewAction: mockOnNewAction,
+      undoRefs: mockUndoRefs,
       beginVisit: mockBeginVisit,
       endVisit: mockEndVisit,
       pages: mockUndoPages,
@@ -261,13 +263,15 @@ describe('PageBlockStore', () => {
       it('undoes the ops that made the block, and deletes it only when that is refused', async () => {
         const madeBy: OpRef[] = [{ device_id: 'dev1', seq: 3 }]
         for (const [undo, sent] of [
-          [() => [], ['undo_ops']],
-          [() => Promise.reject(new Error('refused')), ['undo_ops', 'delete_block']],
+          [() => Promise.resolve(), []],
+          [() => Promise.reject(new Error('refused')), ['delete_block']],
         ] as const) {
           mockedInvoke.mockClear()
           store.setState({ blocks: [makeBlock({ id: 'A' }), makeBlock({ id: 'B' })] })
-          stubInvoke(mockedInvoke, { undo_ops: undo, delete_block: () => deleteResp('A') })
+          mockUndoRefs.mockImplementationOnce(undo)
+          stubInvoke(mockedInvoke, { delete_block: () => deleteResp('A') })
           await store.getState().remove('A', { undoable: false, madeBy })
+          expect(mockUndoRefs).toHaveBeenLastCalledWith(madeBy)
           expect(mockedInvoke.mock.calls.map(([command]) => command)).toEqual(sent)
           expect(store.getState().blocks.map((b) => b.id)).toEqual(['B'])
         }

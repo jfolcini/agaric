@@ -142,6 +142,8 @@ interface KeyRule {
   preventDefault?: boolean
   /** Enter / Space act on the cursor's row instead of moving the cursor. */
   selects?: boolean
+  /** A press while the cursor sits unseen on row 0 shows it there instead of moving it on. */
+  reveals?: boolean
 }
 
 function isPrevKey(key: string, o: ResolvedNavOptions): boolean {
@@ -184,6 +186,7 @@ const KEY_RULES: readonly KeyRule[] = [
   {
     matches: (e, o) => isNextKey(chordKey(e), o),
     apply: (setIndex, o) => setIndex((prev) => stepNext(prev, o)),
+    reveals: true,
   },
   // Home → first item
   {
@@ -238,6 +241,10 @@ export function showListCursor(): void {
 export function isListCursorShown(): boolean {
   return document.documentElement.hasAttribute('data-list-cursor')
 }
+
+/** Whether nothing says that the cursor is on row 0 of `list`: no paint, and no focus ring in it. */
+const isFirstRowUnseen = (list: HTMLElement): boolean =>
+  !isListCursorShown() && !list.contains(document.querySelector(':focus-visible'))
 
 /**
  * A key that moves the cursor, pressed on a control in a row (its checkbox, its
@@ -341,13 +348,16 @@ export function useListKeyboardNavigation(
     for (const rule of KEY_RULES) {
       if (!rule.matches(e, opts)) continue
       if (rule.preventDefault) e.preventDefault()
+      const list = options.listRef?.current
+      const reveals = rule.reveals && focusedIndex === 0 && list && isFirstRowUnseen(list)
       if (!rule.selects) {
         cursorToPressedRow(e, setFocusedIndex)
         showListCursor()
       }
-      rule.apply(setFocusedIndex, opts, focusedIndex)
+      if (reveals) list.scrollTo(0, 0)
+      else rule.apply(setFocusedIndex, opts, focusedIndex)
       if (!document.activeElement?.closest(KEEPS_FOCUS_SELECTOR)) {
-        options.listRef?.current?.focus({ preventScroll: true })
+        list?.focus({ preventScroll: true })
       }
       return true
     }

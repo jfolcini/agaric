@@ -167,6 +167,8 @@ test('Enter in the search box opens the page found, and the arrows choose anothe
   await expect(pageRow(page, 'Quick Notes')).toHaveCount(0)
   const second = page.locator('[data-page-item] .page-browser-item-title').nth(1)
   const name = (await second.getAttribute('data-page-title')) ?? ''
+  // The first shows the cursor on the first page found.
+  await search.press('ArrowDown')
   await search.press('ArrowDown')
   await expect(search).toBeFocused()
   await search.press('Enter')

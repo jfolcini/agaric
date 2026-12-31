@@ -25,7 +25,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
@@ -581,6 +581,27 @@ describe('TagList', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+  })
+
+  it('on a phone Back leaves the colours for the menu, then the menu', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    onTestFinished(() => {
+      window.innerWidth = width
+    })
+    const user = userEvent.setup()
+    stubTags([makeTag('T1', 'garden')])
+    render(<TagList />)
+    await user.click(await screen.findByRole('button', { name: 'Actions for garden' }))
+    await user.click(await screen.findByRole('menuitem', { name: t('tagList.colorTagLabel') }))
+    expect(await screen.findByRole('radiogroup')).toBeInTheDocument()
+
+    // A phone's Back is an Escape (`useAndroidBack`).
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument())
   })
 
   // UX #1: Tag deletion confirmation dialog

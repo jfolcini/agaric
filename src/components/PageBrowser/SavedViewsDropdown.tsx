@@ -107,6 +107,7 @@ export function SavedViewsDropdown<V extends NamedView>({
     </Button>
   )
   const menuLabel = trigger ? t('pageBrowser.moreMenu') : t('pageBrowser.savedViews.trigger')
+  const backToList = (view: V): void => setShown({ view: null, from: view.id })
   const actionsMenu = actionsView != null && renderViewActions != null && (
     <>
       <div className="flex items-center gap-1">
@@ -116,7 +117,7 @@ export function SavedViewsDropdown<V extends NamedView>({
           size="icon-xs"
           // No tooltip: it would open with the focus this takes.
           aria-label={t('pageBrowser.savedViews.back')}
-          onClick={() => setShown({ view: null, from: actionsView.id })}
+          onClick={() => backToList(actionsView)}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- the ⋯ just pressed is gone, so the focus would fall to the page
           autoFocus
         >
@@ -261,6 +262,12 @@ export function SavedViewsDropdown<V extends NamedView>({
           onOpenChange={handleOpenChange}
           title={menuLabel}
           trigger={<SheetTrigger asChild>{triggerButton}</SheetTrigger>}
+          // A phone's Back is an Escape, and leaves a view's own menu first.
+          onEscapeKeyDown={(e) => {
+            if (actionsView === undefined) return
+            e.preventDefault()
+            backToList(actionsView)
+          }}
           data-testid="saved-views-menu"
         >
           {rows}

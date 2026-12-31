@@ -1,0 +1,34 @@
+# Session 5625 — menus, lists and the undo of a blank line
+
+Asked: the review findings of the last day on menus, page lists and the page header, blocking or not.
+
+## What changed for a user
+
+- **The first `↓` in Pages, Trash and History shows the cursor on the first row.** It sat there unseen, so the first press lit the second. From a row a click chose, or with the focus ring in the list, `↓` moves on as before; `↑`, `Home` and `End` are unchanged. In the Pages search box the first `↓` lands on the first page found.
+- **Android's Back leaves one level** in a tag's colours and in a saved view's own menu, as in the page menu (#8208). Only on a phone: `Escape` on a desktop still closes the menu.
+- **The word and block count stands under the page menu**, outside what scrolls, in the sheet and in the popover. It stays while the phone's sheet shows a second level.
+- **Hovered rows stand out in One Dark Pro, Dracula and Solarized Dark**: from 1.08:1 to at least 1.12:1 on a card. The stronger ground took lighter text with it, so every pair keeps its contrast.
+- **The first field ticked on a tag's page leaves the list of fields in view.** Reproduced with the table's read held back: the table above then pushed the list off the screen.
+- **`Ctrl+Z` after a blank line was tidied away undoes the change before it.** The line's own step stayed on the stack, so the key did nothing one could see. The line now goes by undoing the step that made it, a redone or restored line's too; a line that was there before keeps its steps.
+- **The interface zoom's keys do nothing on a phone**, where they were taken and nothing zoomed.
+- **A list with `- $$ tier` and `- price $$5` on a canvas card is text.** The closing sign has to end its line.
+- **A graph with no filter set that shows nothing says so**, not that only the journal is hidden.
+
+## For developers
+
+- **Typing in a palette or dialog opened from a block was dead in `npm run dev`.** StrictMode unmounts a layer once as it opens; `useGiveBackOnClose` took that for the close and kept the keys for the editor. `hold` ends the keeping.
+- `TURN_INTO_PRIORITY` names the toolbar's 94; `arrowsGoTo` ends its listener with its menu; the canvas toolbar keeps a rectangle in state and its virtual ref in a memo; `useSavedViews` has one chain for its two offers to take a change back; comments and checks that said nothing are gone.
+- `test-setup.ts` takes the painted list cursor away before each test, since what the first arrow key does depends on it.
+
+## Left out, with what was seen
+
+- **A sign of the cursor's row once the wheel has scrolled it away.** The row is unmounted, or mounted out of view: telling needs a script that tracks what is visible, and the next arrow key brings the row back.
+- **One call of `notifyUndoNewAction` for its three branches**: more than thirty assertions on the exact arguments would change for nothing seen.
+- **`redo`'s `saving.length > 0` guard** is needed: without it a redo no longer runs at once and the undo suite hangs.
+- **`toldBackground`** is needed: `useTheme` calls `rememberWindowBackground` from every empty state and diagram, and each call would send an event.
+- **`template` in `usePageTemplateMeta` and the sum in `PageHeader`**: written out, either puts `PageHeader` over the complexity cap it sits at.
+- **React's `flushSync` error on a page command**: seven commands from the palette, by click and by Enter, after an edit, on the dev server: the console stayed clean.
+
+## Shown red
+
+Each by `just falsify`, at the assertion meant for it: the four parts of the first `↓` rule; both Back handlers, and the phone condition; the footer in the sheet and in the popover; the scroll on a tag's page; the tidied line (its read, the create or restore guard, and restore alone); the zoom on a phone; the closing sign; the StrictMode close; the empty graph; the height cap of the right-click menu, which had no test. The hover test was red on the old themes.

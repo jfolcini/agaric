@@ -207,7 +207,7 @@ function NoMatches({
 }): React.ReactElement {
   const { t } = useTranslation()
   // The filter a space starts with is not one the user set.
-  const asOpened = filters.every((f) => f.type === 'excludeJournal')
+  const asOpened = filters.length === 1 && filters[0]?.type === 'excludeJournal'
   const message = seed
     ? t(seed.isTag ? 'graph.local.seedIsTag' : 'graph.local.seedHidden', { page: seed.label })
     : t(asOpened ? 'graph.onlyJournal' : 'graph.noMatches')

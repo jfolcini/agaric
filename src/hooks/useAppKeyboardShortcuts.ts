@@ -53,7 +53,7 @@ import {
   openNewPageDialog,
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
-import { isMac } from '@/lib/platform'
+import { isMac, isMobilePlatform } from '@/lib/platform'
 import { quitApp } from '@/lib/platform/window'
 import { leaveUnsavedField } from '@/lib/unsaved-field'
 import { isOverlayOpen, isPageCovered } from '@/stores/back-handlers'
@@ -431,6 +431,8 @@ function tryQuit(e: KeyboardEvent): boolean {
  * browser's zoom keys do.
  */
 function tryInterfaceZoom(e: KeyboardEvent): boolean {
+  // The zoom is a desktop's.
+  if (isMobilePlatform()) return false
   let direction: 1 | -1 | 0
   if (matchesShortcutBinding(e, 'interfaceZoomIn')) direction = 1
   else if (matchesShortcutBinding(e, 'interfaceZoomOut')) direction = -1
