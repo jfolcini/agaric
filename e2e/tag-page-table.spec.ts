@@ -25,7 +25,9 @@ import {
   installIpcRecorder,
   ipc,
   navigateToView,
+  orderedIds,
   pageTitle,
+  settleBackend,
   test,
   typeDate,
   waitForBoot,
@@ -304,7 +306,7 @@ test('New makes a page with the tag, or tags the page that has the title @pages'
   await page.getByRole('menuitem', { name: 'Remove #book' }).click()
   await expect(titles(table)).toHaveText(['Piranesi', 'Dune'])
   expect(await ipc<string[]>(page, 'list_tags_for_block', { blockId: old })).toEqual([])
-  await undoToast(page, '#book').last().click()
+  await undoToast(page, '#book is no longer on').click()
   await expect(titles(table)).toHaveText(['Piranesi', 'Dune', 'Solaris'])
 })
 
@@ -582,11 +584,19 @@ test('120 pages load in batches, and a heading sorts all of them, kept on the ta
   await waitForBoot(page)
   await installIpcRecorder(page)
   const book = await createTag(page, 'book', [RATING])
-  for (let n = 1; n <= 120; n++) {
-    const id = await createPage(page, `Book ${n}`)
-    await tag(page, id, book)
-    await setProperty(page, id, 'rating', { value_num: n })
-  }
+  const ids = orderedIds(120)
+  await ipc(page, 'create_blocks_batch', {
+    specs: ids.map((blockId, i) => ({
+      blockId,
+      blockType: 'page',
+      content: `Book ${i + 1}`,
+      parentId: null,
+      position: null,
+      typedProperties: { space: { value_ref: SPACE }, rating: { value_num: i + 1 } },
+    })),
+  })
+  await ipc(page, 'add_tags_by_ids', { blockIds: ids, tagId: book })
+  await settleBackend(page)
 
   const table = await openTag(page, 'book')
   await expect(titles(table)).toHaveCount(50)
@@ -694,9 +704,8 @@ test('a heading dragged or moved from its menu, and a hidden one, stay so after 
   await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', 'Series', ''])
 })
 
-test('headings filter by a page, a day and a checkbox, together, and the tag keeps it @pages', async ({
-  page,
-}) => {
+/** Four books, open in the table of their tag, and what opens a heading's filter and adds one. */
+async function openBooksToFilter(page: Page) {
   await waitForBoot(page)
   const book = await createTag(page, 'book', [
     { key: 'writer', type: 'ref' },
@@ -729,7 +738,13 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   }
   const ask = (what: string) => chooseSelectOption(page, 'What to ask', what)
   const add = () => form.getByRole('button', { name: 'Add', exact: true }).click()
+  return { table, form, openForm, ask, add }
+}
 
+test('headings filter by a page and a checkbox, together, and the tag keeps it @pages', async ({
+  page,
+}) => {
+  const { table, form, openForm, ask, add } = await openBooksToFilter(page)
   await openForm('Writer')
   await form.getByRole('button', { name: 'Frank Herbert' }).click()
   await add()
@@ -753,7 +768,10 @@ test('headings filter by a page, a day and a checkbox, together, and the tag kee
   await page.getByRole('button', { name: 'Remove filter Lent is checked' }).click()
   await page.getByRole('button', { name: 'Remove filter Writer is Frank Herbert' }).click()
   await expect(titles(table)).toHaveCount(4)
+})
 
+test('a heading filters by a day, or by there being none @pages', async ({ page }) => {
+  const { table, form, openForm, ask, add } = await openBooksToFilter(page)
   await openForm('Finished')
   await ask('is empty')
   await add()

@@ -9,6 +9,7 @@ import {
   expect,
   ipc,
   openPage,
+  orderedIds,
   outlastUndoGroup,
   rowOf,
   selectedCheckboxes,
@@ -33,18 +34,21 @@ async function openSeeded(page: Page, lines: string[]): Promise<string> {
     spaceId: SEED_IDS.SPACE_PERSONAL,
   })
   const parents = [pageId]
-  for (const text of lines) {
-    const depth = (text.length - text.trimStart().length) / 2
-    const { id } = await ipc<{ id: string }>(page, 'create_block', {
-      blockType: 'content',
-      content: text.trim(),
-      parentId: parents[depth],
-      index: null,
-      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-      blockId: null,
-    })
-    parents[depth + 1] = id
-  }
+  const ids = orderedIds(lines.length)
+  await ipc(page, 'create_blocks_batch', {
+    specs: lines.map((text, i) => {
+      const depth = (text.length - text.trimStart().length) / 2
+      const parentId = parents[depth]
+      parents[depth + 1] = ids[i] as string
+      return {
+        blockId: ids[i],
+        blockType: 'content',
+        content: text.trim(),
+        parentId,
+        position: null,
+      }
+    }),
+  })
   await settleBackend(page)
   await openPage(page, PAGE)
   return pageId

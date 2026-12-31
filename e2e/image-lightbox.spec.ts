@@ -26,6 +26,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  atRest,
   attachFile,
   centerOf,
   drawnPng,
@@ -339,9 +340,7 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
     await expect(page.getByTestId('image-resize-wrapper')).toHaveCount(2, { timeout: 10_000 })
     await page.getByRole('button', { name: 'Open image photo-a.png in full screen' }).tap()
     await expect(page.getByTestId('lightbox-counter')).toHaveText('1 of 2')
-    await page
-      .getByRole('dialog')
-      .evaluate((el) => Promise.all(el.getAnimations().map((zoom) => zoom.finished)))
+    await atRest(page.getByRole('dialog'))
 
     // A disabled arrow takes no taps, so each is probed while it is live.
     await expect44(page.getByTestId('lightbox-next'), 'next')
@@ -412,9 +411,7 @@ async function openCaptioned(
   await open.first().click()
   const picture = page.getByTestId('lightbox-image')
   await expect(picture).toBeVisible()
-  await page
-    .getByRole('dialog')
-    .evaluate((el) => Promise.all(el.getAnimations().map((opening) => opening.finished)))
+  await atRest(page.getByRole('dialog'))
   return picture
 }
 

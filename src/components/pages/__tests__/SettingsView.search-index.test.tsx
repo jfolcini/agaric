@@ -12,10 +12,12 @@ import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { SettingsView } from '@/components/pages/SettingsView'
+import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { settingRowLabel } from '@/hooks/useLandOnSetting'
 import type { MirrorStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { DEFAULT_SHORTCUTS } from '@/lib/keyboard-config/catalog'
 import { isMobilePlatform } from '@/lib/platform'
 import { queryClient } from '@/lib/query-client'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS } from '@/lib/settings-index'
@@ -104,9 +106,30 @@ it.each(SECTIONS)(
 
 it.each(SECTIONS)('%s on a %s has no a11y violations', async (tab, device) => {
   const { container, expectSameRows } = await openSection(tab, device)
+  if (tab === 'keyboard') {
+    // One shortcut stands for the list, which is audited below, a category at a time.
+    fireEvent.change(screen.getByRole('textbox', { name: t('keyboard.filterLabel') }), {
+      target: { value: t('keyboard.undoLastPageOp') },
+    })
+    expect(screen.getAllByTestId('kbd-keys-column')).toHaveLength(1)
+  }
   expect(await axe(container)).toHaveNoViolations()
   expectSameRows()
 })
+
+it.each([...new Set(DEFAULT_SHORTCUTS.map(({ category }) => category))])(
+  'the shortcuts of %s have no a11y violations',
+  async (category) => {
+    const { container } = render(<KeyboardTab />)
+    fireEvent.change(screen.getByRole('textbox', { name: t('keyboard.filterLabel') }), {
+      target: { value: t(category) },
+    })
+    const listed = DEFAULT_SHORTCUTS.filter((shortcut) => shortcut.category === category)
+    const group = screen.getByRole('heading', { name: t(category) }).parentElement as HTMLElement
+    expect(within(group).getAllByTestId('kbd-keys-column')).toHaveLength(listed.length)
+    expect(await axe(container)).toHaveNoViolations()
+  },
+)
 
 it('lands on the row the command palette asks for, before it is open and while it is', async () => {
   onTestFinished(() => void vi.unstubAllGlobals())

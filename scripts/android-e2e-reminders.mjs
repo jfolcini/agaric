@@ -141,7 +141,8 @@ async function main() {
   await waitFor(`'${TASK}' never reached the journal`, (nodes) =>
     labelled(ADD_BLOCK)(nodes) && box(TODO)(nodes) ? onTask(nodes) : undefined,
   )
-  // On a screen this small the capture's message lies over the slash menu and takes its tap.
+  // On a screen this small the capture's message can lie over the task, and a tap on it can hit
+  // its Undo.
   await waitFor("the capture's message did not go away", (nodes) =>
     labelled(CAPTURED)(nodes) ? undefined : onTask(nodes),
   )

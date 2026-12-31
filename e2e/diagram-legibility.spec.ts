@@ -7,6 +7,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import {
+  atRest,
   expect,
   expect44,
   focusBlockById,
@@ -194,7 +195,7 @@ test('a tall diagram is capped inline and shows the fade, and its viewer fits it
   await page.getByTestId('diagram-expand').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('diagram-viewer-zoom')).toBeVisible()
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  await atRest(page.locator('html'))
   const copy = await boxOf(page.getByTestId('diagram-viewer-copy'))
   const surface = await boxOf(page.getByTestId('diagram-viewer-surface'))
   expect(surface.y).toBeGreaterThanOrEqual(copy.y + copy.height)
@@ -594,9 +595,7 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
     await openPage(page, 'Projects')
     const host = page.locator('.group\\/diagram:has([data-testid="mermaid-diagram"])')
     const { viewer } = await openViewer(page, host, false)
-    await viewer.evaluate((el) =>
-      Promise.all(el.getAnimations().map((opening) => opening.finished)),
-    )
+    await atRest(viewer)
     const surface = page.getByTestId('diagram-viewer-surface')
     const fitted = await boxOf(surface)
     const at = { x: fitted.x + fitted.width * 0.9, y: fitted.cy }

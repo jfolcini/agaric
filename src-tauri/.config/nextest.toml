@@ -166,6 +166,12 @@ slow-timeout = { period = "30s", terminate-after = 6 }
 filter = 'test(=pulled_vault_writes::writes_on_a_pulled_vault_6811)'
 slow-timeout = { period = "60s", terminate-after = 15 }
 
+# `query::scale_tests::filters_over_100k_blocks` prints how long each filter takes
+# over 100K blocks and bounds none of it. Its time is the queries, not the seed.
+[[profile.default.overrides]]
+filter = 'test(=query::scale_tests::filters_over_100k_blocks)'
+slow-timeout = { period = "30s", terminate-after = 4 }
+
 # As long as `EVERYDAY_HISTORIES` says; the weekly `random-histories` lane asks
 # for thousands.
 [[profile.default.overrides]]

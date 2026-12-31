@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { focusBlock, saveBlock } from './editor'
 import { expect } from './fixtures'
+import { atRest } from './gestures'
 import { waitForBoot } from './navigation'
 import { activePopover, activeSheet } from './overlays'
 
@@ -78,7 +79,7 @@ export async function openFindInPageMobile(page: Page): Promise<Locator> {
     .click()
   const sheet = page.getByTestId('search-sheet')
   await expect(sheet.getByTestId('in-page-find-input')).toBeVisible()
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((slide) => slide.finished)))
+  await atRest(sheet)
   return sheet
 }
 

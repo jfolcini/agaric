@@ -10,7 +10,7 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { centerOf, expect, test, waitForBoot, withTouch } from './helpers'
+import { atRest, centerOf, expect, test, waitForBoot, withTouch } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -32,7 +32,7 @@ async function openDatePicker(page: Page): Promise<Locator> {
   const picker = page.getByRole('dialog', { name: 'Date picker' })
   await expect(picker).toBeVisible()
   // A sheet measured mid-slide is not where it rests.
-  await picker.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await atRest(picker)
   return picker
 }
 
