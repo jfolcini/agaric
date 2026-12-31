@@ -261,7 +261,7 @@ export function literalLines(view: EditorView, text: string, link?: boolean): Sl
   lines.forEach((line, index) => {
     if (index > 0 && hardBreak) nodes.push(hardBreak.create())
     const href = link && isOneAddress(line) ? line.trim() : ''
-    const mark = href === '' ? undefined : schema.marks['link']?.create({ href })
+    const mark = schema.marks['link']?.create({ href })
     const at = line.indexOf(href)
     const around = [line.slice(0, at), line.slice(at + href.length)] as const
     if (around[0] !== '') nodes.push(schema.text(around[0]))

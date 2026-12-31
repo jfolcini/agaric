@@ -263,9 +263,8 @@ function landNodes(
 ): number[] {
   const tr = view.state.tr.setMeta(LANDED, true)
   const room = roomKey.getState(view.state)
-  // One undo with what made room for it, else its own, apart from what was typed just before.
-  if (room) tr.setMeta('appendedTransaction', room).setMeta(roomKey, null)
-  else closeHistory(tr)
+  // One undo with what made room for it.
+  tr.setMeta('appendedTransaction', room).setMeta(roomKey, null)
   // Whole blocks deleted leave an empty one in their place.
   const { $from } = tr.deleteSelection().selection
   const block = $from.node(1)
@@ -458,7 +457,6 @@ export function caretAtJoin(
   const { $head } = selection
   const caretIn = $head.depth < 1 ? null : blockIdOf($head.node(1))
   const left = caretIn !== paste.blockId && holdsId(doc, paste.blockId)
-  if (left && typed === '') return
   let at = -1
   doc.forEach((node, pos) => {
     if (blockIdOf(node) === ids.at(-1)) at = pos
@@ -493,8 +491,8 @@ function outsideHtml(html: string): Element | null {
 
 export interface PagePasteOptions {
   lists: PageListSource | undefined
-  /** A block's task state, for the lines pasted into an empty task; none has none. */
-  todoStateOf: ((id: string) => TodoState | null) | undefined
+  /** A block's task state, for the lines pasted into an empty task. */
+  todoStateOf: (id: string) => TodoState | null
   /** Takes a paste for block mode's block path; none keeps every paste in the document. */
   blockPath: ((paste: BlockPathPaste) => void) | undefined
 }
@@ -518,7 +516,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     // and by the `handlePaste` that reads it, as `pasteOwn` fires none.
     let plainText: string | null = null
     // Whether this paste is lines of *Edit as Markdown*, which are Markdown as they are.
-    let fromBuffer = false
+    let fromBuffer: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
     const pasteOwn = (view: EditorView, html: string): boolean => view.pasteHTML(html)
@@ -526,7 +524,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     const forBlock = (text: string, selection: Selection): string => {
       const id = selection.$from.depth === 0 ? null : blockIdOf(selection.$from.node(1))
       if (id === null || !leavesBlank(selection)) return text
-      return asLinesOf(text, todoStateOf?.(id) ?? null, lists?.lists.shownStyleOf(id) ?? 'none')
+      return asLinesOf(text, todoStateOf(id), lists?.lists.shownStyleOf(id) ?? 'none')
     }
     /** Paste `text`, what `html` holds as Document text. */
     const pasteDocument = (view: EditorView, html: string, text: string, ours: boolean): void => {

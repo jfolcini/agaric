@@ -6,8 +6,8 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import type { Editor } from '@tiptap/core'
-import { AllSelection, NodeSelection } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AllSelection, NodeSelection, type Transaction } from '@tiptap/pm/state'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
@@ -21,9 +21,9 @@ import {
   posIn,
   rowsOf,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
-import { listSource } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { FakeTasks, listSource } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { PageLists } from '@/editor/page-mode/page-lists'
-import { pastedBlocks } from '@/editor/page-mode/page-paste'
+import { AS_TEXT, isPaste, pastedBlocks } from '@/editor/page-mode/page-paste'
 import { leadingTask } from '@/editor/page-mode/page-tasks'
 import type { LinkMetadata } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -372,12 +372,12 @@ describe('pasting Markdown text in page mode', () => {
   })
 
   it('reads one line as block mode does, the signs of a name or a path in it kept', () => {
-    const ed = open([[A, 0, 'ab']])
-    caret(ed, 0, 1)
+    const ed = open([[A, 0, 'a b']])
+    caret(ed, 0, 2)
 
     paste(ed, '__init__ in C:\\.x')
 
-    expect(ed.state.doc.textContent).toBe('a__init__ in C:\\.xb')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a \\_\\_init\\_\\_ in C:\\\\.xb']])
   })
 
   it('reads one line’s marks: `**x**` lands bold, and a bare URL as a link', () => {
@@ -494,6 +494,23 @@ describe('pasting Markdown text in page mode', () => {
       ed.commands.insertContent('!')
       expect(rowsOf(ed.state.doc)).toEqual([[A, 0, filled.replace('| w |', '| w! |')]])
     }
+  })
+
+  it('fills a table’s cells with a row of cells whose text has Markdown in it', () => {
+    const ed = open([[A, 0, '| a | b |\n| --- | --- |\n| 1 | 2 |']])
+    let at = 0
+    ed.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === '1') at = pos
+    })
+    ed.commands.setTextSelection(at)
+
+    paste(ed, '**x**\ty')
+
+    const cells: string[] = []
+    ed.state.doc.descendants((node) => {
+      if (node.type.name === 'tableCell') cells.push(node.textContent)
+    })
+    expect(cells).toEqual(['**x**', 'y'])
   })
 
   it('keeps code pasted in a table’s cell in that cell, and gives it a block anywhere else', async () => {
@@ -679,6 +696,31 @@ describe('pasting Markdown text in page mode', () => {
     expect(lists.styleOf(N1)).toBe('ordered')
   })
 
+  it('leaves the lines pasted after the text of a list block lines of it', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, 'x ']])
+    lists.want(A, 'ordered')
+    caret(ed, 0, 2)
+
+    paste(ed, 'Alpha\nBeta')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'x Alpha\nBeta']])
+  })
+
+  it('makes each plain line pasted into an empty task one more task', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const lists = listSource(new PageLists({}, [{ id: A, depth: 0 }], () => true))
+    editor = openPage([[A, 0, '']], idMinter(), undefined, lists, tasks)
+    caret(editor, 0, 0)
+
+    paste(editor, 'Alpha\nBeta')
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, '\\[ \\] Alpha'],
+      [N1, 0, '\\[ \\] Beta'],
+    ])
+  })
+
   it('reads a line after `•` as a list item, and code as one block with its lines', () => {
     const { editor: ed, lists } = openWithLists([[A, 0, '']])
     caret(ed, 0, 0)
@@ -712,6 +754,8 @@ describe('pasting Markdown text in page mode', () => {
     ['in a line', '<p>before <img alt="x" src="SRC"></p>', 'before x', 'before'],
     ['alone, with what describes it', '<img alt="logo" src="SRC">', 'logo', ''],
   ])('leaves no bytes of a picture %s in the text', (_, html, plain, text) => {
+    const warn = vi.spyOn(logger, 'warn')
+    onTestFinished(() => warn.mockRestore())
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
     const files: string[] = []
@@ -724,6 +768,7 @@ describe('pasting Markdown text in page mode', () => {
     expect(files).toEqual(['image.png'])
     expect(JSON.stringify(ed.getJSON())).not.toContain('base64')
     expect(ed.state.doc.textContent.trim()).toBe(text)
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('reads one numbered line as its numbered block, as block mode does (#6190)', () => {
@@ -1057,6 +1102,18 @@ describe('HTML pasted in page mode', () => {
     await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a<u>under</u>b']]))
   })
 
+  it.each([
+    ['a no-break space', '<p>10&nbsp;km</p>', 'a10\u00A0kmb'],
+    ['a weight given by a style', '<p style="font-weight:700">w</p>', 'a**w**b'],
+  ])('keeps %s in one line of HTML, which Markdown text would lose', (_, html, line) => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    pasteHtml(ed, html, 'x')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, line]])
+  })
+
   it('keeps HTML paragraphs pasted into a list in a block’s content to ProseMirror’s own paste', async () => {
     const ed = open([[A, 0, '- item']])
     caret(ed, 0, 2 + 'item'.length)
@@ -1074,6 +1131,15 @@ describe('HTML pasted in page mode', () => {
     pasteHtml(ed, '<p data-pm-slice="1 1 []">x\\*y</p>', 'x\\*y')
 
     expect(ed.state.doc.textContent).toBe('ax\\*yb')
+  })
+
+  it('keeps the look of one line beside a copy of another editor, whatever signs its text holds', () => {
+    const ed = open([[A, 0, 'a b']])
+    caret(ed, 0, 2)
+
+    pasteHtml(ed, '<p data-pm-slice="1 1 []"><code>**x**</code></p>', '**x**')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a `**x**`b']])
   })
 
   it('makes each item of a list a block once with no list styles to give', async () => {
@@ -1162,6 +1228,7 @@ describe('where a paste in page mode lands in a line (#7964)', () => {
   it.each([
     ['lines that read as one paragraph, at its end', '**a**\nb', 11, [[0, 'beforeafter**a**\nb']]],
     ['a heading in a line', '# Head - x', 6, [[0, 'before# Head - xafter']]],
+    ['a heading with a line of spaces after it', '# **H**\n  ', 6, [[0, 'before# **H**after']]],
     ['a dash alone', '- ', 11, [[0, 'beforeafter- ']]],
   ])('%s joins its text', (_, text, at, rows) => {
     expect(pastedInLine(text, at)).toEqual(rows)
@@ -1336,6 +1403,49 @@ describe('a nested list pasted again in page mode (#7964)', () => {
       [2, 'a'],
       [3, ''],
     ])
+  })
+})
+
+describe('what a transaction brings into the page (`PageModeEditor` reads a pasted `[ ]` as a task)', () => {
+  /** Run `act` on a page holding `ab`, the caret between; the transactions that changed it. */
+  function changes(act: (ed: Editor) => void): Transaction[] {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    const made: Transaction[] = []
+    ed.on('transaction', ({ transaction }) => {
+      if (transaction.docChanged) made.push(transaction)
+    })
+    act(ed)
+    return made
+  }
+
+  it.each<[string, (ed: Editor) => void]>([
+    ['one line with marks', (ed) => paste(ed, '**x**')],
+    ['a word, by ProseMirror’s own paste', (ed) => paste(ed, 'x')],
+    ['blocks', (ed) => paste(ed, '- x\n- y')],
+    [
+      'words dragged within the page, by ProseMirror’s own drop',
+      (ed) => ed.view.dispatch(ed.state.tr.insertText('x').setMeta('uiEvent', 'drop')),
+    ],
+  ])('%s: is pasted', (_, act) => {
+    expect(changes(act).map((tr) => [isPaste(tr), tr.getMeta(AS_TEXT)])).toEqual([
+      [true, undefined],
+    ])
+  })
+
+  it('a letter typed is not pasted, and a plain-text paste (Shift) is text', () => {
+    expect(changes((ed) => ed.commands.insertContent('x')).map(isPaste)).toEqual([false])
+    const plain = changes((ed) => ed.view.pasteText('[ ] x'))
+    expect(plain.map((tr) => tr.getMeta(AS_TEXT))).toEqual([true])
+  })
+
+  it('a paste event with no clipboard is ProseMirror’s', () => {
+    const ed = open([[A, 0, 'ab']])
+    const event = Object.defineProperty(new Event('paste'), 'clipboardData', { value: null })
+    const taken = ed.view.someProp('handleDOMEvents', (on) =>
+      on.paste?.(ed.view, event as ClipboardEvent),
+    )
+    expect(taken).toBeFalsy()
   })
 })
 
@@ -1529,6 +1639,7 @@ describe('lines copied from Edit as Markdown pasted in page mode', () => {
     ],
     ['one line goes in the text with its marks', 'ab', 1, ' a **b** ', [[0, 'a a **b** b']]],
     ['one line of plain text keeps its spaces', 'ab', 1, ' x ', [[0, 'a x b']]],
+    ['lines after `•` are no list', '', 0, '• a\n• b', [[0, '• a\n• b']]],
     ['lines in a list stay in it', '- item', 6, 'a\nb', [[0, '- itema\n  b']]],
     ['lines in code are its text', '```\nx\n```', 1, '- a\n- b', [[0, '```\nx- a\n- b\n```']]],
   ])('%s', (_, into, offset, source, rows) => {

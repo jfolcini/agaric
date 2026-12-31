@@ -989,6 +989,22 @@ describe('the caret once a paste landed, by the document alone', () => {
     expect([types, first.textContent]).toEqual([['horizontalRule', 'paragraph'], 'typed'])
   })
 
+  it('adds no line under a pasted divider when nothing was typed since', () => {
+    const ed = open([
+      { id: 'A', depth: 0, content: '---' },
+      { id: 'B', depth: 0, content: 'next' },
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 2))
+
+    caretAtJoin(ed.view, pasted, { ids: ['A'], after: '' })
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      ['A', 0, '---'],
+      ['B', 0, 'next'],
+    ])
+    expect(ed.state.selection.head).toBe(posIn(ed, 1, 2))
+  })
+
   it('stays where it is when the page is all selected, or the last block pasted is not shown yet', () => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
     ed.view.dispatch(ed.state.tr.setSelection(new AllSelection(ed.state.doc)))

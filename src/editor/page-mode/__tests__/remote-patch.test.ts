@@ -6,8 +6,9 @@
  * and a block deleted elsewhere while edited here is kept as a new block.
  */
 
-import type { Editor } from '@tiptap/core'
-import type { Transaction } from '@tiptap/pm/state'
+import type { Editor, JSONContent } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
@@ -27,7 +28,12 @@ import {
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { makeRoom } from '@/editor/page-mode/page-paste'
-import { createSaveState, type PageSaveState, savePage } from '@/editor/page-mode/page-save'
+import {
+  createSaveState,
+  noteCommitted,
+  type PageSaveState,
+  savePage,
+} from '@/editor/page-mode/page-save'
 import { applyRemote } from '@/editor/page-mode/remote-patch'
 
 const A = blockId(1)
@@ -317,6 +323,142 @@ describe('a block changed elsewhere', () => {
       [A, 0, 'alpha'],
       [B, 1, 'beta'],
     ])
+  })
+})
+
+// A commit writes what was typed as a property, a tag or a task without its text, and the reread
+// after it takes that text out of the document, outside the history the typing is in.
+describe('an undo of a line a commit took off', () => {
+  const HOME = 'context:: home'
+  const BREAK: JSONContent = { type: 'hardBreak' }
+  const BOLD: JSONContent = { type: 'text', text: 'x', marks: [{ type: 'bold' }] }
+  const words = (text: string): JSONContent => ({ type: 'text', text })
+  const step = (ed: Editor) => ed.view.dispatch(closeHistory(ed.state.tr))
+
+  /** Save what was typed, then write `A` as the last of `texts`, one change after the other. */
+  async function commit(page: Page, ...texts: string[]): Promise<void> {
+    await page.save()
+    const markdown = texts.at(-1) as string
+    await page.remote(async (backend) => {
+      await backend.edit(A, markdown)
+      noteCommitted(page.state, A, texts)
+    })
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, markdown]])
+  }
+
+  // Each line and the text beside it share a letter, which either could give up.
+  it.each<[string, string, number, JSONContent[]]>([
+    ['over', 'call mum', 0, [words(HOME), BREAK]],
+    ['under', 'banana', 6, [BREAK, words('assignee:: a')]],
+  ])('%s the text takes no letter of the text', async (_, text, offset, line) => {
+    const page = open([[A, 0, text]])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, offset), line)
+
+    await commit(page, text)
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, text]])
+  })
+
+  // The line reads the same taken off with the break before it or after it: the one typed goes.
+  it.each<[string, number, JSONContent[]]>([
+    ['at the start of the line below', 4, [words(HOME), BREAK]],
+    ['at the end of the line above', 3, [BREAK, words(HOME)]],
+  ])('typed %s joins no lines', async (_, offset, line) => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, offset), line)
+    step(page.ed)
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, 0), '#new ')
+
+    await commit(page, `one\n${HOME}\ncall mum`, 'one\ncall mum')
+    page.ed.commands.undo()
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
+  it('goes with the line it was typed before, and joins no lines', async () => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    const ASSIGNEE = 'assignee:: a'
+    for (const text of [ASSIGNEE, HOME]) {
+      page.ed.commands.insertContentAt(posIn(page.ed, 0, 4), [words(text), BREAK])
+      step(page.ed)
+    }
+
+    await commit(page, `one\n${HOME}\n${ASSIGNEE}\ncall mum`, 'one\ncall mum')
+    page.ed.commands.undo()
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
+  it('that was there when the page opened leaves the lines around it as they were', async () => {
+    const page = open([[A, 0, `one\n${HOME}\ncall mum`]])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, 3), '!')
+
+    await commit(page, 'one!\ncall mum')
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
+  // The line was there before the typing, so the break typed next to it is the one to keep.
+  it.each<[string, string, number, JSONContent[], string, string]>([
+    ['above', 'one\nmilk', 8, [BREAK, words('call mum')], 'one\ncall mum', 'one'],
+    [
+      'with the line above it, in',
+      'one\neggs\nmil',
+      12,
+      [words('k'), BREAK, words('call mum')],
+      'one\ncall mum',
+      'one',
+    ],
+    ['below', 'milk\neggs\ncall mum', 0, [words('one'), BREAK], 'one\ncall mum', 'call mum'],
+  ])('deleted elsewhere %s what was typed leaves no empty line', async (...args) => {
+    const [, text, at, typed, merged, left] = args
+    const page = open([[A, 0, text]])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), typed)
+
+    await commit(page, merged)
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
+  })
+
+  // Bold text keeps to itself where plain text runs into what follows it, so with the break gone
+  // the line is still there, beside a break that is not its own.
+  it.each<[string, number, JSONContent, number]>([
+    ['at the start of the line below', 4, BOLD, 5],
+    ['at the end of the line above', 3, BOLD, 3],
+  ])('whose break was typed %s in a step of its own joins no lines', async (_, at, value, brk) => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), value)
+    step(page.ed)
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, brk), BREAK)
+
+    await commit(page, 'one\ncall mum')
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, 'one\ncall mum']])
+  })
+
+  it('is looked for in the history alone: no other plugin hears of an undo', async () => {
+    const page = open([[A, 0, 'one\ncall mum']])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, 4), [words(HOME), BREAK])
+    const heard: boolean[] = []
+    page.ed.registerPlugin(
+      new Plugin({
+        key: new PluginKey('nothistory'),
+        appendTransaction: (transactions) => {
+          for (const tr of transactions) heard.push(tr.getMeta('addToHistory') !== false)
+          return null
+        },
+      }),
+    )
+
+    await commit(page, 'one\ncall mum')
+
+    expect(heard).toEqual([false])
   })
 })
 

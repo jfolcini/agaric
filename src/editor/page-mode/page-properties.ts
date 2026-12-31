@@ -75,7 +75,7 @@ export async function commitPageProperties(
   if (inlineProps.length === 0) return { refs: [], markdown }
   const refs: OpRef[] = []
   let written = markdown
-  let steps: string[] = []
+  let steps: string[]
   await commitInlineProperties({
     blockId: id,
     content: markdown,
