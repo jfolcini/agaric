@@ -107,14 +107,22 @@ pub struct TrashMatch {
 }
 
 /// The rows of the Trash in `deleted`, a space's deleted blocks, that hold
-/// `query`: the line it was found in, `None` for one of the row's own.
+/// every word of `query`: the line it was found in, `None` for one of the row's own.
 fn rows_with_text<'a>(deleted: &'a [BlockRow], query: &str) -> HashMap<&'a str, Option<String>> {
-    let query = fold_for_search(query.trim());
+    let query = fold_for_search(query);
+    let words: Vec<&str> = query.split_whitespace().collect();
+    let has_all = |text: &str| {
+        let text = fold_for_search(text);
+        words.iter().all(|word| text.contains(word))
+    };
     let line_with_query = |block: &BlockRow| -> Option<String> {
-        let mut lines = block.content.as_deref().unwrap_or_default().lines();
-        lines
-            .find(|line| fold_for_search(line).contains(&query))
-            .map(str::to_owned)
+        let text = block.content.as_deref().filter(|text| has_all(text))?;
+        // The words can stand on different lines; the first to hold one is shown then.
+        let line = text.lines().find(|line| has_all(line)).or_else(|| {
+            text.lines()
+                .find(|line| words.iter().any(|w| fold_for_search(line).contains(w)))
+        });
+        line.map(str::to_owned)
     };
     let by_id: HashMap<&str, &BlockRow> = deleted.iter().map(|b| (b.id.as_str(), b)).collect();
     // The parent, if it went to the Trash in the same delete; none for a row of the Trash.

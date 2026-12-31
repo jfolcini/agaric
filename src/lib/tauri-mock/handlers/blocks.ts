@@ -391,10 +391,17 @@ function deletedWith(row: Record<string, unknown>): Record<string, unknown>[] {
 
 /** What `search_trash` adds to a row it finds; `null` where neither it nor what went with it matches. */
 function trashMatch(row: Record<string, unknown>, query: string): { inside: string | null } | null {
-  const lineWithQuery = (b: Record<string, unknown>): string | undefined =>
-    ((b['content'] as string | null) ?? '')
-      .split('\n')
-      .find((line) => matchesSearchFolded(line, query))
+  const words = query.split(/\s+/)
+  const lineWithQuery = (b: Record<string, unknown>): string | undefined => {
+    const text = (b['content'] as string | null) ?? ''
+    const hasAll = (part: string) => words.every((word) => matchesSearchFolded(part, word))
+    if (!hasAll(text)) return undefined
+    const lines = text.split('\n')
+    return (
+      lines.find(hasAll) ??
+      lines.find((line) => words.some((word) => matchesSearchFolded(line, word)))
+    )
+  }
   if (lineWithQuery(row) !== undefined) return { inside: null }
   const below = deletedWith(row).toSorted((x, y) => compareSortKeys(idKey(x), idKey(y)))
   const inside = below.map(lineWithQuery).find((line) => line !== undefined)

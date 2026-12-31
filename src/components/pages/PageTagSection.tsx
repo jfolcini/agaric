@@ -22,7 +22,6 @@ import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTagColorStyle } from '@/hooks/useTagColorStyle'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
-import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { dashedTagName } from '@/lib/name-tokens'
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
@@ -202,11 +201,7 @@ export function PageTagSection({
             {appliedTags.length === 0 && t('pageHeader.tag')}
           </Button>
         </PopoverTrigger>
-        <MenuPopoverContent
-          className="space-y-2 p-3"
-          aria-label={t('pageHeader.tagPicker')}
-          onCloseAutoFocus={keepFocusThatMovedOn}
-        >
+        <MenuPopoverContent className="space-y-2 p-3" aria-label={t('pageHeader.tagPicker')}>
           <div className="flex items-center gap-1">
             <Input
               ref={tagInputRef}
