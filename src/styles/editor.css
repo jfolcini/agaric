@@ -451,10 +451,12 @@
   overflow-wrap: break-word;
   word-break: break-word;
 }
-/* A divider is in the middle of its row, which is as high as a line of text. */
+/* A divider is in the middle of its row, which is as high as a line of text: it has no
+   capitals for the row's lift (`--frame-lift`) to centre. */
 .sortable-block .block-static:has(> hr) {
   display: grid;
   align-content: center;
+  padding-top: calc(var(--block-pad) + 2 * var(--frame-lift));
   min-height: calc(var(--block-first-line) + 2 * var(--block-pad));
 }
 
