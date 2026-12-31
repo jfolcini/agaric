@@ -45,8 +45,13 @@ export function rememberFocus(): RememberedFocus {
   const element = document.activeElement
   const layer = element?.closest('[role="menu"], [role$="dialog"]')
   const opener = layer ? openers.get(layer) : undefined
-  // A block that is still opening has no caret to hold yet, and the layer keeps it from one.
-  const opening = element === document.body ? useBlockStore.getState().focusedBlockId : null
+  // A block that is still opening has no caret to hold yet, and the layer keeps it from one. The
+  // click that opens it leaves the focus on the page's scroller, or nowhere.
+  const { focusedBlockId } = useBlockStore.getState()
+  const opening =
+    element === document.body || element?.querySelector(`[data-block-id="${focusedBlockId}"]`)
+      ? focusedBlockId
+      : null
   const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
   let release: (() => void) | null = null
   const hold = () => {

@@ -146,6 +146,8 @@ describe('MoveToPageDialog', () => {
 
   it('takes no Enter for a row of the text before', async () => {
     const user = userEvent.setup()
+    // The search can start while a slow machine types.
+    searchPages.mockReturnValue(new Promise(() => {}))
     open()
     await user.type(field(), 'Por{Enter}')
     expect(rows()).toEqual(['Mon, Jan 5, 2026', 'House'])

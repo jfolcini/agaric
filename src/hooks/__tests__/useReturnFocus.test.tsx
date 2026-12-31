@@ -161,6 +161,25 @@ describe('useReturnFocus', () => {
       return editor
     }
 
+    it('goes to the editor that opened behind the layer, its click having focused the scroller', async () => {
+      onTestFinished(() => useBlockStore.getState().setFocused(null))
+      render(
+        <div data-testid="scroller" tabIndex={-1}>
+          <div data-block-id="BLOCK" />
+        </div>,
+      )
+      const scroller = screen.getByTestId('scroller')
+      scroller.focus()
+      useBlockStore.getState().setFocused('BLOCK')
+      const { rerender } = render(<Layer open />)
+      const editor = focusedEditor()
+      scroller.firstElementChild?.append(editor.view.dom)
+      screen.getByLabelText('Field').focus()
+      rerender(<Layer open={false} />)
+      await anExit()
+      expect(editor.view.dom).toHaveFocus()
+    })
+
     it('keeps what is typed before the caret is back, and types it there', async () => {
       const editor = focusedEditor()
       const { rerender } = render(<Layer open />)
