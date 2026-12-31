@@ -235,6 +235,7 @@ describe('graph worker under reduced motion', () => {
     const r = rendered()
     send({
       type: 'start',
+      request: 1,
       nodes: r.simNodes.map((n) => ({ id: n.id, label: n.label, degree: n.degree ?? 0 })),
       edges: EDGES.map((e) => ({ source: 'hub', target: e.target as string, ref_count: 1 })),
       width: r.width,
@@ -262,12 +263,13 @@ describe('graph worker under reduced motion', () => {
     const moved = rendered().simNodes.slice(0, 3)
     send({
       type: 'update',
+      request: 2,
       nodes: moved.map((n) => ({ id: n.id, label: n.label, degree: 1, x: 10, y: 20 })),
       edges: [{ source: 'hub', target: 'a', ref_count: 1 }],
     })
     expect(posted.map((m) => m.type)).toEqual(['done'])
 
-    send({ type: 'resize', width: 400, height: 300 })
+    send({ type: 'resize', request: 3, width: 400, height: 300 })
     expect(posted.map((m) => m.type)).toEqual(['done', 'done'])
 
     await afewFrames()
@@ -329,6 +331,7 @@ describe('graph worker under reduced motion', () => {
     const grown = rendered(GROWN_NODES, GROWN_EDGES).simNodes
     send({
       type: 'update',
+      request: 2,
       nodes: grown.map((n, i) =>
         Object.assign(
           { id: n.id, label: n.label, degree: n.degree ?? 0 },
@@ -342,7 +345,7 @@ describe('graph worker under reduced motion', () => {
       GROWN_NODES.map((n) => n.id),
     )
 
-    send({ type: 'resize', width: 400, height: 300 })
+    send({ type: 'resize', request: 3, width: 400, height: 300 })
     expectLinksSettled(
       lastDone(),
       GROWN_NODES.map((n) => n.id),

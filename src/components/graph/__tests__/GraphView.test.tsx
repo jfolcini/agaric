@@ -253,7 +253,7 @@ class MockWorker {
       // Deliver asynchronously (like a real worker)
       queueMicrotask(() => {
         if (!this.terminated) {
-          this.emit('message', { data: { type: 'done', positions, count } })
+          this.emit('message', { data: { type: 'done', request: data.request, positions, count } })
         }
       })
     }

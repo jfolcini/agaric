@@ -2,6 +2,10 @@
  * Shared message types for the graph force-simulation WebWorker protocol.
  *
  * Imported by both `graph-worker.ts` (worker thread) and `GraphView.tsx` (main thread).
+ *
+ * `request` numbers every `start`, `update` and `resize`, and the positions that
+ * answer one carry its number: those of an older request are of another node order
+ * or canvas, and can still be on their way when the next is made.
  */
 
 // ── Inbound messages (main → worker) ─────────────────────────────────
@@ -21,6 +25,7 @@ export interface WorkerEdgeInput {
  */
 export interface WorkerStartMessage {
   type: 'start'
+  request: number
   nodes: WorkerNode[]
   keptSettled: boolean
   reducedMotion: boolean
@@ -51,6 +56,7 @@ export interface WorkerStopMessage {
  */
 export interface WorkerUpdateMessage {
   type: 'update'
+  request: number
   nodes: WorkerNode[]
   edges: WorkerEdgeInput[]
 }
@@ -88,6 +94,7 @@ export interface WorkerDragMessage {
  */
 export interface WorkerResizeMessage {
   type: 'resize'
+  request: number
   width: number
   height: number
 }
@@ -121,12 +128,14 @@ export interface NodePosition {
  */
 export interface WorkerTickMessage {
   type: 'tick'
+  request: number
   positions: Float32Array
   count: number
 }
 
 export interface WorkerDoneMessage {
   type: 'done'
+  request: number
   positions: Float32Array
   count: number
 }

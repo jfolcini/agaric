@@ -26,7 +26,10 @@ class RecordingWorker {
   constructor() {
     RecordingWorker.last = this
   }
-  postMessage(): void {}
+  private request = 0
+  postMessage(message: { request?: number }): void {
+    this.request = message.request ?? this.request
+  }
   addEventListener(type: string, handler: (event: { data: unknown }) => void): void {
     if (type === 'message') this.onMessage = handler
   }
@@ -34,7 +37,12 @@ class RecordingWorker {
   terminate(): void {}
   emit(type: 'tick' | 'done', points: Array<[number, number]>): void {
     this.onMessage?.({
-      data: { type, positions: new Float32Array(points.flat()), count: points.length },
+      data: {
+        type,
+        request: this.request,
+        positions: new Float32Array(points.flat()),
+        count: points.length,
+      },
     })
   }
 }
