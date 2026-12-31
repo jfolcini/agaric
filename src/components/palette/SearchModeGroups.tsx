@@ -13,6 +13,7 @@ import { markWords, SnippetHighlight } from '@/components/search/SnippetHighligh
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import { stripBlockMarker } from '@/lib/block-type-convert'
 import { displayPageTitle } from '@/lib/date-utils'
 import { isQueryBlockText } from '@/lib/query-utils'
 
@@ -94,7 +95,7 @@ export function SearchModeGroups({
                   <span className="text-muted-foreground">{t('search.queryBlock')}</span>
                 ) : block.snippet != null && block.snippet.length > 0 ? (
                   <SnippetHighlight
-                    snippet={block.snippet}
+                    snippet={stripBlockMarker(block.snippet)}
                     maxLead={phoneLayout ? 24 : 48}
                     className="truncate font-note bidi-plaintext"
                   />

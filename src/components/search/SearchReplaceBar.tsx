@@ -63,7 +63,7 @@ function statusText(t: TFunction, mode: SearchReplaceMode, replace: SearchReplac
   if (mode.unavailable === 'noText') return t('search.replace.noText')
   if (replace.state.kind === 'loading') return t('search.replace.loading')
   if (replace.state.kind === 'tooMany') return t('search.replace.tooMany')
-  const none = replace.state.blocks === 0 ? [t('search.replace.none')] : []
+  const none = replace.state.blocks === 0 ? [replace.replaced ?? t('search.replace.none')] : []
   return [...none, ...skipNotes(t, replace)].join(' · ')
 }
 

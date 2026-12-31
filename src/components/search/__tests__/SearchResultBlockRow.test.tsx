@@ -130,6 +130,29 @@ describe('SearchResultBlockRow', () => {
     expect(marks[0]?.textContent).toBe('alpha')
   })
 
+  it.each([
+    ['content', `## ${OPEN}Kitchen${CLOSE}`, 'Kitchen'],
+    ['content', `> [!NOTE] the ${OPEN}Kitchen${CLOSE}`, 'the Kitchen'],
+    // The sign itself is what was looked for.
+    ['content', `${OPEN}1${CLOSE}. Kitchen`, '1. Kitchen'],
+    // A page's name has no signs.
+    ['page', `1. ${OPEN}Kitchen${CLOSE}`, '1. Kitchen'],
+  ])(
+    'shows the snippet of a %s without the sign it starts with: %j',
+    (block_type, snippet, shown) => {
+      render(
+        <ul>
+          <SearchResultBlockRow
+            row={makeRow({ block_type, snippet, content: snippet })}
+            isFocused={false}
+            onClick={vi.fn()}
+          />
+        </ul>,
+      )
+      expect(screen.getByRole('option').querySelector('.line-clamp-2')?.textContent).toBe(shown)
+    },
+  )
+
   it('falls back to `row.content` when `snippet` is null', () => {
     render(
       <ul>

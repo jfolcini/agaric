@@ -99,6 +99,8 @@ export interface SearchReplaceMode {
   /** The row is open and the search can be replaced in. */
   active: boolean
   find: string
+  /** The search as typed, which a tick and what was replaced belong to. */
+  key: string
   /** The in-page matcher for `find`, under the case and whole-word toggles. */
   scan: ScanQuery | null
   /** The search to run for candidates, in place of the typed one. */
@@ -193,6 +195,7 @@ export function useSearchReplaceMode(
     unavailable,
     active,
     find,
+    key: tickKey,
     scan,
     searchAst,
     searchToggles: active ? CANDIDATE_TOGGLES : toggles,
@@ -224,6 +227,8 @@ export interface SearchReplace {
   /** Page titles and tag names the text occurs in, which stay as they are. */
   skippedNames: number
   busy: boolean
+  /** What the last run wrote, until the search changes. */
+  replaced: string | null
   /** Write every ticked row. Resolves once the run has been reported. */
   run: () => Promise<void>
 }
@@ -255,6 +260,7 @@ export function useSearchReplace({
 }): SearchReplace {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
+  const [last, setLast] = useState({ key: '', message: '' })
   const { matchesOf, isNameMatch, isTicked, active } = mode
   const replaceable = active ? candidates.filter((row) => matchesOf(row).ranges.length > 0) : []
   const skippedMatches = active ? candidates.reduce((n, row) => n + matchesOf(row).skipped, 0) : 0
@@ -307,6 +313,7 @@ export function useSearchReplace({
         notify.info(message)
       } else {
         recordOffPage(pageIds, op_refs)
+        setLast({ key: mode.key, message: t('search.replace.done', counts(written)) })
         const undo = () => void takeBack(pageIds, op_refs).then(reload)
         offerUndo(message, op_refs, undo, { kind: 'success' })
       }
@@ -323,6 +330,7 @@ export function useSearchReplace({
     skippedMatches,
     skippedNames,
     busy,
+    replaced: last.key === mode.key ? last.message : null,
     run,
   }
 }

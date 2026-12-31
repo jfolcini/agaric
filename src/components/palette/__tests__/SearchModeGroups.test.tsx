@@ -33,12 +33,12 @@ function blockRow(content: string): SearchBlockRow {
   }
 }
 
-function renderGroups(content: string) {
+function renderGroups(content: string, snippet: string | null = null) {
   const group: PaletteGroup = {
     pageId: 'PAGE_1',
     pageTitle: 'Roadmap',
     hasPageNameMatch: false,
-    matches: [blockRow(content)],
+    matches: [{ ...blockRow(content), snippet }],
     surplus: 0,
     score: 1,
   }
@@ -74,6 +74,11 @@ describe('SearchModeGroups', () => {
   it('names a query block, whose text is code', () => {
     renderGroups('{{query tag:#road}}')
     expect(screen.getByTestId('palette-block-BLOCK_1')).toHaveTextContent(/^Query$/)
+  })
+
+  it('shows a hit without the sign its block starts with', () => {
+    renderGroups('## Audit', `## ${'\u{E000}'}Audit${'\u{E001}'}`)
+    expect(screen.getByTestId('palette-block-BLOCK_1')).toHaveTextContent(/^Audit$/)
   })
 
   it('marks the typed text in the title', () => {
