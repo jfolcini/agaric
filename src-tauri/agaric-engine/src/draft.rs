@@ -1,15 +1,14 @@
 //! Block draft writer — autosave buffer for in-progress edits.
 //!
 //! Every ~2 seconds during active typing the frontend calls
-//! [`autosave_draft`](crate::draft::autosave_draft) to
+//! [`autosave_draft`] to
 //! persist the current editor content into the `block_drafts` table. On
 //! blur / window-focus-loss the frontend calls
-//! [`flush_draft`](crate::draft::flush_draft) which writes a
+//! [`flush_draft`] which writes a
 //! proper `edit_block` op and removes the draft row.
 //!
 //! A draft is never synced. One kept for a block the engine lacks is merged into
-//! the block by the import that brings it
-//! ([`merge_arrived_drafts`](crate::draft::merge_arrived_drafts)).
+//! the block by the import that brings it ([`merge_arrived_drafts`]).
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 

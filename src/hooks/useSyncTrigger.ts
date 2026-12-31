@@ -28,11 +28,11 @@ import { useSyncStore } from '@/stores/sync'
  * The source is backend epoch-ms (or null); `PeerInfo.lastSyncedAt` is the
  * ISO-string form the store documents and its tests assert.
  *
- * It reads `MAX(synced_at, streamed_at)`, matching the device list.
- * `synced_at` alone is the puller's clock — a device that only ever succeeds
- * as responder never advances it (#610 forbids the streamer touching it), so
- * the StatusPanel and sidebar Sync row showed "never synced" for a peer that
- * was syncing on every tick.
+ * It reads `MAX(synced_at, streamed_at)`: the app-wide "last synced" is the
+ * last time anything synced, either way. `synced_at` alone is the puller's
+ * clock — a device that only ever succeeds as responder never advances it (#610
+ * forbids the streamer touching it), so the StatusPanel and sidebar Sync row
+ * showed "never synced" for a peer that was syncing on every tick.
  */
 export function mapPeerRefToInfo(row: PeerRef): PeerInfo {
   const lastActivity = lastSyncActivityAt(row)
@@ -167,7 +167,8 @@ async function syncOnePeerWithToast(
           // The terminal `error` follows the `sync:error` event of the same outcome
           // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel:
           // it must not undo that. It only ends a `syncing` no event ended,
-          // a failure whose report was suppressed.
+          // a failure whose report was suppressed, and the store then rests on
+          // the error that device still has.
           if (update.state !== 'error' || unanswered) {
             store.setState(mapBackendState(update.state))
           }

@@ -2,38 +2,38 @@
 //!
 //! The populations it repairs:
 //!
-//! * [`orphans`](crate::repair::orphans) — live `content` blocks with neither a parent nor a page,
+//! * [`orphans`] — live `content` blocks with neither a parent nor a page,
 //!   promoted to top level by the recovery orphan cleanup. They are in
 //!   the FTS index but no view can open them. The ones that carry something
 //!   are re-homed under an `Unreachable` page in their space.
-//! * [`journal_duplicates`](crate::repair::journal_duplicates) — several live journal pages for one date in one
+//! * [`journal_duplicates`] — several live journal pages for one date in one
 //!   space, minted while the journal lookup could not see a space-less page,
 //!   or by two devices that each created the day (which also
 //!   runs this after each sync). Their children are folded onto the oldest
 //!   page and the emptied duplicates are soft-deleted.
-//! * [`completed_at`](crate::repair::completed_at) — blocks on the wrong side
+//! * [`completed_at`] — blocks on the wrong side
 //!   of "`completed_at` present iff DONE", left there by an edge the
 //!   timestamp writer did not cover. A DONE task with no stamp gets
 //!   its `created_at`, or the day its ULID was minted; a block that is not
 //!   DONE loses the stamp it kept.
-//! * [`page_aliases`](crate::repair::page_aliases) — `page_aliases` rows
+//! * [`page_aliases`] — `page_aliases` rows
 //!   written before aliases were ops, which no other device and no
 //!   engine reprojection can see. Each gets its `AddPageAlias`.
-//! * [`property_definitions`](crate::repair::property_definitions) —
+//! * [`property_definitions`] —
 //!   `property_definitions` rows written before definitions were ops.
 //!   Each gets its `SetPropertyDef`.
-//! * [`engine_missing_blocks`](crate::repair::engine_missing_blocks) — live
+//! * [`engine_missing_blocks`] — live
 //!   blocks this device created that the engine does not hold:
 //!   lost to a purge after an older build's boot replay, or created under
 //!   a peer's page the engine lacked. Each is hydrated from its rows.
-//! * [`attachments`](crate::repair::attachments) — `attachments` rows written
+//! * [`attachments`] — `attachments` rows written
 //!   before attachments were in the engine. Each row's fields enter its
 //!   block's doc.
-//! * [`as_text`](crate::repair::as_text) — dates a local write kept in
+//! * [`as_text`] — dates a local write kept in
 //!   `value_date` under a key with no definition, and refs it kept in
 //!   `value_ref` under a key not declared a ref, which every other device
 //!   holds as text. Each moves to `value_text`.
-//! * [`sibling_order`](crate::repair::sibling_order) — siblings an import
+//! * [`sibling_order`] — siblings an import
 //!   ranked over the gap a purge had left, so that SQL orders them apart from
 //!   the engine. SQL takes the engine's ranks.
 //!
@@ -46,18 +46,18 @@
 //! [`agaric_store::op_log::append_local_op_in_tx`] and applies them through
 //! [`crate::apply::kernel::apply_op_projected`] — the same entry point the
 //! interactive commands and sync replay use. Deletes are soft, never purges.
-//! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
-//! [`attachments`](crate::repair::attachments) are the exceptions: their rows
+//! [`engine_missing_blocks`] and
+//! [`attachments`] are the exceptions: their rows
 //! already have their ops, so they write none and bring the engine up to the
-//! rows. [`as_text`](crate::repair::as_text) and
-//! [`sibling_order`](crate::repair::sibling_order) bring rows up
+//! rows. [`as_text`] and
+//! [`sibling_order`] bring rows up
 //! to the engine, as a reprojection would. No new op can put back a lost node, and a second `AddAttachment` would
 //! restamp its row and double what History and undo read. SQL takes only the
 //! dense positions the block seed reprojects.
 //!
 //! # Housekeeping, not the user's edits
 //!
-//! Every op is appended under [`Actor::Housekeeping`](agaric_store::task_locals::Actor::Housekeeping), so
+//! Every op is appended under [`Actor::Housekeeping`], so
 //! `op_log.origin = 'housekeeping'`. The positional undo in
 //! `commands::history` admits only `'user'` / `'agent:%'` rows, so a Ctrl+Z
 //! after boot cannot revert a repair. The ops still replay, sync, list in
@@ -71,8 +71,8 @@
 //! indexed probe over a population that is small by construction. Nor does the
 //! attachment backfill: a row whose entry the doc holds is not a candidate. The app's `repair` module owns the transaction
 //! boundary and the never-boot-fatal contract, and the markers that run
-//! [`engine_missing_blocks`](crate::repair::engine_missing_blocks) and
-//! [`sibling_order`](crate::repair::sibling_order) once (see their drivers for
+//! [`engine_missing_blocks`] and
+//! [`sibling_order`] once (see their drivers for
 //! why).
 
 use agaric_core::error::AppError;

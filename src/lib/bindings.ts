@@ -3969,9 +3969,8 @@ export type PeerRef = {
 	 * 
 	 *  The counterpart to [`Self::synced_at`], recording the direction that
 	 *  column deliberately cannot. Together they answer "when did anything
-	 *  last move between us" — the device list renders
-	 *  `MAX(synced_at, streamed_at)` so a responder-only peer stops reading as
-	 *  "never synced".
+	 *  last move between us", and the device list shows each on its own, so a
+	 *  responder-only peer reads neither as "never synced" nor as in good order.
 	 * 
 	 *  The scheduler (`peers_due_for_resync`) still reads `synced_at` **only**:
 	 *  treating a recent stream as "not due" would reintroduce exactly the
@@ -4068,8 +4067,8 @@ export type PeerRef = {
 	 *  its `Rejection::Unpaired` refusal of every dial we make. Non-`None`
 	 *  therefore means "this pairing is dead and only a re-pair will revive
 	 *  it", and the device list must stop rendering the row as healthy —
-	 *  in particular it must stop showing a `MAX(synced_at, streamed_at)`
-	 *  relative time that keeps counting from the last session that worked.
+	 *  in particular it must stop showing the received and sent times, which
+	 *  keep counting from the last session that worked.
 	 * 
 	 *  It is the FIRST refusal of the streak, not the latest, and any session
 	 *  that actually moves data in either direction clears it (see
@@ -5646,7 +5645,13 @@ changed_page_ids?: string[];
  *    full reload, so a producer that forgets this field still
  *    reloads.
  */
-changed_blocks?: number | null } | { type: "error"; message: string; remote_device_id: string; 
+changed_blocks?: number | null; 
+/**
+ *  Whether this device received from the peer in this session. `false`
+ *  when it only answered the peer's pull, which says nothing about a
+ *  failed pull of its own, so the frontend keeps that failure shown.
+ */
+pulled: boolean } | { type: "error"; message: string; remote_device_id: string; 
 /**
  *  `Some` for an error the frontend words itself, in the user's
  *  language, or reads as something other than a failure (a user cancel,

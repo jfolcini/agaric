@@ -405,6 +405,7 @@ fn complete(changed_blocks: usize) -> SyncEvent {
         ops_sent: 0,
         changed_page_ids: Vec::new(),
         changed_blocks: Some(changed_blocks),
+        pulled: true,
     }
 }
 

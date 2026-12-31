@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { evaluateBudgets, TRACKED } from './check-bundle-budget.mjs'
+import { evaluateBudgets, startupError, TRACKED } from './check-bundle-budget.mjs'
 import { VENDOR_CHUNK_GROUPS } from './vendor-chunk-groups.ts'
 
 // Every `test()` below is `void`-ed: node:test's returned promise fulfils even
@@ -52,4 +52,22 @@ void test('duplicate declared chunk names fail evaluation', () => {
 
   assert.equal(result.ok, false)
   assert.match(result.missing[0], /tracked chunk name "vendor" is declared more than once/)
+})
+
+const preloads = (...files) =>
+  files.map((file) => `<link rel="modulepreload" crossorigin href="/assets/${file}">`).join('\n')
+const ENTRY = '<script type="module" crossorigin src="/assets/index-Co8fMTuB.js"></script>\n'
+
+void test('an index.html that preloads the editor chunk fails, and says how to fix it', () => {
+  const error = startupError(ENTRY + preloads('dnd-Tc5hQf7x.js', 'editor-7bb3X6oi.js'))
+
+  assert.match(error ?? '', /preloads the editor chunk[^]*src\/lib[^]*import\(\)/)
+})
+
+void test('an index.html without the editor chunk passes, whatever else is named after an editor', () => {
+  assert.equal(startupError(ENTRY + preloads('editors-BNFaUb8W.js', 'dnd-Tc5hQf7x.js')), null)
+})
+
+void test('an index.html with no entry chunk to read fails', () => {
+  assert.match(startupError(preloads('dnd-Tc5hQf7x.js')) ?? '', /no entry chunk/)
 })

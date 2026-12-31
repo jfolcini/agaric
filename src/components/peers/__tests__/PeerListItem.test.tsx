@@ -63,7 +63,7 @@ beforeEach(() => {
 })
 
 describe('PeerListItem', () => {
-  it('says on the row of the device it was that the last sync failed', () => {
+  it('says on the row of the device it was that the last sync failed, until that one ends', async () => {
     const failed = makePeer({ peer_id: 'FAILED', device_name: 'Phone' })
     const other = makePeer({ peer_id: 'OTHER', device_name: 'Laptop' })
     useSyncStore.getState().setState('error', 'peer did not answer within 10s', 'FAILED')
@@ -75,11 +75,30 @@ describe('PeerListItem', () => {
     )
 
     const [failedRow, otherRow] = container.querySelectorAll('.device-peer-item')
-    expect(failedRow).toHaveTextContent('Last sync failed · Last: Never synced')
+    expect(failedRow).toHaveTextContent('Last sync failedNever synced')
     expect(otherRow).not.toHaveTextContent('Last sync failed')
+    expect(await axe(container)).toHaveNoViolations()
 
+    // A sync with the other device ends, and says nothing about this one.
     act(() => useSyncStore.getState().setState('idle'))
+    expect(failedRow).toHaveTextContent('Last sync failed')
+
+    act(() => useSyncStore.getState().dropPeerErrors((peerId) => peerId === 'FAILED'))
     expect(failedRow).not.toHaveTextContent('Last sync failed')
+  })
+
+  it('says so on every device that failed, not on the latest alone', () => {
+    const { setState } = useSyncStore.getState()
+    setState('error', 'peer did not answer within 10s', 'PHONE')
+    setState('error', 'the database is full', 'LAPTOP')
+    render(
+      <>
+        <PeerListItem peer={makePeer({ peer_id: 'PHONE' })} {...defaultProps} />
+        <PeerListItem peer={makePeer({ peer_id: 'LAPTOP' })} {...defaultProps} />
+      </>,
+    )
+
+    expect(screen.getAllByText('Last sync failed')).toHaveLength(2)
   })
 
   it('offers to pair again in place of a sync that cannot work', async () => {
@@ -109,7 +128,7 @@ describe('PeerListItem', () => {
     render(<PeerListItem peer={peer} {...defaultProps} />)
 
     expect(screen.getByText('Work Laptop')).toBeInTheDocument()
-    expect(screen.getByText(/Last:.*Never synced/)).toBeInTheDocument()
+    expect(screen.getByText('Never synced')).toBeInTheDocument()
   })
 
   it('renders truncated peer ID when no device name', () => {
@@ -236,19 +255,19 @@ describe('PeerListItem', () => {
     expect(screen.queryByText('1 resets')).not.toBeInTheDocument()
   })
 
-  // 'Last:' prefix comes from device.lastSyncedAt with the relative
-  // time interpolated, not a hardcoded English literal.
-  it('renders last-synced time via the interpolated device.lastSyncedAt key', () => {
+  it('says when it last received and when it last sent, each on its own', async () => {
     const peer = makePeer({
       device_name: 'Work Laptop',
-      remote_device_name: null,
-      synced_at: Date.now() - 5 * 60 * 1000,
+      synced_at: Date.now() - 21 * 24 * 60 * 60_000,
+      streamed_at: Date.now() - 5 * 60_000,
     })
 
-    render(<PeerListItem peer={peer} {...defaultProps} />)
+    const { container } = render(<PeerListItem peer={peer} {...defaultProps} />)
 
-    // t('device.lastSyncedAt', { time: '5m ago' }) === 'Last: 5m ago'
-    expect(screen.getByText(/Last: 5m ago/)).toBeInTheDocument()
+    expect(container.querySelector('.peer-sync-times')).toHaveTextContent(
+      /^Received 21d ago · Sent 5m ago$/,
+    )
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   describe('with a fake clock', () => {
@@ -260,24 +279,24 @@ describe('PeerListItem', () => {
       vi.useRealTimers()
     })
 
-    it('ages the last-synced time as time passes', () => {
-      render(<PeerListItem peer={makePeer({ synced_at: Date.now() })} {...defaultProps} />)
-      const lastSynced = screen.getByText(t('device.lastSyncedAt', { time: t('sidebar.justNow') }))
+    it('ages the received and sent times as time passes', () => {
+      const peer = makePeer({ synced_at: Date.now(), streamed_at: Date.now() - 60_000 })
+      const { container } = render(<PeerListItem peer={peer} {...defaultProps} />)
+      const times = container.querySelector('.peer-sync-times')
+      expect(times).toHaveTextContent('Received just now · Sent 1m ago')
 
       act(() => {
         vi.advanceTimersByTime(5 * 60_000)
       })
-      expect(lastSynced).toHaveTextContent(
-        t('device.lastSyncedAt', { time: t('sidebar.minutesAgo', { count: 5 }) }),
-      )
+      expect(times).toHaveTextContent('Received 5m ago · Sent 6m ago')
     })
   })
 
   // The other device unpaired, which sends nothing over the wire, so
   // the only evidence is that every dial is now refused. The row must stop
-  // reading as healthy, and the `Last:` line must go: it counts from the last
-  // session that WORKED, so a pairing dead for a week still reads "Last: 6
-  // days ago" beside a device that will never sync again.
+  // reading as healthy, and the sync times must go: they count from the last
+  // session that WORKED, so a pairing dead for a week still reads "Received
+  // 6d ago" beside a device that will never sync again.
   describe('a peer that has unpaired us (#4297)', () => {
     // Counted in each test: on a busy machine the first runs minutes after this file is read.
     const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000
@@ -297,8 +316,7 @@ describe('PeerListItem', () => {
         screen.getByText('The other device unpaired from this one. Pair again to resume syncing.'),
       ).toBeInTheDocument()
 
-      // The lie is gone: no 'Last: 5m ago' anywhere on the row.
-      expect(screen.queryByText(/Last:/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Received/)).not.toBeInTheDocument()
 
       // …and the timestamp that IS shown is the one that stays true — when we
       // found out, not when we last succeeded.
@@ -332,7 +350,7 @@ describe('PeerListItem', () => {
 
       render(<PeerListItem peer={peer} {...defaultProps} />)
 
-      expect(screen.getByText(/Last: 5m ago/)).toBeInTheDocument()
+      expect(screen.getByText(/Received 5m ago/)).toBeInTheDocument()
       expect(screen.queryByText('Pairing lost')).not.toBeInTheDocument()
     })
 
@@ -687,15 +705,14 @@ describe('PeerListItem', () => {
 })
 
 /**
- * A responder-only device must not read as "never synced".
+ * A responder-only device must not read as "never synced", nor as in good order.
  *
  * A sync session is one-directional and #610 deliberately forbids the
  * streamer advancing `synced_at`, so a device that only ever succeeds as
- * RESPONDER leaves that column NULL forever while syncing perfectly. The row
- * renders `MAX(synced_at, streamed_at)` instead.
+ * RESPONDER leaves that column NULL forever: it sends and never receives.
  */
 describe('PeerListItem — last-sync activity (#4084)', () => {
-  it('shows a relative time for a peer that has only ever been streamed to', () => {
+  it('says nothing was received from a peer that has only ever been streamed to', () => {
     const peer = makePeer({
       device_name: 'Android Phone',
       remote_device_name: null,
@@ -706,7 +723,28 @@ describe('PeerListItem — last-sync activity (#4084)', () => {
     render(<PeerListItem peer={peer} {...defaultProps} />)
 
     expect(screen.queryByText(/Never synced/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Last:/)).toBeInTheDocument()
+    expect(screen.getByText(/Nothing received yet/)).toBeInTheDocument()
+    expect(screen.getByText('Sent 5m ago')).toBeInTheDocument()
+  })
+
+  it('says it once when both times read the same', () => {
+    const at = Date.now() - 5 * 60_000
+    const { container } = render(
+      <PeerListItem peer={makePeer({ synced_at: at, streamed_at: at + 1 })} {...defaultProps} />,
+    )
+
+    expect(container.querySelector('.peer-sync-times')).toHaveTextContent(
+      /^Received and sent 5m ago$/,
+    )
+  })
+
+  it('says nothing was sent to a peer that has never pulled from this device', () => {
+    render(
+      <PeerListItem peer={makePeer({ synced_at: Date.now() - 5 * 60_000 })} {...defaultProps} />,
+    )
+
+    expect(screen.getByText(/Received 5m ago/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing sent yet')).toBeInTheDocument()
   })
 
   it('still shows "never synced" when neither direction has ever run', () => {
@@ -714,7 +752,7 @@ describe('PeerListItem — last-sync activity (#4084)', () => {
 
     render(<PeerListItem peer={peer} {...defaultProps} />)
 
-    expect(screen.getByText(/Last:.*Never synced/)).toBeInTheDocument()
+    expect(screen.getByText('Never synced')).toBeInTheDocument()
   })
 
   it('remains interactive and a11y-clean for a responder-only peer', async () => {

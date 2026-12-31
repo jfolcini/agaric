@@ -168,18 +168,10 @@ impl<R: tauri::Runtime> SyncEventSink for ChannelEventSink<R> {
                 remote_device_id,
                 ops_received,
                 ops_sent,
-                // The channel `Sync` progress envelope is the
-                // per-state-transition stream consumed by `useSyncTrigger`;
-                // it carries no page-invalidation set. The targeted reload
-                // is driven from the inner-sink `sync:complete` event (the
-                // dual-emit above clones the full SyncEvent, page ids and
-                // all), so the channel deliberately ignores this field.
-                changed_page_ids: _,
-                // Same reasoning — the channel envelope is the
-                // per-transition progress stream. The honest change count
-                // rides the inner-sink `sync:complete` event, which is where
-                // the reload decision is taken.
-                changed_blocks: _,
+                // What the session changed and whether it pulled ride the
+                // inner sink's `sync:complete`, where `useSyncEvents` acts on
+                // them; the channel is the press's progress stream.
+                ..
             } => {
                 self.channel.send(SyncProgressUpdate::Sync {
                     state: "complete".to_string(),
@@ -536,6 +528,7 @@ mod tests {
             ops_sent: 4,
             changed_page_ids: vec!["PAGE_X".into()],
             changed_blocks: Some(9),
+            pulled: true,
         });
 
         // Inner sink sees the original Complete variant (semantics

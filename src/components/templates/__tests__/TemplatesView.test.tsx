@@ -27,6 +27,8 @@ import {
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
 import { TemplatesView } from '@/components/templates/TemplatesView'
+import { invalidateDomains } from '@/hooks/derived-caches'
+import type { ChangeDomain } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -955,6 +957,31 @@ describe('TemplatesView', () => {
     expect(
       screen.getByText('No templates match your search (3 templates total).'),
     ).toBeInTheDocument()
+  })
+
+  it.each<[string, ChangeDomain[] | null]>([
+    ['a sync', null],
+    ['a property written elsewhere', ['properties']],
+    ['a title edited elsewhere', ['structure']],
+  ])('follows %s while it is open', async (_change, domains) => {
+    let title = 'Meeting Notes'
+    stubTemplates({
+      query_by_property: (args) => ({
+        ...emptyPage,
+        items:
+          (args as { request: { key: string } }).request.key === 'template'
+            ? [makeBlockRow({ id: 'T1', block_type: 'page', content: title })]
+            : [],
+      }),
+    })
+    render(<TemplatesView />)
+    await screen.findByText('Meeting Notes')
+
+    title = 'Weekly Review'
+    act(() => invalidateDomains(domains))
+
+    expect(await screen.findByText('Weekly Review')).toBeInTheDocument()
+    expect(screen.queryByText('Meeting Notes')).not.toBeInTheDocument()
   })
 
   it('reports a failed templates load once, in the inline alert and not as a toast', async () => {

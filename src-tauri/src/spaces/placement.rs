@@ -252,6 +252,7 @@ mod tests {
             ops_sent: 0,
             changed_page_ids,
             changed_blocks,
+            pulled: true,
         }
     }
 

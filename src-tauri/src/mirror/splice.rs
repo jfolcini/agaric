@@ -58,7 +58,7 @@ pub fn splice(
     let in_front = old_ids.iter().take(old.front_end).flatten().next();
     let in_front_unchanged = in_front.is_none_or(|id| {
         let block = |segment: &&Segment| segment.id.as_ref() == Some(id);
-        (new.segments.iter().find(block)).is_some_and(&unchanged)
+        (new.segments.iter().find(block)).is_some_and(unchanged)
     });
     let front_unchanged = in_front_unchanged
         && base

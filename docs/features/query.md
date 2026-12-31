@@ -24,6 +24,7 @@ A dedicated builder for queries too complex for the search box.
   A result opens in a background tab with a middle click or `Ctrl` + click, and in the side pane with `Shift` + click, in every layout.
   Right-click it, or hold it on touch, for *Open in new tab*, and on a task for the menu of [the Agenda's rows](journal-and-agenda.md#task-rows).
   A group shows its first ten results in the query's order; *Show all 22* under them lists the rest there.
+  In every layout the results follow a change made elsewhere while the view is open: an undo or a redo, a sync, an edit in the side pane, an AI agent.
 - **Table**: *View › Table* gives each property a column, as in a [query block's table](tags-and-links.md#inline-query-blocks): a heading sorts the whole result, and its menu filters it, moves the column or hides it; a cell edits its block, and the button after the last heading picks the columns.
   The heading's sort is the controls bar's.
   A filter stands as a chip above the results in every layout: a press on it changes it, its × takes it away.

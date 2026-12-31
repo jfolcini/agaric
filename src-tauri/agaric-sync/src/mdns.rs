@@ -1,10 +1,10 @@
 //! LAN peer discovery over mDNS, as an iroh address lookup.
 //!
-//! [`transport::endpoint::lan_only`] builds from
+//! [`transport::endpoint::lan_only`](crate::transport::endpoint::lan_only) builds from
 //! `presets::Minimal` and calls `clear_address_lookup()`, so a bound endpoint has no
 //! discovery at all. This module supplies the one lookup Agaric wants —
-//! [`MdnsAddressLookup`](iroh_mdns_address_lookup::MdnsAddressLookup) from
-//! `iroh-mdns-address-lookup`, over `swarm-discovery` — and [`attach`](crate::mdns::attach)
+//! [`MdnsAddressLookup`] from
+//! `iroh-mdns-address-lookup`, over `swarm-discovery` — and [`attach`]
 //! adds it to the **bound** endpoint with `endpoint.address_lookup()?.add(..)`. It
 //! is not installed in the builder, and `lan_only` does not change: the
 //! builder's `clear_address_lookup()` keeps meaning "nothing a preset installed", and
@@ -20,7 +20,7 @@
 //! under — travels as iroh `UserData`; a discovery that carries none is
 //! dropped, because a peer with no name cannot be listed, paired with, or unpaired
 //! from. The addresses are iroh's own direct addresses, filtered by
-//! [`announce_addr_filter`](crate::mdns::announce_addr_filter). With `lan_only`'s single
+//! [`announce_addr_filter`]. With `lan_only`'s single
 //! bound socket that is exactly the bound `ip:port`, which is the requirement: a
 //! record naming an address nothing listens on is indistinguishable, from the peer's
 //! side, from a device that is asleep.
@@ -31,11 +31,11 @@
 //! next to their own key. A dial to that key completes a QUIC handshake whose
 //! *authenticated* identity is the claimant's, which then fails the `peer_refs` pin. So
 //! this module reports what was claimed and reconciles nothing;
-//! [`discovery_event_to_kind`](crate::mdns::discovery_event_to_kind) will happily yield
+//! [`discovery_event_to_kind`] will happily yield
 //! two peers claiming one `device_id` under two keys. Deciding which (if either) may be
 //! synced with is the dial site's job.
 //!
-//! # [`MDNS_SERVICE_NAME`](crate::mdns::MDNS_SERVICE_NAME) is a wire-visible break
+//! # [`MDNS_SERVICE_NAME`] is a wire-visible break
 //!
 //! The service name is the browse key. `_agaric._udp.local.` (the `mdns-sd` era) and
 //! `_agaricv1._udp.local.` are different keys, so a device on either side of this

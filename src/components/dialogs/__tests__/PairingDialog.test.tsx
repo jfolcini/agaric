@@ -109,14 +109,10 @@ vi.mock('@/lib/logger', () => ({
 // to mirror the dialog's local peer list into the shared store. The mock
 // must expose `getState` in addition to the selector-call form. Hoisted
 // so the same state object is reachable from the (also-hoisted) factory.
-// `setState` must mirror the real reducer (`src/stores/sync.ts`:
-// `set({ state, error: error ?? null })`), not be a bare no-op. A no-op
-// can't exercise the stale-error-in-the-store regression at all: the
-// component's `call` (PairingDialog.tsx) calls `syncSetState('idle')`
-// synchronously right after `confirm_pairing` resolves, and it's THAT call
-// clearing the store's `error` that keeps a stale rejection from failing a
-// fresh wait. A no-op mock would silently pass tests regardless of whether
-// the component actually clears the error.
+// `dropPeerErrors` must mirror the real one (`src/stores/sync.ts`), not be a
+// bare no-op: the component's `call` (PairingDialog.tsx) runs it right after
+// `confirm_pairing` resolves, and it is what keeps a stale rejection from
+// failing a fresh wait.
 const { mockSyncStoreState } = vi.hoisted(() => {
   const state = {
     state: 'idle',
@@ -124,10 +120,12 @@ const { mockSyncStoreState } = vi.hoisted(() => {
     errorPeerId: null as string | null,
     peers: [],
     lastSyncedAt: null,
-    setState: vi.fn((newState: string, error?: string | null, errorPeerId?: string | null) => {
-      state.state = newState
-      state.error = error ?? null
-      state.errorPeerId = errorPeerId ?? null
+    dropPeerErrors: vi.fn((matches: (peerId: string, message: string) => boolean) => {
+      if (state.error === null || state.errorPeerId === null) return
+      if (!matches(state.errorPeerId, state.error)) return
+      state.state = 'idle'
+      state.error = null
+      state.errorPeerId = null
     }),
     setPeers: vi.fn(),
     updateLastSynced: vi.fn(),
@@ -615,8 +613,8 @@ describe('PairingDialog', () => {
     expect(await screen.findByText('peer-abc-123...')).toBeInTheDocument()
     expect(screen.getByText('peer-def-098...')).toBeInTheDocument()
 
-    // "Never synced" for the second peer (inside "Last: Never synced")
-    expect(screen.getByText(/Never synced/)).toBeInTheDocument()
+    // For the second peer
+    expect(screen.getByText('Never synced')).toBeInTheDocument()
   })
 
   // The Settings page behind the dialog owns the empty state; the sheet does
@@ -1582,11 +1580,9 @@ describe('PairingDialog', () => {
     // A rejection string already sitting in the shared sync store
     // from an EARLIER, unrelated `sync:error` event must not be mistaken
     // for THIS attempt's rejection and immediately fail a fresh wait. The
-    // protection is `syncSetState('idle')` in `executePair`'s `call`
-    // (PairingDialog.tsx), which clears the store's error before waiting
-    // begins; there used to be a second, dead-code guard
-    // (`waitErrorBaselineRef`, removed by #3495) that could never fire
-    // because of it.
+    // protection is `dropPeerErrors` in `executePair`'s `call`
+    // (PairingDialog.tsx), which drops the rejections the store holds before
+    // waiting begins.
     it('a stale rejection already sitting in the sync store does not immediately fail a fresh wait', async () => {
       const user = userEvent.setup()
       mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
@@ -1594,6 +1590,7 @@ describe('PairingDialog', () => {
       try {
         // A leftover rejection from BEFORE this attempt even starts.
         mockSyncStoreState.error = 'pairing passphrase proof required'
+        mockSyncStoreState.errorPeerId = 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f'
 
         render(<PairingDialog open onOpenChange={vi.fn()} />)
         await enterWaitingState(user)
@@ -1603,11 +1600,28 @@ describe('PairingDialog', () => {
         expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
         expect(screen.queryByLabelText('Passphrase word 1')).not.toBeInTheDocument()
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-        // `syncSetState('idle')` in `call` is what neutralises the stale
-        // error — confirm it actually ran.
         expect(mockSyncStoreState.error).toBeNull()
       } finally {
         mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
+      }
+    })
+
+    it('leaves the sync failure of a paired device alone', async () => {
+      const user = userEvent.setup()
+      mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
+
+      try {
+        mockSyncStoreState.error = 'peer did not answer within 10s'
+        mockSyncStoreState.errorPeerId = 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f'
+
+        render(<PairingDialog open onOpenChange={vi.fn()} />)
+        await enterWaitingState(user)
+
+        expect(mockSyncStoreState.error).toBe('peer did not answer within 10s')
+      } finally {
+        mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
       }
     })
 
@@ -2022,6 +2036,25 @@ describe('PairingDialog', () => {
         expect(countInvokes('cancel_pairing')).toBe(cancelsBefore)
       },
     )
+
+    // The refusal the host met before the other user typed the code. The host only
+    // answers that device's first sync, which ends no error.
+    it('host: the refusal of the code not yet typed does not stay as a failed sync', async () => {
+      mockInvokeByCommand({ start_pairing: mockPairingInfo, list_peer_refs: [listed] })
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await armWindow('host')
+
+      try {
+        mockSyncStoreState.error = 'pairing passphrase proof required'
+        mockSyncStoreState.errorPeerId = listed.peer_id
+        await emitToDialog('sync:paired', paired)
+
+        expect(mockSyncStoreState.error).toBeNull()
+      } finally {
+        mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
+      }
+    })
 
     it('puts the device it paired with into the shared peer list', async () => {
       let rows: (typeof listed)[] = []
