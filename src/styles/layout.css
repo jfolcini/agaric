@@ -87,8 +87,6 @@
   --block-room: calc(var(--block-hang) + var(--block-cell));
   --block-mark-center: calc(var(--block-box) / 2);
   --block-chip-height: calc(1.25 * var(--block-box));
-  /* How far past the edge the text of a task, a bullet or a number starts. */
-  --block-task-shift: var(--block-cell);
   /* A bullet's dot (`.list-marker`), centred where a checkbox would be. */
   --bullet-size: calc(0.375 * var(--block-box));
   --bullet-lead: calc(var(--block-mark-center) - var(--bullet-size) / 2);
@@ -258,14 +256,14 @@ li:has(> .sortable-block > * > .block-frame:is(.block-editing, [data-menu-open])
  * itself for what its blocks hang left of its edge (`--block-room`). A section
  * heading's button hangs its own `px-3`, as a block's text box hangs its
  * inset, so its chevron starts the edge, and its name starts where a task's
- * text does (`--block-task-shift`), past the 1rem chevron. */
+ * text does (`--block-cell`), past the 1rem chevron. */
 @utility outline-column {
   --outline-margin: max(0px, (100% - var(--container-reading)) / 2);
   padding-left: max(0px, calc(var(--block-room) - var(--pane-gutter) - var(--outline-margin)));
   & .collapsible-panel-header {
     margin-left: -0.75rem;
     width: calc(100% + 0.75rem);
-    gap: calc(var(--block-task-shift) - 1rem);
+    gap: calc(var(--block-cell) - 1rem);
   }
 }
 
@@ -484,7 +482,8 @@ li:has(> .sortable-block > * > .block-frame:is(.block-editing, [data-menu-open])
     -webkit-user-select: none;
   }
   /* A drag over the notes' text stops at their edge: beside a row, the pointer is on that row's
-     start or end, not on what stands there. The pane cuts off what is over the sidebar. */
+     start or end, not on what stands there. The pane cuts off what is over the sidebar, where the
+     drag puts the end itself (`keepInNotes`). */
   .block-drag-highlighting [data-slot='sidebar-container'] {
     user-select: none;
     -webkit-user-select: none;

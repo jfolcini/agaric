@@ -65,7 +65,7 @@ while true; do
     fi
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
     read -r state repairs < <(gh api "$R/pulls/$n" \
-      --jq "\"\(.mergeable_state) \((.body // \"\") | test(\"$reds\"))\"" 2>/dev/null)
+      --jq "\"\(.mergeable_state) \((.body // \"\") | test(\"\\\\b($reds)\\\\b\"))\"" 2>/dev/null)
     case "${state:-}" in
       dirty) say "conflict with main: #$n at ${sha:0:7}" ;;
       # `merge-ready.sh` refuses while main is red, so its owner is not woken for it yet, unless

@@ -102,6 +102,13 @@ function isTypingInField(target: HTMLElement | null): boolean {
   return target.getAttribute?.('contenteditable') === 'true'
 }
 
+/** Leave the clipboard as it is at a copy of nothing, which WebKitGTK empties it with. */
+function dropEmptyCopy(e: KeyboardEvent): void {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'c') return
+  if (isTypingInField(e.target as HTMLElement | null)) return
+  if (getSelection()?.isCollapsed !== false) e.preventDefault()
+}
+
 /**
  * Whether `e` switches the space from a field too: Alt with a digit of the top row, which types
  * nothing there. Not on macOS, where Option types a character, nor with the number pad, with which
@@ -570,6 +577,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
   // Dispatcher within oxlint's eslint/complexity budget.
   useEffect(() => {
     function handleGlobalShortcuts(e: KeyboardEvent) {
+      dropEmptyCopy(e)
       // Ignore auto-repeat so holding the shortcut doesn't
       // re-fire view changes / new-page creation on every keypress.
       if (e.repeat) return

@@ -70,6 +70,13 @@ function stubPropertySlashInvoke(overrides: TypedInvokeHandlers = {}): void {
         todo_state: args['state'] as string | null,
       }),
     }),
+    set_priority: (args) => ({
+      op_refs: [{ device_id: 'dev1', seq: 4 }],
+      ...makeBlockRow({
+        id: args['blockId'] as string,
+        priority: args['level'] as string | null,
+      }),
+    }),
     // The `blocked_by` probe /done fires; "no such property" by default.
     get_property: () => null,
     get_batch_properties: () => ({}),
@@ -227,22 +234,15 @@ describe('useSlashCommandProperty — priority', () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact[id]?.(ctx, { id, label: id })
-    expect(mockedInvoke).toHaveBeenCalledWith(
-      'set_property',
-      expect.objectContaining({
-        blockId: 'BLOCK_1',
-        key: 'priority',
-        value: expect.objectContaining({ value_text: level }),
-      }),
-    )
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 1 }], undefined, {
+    expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'BLOCK_1', level })
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 4 }], undefined, {
       opens: true,
     })
   })
 
   it('toasts on priority failure', async () => {
     stubPropertySlashInvoke({
-      set_property: () => {
+      set_priority: () => {
         throw new Error('fail')
       },
     })

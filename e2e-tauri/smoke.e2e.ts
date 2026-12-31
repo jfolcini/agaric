@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process'
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
+  blockStaticByMarker,
   dismissWelcomeModalIfPresent,
   importMarkdownPage,
   navigateTo,
@@ -202,6 +203,48 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
       }
     }, title)
     expect(seen).toEqual({ before: false, after: true, emptied: 0 })
+  })
+
+  // Over the sidebar WebKit takes the next text it may select, the top bar's; Chromium does not.
+  it('keeps a highlight dragged into the sidebar in the notes', async () => {
+    const [first, second, third] = ['one', 'two', 'three'].map((n) =>
+      runScopedMarker(`wdio-drag-${n}`),
+    ) as [string, string, string]
+    const title = runScopedMarker('wdio-drag-page')
+    await importMarkdownPage(title, `- ${first}\n- ${second}\n- ${third}\n`)
+    await openPageTitled(title)
+    await blockStaticByMarker(third).waitForExist({ timeout: NAV_TIMEOUT })
+    const at = (marker: string) =>
+      browser.execute((words: string) => {
+        const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        while (text.nextNode()) if (text.currentNode.textContent === words) break
+        const range = document.createRange()
+        range.setStart(text.currentNode, 5)
+        range.setEnd(text.currentNode, 6)
+        const { left, top, height } = range.getBoundingClientRect()
+        return { x: Math.round(left), y: Math.round(top + height / 2) }
+      }, marker)
+    const from = await at(third)
+    const highlighted = () =>
+      browser.execute(() => (getSelection()?.toString() ?? '').split(/\s+/).filter(Boolean))
+
+    for (const [y, words] of [
+      [(await at(second)).y, [second, third.slice(0, 5)]],
+      // The top bar's height, where WebKit goes on to scroll the pane by itself.
+      [10, [first, second, third.slice(0, 5)]],
+    ] as const) {
+      await browser
+        .action('pointer')
+        .move({ ...from, origin: 'viewport' })
+        .down()
+        .move({ x: from.x - 30, y: from.y, origin: 'viewport', duration: 100 })
+        .move({ x: 60, y, origin: 'viewport', duration: 200 })
+        .pause(300)
+        .up()
+        .perform()
+      expect(await highlighted()).toEqual(words)
+      await browser.keys(['Escape'])
+    }
   })
 
   it('draws no frame round the pane when a key scrolls it', async () => {

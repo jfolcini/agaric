@@ -1045,6 +1045,28 @@ describe('useAppKeyboardShortcuts — typing-in-field gating', () => {
   })
 })
 
+describe('useAppKeyboardShortcuts — a copy of nothing', () => {
+  function copyFrom(tag: 'p' | 'input', select: boolean): boolean {
+    const el = document.createElement(tag)
+    el.textContent = 'words'
+    document.body.append(el)
+    onTestFinished(() => el.remove())
+    getSelection()?.removeAllRanges()
+    if (select) getSelection()?.selectAllChildren(el)
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    return fireEvent.keyDown(el, { key: 'c', ctrlKey: true, repeat: true })
+  }
+
+  it('is not the web view’s, which would empty the clipboard', () => {
+    expect(copyFrom('p', false)).toBe(false)
+  })
+
+  it('leaves it a copy of highlighted text, and one in a field', () => {
+    expect(copyFrom('p', true)).toBe(true)
+    expect(copyFrom('input', false)).toBe(true)
+  })
+})
+
 describe('useAppKeyboardShortcuts — a value half typed on the page', () => {
   afterEach(() => document.body.replaceChildren())
 

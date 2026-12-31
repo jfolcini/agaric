@@ -58,19 +58,19 @@ export interface GroupItem {
 /**
  * The header row of a group, shared by the reference sections so their groups
  * read alike. Its chevron starts the outline's edge and its title the text edge
- * (`--block-task-shift`): the margin makes up what the chevron's box and the gap
+ * (`--block-cell`): the margin makes up what the chevron's box and the gap
  * leave of that. A touch screen's wider box runs a little under the title, so it
  * keeps the taps there.
  */
 export const GROUP_HEADER_CLASS =
-  '[&>:first-child]:mr-[calc(var(--block-task-shift)-1.6875rem)] coarse:[&>:first-child]:relative coarse:[&>:first-child]:z-2 coarse:[&>:first-child]:mr-[calc(var(--block-task-shift)-2.5rem)] flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
+  '[&>:first-child]:mr-[calc(var(--block-cell)-1.6875rem)] coarse:[&>:first-child]:relative coarse:[&>:first-child]:z-2 coarse:[&>:first-child]:mr-[calc(var(--block-cell)-2.5rem)] flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
 
 /**
  * A group's rows, inset so their text starts under the header's title and ends
  * where its count does: the header's `px-3`, less a row's own `px-2`.
  */
 export const GROUP_LIST_CLASS =
-  '@container/task-list mt-1 ml-[calc(var(--block-task-shift)+0.25rem)] mr-1 space-y-1'
+  '@container/task-list mt-1 ml-[calc(var(--block-cell)+0.25rem)] mr-1 space-y-1'
 
 /**
  * A reference row's text: two lines, so the link it is listed for shows where it stands
