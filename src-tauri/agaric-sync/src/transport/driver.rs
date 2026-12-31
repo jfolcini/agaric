@@ -1,4 +1,4 @@
-//! Driving a [`SyncOrchestrator`](crate::sync_protocol::SyncOrchestrator) to
+//! Driving a [`SyncOrchestrator`] to
 //! completion over a QUIC bi-stream.
 //!
 //! # One loop for both roles

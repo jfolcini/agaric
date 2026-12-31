@@ -10,7 +10,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { linesContent, sourceBufferExtensions } from '@/editor/source-buffer'
-import { pageLinkText, SourceBufferPickers, tagText } from '@/editor/source-buffer-pickers'
+import { pageLinkText, SourceBufferPickers } from '@/editor/source-buffer-pickers'
 
 const A = '01J0000000000000000000000A'
 const B = '01J0000000000000000000000B'
@@ -43,23 +43,6 @@ function typeAtEnd(ed: Editor, index: number, text: string): string | null {
   ed.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + text.length)))
   return ed.view.dom.querySelector('.suggestion')?.textContent ?? null
 }
-
-describe('tagText', () => {
-  it.each([
-    ['work', ' ', '', '#work'],
-    ['work', '', ' x', '#work'],
-    ['deep work', ' ', '', '#[[deep work]]'],
-    ['C++', ' ', '', '#[[C++]]'],
-    ['v1.2', ' ', '', '#[[v1.2]]'],
-    ['42', ' ', '', '#[[42]]'],
-    ['work', ' ', 's', '#[[work]]'],
-  ])(
-    'writes %j between %j and %j as %s, the form that reads back as it',
-    (name, before, after, text) => {
-      expect(tagText(name, before, after)).toBe(text)
-    },
-  )
-})
 
 describe('pageLinkText', () => {
   it('is a page’s full title, namespace and all, with a label typed after a `|`', () => {

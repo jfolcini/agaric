@@ -325,6 +325,7 @@ pub async fn try_receive_snapshot_catchup(
                 ops_sent: 0,
                 changed_page_ids: Vec::new(),
                 changed_blocks: Some(0),
+                pulled: true,
             });
             Ok(())
         }
@@ -531,6 +532,7 @@ async fn receive_loro_snapshot_catchup(
         // A whole peer state merged: page ids resolved, a block count not, and
         // `None` is the value that means "changed, count unknown".
         changed_blocks: None,
+        pulled: true,
     });
     Ok(())
 }

@@ -230,3 +230,22 @@ export function scanNameTokens(content: string): NameToken[] {
   }
   return tokens.toSorted((a, b) => a.start - b.start)
 }
+
+/**
+ * `#name`, or `#[[name]]` when the bare form would not read back as that tag
+ * between `before` and `after`: the export's rule (`tag_reads_back_bare`),
+ * so `#deep work`, `#C++` and `#works` are bracketed.
+ */
+export function tagText(name: string, before: string, after: string): string {
+  // The characters either side, a whole code point each, as the Rust probe takes them.
+  const left = /[^]$/u.exec(before)?.[0] ?? ''
+  const probe = `${left}#${name}${/^[^]/u.exec(after)?.[0] ?? ''}`
+  const bare = scanNameTokens(probe).some(
+    (token) =>
+      token.kind === 'tag' &&
+      token.name === name &&
+      token.start === left.length &&
+      token.end === left.length + 1 + name.length,
+  )
+  return bare ? `#${name}` : `#[[${name}]]`
+}

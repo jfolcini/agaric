@@ -141,7 +141,11 @@ export const sync: Record<string, string> = {
   'device.syncTimedOut': 'A sincronização demorou demais — verifique sua conexão e tente novamente',
   'device.syncFailedForList': 'Falha na sincronização com: {{devices}}',
   'device.renameFailed': 'Não foi possível renomear',
-  'device.lastSyncedAt': 'Última: {{time}}',
+  'device.receivedAt': 'Recebido {{time}}',
+  'device.receivedNever': 'Nada recebido ainda',
+  'device.sentAt': 'Enviado {{time}}',
+  'device.sentNever': 'Nada enviado ainda',
+  'device.receivedAndSentAt': 'Recebido e enviado {{time}}',
   'device.lastSyncFailed': 'A última sincronização falhou',
   'device.unpairedByPeerBadge': 'Pareamento perdido',
   'device.unpairedByPeerDescription':

@@ -1,4 +1,4 @@
-//! [`SyncMessage`](crate::sync_protocol::SyncMessage) framing over an iroh QUIC
+//! [`SyncMessage`] framing over an iroh QUIC
 //! bi-stream.
 //!
 //! # Framing
@@ -10,12 +10,12 @@
 //!
 //! # Loro bytes travel raw
 //!
-//! A [`SyncMessage::LoroSync`](crate::sync_protocol::SyncMessage::LoroSync) is not one
+//! A [`SyncMessage::LoroSync`] is not one
 //! frame. Its `bytes` are a `Vec<u8>`, which serde_json writes as a number array of up
 //! to four characters a byte, so one frame under [`MAX_FRAME_SIZE`] held about 64 MB of
 //! Loro state, and decoding it held many times the payload in memory.
 //! [`send_sync_message`] writes it as a
-//! [`SyncMessage::LoroSyncChunked`](crate::sync_protocol::SyncMessage::LoroSyncChunked)
+//! [`SyncMessage::LoroSyncChunked`]
 //! frame, which carries everything but the bytes and their count, then the bytes raw on
 //! the same stream. [`recv_sync_message`] reads the frame, then exactly that many bytes
 //! straight into the buffer the engine imports from, and returns the `LoroSync`; no
@@ -26,7 +26,7 @@
 //! The length prefix can be wrong through corruption or a version skew. Allocating
 //! whatever it says would turn four mistyped bytes into a 4 GB allocation, so it is bounded by [`MAX_FRAME_SIZE`]
 //! *before* the buffer is created, and a Loro header's `size_bytes` by
-//! [`MAX_LORO_SYNC_PAYLOAD_SIZE`](crate::sync_constants::MAX_LORO_SYNC_PAYLOAD_SIZE) the
+//! [`MAX_LORO_SYNC_PAYLOAD_SIZE`] the
 //! same way. The sender refuses bytes over that cap before writing any, so a peer is
 //! never sent what it would refuse.
 

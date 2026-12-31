@@ -34,10 +34,15 @@ while true; do
     now+="$n "
     open[$n]=1
     [ "$draft" = true ] && held+=" #$n"
-    # The two aggregators also fail when their run is cancelled, so the job behind them is named.
+    # An aggregator only repeats the job behind it, so that job is named. A job that ran into its
+    # time limit ends `cancelled`, as do those a failed one stops: they are named when nothing failed.
+    # shellcheck disable=SC2016 # `$last` and the like are jq's
     red=$(gh api "$R/commits/$sha/check-runs?per_page=100" --jq '
-      [.check_runs | group_by(.name)[] | max_by(.id) | select(.conclusion == "failure") | .name
-        | select(test("validate-all$|^e2e-tauri-gate$") | not)] | join(", ")' 2>/dev/null)
+      [.check_runs | group_by(.name)[] | max_by(.id)] as $last
+      | [$last[] | select(.conclusion == "failure")] as $failed
+      | [$failed[] | select(.name | test("validate-all$|^e2e-tauri-gate$") | not)] as $jobs
+      | if $jobs != [] or $failed == [] then $jobs else [$last[] | select(.conclusion == "cancelled")] end
+      | map(.name) | join(", ")' 2>/dev/null)
     [ -n "$red" ] && say "red: #$n at ${sha:0:7}: $red"
     case "$(gh api "$R/pulls/$n" --jq .mergeable_state 2>/dev/null)" in
       dirty) say "conflict with main: #$n at ${sha:0:7}" ;;

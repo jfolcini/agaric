@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { nameKey, tagOfPageTitle, tagPageTitle } from '@/lib/name-tokens'
+import { nameKey, tagOfPageTitle, tagPageTitle, tagText } from '@/lib/name-tokens'
 
 interface NameKeyCase {
   name: string
@@ -48,4 +48,21 @@ describe("a tag's page title", () => {
     expect(tagPageTitle(' projects/web ')).toBe('Tag/projects/web')
     expect(tagOfPageTitle(tagPageTitle('x'))).toBe('x')
   })
+})
+
+describe('tagText', () => {
+  it.each([
+    ['work', ' ', '', '#work'],
+    ['work', '', ' x', '#work'],
+    ['deep work', ' ', '', '#[[deep work]]'],
+    ['C++', ' ', '', '#[[C++]]'],
+    ['v1.2', ' ', '', '#[[v1.2]]'],
+    ['42', ' ', '', '#[[42]]'],
+    ['work', ' ', 's', '#[[work]]'],
+  ])(
+    'writes %j between %j and %j as %s, the form that reads back as it',
+    (name, before, after, text) => {
+      expect(tagText(name, before, after)).toBe(text)
+    },
+  )
 })

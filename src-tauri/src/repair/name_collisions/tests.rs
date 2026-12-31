@@ -907,6 +907,7 @@ async fn a_sync_session_merges_journal_days_and_renames_through_its_sink() {
         ops_sent: 0,
         changed_page_ids: vec![later.clone()],
         changed_blocks: None,
+        pulled: true,
     });
     let task = sink.last_task.lock().unwrap().take().expect("spawned");
     task.await.unwrap();

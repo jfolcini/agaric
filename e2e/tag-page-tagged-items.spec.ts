@@ -173,6 +173,32 @@ test.describe('A tag page lists what the tag is on @pages @editor @search', () =
     await expect(line).toHaveCount(0)
   })
 
+  test('beside the page of a tagged block, in the side pane, follows what is written there', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Meetings')
+    const editor = await focusBlockById(page, SEED_IDS.BLOCK_MTG_1)
+    await editor.press('End')
+    await page.keyboard.type(' #idea ', { delay: 30 })
+    await expect(editor.getByTestId('tag-ref-chip')).toHaveCount(1)
+    // Enter would open a blank line, and its removal is a change of its own.
+    await saveBlock(page, 'Escape')
+    await page
+      .locator(`#main-content li[data-block-id="${SEED_IDS.BLOCK_MTG_1}"]`)
+      .getByTestId('tag-ref-chip')
+      .click({ modifiers: ['Shift'] })
+    const pane = page.getByRole('complementary', { name: 'Side pane: idea', exact: true })
+    const row = pane.locator(`[data-backlink-item="${SEED_IDS.BLOCK_MTG_1}"]`)
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText('moved to Friday')
+
+    await (await focusBlockById(page, SEED_IDS.BLOCK_MTG_1)).press('End')
+    await page.keyboard.type('moved to Friday')
+    await saveBlock(page, 'Escape')
+    await expect(row).toContainText('moved to Friday')
+  })
+
   for (const { on, blockId } of [
     { on: 'a page', blockId: SEED_IDS.PAGE_MEETINGS },
     { on: 'blocks only', blockId: SEED_IDS.BLOCK_MTG_1 },

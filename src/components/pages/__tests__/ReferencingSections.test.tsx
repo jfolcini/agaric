@@ -7,6 +7,7 @@ import { axe } from 'vitest-axe'
 import { emptyPage, makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { ReferencingSections } from '@/components/pages/ReferencingSections'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import type { BlockRow, ReferencingKey } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
@@ -170,6 +171,16 @@ describe('ReferencingSections', () => {
     expect(await within(books).findByText('Heretics')).toBeInTheDocument()
     expect(within(books).queryByText('Dune')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Co Editors' })).not.toBeInTheDocument()
+  })
+
+  it('follows an edit of a block that holds the page', async () => {
+    render(<ReferencingSections pageId={FRANK} />)
+    await screen.findByText('Letters to edit')
+
+    held = { author: [DUNE], co_editors: [{ ...NOTE, content: 'Letters to print' }] }
+    act(() => invalidateDomains(['structure']))
+
+    expect(await screen.findByText('Letters to print')).toBeInTheDocument()
   })
 
   it('reads the keys again when the page is opened again', async () => {

@@ -3,8 +3,8 @@
 //!
 //! # What this owns, and what it deliberately does not
 //!
-//! [`endpoint::lan_only`] builds a hardened
-//! endpoint; [`driver::run_session`] drives one
+//! [`endpoint::lan_only`](super::endpoint::lan_only) builds a hardened
+//! endpoint; [`driver::run_session`](super::driver::run_session) drives one
 //! session to a terminal state. Neither owns the thing between them — the loop that
 //! turns "a peer dialled us" into "here is a bi-stream and the identity behind it".
 //! That is this module, and it stops there. It does **not** drive sessions, look up
@@ -19,14 +19,14 @@
 //! # Admission control is a refusal, not a queue
 //!
 //! The cap is
-//! [`MAX_CONCURRENT_RESPONDER_SESSIONS`](crate::sync_constants::MAX_CONCURRENT_RESPONDER_SESSIONS).
+//! [`MAX_CONCURRENT_RESPONDER_SESSIONS`].
 //! Its sizing
 //! rationale is not about connections at all — it is about what those connections
 //! contend for: headroom over any realistic paired-device count **and over the
 //! DB pool** those sessions ultimately draw on.
 //!
 //! That is why the over-capacity connection is **refused** rather than queued, and why
-//! [`Semaphore::try_acquire_owned`](tokio::sync::Semaphore::try_acquire_owned) rather
+//! [`Semaphore::try_acquire_owned`] rather
 //! than `acquire_owned().await` is the
 //! load-bearing choice here. Queueing would look kinder and be worse: a cap sized
 //! against a downstream pool exists to keep contention bounded, and a waiter parked on
@@ -51,13 +51,13 @@
 //! # Identity comes from the handshake, never from the wire
 //!
 //! [`InboundSession::remote`] is
-//! [`Connection::remote_id`](iroh::endpoint::Connection::remote_id) — the
-//! [`EndpointId`](iroh::EndpointId) in the
+//! [`Connection::remote_id`] — the
+//! [`EndpointId`] in the
 //! peer's TLS certificate, established by the QUIC handshake before a single
-//! application byte moves. That is why [`driver`] needs only one session loop: the
+//! application byte moves. That is why [`driver`](super::driver) needs only one session loop: the
 //! responder does not have to read `HeadExchange` to find out who it is talking to.
 //!
-//! Mapping that [`EndpointId`](iroh::EndpointId) onto an Agaric `DeviceId` is
+//! Mapping that [`EndpointId`] onto an Agaric `DeviceId` is
 //! deliberately absent here. An identity this module invented would be an identity the
 //! transport did not authenticate.
 //!

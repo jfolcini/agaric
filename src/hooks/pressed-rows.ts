@@ -130,11 +130,6 @@ export function usePressedRows(): Hold['pressed'] {
   return useSyncExternalStore(subscribe, () => hold?.pressed ?? NONE_PRESSED)
 }
 
-/** Whether the lists stand still. */
-export function useRowsHeld(): boolean {
-  return useSyncExternalStore(subscribe, () => hold !== null)
-}
-
 /**
  * `rows` as they stood at the press, while the lists are held. `list` names what
  * they are the rows of: another day or filter shows its own at once, as does a

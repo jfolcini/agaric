@@ -199,10 +199,11 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
             completes[0],
             SyncEvent::Complete {
                 changed_blocks: Some(0),
+                pulled: true,
                 ..
             }
         ),
-        "nothing was merged, so the Complete must report zero changed blocks, got {:?}",
+        "a pull that merged nothing must report zero changed blocks, got {:?}",
         completes[0]
     );
 
@@ -810,22 +811,23 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     // Its block count is `None`, never `Some(0)`: a sink reads `Some(0)` as
     // "nothing changed" and skips its refresh, as the Markdown mirror's
     // `note_sync` skips the full pass it runs for a sync naming no page.
-    let completed: Vec<(Vec<String>, Option<usize>)> = init_recorder
+    let completed: Vec<(Vec<String>, Option<usize>, bool)> = init_recorder
         .events()
         .into_iter()
         .filter_map(|e| match e {
             SyncEvent::Complete {
                 changed_page_ids,
                 changed_blocks,
+                pulled,
                 ..
-            } => Some((changed_page_ids, changed_blocks)),
+            } => Some((changed_page_ids, changed_blocks, pulled)),
             _ => None,
         })
         .collect();
     assert_eq!(
         completed,
-        vec![(vec!["RESPPAGE0001".to_string()], None)],
-        "one Complete event, naming the page the merged block belongs to, its count unknown"
+        vec![(vec!["RESPPAGE0001".to_string()], None, true)],
+        "one Complete event of a pull, naming the page the merged block belongs to, its count unknown"
     );
 
     init_mat.flush_background().await.unwrap();

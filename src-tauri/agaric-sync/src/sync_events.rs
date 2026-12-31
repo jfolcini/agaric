@@ -1,6 +1,6 @@
 //! Sync event types and emission infrastructure.
 //!
-//! The [`SyncEventSink`](crate::sync_events::SyncEventSink) trait decouples the
+//! The [`SyncEventSink`] trait decouples the
 //! [`SyncOrchestrator`](crate::sync_protocol::SyncOrchestrator)
 //! from Tauri, allowing tests to capture events without an `AppHandle`.
 
@@ -112,6 +112,10 @@ pub enum SyncEvent {
         ///   reloads.
         #[serde(default)]
         changed_blocks: Option<usize>,
+        /// Whether this device received from the peer in this session. `false`
+        /// when it only answered the peer's pull, which says nothing about a
+        /// failed pull of its own, so the frontend keeps that failure shown.
+        pulled: bool,
     },
     Error {
         message: String,
@@ -624,6 +628,7 @@ mod tests {
             ops_sent: 2,
             changed_page_ids: vec!["PAGE01".into(), "PAGE02".into()],
             changed_blocks: Some(7),
+            pulled: true,
         };
         let json = serde_json::to_value(&event).expect("serialize Complete");
         assert_eq!(
@@ -660,6 +665,7 @@ mod tests {
             ops_sent: 0,
             changed_page_ids: Vec::new(),
             changed_blocks: Some(0),
+            pulled: true,
         };
         let json = serde_json::to_value(&converged).expect("serialize converged Complete");
         assert_eq!(
@@ -678,6 +684,7 @@ mod tests {
             ops_sent: 0,
             changed_page_ids: Vec::new(),
             changed_blocks: None,
+            pulled: true,
         };
         let json = serde_json::to_value(&catch_up).expect("serialize catch-up Complete");
         assert!(
@@ -815,6 +822,7 @@ mod tests {
             ops_sent: 3,
             changed_page_ids: Vec::new(),
             changed_blocks: Some(0),
+            pulled: true,
         });
 
         let events = sink.events();

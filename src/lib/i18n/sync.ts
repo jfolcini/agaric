@@ -317,19 +317,26 @@ export const sync: Record<string, string> = {
   'device.syncFailedForList': 'Sync failed for: {{devices}}',
   'device.renameFailed': 'Failed to rename',
 
-  // Translators: Status line on a paired device's row (Settings and the Pair device dialog);
-  // {{time}} = how long ago, e.g. "5 min ago", or "Never". lastSyncFailed stands before it, with a
-  // dot between, when the last sync with that device failed.
-  'device.lastSyncedAt': 'Last: {{time}}',
+  // Translators: Status line on a paired device's row (Settings and the Pair device dialog), one
+  // "received" and one "sent" with a dot between: "Received 5m ago · Sent just now". Received =
+  // this device got the other one's changes; sent = the other one got this one's.
+  // receivedAndSentAt says it once when both times read the same.
+  // {{time}} = how long ago. lastSyncFailed is a line above them, when the last sync with that
+  // device failed. Keep them short.
+  'device.receivedAt': 'Received {{time}}',
+  'device.receivedNever': 'Nothing received yet',
+  'device.sentAt': 'Sent {{time}}',
+  'device.sentNever': 'Nothing sent yet',
+  'device.receivedAndSentAt': 'Received and sent {{time}}',
   'device.lastSyncFailed': 'Last sync failed',
 
   // Translators: Shown on a device's row when that device unpaired from this one: chip (short),
   // explanation, and since when; {{time}} = how long ago, e.g. "3 days ago".
   // The other device unpaired, and unpairing sends nothing over the
   // wire, so the only evidence is that every dial we make is now refused.
-  // These three replace the `device.lastSyncedAt` line on such a row: that
-  // relative time keeps counting from the last *successful* session, so a
-  // pairing that died a week ago reads as recently synced.
+  // These three replace the received and sent times on such a row: those keep
+  // counting from the last *successful* session, so a pairing that died a week
+  // ago reads as recently synced.
   'device.unpairedByPeerBadge': 'Pairing lost',
   'device.unpairedByPeerDescription':
     'The other device unpaired from this one. Pair again to resume syncing.',

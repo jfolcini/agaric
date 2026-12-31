@@ -32,6 +32,13 @@ name: Scheduled deep checks
 #                    `bench-slo` because the two compiles (bench profile, then
 #                    test profile) did not fit one runner's cap. Selected by the
 #                    same `bench-slo` lane name.
+#   random-histories — two and three devices take random everyday steps while
+#                    syncs break off and the app is killed, and nothing the
+#                    user wrote may be lost
+#                    (`src-tauri/src/spaces/everyday_history_tests.rs`). Every
+#                    run takes seeds of its own; the pull request CI repeats a
+#                    few fixed ones. Red: the log names each failing seed with
+#                    its shortest story.
 #   mutants        — #649/#3393: cargo-mutants scoped to the invariant core
 #                    (op, op_log, reverse, loro/engine), SHARDED one job per
 #                    (package, shard) with the counts derived from measured
@@ -159,9 +166,9 @@ on:
       lanes:
         description: >-
           The lanes to run, comma-separated, out of clippy-clean, bench-smoke,
-          bench-slo, mutants, mutants-frontend, fuzz, type-aware-lint,
-          android-launch, full-suite, stale-pins, e2e-coverage-map,
-          desktop-boot; `all` runs the weekly set. A PR checking one change names only the lane it
+          bench-slo, random-histories, mutants, mutants-frontend, fuzz,
+          type-aware-lint, android-launch, full-suite, stale-pins,
+          e2e-coverage-map, desktop-boot; `all` runs the weekly set. A PR checking one change names only the lane it
           touches: every lane at once holds most of the account's runners for
           hours.
 
@@ -235,6 +242,7 @@ jobs:
       clippy_clean: ${{ steps.pick.outputs.clippy_clean }}
       bench_smoke: ${{ steps.pick.outputs.bench_smoke }}
       bench_slo: ${{ steps.pick.outputs.bench_slo }}
+      random_histories: ${{ steps.pick.outputs.random_histories }}
       mutants: ${{ steps.pick.outputs.mutants }}
       mutants_frontend: ${{ steps.pick.outputs.mutants_frontend }}
       fuzz: ${{ steps.pick.outputs.fuzz }}
@@ -255,7 +263,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
-          known='clippy-clean bench-smoke bench-slo mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins e2e-coverage-map desktop-boot'
+          known='clippy-clean bench-smoke bench-slo random-histories mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins e2e-coverage-map desktop-boot'
           # A cron run has no `lanes` input; the cron that fired picks them.
           # An unknown cron fails rather than running every lane.
           case "$SCHEDULE" in
@@ -1029,8 +1037,95 @@ jobs:
         # `--success-output final` keeps the measurement harnesses' figures,
         # which a passing test's captured output otherwise drops;
         # `--no-capture` would run the tests one at a time.
+        # `random-histories` runs the search left out here.
         run: >-
           cargo nextest run --workspace --run-ignored=only --no-fail-fast --success-output final
+          -E 'not test(=spaces::everyday_history_tests::search_random_histories)'
+
+  # ---------------------------------------------------------------------------
+  # random-histories — see the lane list above.
+  # ---------------------------------------------------------------------------
+  random-histories:
+    needs: select-lanes
+    if: needs.select-lanes.outputs.random_histories == 'true'
+    runs-on: ubuntu-24.04
+    # A cold test-profile compile, then about half an hour of histories on one
+    # core, with room for a slower runner.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - devices: 2
+            histories: 3000
+          - devices: 3
+            histories: 2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare apt (free dpkg lock, bound downloads)
+        uses: ./.github/actions/prepare-apt
+
+      - name: Install system dependencies
+        # #4163: see the same step in `bench-slo`.
+        uses: ./.github/actions/apt-install
+        with:
+          cache: 'true'
+          packages: >-
+            libwebkit2gtk-4.1-dev
+            libgtk-3-dev
+            libssl-dev
+            librsvg2-dev
+            libsoup-3.0-dev
+            pkg-config
+            mold
+
+      - name: Enable mold linker (CI-only .cargo/config.toml)
+        run: |
+          mkdir -p .cargo
+          cp .cargo/config.toml.example .cargo/config.toml
+
+      - name: Read pins.txt
+        id: pins
+        run: bash scripts/pins.sh github-output
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: ${{ steps.pins.outputs.rust }}
+
+      # No rust-cache, for the reason on `bench-smoke`.
+
+      - name: Install Node.js
+        uses: ./.github/actions/setup-node
+        with:
+          cache: npm
+
+      - name: Prepare externalBin placeholder
+        # Tauri's build.rs validates externalBin paths on every cargo
+        # invocation, including nextest below.
+        run: node scripts/prepare-external-bins.mjs --placeholder-only
+
+      - name: Install cargo-nextest via prebuilt binary
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          # Versions: pins.txt, read by the "Read pins.txt" step.
+          tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
+
+      - name: Search new random histories
+        working-directory: src-tauri
+        env:
+          EVERYDAY_DEVICES: ${{ matrix.devices }}
+          EVERYDAY_HISTORIES: ${{ matrix.histories }}
+          EVERYDAY_MOVES: '1'
+        # The run number keeps two runs' seeds apart; a re-run repeats them.
+        run: |
+          export EVERYDAY_FIRST_SEED=$((GITHUB_RUN_NUMBER * 10000))
+          echo "$EVERYDAY_DEVICES devices, $EVERYDAY_HISTORIES histories from seed $EVERYDAY_FIRST_SEED" >> "$GITHUB_STEP_SUMMARY"
+          cargo nextest run -p agaric --run-ignored=only --no-capture \
+            -E 'test(=spaces::everyday_history_tests::search_random_histories)'
 
   # ---------------------------------------------------------------------------
   # mutants (#649) — cargo-mutants scoped (via `.cargo/mutants.toml`'s

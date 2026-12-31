@@ -5,25 +5,12 @@ import { peerName } from '@/lib/peer-display-name'
  * The last time anything synced between us and a peer, in backend epoch-ms,
  * or `null` when nothing ever has.
  *
- * # Why this is not just `peer.synced_at`
- *
- * A sync session is one-directional: the initiator pulls, the responder
- * streams. `synced_at` is deliberately the **puller's** clock and the
- * streamer never advances it, because the scheduler measures staleness from it
- * and a responder refreshing it on every inbound session would make itself
- * permanently not-overdue and starve the reverse direction.
- *
- * So a device that only ever succeeds as responder writes no `synced_at`
- * progress, and the device list would say "never synced" about a peer it is
- * demonstrably syncing with. `streamed_at` (migration
- * 0111) records the other direction, and the honest thing to show a user is
- * the later of the two — "when did anything last move between us", which is
- * the question "last synced" is actually asking on their behalf.
- *
- * The scheduler still reads `synced_at` alone; this is a display concern only.
- *
- * Both columns are nullable and independent, so the fold is null-safe on each
- * side rather than on the pair.
+ * A sync session is one-directional: `synced_at` is the last time we pulled
+ * from the peer and `streamed_at` the last time it pulled from us, and neither
+ * session touches the other's column (the scheduler measures staleness from
+ * `synced_at` alone). The later of the two orders the list and answers "when
+ * did anything last sync" for the app as a whole. A device's own row shows
+ * both, since the later one hides a direction that stopped (`PeerSyncTimes`).
  */
 export function lastSyncActivityAt(peer: PeerRef): number | null {
   const { synced_at: synced, streamed_at: streamed } = peer
@@ -62,9 +49,8 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
  * *every* surface that renders that list has to re-sort to undo it. The
  * comparator is therefore shared rather than owned by one component: the
  * device list (`DeviceManagement`) and the pairing dialog's list
- * (`PairingPeersList`) both apply it, so a responder-only peer cannot read
- * "Last: 5 minutes ago" on one surface while sorting to the bottom on the
- * other.
+ * (`PairingPeersList`) both apply it, so a responder-only peer cannot sort by
+ * its activity on one surface and to the bottom on the other.
  *
  * The SQL was deliberately left alone. Its remaining consumers
  * (`should_start_active`, `peer_is_bound_to_another_key`,

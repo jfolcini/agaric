@@ -2,7 +2,7 @@
 //!
 //! # Why this module has to exist at all
 //!
-//! [`lan_only`] does not set a secret key, so
+//! [`lan_only`](super::endpoint::lan_only) does not set a secret key, so
 //! `Endpoint::bind` mints a fresh one on every call. That is harmless for a test but
 //! not for a *stored* identity: `peer_refs.endpoint_id` is the pinned-identity column,
 //! and the responder's unpaired-device gate resolves an inbound peer by looking that
