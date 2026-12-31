@@ -424,6 +424,22 @@ describe('an undo of a line a commit took off', () => {
     expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
   })
 
+  it.each<[string, string, number, JSONContent[], string, string]>([
+    ['above', 'one\nmil', 8, [BREAK, words('call mum')], 'one\ncall mum', 'one'],
+    ['below', 'mil\ncall mum', 0, [words('one'), BREAK], 'one\ncall mum', 'call mum'],
+  ])('edited, then deleted elsewhere %s what was typed leaves no empty line', async (...args) => {
+    const [, text, at, typed, merged, left] = args
+    const page = open([[A, 0, text]])
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, text.indexOf('mil') + 3), 'k')
+    step(page.ed)
+    page.ed.commands.insertContentAt(posIn(page.ed, 0, at), typed)
+
+    await commit(page, merged)
+    page.ed.commands.undo()
+
+    expect(rowsOf(page.ed.state.doc)).toEqual([[A, 0, left]])
+  })
+
   it('is looked for in the history alone: no other plugin hears of an undo', async () => {
     const page = open([[A, 0, 'one\ncall mum']])
     page.ed.commands.insertContentAt(posIn(page.ed, 0, 4), [words(HOME), BREAK])

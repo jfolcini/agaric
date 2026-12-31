@@ -101,18 +101,19 @@ function ownRange(
       (plugin as unknown as { key: string }).key.startsWith('history$'),
     ),
   })
-  let there = new Set<PMNode>()
   while (past !== null) {
-    there = nodesIn(past.doc.content)
-    const typed = ranges[nodes.findIndex((own) => !own.some((node) => there.has(node)))]
-    if (typed !== undefined) return typed[0]
+    const there = nodesIn(past.doc.content)
+    const whole = nodes.map((own) => own.every((node) => there.has(node)))
+    const gone = nodes.findIndex((own) => !own.some((node) => there.has(node)))
+    const own = ranges[whole.includes(false) && whole.includes(true) ? whole.indexOf(true) : gone]
+    if (own !== undefined) return own[0]
     const now: EditorState = past
     past = null
     undo(now, (tr) => {
       past = now.apply(tr)
     })
   }
-  return ranges[nodes.findIndex((own) => own.every((node) => there.has(node)))]?.[0]
+  return undefined
 }
 
 /** Replace the content of the block at `pos` in `tr` with `content`, touching only what differs. */

@@ -11,15 +11,23 @@ last):
 
 - Delete at the end of a quote or a list joined the next task in one press, and its checkbox was gone
   without a word. The checkbox goes first now, as `docs/features/keyboard.md` says. Red: `setTask` was
-  not called.
-- Backspace that joined a block with sub-blocks to one whose fold was left over from a sub-block
-  deleted while it was collapsed hid those sub-blocks. The join opens that fold. Red: the hidden blocks
-  were `[E]`, not none.
+  not called. The key now does there what it does after plain text for every block below: `> q` and
+  `b` make `> qb`, `- one` and `- two` make `- onetwo`, and a divider or a table stays its own block
+  and takes the caret. It pulled each into the block before.
+- Backspace or Delete that joined a block with sub-blocks to one whose fold was left over from a
+  sub-block deleted while it was collapsed hid those sub-blocks. The join opens that fold. Red: the
+  hidden blocks were `[E]`, not none.
 - Backspace on an empty line put a sub-line back to a depth another device had changed, where the
   line stays. Red: the sub-line was at depth 1, not 0.
 - A line deleted on another device right above or below a line just typed went with the break typed
   next to it, so an undo of the typing left an empty line. A line that was there first goes with the
   break that was there with it. Red: the block read `one\` and an empty line, not `one`.
+
+The review found the Delete half of the second, which had been left open, and the Backspace half of the
+first: at the start of a task that is a list, the task joined the line above and its checkbox was lost.
+Both are fixed (`page-tasks.test.tsx` for the second; red: `setTask` was not called). It also found that
+the last one failed when the old line had been edited in an undo step of its own; it no longer does. A
+line edited in the same step as the typing beside it, or after it, still leaves the empty line.
 
 Code no test could tell was there is deleted instead of tested: the second history close in
 `landNodes`, the early return of `caretAtJoin`, `isEmptyLine`'s case for an empty code block, the

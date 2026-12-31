@@ -61,7 +61,13 @@ import { serialize } from '@/editor/markdown-serializer'
 import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
-import { blockDocJson, blockIndex, PageBlock, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import {
+  blockDocJson,
+  blockIndex,
+  firstTokenPos,
+  PageBlock,
+  REMOTE_PATCH,
+} from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
 import {
   blockDeleteJoins,
@@ -897,8 +903,8 @@ const PageTaskKeys = Extension.create<
       // instead of joining, the task stays one.
       ...onBackspaces(({ editor: { state } }: { editor: Editor }) => {
         const { $from, empty } = state.selection
-        const atStart = $from.parentOffset === 0 && $from.index(1) === 0
-        if (pickerOpen(state) || !empty || !inOwnTextblock($from) || !atStart) return false
+        if (pickerOpen(state) || !empty) return false
+        if ($from.pos !== firstTokenPos($from.node(1), $from.before(1))) return false
         if (isUnderEdge(state)) return false
         return leaveTask(blockIdOf($from.node(1)))
       }),

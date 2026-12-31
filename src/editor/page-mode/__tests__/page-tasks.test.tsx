@@ -21,7 +21,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import { AllSelection, NodeSelection } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, Selection } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -51,7 +51,7 @@ import {
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { toggleFold } from '@/editor/page-mode/page-collapse'
-import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED } from '@/editor/page-mode/page-rendered'
@@ -1431,6 +1431,25 @@ describe('Backspace and Delete at a task', () => {
     },
   )
 
+  it.each(['- two', '> two', '# two'])(
+    'Backspace at the start of the task %j takes the checkbox alone off',
+    (text) => {
+      const tasks = new FakeTasks()
+      tasks.setBlock(B, { todo_state: 'TODO' })
+      const rows: Row[] = [
+        [A, 0, 'one'],
+        [B, 0, text],
+      ]
+      const { editor } = mount(rows, tasks)
+      const start = Selection.near(editor.state.doc.resolve(startOf(editor.state.doc, 1)))
+      act(() => editor.view.dispatch(editor.state.tr.setSelection(start)))
+
+      expect(pressIn(editor, 'Backspace')).toBe(true)
+      expect(tasks.setTask).toHaveBeenCalledExactlyOnceWith(B, null)
+      expect(rowsOf(editor.state.doc)).toEqual(rows)
+    },
+  )
+
   it('inside the text, or with text selected, both are the editor’s', () => {
     const { tasks, editor } = taskBetween()
     act(() => caret(editor, 1, 1))
@@ -1440,6 +1459,10 @@ describe('Backspace and Delete at a task', () => {
     act(() => {
       editor.commands.setTextSelection({ from: posIn(editor, 1, 0), to: posIn(editor, 1, 2) })
     })
+    pressIn(editor, 'Backspace')
+    act(() =>
+      editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc))),
+    )
     pressIn(editor, 'Backspace')
 
     expect(tasks.setTask).not.toHaveBeenCalled()

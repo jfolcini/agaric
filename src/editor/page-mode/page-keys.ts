@@ -474,6 +474,17 @@ function joinEmptyLine(state: EditorState, above: number, index: number): Transa
   )
 }
 
+/** `dispatch` of a join that also opens `line`'s fold where the block at `index`, joined to it, brings blocks. */
+function unfolding(
+  state: EditorState,
+  line: PMNode,
+  index: number,
+  dispatch: ((tr: Transaction) => void) | undefined,
+): typeof dispatch {
+  if (dispatch === undefined || foldAt(state, index) === null) return dispatch
+  return (tr) => dispatch(tr.docChanged ? tr.setMeta(pageCollapseKey, [blockIdOf(line)]) : tr)
+}
+
 /**
  * Backspace at the start of a block: join it to the block before, its own
  * paragraph's or heading's text to the text there, and a list or quote it
@@ -494,17 +505,13 @@ export const joinBackward: Command = (state, dispatch, view) => {
   const edge = edgeOf(state.doc, above, -1)
   if (edge !== null) return toEdge(state, edge, dispatch)
   const line = state.doc.child(above)
-  const brings = foldAt(state, index) !== null
-  const unfolds = (joined: Transaction): Transaction =>
-    brings && joined.docChanged ? joined.setMeta(pageCollapseKey, [blockIdOf(line)]) : joined
+  const send = unfolding(state, line, index, dispatch)
   if (joinsEmpty(state, line, $from.node(1))) {
-    dispatch?.(unfolds(joinEmptyLine(state, above, index)).scrollIntoView())
+    send?.(joinEmptyLine(state, above, index).scrollIntoView())
     return true
   }
   const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
-  if (above === index - 1) {
-    return join(state, dispatch && ((joined) => dispatch(unfolds(joined))), view)
-  }
+  if (above === index - 1) return join(state, send, view)
   // ProseMirror joins a block to the one just before it: the block goes there first.
   const tr = state.tr
   const block = $from.node(1)
@@ -517,11 +524,11 @@ export const joinBackward: Command = (state, dispatch, view) => {
   })
   return join(
     moved,
-    dispatch &&
+    send &&
       ((joined) => {
         for (const step of joined.steps) tr.step(step)
         tr.setSelection(TextSelection.create(tr.doc, joined.selection.from))
-        dispatch(unfolds(tr).scrollIntoView())
+        send(tr.scrollIntoView())
       }),
   )
 }
@@ -583,7 +590,7 @@ const joinForward: Command = (state, dispatch, view) => {
   const block = state.selection.$from.node(1)
   if (edge !== null) return toEdge(state, edge, dispatch, carriesMore(state, block))
   if (next === state.selection.$from.index(0) + 1 && !isEmptyLine(block, true))
-    return joinTextblockForward(state, dispatch, view)
+    return joinTextblockForward(state, unfolding(state, block, next, dispatch), view)
   if (next < state.doc.childCount) {
     const at = startOf(state.doc, next)
     const selection = TextSelection.create(state.doc, firstTokenPos(state.doc.child(next), at))

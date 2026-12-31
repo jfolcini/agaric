@@ -1670,9 +1670,13 @@ describe('Backspace and Delete joining blocks', () => {
     expect(rowsOf(ed.state.doc)).toHaveLength(4)
   })
 
-  it.each(['b', ''])(
-    'Backspace into %j, folded when the last block under it went, hides nothing',
-    (text) => {
+  it.each([
+    ['Backspace', 'b'],
+    ['Backspace', ''],
+    ['Delete', 'b'],
+  ])(
+    '%s that joins into %j, folded when the last block under it went, hides nothing',
+    (key, text) => {
       const ed = build([
         [A, 0, 'a'],
         [B, 0, text],
@@ -1682,8 +1686,9 @@ describe('Backspace and Delete joining blocks', () => {
       ])
       toggleFold(B)(ed.state, ed.view.dispatch)
       ed.view.dispatch(ed.state.tr.delete(startOf(ed.state.doc, 2), startOf(ed.state.doc, 3)))
-      caret(ed, 2, 0)
-      press(ed, 'Backspace')
+      if (key === 'Backspace') caret(ed, 2, 0)
+      else caret(ed, 1, text.length)
+      press(ed, key)
       expect(rowsOf(ed.state.doc).slice(1)).toEqual([
         [text === '' ? D : B, 0, `${text}d`],
         [E, 1, 'under d'],
