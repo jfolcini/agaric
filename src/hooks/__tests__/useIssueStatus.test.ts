@@ -313,18 +313,10 @@ describe('prefetchIntegrations', () => {
     expect(configuredIntegrations()).toEqual([GITHUB, GITLAB])
   })
 
-  it('logs and resolves when the list cannot be read', async () => {
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    const cause = new Error('integrations file unreadable')
-    stubInvoke({ list_integrations: () => Promise.reject(cause) })
+  it('resolves when the list cannot be read', async () => {
+    stubInvoke({ list_integrations: () => Promise.reject(new Error('unreadable')) })
 
     await expect(prefetchIntegrations()).resolves.toBeUndefined()
-    expect(warn).toHaveBeenCalledWith(
-      'useIssueStatus',
-      'listing the integrations failed',
-      undefined,
-      cause,
-    )
     expect(configuredIntegrations()).toEqual([])
   })
 })

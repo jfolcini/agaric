@@ -7,6 +7,7 @@
 
 import { ArrowDown, ArrowUp, Columns3 } from 'lucide-react'
 import type React from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { columnKey, type TableColumn } from '@/components/query/ColumnHeadings'
@@ -33,6 +34,13 @@ export interface QueryColumnPickerProps {
   onChange: (keys: string[] | null) => void
 }
 
+/** `keys` with `key` after the nearest of them that `order` has before it; last, if `order` lacks it. */
+function putBack(keys: readonly string[], key: string, order: readonly string[]): string[] {
+  if (!order.includes(key)) return [...keys, key]
+  const before = new Set(order.slice(0, order.indexOf(key)))
+  return keys.toSpliced(keys.findLastIndex((k) => before.has(k)) + 1, 0, key)
+}
+
 export function QueryColumnPicker({
   columns,
   pickable,
@@ -43,6 +51,13 @@ export function QueryColumnPicker({
   const { t } = useTranslation()
   const shown = columns.map(columnKey)
   const hidden = pickable.filter((col) => !shown.includes(columnKey(col)))
+  // The columns in order with the ones hidden here among them, so that one shown again follows the one it did.
+  const order = useRef<string[]>([])
+  const hide = (key: string) => {
+    const gone = order.current.filter((k) => !shown.includes(k))
+    order.current = gone.reduce((keys, k) => putBack(keys, k, order.current), shown)
+    onChange(shown.filter((k) => k !== key))
+  }
   const move = (index: number, by: -1 | 1) => {
     const next = [...shown]
     const [key] = next.splice(index, 1)
@@ -70,7 +85,7 @@ export function QueryColumnPicker({
                 <Checkbox
                   checked
                   aria-label={col.label}
-                  onCheckedChange={() => onChange(shown.filter((key) => key !== columnKey(col)))}
+                  onCheckedChange={() => hide(columnKey(col))}
                 />
                 <span className="truncate">{col.label}</span>
               </label>
@@ -102,7 +117,7 @@ export function QueryColumnPicker({
                 <Checkbox
                   checked={false}
                   aria-label={col.label}
-                  onCheckedChange={() => onChange([...shown, columnKey(col)])}
+                  onCheckedChange={() => onChange(putBack(shown, columnKey(col), order.current))}
                 />
                 <span className="truncate">{col.label}</span>
               </label>

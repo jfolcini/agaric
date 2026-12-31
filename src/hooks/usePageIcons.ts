@@ -9,7 +9,6 @@
 import { QueryObserver, queryOptions, useQuery } from '@tanstack/react-query'
 
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { loadPageIcons, pageIconsQueryKey, writePageIcon } from '@/lib/page-icons'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -20,14 +19,7 @@ import { holdUndo } from '@/stores/undo-holds'
 function pageIconsOptions(spaceId: string | null) {
   return queryOptions({
     queryKey: pageIconsQueryKey(spaceId ?? ''),
-    queryFn: async () => {
-      try {
-        return await loadPageIcons(spaceId ?? '')
-      } catch (err) {
-        logger.warn('usePageIcons', 'reading the page icons failed', { spaceId }, err)
-        throw err
-      }
-    },
+    queryFn: () => loadPageIcons(spaceId ?? ''),
     enabled: spaceId != null,
   })
 }

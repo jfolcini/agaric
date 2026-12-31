@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -946,6 +947,39 @@ describe('QueryResult – table mode', () => {
       )
 
       expect(onSave).toHaveBeenCalledWith(`${TABLE_EXPRESSION} columns:owner,due_date`)
+    })
+
+    it('a column hidden and shown again keeps its place', async () => {
+      mockTagResults(rows, batch)
+      const written: string[] = []
+      function Block() {
+        const [expression, setExpression] = useState(
+          `${TABLE_EXPRESSION} columns:due_date,area,owner,priority`,
+        )
+        const onSave = async (next: string) => {
+          written.push(next.replace(/.*columns:/, ''))
+          setExpression(next)
+          return true
+        }
+        return <QueryResult expression={expression} blockId="Q1" onSave={onSave} />
+      }
+      const user = userEvent.setup()
+      render(<Block />)
+      await screen.findByText('ana')
+      await user.click(screen.getByRole('button', { name: i18n.t('queryResult.columns.trigger') }))
+      // Hidden from the left, so each leaves with fewer columns before it than it had.
+      for (const name of ['Due date', 'Area', 'Owner', 'Owner', 'Due date', 'Area']) {
+        await user.click(await screen.findByRole('checkbox', { name }))
+      }
+
+      expect(written).toEqual([
+        'area,owner,priority',
+        'owner,priority',
+        'priority',
+        'owner,priority',
+        'due_date,owner,priority',
+        'due_date,area,owner,priority',
+      ])
     })
 
     it('has no a11y violations with the column picker open', async () => {

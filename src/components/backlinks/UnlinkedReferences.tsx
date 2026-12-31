@@ -282,8 +282,7 @@ export function UnlinkedReferences({
 
   // A failed fetch is reported once: the open panel shows its alert, so only
   // the shut panel's count fetch, which has nowhere to show one, toasts.
-  // The `{ id }` coalesces repeats. The `logger.error` lives in the
-  // hook's queryFn.
+  // The `{ id }` coalesces repeats.
   useEffect(() => {
     if (isError && collapsed) {
       notify.error(t('unlinkedRefs.loadFailed'), { id: 'unlinked-refs-load-failed' })

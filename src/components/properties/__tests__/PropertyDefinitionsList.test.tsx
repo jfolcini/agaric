@@ -22,8 +22,9 @@ import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helper
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
 import type { AppError, PageResponse, PropertyDefinition } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
+import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
 import { formatPropertyName } from '@/lib/property-utils'
+import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { properties, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -1173,8 +1174,7 @@ describe('PropertyDefinitionsList', () => {
       expect(screen.queryByText('0 uses')).not.toBeInTheDocument()
     })
 
-    it('a failed count load shows no count and only warns', async () => {
-      const warn = vi.spyOn(logger, 'warn')
+    it('a failed count load shows no count and says nothing', async () => {
       stubInvoke({
         list_property_defs: () => pageOf([makePropDef('stage')]),
         count_property_usage: () => Promise.reject(new Error('DB error')),
@@ -1183,14 +1183,11 @@ describe('PropertyDefinitionsList', () => {
       render(<PropertyDefinitionsList />)
 
       expect(await screen.findByText('Stage')).toBeInTheDocument()
-      await waitFor(() => {
-        expect(warn).toHaveBeenCalledWith(
-          'PropertyDefinitionsList',
-          'count_property_usage failed',
-          { spaceId: PERSONAL.id },
-          expect.any(Error),
-        )
-      })
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryState([PROPERTY_DEFS_QUERY_ROOT, 'usage', PERSONAL.id])?.status,
+        ).toBe('error'),
+      )
       expect(usageBadge('stage')).not.toBeInTheDocument()
       expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     })

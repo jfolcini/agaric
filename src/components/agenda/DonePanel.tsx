@@ -111,31 +111,26 @@ export function DonePanel({
             titles: new Map(),
           }
         }
-        try {
-          const page = unwrap(
-            await commands.queryByProperty(
-              {
-                key: 'completed_at',
-                valueText: null,
-                valueDate: date,
-                operator: null,
-                cursor: pageParam ?? null,
-                limit: PAGINATION_LIMIT,
-                excludeParentId: excludePageId ?? null,
-                contentNonEmpty: true,
-                blockType: null,
-                valueTextIn: null,
-                valueDateRange: null,
-                excludeTodoStates: null,
-              },
-              requireActiveScope(currentSpaceId),
-            ),
-          )
-          return { ...page, titles: await readTitles(currentSpaceId, page.items) }
-        } catch (err) {
-          logger.error('DonePanel', 'Failed to load done items', undefined, err)
-          throw err
-        }
+        const page = unwrap(
+          await commands.queryByProperty(
+            {
+              key: 'completed_at',
+              valueText: null,
+              valueDate: date,
+              operator: null,
+              cursor: pageParam ?? null,
+              limit: PAGINATION_LIMIT,
+              excludeParentId: excludePageId ?? null,
+              contentNonEmpty: true,
+              blockType: null,
+              valueTextIn: null,
+              valueDateRange: null,
+              excludeTodoStates: null,
+            },
+            requireActiveScope(currentSpaceId),
+          ),
+        )
+        return { ...page, titles: await readTitles(currentSpaceId, page.items) }
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

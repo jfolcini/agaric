@@ -52,7 +52,6 @@ import type {
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { isCanonicalDatetime, localPartsToDatetime } from '@/lib/datetime-value'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
@@ -93,21 +92,15 @@ export function ConvertUnfitValues({
     useInfiniteQuery(
       {
         queryKey: ['distinctUnfitPropertyValues', spaceId, key, readSeq],
-        queryFn: async ({ pageParam }): Promise<PageResponse<DistinctUnfitValue>> => {
-          try {
-            return unwrap(
-              await commands.listDistinctUnfitPropertyValues(
-                spaceId,
-                key,
-                pageParam ?? null,
-                PAGINATION_LIMIT,
-              ),
-            )
-          } catch (err) {
-            logger.warn('ConvertUnfitValues', 'failed to load values', { key }, err)
-            throw err
-          }
-        },
+        queryFn: async ({ pageParam }): Promise<PageResponse<DistinctUnfitValue>> =>
+          unwrap(
+            await commands.listDistinctUnfitPropertyValues(
+              spaceId,
+              key,
+              pageParam ?? null,
+              PAGINATION_LIMIT,
+            ),
+          ),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
         // Dropped once closed: the next opening reads the values afresh.

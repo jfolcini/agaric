@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
-import { compareUtf8Bytes, foldCase } from '../sqlite-collation'
+import { compareUtf8Bytes, foldCase, spellings } from '../sqlite-collation'
 
 const encoder = new TextEncoder()
 
@@ -53,4 +53,14 @@ describe('foldCase', () => {
   ])('%s is not %s', (a, b) => {
     expect(foldCase(a)).not.toBe(foldCase(b))
   })
+})
+
+describe('spellings', () => {
+  // `ẞ`, `ǅ` and `ϴ` are in no case of the small letter in JS; the Kelvin sign is no `k`.
+  it.each(['ßẞ', 'ǆǄǅ', 'θΘϴ', 'σςΣ', 'éÉ', '\u{10428}\u{10400}', 'ı', '\u212A', '字'])(
+    '%s are the cases of each of its letters',
+    (cases) => {
+      for (const c of cases) expect(new Set(spellings(c)), c).toEqual(new Set(cases))
+    },
+  )
 })

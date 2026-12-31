@@ -1,0 +1,281 @@
+{
+  "description": "A page glob finds every case of a letter outside ASCII (`spellings`, `agaric-core/src/text_case.rs`), also a case no upper or lower casing of the typed letter gives (`ẞ`, `ǅ`, `ϴ`), and reads a letter above U+FFFF as one letter. S4 and S5 hold two different Deseret letters that share their leading UTF-16 surrogate. Every step uses a blank query, so the rows are the filter's alone, by id downwards.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Weg STRAẞE",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "ǅungla",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "ϴeta",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Vowel 𐐀",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Vowel 𐐁",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Box a🍎b",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 0,
+      "ops": []
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "glob_sharp_s",
+      "rows": ["B1"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "glob_titlecase_digraph",
+      "rows": ["B2"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "glob_theta_symbol",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "glob_letter_above_the_bmp",
+      "rows": ["B4"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "glob_question_mark_above_the_bmp",
+      "rows": ["B6"],
+      "total_count": 1
+    }
+  ],
+  "name": "query_page_globs_letter_case",
+  "ops": [],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "straße",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`ß` finds the capital `ẞ`, whose upper case is `SS` in JS.",
+      "name": "glob_sharp_s"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "ǆ",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`ǆ` finds the title case `ǅ`.",
+      "name": "glob_titlecase_digraph"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "θ",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`θ` finds the symbol `ϴ`.",
+      "name": "glob_theta_symbol"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "𐐨",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "The small letter finds its capital in S4, and not S5's other letter.",
+      "name": "glob_letter_above_the_bmp"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "exclude": false,
+              "pattern": "box a?b",
+              "type": "PathGlob"
+            },
+            "type": "Leaf"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`?` is one character, a surrogate pair included.",
+      "name": "glob_question_mark_above_the_bmp"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Weg STRAẞE",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "ǅungla",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "ϴeta",
+        "id": "S3",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "Vowel 𐐀",
+        "id": "S4",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Vowel 𐐁",
+        "id": "S5",
+        "parent_id": null,
+        "position": 5
+      },
+      {
+        "block_type": "page",
+        "content": "Box a🍎b",
+        "id": "S6",
+        "parent_id": null,
+        "position": 6
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

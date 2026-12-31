@@ -128,19 +128,14 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         // only a type-narrowing safety net — the query never runs when
         // disabled. Returning an empty page keeps the signature total.
         if (!blockId) return { items: [], next_cursor: null, has_more: false, total_count: null }
-        try {
-          return unwrap(
-            await commands.getBlockHistory(
-              blockId,
-              opTypeFilter ?? null,
-              pageParam ?? null,
-              PAGINATION_LIMIT,
-            ),
-          )
-        } catch (err) {
-          logger.error('HistoryPanel', 'Failed to load block history', { blockId }, err)
-          throw err
-        }
+        return unwrap(
+          await commands.getBlockHistory(
+            blockId,
+            opTypeFilter ?? null,
+            pageParam ?? null,
+            PAGINATION_LIMIT,
+          ),
+        )
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

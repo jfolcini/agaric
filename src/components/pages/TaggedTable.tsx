@@ -43,7 +43,6 @@ import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { displayPageTitle } from '@/lib/date-utils'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
 
@@ -71,16 +70,11 @@ function useMadePages(tagId: string, ids: string[]) {
       queryKey: [...TAGGED_ITEMS_KEY, 'made', tagId, ids],
       enabled: ids.length > 0,
       queryFn: async (): Promise<Rows> => {
-        try {
-          const [rows, properties] = await Promise.all([
-            Promise.all(ids.map(activeRow)),
-            commands.getBatchProperties(ids).then(unwrap),
-          ])
-          return { rows: rows.flat(), properties }
-        } catch (err) {
-          logger.error('TaggedTable', 'failed to load the pages tagged here', { tagId }, err)
-          throw err
-        }
+        const [rows, properties] = await Promise.all([
+          Promise.all(ids.map(activeRow)),
+          commands.getBatchProperties(ids).then(unwrap),
+        ])
+        return { rows: rows.flat(), properties }
       },
       placeholderData: keepPreviousData,
     },

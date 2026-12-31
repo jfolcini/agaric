@@ -196,7 +196,7 @@ function spellOutCases(glob: string): string {
   let inClass = false
   return Array.from(glob, (c) => {
     inClass = inClass ? c !== ']' : c === '['
-    const cases = inClass || c < '\u0080' ? c : spellings(c)
+    const cases = inClass ? c : spellings(c)
     return cases === c ? c : `[${cases}]`
   }).join('')
 }
@@ -244,7 +244,8 @@ export function prepareGlobs(entries: string[]): string[] {
  * Compile ONE already-prepared (brace-expanded, substring-wrapped,
  * case-folded) GLOB pattern into an anchored `RegExp` mirroring SQLite's
  * `GLOB` operator:
- *   - `*` → any run of chars (incl. empty), `?` → exactly one char;
+ *   - `*` → any run of chars (incl. empty), `?` → exactly one char, a letter
+ *     above U+FFFF too (the `u` flag);
  *   - `[…]` is a character class — a leading `^` negates (SQLite uses `^`,
  *     not `!`), `a-z` ranges and a literal leading `]` are honored;
  *   - every other char is a literal; GLOB has NO escape char, so a backslash
@@ -283,7 +284,7 @@ export function globToRegExp(glob: string): RegExp {
     }
   }
   src += '$'
-  return new RegExp(src)
+  return new RegExp(src, 'u')
 }
 
 /** Compile a `[...]` GLOB class starting at `start`; null if unterminated. */

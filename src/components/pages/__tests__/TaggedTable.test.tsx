@@ -31,7 +31,6 @@ import type {
   TagCacheRow,
 } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { logger } from '@/lib/logger'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -41,10 +40,6 @@ import { useUndoStore } from '@/stores/undo'
 
 const device = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => device.phone }))
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
-
 const mockedInvoke = vi.mocked(invoke)
 const SPACE = SEED_IDS.SPACE_PERSONAL
 let book = ''
@@ -752,12 +747,6 @@ describe('a tag with fields', () => {
     await user.type(field, 'Old one{Enter}')
     const alert = await screen.findByRole('alert')
     expect(titles()).toHaveLength(3)
-    expect(logger.error).toHaveBeenCalledWith(
-      'TaggedTable',
-      'failed to load the pages tagged here',
-      expect.anything(),
-      expect.anything(),
-    )
     restore()
     await user.click(within(alert).getByRole('button', { name: t('action.retry') }))
     await waitFor(() => expect(titles().at(-1)).toBe('Old one'))

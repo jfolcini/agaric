@@ -4,7 +4,6 @@ import { matchSorter, rankings } from 'match-sorter'
 import { unwrap } from '@/lib/app-error'
 import { commands, type TagCacheRow } from '@/lib/bindings'
 import { foldForSearch } from '@/lib/fold-for-search'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 
@@ -23,14 +22,8 @@ export function useSpaceTags(
       queryKey: [...SPACE_TAGS_KEY, spaceId],
       staleTime: 0,
       enabled: enabled && spaceId !== null,
-      queryFn: async (): Promise<TagCacheRow[]> => {
-        try {
-          return unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? '')))
-        } catch (err) {
-          logger.warn('useSpaceTags', 'reading the tags failed', { spaceId }, err)
-          throw err
-        }
-      },
+      queryFn: async (): Promise<TagCacheRow[]> =>
+        unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? ''))),
     },
     queryClient,
   )

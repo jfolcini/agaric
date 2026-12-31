@@ -12,7 +12,7 @@ import { DayDone } from '@/components/journal/DayDone'
 import { pressRow, releaseRows } from '@/hooks/pressed-rows'
 import type { QueryByPropertyRequest } from '@/lib/bindings'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
-import { logger } from '@/lib/logger'
+import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
 const requests = () =>
@@ -87,8 +87,7 @@ describe('DayDone', () => {
     await waitFor(() => expect(rows()).toEqual([expect.stringContaining('Did B')]))
   })
 
-  it('is not there when the tasks cannot be read, which is logged', async () => {
-    const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
+  it('is not there when the tasks cannot be read', async () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
         query_by_property: () => {
@@ -97,9 +96,11 @@ describe('DayDone', () => {
       }),
     )
     const { container } = render(<DayDone dateStr="2025-01-14" pageId={null} />)
-    await waitFor(() => expect(error).toHaveBeenCalled())
-    await act(async () => {})
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryCache().find({ queryKey: ['dayDone'], exact: false })?.state.status,
+      ).toBe('error'),
+    )
     expect(container).toBeEmptyDOMElement()
-    error.mockRestore()
   })
 })

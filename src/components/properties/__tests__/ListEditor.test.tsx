@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlockRow, makePageHeading, makePropertyRow, withOps } from '@/__tests__/fixtures'
@@ -17,6 +17,8 @@ import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
+import { formatCompactDate } from '@/lib/date-utils'
+import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { keyFor, useResolveStore } from '@/stores/resolve'
@@ -463,6 +465,118 @@ describe('ListEditor', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  describe('a day picked without a time', () => {
+    const label = t('property.addListItem', { key: 'Tags' })
+    const date = () =>
+      screen.getByRole('button', { name: t('property.datetimeDateLabel', { label }) })
+    const time = () => screen.getByLabelText(t('property.datetimeTimeLabel', { label }))
+
+    async function pickDay() {
+      const clock = vi.spyOn(Date.prototype, 'toTimeString')
+      clock.mockReturnValue('14:05:00 GMT+0000')
+      onTestFinished(() => clock.mockRestore())
+      stubInvoke({ set_property: () => written })
+      const user = userEvent.setup()
+      renderList(listDef('datetime'), [])
+      await typeDate(user, date(), '2026-11-20')
+      expect(date()).toHaveFocus()
+      return user
+    }
+    /** A write reaches the backend a few promises after the blur. */
+    const flushed = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const writes = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property').length
+
+    it('is written with the time it is once the fields are left', async () => {
+      const user = await pickDay()
+      await user.tab()
+      expect(time()).toHaveFocus()
+      expect(writes()).toBe(0)
+      await user.tab()
+      await waitFor(() =>
+        expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '14:05')]),
+      )
+      expect(date()).toHaveTextContent(t('taskRow.menuPickDate'))
+    })
+
+    it.each(['its button', 'the time'])(
+      'is written at the end of the app from %s',
+      async (from) => {
+        const user = await pickDay()
+        if (from === 'the time') await user.tab()
+        await act(() => saveBeforeExit())
+        expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '14:05')])
+      },
+    )
+
+    it('is written once, with the time typed after it', async () => {
+      const user = await pickDay()
+      await user.type(time(), '0930')
+      await user.tab()
+      await waitFor(() => expect(writes()).toBe(1))
+      expect(writtenList()).toEqual([localPartsToDatetime('2026-11-20', '09:30')])
+    })
+
+    it('waits while another window has the focus, and is written if the app ends there', async () => {
+      const user = await pickDay()
+      // What the browser sends then: the field stays the active element.
+      fireEvent.blur(date())
+      await flushed()
+      expect(writes()).toBe(0)
+      expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
+
+      // Nor does the browser send one as the field is left then.
+      vi.spyOn(HTMLElement.prototype, 'blur').mockImplementationOnce(() => {})
+      let answer = () => {}
+      stubInvoke({
+        set_property: () => new Promise((resolve) => (answer = () => resolve(written))),
+      })
+      let ended = false
+      const end = saveBeforeExit().then(() => {
+        ended = true
+      })
+      await flushed()
+      expect(writes()).toBe(1)
+      expect(ended).toBe(false)
+      await act(async () => {
+        answer()
+        await end
+      })
+      await user.tab()
+      await user.tab()
+      await flushed()
+      expect(writes()).toBe(1)
+    })
+
+    it('waits while its button opens and shuts the calendar, which keeps the focus', async () => {
+      const user = await pickDay()
+      for (const expanded of ['true', 'false']) {
+        // A Mac gives a pressed button no focus of its own.
+        expect(fireEvent.mouseDown(date())).toBe(false)
+        expect(date()).toHaveFocus()
+        await user.click(date())
+        expect(date()).toHaveAttribute('aria-expanded', expanded)
+      }
+      await flushed()
+      expect(writes()).toBe(0)
+      expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
+    })
+
+    it('goes on Escape, and waits while another is picked', async () => {
+      const user = await pickDay()
+      await user.click(date())
+      expect(date()).not.toHaveFocus()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(date()).toHaveFocus())
+      expect(date()).toHaveTextContent(formatCompactDate('2026-11-20'))
+      await user.keyboard('{Escape}')
+      expect(date()).toHaveTextContent(t('taskRow.menuPickDate'))
+      await user.tab({ shift: true })
+      expect(date()).not.toHaveFocus()
+      await flushed()
+      expect(writes()).toBe(0)
+    })
   })
 
   it('a select list offers only the options not yet in it, and adds the one picked', async () => {

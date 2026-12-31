@@ -10,16 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { propertyChoices, useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { PageResponse, PropertyDefinition } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
-import { invalidatePropertyCaches } from '@/lib/property-caches'
+import { invalidatePropertyCaches, propertyDefsQueryKey } from '@/lib/property-caches'
 import { NO_CHOICES } from '@/lib/property-fit'
+import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
-vi.mock('@/lib/logger', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}))
-
 const mockedInvoke = vi.mocked(invoke)
+
+const readOf = (spaceId: string) => queryClient.getQueryState(propertyDefsQueryKey(spaceId))?.status
 
 function def(key: string, options: string | null): PropertyDefinition {
   return { key, value_type: 'select', options, created_at: '2026-01-01', builtin: false }
@@ -57,7 +55,7 @@ describe('useSpacePropertyDefs (#6206)', () => {
     })
   })
 
-  it('warns and answers nothing when the definitions fail to load', async () => {
+  it('answers nothing when the definitions fail to load', async () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_property_defs: () => Promise.reject(new Error('defs failed')),
@@ -65,9 +63,7 @@ describe('useSpacePropertyDefs (#6206)', () => {
     )
     const { result } = renderHook(() => useSpacePropertyDefs())
 
-    await waitFor(() => {
-      expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1)
-    })
+    await waitFor(() => expect(readOf('SPACE_1')).toBe('error'))
     expect(result.current).toBeUndefined()
   })
 
@@ -125,7 +121,7 @@ describe('propertyChoices', () => {
       mockInvokeCommands({ list_property_defs: () => Promise.reject(new Error('defs failed')) }),
     )
     propertyChoices('stage', 'SPACE_3')
-    await waitFor(() => expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(readOf('SPACE_3')).toBe('error'))
     expect(propertyChoices('stage', 'SPACE_3')).toEqual(NO_CHOICES)
   })
 })

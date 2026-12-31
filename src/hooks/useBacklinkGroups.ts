@@ -28,7 +28,6 @@ import type {
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 
@@ -119,24 +118,17 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
       queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
         // No active space: nothing to list, never dispatch.
         if (spaceId == null) return EMPTY_GROUPED_RESPONSE
-        try {
-          return unwrap(
-            await commands.listBacklinksGrouped(
-              targetId,
-              filters.length > 0 ? filters : null,
-              sort,
-              pageParam ?? null,
-              PAGINATION_LIMIT,
-              requireActiveScope(spaceId),
-              kind,
-            ),
-          )
-        } catch (err) {
-          // Log every fetch failure, then rethrow so TanStack captures it
-          // into `isError`.
-          logger.error('useBacklinkGroups', 'Failed to load grouped backlinks', { targetId }, err)
-          throw err
-        }
+        return unwrap(
+          await commands.listBacklinksGrouped(
+            targetId,
+            filters.length > 0 ? filters : null,
+            sort,
+            pageParam ?? null,
+            PAGINATION_LIMIT,
+            requireActiveScope(spaceId),
+            kind,
+          ),
+        )
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),

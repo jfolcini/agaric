@@ -23,6 +23,7 @@ import { MAX_BATCH_BLOCK_IDS, readProperties } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** The marker, and a rect for each top-level block of `blocks` the canvas would draw unplaced. */
 async function turnOnWrites(pageId: string, blocks: readonly BlockRow[]): Promise<CanvasWrite[]> {
@@ -42,6 +43,7 @@ async function turnOnWrites(pageId: string, blocks: readonly BlockRow[]): Promis
 }
 
 async function setCanvas(pageId: string, on: boolean, blocks: readonly BlockRow[]): Promise<void> {
+  const recorded = holdUndo(pageId)
   try {
     const writes = on
       ? await turnOnWrites(pageId, blocks)
@@ -56,6 +58,8 @@ async function setCanvas(pageId: string, on: boolean, blocks: readonly BlockRow[
         reason: formatErrorForDisplay(err),
       }),
     )
+  } finally {
+    recorded()
   }
 }
 

@@ -44,11 +44,11 @@ export function useTray(): void {
 
   useEffect(() => {
     if (isMobilePlatform()) return
-    readKeepRunning()
-      .then((enabled) => (enabled ? setKeepRunning(true, t) : undefined))
-      .catch((err: unknown) => {
-        logger.warn('useTray', 'reading the keep-running setting failed', { language }, err)
-      })
+    void readKeepRunning().then(
+      (enabled) => (enabled ? setKeepRunning(true, t) : undefined),
+      // The client logs a failure.
+      () => undefined,
+    )
   }, [language, t])
 
   /** Once per device: say that the app is still there, and how to end it. */

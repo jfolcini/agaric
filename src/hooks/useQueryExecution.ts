@@ -20,7 +20,6 @@ import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
 import { resolveLegacyQueryToFilterExpr } from '@/lib/inline-query-resolve'
 import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
-import { logger } from '@/lib/logger'
 import { parseDate } from '@/lib/parse-date'
 import { queryClient } from '@/lib/query-client'
 import { queryMatches, readQueryFilters, readQuerySort } from '@/lib/query-result-columns'
@@ -438,27 +437,20 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
         // No active space: nothing runs.
         if (currentSpaceId == null)
           return { ...EMPTY_FETCH_RESULT, sortable: false, titles: new Map() }
-        try {
-          const result = await resolveInlineQuery(
-            expression,
-            pageParam ?? undefined,
-            currentSpaceId,
-            pageId,
-          )
-          const titles = await resolvePageTitles(result.items, currentSpaceId)
-          return {
-            items: result.items,
-            nextCursor: result.nextCursor,
-            hasMore: result.hasMore,
-            sortable: result.sortable === true,
-            total: result.total,
-            titles,
-          }
-        } catch (e) {
-          // Log every fetch failure, then rethrow so TanStack captures it into
-          // `error`.
-          logger.warn('useQueryExecution', 'query execution failed', { expression }, e)
-          throw e
+        const result = await resolveInlineQuery(
+          expression,
+          pageParam ?? undefined,
+          currentSpaceId,
+          pageId,
+        )
+        const titles = await resolvePageTitles(result.items, currentSpaceId)
+        return {
+          items: result.items,
+          nextCursor: result.nextCursor,
+          hasMore: result.hasMore,
+          sortable: result.sortable === true,
+          total: result.total,
+          titles,
         }
       },
       initialPageParam: undefined as string | undefined,

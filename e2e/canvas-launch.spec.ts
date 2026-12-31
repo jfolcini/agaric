@@ -326,14 +326,15 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await setCanvas(page, true)
     await expect(cards(page)).toHaveText(TEXTS)
 
-    await dragBy(page, card(page, 'Alpha card'), 0, 300)
-    await expect.poll(() => storedRect(page, alpha)).toBe('[0,300,240,120]')
+    // Short of the canvas's edge, where a card held pans it.
+    await dragBy(page, card(page, 'Alpha card'), 0, 200)
+    await expect.poll(() => storedRect(page, alpha)).toBe('[0,200,240,120]')
 
     await setCanvas(page, false)
     await expect(viewport(page)).toHaveCount(0)
     await expect(outlineRows(page)).toHaveText(TEXTS)
     expect(await storedMarker(page, pageId)).toBeNull()
-    expect(await storedRect(page, alpha)).toBe('[0,300,240,120]')
+    expect(await storedRect(page, alpha)).toBe('[0,200,240,120]')
     expect(await storedRect(page, beta)).toBe('[280,0,240,120]')
 
     await reopenPage(page, BOARD)
@@ -342,7 +343,7 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
 
     await setCanvas(page, true)
     await expect(cards(page)).toHaveText(TEXTS)
-    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 300])
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 200])
     await expect.poll(() => place(card(page, 'Beta card'))).toEqual([280, 0])
 
     // Turning it off is one undo step too.
@@ -351,7 +352,7 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await page.keyboard.press('Control+z')
     await expect(cards(page)).toHaveText(TEXTS)
     await expect.poll(() => storedMarker(page, pageId)).toBe('true')
-    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 300])
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 200])
   })
 
   test('Ctrl+E on a canvas page goes to the outline and back', async ({ page }) => {

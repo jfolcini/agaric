@@ -505,11 +505,6 @@ export function PropertyDefinitionsList(): React.ReactElement {
 }
 
 async function loadUsage(spaceId: string): Promise<ReadonlyMap<string, PropertyUsage>> {
-  try {
-    const rows = unwrap(await commands.countPropertyUsage(spaceId))
-    return new Map(rows.map((row) => [row.key, row]))
-  } catch (error) {
-    logger.warn('PropertyDefinitionsList', 'count_property_usage failed', { spaceId }, error)
-    throw error
-  }
+  const rows = unwrap(await commands.countPropertyUsage(spaceId))
+  return new Map(rows.map((row) => [row.key, row]))
 }

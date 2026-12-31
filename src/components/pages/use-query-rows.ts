@@ -73,27 +73,22 @@ export function useQueryRows(
       queryKey: [...queryKey, currentSpaceId],
       queryFn: async ({ pageParam }): Promise<RowsPage> => {
         if (currentSpaceId == null) return { ...NOTHING, properties: {}, titles: new Map() }
-        try {
-          const response = unwrap(
-            await commands.runAdvancedQuery({
-              spaceId: currentSpaceId,
-              filter,
-              sort: sort.length > 0 ? sort : NEWEST_FIRST,
-              cursor: pageParam ?? null,
-              limit: PAGINATION_LIMIT,
-            }),
-          )
-          const [properties, titles] = await Promise.all([
-            withProperties && response.rows.length > 0
-              ? commands.getBatchProperties(response.rows.map((row) => row.id)).then(unwrap)
-              : {},
-            rowPageTitles(currentSpaceId, response.rows),
-          ])
-          return { ...response, properties, titles }
-        } catch (err) {
-          logger.error('useQueryRows', 'failed to load rows', { queryKey }, err)
-          throw err
-        }
+        const response = unwrap(
+          await commands.runAdvancedQuery({
+            spaceId: currentSpaceId,
+            filter,
+            sort: sort.length > 0 ? sort : NEWEST_FIRST,
+            cursor: pageParam ?? null,
+            limit: PAGINATION_LIMIT,
+          }),
+        )
+        const [properties, titles] = await Promise.all([
+          withProperties && response.rows.length > 0
+            ? commands.getBatchProperties(response.rows.map((row) => row.id)).then(unwrap)
+            : {},
+          rowPageTitles(currentSpaceId, response.rows),
+        ])
+        return { ...response, properties, titles }
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),

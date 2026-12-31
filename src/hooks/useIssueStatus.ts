@@ -46,11 +46,10 @@ async function loadIntegrations(): Promise<Integration[]> {
 
 /** Boot-time load of the integrations list; links only read it from the cache. */
 export function prefetchIntegrations(): Promise<void> {
+  // The client logs a failure.
   return queryClient.query({ queryKey: integrationsQueryKey, queryFn: loadIntegrations }).then(
     () => undefined,
-    (err: unknown) => {
-      logger.warn('useIssueStatus', 'listing the integrations failed', undefined, err)
-    },
+    () => undefined,
   )
 }
 

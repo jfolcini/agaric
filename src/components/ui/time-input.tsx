@@ -1,7 +1,8 @@
 /**
  * TimeInput — a time of the day typed as text, read on Enter and on leaving.
  * WebKit's own time field starts the hour anew where the minutes are typed, so
- * 0830 became 23:00 there. A phone keeps its own field, which opens the clock.
+ * 0830 became 23:00 there. A phone keeps its own field, which opens the clock and
+ * gives the time once, when the clock is confirmed.
  */
 
 import type React from 'react'

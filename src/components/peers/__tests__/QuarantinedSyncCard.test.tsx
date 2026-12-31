@@ -96,7 +96,7 @@ describe('QuarantinedSyncCard', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('shows an error and logs a warning when the listing is rejected', async () => {
+  it('shows an error when the listing is rejected', async () => {
     const failure = { kind: 'database', message: 'disk I/O error' }
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
@@ -107,12 +107,6 @@ describe('QuarantinedSyncCard', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not check for sync changes that failed to apply',
-    )
-    expect(logger.warn).toHaveBeenCalledWith(
-      'QuarantinedSyncCard',
-      'listing quarantined sync deltas failed',
-      undefined,
-      expect.objectContaining({ message: 'disk I/O error' }),
     )
   })
 

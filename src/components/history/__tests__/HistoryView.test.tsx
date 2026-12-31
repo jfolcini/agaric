@@ -1734,8 +1734,7 @@ describe('HistoryView screen reader announcements', () => {
   })
 
   describe('a history that does not load', () => {
-    it('says so in the words of the app, and logs those of the failure', async () => {
-      const loggerError = vi.spyOn(logger, 'error')
+    it('says so in the words of the app', async () => {
       stubHistory({
         list_page_history: () =>
           Promise.reject({ kind: 'pool_busy', message: 'Database connection pool timed out' }),
@@ -1746,17 +1745,10 @@ describe('HistoryView screen reader announcements', () => {
       expect((await screen.findByRole('alert')).textContent).toBe(
         `${t('history.loadFailed')}${t('history.retryButton')}`,
       )
-      expect(loggerError).toHaveBeenCalledExactlyOnceWith(
-        'HistoryView',
-        'Failed to load history page',
-        expect.anything(),
-        expect.objectContaining({ message: 'Database connection pool timed out' }),
-      )
-      loggerError.mockRestore()
     })
 
     it('suppresses a typed cancelled AppError without logging, toast, or retry UI', async () => {
-      const loggerError = vi.spyOn(logger, 'error')
+      const loggerWarn = vi.spyOn(logger, 'warn')
       const mockedToastError = vi.mocked(toast.error)
       try {
         stubHistory({
@@ -1772,10 +1764,10 @@ describe('HistoryView screen reader announcements', () => {
         expect(await screen.findByText(t('history.emptyCurrentSpace'))).toBeInTheDocument()
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument()
-        expect(loggerError).not.toHaveBeenCalled()
+        expect(loggerWarn).not.toHaveBeenCalled()
         expect(mockedToastError).not.toHaveBeenCalled()
       } finally {
-        loggerError.mockRestore()
+        loggerWarn.mockRestore()
       }
     })
 
