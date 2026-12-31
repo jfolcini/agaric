@@ -10,7 +10,7 @@
  * sits.
  *
  * Equivalent mutants, accepted:
- * - `GRIP_MENU`'s name: its sender and its listener share the constant.
+ * - `GRIP_MENU`'s and `GRIP_HIDDEN`'s names: sender and listener share the constant.
  * - The grip's `pointerleave` left listening after `destroy`: a destroyed
  *   grip's leave hides what `destroy` already hid.
  */
@@ -29,7 +29,12 @@ import { BlockCollapseControl } from '@/components/editor/BlockInlineControls'
 import { blockId, caret, press, type Row } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { blockEl, mountNodeViews } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { startOf } from '@/editor/page-mode/page-document'
-import { GRIP_MENU, type GripMenuDetail, PageGrip } from '@/editor/page-mode/page-gutter'
+import {
+  GRIP_HIDDEN,
+  GRIP_MENU,
+  type GripMenuDetail,
+  PageGrip,
+} from '@/editor/page-mode/page-gutter'
 import { t } from '@/lib/i18n'
 
 const [A, B, C] = [1, 2, 3].map(blockId) as [string, string, string]
@@ -494,6 +499,21 @@ describe('the grip', () => {
 
     await point(textOf(container, C))
     expect(frame(container)).toBeVisible()
+  })
+
+  it('tells its tooltip as it hides, and nothing more while it is hidden', async () => {
+    const { container, editor } = mount(TREE)
+    await point(textOf(container, C))
+    const hides = vi.fn()
+    grip(container).addEventListener(GRIP_HIDDEN, hides)
+
+    for (const letter of ['y', 'z']) {
+      act(() => {
+        editor.view.dispatch(editor.state.tr.insertText(letter, 3))
+      })
+    }
+
+    expect(hides).toHaveBeenCalledOnce()
   })
 
   it('hides as a block is collapsed or expanded, which moves the blocks after it', async () => {

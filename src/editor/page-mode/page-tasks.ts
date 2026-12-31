@@ -813,11 +813,16 @@ const PageTaskKeys = Extension.create<
         undoable: false,
         handler: ({ state, match }) => {
           const { $from } = state.selection
-          const id = fromBlockId(state)
-          const todoState = taskStateFromMarker(match[1] || ' ')
-          if (id === null || todoState === null || !inOwnTextblock($from)) return null
-          if ($from.index(1) !== 0 || $from.parent.type.name !== 'paragraph') return null
+          if (
+            !inOwnTextblock($from) ||
+            $from.index(1) !== 0 ||
+            $from.parent.type.name !== 'paragraph'
+          )
+            return null
           if (storage.before.isIn(state, editor.state)) return null
+          const id = blockIdOf($from.node(1)) as string
+          // `find` takes no other marker than a state's.
+          const todoState = taskStateFromMarker(match[1] || ' ') as TodoState
           state.tr.delete($from.start(), $from.start() + checkboxLength(state))
           storage.given.give(id, taskOrListOf(id, tasks.blockOf(id), lists), {
             task: todoState,

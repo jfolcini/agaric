@@ -407,6 +407,22 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       expect(editor.getText()).toBe('Hello world')
     })
 
+    it('go in after the plain text of a page that holds no block', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+      const files: string[] = []
+      editor.view.dom.addEventListener('paste', (event) => {
+        for (const { name } of (event as ClipboardEvent).clipboardData?.files ?? [])
+          files.push(name)
+      })
+      htmlToOutline.mockReturnValue([])
+
+      paste(editor, 'x ', `<p>x</p>${PICTURE}`)
+
+      expect(editor.getText()).toBe('Hello x world')
+      expect(files).toEqual(['image.png'])
+    })
+
     it('go to the block path with the blocks they came with', async () => {
       editor = await buildEditor(HELLO_WORLD)
       htmlToOutline.mockReturnValue([
@@ -514,7 +530,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       pasteForms(ed.view, text, html)
     }
 
-    it.each(['# Head\n\n**b**\n\n- one\n  - two', '- item'])(
+    it.each(['# Head\n\n**b**\n\n- one\n  - two', '- item', '• no item\n• in Markdown'])(
       'go to the block path as their text: %j',
       async (text) => {
         editor = await buildEditor(HELLO_WORLD)

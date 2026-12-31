@@ -83,9 +83,10 @@ function hardBreaksIn(content: Fragment): Set<PMNode> {
 }
 
 /**
- * Which of `ranges`, each a line of `block` and the break on one side of it, was typed last in
- * `state`: undoing takes its break away first. The other's break is one the line was typed
- * next to, and with that one gone an undo of the line would join its two neighbours.
+ * Where the one of `ranges`, each a line of `block` and the break on one side of it, that was typed
+ * last in `state` starts: undoing takes its break away first. The other's break is one the line was
+ * typed next to, and with that one gone an undo of the line would join its two neighbours.
+ * Undefined where none was typed here.
  */
 function typedLast(
   state: EditorState,
@@ -102,15 +103,15 @@ function typedLast(
   })
   while (past !== null) {
     const there = hardBreaksIn(past.doc.content)
-    const typed = breaks.findIndex((own) => !own.some((node) => there.has(node)))
-    if (typed !== -1) return ranges[typed]?.[0]
+    const typed = ranges[breaks.findIndex((own) => !own.some((node) => there.has(node)))]
+    if (typed !== undefined) return typed[0]
     const now: EditorState = past
     past = null
     undo(now, (tr) => {
       past = now.apply(tr)
     })
   }
-  return ranges[0]?.[0]
+  return undefined
 }
 
 /** Replace the content of the block at `pos` in `tr` with `content`, touching only what differs. */
@@ -126,14 +127,15 @@ function replaceContent(state: EditorState, tr: Transaction, pos: number, conten
   const edges = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter((at) =>
     atLineEdge(block, at),
   )
-  const start =
-    edges.length < 2
-      ? (edges[0] ?? last)
-      : (typedLast(
+  const typed =
+    edges.length > 1
+      ? typedLast(
           state,
           block,
           edges.map((at) => [at, end.a + at - first]),
-        ) ?? last)
+        )
+      : undefined
+  const start = typed ?? edges[0] ?? last
   const endA = end.a + start - first
   const endB = end.b + start - first
   const holder = block.type.create(block.attrs, content)

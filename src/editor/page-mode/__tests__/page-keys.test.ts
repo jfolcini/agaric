@@ -6,7 +6,7 @@
 
 import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
-import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { NodeSelection, Selection as PMSelection, TextSelection } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -27,7 +27,7 @@ import {
   mountNodeViews,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { canMerge } from '@/editor/page-mode/page-block-actions'
-import { toggleFold } from '@/editor/page-mode/page-collapse'
+import { hiddenBlocks, toggleFold } from '@/editor/page-mode/page-collapse'
 import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import {
   blockDeleteJoins,
@@ -53,6 +53,7 @@ import { notify } from '@/lib/notify'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
+import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
@@ -876,9 +877,12 @@ describe('Enter at the end of a block', () => {
     expect(ed.state.selection.$from.index(0)).toBe(1)
   })
 
-  it('stays in code whose caret is not after its two last blank lines', () => {
-    const ed = build([[A, 0, '```js\na\n\n\n```']])
-    caret(ed, 0, 1)
+  it.each([
+    ['before them', 'a\n\n', 1],
+    ['at the end of a line under them', 'a\n\nb', 4],
+  ])('stays in code with two blank lines whose caret is %s', (_, code, at) => {
+    const ed = build([[A, 0, `\`\`\`js\n${code}\n\`\`\``]])
+    caret(ed, 0, at)
     press(ed, 'Enter')
     expect(rowsOf(ed.state.doc)).toHaveLength(1)
   })
@@ -1289,6 +1293,13 @@ describe('Backspace and Delete between an empty line and the one under it', () =
     ])
   })
 
+  it.each(WAYS)('%s keeps a line a query on this page names', (key, put) => {
+    const ed = buildWith([...ROWS, [E, 0, `{{query parent:${B}}}`]], tasks())
+    put(ed, 2)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'c'])
+  })
+
   it.each(WAYS)('%s under an empty task joins its text to the checkbox', (key, put) => {
     const held = tasks()
     held.setBlock(B, { todo_state: 'TODO' })
@@ -1378,6 +1389,210 @@ describe('Backspace and Delete between an empty line and the one under it', () =
       [C, 1, 'hidden'],
     ])
   })
+
+  it('Delete on a folded empty line takes the checkbox off the task after what it hides first', () => {
+    const held = tasks()
+    held.setBlock(D, { todo_state: 'TODO' })
+    const rows: Row[] = [
+      [A, 0, 'a'],
+      [B, 0, ''],
+      [C, 1, 'hidden'],
+      [D, 0, 'd'],
+    ]
+    const ed = buildWith(rows, held)
+    toggleFold(B)(ed.state, ed.view.dispatch)
+    caret(ed, 1, 0)
+    press(ed, 'Delete')
+    expect(held.setTask).toHaveBeenCalledWith(D, null)
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+  })
+
+  it.each(['> one', '- one', '> - one'])(
+    'Delete at the end of %j takes the checkbox off the task under it, then joins it',
+    (text) => {
+      const held = tasks()
+      held.setBlock(B, { todo_state: 'TODO' })
+      const ed = buildWith(
+        [
+          [A, 0, text],
+          [B, 0, 'b'],
+        ],
+        held,
+      )
+      const end = PMSelection.findFrom(ed.state.doc.resolve(startOf(ed.state.doc, 1)), -1)
+      ed.view.dispatch(ed.state.tr.setSelection(end as PMSelection))
+      press(ed, 'Delete')
+      expect(held.setTask).toHaveBeenCalledExactlyOnceWith(B, null)
+      expect(rowsOf(ed.state.doc)).toHaveLength(2)
+      press(ed, 'Delete')
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, `${text}b`]])
+    },
+  )
+
+  it.each(['> one\n> \n> two', '- one\n- two', '| h |\n| --- |\n| x |'])(
+    'Delete inside %j leaves the task under it one',
+    (text) => {
+      const held = tasks()
+      held.setBlock(B, { todo_state: 'TODO' })
+      const ed = buildWith(
+        [
+          [A, 0, text],
+          [B, 0, 'b'],
+        ],
+        held,
+      )
+      const first = PMSelection.atStart(ed.state.doc)
+      ed.commands.setTextSelection(first.$from.end())
+      press(ed, 'Delete')
+      expect(held.setTask).not.toHaveBeenCalled()
+      expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, 'b'])
+    },
+  )
+
+  type Given = (held: FakeTasks, id: string) => void
+  const nothing: Given = () => {}
+  const dated: Given = (held, id) => held.setBlock(id, { due_date: '2027-01-15' })
+  const checkbox: Given = (held, id) => held.setBlock(id, { todo_state: 'TODO' })
+
+  // `left` is what stands of the line and the block, once `!` is typed at the caret.
+  const FRAMED: { line: string; has: Given; text: string; under: Given; left: Row[] }[] = [
+    // Only the text is to be the line's heading, quote or callout.
+    { line: '## ', has: nothing, text: 'c', under: nothing, left: [[C, 0, '## !c']] },
+    { line: '> ', has: nothing, text: 'c', under: nothing, left: [[C, 0, '> !c']] },
+    { line: '> [!NOTE]', has: nothing, text: 'c', under: nothing, left: [[C, 0, '> [!NOTE] !c']] },
+    // A heading, a quote or code with no text is as empty as a blank line, so it goes.
+    { line: '## ', has: nothing, text: 'c', under: dated, left: [[C, 0, '!c']] },
+    { line: '> ', has: nothing, text: 'c', under: dated, left: [[C, 0, '!c']] },
+    { line: '```\n```', has: nothing, text: 'c', under: dated, left: [[C, 0, '!c']] },
+    { line: '  ', has: nothing, text: 'c', under: dated, left: [[C, 0, '!c']] },
+    // A chip is content.
+    { line: `#[${F}]`, has: nothing, text: 'c', under: nothing, left: [[B, 0, `#[${F}]!c`]] },
+    // What the line has stays, and so does its heading, quote or callout.
+    { line: '## ', has: dated, text: 'c', under: nothing, left: [[B, 0, '## !c']] },
+    { line: '> ', has: dated, text: 'c', under: nothing, left: [[B, 0, '> !c']] },
+    { line: '> ', has: dated, text: 'c\n\nd', under: nothing, left: [[B, 0, '> !c\nd']] },
+    { line: '> [!NOTE]', has: dated, text: 'c', under: nothing, left: [[B, 0, '> [!NOTE] !c']] },
+    { line: '## ', has: dated, text: '- one', under: nothing, left: [[B, 0, '- !one']] },
+    // Neither may lose what it has, a callout's title among it.
+    {
+      line: '## ',
+      has: dated,
+      text: 'c',
+      under: dated,
+      left: [
+        [B, 0, '## !'],
+        [C, 0, 'c'],
+      ],
+    },
+    {
+      line: '> [!NOTE]',
+      has: dated,
+      text: 'c',
+      under: dated,
+      left: [
+        [B, 0, '> [!NOTE] !'],
+        [C, 0, 'c'],
+      ],
+    },
+    {
+      line: '> [!NOTE]',
+      has: checkbox,
+      text: 'c',
+      under: dated,
+      left: [
+        [B, 0, '> [!NOTE] !'],
+        [C, 0, 'c'],
+      ],
+    },
+  ]
+  /** Where Backspace takes the block's own heading or checkbox off first. */
+  const FRAMED_BELOW: typeof FRAMED = [
+    { line: '> ', has: dated, text: '# c', under: nothing, left: [[B, 0, '# !c']] },
+    { line: '## ', has: nothing, text: 'c', under: checkbox, left: [[C, 0, '!c']] },
+    { line: '> ', has: nothing, text: 'c', under: checkbox, left: [[C, 0, '!c']] },
+  ]
+  describe.each(WAYS)('%s', (key) => {
+    const rows = key === 'Delete' ? [...FRAMED, ...FRAMED_BELOW] : FRAMED
+    it.each(rows)('between $line and $text leaves $left', ({ line, has, text, under, left }) => {
+      const held = tasks()
+      has(held, B)
+      under(held, C)
+      const ed = buildWith(
+        [
+          [A, 0, 'a'],
+          [B, 0, line],
+          [C, 0, text],
+        ],
+        held,
+      )
+      const { doc, tr } = ed.state
+      const between = doc.resolve(startOf(doc, 2))
+      const at = PMSelection.findFrom(between, key === 'Backspace' ? 1 : -1, true) as PMSelection
+      ed.view.dispatch(tr.setSelection(at))
+      press(ed, key)
+      type(ed, '!')
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a'], ...left])
+      expect(held.setTask).not.toHaveBeenCalled()
+    })
+  })
+
+  it.each(WAYS)('%s takes away a line with only a line break in it', (key) => {
+    const held = tasks()
+    dated(held, C)
+    const ed = buildWith(ROWS, held)
+    caret(ed, 1, 0)
+    ed.commands.setHardBreak()
+    caret(ed, key === 'Backspace' ? 2 : 1, key === 'Backspace' ? 0 : 1)
+    press(ed, key)
+    expect(rowsOf(ed.state.doc).slice(0, 2)).toEqual([
+      [A, 0, 'a'],
+      [C, 0, 'c'],
+    ])
+  })
+
+  it.each(WAYS)(
+    '%s brings what is under a block along to the level of the line kept',
+    (key, put) => {
+      const held = tasks()
+      dated(held, B)
+      const ed = buildWith(
+        [
+          [A, 0, 'a'],
+          [B, 0, ''],
+          [C, 1, 'c'],
+          [D, 2, 'd'],
+          [E, 2, 'e'],
+        ],
+        held,
+      )
+      put(ed, 2)
+      press(ed, key)
+      expect(rowsOf(ed.state.doc).slice(1)).toEqual([
+        [B, 0, 'c'],
+        [D, 1, 'd'],
+        [E, 1, 'e'],
+      ])
+    },
+  )
+
+  it.each([
+    ['goes', nothing],
+    ['stays', dated],
+  ])('an undo leaves alone the depth a peer gave a sub-line since, where the line %s', (_, has) => {
+    const held = tasks()
+    has(held, B)
+    const ed = buildWith(ROWS, held)
+    caret(ed, 2, 0)
+    press(ed, 'Backspace')
+    ed.view.dispatch(
+      ed.state.tr
+        .setNodeAttribute(startOf(ed.state.doc, 2), 'depth', 0)
+        .setMeta('addToHistory', false)
+        .setMeta(REMOTE_PATCH, true),
+    )
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([...ROWS.slice(0, 3), [D, 0, 'd']])
+  })
 })
 
 describe('Backspace and Delete joining blocks', () => {
@@ -1455,6 +1670,46 @@ describe('Backspace and Delete joining blocks', () => {
     expect(rowsOf(ed.state.doc)).toHaveLength(4)
   })
 
+  it.each(['b', ''])(
+    'Backspace into %j, folded when the last block under it went, hides nothing',
+    (text) => {
+      const ed = build([
+        [A, 0, 'a'],
+        [B, 0, text],
+        [C, 1, 'under it'],
+        [D, 0, 'd'],
+        [E, 1, 'under d'],
+      ])
+      toggleFold(B)(ed.state, ed.view.dispatch)
+      ed.view.dispatch(ed.state.tr.delete(startOf(ed.state.doc, 2), startOf(ed.state.doc, 3)))
+      caret(ed, 2, 0)
+      press(ed, 'Backspace')
+      expect(rowsOf(ed.state.doc).slice(1)).toEqual([
+        [text === '' ? D : B, 0, `${text}d`],
+        [E, 1, 'under d'],
+      ])
+      expect([...hiddenBlocks(ed.state)]).toEqual([])
+    },
+  )
+
+  it('Backspace past the start of code or a quote, or over a selection in it, keeps them', () => {
+    const rows: Row[] = [
+      [A, 0, '```js\nx = 1\n```'],
+      [B, 0, '> quote'],
+    ]
+    const ed = build(rows)
+    for (const place of [posIn(ed, 0, 2), posIn(ed, 1, 1) + 2]) {
+      ed.commands.setTextSelection(place)
+      expect(press(ed, 'Backspace')).toBe(false)
+      expect(rowsOf(ed.state.doc)).toEqual(rows)
+    }
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 1), to: posIn(ed, 1, 1) + 2 })
+    press(ed, 'Backspace')
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 0, 2) })
+    press(ed, 'Backspace')
+    expect(texts(ed)).toEqual(['```js\n= 1\n```', '> ote'])
+  })
+
   it('Backspace under an empty line that is collapsed, a level deeper, keeps what it hides', () => {
     const ed = build([
       [A, 0, 'a'],
@@ -1514,6 +1769,19 @@ describe('Backspace and Delete joining blocks', () => {
     expect(press(ed, 'Delete')).toBe(true)
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'aone']])
+  })
+
+  it('Delete at the end of a table’s last cell is the browser’s, and leaves the block after it', () => {
+    const rows: Row[] = [
+      [A, 0, '| h |\n| --- |\n| x |'],
+      [B, 0, 'b'],
+    ]
+    const ed = build(rows)
+    const end = PMSelection.findFrom(ed.state.doc.resolve(startOf(ed.state.doc, 1)), -1, true)
+    ed.view.dispatch(ed.state.tr.setSelection(end as PMSelection))
+    expect(blockDeleteJoins(ed.state)).toBeNull()
+    expect(press(ed, 'Delete')).toBe(false)
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
   })
 
   it('Delete in the middle of a block’s text is the browser’s, a collapsed block’s too', () => {
@@ -1862,6 +2130,22 @@ describe('the heading chords, past the selection', () => {
   })
 })
 
+describe('the list chords', () => {
+  it('turn into a list as the toolbar’s Turn into does, and write no heading', () => {
+    const ed = build([[A, 0, 'a']])
+    const turned = vi.fn()
+    onTestFinished(registerFocusedCommandTarget(() => A, { TURN_INTO_BLOCK: turned }))
+    caret(ed, 0, 0)
+
+    setCustomShortcut('bulletList', 'F9')
+    onTestFinished(resetAllShortcuts)
+    expect(press(ed, 'F9')).toBe(true)
+
+    expect(turned).toHaveBeenCalledExactlyOnceWith(A, { type: 'bullet-list' })
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a']])
+  })
+})
+
 describe('with a picker open', () => {
   it('Enter, Tab and the indent shortcut are the picker’s, and move no block', () => {
     onTestFinished(resetAllShortcuts)
@@ -2183,6 +2467,153 @@ describe('Shift+Down and Shift+Up with a table on the way', () => {
       [0, 'h'],
       [1, 'b'],
     ])
+  })
+
+  /** `endOfTextblock` as at the last line of a cell or paragraph (`down`), or its first (`up`). */
+  const atLine = (ed: Editor, line: 'up' | 'down' | null) =>
+    vi.spyOn(ed.view, 'endOfTextblock').mockImplementation((dir) => dir === line)
+
+  it('go a line at a time within the text, and past the table from its last', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    const edge = atLine(ed, null)
+    for (const [index, key, line] of [
+      [0, 'ArrowDown', 'down'],
+      [2, 'ArrowUp', 'up'],
+    ] as const) {
+      edge.mockImplementation(() => false)
+      caret(ed, index, 2)
+      expect(extend(key)).toBe(false)
+      edge.mockImplementation((dir) => dir === line)
+      expect(extend(key)).toBe(true)
+      expect(ends()[1]?.[0]).toBe(2 - index)
+    }
+  })
+
+  it('take the table whole from its last cell, where a drag left it', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    atLine(ed, 'down')
+    const { doc, tr } = ed.state
+    const last = PMSelection.findFrom(doc.resolve(startOf(doc, 2)), -1, true) as PMSelection
+    ed.view.dispatch(tr.setSelection(TextSelection.create(doc, posIn(ed, 0, 2), last.head)))
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()).toEqual([
+      [0, 2],
+      [2, 0],
+    ])
+  })
+
+  it('pass a divider on either side of the table', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, '---'],
+      [C, 0, SMALL_TABLE],
+      [D, 0, '---'],
+      [E, 0, 'below'],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 0, 2)
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()).toEqual([
+      [0, 2],
+      [4, 0],
+    ])
+    caret(ed, 4, 2)
+    expect(extend('ArrowUp')).toBe(true)
+    expect(ends()).toEqual([
+      [4, 2],
+      [0, 5],
+    ])
+  })
+
+  it('end in the table where only a divider is past it, before it or after', () => {
+    const ed = build([
+      [A, 0, '---'],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'between'],
+      [D, 0, SMALL_TABLE],
+      [E, 0, '---'],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 2, 2)
+    extend('ArrowDown')
+    expect(ends()[1]).toEqual([3, 1])
+    expect(ed.state.selection.$head.parent.textContent).toBe('b')
+    caret(ed, 2, 2)
+    extend('ArrowUp')
+    expect(ends()[1]).toEqual([1, 0])
+    expect(ed.state.selection.$head.parent.textContent).toBe('h')
+  })
+
+  it('from the start of a line under a divider take the table over it, not the divider alone', () => {
+    const ed = build([
+      [A, 0, SMALL_TABLE],
+      [B, 0, '---'],
+      [C, 0, 'below'],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 2, 0)
+    expect(extend('ArrowUp')).toBe(true)
+    expect(ed.state.selection).toBeInstanceOf(CellSelection)
+  })
+
+  it('from a table to the end of the next, not into the line after', () => {
+    const ed = build([
+      [A, 0, SMALL_TABLE],
+      [B, 0, SMALL_TABLE],
+      [C, 0, 'below'],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    const last = PMSelection.findFrom(ed.state.doc.resolve(startOf(ed.state.doc, 1)), -1, true)
+    ed.view.dispatch(ed.state.tr.setSelection(last as PMSelection))
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ends()).toEqual([
+      [0, 1],
+      [1, 1],
+    ])
+    expect(ed.state.selection.$head.parent.textContent).toBe('b')
+  })
+
+  it('leave the selection as it is where an empty table holds nothing to take', () => {
+    const EMPTY = '|  |  |\n| --- | --- |\n|  |  |'
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, EMPTY],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 0, 5)
+    const before = ed.state
+    expect(extend('ArrowDown')).toBe(true)
+    expect(ed.state).toBe(before)
+    ed.destroy()
+
+    const divider = build([
+      [A, 0, '---'],
+      [B, 0, EMPTY],
+    ])
+    vi.spyOn(divider.view, 'endOfTextblock').mockReturnValue(true)
+    divider.view.dispatch(divider.state.tr.setSelection(NodeSelection.create(divider.state.doc, 1)))
+    const selected = divider.state
+    expect(extend('ArrowDown')).toBe(true)
+    expect(divider.state).toBe(selected)
+  })
+
+  it('then Backspace is taken: the browser deletes nothing more', () => {
+    const ed = build([
+      [A, 0, 'above'],
+      [B, 0, SMALL_TABLE],
+    ])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 0, 2)
+    extend('ArrowDown')
+    expect(press(ed, 'Backspace')).toBe(true)
   })
 
   it('are the browser’s where everything is selected', () => {

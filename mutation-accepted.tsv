@@ -36,7 +36,7 @@ frontend	src/editor/page-mode/page-gutter.ts	ObjectLiteral	55	1	view.dom.addEven
 frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	26	1	export const GRIP_MENU = 'page-grip-menu'
 # page-lists: every block in the view has an id (the id rules mint one in the transaction that makes a block), so a null id is for the type: `styleOf` of no id is `'none'`, `due` holds no null, and a split makes exactly one new id
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	1	1	id !== null &&
-frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	34	1	if (pickerHasChoice(view.dom) || id === null) return false
+frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	32	1	if (pickerHasChoice(editor) || id === null) return false
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id !== null) ids.add(id)
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id === null || lists.styleOf(id) === 'none' || docShowsListMarker(node)) return
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id === null || source.lists.shownStyleOf(id) === 'none') return false
@@ -53,9 +53,6 @@ frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	26	1	(item, i) => i
 frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	53	1	(item, i) => item.id === b[i]?.id && item.depth === b[i]?.depth && item.marked === b[i]?.marked,
 frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	84	1	(item, i) => item.id === b[i]?.id && item.depth === b[i]?.depth && item.marked === b[i]?.marked,
 frontend	src/editor/page-mode/page-lists.ts	OptionalChaining	21	1	if (item.marked === this.items[at]?.marked) return
-# page-lists: the storage's starting depth: the undo depth is never below 0, and TipTap gives an extension that returns no storage an empty one, so 0, `{}` and none compare alike
-frontend	src/editor/page-mode/page-lists.ts	ArrowFunction	13	1	addStorage: () => ({ depth: 0 }),
-frontend	src/editor/page-mode/page-lists.ts	ObjectLiteral	20	1	addStorage: () => ({ depth: 0 }),
 # page-lists: nothing looks the extension up by name; it is passed by reference
 frontend	src/editor/page-mode/page-lists.ts	StringLiteral	7	1	name: 'pageListKeys',
 # tauri-mock recurrence: a made-up tag id names no block, and a made-up block id has no `repeat`, so the filter or endSeries drops it
@@ -1002,3 +999,20 @@ frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	35	1	...(isMac() ? [
 frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	70	1	const keys = ['Delete', 'Mod-Delete', ...(isMac() ? ['Alt-Delete'] : [])]
 # 30 December, meeting-dialog: add_meeting names every page it makes (the title, or its default, and the day), so its content is never null; the fallback only types it
 frontend	src/components/attachments/MeetingDialog.tsx	StringLiteral	33	1	return { title: page.content ?? '', freeLine: free?.id ?? recording_block_id }
+# page-gutter: `PageGripTip` listens for the event by the constant, so its text is never compared
+frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	28	1	export const GRIP_HIDDEN = 'griphidden'
+# html-paste, page-paste: transaction metas set and read only through the constant, so their text is never compared
+frontend	src/editor/extensions/html-paste.ts	StringLiteral	23	1	export const LANDED = 'pasteLanded'
+frontend	src/editor/page-mode/page-paste.ts	StringLiteral	24	1	export const AS_TEXT = 'pastedAsText'
+# html-paste, page-paste: `pasteOneLine` and `fromBuffer` ask only whether a source is 'ours' or 'text', so any other text reads as 'markdown' does
+frontend	src/editor/extensions/html-paste.ts	StringLiteral	49	1	data.getData('text/markdown') === '' ? 'text' : 'markdown'
+frontend	src/editor/page-mode/page-paste.ts	StringLiteral	43	1	!pasteOneLine(view, line, ours ? 'ours' : 'markdown')
+# html-paste: words copied in Agaric have no HTML to read, and a text with no tag in it is none either (`parseUsableHtmlBody`)
+frontend	src/editor/extensions/html-paste.ts	StringLiteral	69	1	const { html: rest, pictures } = takePictures(own === null ? html : '', plainText)
+# page-paste: a null id (every block selected) holds no task state and no list style, so `asLinesOf` gives the text back; the test is for the type
+frontend	src/editor/page-mode/page-paste.ts	ConditionalExpression	5	1	if (id === null || !leavesBlank(selection)) return text
+# page-collapse: no block has the id '', nor any other text in its place
+frontend	src/editor/page-mode/page-collapse.ts	StringLiteral	20	1	const [outermost = ''] = collapsedAbove(state.doc, caret, new Set(headings))
+# remote-patch: `true` and `>=` arms: with one stretch changed the walk through the undo history finds that same stretch or none; the test only saves the walk
+frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	1	1	edges.length > 1
+frontend	src/editor/page-mode/remote-patch.ts	EqualityOperator	1	1	edges.length > 1
