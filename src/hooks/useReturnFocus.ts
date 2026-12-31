@@ -46,10 +46,12 @@ export function rememberFocus(): RememberedFocus {
   const layer = element?.closest('[role="menu"], [role$="dialog"]')
   const opener = layer ? openers.get(layer) : undefined
   // A block that is still opening has no caret to hold yet, and the layer keeps it from one. The
-  // click that opens it leaves the focus on the page's scroller, or nowhere.
+  // click that opens it leaves the focus on the page's scroller, or nowhere. So does Safari's click
+  // on a button, while the block it leaves still has its editor.
   const { focusedBlockId } = useBlockStore.getState()
   const opening =
-    element === document.body || element?.querySelector(`[data-block-id="${focusedBlockId}"]`)
+    element === document.body ||
+    element?.querySelector(`[data-block-id="${focusedBlockId}"]:not(:has(.ProseMirror))`)
       ? focusedBlockId
       : null
   const blockId = (reopen ? getActiveRoving()?.activeBlockId : opener?.blockId) ?? null
