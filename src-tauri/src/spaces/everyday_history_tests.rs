@@ -1470,6 +1470,37 @@ fn a_sync_whose_rows_were_not_written_costs_nothing() {
         Step::Unwritten { to: 1, from: 0 },
     ];
     assert_eq!(caught(replay(&start, &kept_after_its_purge)), Faults::new());
+
+    // The command that writes the rows owed reads what follows from them: here
+    // the page of the block that left the page it deletes for good.
+    let refused_on_a_stale_page = [
+        Step::Trash {
+            d: 0,
+            what: Target::Page(0),
+        },
+        Step::Move {
+            d: 1,
+            page: 1,
+            space: 1,
+        },
+        Step::Move {
+            d: 1,
+            page: 0,
+            space: 1,
+        },
+        Step::Drag {
+            d: 1,
+            b: 1,
+            page: 1,
+            slot: 0,
+        },
+        Step::Unwritten { to: 0, from: 1 },
+        Step::Purge { d: 0 },
+    ];
+    assert_eq!(
+        caught(replay(&start, &refused_on_a_stale_page)),
+        Faults::new()
+    );
 }
 
 #[test]
