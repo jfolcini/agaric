@@ -91,7 +91,7 @@ export function unknownKeyWords(
     const grouped = or || negated || depth > 0
     if (grouped) depth += opened - (inner.length - bare.length)
     const word = grouped ? bare : tok.text
-    const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(word) : null
+    const unk = 'unclosedQuote' in tok ? null : looksLikeUnknownPrefix(word)
     const [start, end] = tok.span
     if (!unk || filters.some(({ span }) => span[0] < end && start < span[1])) return []
     const span: [number, number] = [tok.text.indexOf(word) + start, end]
