@@ -5644,7 +5644,13 @@ changed_page_ids?: string[];
  *    full reload, so a producer that forgets this field still
  *    reloads.
  */
-changed_blocks?: number | null } | { type: "error"; message: string; remote_device_id: string; 
+changed_blocks?: number | null; 
+/**
+ *  Whether this device received from the peer in this session. `false`
+ *  when it only answered the peer's pull, which says nothing about a
+ *  failed pull of its own, so the frontend keeps that failure shown.
+ */
+pulled: boolean } | { type: "error"; message: string; remote_device_id: string; 
 /**
  *  `Some` for an error the frontend words itself, in the user's
  *  language, or reads as something other than a failure (a user cancel,

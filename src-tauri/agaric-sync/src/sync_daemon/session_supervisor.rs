@@ -2253,8 +2253,10 @@ fn end_attempt_quietly(ctx: &SyncSessionContext<'_>, peer_id: &str) {
 /// A user cancel is NOT a peer failure, so it books nothing: recording it
 /// doubled the peer's backoff for something the peer did not do. The terminal
 /// state still goes out as a `SyncEvent::Error`, so the session's progress
-/// resolves, coded so the UI reads it as idle rather than failed.
+/// resolves, coded so the UI reads it as idle rather than failed. That also
+/// takes an earlier failure off the screen, so its next repeat is reported.
 fn report_user_cancel(ctx: &SyncSessionContext<'_>, peer_id: &str, reason: impl std::fmt::Display) {
+    ctx.scheduler.forget_reported_failures(peer_id);
     ctx.event_sink.on_sync_event(SyncEvent::Error {
         message: format!("Sync cancelled: {reason}"),
         remote_device_id: peer_id.to_owned(),

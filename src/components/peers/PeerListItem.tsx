@@ -23,6 +23,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PeerSyncProgress } from '@/components/peers/PeerSyncProgress'
+import { PeerSyncTimes } from '@/components/peers/PeerSyncTimes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
@@ -38,9 +39,7 @@ import { formatRelativeTime } from '@/lib/format-relative-time'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { peerDisplayName, peerName } from '@/lib/peer-display-name'
-import { lastSyncActivityAt } from '@/lib/peer-sync-activity'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { cn } from '@/lib/utils'
 import { useSyncStore } from '@/stores/sync'
 
 export interface PeerListItemProps {
@@ -76,13 +75,9 @@ export function PeerListItem({
   // A session with this peer is running (its dial, op sync or file
   // exchange), so the row offers to cancel it.
   const sessionRunning = useSyncStore((s) => s.peerProgress[peer.peer_id] != null)
-  // The last sync failed on this device, not on another of the list.
-  const syncFailed = useSyncStore((s) => s.state === 'error' && s.errorPeerId === peer.peer_id)
+  const syncFailed = useSyncStore((s) => s.peerErrors[peer.peer_id] !== undefined)
   const [cancelling, setCancelling] = useState(false)
   const syncNowRef = useRef<HTMLButtonElement>(null)
-
-  // See the comment at the render site.
-  const lastActivityAt = lastSyncActivityAt(peer)
 
   // What to call this device: the user's override, then the name the
   // peer supplied over the wire, then its truncated id. Resolved once so the
@@ -219,13 +214,10 @@ export function PeerListItem({
                 there. The only evidence this side ever gets is that every dial
                 it makes is refused, which the daemon now records on the row.
 
-                The `Last:` line is REPLACED rather than kept alongside,
-                because it is the thing actively lying. It renders
-                MAX(synced_at, streamed_at) — the last session that *worked* —
-                so it keeps counting up and a pairing dead for a week still
-                reads "Last: 6 days ago" next to a device that will never sync
-                again. The timestamp shown instead is when we found out, which
-                is the one instant on this row that stays true.
+                It replaces the sync times, which keep counting from the last
+                session that worked, so a pairing dead for a week would read
+                "Received 6d ago" as if more were to come. The timestamp shown
+                instead is when we found out.
               */
                 <div className="device-peer-unpaired space-y-0.5">
                   <Badge tone="destructive" className="mt-0.5 text-xs">
@@ -242,31 +234,12 @@ export function PeerListItem({
                   </p>
                 </div>
               ) : (
-                /* `truncate` (not plain wrapping): in a narrow column the
-                 relative-time string used to break over three lines and make
-                 the card twice as tall as its own content. */
-                <p
-                  className={cn(
-                    'text-xs',
-                    syncFailed ? 'text-destructive' : 'truncate text-muted-foreground',
+                <>
+                  {syncFailed && (
+                    <p className="text-xs text-destructive">{t('device.lastSyncFailed')}</p>
                   )}
-                >
-                  {syncFailed && `${t('device.lastSyncFailed')} · `}
-                  {/*
-                  #4084 — the later of `synced_at` (we pulled) and
-                  `streamed_at` (they pulled from us), not `synced_at` alone. A
-                  session is one-directional and #610 forbids the streamer
-                  advancing `synced_at`, so a device that only ever succeeds as
-                  responder used to render "never synced" while syncing
-                  perfectly.
-                */}
-                  {t('device.lastSyncedAt', {
-                    time:
-                      lastActivityAt != null
-                        ? formatRelativeTime(lastActivityAt, t, now)
-                        : t('sidebar.lastSyncedNever'),
-                  })}
-                </p>
+                  <PeerSyncTimes peer={peer} />
+                </>
               )}
               <PeerSyncProgress peerId={peer.peer_id} name={displayName} />
               {peer.reset_count > 0 && (

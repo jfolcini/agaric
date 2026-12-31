@@ -133,6 +133,7 @@ vi.mock('@/stores/sync', () => ({
     getState: vi.fn(() => ({
       setState: mockSetState,
       setWaiting: mockSetWaiting,
+      dropPeerErrors: vi.fn(),
       updateLastSynced: mockUpdateLastSynced,
       peers: mockSyncPeers,
     })),

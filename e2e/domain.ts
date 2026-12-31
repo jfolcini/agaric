@@ -101,7 +101,12 @@ export async function expectPersisted(
  */
 export async function finishSyncSession(page: Page): Promise<void> {
   const counts = { remote_device_id: 'device-b', ops_received: 1, ops_sent: 1 }
-  await emitMockEvent(page, 'sync:complete', { type: 'complete', ...counts, changed_blocks: 0 })
+  await emitMockEvent(page, 'sync:complete', {
+    type: 'complete',
+    ...counts,
+    changed_blocks: 0,
+    pulled: true,
+  })
   await streamSyncProgress(page, { kind: 'sync', state: 'complete', ...counts })
 }
 

@@ -380,6 +380,7 @@ test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mo
       ops_received: 1,
       ops_sent: 1,
       changed_blocks: 0,
+      pulled: true,
     })
     await expect(dot).toHaveAttribute('data-sync-state', 'idle')
     await expect(menu).toHaveAccessibleDescription('')

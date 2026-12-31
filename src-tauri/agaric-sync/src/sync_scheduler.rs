@@ -947,8 +947,10 @@ impl SyncScheduler {
     /// last [`MAX_REMEMBERED_REPORTS`] pairs reported for this peer in this
     /// streak. It cannot withhold a first report, a text whose bytes differ by
     /// so much as a character, the first report after the pair goes dark (or
-    /// comes back), anything after [`clear_peer_backoff`](Self::clear_peer_backoff) or
-    /// [`clear_backoff`](Self::clear_backoff), or an entry evicted by the cap.
+    /// comes back), anything after [`clear_peer_backoff`](Self::clear_peer_backoff),
+    /// [`clear_backoff`](Self::clear_backoff),
+    /// [`forget_reported_failures`](Self::forget_reported_failures) or a
+    /// `PeerAway` failure, or an entry evicted by the cap.
     /// The backoff booking and the caller's tracing are unconditional either
     /// way.
     pub fn record_failure_and_take_report(
@@ -969,6 +971,11 @@ impl SyncScheduler {
             Some(SyncErrorCode::OwnHistoryFork | SyncErrorCode::PeerHistoryFork)
         );
         let consecutive_failures = state.consecutive_failures;
+        // The frontend shows the peer as away in place of its earlier failure,
+        // so that failure is news again when it is back.
+        if code == Some(SyncErrorCode::PeerAway) {
+            state.reported_errors.clear();
+        }
         let entry = ReportedFailure {
             message: message.to_string(),
             peer_still_serving,
@@ -986,6 +993,19 @@ impl SyncScheduler {
         FailureBooking {
             report: true,
             consecutive_failures,
+        }
+    }
+
+    /// Forget what was reported in `peer_id`'s streak and keep its backoff: a
+    /// user cancel takes the failure off the screen, so the next one is news.
+    pub fn forget_reported_failures(&self, peer_id: &str) {
+        if let Some(state) = self
+            .backoff
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_mut(peer_id)
+        {
+            state.reported_errors.clear();
         }
     }
 
@@ -2848,7 +2868,7 @@ mod tests {
 
     /// The report memory rides on the backoff entry, so it resets exactly where
     /// "the user has already been told this" stops being true: a successful
-    /// pull, and a pairing act.
+    /// pull, a pairing act, and the peer read as away in place of the failure.
     #[test]
     fn the_report_memory_resets_with_the_streak_4201() {
         const PEER: &str = "peer-4201-reset";
@@ -2873,6 +2893,18 @@ mod tests {
         assert!(
             take(&sched),
             "#3547: a pairing act is new information about every peer"
+        );
+        assert!(!take(&sched));
+        sched.record_failure_and_take_report(
+            PEER,
+            "away",
+            false,
+            PeerMembership::Known,
+            Some(SyncErrorCode::PeerAway),
+        );
+        assert!(
+            take(&sched),
+            "the frontend showed the peer as away, so its failure is news when it is back"
         );
     }
 

@@ -2,8 +2,9 @@
  * useSyncEvents — listens to Tauri sync events and updates the sync store.
  *
  * Handles three events from the Rust backend:
- * - sync:complete — resets to idle and reloads blocks if data changed
- * - sync:error — sets error state; a user cancel resets to idle, and an away
+ * - sync:complete — resets to idle, or to another device's error, and reloads
+ *   blocks if data changed; it ends the device's own error if this device pulled
+ * - sync:error — sets the device's error; a user cancel ends it, and an away
  *   peer sets the neutral waiting state
  * - blocks:changed — reloads the pages an out-of-band local write touched
  *
@@ -186,8 +187,11 @@ export function useSyncEvents(): void {
     EVENT_SYNC_COMPLETE,
     (event) => {
       try {
-        const { changed_page_ids, changed_blocks } = event.payload
+        const { changed_page_ids, changed_blocks, pulled, remote_device_id } = event.payload
         const store = useSyncStore.getState()
+        // This device's own pull ends the device's error. A session that only
+        // answered the other device's says nothing about what this one receives.
+        if (pulled) store.dropPeerErrors((peerId) => peerId === remote_device_id)
         // The store writes are unconditional: `lastSynced` is the liveness signal
         // that makes silence safe.
         store.setState('idle')
@@ -225,7 +229,9 @@ export function useSyncEvents(): void {
       try {
         // The user asked for this: the session ends, nothing failed.
         if (event.payload.code === 'cancelled') {
-          useSyncStore.getState().setState('idle')
+          const store = useSyncStore.getState()
+          store.dropPeerErrors((peerId) => peerId === event.payload.remote_device_id)
+          store.setState('idle')
           return
         }
         // The other device is away; the status says so, quietly.

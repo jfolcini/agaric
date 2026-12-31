@@ -110,6 +110,7 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     error: null,
     peers: [],
     lastSyncedAt: null,
+    peerErrors: {},
     peerProgress: {},
     setState: vi.fn(),
     setPeers: vi.fn(),
@@ -788,7 +789,7 @@ describe('DeviceManagement', () => {
     expect(row?.parentElement?.className).toContain('@container')
   })
 
-  it('keeps the "Last synced" line on a single line', async () => {
+  it('keeps a long device name on a single line', async () => {
     mockInvokeByCommand({
       get_device_id: () => mockDeviceId,
       list_peer_refs: () => mockPeers,
@@ -797,9 +798,6 @@ describe('DeviceManagement', () => {
     const { container } = render(<DeviceManagement />)
 
     await screen.findByText('peer-abc-123...')
-    const lastSynced = screen.getAllByText(/^Last:/)
-    expect(lastSynced.length).toBeGreaterThan(0)
-    for (const line of lastSynced) expect(line.className).toContain('truncate')
     expect(container.querySelector('.device-peer-name')?.className).toContain('truncate')
   })
 

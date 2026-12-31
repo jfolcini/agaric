@@ -349,6 +349,21 @@ describe('useSyncTrigger', () => {
 
       expect(useSyncStore.getState().state).toBe('idle')
     })
+
+    it('settles on the error the device still has when a repeat was not reported', async () => {
+      const onProgress = await openSession()
+      act(() => useSyncStore.getState().setState('error', 'Connection timed out', 'PEER_END'))
+      act(() => onProgress(progress('connecting')))
+      expect(useSyncStore.getState().state).toBe('syncing')
+
+      act(() => onProgress(progress('error')))
+
+      expect(useSyncStore.getState()).toMatchObject({
+        state: 'error',
+        error: 'Connection timed out',
+        errorPeerId: 'PEER_END',
+      })
+    })
   })
 
   // `start_sync` resolves once the daemon is woken, before any session
