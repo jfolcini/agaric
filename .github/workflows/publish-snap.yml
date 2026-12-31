@@ -214,8 +214,9 @@ jobs:
           release: stable
 
   # After a release, sends packaging/stores/ to the store page if it differs. A
-  # build-only run from `main` just prints what the page holds, which shows that
-  # the login may read and change it.
+  # build-only run from `main` just prints what the page holds, or the permission
+  # that the login lacks. The store's docs name one permission for reading and
+  # changing the pictures.
   pictures:
     needs: [build, publish]
     if: >-
