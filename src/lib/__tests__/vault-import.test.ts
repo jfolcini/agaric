@@ -1646,6 +1646,87 @@ describe('Notion export (#6032)', () => {
     expect(loaded.map((l) => l.path)).toEqual(['Plan.md', 'Other.md', 'Plan/Sub.md'])
   })
 
+  /** What each note of a pick brings besides its text. */
+  const loadedNotes = (files: File[]) =>
+    Promise.all(
+      mdFilesToUnits(files, indexVaultFiles(files), isNotionPick(files)).map((unit) => unit.load()),
+    )
+  const picture = (path: string) =>
+    folderFile([new Uint8Array([1])], basename(path), path, 'image/png')
+
+  it("ships a page's pictures where the page's own folder is once the ids are gone", async () => {
+    const dir = `Export/Plan ${PLAN}`
+    const [sub] = await loadedNotes([
+      folderFile(
+        [`# Sub\n\n![](a.png) ![](Sub%20${SUB}/b.png) ![](../logo.png)`],
+        `Sub ${SUB}.md`,
+        `${dir}/Sub ${SUB}.md`,
+      ),
+      picture(`${dir}/a.png`),
+      picture(`${dir}/Sub ${SUB}/b.png`),
+      picture('Export/logo.png'),
+    ])
+
+    expect(sub?.path).toBe('Plan/Sub.md')
+    expect(sub?.vaultFiles?.map((file) => file.path)).toEqual([
+      'Plan/a.png',
+      `Plan/Sub ${SUB}/b.png`,
+      'logo.png',
+    ])
+    // Told apart from the skipped files by their own paths in the export.
+    expect(sub?.attached).toEqual([
+      `Plan ${PLAN}/a.png`,
+      `Plan ${PLAN}/Sub ${SUB}/b.png`,
+      'logo.png',
+    ])
+  })
+
+  it('reads a relation as links to pages, each by its whole title and shipped with the note', async () => {
+    const dir = `Export/People ${SUB}`
+    const [plan, ann] = await loadedNotes([
+      folderFile(
+        [`# Plan\n\nOwner: Ann (People%20${SUB}/Ann%20${OTHER}.md)\nDue: December 30, 2026`],
+        `Plan ${PLAN}.md`,
+        `Export/Plan ${PLAN}.md`,
+      ),
+      folderFile(['# Ann\n\nHi'], `Ann ${OTHER}.md`, `${dir}/Ann ${OTHER}.md`),
+    ])
+
+    expect(plan?.content).toBe('owner:: [[People/Ann]]\ndue:: 2026-12-30\n')
+    expect(plan?.typedKeys).toEqual([
+      { key: 'due', type: 'date' },
+      { key: 'owner', type: 'ref' },
+    ])
+    expect(plan?.vaultNotes).toEqual(['People/Ann.md'])
+    expect(ann).toMatchObject({ typedKeys: [], vaultNotes: [], attached: [] })
+  })
+
+  it('takes in the tables of a database whose rows a page now lists', async () => {
+    const [plan] = await loadedNotes([
+      folderFile(
+        [`# Plan\n\n[Tasks](Tasks%20${OTHER}.csv)`],
+        `Plan ${PLAN}.md`,
+        `Export/Plan ${PLAN}.md`,
+      ),
+      folderFile(['# Row\n\nx'], `Row ${SUB}.md`, `Export/Tasks ${OTHER}/Row ${SUB}.md`),
+    ])
+
+    expect(plan?.content).toContain('{{query path:"Tasks/*"')
+    expect(plan?.attached).toEqual([`Tasks ${OTHER}.csv`, `Tasks ${OTHER}_all.csv`])
+  })
+
+  it('titles the pages of an export with folders named as a graph as the graph does', async () => {
+    const files = [
+      folderFile([''], 'config.edn', 'Export/logseq/config.edn', ''),
+      folderFile(['# Plan\n\nx'], `Plan ${PLAN}.md`, `Export/pages/Plan ${PLAN}.md`),
+      folderFile(['# Ann\n\nx'], `Ann ${OTHER}.md`, `Export/pages/Ann ${OTHER}.md`),
+    ]
+    expect((await loadedNotes(files)).map((note) => note.path)).toEqual([
+      `Plan ${PLAN}.md`,
+      `Ann ${OTHER}.md`,
+    ])
+  })
+
   it('keeps a text note of the export as written, reading only its Markdown pages as Notion', async () => {
     const files = [
       ...notionFiles(),
@@ -1995,6 +2076,28 @@ describe('Logseq graph (#6033)', () => {
     expect(diary?.content).toBe(
       'reviewer:: [[a/Own]]\n\n- [[a/Own|Sweetgrass]] [[Plain]] [[a/Own|Own]] [[2027-01-15]]\n  with:: [[a/Own]]',
     )
+  })
+
+  it("ships a page's picture where its folder is once the page has left `pages/`", async () => {
+    const files = [
+      ...graph(),
+      folderFile(
+        ['- ![](in.png) ![](sub/deep.png) ![](../assets/out.png)'],
+        'c.md',
+        'Graph/pages/c.md',
+      ),
+      ...['pages/in.png', 'pages/sub/deep.png', 'assets/out.png'].map((path) =>
+        folderFile([new Uint8Array([1])], basename(path), `Graph/${path}`, 'image/png'),
+      ),
+    ]
+    const units = mdFilesToUnits(files, indexVaultFiles(files), false)
+    const note = await units.find((unit) => unit.name === 'c.md')?.load()
+    expect(note?.path).toBe('c.md')
+    expect(note?.vaultFiles?.map((file) => file.path)).toEqual([
+      'in.png',
+      'sub/deep.png',
+      'assets/out.png',
+    ])
   })
 
   it('reads the file names its config sets, wherever the config falls in the pick', async () => {
@@ -2400,12 +2503,17 @@ describe('jexNotesToUnits', () => {
 })
 
 describe('a heading that repeats the file name', () => {
-  const heading = async (path: string, text: string, extra: File[] = [], inPlace = false) => {
+  const heading = async (path: string, text: string, extra: File[] = [], inPlace?: boolean) => {
     const files = [
       folderFile([text], path.slice(path.lastIndexOf('/') + 1), `Vault/${path}`),
       ...extra,
     ]
-    const units = mdFilesToUnits(files, indexVaultFiles(files), false, { inPlace })
+    const units = mdFilesToUnits(
+      files,
+      indexVaultFiles(files),
+      false,
+      inPlace === undefined ? undefined : { inPlace },
+    )
     return (await units[0]?.load())?.content
   }
 
@@ -2414,6 +2522,17 @@ describe('a heading that repeats the file name', () => {
     expect(await heading('a/b/Note.md', '---\nx: 1\n---\n\n# Note \r\nbody')).toBe(
       '---\nx: 1\n---\n\n# a/b/Note\r\nbody',
     )
+  })
+
+  it.each(['markdown', 'mdx', 'txt'])('goes from a `.%s` note too', async (extension) => {
+    expect(await heading(`Ideas/Ideas.${extension}`, '# Ideas\n\nbody')).toBe(
+      '# Ideas/Ideas\n\nbody',
+    )
+  })
+
+  it('stays as written under a blank line, where the import does not look for it', async () => {
+    expect(await heading('Ideas/Ideas.md', '\n# Ideas\n\nbody')).toBe('\n# Ideas\n\nbody')
+    expect(await heading('Ideas/Ideas.md', '  # Ideas\n\nbody')).toBe('  # Ideas\n\nbody')
   })
 
   it('stays beside another name, further down, in our own export and in a folder kept in place', async () => {

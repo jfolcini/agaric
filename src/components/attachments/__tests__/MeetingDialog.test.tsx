@@ -352,7 +352,13 @@ describe('MeetingDialog', () => {
 
   it('keeps the dialog open and says why when the meeting is refused', async () => {
     const user = userEvent.setup()
-    const reason = "a page named 'Meeting 2031-03-14' already exists in the space"
+    const reason = 'the template is gone'
+    // A page of the meeting's title is no reason for another refusal.
+    dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Meeting 2031-03-14',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
     mockedInvoke.mockImplementation((cmd: string, args?: InvokeArgs) =>
       cmd === 'add_meeting'
         ? Promise.reject({ kind: 'validation', message: `Validation error: ${reason}` })
@@ -368,6 +374,7 @@ describe('MeetingDialog', () => {
 
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(reason))
     expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: t('meeting.create') })).toBeEnabled()
   })
 
@@ -394,6 +401,7 @@ describe('MeetingDialog', () => {
     )
     const title = screen.getByLabelText(t('meeting.titleLabel'))
     const taken = t('meeting.titleTaken')
+    expect(title).toBeValid()
     await user.type(title, 'Sync{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent(taken)
     expect(title).toHaveAccessibleDescription(taken)
@@ -419,6 +427,8 @@ describe('MeetingDialog', () => {
 
   it('says why in a message when the page that is there cannot be found', async () => {
     const user = userEvent.setup()
+    const warn = vi.spyOn(logger, 'warn')
+    const down = new Error('backend down')
     const reason = "a page named 'Meeting 2031-03-14' already exists in the space"
     for (const lookup of [Promise.resolve({ title: 'x', page_id: null }), null]) {
       vi.mocked(toast.error).mockClear()
@@ -429,7 +439,7 @@ describe('MeetingDialog', () => {
             code: 'DuplicatePageTitle',
             message: `Validation error: ${reason}`,
           })
-        if (cmd === 'resolve_page_title') return lookup ?? Promise.reject(new Error('backend down'))
+        if (cmd === 'resolve_page_title') return lookup ?? Promise.reject(down)
         return answer(cmd, args)
       })
       const { unmount } = render(<Harness blockId={blockOnDay('2031-03-14')} />)
@@ -438,6 +448,12 @@ describe('MeetingDialog', () => {
       expect(screen.queryByRole('alert')).toBeNull()
       unmount()
     }
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'MeetingDialog',
+      'could not find the meeting that is there',
+      undefined,
+      down,
+    )
   })
 
   it('shows the recording’s fields once asked, the first of them ready', async () => {
@@ -451,6 +467,20 @@ describe('MeetingDialog', () => {
     expect(shown()).toEqual(labels)
     expect(screen.getByRole('button', { name: t('meeting.chooseAudio') })).toHaveFocus()
     expect(add).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: t('meeting.summaryAsFile') }))
+    for (const [choose, label] of [
+      ['meeting.chooseAudio', 'meeting.audioLabel'],
+      ['meeting.chooseTranscript', 'meeting.transcriptLabel'],
+      ['meeting.chooseSummary', 'meeting.summaryFileLabel'],
+    ] as const) {
+      expect(screen.getByRole('button', { name: t(choose) })).toHaveAccessibleDescription(t(label))
+    }
+    // A press on a field's visible label chooses its own file.
+    for (const label of ['meeting.audioLabel', 'meeting.transcriptLabel'] as const) {
+      const visible = screen.getByText<HTMLLabelElement>(t(label), { selector: 'label' })
+      expect(visible.control).toHaveAttribute('aria-label', t(label))
+    }
   })
 
   it('reports a failed call and keeps the dialog open', async () => {
@@ -578,6 +608,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     { lines: ['Agenda', '  ', ''], at: 1, where: 'the first line with nothing but spaces' },
     { lines: ['Agenda', null], at: 1, where: 'a line that has no text at all' },
     { lines: ['Agenda', 'Actions'], at: 0, where: 'its first line with no line free' },
+    { lines: [], at: 0, where: 'the page, which has no line' },
   ])('opens the meeting at $where, and its Undo closes the page', async ({ lines, at }) => {
     const user = userEvent.setup()
     const { page_id, ids } = meetingOf(lines)
@@ -590,7 +621,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    expect(onOpenPage.mock.calls).toEqual([[page_id, 'Planning 2031-04-01', ids[at]]])
+    expect(onOpenPage.mock.calls).toEqual([[page_id, 'Planning 2031-04-01', ids[at] ?? page_id]])
     expect(selectPageStack(useTabsStore.getState())).toMatchObject([{ pageId: page_id }])
 
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []

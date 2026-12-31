@@ -35,6 +35,7 @@ import type { BlockRow, PageSubtree } from '@/lib/bindings'
 import { dayFromToday, dayInSentence } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -629,6 +630,12 @@ describe('moveLateTasks', () => {
     expect(shown().message).toBe('1 task moved to tomorrow')
   })
 
+  it('moves a task that is on no page, and is a step of none', async () => {
+    expect(await moveLateTasks([{ ...late(BLOCK, PAST, null), page_id: null }], TODAY)).toBe(true)
+    expect(datesOf(BLOCK)).toEqual([TODAY, null])
+    expect([...useUndoStore.getState().pages.keys()]).toEqual([])
+  })
+
   it('says it failed when the second write is refused, and offers Undo for the first', async () => {
     const row = late(BLOCK, PAST, PAST)
     const { held } = holdInvoke(vi.mocked(invoke), (command) => command === 'set_property_batch')
@@ -651,8 +658,16 @@ describe('moveLateTasks', () => {
 
   it('says it failed when the write is refused, and moves nothing', async () => {
     const row = late(BLOCK, PAST, null)
+    const warn = vi.spyOn(logger, 'warn')
     refuseInvoke(vi.mocked(invoke), ['set_property_batch'])
     expect(await moveLateTasks([row], TODAY)).toBe(false)
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'block-value-write',
+      'moving late tasks failed',
+      { count: 1 },
+      expect.anything(),
+    )
+    warn.mockRestore()
     expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(t('taskRow.tasksMoveFailed'))
     expect(vi.mocked(toast)).not.toHaveBeenCalled()
     expect(datesOf(BLOCK)).toEqual([PAST, null])

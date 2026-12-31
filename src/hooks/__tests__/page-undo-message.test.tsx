@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -150,6 +150,74 @@ describe('the message of a page undo or redo (#7599)', () => {
     expect(await axe(message)).toHaveNoViolations()
   })
 
+  describe('scrolls to what it changed', () => {
+    const scrolled = vi.fn()
+    /** Two frames on: an editor put back on its block scrolls to its caret in the first. */
+    const twoFrames = () =>
+      act(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          }),
+      )
+    /** `el`, drawn from `top` to `bottom` on the screen. */
+    const drawnAt = <T extends HTMLElement>(el: T, [top, bottom]: [number, number]): T => {
+      el.getBoundingClientRect = () => ({ top, bottom }) as DOMRect
+      return el
+    }
+    let pane: HTMLElement
+
+    beforeEach(() => {
+      scrolled.mockClear()
+      pane = drawnAt(document.createElement('ul'), [100, 500])
+      document.body.append(pane)
+    })
+    afterEach(() => pane.remove())
+
+    const rowAt = (id: string, place: [number, number]): void => {
+      const row = drawnAt(document.createElement('li'), place)
+      row.dataset['blockId'] = id
+      row.scrollIntoView = (how) => scrolled(id, how)
+      pane.append(row)
+    }
+
+    // The pane shows 100 to 500 of a window that is 768 high.
+    it.each<[string, string, [number, number], boolean]>([
+      ['above the pane', 'auto', [60, 100], true],
+      ['with its last line in the pane', 'auto', [60, 101], false],
+      ['with its first line in the pane', 'auto', [499, 540], false],
+      ['below the pane', 'auto', [500, 540], true],
+      ['above the window, where no pane scrolls', 'visible', [-40, 0], true],
+      ['at the top of the window, where no pane scrolls', 'visible', [-40, 1], false],
+      ['at the bottom of the window, where no pane scrolls', 'visible', [767, 800], false],
+      ['below the window, where no pane scrolls', 'visible', [768, 800], true],
+    ])('for a block %s', async (_where, overflowY, place, scrolls) => {
+      pane.style.overflowY = overflowY
+      const id = idOf('First idea')
+      await act(() => store.getState().edit(id, 'First idea, reworded'))
+      rowAt(id, place)
+      await undo()
+      await twoFrames()
+      expect(scrolled.mock.calls).toEqual(scrolls ? [[id, { block: 'center' }]] : [])
+    })
+
+    it('for several blocks, unless one of them is on the screen', async () => {
+      pane.style.overflowY = 'auto'
+      const ids = [idOf('Second idea'), idOf('Third idea')]
+      await act(() => store.getState().removeMany(ids))
+      for (const id of ids) rowAt(id, [600, 640])
+      await undo()
+      await twoFrames()
+      expect(scrolled).toHaveBeenCalledOnce()
+
+      scrolled.mockClear()
+      drawnAt(pane.lastElementChild as HTMLElement, [200, 240])
+      await redo()
+      await twoFrames()
+      expect(scrolled).not.toHaveBeenCalled()
+    })
+  })
+
   it('names a deleted page by its title', async () => {
     const { op_refs } = dispatch('delete_block', { blockId: PAGE }) as { op_refs: OpRef[] }
     act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
@@ -164,6 +232,7 @@ describe('the message of a page undo or redo (#7599)', () => {
       const titles = messages().map((el) => el.querySelector('[data-title]')?.textContent)
       expect(titles).toContain('Redid delete: “Getting Started”')
     }, SOON)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
   })
 
   it('says only that a page came back while its title is not known', async () => {
@@ -250,7 +319,8 @@ describe('the message of a page undo or redo (#7599)', () => {
     act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     await undo()
-    await expectMessage('Undid property change')
+    const message = await expectMessage('Undid property change')
+    expect(within(message).getByRole('button', { name: 'Redo' })).toBeVisible()
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })

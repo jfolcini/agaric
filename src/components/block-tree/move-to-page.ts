@@ -11,6 +11,7 @@ import type { StoreApi } from 'zustand'
 
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { parse } from '@/editor/markdown-serializer'
+import type { BlockLevelNode } from '@/editor/types'
 import { offerUndo } from '@/hooks/undo-message'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
@@ -149,13 +150,13 @@ export async function turnIntoPage(
   blockId: string,
   onCreatePage: (title: string) => Promise<string>,
   /** What a folded heading hides beside it goes to the page too. */
-  folded: readonly string[] = [],
+  folded: readonly string[],
 ): Promise<void> {
   const { blocks, blocksById, rootParentId, load } = pageStore.getState()
   const { currentSpaceId } = useSpaceStore.getState()
   const content = blocksById.get(blockId)?.content ?? ''
   if (rootParentId === null || currentSpaceId === null) return
-  const [line = '', ...rest] = content.split('\n')
+  const [line] = content.split('\n', 1) as [string]
   const text = stripBlockMarker(line)
   const title = shownTitle(blockFirstLineOr(text)).trim()
   if (!canBeTitle(content, text)) {
@@ -189,7 +190,7 @@ export async function turnIntoPage(
       refs.push(...moved.op_refs)
     }
     const marker = line.slice(0, line.length - text.length)
-    const linked = [`${marker}[[${target.id}]]`, ...rest].join('\n')
+    const linked = `${marker}[[${target.id}]]${content.slice(line.length)}`
     const edited = await retryOnPoolBusy(() =>
       editBlock(blockId, linked, { base: content }).then(unwrap),
     )
@@ -215,9 +216,9 @@ const REFERENCES = /\[\[[^\]]*\]\]|\(\([^)]*\)\)|#\[[^\]]*\]/g
  * picture. `text` is its first line without the marker.
  */
 function canBeTitle(content: string, text: string): boolean {
-  const [first] = parse(content).content ?? []
+  // An empty text is a paragraph too.
+  const [first] = parse(content).content as [BlockLevelNode]
   return (
-    first !== undefined &&
     !['table', 'horizontalRule', 'codeBlock'].includes(first.type) &&
     !/^(?:\{\{|!\[|\$\$(?:.*\$\$)?$)/.test(text) &&
     text.replace(REFERENCES, '').trim() !== ''

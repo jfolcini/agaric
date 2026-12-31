@@ -709,8 +709,11 @@ function movedPath(path: string, from: string, to: string): string {
   return to === '' ? path.slice(from.length + 1) : `${to}${path.slice(from.length)}`
 }
 
-/** A note's first heading, after any front matter: group 1 is all before it, group 2 its text. */
-const FIRST_HEADING_RE = /^((?:---\r?\n(?:.*\r?\n)*?---\r?\n)?\s*)# (.+?)[ \t]*(?=\r?\n|$)/
+/**
+ * The heading a note opens with, or its front matter is followed by: group 1 is all before it,
+ * group 2 its text. Under a blank line the backend keeps it, so it is none here.
+ */
+const FIRST_HEADING_RE = /^((?:---\r?\n(?:.*\r?\n)*?---\r?\n[\r\n]*)?)# (.+?)[ \t]*(?=\r?\n|$)/
 
 /**
  * `content` with a first heading that repeats the file name of the note at
@@ -832,10 +835,10 @@ async function nameNotes(
       aliases.set(name, (paths[index] as string).slice(0, -'.md'.length))
     }
   })
-  const refKeys =
-    graph === null
-      ? new Set<string>()
-      : logseqRefKeys(properties.map((lines) => graph.rewrite(lines, tagPages, aliases)))
+  // Only a graph's notes have any.
+  const refKeys = logseqRefKeys(
+    properties.map((lines) => (graph as LogseqGraph).rewrite(lines, tagPages, aliases)),
+  )
   const notesByName = new Map<string, string[]>()
   for (const path of paths) {
     // The backend matches a shipped note by its leaf name: beside `[[a/b]]`,
@@ -986,7 +989,7 @@ export function mdFilesToUnits(
         content = queries.content
         if (keptQueries) keptQueries.count += queries.kept
         content = graph.rewrite(content, tagPages, aliases)
-      } else if (repeatsNames && extension === '.md') content = wholeTitleHeading(content, path)
+      } else if (repeatsNames) content = wholeTitleHeading(content, path)
       const references = logseqReferences(content, refKeys)
       typedKeys.push(...references.keys.map((key) => ({ key, type: 'ref' as const })))
       // On a vault/folder import, ship matched sibling bytes; a
