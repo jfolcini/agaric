@@ -158,6 +158,20 @@ describe('<EmojiPicker>', () => {
     expect(onSelect).toHaveBeenCalledWith('\u{1F680}')
   })
 
+  it('Enter in the search takes the first emoji found, which is marked', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(<EmojiPicker onSelect={onSelect} />)
+    const search = screen.getByRole('searchbox', { name: /search emoji/i })
+    await user.type(search, '{Enter}')
+    expect(onSelect).not.toHaveBeenCalled()
+
+    await user.type(search, 'rocket')
+    expect(await screen.findByRole('gridcell', { name: 'rocket' })).toHaveClass('bg-accent')
+    await user.type(search, '{Enter}')
+    expect(onSelect.mock.calls).toEqual([['🚀']])
+  })
+
   it('filters the grid by search query', async () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} />)

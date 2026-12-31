@@ -8,18 +8,10 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { countBlockWords } from '@/lib/count-words'
 import { getAppLocaleTag } from '@/lib/date-locale'
 import { ulidToDate } from '@/lib/format'
 import type { FlatBlock } from '@/lib/tree-utils'
-
-/** Count the words of all blocks, leaving out Markdown markers standing alone (`##`, `>`, `|`). */
-export function countWords(blocks: FlatBlock[]): number {
-  let total = 0
-  for (const { content } of blocks) {
-    total += (content ?? '').split(/\s/).filter((word) => /[\p{L}\p{M}\p{N}]/u.test(word)).length
-  }
-  return total
-}
 
 export interface PageMetadataBarProps {
   blocks: FlatBlock[]
@@ -29,7 +21,7 @@ export interface PageMetadataBarProps {
 export function PageMetadataBar({ blocks, pageId }: PageMetadataBarProps) {
   const { t } = useTranslation()
 
-  const wordCount = useMemo(() => countWords(blocks), [blocks])
+  const wordCount = useMemo(() => countBlockWords(blocks), [blocks])
   const blockCount = blocks.length
 
   // `getAppLocaleTag()` (`i18n.language`) instead of an implicit

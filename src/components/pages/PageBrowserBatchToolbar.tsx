@@ -62,7 +62,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import { offerMoveBack, spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
@@ -341,7 +341,7 @@ export function PageBrowserBatchToolbar({
     if (selectedIds.length === 0 || selectedSpaceId === '' || busy) return
     const ids = [...selectedIds]
     const targetName = availableSpaces.find((s) => s.id === selectedSpaceId)?.name ?? ''
-    const onMoved = (count: number) => {
+    const onMoved = (count: number, refs: OpRef[]) => {
       // The moved pages must stop being offered by the ORIGIN
       // space's `[[` picker cache; `list_all_pages_in_space` is what fills
       // it, and a move publishes nothing to invalidate it otherwise, so a
@@ -378,7 +378,7 @@ export function PageBrowserBatchToolbar({
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.moved', { count }))
+      offerMoveBack(t('pageBrowser.batch.moved', { count }), refs)
     }
     const onFailed = (err: unknown) => {
       logger.error('PageBrowserBatchToolbar', 'bulk move failed', { count: ids.length }, err)

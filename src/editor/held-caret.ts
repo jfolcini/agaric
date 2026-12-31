@@ -63,6 +63,11 @@ export function keepHeldBlock(blockId: string): () => void {
   }
 }
 
+/** Whether something will give block `blockId` its caret back. */
+export function isHeldBlock(blockId: string): boolean {
+  return holds.has(blockId)
+}
+
 /** Resolves once nothing is left that may give block `blockId` its caret back. */
 export async function heldBlockLetGo(blockId: string): Promise<void> {
   for (let all = holds.get(blockId); all; all = holds.get(blockId)) await Promise.all(all)

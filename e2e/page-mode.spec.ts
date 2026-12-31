@@ -2196,6 +2196,19 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await expect(row(ids[0])).toBeVisible()
     await row(ids[60]).evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await page.locator('#main-content').evaluate((el) => el.scrollBy(0, -10))
+    // Block mode's rows take their measured heights as they mount, which moves the place.
+    let last = ''
+    await expect
+      .poll(
+        async () => {
+          const now = JSON.stringify(await topBlock(page))
+          const still = now === last
+          last = now
+          return still
+        },
+        { intervals: [100] },
+      )
+      .toBe(true)
     const atSwitch = await topBlockOnKey(page, 'KeyM')
 
     await page.keyboard.press('Control+Shift+M')

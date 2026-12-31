@@ -30,6 +30,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { menuRowVariants } from '@/components/ui/menu-row'
 import { SectionHeading } from '@/components/ui/section-heading'
 import {
   Select,
@@ -117,6 +118,19 @@ function toSearchResult(name: string, matches: PageMatches): SearchResult {
       .slice(0, SIMILAR_PAGES_SHOWN)
       .map(toPage),
   }
+}
+
+/** Down goes from the title to the first similar page and on, Up back to the title. */
+function moveAmongSimilar(e: React.KeyboardEvent<HTMLElement>): void {
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.nativeEvent.isComposing) return
+  const stops = [
+    ...e.currentTarget.querySelectorAll<HTMLElement>('#new-page-name, [data-similar-page]'),
+  ]
+  const at = stops.findIndex((stop) => stop === e.target)
+  const next = at === -1 ? undefined : stops[at + (e.key === 'ArrowDown' ? 1 : -1)]
+  if (!next) return
+  e.preventDefault()
+  next.focus()
 }
 
 /** The block that takes the caret in the new day `pageId`; none in a day with no lines. */
@@ -305,7 +319,7 @@ export function NewPageDialog({
         <Header>
           <Title>{t('newPageDialog.title')}</Title>
         </Header>
-        <Body>
+        <Body onKeyDown={moveAmongSimilar}>
           <form
             id={formId}
             className="space-y-2"
@@ -384,29 +398,30 @@ export function NewPageDialog({
               <SectionHeading level={3} id={headingId} size="sub">
                 {t('newPageDialog.similarHeading')}
               </SectionHeading>
-              <ul className="space-y-1" data-testid="similar-pages">
+              <ul data-testid="similar-pages">
                 {result.similar.map((page) => (
-                  <li
-                    key={page.id}
-                    data-page-id={page.id}
-                    className="flex items-center gap-2 rounded-md py-1 pl-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{untitledOr(page.title)}</span>
-                      {page.alias && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {t('newPageDialog.aliasOf', { alias: page.alias })}
-                        </span>
-                      )}
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
+                  <li key={page.id} data-page-id={page.id}>
+                    <button
+                      type="button"
+                      data-similar-page
+                      className={menuRowVariants()}
                       aria-label={t('newPageDialog.openPage', { title: untitledOr(page.title) })}
                       onClick={() => openPage(page.id, page.title)}
                     >
-                      {t('newPageDialog.open')}
-                    </Button>
+                      <span className="min-w-0 flex-1">
+                        <span dir="auto" className="block truncate text-start">
+                          {untitledOr(page.title)}
+                        </span>
+                        {page.alias && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {t('newPageDialog.aliasOf', { alias: page.alias })}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {t('newPageDialog.open')}
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>

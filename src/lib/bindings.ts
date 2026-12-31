@@ -76,11 +76,12 @@ export const commands = {
 	deleteBlocksByIds: (blockIds: BlockId[], options?: InvokeOptions) => typedError<WithOps<BatchDeleteResponse>, AppError>(__TAURI_INVOKE("delete_blocks_by_ids", { blockIds }, options)),
 	/**
 	 * Tauri command: move N blocks to a target space (#81).
-	 * Delegates to [`move_blocks_to_space_inner`]. Returns the number of
-	 * blocks actually moved. `acknowledged_loss` is what `preview_space_move`
-	 * listed and the user confirmed; `None` when it listed nothing.
+	 * Delegates to [`move_blocks_to_space_inner`]. The reply carries the number of
+	 * blocks actually moved and the refs of every op, the drops' among them, so the
+	 * frontend undoes the move by those refs. `acknowledged_loss` is what
+	 * `preview_space_move` listed and the user confirmed; `None` when it listed nothing.
 	 */
-	moveBlocksToSpace: (blockIds: BlockId[], spaceId: SpaceId, acknowledgedLoss: PropertyLoss[] | null, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("move_blocks_to_space", { blockIds, spaceId, acknowledgedLoss }, options)),
+	moveBlocksToSpace: (blockIds: BlockId[], spaceId: SpaceId, acknowledgedLoss: PropertyLoss[] | null, options?: InvokeOptions) => typedError<WithOps<MovedToSpace>, AppError>(__TAURI_INVOKE("move_blocks_to_space", { blockIds, spaceId, acknowledgedLoss }, options)),
 	/**
 	 * Tauri command: the properties a cross-space move would drop. Delegates to
 	 * [`preview_space_move_inner`].
@@ -3433,6 +3434,12 @@ export type MoveResponse = {
 export type MovedBlocks = {
 	/**  One row per moved root, in input order. */
 	moves: MoveResponse[],
+};
+
+/**  Reply of [`move_blocks_to_space`]; same envelope as [`CreatedBlocks`], for a count. */
+export type MovedToSpace = {
+	/**  How many live blocks moved; a missing or deleted id is skipped. */
+	moved: number,
 };
 
 /**

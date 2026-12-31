@@ -30,7 +30,7 @@ export const pages: Record<string, string> = {
   'pages.nameTieRenamed_other':
     '{{count}} Seiten umbenannt, deren Namen bereits eine andere Seite in ihrem Bereich trug. Der Verlauf listet jede Umbenennung auf.',
   'pageTree.pagesIn': 'Seiten in {{path}}',
-  'pagesTree.title': 'Seitenbaum',
+  'pagesTree.title': 'Enthaltene Seiten',
   'pagesTree.empty': 'Keine Unterseiten.',
   'pagesTree.ariaLabel': 'Unterseiten von {{title}}',
 }

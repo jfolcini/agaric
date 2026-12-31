@@ -14,8 +14,9 @@
 
 import { useCallback, useState } from 'react'
 
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { isValidation, unwrap, validationCode } from '@/lib/app-error'
-import type { PropertyLoss } from '@/lib/bindings'
+import type { MovedToSpace, OpRef, PropertyLoss, WithOps } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
@@ -30,8 +31,8 @@ export interface SpaceMoveRequest {
   targetSpaceId: string
   /** The target's name, for the confirmation copy. */
   targetName: string
-  /** The move went through; `count` is how many pages moved. */
-  onMoved: (count: number) => void
+  /** The move went through; `count` is how many pages moved, `refs` the ops it appended. */
+  onMoved: (count: number, refs: OpRef[]) => void
   /** The preview or the move failed; the caller surfaces it. */
   onFailed: (err: unknown) => void
 }
@@ -58,11 +59,17 @@ export function spaceMoveFailureMessage(err: unknown, fallback: UiCopy): UiCopy 
   return isValidation(err) ? formatErrorForDisplay(err) : fallback
 }
 
-/** A move has no undo of its own. */
+/** Says that the pages moved, with an *Undo* of `refs`. */
+export function offerMoveBack(message: UiCopy, refs: readonly OpRef[]): void {
+  offerUndo(message, refs, () => void takeBack([], refs), { kind: 'success' })
+}
+
+/** A move is no step of a page's undo: the page has left. Its message takes it back. */
 const move = (
   { ids, targetSpaceId }: SpaceMoveRequest,
   ack: PropertyLoss[] | null,
-): Promise<number> => withoutStep(commands.moveBlocksToSpace(ids, targetSpaceId, ack).then(unwrap))
+): Promise<WithOps<MovedToSpace>> =>
+  withoutStep(commands.moveBlocksToSpace(ids, targetSpaceId, ack).then(unwrap))
 
 /**
  * Moves with `ack`. Resolves `true` once moved; on a refused acknowledgement
@@ -75,11 +82,11 @@ async function moveOrAskAgain(
   ask: (confirmation: SpaceMoveConfirmation | null) => void,
 ): Promise<boolean> {
   try {
-    const count = await move(request, ack)
+    const { moved: count, op_refs } = await move(request, ack)
     ask(null)
     // The pages moved: a throw from here on is the caller's bug, not a failed move.
     try {
-      request.onMoved(count)
+      request.onMoved(count, op_refs)
     } catch (err) {
       logger.error('useSpaceMove', 'onMoved threw after the move', { count }, err)
     }

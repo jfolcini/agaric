@@ -68,6 +68,7 @@ import { useTranslation } from 'react-i18next'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { delegatedMiddleClickProps } from '@/hooks/useOpenInBackgroundTab'
 import { cn } from '@/lib/utils'
 
 /** Items above this count collapse middle crumbs into the overflow popover. */
@@ -79,7 +80,9 @@ export interface BreadcrumbCrumb {
   /** Plain-text label. Caller is responsible for stripping markdown markup. */
   label: string
   /** Click handler. Omit (or `undefined`) to render a non-clickable crumb. */
-  onSelect?: (() => void) | undefined
+  onSelect?: ((e: React.MouseEvent) => void) | undefined
+  /** What a middle click does, where the crumb opens a page. */
+  onOpenInTab?: (() => void) | undefined
   /** Forwarded to `data-breadcrumb-crumb` for test selectors. Defaults to `id`. */
   testId?: string | undefined
   /** Additional `data-*` attributes forwarded onto the rendered element. */
@@ -101,9 +104,11 @@ export interface BreadcrumbHomeConfig {
 export interface BreadcrumbProps {
   /**
    * Items in left-to-right order. The final item is rendered as the active
-   * step (`aria-current="page"`, non-clickable).
+   * step (`aria-current="page"`, non-clickable), unless `endsAtParent`.
    */
   items: readonly BreadcrumbCrumb[]
+  /** The items leave out what is on screen, so the final one is a link as well. */
+  endsAtParent?: boolean | undefined
   /** aria-label for the `<nav>` and `<div role="toolbar">` (i18n). */
   ariaLabel: string
   /** Optional Home icon rendered as the leading item. */
@@ -200,7 +205,8 @@ export interface BreadcrumbItemProps {
   label: string
   /** When true, renders as a non-clickable span with `aria-current="page"`. */
   isActive: boolean
-  onSelect?: (() => void) | undefined
+  onSelect?: BreadcrumbCrumb['onSelect']
+  onOpenInTab?: BreadcrumbCrumb['onOpenInTab']
   testId?: string | undefined
   className?: string | undefined
   dataAttributes?: Record<string, string> | undefined
@@ -210,6 +216,7 @@ export function BreadcrumbItem({
   label,
   isActive,
   onSelect,
+  onOpenInTab,
   testId,
   className,
   dataAttributes,
@@ -236,6 +243,7 @@ export function BreadcrumbItem({
         {...(dataAttributes ?? {})}
         className={cn(itemButtonClass, className)}
         onClick={onSelect}
+        {...delegatedMiddleClickProps(() => onOpenInTab)}
       >
         <TruncatedText>{label}</TruncatedText>
       </button>
@@ -293,9 +301,10 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                {...delegatedMiddleClickProps(() => item.onOpenInTab)}
                 className={cn(menuRowVariants(), 'text-xs text-muted-foreground')}
-                onClick={() => {
-                  item.onSelect?.()
+                onClick={(e) => {
+                  item.onSelect?.(e)
                   setOpen(false)
                 }}
               >
@@ -311,6 +320,7 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
 
 export function Breadcrumb({
   items,
+  endsAtParent = false,
   ariaLabel,
   home,
   className,
@@ -420,6 +430,7 @@ export function Breadcrumb({
               label={headItem.label}
               isActive={false}
               onSelect={headItem.onSelect}
+              onOpenInTab={headItem.onOpenInTab}
               testId={headItem.testId ?? headItem.id}
               dataAttributes={headItem.dataAttributes}
             />
@@ -441,8 +452,9 @@ export function Breadcrumb({
               {needsLeadingSep ? <BreadcrumbSeparator /> : null}
               <BreadcrumbItem
                 label={item.label}
-                isActive={isLast}
+                isActive={isLast && !endsAtParent}
                 onSelect={item.onSelect}
+                onOpenInTab={item.onOpenInTab}
                 testId={item.testId ?? item.id}
                 dataAttributes={item.dataAttributes}
               />

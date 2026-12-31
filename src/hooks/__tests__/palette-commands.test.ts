@@ -462,6 +462,8 @@ describe('the page menu’s rows as commands', () => {
       'page-properties',
       'page-set-icon',
       'page-outline',
+      'page-fold-headings',
+      'page-unfold-headings',
       'page-history',
       'page-copy-app-link',
       'page-save-markdown',

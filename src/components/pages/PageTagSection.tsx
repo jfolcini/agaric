@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { EmojiPickerDialog } from '@/components/EmojiPicker'
+import { useMatchMark } from '@/components/properties/use-match-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
@@ -11,6 +12,7 @@ import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
+import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
 import type { TagEntry } from '@/hooks/useBlockTags'
@@ -21,6 +23,7 @@ import { useTagColorStyle } from '@/hooks/useTagColorStyle'
 import { foldForSearch } from '@/lib/fold-for-search'
 import { insertEmojiIntoInput, spliceEmojiIntoText } from '@/lib/insert-emoji-at-caret'
 import { dashedTagName } from '@/lib/name-tokens'
+import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
 
 /** A tag set on the page itself: the tag chip, in the tag's colour, which opens the tag, with its remove button. */
@@ -95,6 +98,23 @@ export function PageTagSection({
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
   const { push: pushEmojiRecent } = useEmojiRecents()
   const firstInheritedId = appliedTags.find((tag) => tag.inherited)?.id
+
+  const typed = foldForSearch(tagQuery.trim())
+  const isNamed = (tag: TagEntry) => foldForSearch(tag.name) === typed
+  const exact = availableTags.findIndex(isNamed)
+  const offersCreate = tagQuery.trim() !== '' && !allTags.some((t_) => t_.name === tagQuery.trim())
+  // The page has the tag of that name, so the first match would be another one.
+  const isHeld = exact === -1 && appliedTags.some(isNamed)
+  const { rowProps, fieldProps } = useMatchMark({
+    search: tagQuery,
+    itemCount: availableTags.length + (offersCreate ? 1 : 0),
+    start: typed === '' || isHeld ? -1 : Math.max(exact, 0),
+    onTake: (index) => {
+      const tag = availableTags[index]
+      if (tag) onAddTag(tag.id)
+      else if (offersCreate && index === availableTags.length) onCreateTag()
+    },
+  })
 
   // Insert a picked emoji into the tag-name input at the caret (or append).
   // The input may have lost focus to the picker dialog, so fall back to a
@@ -173,10 +193,12 @@ export function PageTagSection({
             ref={addTagRef}
             variant="ghost"
             size="xs"
-            className="gap-1 text-muted-foreground"
+            // Alone in the row, its plus stands on the text's edge and its word says what it adds.
+            className={cn('gap-1 text-muted-foreground', appliedTags.length === 0 && '-ml-3')}
             aria-label={t('pageHeader.addTag')}
           >
             <Plus />
+            {appliedTags.length === 0 && t('pageHeader.tag')}
           </Button>
         </PopoverTrigger>
         <MenuPopoverContent className="space-y-2 p-3" aria-label={t('pageHeader.tagPicker')}>
@@ -186,18 +208,7 @@ export function PageTagSection({
               placeholder={t('pageHeader.searchTags')}
               value={tagQuery}
               onChange={(e) => onTagQueryChange(e.target.value)}
-              onKeyDown={(e) => {
-                const typed = foldForSearch(tagQuery.trim())
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing || typed === '') return
-                e.preventDefault()
-                const named = (tag: TagEntry) => foldForSearch(tag.name) === typed
-                const exact = availableTags.find(named)
-                // The page has that tag, so the first match would be another one.
-                if (!exact && appliedTags.some(named)) return
-                const match = exact ?? availableTags[0]
-                if (match) onAddTag(match.id)
-                else onCreateTag()
-              }}
+              {...fieldProps}
               aria-label={t('pageHeader.searchTagsLabel')}
             />
             {/* #286 — insert an emoji into the tag name at the caret. */}
@@ -213,27 +224,20 @@ export function PageTagSection({
             </Button>
           </div>
           <ScrollArea className="max-h-40">
-            {availableTags.map((tag) => (
-              <Button
-                key={tag.id}
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start"
-                onClick={() => onAddTag(tag.id)}
-              >
+            {availableTags.map((tag, index) => (
+              <PopoverMenuItem key={tag.id} {...rowProps(index)} onClick={() => onAddTag(tag.id)}>
                 {tag.name}
-              </Button>
+              </PopoverMenuItem>
             ))}
-            {tagQuery.trim() && !allTags.some((t_) => t_.name === tagQuery.trim()) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start text-muted-foreground"
+            {offersCreate && (
+              <PopoverMenuItem
+                {...rowProps(availableTags.length)}
+                className="text-muted-foreground"
                 onClick={onCreateTag}
               >
                 {/* #6278 I4 — the name `onCreateTag` creates: a new tag name holds no whitespace. */}
                 {t('pageHeader.createTag', { name: dashedTagName(tagQuery) })}
-              </Button>
+              </PopoverMenuItem>
             )}
             {availableTags.length === 0 && !tagQuery.trim() && (
               <EmptyState compact message={t('pages.tags.empty')} />

@@ -41,7 +41,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { BlockBatchActionMenu } from '@/components/block-tree/BlockBatchActionMenu'
 import { BlockDndOverlay } from '@/components/block-tree/BlockDndOverlay'
-import { moveToPickedPage } from '@/components/block-tree/move-to-page'
+import { moveToPickedPage, turnIntoPage } from '@/components/block-tree/move-to-page'
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
 import { sharesBeside } from '@/components/block-tree/selection-shares'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -128,6 +128,7 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
+import { countBlockWords } from '@/lib/count-words'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import {
@@ -318,6 +319,10 @@ export function BlockTree({
   )
   const selectedBlockIds = useBlockStore(
     useShallow((s) => s.selectedBlockIds.filter((id) => blocksById.has(id))),
+  )
+  const selectedWords = useMemo(
+    () => countBlockWords(selectedBlockIds.flatMap((id) => blocksById.get(id) ?? [])),
+    [selectedBlockIds, blocksById],
   )
   // The block-select cursor: only while no block is being edited.
   const cursorBlockId = useBlockStore((s) => {
@@ -1307,6 +1312,22 @@ export function BlockTree({
     },
     [onCreatePage, rootParentId, moveOwnBlocks, setSelected, pageStore, zoomedVisible, setFocused],
   )
+  const handleTurnIntoPage = useCallback(
+    async (blockId: string) => {
+      const editing = rovingEditorRef.current?.activeBlockId === blockId
+      if (editing) {
+        await flushActiveDraft()
+        handleFlush()
+        setFocused(null)
+      }
+      await turnIntoPage(pageStore, blockId, onCreatePage, foldedSiblings(blockId))
+      if (!editing || useBlockStore.getState().focusedBlockId !== null) return
+      setFocused(blockId)
+      const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      rovingEditorRef.current?.mount(blockId, content, { cursorPlacement: 'end' })
+    },
+    [handleFlush, setFocused, pageStore, onCreatePage, foldedSiblings],
+  )
   const cycleSelectionPriority = useCallback(
     (ids: string[]) =>
       asOneStep(async () => {
@@ -1887,6 +1908,7 @@ export function BlockTree({
     onDuplicate: handleDuplicateAction,
     ...ON_SELECTION,
     onMoveToPage: openMoveToPage,
+    onTurnIntoPage: handleTurnIntoPage,
     onCopy: handleCopy,
     onPaste: pasteFromClipboard,
     resolveBlockTitle: resolve.resolveBlockTitle,
@@ -1964,6 +1986,7 @@ export function BlockTree({
     <BlockBatchActionMenu
       pageId={rootParentId}
       selectedBlockIds={selectedBlockIds}
+      words={selectedWords}
       batchInProgress={batchInProgress}
       batchDeleteConfirm={batchDeleteConfirm}
       onBatchSetTodo={handleBatchSetTodo}

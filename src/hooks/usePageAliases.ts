@@ -25,6 +25,9 @@ import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
 
+/** It is the page's title, or among its aliases. */
+export type AliasRefusal = 'title' | 'repeated'
+
 export interface UsePageAliasesReturn {
   /** Current alias list (sorted in the order the user added them). */
   aliases: string[]
@@ -40,7 +43,9 @@ export interface UsePageAliasesReturn {
   stopEditing: () => void
   /** Close the inline editor and drop what is typed. */
   cancelEditing: () => void
-  /** Append `aliasInput` (trimmed) and persist; no-op when blank. */
+  /** Why the alias in the input was not added. */
+  aliasRefusal: AliasRefusal | null
+  /** Append `aliasInput` (trimmed) and persist; no-op when blank or refused. */
   handleAddAlias: () => void
   /** Remove an alias and persist. */
   handleRemoveAlias: (alias: string) => void
@@ -64,10 +69,15 @@ export interface UsePageAliasesReturn {
  * in `useTranslation` itself, which would force every renderHook test
  * to wrap with `I18nextProvider`).
  */
-export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UsePageAliasesReturn {
+export function usePageAliases(
+  pageId: string,
+  t: (key: string) => UiCopy,
+  title = '',
+): UsePageAliasesReturn {
   const [aliases, setAliases] = useState<string[]>([])
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [aliasInput, setAliasInput] = useState('')
+  const [refused, setRefused] = useState<string | null>(null)
   // Navigating keeps this hook mounted: drop the page left's aliases, and the one
   // typed for it, in the render that changes the page, so the new header never
   // paints them.
@@ -120,9 +130,22 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
     setAliasInput('')
   }, [closeEditor])
 
+  const refusalOf = useCallback(
+    (alias: string): AliasRefusal | null => {
+      const isAlias = (name: string) => name.toLowerCase() === alias.toLowerCase()
+      if (isAlias(title)) return 'title'
+      return aliases.some(isAlias) ? 'repeated' : null
+    },
+    [aliases, title],
+  )
+
   /** `onAdded` runs once the alias is saved. */
   const addAlias = useCallback(
     (alias: string, onAdded?: () => void) => {
+      if (refusalOf(alias) !== null) {
+        setRefused(alias)
+        return
+      }
       const previous = aliases
       const next = [...aliases, alias]
       setAliases(next)
@@ -154,7 +177,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
         })
         .finally(recorded)
     },
-    [aliases, pageId, t],
+    [aliases, pageId, t, refusalOf],
   )
 
   const handleAddAlias = useCallback(() => {
@@ -198,6 +221,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
     aliases,
     editingAliases: editingPageId === pageId,
     aliasInput,
+    aliasRefusal: refused === aliasInput.trim() ? refusalOf(refused) : null,
     setAliasInput,
     startEditing,
     stopEditing,

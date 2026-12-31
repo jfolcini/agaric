@@ -10,6 +10,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import type { UiCopy } from '@/lib/i18n'
@@ -50,7 +51,10 @@ describe('useSpaceMove', () => {
 
   function mockMove(losses: { key: string; count: number }[]): void {
     vi.mocked(invoke).mockImplementation(
-      mockInvokeCommands({ preview_space_move: () => losses, move_blocks_to_space: () => 1 }),
+      mockInvokeCommands({
+        preview_space_move: () => losses,
+        move_blocks_to_space: () => withOps({ moved: 1 }),
+      }),
     )
   }
 

@@ -36,7 +36,14 @@ import { formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { opLog, properties, spacePropertyDefs, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
+import {
+  blocks,
+  opLog,
+  properties,
+  spacePropertyDefs,
+  seedBlocks,
+  SEED_IDS,
+} from '@/lib/tauri-mock/seed'
 
 // Wrap `reportIpcError` in a spy that delegates to the real implementation.
 // Lets partial-failure assertions inspect call arguments while
@@ -135,9 +142,13 @@ beforeEach(() => {
 })
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  // The table reads the page's suggested properties; none here.
+  // The table reads the page's suggested properties and its own row; nothing in either here.
   mockedInvoke.mockImplementation(
-    mockInvokeCommands({ list_suggested_properties: () => [], ...handlers }),
+    mockInvokeCommands({
+      list_suggested_properties: () => [],
+      get_block: () => makeBlockRow({ id: 'PAGE_1' }),
+      ...handlers,
+    }),
   )
 }
 
@@ -1465,6 +1476,45 @@ describe('PagePropertyTable task-only property filtering', () => {
       }),
     ).toBeInTheDocument()
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
+  })
+})
+
+describe('PagePropertyTable shows the page’s own task fields', () => {
+  const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
+
+  beforeEach(() => {
+    seedBlocks()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    useUndoStore.setState({ pages: new Map() })
+  })
+
+  it('shows the ones it has, sets them and takes them away, each to be undone', async () => {
+    Object.assign(blocks.get(PAGE_ID) ?? {}, { todo_state: 'TODO', due_date: '2026-03-05' })
+    const user = userEvent.setup()
+    const { container } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    const label = (key: string) => t('pageProperty.valueLabel', { key })
+
+    const state = await screen.findByLabelText(label('todo_state'))
+    expect(screen.getByLabelText(label('due_date'))).toBeInTheDocument()
+    expect(screen.queryByLabelText(label('priority'))).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(label('scheduled_date'))).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.selectOptions(state, 'DOING')
+    await waitFor(() => expect(blocks.get(PAGE_ID)?.['todo_state']).toBe('DOING'))
+
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pageProperty.deletePropertyLabel', { key: 'due_date' }),
+      }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByLabelText(label('due_date'))).not.toBeInTheDocument()
+    })
+    expect(blocks.get(PAGE_ID)?.['due_date']).toBeNull()
+    // One step or two, by how soon the second write followed.
+    const steps = useUndoStore.getState().pages.get(PAGE_ID)?.undoStack ?? []
+    expect(steps.flatMap(({ refs }) => refs)).toHaveLength(2)
   })
 })
 

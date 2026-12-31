@@ -10,7 +10,7 @@
  *  - Axe a11y audit passes
  */
 
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +20,7 @@ import { createStore } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { extractHeadings, PageOutline } from '@/components/pages/PageOutline'
+import { t } from '@/lib/i18n'
 import type { FlatBlock } from '@/stores/page-blocks'
 import { PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
@@ -137,6 +138,22 @@ describe('PageOutline', () => {
     renderOutline([makeBlock({ id: 'b1', content: 'just text' })])
 
     expect(screen.getByText('No headings found')).toBeInTheDocument()
+    expect(screen.getByText(t('pages.outline.emptyHint'))).toBeInTheDocument()
+  })
+
+  it('walks the headings with the arrow keys', async () => {
+    const user = userEvent.setup()
+    renderOutline([
+      makeBlock({ id: 'b1', content: '# One' }),
+      makeBlock({ id: 'b2', content: '## Two' }),
+    ])
+    const [one, two] = ['One', 'Two'].map((name) => screen.getByRole('button', { name }))
+
+    act(() => one?.focus())
+    await user.keyboard('{ArrowDown}')
+    expect(two).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(one).toHaveFocus()
   })
 
   it('renders the heading list inside the shared SheetBody so it aligns with the header', () => {

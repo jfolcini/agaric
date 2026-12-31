@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
@@ -89,6 +90,7 @@ beforeEach(() => {
     mockInvokeCommands({
       get_properties: () => storedRows,
       list_suggested_properties: () => [],
+      get_block: () => makeBlockRow({ id: PAGE_ID }),
       list_property_defs: () => ({
         items: [],
         next_cursor: null,
