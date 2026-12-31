@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT (SELECT COUNT(*) FROM loro_sync_inbox)\n                + (SELECT COUNT(*) FROM loro_sync_quarantine) as \"n!: i64\"",
+  "query": "SELECT COUNT(*) as \"n!: i64\" FROM loro_sync_inbox WHERE space_id = ?",
   "describe": {
     "columns": [
       {
@@ -11,11 +11,11 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
-      null
+      false
     ]
   },
-  "hash": "c248e08af6ac7845c919e4a2a4ae4efcbc8b5ecd7bd318f8af50e84282bee29e"
+  "hash": "019b13079e41d75d3ae6955ef0c398c53e06b2aa6d9f1b058da906736d88fd73"
 }

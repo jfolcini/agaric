@@ -222,9 +222,10 @@ pub enum SyncEvent {
     /// the Trash instead, under one page per title here.
     LocalTextKept { page_titles: Vec<String> },
     /// A session whose exchange imported and then did not complete (it failed,
-    /// or fell back to a snapshot catch-up): what it changed is in, and no
-    /// [`Self::Complete`] names it. For the backend's listeners
-    /// ([`Self::imported`]); open views hear through `blocks:changed`.
+    /// or fell back to a snapshot catch-up), or whose rows were written by a
+    /// later replay: what it changed is in, and no [`Self::Complete`] names
+    /// it. For the backend's listeners ([`Self::imported`]); open views hear
+    /// through `blocks:changed`.
     ImportedBeforeFailing {
         remote_device_id: String,
         changed_page_ids: Vec<String>,

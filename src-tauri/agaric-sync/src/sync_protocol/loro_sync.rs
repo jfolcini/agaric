@@ -455,6 +455,7 @@ pub async fn apply_remote(
     // no import is attempted there, so there is nothing to replay.
     // `agaric_store::db::now_ms()` — wall-clock epoch-ms, same helper the rest of
     // the ms-timestamp schema uses (0079/0082).
+    let _no_replay = crate::recovery::owed_rows::no_replay_meanwhile(pool).await;
     let created_at = agaric_store::db::now_ms();
     let space_id_str = space_id.as_str();
     let inbox_id: i64 = sqlx::query_scalar!(
@@ -2646,6 +2647,8 @@ async fn stamped_tombstone(
 /// the batch path does. Ask the table rather than assuming, so `replayed` stays
 /// truthful and each survivor is reported for a later boot (same probe as the
 /// batch success arm).
+// `charged` is the eighth; the other seven are the batch's own.
+#[allow(clippy::too_many_arguments)]
 async fn replay_accepted_slots_individually(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -2653,6 +2656,7 @@ async fn replay_accepted_slots_individually(
     space: &DocKey,
     accepted: &[InboxSlot],
     blobs: &[Vec<u8>],
+    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     for (slot, bytes) in accepted.iter().zip(blobs) {
@@ -2708,6 +2712,7 @@ async fn replay_accepted_slots_individually(
                             slot.id,
                             &screen.declared_end_vv,
                             &reason,
+                            charged,
                             out,
                         )
                         .await?;
@@ -2739,6 +2744,7 @@ async fn replay_accepted_slots_individually(
                     slot.id,
                     &screen.declared_end_vv,
                     &reason,
+                    charged,
                     out,
                 )
                 .await?;
@@ -2762,6 +2768,7 @@ async fn account_batch_survivors(
     device_id: &str,
     space: &DocKey,
     declared_end_vv: &[(i64, Vec<(PeerID, Counter)>)],
+    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     for (id, declared) in declared_end_vv {
@@ -2786,7 +2793,8 @@ async fn account_batch_survivors(
                          reports no shortfall (#3194/#535)"
                             .to_string()
                     });
-                account_unresolved_slot(pool, space.as_str(), *id, declared, &reason, out).await?;
+                account_unresolved_slot(pool, space.as_str(), *id, declared, &reason, charged, out)
+                    .await?;
             }
         }
     }
@@ -2920,6 +2928,7 @@ pub async fn replay_inbox_batch(
     registry: &LoroEngineRegistry,
     device_id: &str,
     slots: Vec<InboxSlot>,
+    charged: bool,
 ) -> Result<BatchReplayOutcome, AppError> {
     let mut out = BatchReplayOutcome::default();
     if slots.is_empty() {
@@ -2971,6 +2980,7 @@ pub async fn replay_inbox_batch(
                 device_id,
                 &space,
                 &declared_end_vv,
+                charged,
                 &mut out,
             )
             .await?;
@@ -2988,7 +2998,7 @@ pub async fn replay_inbox_batch(
                  retrying the batch one slot at a time to isolate the poison blob"
             );
             replay_accepted_slots_individually(
-                pool, registry, device_id, &space, &accepted, &blobs, &mut out,
+                pool, registry, device_id, &space, &accepted, &blobs, charged, &mut out,
             )
             .await?;
             Ok(out)
@@ -3010,17 +3020,27 @@ pub async fn replay_inbox_batch(
 /// It leaves the `errors` list — the "still stuck, will retry" channel — for the
 /// dedicated `quarantined` counter, because the retrying has stopped and the
 /// blob has moved to a surface a user can actually query.
+///
+/// A walk the running app makes (`charged` false) reports the slot and leaves
+/// the count to the boots: the start says what it moved to the quarantine.
 async fn account_unresolved_slot(
     pool: &SqlitePool,
     space_id: &str,
     inbox_id: i64,
     declared_end_vv: &[(PeerID, Counter)],
     reason: &str,
+    charged: bool,
     out: &mut BatchReplayOutcome,
 ) -> Result<(), AppError> {
     use super::loro_sync_quarantine::{
         QUARANTINE_AFTER_BOOTS, SlotDisposition, note_unresolved_slot,
     };
+
+    if !charged {
+        out.errors
+            .push(format!("inbox {inbox_id}: kept — {reason}"));
+        return Ok(());
+    }
 
     match note_unresolved_slot(pool, inbox_id, declared_end_vv, reason).await? {
         SlotDisposition::Kept { unresolved_boots } => {

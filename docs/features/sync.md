@@ -90,7 +90,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row says when the change arrived, its size, and why it would not merge.
   *Retry* tries it again the next time Agaric starts (its toast offers *Restart now*); one that still fails comes back with the new reason.
   A listed change whose content has since reached this device another way is applied and leaves the list by itself the next time Agaric starts.
-  A change that arrived and could not be written to disk (a full disk, for one) is tried again before your next edit and each time a sync starts; while that keeps failing it can be listed here, and it leaves the list once it is written.
+  A change that arrived and could not be written to disk (a full disk, for one) is tried again before your next edit and each time a sync starts, and the open pages show it from that next sync on.
   A toast at startup says when changes were newly moved to this list, and its *Review* opens it.
 
 ## How sync runs

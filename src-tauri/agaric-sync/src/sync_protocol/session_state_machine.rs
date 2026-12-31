@@ -563,14 +563,22 @@ impl SyncOrchestrator {
     }
 
     /// Before a session brings more: an import that fails to write its rows
-    /// leaves them owed ([`crate::recovery::owed_rows`]).
+    /// leaves them owed ([`crate::recovery::owed_rows`]). Rows a replay wrote
+    /// are in no session's count, so the open views reload whole.
     async fn write_owed_rows(&self) {
-        crate::recovery::owed_rows::write_as_a_session_starts(
+        let wrote = crate::recovery::owed_rows::write_as_a_session_starts(
             &self.pool,
             &self.host,
             &self.device_id,
         )
         .await;
+        if wrote {
+            self.emit(crate::sync_events::SyncEvent::ImportedBeforeFailing {
+                remote_device_id: self.expected_remote_id.clone().unwrap_or_default(),
+                changed_page_ids: Vec::new(),
+                changed_blocks: None,
+            });
+        }
     }
 
     /// Generate the initial `HeadExchange` message to kick off sync.

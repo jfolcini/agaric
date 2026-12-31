@@ -85,6 +85,28 @@ pub async fn replay_sync_inbox(
     device_id: &str,
     materializer: &dyn crate::apply_host::ApplyHost,
 ) -> Result<u64, AppError> {
+    walk(pool, registry, device_id, materializer, true).await
+}
+
+/// [`replay_sync_inbox`] as the running app makes it
+/// ([`owed_rows`](super::owed_rows)): a slot it does not clear is not charged
+/// a boot.
+pub(crate) async fn replay_sync_inbox_uncharged(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    materializer: &dyn crate::apply_host::ApplyHost,
+) -> Result<u64, AppError> {
+    walk(pool, registry, device_id, materializer, false).await
+}
+
+async fn walk(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    materializer: &dyn crate::apply_host::ApplyHost,
+    charged: bool,
+) -> Result<u64, AppError> {
     crate::sync_protocol::loro_sync_quarantine::readmit_slots_the_engine_holds(
         pool, registry, device_id,
     )
@@ -103,7 +125,7 @@ pub async fn replay_sync_inbox(
         if slots.is_empty() {
             break;
         }
-        replay_batch(pool, registry, device_id, slots, &mut tally).await;
+        replay_batch(pool, registry, device_id, slots, charged, &mut tally).await;
     }
 
     // Fire the inbound cache/FTS fan-out ONCE for everything the walk
@@ -192,11 +214,14 @@ async fn replay_batch(
     registry: &LoroEngineRegistry,
     device_id: &str,
     slots: Vec<crate::sync_protocol::loro_sync::InboxSlot>,
+    charged: bool,
     tally: &mut InboxReplayTally,
 ) {
     let slot_count = slots.len();
-    match crate::sync_protocol::loro_sync::replay_inbox_batch(pool, registry, device_id, slots)
-        .await
+    match crate::sync_protocol::loro_sync::replay_inbox_batch(
+        pool, registry, device_id, slots, charged,
+    )
+    .await
     {
         Ok(outcome) => {
             tally.replayed += outcome.replayed;

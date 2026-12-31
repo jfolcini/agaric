@@ -547,7 +547,7 @@ impl World {
         let Some(id) = self.target(target) else {
             return false;
         };
-        let Some(row) = self.row(d, id.as_str()).await else {
+        let Some(mut row) = self.row(d, id.as_str()).await else {
             return false;
         };
         if row.trashed.is_some() {
@@ -555,13 +555,18 @@ impl World {
         }
         // After a sync whose rows were not written, the first command writes
         // them before its own, and refuses a step on a block they take away.
-        // The step itself is still made on what the screen showed: `row`.
+        // Typing is still made on the text the screen showed. Every other step
+        // is chosen from the rows the command reads, as the backend checks it.
         let pool = &self.devs[d].pool;
         if agaric_sync::recovery::owed_rows::due_before_a_command(pool) {
             agaric_sync::recovery::owed_rows::write_before_a_command(pool).await;
-            if (self.row(d, id.as_str()).await).is_none_or(|now| now.trashed.is_some()) {
+            let Some(now) = (self.row(d, id.as_str()).await).filter(|r| r.trashed.is_none()) else {
                 return false;
-            }
+            };
+            row = Row {
+                text: row.text,
+                ..now
+            };
         }
         let block = id.to_string();
         match step {
@@ -1422,6 +1427,10 @@ fn a_command_writes_the_rows_a_sync_owed_before_its_own() {
         b.type_in(&other, &there, "").await;
 
         assert_eq!(b.row(&from_a).await.unwrap().0, typed);
+        // The next session has the views reload, once.
+        let told =
+            || agaric_sync::recovery::owed_rows::write_as_a_session_starts(&b.pool, &b.host, b.id);
+        assert_eq!([told().await, told().await], [true, false]);
     });
 }
 

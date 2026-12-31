@@ -130,10 +130,8 @@ pub struct SessionLimits {
     pub recv: Duration,
     /// Longest wait for the peer to close after we have finished sending.
     ///
-    /// Deliberately *not* [`Self::recv`]. The responder's permit accounting says a
-    /// session "can live up to `RECV_TIMEOUT`"; charging the close-wait to the same
-    /// clock would let a peer that vanishes without closing cost session + that, and
-    /// quietly double the budget the accounting promises.
+    /// Deliberately *not* [`Self::recv`]: a peer that vanishes without closing
+    /// would hold the session for that clock again.
     pub close_wait: Duration,
 }
 
@@ -350,7 +348,6 @@ async fn drive_to_terminal(
             // The caller received this frame and authorized it. Dispatching it here
             // rather than receiving it here is what makes an unauthorized opening frame
             // unable to reach `handle_message` at all — see [`Role`].
-            //
             let reply = orch.handle_message(opening).await?;
             let mut first = Some(admitted_by_proof);
             let answers = reply
@@ -1302,9 +1299,8 @@ mod tests {
 
     /// The close-wait must be its own, shorter clock.
     ///
-    /// Charging it to `limits.recv` would let a peer that vanishes without closing cost
-    /// session + `RECV_TIMEOUT`, quietly doubling the budget the responder's permit
-    /// accounting promises. The assertion is on elapsed
+    /// Charging it to `limits.recv` would let a peer that vanishes without closing
+    /// hold the session for `RECV_TIMEOUT` more. The assertion is on elapsed
     /// time because that is the property — the returned `PeerDidNotClose` is identical
     /// either way.
     #[tokio::test(flavor = "multi_thread")]
@@ -1394,8 +1390,8 @@ mod tests {
         );
         assert!(
             limits.close_wait < limits.recv,
-            "a close-wait at or above the receive clock doubles the session budget the \
-             responder's permit accounting promises"
+            "a close-wait at or above the receive clock lets a peer that never closes \
+             hold the session for that clock again"
         );
     }
 

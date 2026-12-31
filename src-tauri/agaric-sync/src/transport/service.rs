@@ -68,7 +68,8 @@
 //! the handshake, and
 //! `FIRST_FRAME_TIMEOUT` for the
 //! peer's first frame, which it
-//! cannot send until it has read its own heads out of the database. See that second
+//! cannot send until it has read its own heads out of the database, and written the
+//! rows an earlier sync left owed. See that second
 //! constant for why budgeting them together understated the first-message window by an
 //! order of magnitude.
 //!
@@ -144,8 +145,9 @@ const CONNECTION_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 /// so `accept_bi` does not resolve when the initiator *opens* its stream, it resolves
 /// when the initiator *speaks*. And the initiator's first message is produced by
 /// `orch.start()`, which reads the local heads, collects the Loro version vectors, and
-/// looks up the pending pairing proof. That is database work on a device that may hold
-/// a large vault.
+/// looks up the pending pairing proof, after it has written the rows an earlier sync
+/// left owed. That is database work on a device that may hold a large vault. A replay
+/// that outlasts the window costs this one session: the next finds the rows written.
 ///
 /// So this window covers peer-side application work, and the handshake window does not.
 /// The value is `RECV_TIMEOUT`'s: the budget a first message has to have.

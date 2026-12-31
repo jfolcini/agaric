@@ -1400,7 +1400,7 @@ async fn a_replayed_batch_counts_the_slots_its_gate_drops() {
             tombstone_purged: Vec::new(),
         });
     }
-    let outcome = replay_inbox_batch(&pool, &registry, "device-F", slots)
+    let outcome = replay_inbox_batch(&pool, &registry, "device-F", slots, true)
         .await
         .expect("replay");
 
@@ -4507,7 +4507,7 @@ async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_31
         },
     ];
 
-    let outcome = replay_inbox_batch(&pool, &registry, "device-R", slots)
+    let outcome = replay_inbox_batch(&pool, &registry, "device-R", slots, true)
         .await
         .expect("batch replay must not fail");
 
@@ -4596,7 +4596,7 @@ async fn replay_batch_still_clears_slots_the_import_did_reach_3194() {
     ];
 
     let registry = LoroEngineRegistry::new();
-    let outcome = replay_inbox_batch(&pool, &registry, "device-R", slots)
+    let outcome = replay_inbox_batch(&pool, &registry, "device-R", slots, true)
         .await
         .expect("batch replay");
 

@@ -6,10 +6,12 @@
 //! start replays it, before the next command opens its transaction and when
 //! the next session starts. A replay that fails is tried again at each
 //! session's start, and the commands in between write from the old rows.
+//! While the cause lasts, each session whose import fails holds up one more
+//! command for one more replay.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 
 use sqlx::SqlitePool;
@@ -25,11 +27,13 @@ const TRIED: u8 = 2;
 #[derive(Default)]
 struct Debt {
     state: AtomicU8,
-    /// Held by the one replay that runs; a command that finds rows owed waits
-    /// here for it.
-    replaying: tokio::sync::Mutex<()>,
+    /// Held by the one replay that runs, and by each live import
+    /// ([`no_replay_meanwhile`]); a command that finds rows owed waits here.
+    replaying: Arc<tokio::sync::Mutex<()>>,
     /// Who replays, and as which device: the last session's host.
     host: Mutex<Option<(Weak<dyn ApplyHost>, String)>>,
+    /// A replay wrote rows no open view has been told of.
+    untold: AtomicBool,
 }
 
 /// The debt is the file's, as the write lock is.
@@ -41,6 +45,14 @@ fn debt(pool: &SqlitePool) -> Arc<Debt> {
             .entry(pool.connect_options().get_filename().to_path_buf())
             .or_default(),
     )
+}
+
+/// Held by a live import from before it writes its slot until it has saved on
+/// the slot what a failure leaves there. A replay in between reads the slot
+/// without the ids of the blocks to purge, finds none and clears it, and their
+/// rows stay for good.
+pub(crate) async fn no_replay_meanwhile(pool: &SqlitePool) -> tokio::sync::OwnedMutexGuard<()> {
+    Arc::clone(&debt(pool).replaying).lock_owned().await
 }
 
 /// Marks the rows owed when it is dropped, unless the import's transaction
@@ -85,17 +97,19 @@ pub async fn write_before_a_command(pool: &SqlitePool) {
 
 /// A session starts: what an earlier import left unwritten is written before
 /// this one brings more, and `host` replays what fails from here on.
+///
+/// Returns whether a replay has written rows since the last call, here or
+/// before a command: the session tells the open views.
 pub async fn write_as_a_session_starts(
     pool: &SqlitePool,
     host: &Arc<dyn ApplyHost>,
     device_id: &str,
-) {
-    *debt(pool)
-        .host
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner) =
+) -> bool {
+    let debt = debt(pool);
+    *debt.host.lock().unwrap_or_else(PoisonError::into_inner) =
         Some((Arc::downgrade(host), device_id.to_owned()));
     write(pool, true).await;
+    debt.untold.swap(false, Ordering::AcqRel)
 }
 
 async fn write(pool: &SqlitePool, after_a_failed_replay: bool) {
@@ -118,14 +132,14 @@ async fn write(pool: &SqlitePool, after_a_failed_replay: bool) {
         .and_then(|(host, device_id)| Some((host.upgrade()?, device_id)));
     let written = match host {
         // Boxed: every command's future holds this one.
-        Some((host, device_id)) => Box::pin(replayed_all(pool, &*host, &device_id)).await,
+        Some((host, device_id)) => Box::pin(replayed_all(pool, &debt, &*host, &device_id)).await,
         None => Err("no session has started".to_owned()),
     };
     if let Err(error) = &written {
         tracing::warn!(
             error,
-            "the rows a sync import did not write are still owed; the next session's start \
-             replays the inbox again"
+            "a replay of the sync inbox left slots in it; the next session's start replays \
+             it again"
         );
     }
     debt.state.store(
@@ -134,19 +148,25 @@ async fn write(pool: &SqlitePool, after_a_failed_replay: bool) {
     );
 }
 
-/// Replay the inbox, and say what it did not write. A slot that failed often
-/// enough is in the quarantine, which the next replay takes it back from.
+/// Replay the inbox, and say what it did not write.
 async fn replayed_all(
     pool: &SqlitePool,
+    debt: &Debt,
     host: &dyn ApplyHost,
     device_id: &str,
 ) -> Result<(), String> {
-    super::replay_sync_inbox(pool, &host.loro_state().registry, device_id, host)
+    let registry = &host.loro_state().registry;
+    let wrote = super::sync_inbox::replay_sync_inbox_uncharged(pool, registry, device_id, host)
         .await
         .map_err(|error| error.to_string())?;
+    if wrote > 0 {
+        debt.untold.store(true, Ordering::Release);
+    }
+    let vault = agaric_engine::loro::doc_key::DocKey::vault();
+    let vault = vault.as_str();
     let left = sqlx::query_scalar!(
-        r#"SELECT (SELECT COUNT(*) FROM loro_sync_inbox)
-                + (SELECT COUNT(*) FROM loro_sync_quarantine) as "n!: i64""#
+        r#"SELECT COUNT(*) as "n!: i64" FROM loro_sync_inbox WHERE space_id = ?"#,
+        vault,
     )
     .fetch_one(pool)
     .await
@@ -173,9 +193,8 @@ mod tests {
     const NO_WRITE: &str = "CREATE TRIGGER no_write BEFORE INSERT ON blocks \
                             BEGIN SELECT RAISE(ABORT, 'the rows are not written'); END";
 
-    /// A device after a live import of [`BLOCK`] that reached its document and
-    /// failed at its rows. The statement that failed still fails.
-    async fn owing() -> (SqlitePool, TempDir, Arc<dyn ApplyHost>) {
+    /// What a peer that wrote [`BLOCK`] sends.
+    async fn from_the_peer() -> crate::sync_protocol::loro_sync_types::LoroSyncMessage {
         let (peer_pool, _peer_dir) = agaric_store::test_support::test_pool().await;
         let peer = RecordingApplyHost::new();
         let vault = DocKey::vault();
@@ -184,7 +203,7 @@ mod tests {
             .engine_mut()
             .apply_create_block(BLOCK, "content", TEXT, None, 1)
             .expect("the peer's block");
-        let sent = prepare_outgoing(
+        prepare_outgoing(
             &peer_pool,
             &peer.loro_state().registry,
             &vault,
@@ -192,8 +211,13 @@ mod tests {
             None,
         )
         .await
-        .expect("what the peer sends");
+        .expect("what the peer sends")
+    }
 
+    /// A device after a live import of [`BLOCK`] that reached its document and
+    /// failed at its rows. The statement that failed still fails.
+    async fn owing() -> (SqlitePool, TempDir, Arc<dyn ApplyHost>) {
+        let sent = from_the_peer().await;
         let (pool, dir) = agaric_store::test_support::test_pool().await;
         let host: Arc<dyn ApplyHost> = Arc::new(RecordingApplyHost::new());
         sqlx::query(NO_WRITE).execute(&pool).await.unwrap();
@@ -253,23 +277,82 @@ mod tests {
         assert_eq!(row(&pool).await.as_deref(), Some(TEXT));
     }
 
+    /// What a replay wrote is in no session's count, so the session that
+    /// starts next has the views reload, once.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_session_tells_the_views_of_the_rows_a_replay_wrote() {
+        use crate::sync_events::RecordingEventSink;
+        let (pool, _dir, host) = owing().await;
+        sqlx::query("DROP TRIGGER no_write")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let sink = Arc::new(RecordingEventSink::new());
+
+        for _session in 0..2 {
+            orchestrator(&pool, &host)
+                .with_event_sink(Box::new(Arc::clone(&sink)))
+                .start()
+                .await
+                .expect("the session opens");
+        }
+
+        let told: Vec<_> = (sink.events().iter())
+            .filter_map(|event| {
+                let (peer, pages, changed) = event.imported()?;
+                Some((peer.to_owned(), pages.to_vec(), changed))
+            })
+            .collect();
+        assert_eq!(told, vec![("PEER".to_owned(), Vec::new(), None)]);
+    }
+
+    /// A replay that ran while a live import is between its failure and what
+    /// it saves on its slot would clear the slot without it.
+    #[tokio::test]
+    async fn a_live_import_holds_the_replays_back_until_it_has_ended() {
+        let sent = from_the_peer().await;
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        let state = RecordingApplyHost::new().loro_state();
+        // The import waits inside for the write lock.
+        let held = agaric_store::db::begin_immediate_logged(&pool, "test")
+            .await
+            .unwrap();
+        let import = tokio::spawn({
+            let pool = pool.clone();
+            async move { apply_remote(&pool, &state.registry, "HERE", sent).await }
+        });
+
+        let replaying = Arc::clone(&debt(&pool).replaying);
+        let inside = async {
+            while replaying.try_lock().is_ok() {
+                tokio::task::yield_now().await;
+            }
+        };
+        (tokio::time::timeout(std::time::Duration::from_secs(5), inside).await)
+            .expect("a live import holds the replays back while it runs");
+
+        held.rollback().await.unwrap();
+        import.await.unwrap().expect("the import");
+        assert!(replaying.try_lock().is_ok());
+        assert_eq!(row(&pool).await.as_deref(), Some(TEXT));
+    }
+
     /// A command is held up by one replay, not by a cause that lasts, and the
-    /// sessions go on replaying past the slot's move to the quarantine.
+    /// sessions go on replaying without charging the slot a boot.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_replay_that_fails_is_left_to_the_next_session() {
-        use crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS;
         let (pool, _dir, host) = owing().await;
 
-        for _session in 0..=QUARANTINE_AFTER_BOOTS {
-            write_as_a_session_starts(&pool, &host, "HERE").await;
+        for _session in 0..2 {
+            assert!(!write_as_a_session_starts(&pool, &host, "HERE").await);
             assert_eq!(row(&pool).await, None, "the replay fails as the import did");
             assert!(!due_before_a_command(&pool));
         }
-        let quarantined: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_quarantine")
-            .fetch_one(&pool)
+        let boots: Vec<i64> = sqlx::query_scalar("SELECT unresolved_boots FROM loro_sync_inbox")
+            .fetch_all(&pool)
             .await
             .unwrap();
-        assert_eq!(quarantined, 1);
+        assert_eq!(boots, vec![0]);
 
         sqlx::query("DROP TRIGGER no_write")
             .execute(&pool)
@@ -277,7 +360,7 @@ mod tests {
             .unwrap();
         write_before_a_command(&pool).await;
         assert_eq!(row(&pool).await, None, "a command does not replay again");
-        write_as_a_session_starts(&pool, &host, "HERE").await;
+        assert!(write_as_a_session_starts(&pool, &host, "HERE").await);
         assert_eq!(row(&pool).await.as_deref(), Some(TEXT));
     }
 }
