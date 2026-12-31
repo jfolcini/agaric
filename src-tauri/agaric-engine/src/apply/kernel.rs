@@ -497,7 +497,7 @@ pub async fn apply_op_tx_with_mode(
                 apply_create_block_op(conn, state, record, chunk.as_deref_mut(), &mode).await?;
         }
         OpType::EditBlock => {
-            pre_state = apply_edit_block_op(conn, state, record).await?;
+            pre_state = apply_edit_block_op(conn, state, record, replay).await?;
         }
         OpType::DeleteBlock => {
             pre_state = apply_delete_block_op(conn, state, record, replay, &mut effects).await?;
@@ -597,13 +597,14 @@ async fn apply_edit_block_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
+    replay: bool,
 ) -> Result<PreOpState, AppError> {
     let p: EditBlockPayload = serde_json::from_str(&record.payload)?;
     let pre_state = PreOpState::Edit {
         block_id: p.block_id.as_str().to_owned(),
         to_text: p.to_text.clone(),
     };
-    apply_edit_block_via_loro(conn, state, &record.device_id, &p).await?;
+    apply_edit_block_via_loro(conn, state, &record.device_id, &p, replay).await?;
 
     Ok(pre_state)
 }

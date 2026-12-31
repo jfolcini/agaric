@@ -2,8 +2,10 @@
 //!
 //! An op on a block the engine lacks and a create or move under a parent it
 //! lacks go to SQL alone. No local command leaves a block out of the engine,
-//! so in production each one is a gap: the block's edits do not sync. SQL stands, Settings › App health shows the
-//! count, and the integrity check names the block. It is a warning and not an
+//! so in production each one is a gap: what it wrote does not sync, but for the
+//! text of an edit ([`crate::draft::keep_until_block_arrives`]). SQL stands,
+//! Settings › App health shows the count, and the integrity check names the
+//! block. It is a warning and not an
 //! error, since refusing the op would lose what the user typed.
 
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -928,7 +928,7 @@ export const commands = {
 	listPageLinks: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageLinksResponse, AppError>(__TAURI_INVOKE("list_page_links", { scope, tagIds }, options)),
 	/**
 	 * Tauri command: save a draft for a block, with the text its editor started
-	 * from. Delegates to [`draft::save_draft`].
+	 * from. Delegates to [`draft::autosave_draft`].
 	 */
 	saveDraft: (blockId: BlockId, content: string, baseText: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content, baseText }, options)),
 	/**
@@ -2472,7 +2472,9 @@ export type Draft = {
 	/**
 	 *  The text the editor started from, which the write-back replays the
 	 *  draft's change from ([`write_draft_in_tx`]). `None` for a row saved
-	 *  before migration 0141, which is written back whole.
+	 *  before migration 0141, which is written back whole. For a block the
+	 *  engine lacks, the text of its row before the first edit the engine did
+	 *  not take ([`keep_until_block_arrives`]).
 	 */
 	base_text: string | null,
 };

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT json_extract(payload, '$.to_text') AS \"text: String\" FROM op_log\n            WHERE block_id = ? AND op_type = 'edit_block'\n              AND device_id = ? AND is_replicated = 0\n            ORDER BY seq DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "text: String",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3cca092b457d6abd1ba907180b464bc152fde5c272b23a4ac0e29a30ddc38bee"
+}

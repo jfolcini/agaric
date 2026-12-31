@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE block_drafts SET content = (SELECT content FROM blocks WHERE id = ?1) WHERE block_id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "c06b199ddf6133dc095e0f7be72ded6ff694c2cd6e6878a68df451ee6158677f"
+}
