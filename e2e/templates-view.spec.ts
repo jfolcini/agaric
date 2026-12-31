@@ -1,11 +1,13 @@
 // @real-backend
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { pageRow } from './domain'
 import {
   activeAlertDialog,
   activePopover,
   expect,
+  ipc,
   navigateToView,
   openPage,
   test,
@@ -57,6 +59,28 @@ test('lists a journal template with its first block and the journal badge @edito
   await expect(meeting.getByText('Attendees', { exact: true })).toBeVisible()
   await expect(meeting).not.toContainText('##')
   await expect(meeting.getByText('Page template', { exact: true })).toBeVisible()
+})
+
+test('lists a template made elsewhere while it is open @editor @pages', async ({ page }) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Templates')
+  await expect(templateRow(page, 'Meeting Notes Template')).toBeVisible()
+  await expect(templateRow(page, 'Meetings')).toHaveCount(0)
+
+  // No peer runs here: a write past the view, and the event it sends, stand in for a sync's.
+  await ipc(page, 'set_property', {
+    blockId: SEED_IDS.PAGE_MEETINGS,
+    key: 'template',
+    value: {
+      value_text: 'true',
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+
+  await expect(templateRow(page, 'Meetings')).toBeVisible()
 })
 
 async function createTemplate(page: Page, name: string) {

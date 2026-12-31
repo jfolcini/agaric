@@ -15,13 +15,17 @@
 // budgets are MEASURED (built the bundle, read the number) plus headroom,
 // never invented — see scripts/bundle-budgets.json for the provenance.
 //
+// A budget cannot see WHEN a chunk loads, so the gate also fails when the
+// built index.html preloads the `editor` chunk, which is loaded late (#2939).
+//
 // Usage:
 //   npm run build                       # produce dist/
 //   node scripts/check-bundle-budget.mjs            # gate against budgets
 //   node scripts/check-bundle-budget.mjs --update   # re-baseline from dist/
 //
-// Exit: 0 = every chunk within budget; 1 = at least one chunk over, or a
-//       declared vendor chunk or its budget is missing.
+// Exit: 0 = every chunk within budget and the editor loaded late; 1 = at least
+//       one chunk over, a declared vendor chunk or its budget missing, or the
+//       editor in the start-up code.
 // ─────────────────────────────────────────────────────────────────────
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,6 +36,7 @@ import { VENDOR_CHUNK_GROUPS } from './vendor-chunk-groups.ts'
 const __dirname = import.meta.dirname
 const REPO_ROOT = join(__dirname, '..')
 const DIST_ASSETS = join(REPO_ROOT, 'dist', 'assets')
+const INDEX_HTML = join(REPO_ROOT, 'dist', 'index.html')
 const BUDGETS_PATH = join(__dirname, 'bundle-budgets.json')
 
 // Allowed growth before the gate fails, as a fraction of the budgeted
@@ -164,6 +169,26 @@ export function evaluateBudgets(sizes, budgets, tracked = TRACKED) {
   return { failures, missing, ok: failures.length === 0 && missing.length === 0 }
 }
 
+/**
+ * What is wrong with the start-up code of the built `html`, or null. Vite
+ * preloads every chunk the entry reaches by static imports, so the editor
+ * chunk is there exactly when something imports it on the way.
+ */
+export function startupError(html) {
+  const chunks = new Set(
+    Array.from(html.matchAll(/\/assets\/([^"]+\.js)"/g), ([, file]) => logicalName(file)),
+  )
+  if (!chunks.has('index')) {
+    return 'dist/index.html names no entry chunk, so what loads at start-up is unknown'
+  }
+  if (!chunks.has('editor')) return null
+  return (
+    'dist/index.html preloads the editor chunk: a static import on the start-up path reaches\n' +
+    '     @tiptap or prosemirror. Move what start-up needs out of that `src/editor/` module,\n' +
+    '     into `src/lib/` for one, or load the module with a dynamic import().'
+  )
+}
+
 function main() {
   const update = process.argv.includes('--update')
   const sizes = measureDist()
@@ -171,6 +196,12 @@ function main() {
   if (update) {
     writeBudgets(sizes, TRACKED)
     return 0
+  }
+
+  const startup = startupError(readFileSync(INDEX_HTML, 'utf8'))
+  if (startup !== null) {
+    console.error(`Bundle-size budget gate (#750) failed:\n\n  STARTUP: ${startup}`)
+    return 1
   }
 
   const budgets = loadBudgets()

@@ -17,15 +17,16 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { ofType, useQueryRows } from '@/components/pages/use-query-rows'
 import { SectionCount } from '@/components/ui/section-count'
-import { tagText } from '@/editor/source-buffer-pickers'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { unwrap } from '@/lib/app-error'
 import { commands, type ReferencingKey } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
+import { tagText } from '@/lib/name-tokens'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 
@@ -42,6 +43,8 @@ export function ReferencingSections({
 }: ReferencingSectionsProps): React.ReactElement {
   const { invalidationKey } = useBlockPropertyEvents()
   useInvalidateOnCounter(invalidationKey, REFERENCING_KEY)
+  // The rows show their text, which an edit beside this page changes.
+  useInvalidateOnGraphStructure(REFERENCING_KEY)
   // A sync or MCP write can set the property on anything while this page is open.
   useEffect(
     () =>
