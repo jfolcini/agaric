@@ -1147,39 +1147,6 @@ async fn project_pass_c(
         .collect())
 }
 
-/// Give each block outside `purged` whose `page_id` names one of them the page
-/// it is on now: a block kept from the purge, or moved off the page before it.
-/// The rebuild of that column runs after the commit, where its FK would fail.
-async fn take_page_ids_off(
-    tx: &mut sqlx::SqliteConnection,
-    purged: &[&str],
-) -> Result<(), AppError> {
-    let purged = serde_json::to_string(purged)?;
-    // One batch corrects a block and what is under it, to a depth of 100.
-    loop {
-        let roots = sqlx::query_scalar!(
-            r#"SELECT b.id AS "id!: String"
-                 FROM blocks b LEFT JOIN blocks parent ON parent.id = b.parent_id
-                WHERE b.page_id IN (SELECT value FROM json_each(?1))
-                  AND b.id NOT IN (SELECT value FROM json_each(?1))
-                  AND (parent.page_id IS NULL
-                       OR parent.page_id NOT IN (SELECT value FROM json_each(?1)))"#,
-            purged,
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        if roots.is_empty() {
-            return Ok(());
-        }
-        for root in &roots {
-            agaric_store::block_descendants::rederive_page_and_space_ids(tx, root).await?;
-        }
-        // That rebuild raises "last edited" for the blocks it moves alone.
-        let roots: Vec<&str> = roots.iter().map(String::as_str).collect();
-        agaric_store::cache::raise_last_edited_where_blocks_went(tx, &roots).await?;
-    }
-}
-
 /// Pass D — a remote `PurgeBlock`. The engine handed us the complete
 /// purged set (seed + every descendant), unioned here with the durable
 /// tombstone a crashed apply left on its inbox row: on a live apply
@@ -1200,7 +1167,7 @@ async fn project_pass_d(
     unheld.sort_unstable();
     unheld.dedup();
     unheld.retain(|id| !registry.holds_block(id));
-    take_page_ids_off(&mut *tx, &unheld).await?;
+    agaric_store::cache::take_page_ids_off(&mut *tx, &unheld).await?;
     let fts_referrers =
         agaric_engine::loro::projection::project_purge_blocks_to_sql(&mut *tx, &unheld).await?;
     if !unheld.is_empty() {

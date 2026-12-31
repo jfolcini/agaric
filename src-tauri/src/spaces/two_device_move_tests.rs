@@ -26,6 +26,9 @@ pub(super) struct Device {
     _dir: TempDir,
 }
 
+/// What an import changed and purged, whose rebuilds have not run.
+pub(super) struct Arrived(Vec<BlockId>, Vec<BlockId>);
+
 impl Device {
     pub(super) async fn new(id: &'static str) -> Self {
         let dir = TempDir::new().unwrap();
@@ -201,7 +204,27 @@ impl Device {
         self.pull_past(from, has.as_deref()).await
     }
 
+    /// [`Device::pull_news`] up to the import's commit, where a command can run
+    /// before the rebuilds. They run once [`Device::owe_rebuilds`] has what
+    /// this returns and they are flushed.
+    pub(super) async fn pull_and_go_on(&self, from: &Device) -> Arrived {
+        let has = self.registry().loro_vv(&DocKey::vault());
+        let arrived = self.import(from, has.as_deref()).await.unwrap();
+        self.receive_op_log(from).await;
+        arrived
+    }
+
     async fn pull_past(&self, from: &Device, has: Option<&[u8]>) -> Result<(), AppError> {
+        let arrived = self.import(from, has).await?;
+        self.owe_rebuilds(&arrived).await;
+        // A write that follows finds the page of each block it brought.
+        self.mat.flush_inbound_rebuilds().await.unwrap();
+        self.receive_op_log(from).await;
+        self.assert_no_divergences().await;
+        Ok(())
+    }
+
+    async fn import(&self, from: &Device, has: Option<&[u8]>) -> Result<Arrived, AppError> {
         use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
         agaric_sync::recovery::owed_rows::write_as_a_session_starts(
             &self.pool, &self.host, self.id,
@@ -219,15 +242,14 @@ impl Device {
         else {
             panic!("the doc imports, got {outcome:?}");
         };
+        Ok(Arrived(changed_blocks, purged_blocks))
+    }
+
+    pub(super) async fn owe_rebuilds(&self, Arrived(changed, purged): &Arrived) {
         self.mat
-            .enqueue_inbound_sync_rebuilds(&changed_blocks, &purged_blocks)
+            .enqueue_inbound_sync_rebuilds(changed, purged)
             .await
             .unwrap();
-        // A write that follows finds the page of each block it brought.
-        self.mat.flush_inbound_rebuilds().await.unwrap();
-        self.receive_op_log(from).await;
-        self.assert_no_divergences().await;
-        Ok(())
     }
 
     /// What a pull tells the device it pulls from: what this one held.
@@ -300,6 +322,55 @@ pub(super) async fn assert_same_notes(a: &Device, b: &Device) {
         "B's rows equal A's"
     );
     assert_eq!(b.engine_view(), a.engine_view(), "B's doc equals A's");
+}
+
+/// A block another device moved off a deleted page is kept, on the page it is
+/// on now, by each way to delete that page for good, also before the rebuilds
+/// of the sync that brought the move.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_is_deleted_for_good_right_after_a_sync_moved_a_block_off_it_8251() {
+    use crate::commands::{purge_all_deleted_inner, purge_block_inner, purge_blocks_by_ids_inner};
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let kept = a.page("Kept", SPACE_WORK_ULID).await;
+    for way in ["one page", "a selection", "all of the Trash"] {
+        let page = a.page(way, SPACE_WORK_ULID).await;
+        let block = a.block(&page, "moved").await;
+        let below = a.block(&block, "below it").await;
+        met(&a, &b).await;
+        a.trash(&page).await;
+        b.drag(&block, &kept, 0).await;
+
+        let arrived = a.pull_and_go_on(&b).await;
+        let (pool, mat) = (&a.pool, &a.mat);
+        let purged = match way {
+            "one page" => purge_block_inner(pool, a.id, mat, page.clone())
+                .await
+                .map(|purged| purged.purged_count),
+            "a selection" => purge_blocks_by_ids_inner(pool, a.id, mat, vec![page.clone()])
+                .await
+                .map(|purged| purged.affected_count),
+            _ => purge_all_deleted_inner(pool, a.id, mat)
+                .await
+                .map(|purged| purged.affected_count),
+        };
+
+        assert_eq!(purged.map_err(|e| e.to_string()), Ok(1), "{way}");
+        for id in [&block, &below] {
+            let on: Option<String> = sqlx::query_scalar("SELECT page_id FROM blocks WHERE id = ?")
+                .bind(id.as_str())
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            assert_eq!(on.as_deref(), Some(kept.as_str()), "{way}");
+        }
+        a.owe_rebuilds(&arrived).await;
+        mat.flush_inbound_rebuilds().await.unwrap();
+        a.assert_no_divergences().await;
+    }
+    settle(&a, &b).await;
+    assert_same_notes(&a, &b).await;
+    a.mat.shutdown();
+    b.mat.shutdown();
 }
 
 /// The blocks beside a page that moves to another space close up.
