@@ -431,7 +431,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
 
   it.each([
     ['resize', (h: Handle) => h.onResize(1000, 400)],
-    ['update', (h: Handle) => h.onUpdate(makeCtx().ctx)],
+    ['update', (h: Handle, ctx: SimulationCtx) => h.onUpdate(ctx)],
   ] as const)('after a %s, positions still on their way from before it are dropped', (_, ask) => {
     const onSettled = vi.fn()
     const { ctx, applyPositions } = makeCtx()
@@ -441,7 +441,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
       { x: 1, y: 2 },
       { x: 3, y: 4 },
     ]
-    ask(handle)
+    ask(handle, ctx)
     applyPositions.mockClear()
 
     worker.emit(packed('tick', positions, 1))
