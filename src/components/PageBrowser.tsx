@@ -24,7 +24,11 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { ViewHeader } from '@/components/layout/ViewHeader'
-import { newPageName, PageBrowserCreateRow } from '@/components/PageBrowser/PageBrowserCreateRow'
+import {
+  newPageName,
+  PageBrowserCreateRow,
+  useTypedDayPage,
+} from '@/components/PageBrowser/PageBrowserCreateRow'
 import { PageBrowserHeader } from '@/components/PageBrowser/PageBrowserHeader'
 import {
   pageBrowserRowId,
@@ -55,10 +59,11 @@ import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView, useUpdateSavedView } from '@/hooks/useSavedViews'
 import { useSelectAll } from '@/hooks/useSelectAll'
 import { useStarredPages } from '@/hooks/useStarredPages'
+import { leaveFieldOnDrag } from '@/hooks/useTyping'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { matchesWordsFolded } from '@/lib/fold-for-search'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import { pathParts } from '@/lib/page-tree'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -312,7 +317,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     // `strasse`), and accented (`café` ↔ `cafe`) titles fold together
     // the way users expect from interactive filters.
     return pages.filter(
-      (p) => matchesSearchFolded(p.content ?? '', trimmed) || p.id === aliasMatchId,
+      (p) => matchesWordsFolded(p.content ?? '', trimmed) || p.id === aliasMatchId,
     )
   }, [pages, filterText, aliasMatchId])
 
@@ -612,8 +617,12 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const showNoMatch = isFiltering && allLoaded && filteredPages.length === 0
 
   const createName = newPageName(filterText, pages, aliasMatchId)
+  const dayPage = useTypedDayPage(filterText, currentSpaceId)
+  const openDayPage = (pageId: string, title: string) => onPageSelect?.(pageId, title)
   // After what was found, as in the tag picker and the palette.
-  const createRow = <PageBrowserCreateRow name={createName} />
+  const createRow = (
+    <PageBrowserCreateRow name={createName} dayPage={dayPage} onOpen={openDayPage} />
+  )
   const [createFirst, createLast] =
     filteredPages.length === 0 ? [createRow, null] : [null, createRow]
 
@@ -628,7 +637,8 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     if (e.key !== 'Enter') return
     e.preventDefault()
     if (showNoMatch) {
-      if (createName !== null) openNewPageDialog(createName)
+      if (dayPage !== null) openDayPage(dayPage.id, dayPage.content ?? '')
+      else if (createName !== null) openNewPageDialog(createName)
       return
     }
     if (!hasTextQuery && !isListCursorShown()) return
@@ -746,6 +756,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         viewportRef={listRef}
         className={cn('page-browser-list', !showNoMatch && pages.length > 0 && listCardVariants())}
         viewportProps={{
+          onTouchMove: leaveFieldOnDrag,
           // ARIA grid pattern for the page list. The
           // viewport mixes page rows, section headers and
           // folder rows under one container; `role="grid"`

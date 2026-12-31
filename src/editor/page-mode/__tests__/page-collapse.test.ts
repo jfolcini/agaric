@@ -1128,7 +1128,7 @@ describe('Backspace and Delete next to a collapsed block', () => {
     [D, 1, 'd'],
   ]
 
-  it('Backspace at the start of the block after what it hides joins the collapsed block, which keeps them', () => {
+  it('Backspace at the start of the block after what it hides joins the collapsed block, which unfolds over the blocks it brings', () => {
     const ed = build(ROWS)
     caret(ed, 0, 0)
     toggle(ed, A)
@@ -1136,15 +1136,71 @@ describe('Backspace and Delete next to a collapsed block', () => {
 
     expect(press(ed, 'Backspace')).toBe(true)
 
-    // The block's own blocks go under the collapsed block, hidden with the rest.
+    // The block's own blocks go under the collapsed block, and stay in view.
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'abc'],
       [B, 1, 'b'],
       [D, 1, 'd'],
     ])
-    expect(hidden(ed)).toEqual([B, D])
+    expect(hidden(ed)).toEqual([])
     expect(ed.state.selection.$head.index(0)).toBe(0)
     expect(ed.state.selection.from).toBe(posIn(ed, 0, 2))
+  })
+
+  it('an empty collapsed block that takes in one with blocks of its own unfolds too', () => {
+    const ed = build([[A, 0, ''], ...ROWS.slice(1)])
+    caret(ed, 0, 0)
+    toggle(ed, A)
+    caret(ed, 2, 0)
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'c'],
+      [B, 1, 'b'],
+      [D, 1, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
+  })
+
+  it('Delete at the end of a collapsed heading joins the next heading, whose section stays in view', () => {
+    const ed = build([
+      [A, 0, '# a'],
+      [B, 0, 'b'],
+      [C, 0, '# c'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 0, 1)
+    toggle(ed, A)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '# ac'],
+      [B, 0, 'b'],
+      [D, 0, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
+  })
+
+  it('an empty collapsed block that becomes a heading unfolds, so its section stays in view', () => {
+    const ed = build([
+      [A, 0, ''],
+      [B, 1, 'b'],
+      [C, 0, '# c'],
+      [D, 0, 'd'],
+    ])
+    caret(ed, 0, 0)
+    toggle(ed, A)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '# c'],
+      [B, 1, 'b'],
+      [D, 0, 'd'],
+    ])
+    expect(hidden(ed)).toEqual([])
   })
 
   it('on an empty block it takes the block away and leaves the cursor at the end of the collapsed block, which stays collapsed', () => {
@@ -1195,7 +1251,7 @@ describe('Backspace and Delete next to a collapsed block', () => {
       [B, 1, 'b'],
       [D, 1, 'd'],
     ])
-    expect(hidden(ed)).toEqual([B, D])
+    expect(hidden(ed)).toEqual([])
     expect(ed.state.selection.from).toBe(posIn(ed, 0, 2))
   })
 
@@ -1226,6 +1282,6 @@ describe('Backspace and Delete next to a collapsed block', () => {
     expect(mergeBlock(C)(ed.state, ed.view.dispatch, ed.view)).toBe(true)
 
     expect(rowsOf(ed.state.doc)[0]).toEqual([A, 0, 'abc'])
-    expect(hidden(ed)).toEqual([B, D])
+    expect(hidden(ed)).toEqual([])
   })
 })

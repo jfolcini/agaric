@@ -2,14 +2,25 @@
  * Tests for the PropertyPicker extension.
  */
 
-import { Editor } from '@tiptap/core'
+import { act, render } from '@testing-library/react'
+import { Editor, type JSONContent, Node } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
+import HardBreak from '@tiptap/extension-hard-break'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
+import { EditorContent } from '@tiptap/react'
+import { createElement } from 'react'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { PropertyPicker, propertyChoicePluginKey } from '@/editor/extensions/property-picker'
+import { AtTagPicker, atTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
+import {
+  PropertyPicker,
+  propertyChoicePluginKey,
+  propertyPickerPluginKey,
+} from '@/editor/extensions/property-picker'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { NO_CHOICES } from '@/lib/property-fit'
 
 describe('PropertyPicker', () => {
   it('creates an extension with the correct name', () => {
@@ -438,23 +449,32 @@ describe('PropertyPicker real-editor chain result', () => {
 })
 
 describe('the values offered after `key:: `', () => {
-  const typed = (text: string, choices = ['Idea', 'In work', 'Done']) => {
+  const typed = (text: string, values = ['Idea', 'In work', 'Done'], multiple = false) => {
     const editor = new Editor({
       element: document.createElement('div'),
       extensions: [
         Document,
         Paragraph,
         Text,
+        AtTagPicker.configure({ items: () => [{ id: 'T', label: 'home' }] }),
         PropertyPicker.configure({
           items: () => [],
-          choices: (key) => (key === 'stage' ? choices : []),
+          choices: (key) => (key === 'stage' ? { values, multiple } : NO_CHOICES),
         }),
       ],
     })
     onTestFinished(() => editor.destroy())
-    editor.commands.insertContent({ type: 'text', text })
+    render(createElement(EditorContent, { editor }))
+    act(() => void editor.commands.insertContent({ type: 'text', text }))
     return editor
   }
+  const rows = () =>
+    [...document.querySelectorAll('[data-testid="suggestion-item"]')].map((row) => row.textContent)
+  const press = (editor: Editor, key: string) =>
+    act(() => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true })
+      editor.view.someProp('handleKeyDown', (f) => f(editor.view, event))
+    })
   const isOpen = (editor: Editor): boolean =>
     (propertyChoicePluginKey.getState(editor.state) as { active: boolean }).active
 
@@ -478,8 +498,73 @@ describe('the values offered after `key:: `', () => {
     expect(isOpen(editor)).toBe(false)
   })
 
+  it('are those the text can hold: Markdown signs in it would be saved with a backslash', async () => {
+    typed('stage:: ', ['_later', '***', '[x] ok', '1. Plan', 'in_work'])
+    await vi.waitFor(() => expect(rows()).toEqual(['1. Plan', 'in_work']))
+  })
+
+  it('go on after each comma of a property that holds several, one with a comma in quotes', async () => {
+    const editor = typed('stage:: Bl', ['Blue', 'Red, dark', 'Green'], true)
+    await vi.waitFor(() => expect(rows()).toEqual(['Blue']))
+    press(editor, 'Enter')
+    expect(editor.getText()).toBe('stage:: Blue')
+    expect(isOpen(editor)).toBe(false)
+
+    act(() => void editor.commands.insertContent(','))
+    await vi.waitFor(() => expect(rows()).toEqual(['"Red, dark"', 'Green']))
+    press(editor, 'Enter')
+    expect(editor.getText()).toBe('stage:: Blue, "Red, dark"')
+    expect(isOpen(editor)).toBe(false)
+
+    act(() => void editor.commands.insertContent({ type: 'text', text: ', g' }))
+    await vi.waitFor(() => expect(rows()).toEqual(['Green']))
+    press(editor, 'Enter')
+    expect(editor.getText()).toBe('stage:: Blue, "Red, dark", Green')
+  })
+
+  it('end at the first of a property that holds one', () => {
+    expect(isOpen(typed('stage:: Idea, '))).toBe(false)
+  })
+
+  it('open no tag list when the one picked begins with its sign', async () => {
+    const editor = typed('stage:: ho', ['@home', '@work'])
+    await vi.waitFor(() => expect(rows()).toEqual(['@home']))
+    press(editor, 'Enter')
+    expect(editor.getText()).toBe('stage:: @home')
+    expect((atTagPickerPluginKey.getState(editor.state) as { active: boolean }).active).toBe(false)
+    act(() => void editor.commands.insertContent('s'))
+    expect((atTagPickerPluginKey.getState(editor.state) as { active: boolean }).active).toBe(false)
+  })
+
+  it('give the editor back its list when the pick of the key is taken back', async () => {
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        UndoRedo,
+        PropertyPicker.configure({
+          items: () => [{ id: 'stage', label: 'stage' }],
+          choices: () => ({ values: ['Idea'], multiple: false }),
+        }),
+      ],
+    })
+    onTestFinished(() => editor.destroy())
+    render(createElement(EditorContent, { editor }))
+    act(() => void editor.commands.insertContent({ type: 'text', text: '::sta' }))
+    await vi.waitFor(() => expect(rows()).toEqual(['stage']))
+    press(editor, 'Enter')
+    await vi.waitFor(() => expect(rows()).toEqual(['Idea']))
+
+    act(() => void editor.commands.undo())
+    await vi.waitFor(() => expect(rows()).toEqual(['stage']))
+    expect(editor.view.dom.getAttribute('role')).toBe('combobox')
+    expect(editor.view.dom.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('are asked for while the key is picked, so they are loaded when its colons are in', async () => {
-    const choices = vi.fn(() => [])
+    const choices = vi.fn(() => NO_CHOICES)
     const editor = new Editor({
       element: document.createElement('div'),
       extensions: [
@@ -492,5 +577,45 @@ describe('the values offered after `key:: `', () => {
     onTestFinished(() => editor.destroy())
     editor.commands.insertContent({ type: 'text', text: '::sta' })
     await vi.waitFor(() => expect(choices).toHaveBeenCalledWith('sta'))
+  })
+})
+
+describe('the keys offered after `::`', () => {
+  // A chip is a character of its line, as an inline atom is in the app's document.
+  const Chip = Node.create({
+    name: 'chip',
+    group: 'inline',
+    inline: true,
+    atom: true,
+    renderHTML: () => ['b'],
+  })
+  const isOpen = (content: JSONContent[], typed: string): boolean => {
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        Chip,
+        HardBreak,
+        PropertyPicker.configure({ items: () => [{ id: 'todo_state', label: 'todo_state' }] }),
+      ],
+      content: { type: 'doc', content: [{ type: 'paragraph', content }] },
+    })
+    onTestFinished(() => editor.destroy())
+    editor.commands.setTextSelection(editor.state.doc.content.size)
+    editor.commands.insertContent({ type: 'text', text: typed })
+    return (propertyPickerPluginKey.getState(editor.state) as { active: boolean }).active
+  }
+
+  it.each<[string, JSONContent[], string, boolean]>([
+    ['at the start of the text', [], '::sta', true],
+    ['after a space there', [], ' ::sta', true],
+    ['on a second line', [{ type: 'text', text: 'the' }, { type: 'hardBreak' }], '::sta', true],
+    ['in a sentence', [{ type: 'text', text: 'the' }], ' ::sta', false],
+    ['after a chip', [{ type: 'chip' }], ' ::sta', false],
+    ['after a name of its own', [], 'Status::', false],
+  ])('%s: a line that starts with something else sets no property', (_, content, typed, open) => {
+    expect(isOpen(content, typed)).toBe(open)
   })
 })

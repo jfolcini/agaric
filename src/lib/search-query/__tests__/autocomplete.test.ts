@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyAutocompleteReplacement,
   detectAutocompleteAnchor,
+  withoutWordAt,
 } from '@/lib/search-query/autocomplete'
 
 describe('detectAutocompleteAnchor', () => {
@@ -442,5 +443,28 @@ describe('applyAutocompleteReplacement', () => {
     expect(anchor).toMatchObject({ query: 'ur)' })
     const { nextValue } = applyAutocompleteReplacement(input, caret, anchor, 'ur)gent')
     expect(nextValue).toBe('(tag:#a OR tag:#ur)gent )')
+  })
+})
+
+describe('withoutWordAt', () => {
+  it.each([
+    ['budget state:', 'budget '],
+    ['budget state:TO roof', 'budget  roof'],
+    ['tag:#a OR state:', 'tag:#a '],
+    ['NOT state:', ''],
+    // The first side of an OR.
+    ['state:TO OR tag:#a', 'tag:#a'],
+    ['roof OR state:TO OR tag:#a', 'roof  OR tag:#a'],
+    ['(tag:#a OR NOT state:DO)', '(tag:#a OR NOT state:DO)'],
+    ['(tag:#a OR tag:#b) state:', '(tag:#a OR tag:#b) '],
+    ['FLOOR state:', 'FLOOR '],
+  ])('takes the word being completed out of %j, not out of a group', (input, rest) => {
+    expect(withoutWordAt(input, input.indexOf('state:') + 'state:'.length)).toBe(rest)
+  })
+
+  it('leaves a query that has no such word yet, and one with no list open', () => {
+    expect(withoutWordAt('budget', 13)).toBe('budget')
+    expect(withoutWordAt('budget roof garden', 13)).toBe('budget roof garden')
+    expect(withoutWordAt('budget state:', null)).toBe('budget state:')
   })
 })

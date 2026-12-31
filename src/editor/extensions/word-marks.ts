@@ -5,7 +5,8 @@
  * word; a link keeps its address, as it does in Google Docs.
  */
 
-import { commands, Extension } from '@tiptap/core'
+import { commands, Extension, getMarkRange } from '@tiptap/core'
+import type { MarkType } from '@tiptap/pm/model'
 import { type EditorState, TextSelection } from '@tiptap/pm/state'
 
 import { wordAt } from '@/editor/extensions/markdown-reveal'
@@ -36,6 +37,21 @@ export const WordMarks = Extension.create({
         tr.setSelection(TextSelection.create(tr.doc, caret))
         return toggled
       },
+      // A colour: with only the caret in a highlight, all of it takes the colour.
+      setHighlight:
+        (attributes) =>
+        ({ commands: chained, state }) => {
+          const { $from, empty } = state.selection
+          const color = attributes?.color ?? null
+          const highlight = state.schema.marks['highlight'] as MarkType
+          const range =
+            empty && highlight.isInSet($from.marks())
+              ? getMarkRange($from, highlight)
+              : wordAround(state)
+          if (!range) return chained.setMark('highlight', { color })
+          state.tr.addMark(range.from, range.to, highlight.create({ color }))
+          return true
+        },
     }
   },
 

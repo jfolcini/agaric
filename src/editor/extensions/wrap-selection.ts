@@ -62,7 +62,7 @@ function wrapped(
   sign: string,
   times: number,
 ): Transaction | null {
-  const { tr, schema } = state
+  const { tr, schema, doc } = state
   if (sign !== '`' && isCode(state, from, to)) return null
   if (sign === '[') {
     if (times === 1) {
@@ -77,7 +77,11 @@ function wrapped(
   if (names === undefined) return null
   for (const name of names) {
     const mark = schema.marks[name]
-    if (mark !== undefined) tr.addMark(from, to, mark.create())
+    // Words that have it keep it as it is: a highlight has a colour.
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (mark === undefined || !node.isInline || mark.isInSet(node.marks)) return
+      tr.addMark(Math.max(from, pos), Math.min(to, pos + node.nodeSize), mark.create())
+    })
   }
   return tr
 }

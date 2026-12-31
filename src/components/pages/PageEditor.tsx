@@ -673,9 +673,10 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         </PageLoadGate>
       )}
 
-      {/* Below a canvas there is nothing: it takes the height the view has left. */}
+      {/* Below a canvas there is nothing: it takes the height the view has left.
+          Find reads the page's own text, which none of this is. */}
       {!canvasShown && (
-        <div data-slot="below-notes" className="contents">
+        <div data-slot="below-notes" data-find-skip className="contents">
           <PageOutlineFooter
             pageId={pageId}
             pageTitle={title}

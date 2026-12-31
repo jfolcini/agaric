@@ -590,7 +590,7 @@ function DaySectionInner({
           )}
 
           {otherTasks && (
-            <div data-slot="below-notes">
+            <div data-slot="below-notes" data-find-skip>
               {entry.pageId && (
                 <p className="mt-2 text-xs text-muted-foreground">{t('journal.fromOtherPages')}</p>
               )}
@@ -621,6 +621,7 @@ function DaySectionInner({
         {mode === 'daily' && (
           <div
             data-slot="below-notes"
+            data-find-skip
             className={cn(
               'mt-6 flex flex-col gap-4 tasks-beside:contents',
               !notesRead && 'invisible',

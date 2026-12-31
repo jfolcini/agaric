@@ -98,6 +98,12 @@ function makeCallbacks(overrides: { isLastBlock?: () => boolean } = {}): BlockKe
     onShowHistory: track('onShowHistory'),
     onDuplicate: track('onDuplicate'),
     onTurnInto: track('onTurnInto'),
+    onPageStep: track('onPageStep'),
+    onFocusEdge: track('onFocusEdge'),
+    onCopyBlock: () => {
+      track('onCopyBlock')()
+      return true
+    },
     isLastBlock: overrides.isLastBlock,
     _calls,
     _deleteBlockArgs,
@@ -1138,6 +1144,52 @@ describe('handleBlockKeyDown', () => {
         cleanup()
       },
     )
+
+    it.each([
+      ['Shift+J', { key: 'J', ctrlKey: true, shiftKey: true }],
+      ['Shift+ArrowUp', { key: 'ArrowUp', ctrlKey: true, shiftKey: true }],
+      ['Shift+ArrowDown', { key: 'ArrowDown', ctrlKey: true, shiftKey: true }],
+      ['C', { key: 'c', ctrlKey: true }],
+    ])('Ctrl+%s waits while the menu a command opened has its text in the block', (_, init) => {
+      addVisiblePopup()
+      const { callbacks, target, editor, cleanup } = setupHookWithRealEditor()
+      const isPickerOpen = vi.fn(() => true)
+      editor.storage.slashCommand = { isPickerOpen, openPicker: vi.fn() }
+      const press = () => {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+        target.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+
+      expect(press()).toBe(true)
+      expect(callbacks._calls).toEqual({})
+
+      isPickerOpen.mockReturnValue(false)
+      press()
+      expect(Object.values(callbacks._calls)).toEqual([1])
+      cleanup()
+    })
+
+    it.each([
+      ['PageUp', { key: 'PageUp' }],
+      ['PageDown', { key: 'PageDown' }],
+      ['Ctrl+Home', { key: 'Home', ctrlKey: true }],
+      ['Ctrl+End', { key: 'End', ctrlKey: true }],
+    ])('%s stays with an open list, and leaves the block without one', (_, init) => {
+      const { callbacks, target, cleanup } = setupHookWithRealEditor()
+      const press = () =>
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }),
+        )
+      const popup = addVisiblePopup()
+      press()
+      expect(callbacks._calls).toEqual({})
+
+      popup.remove()
+      press()
+      expect(Object.values(callbacks._calls)).toEqual([1])
+      cleanup()
+    })
 
     it('Enter does NOT trigger onEnterSave when popup is visible (hook-level yield)', () => {
       addVisiblePopup()

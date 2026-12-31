@@ -1,8 +1,9 @@
 /**
  * HighlightColorPicker — the highlight's colour swatches: the theme's
- * default and Obsidian's six. A press highlights the selection in that colour,
- * or recolours the highlight it is in. Hosted by the selection bubble's
- * *Highlight colour* popover and by the toolbar's Format popover.
+ * default and Obsidian's six. A press highlights the selection, or the word the
+ * caret is in, in that colour, or recolours the highlight it is in
+ * (`word-marks.ts`). Hosted by the selection bubble's *Highlight colour* popover
+ * and by the toolbar's Format popover.
  */
 
 import type { Editor } from '@tiptap/react'
@@ -68,10 +69,11 @@ export function HighlightColorPicker({
         }))}
         value={current}
         onValueChange={(value) => {
+          const color = asHighlightColor(value)
           editor
             .chain()
             .focus()
-            .setMark('highlight', { color: asHighlightColor(value) })
+            .setHighlight(color === null ? undefined : { color })
             .run()
           onPick?.()
         }}

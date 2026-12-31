@@ -14,6 +14,7 @@ import {
   expect,
   expectSearchListed,
   focusBlockById,
+  ipc,
   navigateToView,
   openPage,
   openSearchView,
@@ -74,6 +75,16 @@ test.describe('Search results — grouping + interaction @search', () => {
     await expect(
       page.locator('[aria-label="Page title"]', { hasText: 'Getting Started' }),
     ).toBeVisible()
+  })
+
+  test('a click on a result opens it while a filter is half typed', async ({ page }) => {
+    const region = await runSearch(page, 'Welcome')
+    await page.getByRole('combobox', { name: 'Search blocks' }).pressSequentially(' state:TO')
+    await expect(page.getByTestId('autocomplete-popover')).toBeVisible()
+    // The press takes the focus from the field, where the filter would be judged and its chip
+    // would move the result away before the release.
+    await region.getByRole('option').first().click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
   })
 
   test('keyboard ArrowDown roves the active option', async ({ page }) => {
@@ -364,6 +375,34 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
     await expectSearchListed(page, 'quartzite', [kept as string])
   })
 
+  test('words found nowhere lead to the block in the Trash that holds them', async ({ page }) => {
+    const [id] = await seedSearchBlocks(page, [{ content: 'ink heliotrope pod' }])
+    await expectSearchListed(page, 'heliotrope pod', [id as string])
+    await ipc(page, 'delete_block', { blockId: id })
+    await expectSearchListed(page, 'heliotrope pod', [])
+
+    await page.getByRole('button', { name: 'Look in the Trash' }).click()
+    await expect(page.getByTestId('trash-filter-input')).toHaveValue('heliotrope pod')
+    await expect(page.getByText('ink heliotrope pod')).toBeVisible()
+  })
+
+  test('the words are marked where a result opens, and find opens with them', async ({ page }) => {
+    const [id] = await seedSearchBlocks(page, [{ content: 'ink sepia pod' }])
+    await expectSearchListed(page, 'sepia pod', [id as string])
+    await page.getByTestId(`search-result-row-${id}`).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+    const marked = () =>
+      page.evaluate(() =>
+        [...(CSS.highlights.get('find-match') ?? [])].map((r) => (r as Range).toString()),
+      )
+    await expect.poll(marked).toEqual(['sepia pod'])
+    await expect.poll(marked).toEqual([])
+
+    await page.keyboard.press('ControlOrMeta+f')
+    await expect(page.getByTestId('in-page-find-input')).toHaveValue('sepia pod')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
+  })
+
   // `@real-only`: the mock ranks by its own rule, not bm25.
   test(
     'results are ordered by bm25, not by how often the term occurs (#4671)',
@@ -400,9 +439,9 @@ test.describe('Search on the backend’s index (#6926) @search', () => {
       const summary = page.getByTestId('search-result-count-summary')
       const loadMore = page.locator('.search-load-more').getByRole('button')
       await submitSearch(page, 'pagedword')
-      await expect(summary).toHaveText(/^50 matches/)
+      await expect(summary).toHaveText('First 50 matches')
       await loadMore.click()
-      await expect(summary).toHaveText(/^100 matches/)
+      await expect(summary).toHaveText('First 100 matches')
       await loadMore.click()
       await expect(loadMore).toHaveCount(0)
 

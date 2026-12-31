@@ -48,7 +48,9 @@ import {
   contentExtensions,
   embedTargets,
 } from '@/editor/use-roving-editor'
+import type { PropertyChoices } from '@/lib/property-fit'
 import type { TodoState } from '@/lib/task-states'
+import { KIND_KEYS } from '@/stores/empty-block-cleanup'
 
 /** Block mode's slash menu and `::` picker, and what runs a picked command. */
 export interface PageCommandPickers {
@@ -57,7 +59,7 @@ export interface PageCommandPickers {
   onSlashCommand: (item: PickerItem) => void
   searchPropertyKeys: (query: string) => Promise<PickerItem[]>
   /** The fixed values of a property, offered after its `key:: `. */
-  propertyChoices: (key: string) => string[]
+  propertyChoices: (key: string) => PropertyChoices
 }
 
 export interface PageModeExtensionOptions extends Omit<ContentExtensionOptions, 'listInputRules'> {
@@ -136,8 +138,7 @@ function carriesOf(
     const block = tasks.blockOf(id)
     return (
       [block?.priority, block?.due_date, block?.scheduled_date].some((value) => value != null) ||
-      // The days a task was made and done go with its checkbox.
-      tasks.propertiesOf(id).some(({ key }) => key !== 'created_at' && key !== 'completed_at') ||
+      tasks.propertiesOf(id).some(({ key }) => !KIND_KEYS.has(key)) ||
       tasks.attachmentsOf(id).length > 0 ||
       tasks.tagsOf(id).length > 0 ||
       tasks.refCountOf(id) > 0 ||

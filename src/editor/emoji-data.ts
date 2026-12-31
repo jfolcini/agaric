@@ -62,8 +62,8 @@ export interface EmojiDataset {
   readonly flat: readonly EmojiEntry[]
   /**
    * Exact-shortcode → emoji lookup, for the `:smile:` closing-colon input rule.
-   * Keyed on the names, a canonical one before another emoji's other name, and
-   * never on keywords: "happy" maps to many emoji and must stay typeahead-only.
+   * Keyed on the names, each one emoji's only, and never on keywords: "happy"
+   * maps to many emoji and must stay typeahead-only.
    */
   readonly byShortcode: ReadonlyMap<string, string>
 }
@@ -80,11 +80,9 @@ function buildDataset(raw: readonly GeneratedEmojiGroup[]): EmojiDataset {
   }))
   const flat: readonly EmojiEntry[] = grouped.flatMap((g) => g.emoji)
   const groups: readonly EmojiGroup[] = raw.map((g) => g.group)
-  // The last entry of a key wins, so the canonical names follow the others.
-  const byShortcode: ReadonlyMap<string, string> = new Map([
-    ...flat.flatMap((e) => e.otherNames.map((name): [string, string] => [name, e.char])),
-    ...flat.map((e): [string, string] => [e.name, e.char]),
-  ])
+  const byShortcode: ReadonlyMap<string, string> = new Map(
+    flat.flatMap((e) => [e.name, ...e.otherNames].map((name): [string, string] => [name, e.char])),
+  )
   return { groups, grouped, flat, byShortcode }
 }
 

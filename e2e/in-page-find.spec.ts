@@ -275,6 +275,46 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
     await expect.poll(() => cueDiff(replace, mode)).toBe('same')
   })
 
+  test('the replace row neither moves nor widens the open bar, before a replace and after', async ({
+    page,
+  }) => {
+    const toolbar = await openFind(page)
+    await page.getByTestId('in-page-find-input').fill('block')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
+    const span = async () => {
+      const box = await toolbar.boundingBox()
+      return [box?.x, box?.width]
+    }
+    const before = await span()
+
+    await toolbar.getByTestId('in-page-find-toggle-replace').click()
+    await expect(page.getByTestId('in-page-replace-row')).toBeVisible()
+    expect(await span()).toEqual(before)
+
+    await page.getByTestId('in-page-replace-all').click()
+    await expect(page.getByTestId('in-page-replace-row')).toContainText('3 replaced')
+    // The count itself went from “1 of 3” to “0 of 0”, as wide.
+    expect(await span()).toEqual(before)
+  })
+
+  test('in page mode the lines under the page’s notes are not searched', async ({ page }) => {
+    await openPage(page, 'Quick Notes')
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page', exact: true })
+      .click()
+    await expect(page.getByTestId('page-mode-editor')).toBeVisible()
+    const linked = page.locator('[data-slot="below-notes"]')
+    await expect(linked).toContainText('sidebar')
+    await openFind(page)
+    const counter = page.getByTestId('in-page-find-counter')
+    await page.getByTestId('in-page-find-input').fill('quick thoughts')
+    // The next count is an answer, not the empty bar's.
+    await expect(counter).toHaveText('1 of 1')
+    await page.getByTestId('in-page-find-input').fill('sidebar')
+    await expect(counter).toHaveText('0 of 0')
+  })
+
   test('the open bar moves nothing and covers no control', async ({ page }) => {
     const toolbar = page.getByRole('toolbar', { name: /find/i })
     const topBar = page.locator('[data-slot="sidebar-inset"] > header')
