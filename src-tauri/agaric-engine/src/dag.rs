@@ -3,7 +3,7 @@
 //! Inbound sync lands remote state through the Loro engine import and its
 //! SQL projection. A peer's op records reach `op_log` only as
 //! `is_replicated = 1` audit rows, through
-//! [`ingest_replicated_record`](crate::dag::ingest_replicated_record):
+//! [`ingest_replicated_record`]:
 //! hash-verified, stored for cross-device History and attribution, never
 //! applied to state.
 use std::collections::HashSet;

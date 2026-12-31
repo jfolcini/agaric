@@ -15,7 +15,7 @@
 //! `ndk-context 0.1.1` exposes **no** non-panicking accessor, so callers
 //! cannot probe whether the global is set. Our own JNI callers (the multicast
 //! lock, the network-block monitor and `installer_package_name`) go through
-//! [`require`](crate::android_context::require) instead, which reads the copy
+//! [`require`] instead, which reads the copy
 //! `jni_on_load` records here and is trivially empty on every non-Android
 //! target. Callers get an `Err` and degrade; nothing panics.
 //!

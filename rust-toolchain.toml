@@ -8,7 +8,7 @@
 # workflows read this channel through `scripts/pins.sh github-output`
 # (`steps.pins.outputs.rust`). The crates' `rust-version` is older on
 # purpose and does not follow this pin (src-tauri/Cargo.toml says why).
-channel = "1.100.1"
+channel = "1.101.0"
 # clippy + rustfmt are required by the prek hooks (`cargo clippy -- -D
 # warnings`, `cargo fmt --check`). With a floating `stable` they came along
 # implicitly (full-profile installs); a pinned exact version is typically a
