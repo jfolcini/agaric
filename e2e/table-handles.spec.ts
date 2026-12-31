@@ -207,6 +207,32 @@ for (const mode of ['Blocks', 'Page'] as const) {
       )
     })
 
+    test('dragging a column of a table that scrolls draws its line within what shows', async ({
+      page,
+    }) => {
+      const title = `Handles wide ${mode}`
+      const row = (cells: string) => `|${` ${cells} |`.repeat(12)}`
+      const wide = [row('a heading of some width'), row('---'), row('x')].join('\n')
+      const id = await seedPage(page, title, wide.replace('a heading of some width', 'first'))
+      const table = await editTable(page, title, id, mode)
+      await caretTo(table, 'first')
+      const shown = await table.evaluate((el) => {
+        const { right, top } = (el.parentElement as HTMLElement).getBoundingClientRect()
+        return { right, top, hidden: el.getBoundingClientRect().right - right }
+      })
+      expect(shown.hidden).toBeGreaterThan(300)
+
+      const handle = await columnHandle(page).boundingBox()
+      if (handle === null) throw new Error('no handle')
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(shown.right + 150, shown.top + 10, { steps: 8 })
+      const line = await page.getByTestId('table-drop-line').boundingBox()
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      expect(line?.x).toBe(shown.right)
+    })
+
     test('moves a row and a column from the keyboard, one undo taking back one move', async ({
       page,
     }) => {

@@ -224,8 +224,11 @@ test('in German, the lists, menus and dates of every day hold no English @settin
     .first()
     .click()
   const block = page.locator(`[data-block-id="${blockId}"]`)
+  // Only a selected block's *Delete* names its keys.
+  await block.getByTestId('block-static').click({ modifiers: ['ControlOrMeta'] })
   await block.getByTestId('block-static').click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: /^Löschen/ })).toHaveText('LöschenEntf/Rücktaste')
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await focusBlock(page, 0)
   await page.keyboard.press('End')

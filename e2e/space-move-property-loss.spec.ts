@@ -153,6 +153,23 @@ test('the page header asks the same, and Cancel leaves the page where it was @sp
   await expect(chips(page).filter({ hasText: '@office' })).toBeVisible()
 })
 
+test('Undo in the message brings the page back with what the move removed @spaces @editor @pages', async ({
+  page,
+}) => {
+  await openPage(page, 'Meetings')
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Move to space', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Work', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Move and remove' }).click()
+  const moved = page.locator('[data-sonner-toast]').filter({ hasText: 'Page moved to Work' })
+  await moved.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('Undone', { exact: true })).toBeVisible()
+
+  await openPage(page, 'Meetings')
+  await expect(chips(page).filter({ hasText: 'alpha' })).toBeVisible()
+  await expect(chips(page).filter({ hasText: '@office' })).toBeVisible()
+})
+
 test('a property defined differently in the target is dropped once confirmed, and the page’s history moves it back with it @spaces @editor @pages', async ({
   page,
 }) => {
@@ -227,7 +244,7 @@ async function openFromPages(page: Page, title: string): Promise<void> {
 /** The open page's `level`, read from its property table. */
 async function levelOfOpenPage(page: Page): Promise<string> {
   await openPageProperties(page)
-  const input = page.getByLabel('level value', { exact: true })
+  const input = page.getByLabel('Level value', { exact: true })
   await expect(input).toBeVisible()
   const level = await input.inputValue()
   await closePageProperties(page)

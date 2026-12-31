@@ -39,6 +39,7 @@ import type {
 import { commands } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
 import { buildPropertyParams, type SetPropertyParams } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -115,7 +116,7 @@ export function SetOnTaggedBlocks({
     try {
       const next = unwrap(await commands.previewSetPropertyOnTaggedBlocks(write))
       if (next.added + next.changed === 0) {
-        notify.success(t('tagProperties.nothingToSet', { key }))
+        notify.success(t('tagProperties.nothingToSet', { key: formatPropertyName(key, t) }))
         return false
       }
       setCounts(next)
@@ -135,7 +136,10 @@ export function SetOnTaggedBlocks({
       // The change feed drops the property caches; open pages' blocks reload here.
       const changed = () => reloadChangedPageStores(undefined, { reanchorUndo: false })
       notifyDefinitionWrite(
-        t('tagProperties.setDone', { n: done.added + done.changed, key }),
+        t('tagProperties.setDone', {
+          n: done.added + done.changed,
+          key: formatPropertyName(key, t),
+        }),
         done.op_refs,
         changed,
         { pageId: tagId },
@@ -210,7 +214,11 @@ export function SetOnTaggedBlocks({
         descriptionKey={
           overwrite ? 'tagProperties.confirmWithOverwrite' : 'tagProperties.confirmDescription'
         }
-        values={{ key, added: counts?.added ?? 0, changed: counts?.changed ?? 0 }}
+        values={{
+          key: formatPropertyName(key, t),
+          added: counts?.added ?? 0,
+          changed: counts?.changed ?? 0,
+        }}
         confirmKey="tagProperties.confirmButton"
         cancelKey="action.cancel"
         onConfirm={() => (counts ? apply(counts) : undefined)}

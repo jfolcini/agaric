@@ -146,19 +146,29 @@ where
     Some(local.format("%Y-%m-%dT%H:%M%:z").to_string())
 }
 
+/// The first instant of the day `date` in `tz`: its midnight, or an hour later
+/// where the clocks skip that.
+pub fn local_day_start<Tz: chrono::TimeZone>(
+    date: chrono::NaiveDate,
+    tz: &Tz,
+) -> Option<chrono::DateTime<Tz>> {
+    let midnight = date.and_hms_opt(0, 0, 0)?;
+    tz.from_local_datetime(&midnight).earliest().or_else(|| {
+        tz.from_local_datetime(&midnight.checked_add_signed(chrono::TimeDelta::hours(1))?)
+            .earliest()
+    })
+}
+
 /// The stored-form bounds of the calendar day `day` (`YYYY-MM-DD`) in `tz`:
 /// its first instant, and the next day's. A `datetime` value falls on the day
 /// when it is at or after the first and before the second.
 pub fn local_day_bounds<Tz: chrono::TimeZone>(day: &str, tz: &Tz) -> Option<(String, String)> {
     let date = parse_iso_date(day)?;
     let start = |date: chrono::NaiveDate| {
-        let midnight = date.and_hms_opt(0, 0, 0)?;
-        // A day whose midnight the clocks skip starts an hour later.
-        let first = tz.from_local_datetime(&midnight).earliest().or_else(|| {
-            tz.from_local_datetime(&midnight.checked_add_signed(chrono::TimeDelta::hours(1))?)
-                .earliest()
-        })?;
-        let stored = first.naive_utc().format(STORED_DATETIME).to_string();
+        let stored = local_day_start(date, tz)?
+            .naive_utc()
+            .format(STORED_DATETIME)
+            .to_string();
         (stored.len() == STORED_DATETIME_LEN).then_some(stored)
     };
     Some((start(date)?, start(date.succ_opt()?)?))

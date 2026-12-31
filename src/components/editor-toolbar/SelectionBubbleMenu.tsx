@@ -44,6 +44,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRovingTabindex } from '@/hooks/useRovingTabindex'
+import { countWords } from '@/lib/count-words'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 
 interface SelectionBubbleMenuProps {
@@ -223,6 +224,15 @@ export function SelectionBubbleMenu({
       ...markToggleState(ctx.editor),
       link: ctx.editor?.isActive('link') ?? false,
     }),
+  })
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: at }) =>
+      at
+        ? countWords(
+            at.state.doc.textBetween(at.state.selection.from, at.state.selection.to, '\n', ' '),
+          )
+        : 0,
   })
 
   // Replaces what an earlier open left: a click outside closes the popover and clears nothing.
@@ -450,6 +460,11 @@ export function SelectionBubbleMenu({
           <Link2 />
         </Button>
       </Tip>
+      {words > 1 && (
+        <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {t('metadata.wordCount', { count: words })}
+        </span>
+      )}
       <Popover
         open={linkPopoverOpen}
         onOpenChange={setLinkPopoverOpen}

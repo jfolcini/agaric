@@ -30,6 +30,7 @@ import {
   MoveUp,
   MoveVertical,
   PanelRight,
+  FileText,
   Replace,
   Scissors,
   Share2,
@@ -92,7 +93,7 @@ import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { isAndroid } from '@/lib/platform'
 import { nextPriority } from '@/lib/priority-levels'
-import { headingLevel } from '@/lib/section-fold'
+import { foldsOnlyBeside } from '@/lib/section-fold'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
 import { TASK_STATES } from '@/lib/task-states'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
@@ -190,7 +191,17 @@ interface MenuGroupContext {
 
 /** Group 1: the (single or bulk) Delete row. */
 function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, isBulk, bulkIds, onClose, handleAction, handleBulkAction, actions, actionIds } = ctx
+  const {
+    t,
+    isBulk,
+    bulkIds,
+    ownIds,
+    onClose,
+    handleAction,
+    handleBulkAction,
+    actions,
+    actionIds,
+  } = ctx
   const { onDelete, onBatchDelete } = actions
   // In bulk mode prefer the batch delete
   // (`onBatchDelete`: confirm dialog + undo toast) over looping `onDelete`.
@@ -219,7 +230,9 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       // The key of selected blocks. Page mode and the Markdown buffer, which name their rows,
       // have no such key: there `Backspace` deletes a block that is empty.
       ...(actionIds === undefined
-        ? { shortcut: shortcutHint('deleteSelectedBlocks') }
+        ? ownIds.length > 0
+          ? { shortcut: shortcutHint('deleteSelectedBlocks') }
+          : {}
         : isBulk
           ? {}
           : { shortcut: shortcutHint('deleteBlock'), shortcutNote: t('contextMenu.whenEmpty') }),
@@ -362,21 +375,13 @@ function buildMoveGroup(ctx: MenuGroupContext): MenuItem[] {
 }
 
 /**
- * Group 3: Collapse/Expand (only if hasChildren) + Zoom in. Collapse only makes
- * sense for a block with something to fold (children, or a heading's
- * section), but Zoom works on any block, including leaves, so it is NOT gated on
- * `hasChildren`, but for a heading whose section only stands beside it. A selection has no Zoom: there is one block to zoom into.
+ * Group 3: Collapse/Expand, for a block with something to fold (`hasChildren`), and Zoom in, for
+ * one block that a zoom shows something of, a leaf included (`foldsOnlyBeside`).
  */
 function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, blockId, blocks, dispatch, handleAction, isBulk, actions, hasChildren, isCollapsed } =
     ctx
   const { onToggleCollapse, onZoomIn, onBatchToggleCollapse } = actions
-  // A childless heading folds the section beside it, and a zoom into it would show an empty page.
-  const block = blocks.find(({ id }) => id === blockId)
-  const zoomShowsNothing =
-    hasChildren &&
-    headingLevel(block?.content) !== null &&
-    !blocks.some(({ parent_id }) => parent_id === blockId)
   return [
     ...(hasChildren
       ? [
@@ -395,7 +400,7 @@ function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
           },
         ]
       : []),
-    ...(onZoomIn && !isBulk && !zoomShowsNothing
+    ...(onZoomIn && !isBulk && !foldsOnlyBeside(blocks, blockId)
       ? [
           {
             id: 'zoomIn' as const,
@@ -908,8 +913,9 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
     setTurnIntoOpen,
     setCalloutOpen,
     turnIntoGroupId,
+    handleAction,
   } = ctx
-  const { onTurnInto } = actions
+  const { onTurnInto, onTurnIntoPage } = actions
   if (!onTurnInto) return []
   return [
     {
@@ -946,6 +952,19 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
           }
           return [row]
         })
+      : []),
+    ...(turnIntoOpen && !isBulk && onTurnIntoPage
+      ? [
+          {
+            id: 'turnInto' as const,
+            label: t(turnIntoTypeKey('page')),
+            icon: <FileText />,
+            indented: true,
+            disclosureId: turnIntoGroupId,
+            disclosureLabel: t('contextMenu.turnInto'),
+            action: () => handleAction(onTurnIntoPage),
+          },
+        ]
       : []),
   ]
 }
@@ -993,6 +1012,10 @@ function onScreen(ids: readonly string[]): string[] {
   })
   return [...shown]
 }
+
+/** *Move & arrange*'s width with its keys, so that opening it moves no key in the rows above. */
+const WIDEST_GROUP =
+  'min-w-88 [&:lang(de)]:min-w-124 [&:lang(es)]:min-w-100 [&:lang(fr)]:min-w-108 [&:lang(pt)]:min-w-95'
 
 export function BlockContextMenu({
   blockId,
@@ -1413,8 +1436,7 @@ export function BlockContextMenu({
       className={cn(
         'block-context-menu text-popover-foreground outline-hidden',
         !phoneLayout && 'fixed z-50 rounded-md border bg-popover p-1 shadow-(--shadow-floating)',
-        // The widest group's width, so that opening one moves no key in the rows above it.
-        !phoneLayout && (keyboardHints ? 'min-w-88' : 'min-w-[160px]'),
+        !phoneLayout && (keyboardHints ? WIDEST_GROUP : 'min-w-[160px]'),
         !phoneLayout && (positioned ? 'animate-in fade-in-0 zoom-in-95 opacity-100' : 'opacity-0'),
       )}
       style={phoneLayout ? undefined : { left: computedPos.x, top: computedPos.y }}

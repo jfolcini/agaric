@@ -74,6 +74,8 @@ export interface ConfirmDialogProps {
   cancelKey?: string
   /** Values for i18n interpolation of the title, the description and the confirm label. */
   values?: Record<string, string | number>
+  /** Those of the description alone, where it counts something else than the title. */
+  descriptionValues?: Record<string, string | number>
 
   // ─── Visual + behavior ────────────────────────────────────────────────
   /** Styles the confirm button. `'destructive'` also flips initial focus to Cancel. */
@@ -137,9 +139,10 @@ function useConfirmLabels({
   confirmKey,
   cancelKey,
   values,
+  descriptionValues,
 }: {
   [
-    K in 'titleKey' | 'descriptionKey' | 'confirmKey' | 'cancelKey' | 'values'
+    K in 'titleKey' | 'descriptionKey' | 'confirmKey' | 'cancelKey' | 'values' | 'descriptionValues'
   ]: ConfirmDialogProps[K]
 }) {
   const { t } = useTranslation()
@@ -163,7 +166,7 @@ function useConfirmLabels({
   }
   return {
     title: hasTitle ? resolvedTitleRaw : t('dialog.confirm'),
-    description: descriptionKey ? tk(descriptionKey) : '',
+    description: descriptionKey ? t(descriptionKey, { ...values, ...descriptionValues }) : '',
     cancelLabel: cancelKey ? t(cancelKey) : t('dialog.cancel'),
     actionLabel: confirmKey ? tk(confirmKey) : t('dialog.confirm'),
   }
@@ -177,6 +180,7 @@ export function ConfirmDialog({
   confirmKey,
   cancelKey,
   values,
+  descriptionValues,
   variant,
   focusContent = false,
   onConfirm,
@@ -193,7 +197,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): React.ReactElement {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
-  const labels = useConfirmLabels({ titleKey, descriptionKey, confirmKey, cancelKey, values })
+  const labels = useConfirmLabels({
+    titleKey,
+    descriptionKey,
+    confirmKey,
+    cancelKey,
+    values,
+    descriptionValues,
+  })
   // A sheet slides out with its question still on it, though the caller has let go of the thing
   // it named.
   const [asked, setAsked] = useState(labels)

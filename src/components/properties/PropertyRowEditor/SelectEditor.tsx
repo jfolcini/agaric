@@ -29,6 +29,7 @@ import {
 import { useIsTouch } from '@/hooks/useIsTouch'
 import type { SelectOptionsEditorState } from '@/hooks/useSelectOptionsDraft'
 import { isComposingKey } from '@/lib/composing-key'
+import { formatPropertyName } from '@/lib/property-utils'
 
 export interface SelectEditorProps {
   state: SelectEditorState
@@ -88,25 +89,26 @@ export function SelectOptionsPopover({ propKey, state }: SelectOptionsPopoverPro
   const { t } = useTranslation()
   const { open, setOpen, options, handleOpen, handleSave } = state
   const isTouch = useIsTouch()
+  const label = t('pageProperty.editOptionsLabel', { key: formatPropertyName(propKey, t) })
   return (
     <Popover
       open={open}
       onOpenChange={(next) => (next ? handleOpen() : setOpen(false))}
-      sheetTitle={t('pageProperty.editOptionsLabel', { key: propKey })}
+      sheetTitle={label}
     >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="icon-xs"
           className="shrink-0 text-muted-foreground"
-          aria-label={t('pageProperty.editOptionsLabel', { key: propKey })}
+          aria-label={label}
         >
           <Pencil className="h-3 w-3" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         className="w-64 space-y-2"
-        aria-label={t('pageProperty.editOptionsLabel', { key: propKey })}
+        aria-label={label}
         // Not the first option's button, whose tooltip would take the first Escape; by touch the
         // keyboard would come up.
         onOpenAutoFocus={(e) => {
@@ -120,9 +122,7 @@ export function SelectOptionsPopover({ propKey, state }: SelectOptionsPopoverPro
           className="flex items-center justify-between"
           data-testid={`options-editor-header-${propKey}`}
         >
-          <span className="text-xs font-medium text-muted-foreground">
-            {t('pageProperty.editOptionsLabel', { key: propKey })}
-          </span>
+          <span className="text-xs font-medium text-muted-foreground">{label}</span>
           <Badge tone="metadata" data-testid="options-count-badge">
             {t('properties.optionsCount', { count: options.length })}
           </Badge>

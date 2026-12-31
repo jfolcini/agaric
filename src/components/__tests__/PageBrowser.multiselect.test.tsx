@@ -24,7 +24,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { asPageWithMetadataRow, makePage } from '@/__tests__/fixtures'
+import { asPageWithMetadataRow, makePage, withOps } from '@/__tests__/fixtures'
 import {
   type TypedInvokeHandlers,
   mockInvokeCommands,
@@ -268,7 +268,10 @@ describe('PageBrowser multi-select', () => {
 
     await user.click(selectCheckbox('P1'))
 
-    mockPageList({ preview_space_move: () => [], move_blocks_to_space: () => 1 })
+    mockPageList({
+      preview_space_move: () => [],
+      move_blocks_to_space: () => withOps({ moved: 1 }),
+    })
 
     await user.click(screen.getByTestId('page-batch-move-btn'))
     const select = await screen.findByRole('combobox', {

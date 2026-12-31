@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock } from '@/__tests__/fixtures'
+import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
 import { QueryResult } from '@/components/query/QueryResult'
 import {
   _resetBlockPropertyEventsForTest,
@@ -699,6 +699,29 @@ describe('QueryResult – table mode', () => {
       expect(screen.getByRole('list')).toBeInTheDocument()
     })
     expect(screen.queryByRole('grid')).not.toBeInTheDocument()
+  })
+
+  it('shows a table with all its columns at once, when its properties have come', async () => {
+    mockTagResults([makeBlock({ id: 'B1', content: 'Task A', parent_id: 'P1', page_id: 'P1' })])
+    const answers = mockedInvoke.getMockImplementation()
+    let answer = (_batch: unknown) => {}
+    mockedInvoke.mockImplementation((cmd, args) =>
+      cmd === 'get_batch_properties'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : (answers?.(cmd, args) ?? Promise.resolve(null)),
+    )
+    render(<QueryResult expression={TABLE_EXPRESSION} />)
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('get_batch_properties', expect.anything()),
+    )
+    await act(async () => {})
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    answer({ B1: [makePropertyRow({ key: 'stage', value_text: 'draft' })] })
+    await screen.findByRole('table')
+    expect(screen.getByRole('columnheader', { name: /Stage/ })).toBeInTheDocument()
   })
 
   it('renders as table when table:true in query params', async () => {

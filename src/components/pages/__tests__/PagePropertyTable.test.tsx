@@ -36,7 +36,14 @@ import { formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { opLog, properties, spacePropertyDefs, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
+import {
+  blocks,
+  opLog,
+  properties,
+  spacePropertyDefs,
+  seedBlocks,
+  SEED_IDS,
+} from '@/lib/tauri-mock/seed'
 
 // Wrap `reportIpcError` in a spy that delegates to the real implementation.
 // Lets partial-failure assertions inspect call arguments while
@@ -90,6 +97,7 @@ import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { t } from '@/lib/i18n'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
+import { formatPropertyName } from '@/lib/property-utils'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -135,9 +143,13 @@ beforeEach(() => {
 })
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  // The table reads the page's suggested properties; none here.
+  // The table reads the page's suggested properties and its own row; nothing in either here.
   mockedInvoke.mockImplementation(
-    mockInvokeCommands({ list_suggested_properties: () => [], ...handlers }),
+    mockInvokeCommands({
+      list_suggested_properties: () => [],
+      get_block: () => makeBlockRow({ id: 'PAGE_1' }),
+      ...handlers,
+    }),
   )
 }
 
@@ -197,7 +209,7 @@ describe('PagePropertyTable rendering', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
-      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'status' })),
+      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'Status' })),
     ).not.toBeInTheDocument()
   })
 
@@ -207,7 +219,7 @@ describe('PagePropertyTable rendering', () => {
 
     const dialog = await screen.findByRole('dialog', { name: t('pageProperty.propertiesButton') })
     expect(
-      await within(dialog).findByLabelText(t('pageProperty.valueLabel', { key: 'status' })),
+      await within(dialog).findByLabelText(t('pageProperty.valueLabel', { key: 'Status' })),
     ).toHaveValue('active')
   })
 
@@ -264,7 +276,7 @@ describe('PagePropertyTable rendering', () => {
       </>,
     )
     const dialog = await screen.findByRole('dialog', { name: t('pageProperty.propertiesButton') })
-    await within(dialog).findByLabelText(t('pageProperty.valueLabel', { key: 'status' }))
+    await within(dialog).findByLabelText(t('pageProperty.valueLabel', { key: 'Status' }))
     expect(dialog).toHaveFocus()
 
     rerender(
@@ -323,7 +335,7 @@ describe('PagePropertyTable property display', () => {
 
     await waitFor(() => {
       const input = screen.getByLabelText(
-        t('pageProperty.valueLabel', { key: 'author' }),
+        t('pageProperty.valueLabel', { key: 'Author' }),
       ) as HTMLInputElement
       expect(input).toBeInTheDocument()
       expect(input.type).toBe('text')
@@ -342,10 +354,10 @@ describe('PagePropertyTable property display', () => {
     render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
 
     expect(
-      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'rating' })),
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Rating' })),
     ).toBeInTheDocument()
     expect(
-      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'bookmark' })),
+      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'Bookmark' })),
     ).not.toBeInTheDocument()
   })
 
@@ -356,7 +368,7 @@ describe('PagePropertyTable property display', () => {
 
     await waitFor(() => {
       const input = screen.getByLabelText(
-        t('pageProperty.valueLabel', { key: 'priority' }),
+        t('pageProperty.valueLabel', { key: 'Priority' }),
       ) as HTMLInputElement
       expect(input.inputMode).toBe('decimal')
       expect(input.value).toBe('42')
@@ -369,7 +381,7 @@ describe('PagePropertyTable property display', () => {
     render(<PagePropertyTable pageId="PAGE_1" open onOpenChange={noop} />)
 
     expect(
-      await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'due' }) }),
+      await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'Due' }) }),
     ).toHaveTextContent(formatCompactDate('2026-06-15'))
   })
 
@@ -383,7 +395,7 @@ describe('PagePropertyTable property display', () => {
 
     await waitFor(() => {
       const select = screen.getByLabelText(
-        t('pageProperty.valueLabel', { key: 'stage' }),
+        t('pageProperty.valueLabel', { key: 'Stage' }),
       ) as HTMLSelectElement
       expect(select.tagName).toBe('SELECT')
       expect(select.value).toBe('DOING')
@@ -405,12 +417,12 @@ describe('PagePropertyTable property editing', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'author' }),
+      t('pageProperty.valueLabel', { key: 'Author' }),
     ) as HTMLInputElement
     await user.clear(input)
     await user.type(input, 'Bob')
@@ -439,12 +451,12 @@ describe('PagePropertyTable property editing', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'priority' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Priority' })),
       ).toBeInTheDocument()
     })
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'priority' }),
+      t('pageProperty.valueLabel', { key: 'Priority' }),
     ) as HTMLInputElement
     await user.clear(input)
     await user.type(input, '99')
@@ -476,12 +488,12 @@ describe('PagePropertyTable property editing', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
 
     const select = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'stage' }),
+      t('pageProperty.valueLabel', { key: 'Stage' }),
     ) as HTMLSelectElement
     await user.selectOptions(select, 'DONE')
 
@@ -513,17 +525,17 @@ describe('PagePropertyTable property editing', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
     // Delete should be visible for custom property
     expect(
-      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
+      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'Author' })),
     ).toBeInTheDocument()
     // Delete should NOT be visible for non-deletable builtin property
     expect(
-      screen.queryByLabelText(t('pageProperty.deletePropertyLabel', { key: 'created_at' })),
+      screen.queryByLabelText(t('pageProperty.deletePropertyLabel', { key: 'Created At' })),
     ).not.toBeInTheDocument()
   })
 })
@@ -586,7 +598,7 @@ describe('PagePropertyTable add property flow', () => {
     await user.type(search, 'work{Enter}')
 
     expect(
-      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'homework' })),
+      screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'Homework' })),
     ).not.toBeInTheDocument()
     expect(search).toBeInTheDocument()
   })
@@ -610,7 +622,7 @@ describe('PagePropertyTable add property flow', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'status' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Status' })),
       ).toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
@@ -709,7 +721,7 @@ describe('PagePropertyTable add property flow', () => {
     // A draft row for the new definition renders locally…
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'newfield' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Newfield' })),
       ).toBeInTheDocument()
     })
     // …without ever init-persisting an empty `value_text`.
@@ -760,7 +772,7 @@ describe('PagePropertyTable add property flow', () => {
     })
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'homepage' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Homepage' })),
       ).toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
@@ -841,7 +853,7 @@ describe('PagePropertyTable error handling', () => {
     // (a) The successful side renders.
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
@@ -876,12 +888,12 @@ describe('PagePropertyTable error handling', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'author' }),
+      t('pageProperty.valueLabel', { key: 'Author' }),
     ) as HTMLInputElement
     await user.clear(input)
     await user.type(input, 'Bob')
@@ -906,12 +918,12 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
     await user.click(
-      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'author' })),
+      screen.getByLabelText(t('pageProperty.deletePropertyLabel', { key: 'Author' })),
     )
 
     await waitFor(() => {
@@ -1189,7 +1201,7 @@ describe('PagePropertyTable accessibility', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
 
@@ -1208,12 +1220,12 @@ describe('PagePropertyTable validation and confirmation', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'priority' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Priority' })),
       ).toBeInTheDocument()
     })
 
     const input = screen.getByLabelText(
-      t('pageProperty.valueLabel', { key: 'priority' }),
+      t('pageProperty.valueLabel', { key: 'Priority' }),
     ) as HTMLInputElement
     // Override the value property to bypass jsdom's number-input sanitization
     // (jsdom rejects non-numeric characters on type="number" inputs)
@@ -1242,7 +1254,7 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
   })
@@ -1254,7 +1266,7 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'author' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Author' })),
       ).toBeInTheDocument()
     })
     expect(screen.queryByLabelText(/Edit options for/)).not.toBeInTheDocument()
@@ -1271,11 +1283,11 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toBeInTheDocument()
@@ -1303,11 +1315,11 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByLabelText(t('pageProperty.newOptionLabel'))).toBeInTheDocument()
@@ -1339,11 +1351,11 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(
@@ -1380,11 +1392,11 @@ describe('PagePropertyTable edit select options', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })),
+        screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })),
       ).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'stage' })))
+    await user.click(screen.getByLabelText(t('pageProperty.editOptionsLabel', { key: 'Stage' })))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /save options/i })).toBeInTheDocument()
@@ -1461,10 +1473,49 @@ describe('PagePropertyTable task-only property filtering', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: t('pageProperty.valueLabel', { key: 'linked_page' }),
+        name: t('pageProperty.valueLabel', { key: 'Linked Page' }),
       }),
     ).toBeInTheDocument()
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
+  })
+})
+
+describe('PagePropertyTable shows the page’s own task fields', () => {
+  const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
+
+  beforeEach(() => {
+    seedBlocks()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+    useUndoStore.setState({ pages: new Map() })
+  })
+
+  it('shows the ones it has, sets them and takes them away, each to be undone', async () => {
+    Object.assign(blocks.get(PAGE_ID) ?? {}, { todo_state: 'TODO', due_date: '2026-03-05' })
+    const user = userEvent.setup()
+    const { container } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    const label = (key: string) => t('pageProperty.valueLabel', { key: formatPropertyName(key, t) })
+
+    const state = await screen.findByLabelText(label('todo_state'))
+    expect(screen.getByLabelText(label('due_date'))).toBeInTheDocument()
+    expect(screen.queryByLabelText(label('priority'))).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(label('scheduled_date'))).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.selectOptions(state, 'DOING')
+    await waitFor(() => expect(blocks.get(PAGE_ID)?.['todo_state']).toBe('DOING'))
+
+    await user.click(
+      screen.getByRole('button', {
+        name: t('pageProperty.deletePropertyLabel', { key: formatPropertyName('due_date', t) }),
+      }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByLabelText(label('due_date'))).not.toBeInTheDocument()
+    })
+    expect(blocks.get(PAGE_ID)?.['due_date']).toBeNull()
+    // One step or two, by how soon the second write followed.
+    const steps = useUndoStore.getState().pages.get(PAGE_ID)?.undoStack ?? []
+    expect(steps.flatMap(({ refs }) => refs)).toHaveLength(2)
   })
 })
 
@@ -1490,7 +1541,8 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
 
   it('offers delete for the rule and its limit, not the occurrence count, and the rule takes both', async () => {
     const user = userEvent.setup()
-    const deleteLabel = (key: string) => t('pageProperty.deletePropertyLabel', { key })
+    const deleteLabel = (key: string) =>
+      t('pageProperty.deletePropertyLabel', { key: formatPropertyName(key, t) })
     const { container } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
     await openAddPicker()
 
@@ -1556,7 +1608,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     // An editable draft input appears…
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Context' })),
       ).toBeInTheDocument()
     })
     // …and NO empty-value set_property was fired. Without the fix this
@@ -1585,7 +1637,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
 
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'scores' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Scores' })),
       ).toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
@@ -1603,7 +1655,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     })
     await user.click(screen.getByText('Context'))
 
-    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     await user.type(input, 'work')
     await user.tab()
 
@@ -1622,6 +1674,26 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     expect(mockedToastError).not.toHaveBeenCalled()
   })
 
+  it('a value refused is still a draft: clearing it writes no removal', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'set_property') throw new Error('refused')
+      return dispatch(cmd, args)
+    })
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('Context'))
+    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
+    await user.type(input, 'work{Enter}')
+    await waitFor(() => expect(mockedToastError).toHaveBeenCalled())
+
+    await user.clear(input)
+    await user.tab()
+
+    await waitFor(() => expect(input).not.toBeInTheDocument())
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
+  })
+
   it('drops an empty text draft on blur without any set_property call', async () => {
     const user = userEvent.setup()
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
@@ -1632,13 +1704,13 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     })
     await user.click(screen.getByText('Context'))
 
-    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     input.focus()
     await user.tab() // blur with no value entered → draft dropped
 
     await waitFor(() => {
       expect(
-        screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'context' })),
+        screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'Context' })),
       ).not.toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
@@ -1659,7 +1731,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     // Draft select renders with the definition's seeded options and no
     // premature set_property call (the empty-value bug — and, for select,
     // an invalid-option write — are both guarded by the real mock).
-    const select = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'project' }))
+    const select = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Project' }))
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
 
     await user.selectOptions(select, 'alpha')
@@ -1705,7 +1777,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
 
     await user.click(screen.getByText('Weight'))
     expect(
-      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'weight' })),
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Weight' })),
     ).toHaveValue('')
     expect(properties.get(PAGE_ID)?.has('weight')).toBe(false)
 
@@ -1782,7 +1854,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     // A draft row renders for value entry…
     await waitFor(() => {
       expect(
-        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'newfield' })),
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Newfield' })),
       ).toBeInTheDocument()
     })
     // …and NO empty-value set_property was fired. Without the fix this
@@ -1821,7 +1893,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
 
     await createTextDef(user, 'newfield')
 
-    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'newfield' }))
+    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Newfield' }))
     await user.type(input, 'work')
     await user.tab()
 
@@ -1852,13 +1924,13 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
 
     await createTextDef(user, 'newfield')
 
-    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'newfield' }))
+    const input = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Newfield' }))
     input.focus()
     await user.tab() // blur with no value entered → draft dropped
 
     await waitFor(() => {
       expect(
-        screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'newfield' })),
+        screen.queryByLabelText(t('pageProperty.valueLabel', { key: 'Newfield' })),
       ).not.toBeInTheDocument()
     })
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
@@ -1913,7 +1985,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     await user.type(screen.getByLabelText(t('properties.newSelectOptions')), 'small, large')
     await user.click(create)
     await user.selectOptions(
-      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'size' })),
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Size' })),
       'large',
     )
 
@@ -1932,7 +2004,8 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
 // table, so it refetches on `invalidatePropertyCaches()`.
 describe('PagePropertyTable refetch on property changes made elsewhere (#5287)', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
-  const valueLabel = (key: string) => t('pageProperty.valueLabel', { key })
+  const valueLabel = (key: string) =>
+    t('pageProperty.valueLabel', { key: formatPropertyName(key, t) })
 
   beforeEach(() => {
     seedBlocks()
@@ -2055,6 +2128,28 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
     })
   })
 
+  it('a date added and left unfilled is gone once the table opens again', async () => {
+    dispatch('create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'met_on',
+      valueType: 'date',
+      options: null,
+      multiple: null,
+    })
+    properties.set(PAGE_ID, new Map([['reviewer', makeProp('reviewer', { value_text: 'x' })]]))
+    const user = userEvent.setup()
+    const { rerender } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('Met On'))
+    expect(await screen.findByLabelText(valueLabel('met_on'))).toBeInTheDocument()
+
+    rerender(<PagePropertyTable pageId={PAGE_ID} open={false} onOpenChange={noop} />)
+    rerender(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+
+    expect(await screen.findByLabelText(valueLabel('reviewer'))).toHaveValue('x')
+    expect(screen.queryByLabelText(valueLabel('met_on'))).not.toBeInTheDocument()
+  })
+
   it('drops an unsaved draft row when the page changes', async () => {
     const OTHER = SEED_IDS.PAGE_PROJECTS
     properties.set(OTHER, new Map([['reviewer', makeProp('reviewer', { value_text: 'x' })]]))
@@ -2143,9 +2238,10 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
 // aborts the page's undo group.
 describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5862)', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
-  const valueLabel = (key: string) => t('pageProperty.valueLabel', { key })
+  const valueLabel = (key: string) =>
+    t('pageProperty.valueLabel', { key: formatPropertyName(key, t) })
   const removeOwner = () =>
-    screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'owner' }) })
+    screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'Owner' }) })
 
   beforeEach(() => {
     seedBlocks()
@@ -2198,7 +2294,7 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
 describe('PagePropertyTable renames a select option (#5841 S4)', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
   const MTG_1 = SEED_IDS.BLOCK_MTG_1
-  const valueLabel = t('pageProperty.valueLabel', { key: 'project' })
+  const valueLabel = t('pageProperty.valueLabel', { key: 'Project' })
 
   beforeEach(() => {
     seedBlocks()
@@ -2217,7 +2313,7 @@ describe('PagePropertyTable renames a select option (#5841 S4)', () => {
     const user = userEvent.setup()
     await user.click(
       await screen.findByRole('button', {
-        name: t('pageProperty.editOptionsLabel', { key: 'project' }),
+        name: t('pageProperty.editOptionsLabel', { key: 'Project' }),
       }),
     )
     await user.click(
@@ -2372,11 +2468,11 @@ describe("PagePropertyTable values that don't fit against the real tauri-mock (#
     await openAddPicker()
 
     const select = (await screen.findByLabelText(
-      t('pageProperty.valueLabel', { key: 'project' }),
+      t('pageProperty.valueLabel', { key: 'Project' }),
     )) as HTMLSelectElement
     expect(select.value).toBe('beta')
     expect(mark('Project', 'beta')).toBeInTheDocument()
-    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' }))).toHaveValue(
+    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))).toHaveValue(
       'work',
     )
     expect(mark('Context', 'work')).not.toBeInTheDocument()
@@ -2397,7 +2493,7 @@ describe("PagePropertyTable values that don't fit against the real tauri-mock (#
     await openAddPicker()
 
     expect(
-      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'project' })),
+      await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Project' })),
     ).toBeInTheDocument()
 
     await waitFor(async () => {
@@ -2430,7 +2526,7 @@ describe('PagePropertyTable offers the user-set built-ins', () => {
 // page's Properties table too, and adding it writes nothing until it has one.
 describe('PagePropertyTable list property against the real tauri-mock', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
-  const addItem = () => screen.getByLabelText(t('property.addListItem', { key: 'when' }))
+  const addItem = () => screen.getByLabelText(t('property.addListItem', { key: 'When' }))
 
   beforeEach(() => {
     seedBlocks()
@@ -2465,7 +2561,7 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
     await openAddPicker()
     await user.click(await screen.findByText('Mentor'))
-    const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'mentor' }))
+    const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Mentor' }))
 
     await typeDate(user, addItem(), '2026-03-01')
 

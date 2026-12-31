@@ -42,11 +42,12 @@ export function DatetimeInput({
   const time = useSavedDraft(parts.time)
 
   const commit = (onDay: string, at: string): void => {
+    const isSending = day.isSending || time.isSending
     day.send(onDay)
     time.send(at)
     const canonical = localPartsToDatetime(onDay, at)
     if (canonical === null) return
-    if (canonical === value) {
+    if (canonical === value && !isSending) {
       day.drop()
       time.drop()
       return

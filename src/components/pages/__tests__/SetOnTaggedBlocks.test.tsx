@@ -62,7 +62,7 @@ describe('SetOnTaggedBlocks', () => {
     )
     expect(await axe(container)).toHaveNoViolations()
 
-    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     await user.type(value, '@home')
     await user.tab()
     await user.click(screen.getByRole('button', { name: t('tagProperties.setButton') }))
@@ -79,7 +79,7 @@ describe('SetOnTaggedBlocks', () => {
   it('asks again with the new counts when the tagged blocks changed meanwhile', async () => {
     const user = userEvent.setup()
     render(<SetOnTaggedBlocks tagId={WORK} keys={['context']} definitions={[CONTEXT]} />)
-    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    const value = await screen.findByLabelText(t('pageProperty.valueLabel', { key: 'Context' }))
     await user.type(value, '@home')
     await user.tab()
     await user.click(screen.getByRole('button', { name: t('tagProperties.setButton') }))

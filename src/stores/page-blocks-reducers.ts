@@ -87,8 +87,8 @@ export function notifyUndoNewAction(
 ): void {
   if (rootParentId && undoable) {
     const { onNewAction } = useUndoStore.getState()
-    if (!merge) onNewAction(rootParentId, opRefs, coalesceKey, { merge })
-    else if (name !== undefined) onNewAction(rootParentId, opRefs, coalesceKey, { name })
+    if (!merge || name !== undefined)
+      onNewAction(rootParentId, opRefs, coalesceKey, { merge, name })
     else if (coalesceKey !== undefined) onNewAction(rootParentId, opRefs, coalesceKey)
     else onNewAction(rootParentId, opRefs)
   }
@@ -671,7 +671,10 @@ export function createReducers({
           committed.push(...chunk)
           result.affectedPageIds.push(...resp.affected_page_ids)
           result.opRefs.push(...resp.op_refs)
-          notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { name })
+          notifyUndoNewAction(rootParentId, resp.op_refs, undefined, {
+            merge: name === undefined,
+            name,
+          })
         } catch (err) {
           logger.error('page-blocks', 'Failed to delete blocks', { count: chunk.length }, err)
           result.failed = ids.slice(i)

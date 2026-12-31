@@ -230,7 +230,7 @@ test.describe('Rename and create invalidation @pages @graph @editor', () => {
     await blurEditors(page)
 
     await expect(section).toBeVisible()
-    await section.getByRole('button', { name: /pages tree/i }).click()
+    await section.getByRole('button', { name: /pages inside/i }).click()
     await expect(section.getByText('Alpha', { exact: true })).toBeVisible()
   })
 
@@ -269,7 +269,7 @@ test.describe('Rename and create invalidation @pages @graph @editor', () => {
     await openPage(page, 'Ref holder')
     // The empty page opens its first block's editor, whose toolbar has a Properties button too.
     await page.getByRole('button', { name: /^Properties \d/ }).click()
-    const value = page.getByRole('button', { name: 'renamedref value', exact: true })
+    const value = page.getByRole('button', { name: 'Renamedref value', exact: true })
     await expect(value).toHaveText('Ref target')
 
     // The holder stays open while the agent renames the page it points at.

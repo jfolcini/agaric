@@ -269,6 +269,8 @@ export const properties: Record<string, string> = {
     '{{count}} bloc l’a. Retirez-la de ce bloc avant de la supprimer.',
   'propertiesView.inUseDescription_other':
     '{{count}} blocs l’ont. Retirez-la de ces blocs avant de la supprimer.',
+  'propertiesView.inUseTrashNote':
+    'Les blocs de la corbeille qui l’ont ne sont pas comptés ici\u00A0; supprimez-les aussi définitivement.',
   'propertiesView.deleted': 'Propriété supprimée',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Les blocs dans la corbeille comptent aussi, jusqu’à ce que vous les supprimiez définitivement.',

@@ -44,6 +44,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.aliasUpdateFailed': 'Impossible de mettre à jour les alias',
   'pageHeader.aliasTaken':
     'Cet alias est déjà utilisé par une autre page, qui se trouve peut-être dans un autre espace ou dans la corbeille',
+  'pageHeader.aliasIsTitle': 'C’est le titre de la page elle-même',
+  'pageHeader.aliasRepeated': 'La page a déjà cet alias',
   'pageHeader.loadAliasesFailed': 'Impossible de charger les alias',
   'pageHeader.newAliasPlaceholder': 'Nouvel alias...',
   'pageHeader.newAliasInput': 'Saisie du nouvel alias',
@@ -56,6 +58,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.copy': 'Copier',
   'pageHeader.paste': 'Coller',
   'pageHeader.insertEmoji': 'Insérer un emoji',
+  'pageHeader.tag': 'Étiquette',
   'pageHeader.addTag': 'Ajouter une étiquette',
   'pageHeader.removeTag': 'Retirer l’étiquette {{name}}',
   'pageHeader.inheritedTag': 'Étiquette héritée {{name}}',
@@ -121,6 +124,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Réessayer',
   'pageHeader.breadcrumbLabel': 'Fil d’Ariane de la page',
   'pageHeader.openOutline': 'Ouvrir le plan',
+  'pageHeader.foldHeadings': 'Réduire tous les titres',
+  'pageHeader.unfoldHeadings': 'Développer tous les titres',
   'pageHeader.showInGraph': 'Afficher dans le graphe',
   'pageHeader.pageHistory': 'Historique de la page',
   'outline.title': 'Plan',
@@ -128,4 +133,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Plan de la page',
   'pages.tags.empty': 'Aucune autre étiquette',
   'pages.outline.empty': 'Aucun titre trouvé',
+  'pages.outline.emptyHint': 'Tapez # et une espace au début d’une ligne pour en créer un.',
 }

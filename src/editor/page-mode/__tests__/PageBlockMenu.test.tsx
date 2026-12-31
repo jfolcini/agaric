@@ -734,7 +734,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await waitFor(() => expect(view.editor.view.dom).toHaveFocus())
   })
 
-  it('Due date sets a day for the block, and Pick a date… opens the picker, whose date is the block’s', async () => {
+  it('Due date sets a day for the block, Pick a date… opens the picker, whose date is the block’s, and No date takes it away', async () => {
     const view = await open([
       [0, 'a'],
       [0, 'b'],
@@ -753,6 +753,11 @@ describe('PageBlockMenu: the commands’ rows', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Today' }))
     await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).toBe(dayFromToday(0)))
     expect(backendBlock(view.ids[0] as string).due_date).toBeNull()
+
+    await rightClick(view, view.ids[1] as string)
+    fireEvent.click(row(t('datePicker.dueTitle')))
+    fireEvent.click(row(t('agenda.noDate')))
+    await waitFor(() => expect(backendBlock(view.ids[1] as string).due_date).toBeNull())
   })
 
   it('Copy takes the block with what is under it, Copy as its references', async () => {

@@ -3,9 +3,11 @@
  * change is undone another way (Ctrl+Z, the page menu), so it never offers what is done.
  */
 
+import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
-import type { OpRef } from '@/lib/bindings'
+import { unwrap } from '@/lib/app-error'
+import { commands, type OpRef } from '@/lib/bindings'
 import { takenNameReason } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -18,9 +20,14 @@ import { holdUndoWhile } from '@/stores/undo-holds'
 
 /**
  * Put `refs`, written from outside `pageIds`, on the undo stack of each as one step of their
- * own, and re-read the ones shown.
+ * own, and re-read the ones shown, unless they are `deleted`: one still on screen for a moment
+ * would say it is in the trash, over the delete's own message.
  */
-export function recordOffPage(pageIds: readonly string[], refs: OpRef[]): void {
+export function recordOffPage(
+  pageIds: readonly string[],
+  refs: OpRef[],
+  { deleted = false }: { deleted?: boolean } = {},
+): void {
   const [pageId, ...others] = pageIds
   if (pageId === undefined || refs.length === 0) return
   const { onNewAction } = useUndoStore.getState()
@@ -34,7 +41,8 @@ export function recordOffPage(pageIds: readonly string[], refs: OpRef[]): void {
     },
     others,
   )
-  reloadChangedPageStores([...pageIds], { reanchorUndo: false })
+  if (deleted) invalidateDerivedCaches()
+  else reloadChangedPageStores([...pageIds], { reanchorUndo: false })
 }
 
 /** Say `message` with an *Undo* that runs `onUndo`, until `refs`, the ops it takes back, are undone. */
@@ -57,11 +65,12 @@ export function offerUndo(
 }
 
 /**
- * Say that the property `key` is gone, by `refs`, a step of `pageId`'s undo; *Undo* takes it
- * back and then calls `onUndone`.
+ * Say that the property `key` of `blockId` is gone, by `refs`, a step of `pageId`'s undo; *Undo*
+ * takes it back and then calls `onUndone`, unless the block was given a new value meanwhile.
  */
 export function offerPropertyBack(
   pageId: string,
+  blockId: string,
   key: string,
   refs: readonly OpRef[],
   onUndone?: () => void,
@@ -69,8 +78,26 @@ export function offerPropertyBack(
   offerUndo(
     t('property.deleted', { name: formatPropertyName(key, t) }),
     refs,
-    () => void takeBack([pageId], refs).then(onUndone),
+    () =>
+      void isHeld(blockId, key).then((held) => {
+        if (held) notify(t('undo.stale'))
+        else void takeBack([pageId], refs).then(onUndone)
+      }),
   )
+}
+
+/** Columns of the block, which `get_properties` does not list. */
+const COLUMN_KEYS = ['todo_state', 'priority', 'due_date', 'scheduled_date'] as const
+
+async function isHeld(blockId: string, key: string): Promise<boolean> {
+  const column = COLUMN_KEYS.find((name) => name === key)
+  try {
+    if (column) return unwrap(await commands.getBlock(blockId))[column] !== null
+    return unwrap(await commands.getProperties(blockId)).some((p) => p.key === key)
+  } catch (err) {
+    logger.warn('undo-message', 'reading a property before its undo failed', { blockId, key }, err)
+    return false
+  }
 }
 
 /** Whether the page's newest step is `refs` and nothing else. */

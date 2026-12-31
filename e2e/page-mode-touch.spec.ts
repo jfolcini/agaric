@@ -258,7 +258,8 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     const last = (await seedPage(page, 'Touch chips', lines)).at(-1)
     await ipc(page, 'set_due_date', { blockId: last, date: '2027-03-15' })
     await openInPageMode(page, 'Touch chips', lines.length)
-    await blockText(page, last).tap()
+    // At the line's start: its middle is where the menu's row was, and the two taps would be a double tap.
+    await blockText(page, last).tap({ position: { x: 8, y: 8 } })
     await expect(toolbar(page)).toBeVisible()
     const chips = page.locator(`${EDITOR} [data-page-block-id="${last}"] .block-metadata-row`)
     const under = async () => {

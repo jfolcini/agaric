@@ -371,10 +371,9 @@ export const editor: Record<string, string> = {
   // Translators: touch screens, swiping a block to the left to delete it. releaseToDelete =
   // short label on the red strip behind the block once lifting the finger deletes it;
   // deleted = toast with an Undo button.
-  // Label shown over the swipe-to-delete overlay on coarse-pointer
-  // devices once the auto-delete threshold (200 px) is crossed mid-drag.
+  // releaseToDelete shows once the swipe is past most of the row's width (`AUTO_DELETE_SHARE`).
   'block.swipe.releaseToDelete': 'Release to delete',
-  // Gmail-style undo affordance after a swipe-to-delete. The 200 px
+  // Gmail-style undo affordance after a swipe-to-delete. The full
   // swipe deletes immediately (no blocking confirm — worse on mobile), so the
   // toast's Undo action is the recoverability net. Its onClick replays the
   // same page-op undo the keyboard Ctrl+Z uses.

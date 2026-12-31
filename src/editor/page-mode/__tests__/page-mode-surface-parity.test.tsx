@@ -302,6 +302,7 @@ describe('the block menu', () => {
         openHistory: vi.fn(),
         openMoveToPage: vi.fn(),
         turnInto: vi.fn(),
+        turnIntoPage: vi.fn(),
         command: vi.fn(),
       },
     }

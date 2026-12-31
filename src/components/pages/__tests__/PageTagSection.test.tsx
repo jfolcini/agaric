@@ -145,6 +145,14 @@ describe('PageTagSection rendering', () => {
     expect(screen.getByRole('button', { name: /add tag/i })).toBeInTheDocument()
   })
 
+  it('says what the plus adds while there is no tag', () => {
+    const { rerender } = render(<PageTagSection {...defaultProps} />)
+    const add = screen.getByRole('button', { name: /add tag/i })
+    expect(add).toHaveTextContent('Tag')
+    rerender(<PageTagSection {...defaultProps} appliedTags={[TAG_1]} />)
+    expect(add).toHaveTextContent('')
+  })
+
   it('shows tag picker content when showTagPicker is true', () => {
     render(
       <PageTagSection
@@ -432,6 +440,21 @@ describe('PageTagSection interaction', () => {
     expect(onCreateTag).toHaveBeenCalledOnce()
   })
 
+  it('leaves the Enter that ends a composition to the input method', () => {
+    const onCreateTag = vi.fn()
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="にほん"
+        availableTags={[]}
+        onCreateTag={onCreateTag}
+      />,
+    )
+    fireEvent.keyDown(screen.getByLabelText('Search tags'), { key: 'Enter', keyCode: 229 })
+    expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
   it('calls onCreateTag on Enter when no available tags and query present', async () => {
     const onCreateTag = vi.fn()
     const user = userEvent.setup()
@@ -481,6 +504,42 @@ describe('PageTagSection interaction', () => {
 
     expect(onAddTag.mock.calls).toEqual([[expected]])
     expect(onCreateTag).not.toHaveBeenCalled()
+  })
+
+  it('the arrow keys choose which tag Enter adds, the row that creates one last', async () => {
+    const onAddTag = vi.fn()
+    const onCreateTag = vi.fn()
+    const user = userEvent.setup()
+    const tags = [
+      { id: 'T_HOME', name: 'homework' },
+      { id: 'T_WORK', name: 'workshop' },
+    ]
+    render(
+      <PageTagSection
+        {...defaultProps}
+        showTagPicker
+        tagQuery="work"
+        availableTags={tags}
+        allTags={tags}
+        onAddTag={onAddTag}
+        onCreateTag={onCreateTag}
+      />,
+    )
+    const marked = () => document.querySelector('[data-highlighted]')
+    const input = screen.getByLabelText('Search tags')
+    expect(marked()).toHaveTextContent('homework')
+    expect(input).toHaveAttribute('aria-activedescendant', marked()?.id)
+
+    await user.type(input, '{ArrowDown}')
+    expect(marked()).toHaveTextContent('workshop')
+    await user.type(input, '{Enter}')
+    expect(onAddTag.mock.calls).toEqual([['T_WORK']])
+
+    await user.type(input, '{ArrowDown}')
+    expect(marked()).toHaveTextContent('Create "work"')
+    await user.type(input, '{Enter}')
+    expect(onCreateTag).toHaveBeenCalledTimes(1)
+    expect(onAddTag).toHaveBeenCalledTimes(1)
   })
 
   it('Enter adds nothing when the name typed is a tag the page has', async () => {

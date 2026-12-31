@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { EditorSurfaceProps } from '@/components/editor/editor-surface-context'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { useBlockStore } from '@/stores/blocks'
 
 // The lazy editor-runtime chunk is mocked: its host captures the `onReady`
 // callback so the test can hand over a "live" editor on demand, exactly as the
@@ -101,6 +102,57 @@ describe('useLazyRovingEditor (#2939)', () => {
     expect(latest?.editorSurface).toBe(MockSurface)
     // …and the buffered mount was replayed onto the live editor (no lost focus).
     expect(live.mount).toHaveBeenCalledWith('BLK_1', 'hello world', undefined)
+  })
+
+  it.each([
+    ['a field', '<input>', 'input'],
+    ['an open menu', '<div role="dialog"><button>Row</button></div>', 'button'],
+  ])('ends the edit instead when the user has gone to %s', async (_, html, target) => {
+    const elsewhere = document.createElement('div')
+    elsewhere.innerHTML = html
+    document.body.append(elsewhere)
+    onTestFinished(() => elsewhere.remove())
+    render(<Harness />)
+    act(() => {
+      useBlockStore.getState().setFocused('BLK_1')
+      latest?.rovingEditor.mount('BLK_1', 'x')
+    })
+    await waitFor(() => expect(capturedOnReady).not.toBeNull())
+
+    elsewhere.querySelector<HTMLElement>(target)?.focus()
+    const live = makeLiveHandle()
+    act(() => {
+      capturedOnReady?.(live, MockSurface)
+    })
+    expect(live.mount).not.toHaveBeenCalled()
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  })
+
+  it.each([
+    ['asked for it', '<input>', 'before'],
+    [
+      'is in the emoji picker, which writes into it',
+      '<div role="dialog" data-editor-portal><input></div>',
+      'after',
+    ],
+  ])('mounts when the field with the focus %s', async (_, html, focused) => {
+    const overlay = document.createElement('div')
+    overlay.innerHTML = html
+    document.body.append(overlay)
+    onTestFinished(() => overlay.remove())
+    const field = overlay.querySelector('input')
+    if (focused === 'before') field?.focus()
+    render(<Harness />)
+    act(() => {
+      latest?.rovingEditor.mount('BLK_1', 'x')
+    })
+    await waitFor(() => expect(capturedOnReady).not.toBeNull())
+    if (focused === 'after') field?.focus()
+    const live = makeLiveHandle()
+    act(() => {
+      capturedOnReady?.(live, MockSurface)
+    })
+    expect(live.mount).toHaveBeenCalledTimes(1)
   })
 
   it('transfers a pre-load onUpdate callback to the live editor on adopt', async () => {

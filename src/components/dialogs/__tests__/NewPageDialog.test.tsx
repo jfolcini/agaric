@@ -162,6 +162,24 @@ describe('NewPageDialog', () => {
     expect(await spacePageTitles()).toEqual(before)
   })
 
+  it('goes from the title to the similar pages and back with the arrow keys', async () => {
+    const onOpenPage = vi.fn()
+    const { user, input } = await openDialog({ onOpenPage })
+    await user.type(input, 'Meeting')
+    await settleSearch()
+    const row = (title: string) =>
+      screen.getByRole('button', { name: t('newPageDialog.openPage', { title }) })
+
+    await user.keyboard('{ArrowDown}')
+    expect(row('Meeting Notes Template')).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(input).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(row('Meetings')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onOpenPage).toHaveBeenCalledWith(SEED_IDS.PAGE_MEETINGS, 'Meetings')
+  })
+
   it('reports an exact title match ignoring case, disables Create, and opens it', async () => {
     const onOpenPage = vi.fn()
     const { user, view, input } = await openDialog({ onOpenPage })

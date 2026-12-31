@@ -45,6 +45,8 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.aliasUpdateFailed': 'Aliasse konnten nicht aktualisiert werden',
   'pageHeader.aliasTaken':
     'Dieser Alias wird bereits von einer anderen Seite verwendet, die sich in einem anderen Bereich oder im Papierkorb befinden kann',
+  'pageHeader.aliasIsTitle': 'Das ist der Titel der Seite selbst',
+  'pageHeader.aliasRepeated': 'Die Seite hat diesen Alias bereits',
   'pageHeader.loadAliasesFailed': 'Aliasse konnten nicht geladen werden',
   'pageHeader.newAliasPlaceholder': 'Neuer Alias...',
   'pageHeader.newAliasInput': 'Eingabe für neuen Alias',
@@ -57,6 +59,7 @@ export const pageHeader: Record<string, string> = {
   'pageHeader.copy': 'Kopieren',
   'pageHeader.paste': 'Einfügen',
   'pageHeader.insertEmoji': 'Emoji einfügen',
+  'pageHeader.tag': 'Tag',
   'pageHeader.addTag': 'Tag hinzufügen',
   'pageHeader.removeTag': 'Tag {{name}} entfernen',
   'pageHeader.inheritedTag': 'Geerbter Tag {{name}}',
@@ -122,6 +125,8 @@ export const pageHeader: Record<string, string> = {
   'pageDeleteAction.retry': 'Erneut versuchen',
   'pageHeader.breadcrumbLabel': 'Seitenpfad',
   'pageHeader.openOutline': 'Gliederung öffnen',
+  'pageHeader.foldHeadings': 'Alle Überschriften einklappen',
+  'pageHeader.unfoldHeadings': 'Alle Überschriften ausklappen',
   'pageHeader.showInGraph': 'Im Graph anzeigen',
   'pageHeader.pageHistory': 'Seitenverlauf',
   'outline.title': 'Gliederung',
@@ -129,4 +134,5 @@ export const pageHeader: Record<string, string> = {
   'outline.navLabel': 'Seitengliederung',
   'pages.tags.empty': 'Keine weiteren Tags',
   'pages.outline.empty': 'Keine Überschriften gefunden',
+  'pages.outline.emptyHint': 'Tippe # und ein Leerzeichen am Zeilenanfang, um eine anzulegen.',
 }

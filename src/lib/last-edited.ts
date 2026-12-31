@@ -34,8 +34,7 @@ const range = (start: number, end: number): LastEditedSpec => ({
 
 /**
  * The window an `edited:` value names, or `null` when it names none. A day is
- * the device's local day, sent as the instants it starts and ends at, because
- * the engine reads a bare date as a UTC day.
+ * the device's local day, sent as the instants it starts and ends at.
  */
 export function parseEditedValue(value: string): LastEditedSpec | null {
   const bucket = LAST_EDITED_BUCKETS.find(({ word }) => word === value)

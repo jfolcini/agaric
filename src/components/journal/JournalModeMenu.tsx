@@ -54,10 +54,7 @@ export function JournalModeMenu<M extends string>({
         </Button>
       </PopoverTrigger>
       <MenuPopoverContent align="start" className="w-40" aria-label={t('journal.viewModeLabel')}>
-        <ul
-          className="m-0 flex list-none flex-col gap-0.5 p-0"
-          aria-label={t('journal.viewModeLabel')}
-        >
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {modes.map((m) => (
             <li key={m}>
               <PopoverMenuItem

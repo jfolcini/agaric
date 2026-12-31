@@ -296,7 +296,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     await expect.poll(async () => (await state(ids[1])).todo_state).toBe('DOING')
 
     await rightClick(page, ids[0])
-    await pick(page, 'Set priority 1')
+    await pick(page, 'Set priority P1')
     await expect.poll(async () => (await state(ids[0])).priority).toBe('1')
 
     // A word selected, and the click on it: the page lets the webview's menu through.

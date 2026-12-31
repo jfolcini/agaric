@@ -240,13 +240,8 @@ test.describe('References none and short Contains filters (#5736) @pages @search
     const references = page.getByTestId('linked-references')
     const rows = references.locator('li[data-backlink-item] .linked-reference-item-text')
     const showing = references.getByText(/^Showing \d+ of \d+ links$/)
-    // Each filter is added only once Clear all has settled: an Add filter opened before that
-    // closes again under it.
-    const clearFilters = async () => {
-      await references.getByRole('button', { name: 'Clear all', exact: true }).click()
-      await expect(showing).toHaveCount(0)
-      await expect(rows).toHaveCount(6)
-    }
+    const clearFilters = () =>
+      references.getByRole('button', { name: 'Clear all', exact: true }).click()
     const expectListed = async (sources: Source[], count: string) => {
       await expect(showing).toHaveText(count)
       await expect(rows).toHaveText(

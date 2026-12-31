@@ -159,6 +159,9 @@ function ReferencingSection({
                     key={row.id}
                     content={row.content}
                     taskState={row.todo_state}
+                    priority={row.priority}
+                    dueDate={row.due_date}
+                    scheduledDate={row.scheduled_date}
                     dueDateBlockId={row.id}
                     pageId={row.page_id}
                     hideBreadcrumb={row.block_type === 'page'}

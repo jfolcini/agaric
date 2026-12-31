@@ -14,6 +14,7 @@ use crate::filters::primitive::{
 };
 use crate::fts::{parse_query, shown_text_contains};
 use crate::tag_query::{resolve_tag_leaves, resolve_tag_prefix_leaves};
+use agaric_core::date_validation::local_day_start;
 use agaric_core::error::AppError;
 use agaric_core::error::ValidationCode;
 
@@ -1285,7 +1286,7 @@ pub(crate) fn resolve_range_bound(bound: Option<&String>) -> Result<Option<Strin
 }
 
 /// Parse an ISO 8601 date string (YYYY-MM-DD or full datetime) to Unix
-/// milliseconds.  For date-only strings, treats as midnight UTC.
+/// milliseconds.  A date alone is the start of that day on this device.
 pub(crate) fn parse_iso_to_ms(s: &str) -> Option<u64> {
     // Try full datetime parse first (e.g. "2025-01-15T12:00:00Z")
     if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
@@ -1294,9 +1295,9 @@ pub(crate) fn parse_iso_to_ms(s: &str) -> Option<u64> {
     }
     // Try date-only parse (e.g. "2025-01-15")
     if let Ok(date) = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        let dt = date.and_hms_opt(0, 0, 0)?;
-        // Timestamps for valid dates are always non-negative
-        return Some(dt.and_utc().timestamp_millis().cast_unsigned());
+        let start = local_day_start(date, &chrono::Local)?.timestamp_millis();
+        // No block is older than the epoch, which is where its ULID counts from.
+        return Some(u64::try_from(start).unwrap_or(0));
     }
     None
 }

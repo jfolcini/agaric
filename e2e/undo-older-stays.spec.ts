@@ -124,7 +124,7 @@ test('an option added and one renamed on a page leave the words typed before the
 
   for (const change of ['add', 'rename'] as const) {
     const properties = await openPageProperties(page)
-    await properties.getByRole('button', { name: 'Edit options for stage', exact: true }).click()
+    await properties.getByRole('button', { name: 'Edit options for Stage', exact: true }).click()
     const editor = activePopover(page)
     if (change === 'add') {
       await editor.getByRole('textbox', { name: 'New option value', exact: true }).fill('gamma')

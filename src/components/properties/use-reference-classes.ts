@@ -13,6 +13,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef, type ReferenceClass } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { savePropertyList } from '@/lib/property-save-utils'
+import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
@@ -66,10 +67,11 @@ export function useReferenceClassWrite(
       for (const { tag_id } of from) {
         if (tag_id !== to?.tag_id) refs.push(...(await writeKey(tag_id, key, false)))
       }
+      const name = formatPropertyName(key, t)
       const message =
         to === null
-          ? t('tagProperties.pagesOfAny', { key })
-          : t('tagProperties.pagesOfTag', { key, tag: to.name })
+          ? t('tagProperties.pagesOfAny', { key: name })
+          : t('tagProperties.pagesOfTag', { key: name, tag: to.name })
       notifyDefinitionWrite(message, refs, refresh, { id: `${KEY}:${key}` })
     } catch (err) {
       reportIpcErrorWithReason('useReferenceClassWrite', 'tagProperties.saveFailed', err, t, {

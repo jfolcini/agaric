@@ -96,7 +96,7 @@ test('a boolean toggled in the drawer is checked and reads Yes after navigating 
   await openPage(page, 'Getting Started')
   const sheet = await openBlockDrawer(page, GS_1)
   await addFromDefinition(page, sheet, 'Billable yes/no')
-  const box = sheet.getByRole('checkbox', { name: 'billable, yes or no' })
+  const box = sheet.getByRole('checkbox', { name: 'Billable, yes or no' })
   await expect(box).not.toBeChecked()
   await box.click()
   await expect(box).toBeChecked()
@@ -105,7 +105,7 @@ test('a boolean toggled in the drawer is checked and reads Yes after navigating 
   await reopenFromPages(page, 'Getting Started')
   await expect(blockRow(page, GS_1).getByTestId('property-chip')).toHaveText(['Billable:Yes'])
   const reopened = await openBlockDrawer(page, GS_1)
-  await expect(reopened.getByRole('checkbox', { name: 'billable, yes or no' })).toBeChecked()
+  await expect(reopened.getByRole('checkbox', { name: 'Billable, yes or no' })).toBeChecked()
 })
 
 test('a ref chip shows its page renamed after navigating away and back, and opens it @editor', async ({
@@ -115,9 +115,9 @@ test('a ref chip shows its page renamed after navigating away and back, and open
   await openPage(page, 'Getting Started')
   const sheet = await openBlockDrawer(page, GS_1)
   await addFromDefinition(page, sheet, 'Owner page')
-  await sheet.getByRole('button', { name: 'owner value', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Owner value', exact: true }).click()
   await activePopover(page).getByRole('button', { name: 'Quick Notes', exact: true }).click()
-  await expect(sheet.getByRole('button', { name: 'owner value', exact: true })).toHaveText(
+  await expect(sheet.getByRole('button', { name: 'Owner value', exact: true })).toHaveText(
     'Quick Notes',
   )
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
@@ -181,6 +181,6 @@ test('an open ref property shows its target’s title once it resolves (#6427) @
   })
   await openPage(page, 'Mentor holder')
   await openPageProperties(page)
-  const value = page.getByRole('button', { name: 'mentor value', exact: true })
+  const value = page.getByRole('button', { name: 'Mentor value', exact: true })
   await expect(value).toHaveText('Mentor target')
 })

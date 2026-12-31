@@ -80,7 +80,7 @@ async function expectMarked(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: MARK, exact: true })).toHaveCount(1)
 
   const properties = await openPageProperties(page)
-  await expect(properties.getByRole('combobox', { name: 'project value', exact: true })).toHaveText(
+  await expect(properties.getByRole('combobox', { name: 'Project value', exact: true })).toHaveText(
     'beta',
   )
   // The table's row carries the second mark.
@@ -113,7 +113,7 @@ test.describe("Marks on values that don't fit a property @settings @pages @edito
     await expect(mark).toBeVisible()
 
     const properties = await openPageProperties(page)
-    await properties.getByRole('button', { name: 'Edit options for project', exact: true }).click()
+    await properties.getByRole('button', { name: 'Edit options for Project', exact: true }).click()
     const editor = activePopover(page)
     await editor.getByRole('textbox', { name: 'New option value', exact: true }).fill('beta')
     await editor.getByRole('button', { name: 'Add option', exact: true }).click()

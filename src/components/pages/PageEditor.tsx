@@ -52,6 +52,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { parseEmbedToken } from '@/lib/embed-token'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
@@ -116,7 +117,10 @@ function useWriteInText(
   const enter = (): boolean | null => {
     if (hasText !== true) return hasText
     const { loading, loadFailed, blocks: loaded, seeding } = pageStore.getState()
-    const first = scrollPlace()?.blockId ?? undefined
+    // Past an embed, as the arrows go from block to block: it would fold into its source.
+    const embeds = new Set(loaded.filter((b) => parseEmbedToken(b.content ?? '')).map((b) => b.id))
+    const place = scrollPlace((id) => id === null || !embeds.has(id)) ?? scrollPlace()
+    const first = place?.blockId ?? undefined
     if (first === undefined) {
       if (loading) return null
       if (loadFailed) return false
@@ -574,6 +578,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         onEditModeChange={pageModeOffered ? canvas.leave : undefined}
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
+        sourceShown={sourceMode}
         onToggleCanvas={toggleCanvas}
         onWriteInText={onWriteInText}
       />
@@ -729,7 +734,7 @@ function PageOutlineFooter({
         </>
       )}
 
-      {/* Pages tree — child pages of this page (Bug 2).
+      {/* Pages inside — child pages of this page (Bug 2).
           Sits ABOVE LinkedReferences so the navigation affordance for
           descendant pages lives next to the editor body, not buried under
           the references stack. The section hides itself entirely when

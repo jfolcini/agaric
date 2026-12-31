@@ -1804,25 +1804,34 @@ describe('PageEditor page mode (#5691)', () => {
     expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
   })
 
-  it('a page switched to Page opens in it again while the app runs, and one switched back in Blocks', async () => {
-    stubInvoke({ load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }) })
-    const page = <PageEditor pageId="PAGE_1" title="My Page" />
-    const first = render(page)
-    const toPage = await modeSwitch()
-    await act(async () => toPage('page'))
-    first.unmount()
+  it.each([
+    ['blocks', 'page'],
+    ['page', 'blocks'],
+  ] as const)(
+    'with the setting on %s, a page switched to %s opens in it again, until the setting is changed',
+    async (setting, other) => {
+      stubInvoke({ load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }) })
+      writePreference(PREFERENCES.editMode, setting)
+      const page = <PageEditor pageId="PAGE_1" title="My Page" />
+      const opened = async () => {
+        const { unmount } = render(page)
+        const switchMode = await modeSwitch()
+        return { unmount, switchMode, mode: capturedPageHeaderProps?.editMode }
+      }
+      const first = await opened()
+      await act(async () => first.switchMode(other))
+      first.unmount()
 
-    const second = render(page)
-    expect(await screen.findByTestId('page-mode')).toBeInTheDocument()
-    const toBlocks = await modeSwitch()
-    await act(async () => toBlocks('blocks'))
-    second.unmount()
+      const second = await opened()
+      expect(second.mode).toBe(other)
+      // Switched there and back: it is on the setting again, as a page never switched.
+      await act(async () => second.switchMode(setting))
+      second.unmount()
 
-    writePreference(PREFERENCES.editMode, 'page')
-    render(page)
-    await modeSwitch()
-    expect(screen.queryByTestId('page-mode')).not.toBeInTheDocument()
-  })
+      writePreference(PREFERENCES.editMode, other)
+      expect((await opened()).mode).toBe(other)
+    },
+  )
 
   it('the switch changes this page only: the setting stays, and the next page opens by it', async () => {
     useBlockStore.setState({ focusedBlockId: 'BLOCK_1' })

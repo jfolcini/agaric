@@ -192,7 +192,7 @@ for (const mode of ['block', 'page'] as const) {
     await expect(chip('@home')).toBeVisible()
 
     const dialog = await openPageProperties(page)
-    const reviewer = dialog.getByRole('textbox', { name: 'reviewer value', exact: true })
+    const reviewer = dialog.getByRole('textbox', { name: 'Reviewer value', exact: true })
     await reviewer.fill('Bo')
     await reviewer.press('Enter')
     await closePageProperties(page)

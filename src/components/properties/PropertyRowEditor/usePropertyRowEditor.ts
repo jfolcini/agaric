@@ -111,10 +111,12 @@ export function usePropertyRowEditor({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const currentValue = readCurrentValue(prop)
 
-  const { value: localValue, type, send, drop } = useSavedDraft(currentValue)
+  const { value: localValue, type, send, drop, isSending } = useSavedDraft(currentValue)
 
   const handleBlur = useCallback(() => {
-    if (!forceSaveOnBlur && localValue === currentValue) {
+    // The value it was given back, while another is on its way, is a change.
+    const always = forceSaveOnBlur || isSending
+    if (!always && localValue === currentValue) {
       drop()
       return
     }
@@ -130,8 +132,8 @@ export function usePropertyRowEditor({
       return
     }
     send(String(number))
-    if (forceSaveOnBlur || String(number) !== currentValue) onSave(String(number))
-  }, [localValue, currentValue, onSave, forceSaveOnBlur, valueType, send, drop, t])
+    if (always || String(number) !== currentValue) onSave(String(number))
+  }, [localValue, currentValue, onSave, forceSaveOnBlur, isSending, valueType, send, drop, t])
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => type(e.target.value),

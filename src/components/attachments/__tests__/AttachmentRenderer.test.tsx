@@ -291,6 +291,8 @@ describe('AttachmentRenderer', () => {
     )
     await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2))
     const second = screen.getAllByTestId('image-resize-wrapper')[1] as HTMLElement
+    // The first keeps the focus it got back from the viewer.
+    act(() => (screen.getAllByTestId('image-resize-wrapper')[0] as HTMLElement).focus())
     fireEvent.pointerEnter(second, { pointerType: 'mouse' })
     expect(screen.getAllByTestId('image-resize-toolbar')).toEqual([
       within(second).getByTestId('image-resize-toolbar'),

@@ -1,6 +1,14 @@
 // @real-backend
-import { pickInPageMenu } from './domain'
-import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { pageRow, pickInPageMenu } from './domain'
+import {
+  activeAlertDialog,
+  activeMenu,
+  expect,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E — following a recents entry to a page that was deleted from the Pages
@@ -16,6 +24,26 @@ import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot 
 test.describe('a trashed page in the recents (#5243) @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
+  })
+
+  test('deleting the page on screen says so in one message, whose Undo can be pressed', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await activeMenu(page).getByRole('menuitem', { name: 'Move to Trash', exact: true }).click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Move to Trash', exact: true })
+      .click()
+    const deleted = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Moved “Getting Started” to Trash' })
+    // Under the other message the press would wait the 4 s that one stays.
+    await deleted.getByRole('button', { name: 'Undo' }).click({ timeout: 3000 })
+    await expect(deleted).toHaveCount(0)
+    await navigateToView(page, 'Pages')
+    await expect(pageRow(page, 'Getting Started')).toBeVisible()
   })
 
   test('following it shows the trash notice and drops it from the recents', async ({ page }) => {

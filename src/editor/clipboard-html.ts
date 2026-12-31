@@ -203,19 +203,7 @@ export function normalizeClipboardHtml(body: ParentNode): void {
  * wrapper alone (no inner text) is correctly rejected. Returns `null` when
  * unusable or unavailable (no `DOMParser`).
  *
- * The single parse point for the whole paste path: `handlePaste`
- * calls this ONCE to both decide usability and obtain the `body` it threads
- * into `convertAndInsert`, so the identical clipboard string is DOM-parsed
- * once, and the blocking half happens on the main thread only once before
- * `handlePaste` can return.
- *
- * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
- * false and the paste falls through to the plain-text path — so the usability
- * assertions belong here and nowhere else. A host with no
- * `DOMParser` gets `null` too, so the browser's default paste runs there;
- * every environment this app ships to has one.
- *
- * @internal Exported for testing.
+ * `null` sends a paste to its plain text, in every place a paste is read.
  */
 export function parseUsableHtmlBody(html: string): HTMLElement | null {
   if (html === '' || typeof DOMParser === 'undefined') return null

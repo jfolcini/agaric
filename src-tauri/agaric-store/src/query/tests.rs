@@ -1677,6 +1677,46 @@ async fn group_by_date_bucket_week_is_keyed_by_its_first_day() {
     }
 }
 
+/// `created:` and `edited:` name the same day the groups do, the device's,
+/// which only a machine outside UTC tells from the stored one.
+#[tokio::test]
+async fn a_day_in_a_created_or_edited_filter_is_the_devices_day() {
+    let (pool, _d) = test_pool().await;
+    insert_spaces(&pool).await;
+    let mut created = Vec::new();
+    for at in [
+        "2026-12-27T23:59:59",
+        "2026-12-28T00:00:00",
+        "2026-12-28T23:59:59",
+        "2026-12-29T00:00:00",
+    ] {
+        let at: chrono::NaiveDateTime = at.parse().unwrap();
+        let at = at.and_local_timezone(chrono::Local).unwrap();
+        let ms = u64::try_from(at.timestamp_millis()).unwrap();
+        let id = ulid::Ulid::from_parts(ms, 0).to_string();
+        insert_block(&pool, &id, Some(SPACE), "content", None, None, None).await;
+        created.push(id);
+    }
+    for on_the_day in [
+        FilterPrimitive::Created {
+            after: Some("2026-12-28".into()),
+            before: Some("2026-12-29".into()),
+        },
+        FilterPrimitive::LastEdited {
+            spec: crate::filters::LastEditedSpec::Range {
+                start: "2026-12-28".into(),
+                end: "2026-12-28".into(),
+            },
+        },
+    ] {
+        let resp = compile_and_run(&pool, req(leaf(on_the_day.clone())))
+            .await
+            .unwrap();
+        let expected = [created[1].clone(), created[2].clone()].into();
+        assert_eq!(ids(&resp), expected, "{on_the_day:?}");
+    }
+}
+
 #[tokio::test]
 async fn group_by_date_bucket_due_day_labels() {
     let (pool, _d) = test_pool().await;

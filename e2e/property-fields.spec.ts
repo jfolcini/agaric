@@ -173,12 +173,12 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await define(page, 'owner', 'ref')
     await set(page, 'owner', { value_ref: SEED_IDS.PAGE_MEETINGS })
     const sheet = await openDrawer(page)
-    await sheet.getByRole('button', { name: 'owner value' }).click()
+    await sheet.getByRole('button', { name: 'Owner value' }).click()
     await page.getByRole('textbox', { name: 'Search pages' }).fill('Project')
     await expect(page.getByTestId('ref-picker-create-page')).toBeVisible()
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('Enter')
-    await expect(sheet.getByRole('button', { name: 'owner value' })).toHaveText('Project')
+    await expect(sheet.getByRole('button', { name: 'Owner value' })).toHaveText('Project')
     expect(await stored(page, 'owner')).not.toBe(SEED_IDS.PAGE_PROJECTS)
   })
 
@@ -190,7 +190,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
       const sheet = await openDrawer(page)
       await sheet.getByPlaceholder('Add an item').fill('Bob')
       if (way === 'the ✕') await sheet.getByRole('button', { name: 'Close' }).click()
-      else if (way === 'another field') await sheet.getByLabel('memo value').click()
+      else if (way === 'another field') await sheet.getByLabel('Memo value').click()
       else await page.mouse.click(300, 500)
       await expect.poll(() => stored(page, 'people')).toEqual(['Ana', 'Bob'])
     })
@@ -283,7 +283,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await set(page, 'people', { value_list: ['Ana'] })
     await set(page, 'memo', { value_text: 'before' })
     const sheet = await openDrawer(page)
-    const memo = sheet.getByRole('textbox', { name: 'memo value' })
+    const memo = sheet.getByRole('textbox', { name: 'Memo value' })
     await memo.fill('after')
     await page.keyboard.press('Escape')
     await expect(memo).toHaveValue('before')
@@ -304,7 +304,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await set(page, 'memo', { value_text: 'before' }, PAGE_ID)
     await open(page)
     const dialog = await openPageProperties(page)
-    const memo = dialog.getByRole('textbox', { name: 'memo value' })
+    const memo = dialog.getByRole('textbox', { name: 'Memo value' })
     await memo.fill('after')
     await page.keyboard.press('Escape')
     await expect(memo).toHaveValue('before')
@@ -344,7 +344,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await expect(activePopover(page).getByRole('textbox')).toBeFocused()
     await page.keyboard.type('memo')
     await page.keyboard.press('Enter')
-    await expect(sheet.getByRole('textbox', { name: 'memo value' })).toBeFocused()
+    await expect(sheet.getByRole('textbox', { name: 'Memo value' })).toBeFocused()
     await page.keyboard.type('call back')
     await page.keyboard.press('Enter')
     await expect.poll(() => stored(page, 'memo')).toBe('call back')
@@ -355,7 +355,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await expect(activePopover(page).getByRole('textbox')).toBeFocused()
     await page.keyboard.type('gue')
     await page.keyboard.press('Enter')
-    await expect(dialog.getByRole('textbox', { name: 'guests value' })).toBeFocused()
+    await expect(dialog.getByRole('textbox', { name: 'Guests value' })).toBeFocused()
     await page.keyboard.type('7')
     await page.keyboard.press('Enter')
     await expect.poll(() => stored(page, 'guests', PAGE_ID)).toBe(7)
@@ -370,10 +370,10 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await add.click()
     await page.keyboard.type('memo')
     await page.keyboard.press('Enter')
-    await expect(sheet.getByRole('textbox', { name: 'memo value' })).toBeFocused()
+    await expect(sheet.getByRole('textbox', { name: 'Memo value' })).toBeFocused()
     await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0)
     await add.click()
-    await expect(sheet.getByRole('textbox', { name: 'memo value' })).toHaveCount(0)
+    await expect(sheet.getByRole('textbox', { name: 'Memo value' })).toHaveCount(0)
     await expect(activePopover(page).getByRole('textbox')).toBeFocused()
   })
 
@@ -384,7 +384,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await sheet.getByRole('button', { name: 'Add property', exact: true }).click()
     await activePopover(page).getByRole('textbox').fill('phase')
     await page.keyboard.press('Enter')
-    const phase = sheet.getByRole('combobox', { name: 'phase value' })
+    const phase = sheet.getByRole('combobox', { name: 'Phase value' })
     await expect(phase).toBeFocused()
     await page.keyboard.press('Enter')
     await page.getByRole('option', { name: 'draft' }).click()
@@ -392,7 +392,7 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await phase.click()
     await page.getByRole('option', { name: '—' }).click()
     await expect.poll(() => stored(page, 'phase')).toBeNull()
-    await sheet.getByRole('button', { name: 'Delete property memo', exact: true }).click()
+    await sheet.getByRole('button', { name: 'Delete property Memo', exact: true }).click()
     await expect.poll(() => stored(page, 'memo')).toBeNull()
   })
 
@@ -485,15 +485,15 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     await set(page, 'a-rather-long-property-name', { value_text: 'x' })
     const sheet = await openDrawer(page)
     const fields = [
-      sheet.getByLabel('phase value'),
-      sheet.getByLabel('guests value'),
-      sheet.getByRole('group', { name: 'people value' }),
-      sheet.getByLabel('a-rather-long-property-name value'),
+      sheet.getByLabel('Phase value'),
+      sheet.getByLabel('Guests value'),
+      sheet.getByRole('group', { name: 'People value' }),
+      sheet.getByLabel('A Rather Long Property Name value'),
     ]
     const lefts = new Set<number | undefined>()
     for (const field of fields) lefts.add((await field.boundingBox())?.x)
     expect(lefts.size).toBe(1)
-    expect((await sheet.getByLabel('phase value').boundingBox())?.height).toBe(28)
+    expect((await sheet.getByLabel('Phase value').boundingBox())?.height).toBe(28)
   })
 })
 
@@ -582,6 +582,6 @@ test.describe('Property chips on a phone @editor @mobile', () => {
     const picker = activeSheet(page).filter({ hasText: 'Add property' }).last()
     await picker.getByRole('textbox').fill('memo')
     await page.keyboard.press('Enter')
-    await expect(dialog.getByRole('textbox', { name: 'memo value' })).toBeFocused()
+    await expect(dialog.getByRole('textbox', { name: 'Memo value' })).toBeFocused()
   })
 })

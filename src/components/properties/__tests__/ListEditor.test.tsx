@@ -61,7 +61,7 @@ function writtenList(): unknown {
   return (call?.[1] as { value?: { value_list?: unknown } } | undefined)?.value?.value_list
 }
 
-const addInput = () => screen.getByLabelText(t('property.addListItem', { key: 'tags' }))
+const addInput = () => screen.getByLabelText(t('property.addListItem', { key: 'Tags' }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -76,7 +76,7 @@ describe('ListEditor', () => {
   it('shows each item as a chip with its own remove button, and no scalar editor', () => {
     renderList(listDef('text'), ['alpha', 'b, c'])
 
-    const group = screen.getByRole('group', { name: t('pageProperty.valueLabel', { key: 'tags' }) })
+    const group = screen.getByRole('group', { name: t('pageProperty.valueLabel', { key: 'Tags' }) })
     expect(within(group).getByText('alpha')).toBeInTheDocument()
     expect(within(group).getByText('b, c')).toBeInTheDocument()
     expect(
@@ -99,7 +99,7 @@ describe('ListEditor', () => {
       />,
     )
 
-    const group = screen.getByRole('group', { name: t('pageProperty.valueLabel', { key: 'tags' }) })
+    const group = screen.getByRole('group', { name: t('pageProperty.valueLabel', { key: 'Tags' }) })
     expect(within(group).getByText('Smith, John')).toBeInTheDocument()
     expect(screen.queryByDisplayValue(/Smith/)).not.toBeInTheDocument()
     // No `onRefSaved`: the list writes whether or not a caller hears it.
@@ -400,7 +400,7 @@ describe('ListEditor', () => {
       const { rerender } = renderList(listDef('datetime'), ['2026-11-14T08:30Z'])
       expect(screen.getByText('2026-11-14 09:30')).toBeInTheDocument()
 
-      const label = t('property.addListItem', { key: 'tags' })
+      const label = t('property.addListItem', { key: 'Tags' })
       await typeDate(
         user,
         screen.getByLabelText(t('property.datetimeDateLabel', { label })),
@@ -442,7 +442,7 @@ describe('ListEditor', () => {
           }),
       })
       renderList(listDef('datetime'), ['2026-11-14T08:30Z'])
-      const label = t('property.addListItem', { key: 'tags' })
+      const label = t('property.addListItem', { key: 'Tags' })
       const date = screen.getByLabelText(t('property.datetimeDateLabel', { label }))
       const time = screen.getByLabelText(t('property.datetimeTimeLabel', { label }))
 
@@ -527,7 +527,7 @@ describe('ListEditor', () => {
   it('a list under a definition of one value shows in the scalar editor as its text', () => {
     renderList({ ...listDef('text'), multiple: false }, ['alpha', 'b, c'])
 
-    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'tags' }))).toHaveValue(
+    expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Tags' }))).toHaveValue(
       'alpha, "b, c"',
     )
   })

@@ -139,6 +139,18 @@ describe('visibleLabels — the side a label stands on', () => {
     ])
   })
 
+  it('keeps a pinned name off the dots, where a side is clear of names and dots', () => {
+    const neighbour = at('N', 130, 100)
+    const sideOf = (nodes: Placed[]) =>
+      visibleLabels(nodes, 1, new Set(['Pointed at']), textOf, ALL).get('Pointed at')
+
+    expect(sideOf([at('Pointed at', 100, 100)])).toBe('right')
+    expect(sideOf([at('Pointed at', 100, 100), neighbour])).toBe('left')
+    // Dots on every side: over one of them rather than nowhere.
+    const around = [neighbour, at('W', 70, 100), at('S', 100, 112), at('N2', 100, 88)]
+    expect(sideOf([at('Pointed at', 100, 100), ...around])).toBe('right')
+  })
+
   it('keeps names inside the view: left of a node at the right edge, below one at the top', () => {
     const view: Box = { left: 0, right: 200, top: 0, bottom: 200 }
     const hub = (id: string, x: number, y: number): Placed => ({ id, x, y, degree: 36 })

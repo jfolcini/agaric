@@ -216,26 +216,36 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     return map
   }, [virtualRows])
 
+  const cursorRef = useRef({ rows: virtualRows, key: '' })
   useEffect(() => {
-    if (focusedIndex < 0) return
+    const idx = flatToVirtualIndex[focusedIndex]
+    if (idx == null) return
+    const row = virtualRows[idx]
+    // Of a row its header draws, which one of the header's it is.
+    const key = `${row?.key}:${focusedIndex - flatToVirtualIndex.indexOf(idx)}`
+    const last = cursorRef.current
+    cursorRef.current = { rows: virtualRows, key }
+    // The cursor's row went elsewhere in the list, as a task given another day does, and the
+    // cursor with it: the reader stays where they are.
+    if (last.rows !== virtualRows && last.key === key) return
     // The cursor starts on the first row, and the scroller can be the page's: only the
     // keyboard on a row moves it.
     const active = document.activeElement
     if (!active?.matches('[data-block-list-item]') || !listRef.current?.contains(active)) return
-    const idx = flatToVirtualIndex[focusedIndex]
-    if (idx == null) return
+    const isFirst = row?.kind === 'item' || row?.drawn?.from === focusedIndex
+    // The headings of a group's first row come with it, or Home would leave them above the view.
+    let top = idx
+    while (isFirst && virtualRows[top - 1]?.kind === 'group-header') top--
+    const isAbove =
+      isFirst && (virtualizer.measurementsCache[top]?.start ?? 0) < (virtualizer.scrollOffset ?? 0)
     // Of a row its header draws, the focus has it in view already; the header can be taller than it.
     if (
-      virtualRows[idx]?.kind === 'group-header' &&
+      !isAbove &&
+      row?.kind === 'group-header' &&
       listRef.current.querySelector(`[data-index="${idx}"]`)
     )
       return
-    // The heading of a group's first row comes with it, or Home would leave it above the view.
-    const heading = virtualRows[idx - 1]?.kind === 'group-header' ? idx - 1 : null
-    const isAbove =
-      heading !== null &&
-      (virtualizer.measurementsCache[heading]?.start ?? 0) < (virtualizer.scrollOffset ?? 0)
-    virtualizer.scrollToIndex(isAbove ? heading : idx, { align: 'auto' })
+    virtualizer.scrollToIndex(isAbove ? top : idx, { align: 'auto' })
   }, [focusedIndex, virtualizer, virtualRows, flatToVirtualIndex, listRef])
 
   return { virtualRows, virtualizer, flatToVirtualIndex }

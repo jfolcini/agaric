@@ -11,7 +11,7 @@
 import type { TFunction } from 'i18next'
 import type { LucideIcon } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useCallback, useRef } from 'react'
+import { lazy, Suspense, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type {
@@ -255,7 +255,6 @@ export function BacklinkFilterBuilder({
   pageResolver,
 }: BacklinkFilterBuilderProps): React.ReactElement {
   const { t } = useTranslation()
-  const addFilterButtonRef = useRef<HTMLButtonElement>(null)
 
   const handleAddFilter = useCallback(
     (filter: BacklinkFilter) => {
@@ -282,7 +281,6 @@ export function BacklinkFilterBuilder({
     (index: number) => {
       const next = filters.filter((_, i) => i !== index)
       onFiltersChange(next)
-      requestAnimationFrame(() => addFilterButtonRef.current?.focus())
     },
     [filters, onFiltersChange],
   )
@@ -290,7 +288,6 @@ export function BacklinkFilterBuilder({
   const handleClearAll = useCallback(() => {
     onFiltersChange([])
     onSortChange(null)
-    requestAnimationFrame(() => addFilterButtonRef.current?.focus())
   }, [onFiltersChange, onSortChange])
 
   const hasFilters = filters.length > 0 || sort !== null
@@ -316,12 +313,7 @@ export function BacklinkFilterBuilder({
             pageResolver={pageResolver}
           />
         }
-        addFilter={
-          <AddFilterMenu
-            items={backlinkFilterItems(t, sourcePages, handleAddFilter)}
-            triggerRef={addFilterButtonRef}
-          />
-        }
+        addFilter={<AddFilterMenu items={backlinkFilterItems(t, sourcePages, handleAddFilter)} />}
         onClearAll={handleClearAll}
         trailing={
           <FilterSortControls

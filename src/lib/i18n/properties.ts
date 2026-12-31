@@ -459,6 +459,8 @@ export const properties: Record<string, string> = {
     '{{count}} block has it. Take it off that block before you delete it.',
   'propertiesView.inUseDescription_other':
     '{{count}} blocks have it. Take it off those blocks before you delete it.',
+  'propertiesView.inUseTrashNote':
+    'Blocks in the Trash that have it are not counted here; permanently delete those too.',
   'propertiesView.deleted': 'Property deleted',
   'propertiesView.deleteRefusedInUse':
     '{{reason}} Blocks in the Trash count too, until you permanently delete them.',

@@ -99,6 +99,8 @@ export const block: Record<string, string> = {
   'block.pasteAsText': 'Colar como texto',
   'block.pasteUndoStale':
     'A página mudou depois da colagem, então não é mais possível desfazê-la aqui',
+  'block.picturesNotPasted':
+    'Não foi possível colar as imagens deste texto. Copie cada uma separadamente.',
   'block.pasting': 'Colando…',
   'moveToPage.title': 'Mover para uma página',
   'moveToPage.description': 'Escolha a página para onde mover os blocos. Eles vão para o final.',
@@ -112,6 +114,9 @@ export const block: Record<string, string> = {
   'moveToPage.openPage': 'Abrir página',
   'moveToPage.linkFailed': 'Os blocos foram movidos, mas o link não foi adicionado',
   'moveToPage.undoStale': 'A movimentação não pode mais ser desfeita aqui',
+  'turnIntoPage.done': '{{title}} agora é uma página',
+  'turnIntoPage.isThisPage': 'Este bloco já está na página {{title}}',
+  'turnIntoPage.noTitle': 'Este bloco não tem palavras para o título de uma página',
   'block.attachments_one': '{{count}} anexo',
   'block.attachments_other': '{{count}} anexos',
   'block.attachmentsTip_one': '{{count}} anexo — clique para alternar',
@@ -297,8 +302,8 @@ export const block: Record<string, string> = {
   'blockContext.delete': 'Excluir',
   'blockContext.deleteConfirmTitle_one': 'Mover {{count}} bloco para a Lixeira?',
   'blockContext.deleteConfirmTitle_other': 'Mover {{count}} blocos para a Lixeira?',
-  'blockContext.deleteConfirmInside_one': 'Vai junto {{count}} bloco dentro deles.',
-  'blockContext.deleteConfirmInside_other': 'Vão junto {{count}} blocos dentro deles.',
+  'blockContext.deleteConfirmInside_one': 'Vai junto {{count}} bloco que está dentro.',
+  'blockContext.deleteConfirmInside_other': 'Vão junto {{count}} blocos que estão dentro.',
   'task.noneState': 'nenhum',
   'block.repeatStatus': 'Repete {{value}}',
 }

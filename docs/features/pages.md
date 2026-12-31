@@ -19,6 +19,7 @@ Once an opened view's sort or filters are changed, *Save changes to …* at the 
   A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
   The arrow folds a folder, and this device remembers which ones are folded in each space.
   An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
+  A middle click or `Ctrl`+click on a folder that is a page opens it in a tab behind.
   The folder then stands in place of your own filter chips; they are back when you close its chip or leave *Pages*.
   A `+` on a folder creates a page in it through the New page dialog.
   The folder's menu, by right-click or a hold, does the same, and *Rename* there renames every page in the folder, with Undo; when one of the new titles is taken, none is renamed. A page whose title was changed elsewhere in that moment keeps it, and the message counts it.
@@ -55,10 +56,10 @@ Once an opened view's sort or filters are changed, *Save changes to …* at the 
 To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered below what its search matches unless a page has that very name.
 Each opens the **New page** dialog; the last fills in the search text.
 A title typed and not used is there the next time the dialog opens; *Cancel* clears it.
-As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
+As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included); a click on one opens it, and `↓` goes from the title to them.
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 In a space with [templates](templates.md), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`, and one that ends in a `/` the first free one in that folder.
 Here and in a rename, spaces around a `/` and empty parts of the path are dropped.
 You can write on straight away: what you type while the page is being made becomes its first line.
-A folder's `+`, here or in the *Pages tree* under a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.
+A folder's `+`, here or in *Pages inside* at the foot of a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.

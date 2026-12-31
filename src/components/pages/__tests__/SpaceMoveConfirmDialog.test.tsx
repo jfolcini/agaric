@@ -172,7 +172,7 @@ describe('SpaceMoveConfirmDialog', () => {
     await user.click(confirm)
 
     await waitFor(() => {
-      expect(onMoved).toHaveBeenCalledWith(1)
+      expect(onMoved.mock.calls.map(([count]) => count)).toEqual([1])
     })
     expect(blocks.get(PAGE)?.['space_id']).toBe(SPACE_B)
     expect(keysOf(PAGE)).toEqual(['note'])
@@ -270,7 +270,7 @@ describe('SpaceMoveConfirmDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Move' }))
 
     await waitFor(() => {
-      expect(onMoved).toHaveBeenCalledWith(1)
+      expect(onMoved.mock.calls.map(([count]) => count)).toEqual([1])
     })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(blocks.get(PAGE)?.['space_id']).toBe(SPACE_B)
@@ -299,7 +299,7 @@ describe('SpaceMoveConfirmDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: t('spaceMove.lossConfirm') }))
 
     await waitFor(() => {
-      expect(onMoved).toHaveBeenCalledWith(1)
+      expect(onMoved.mock.calls.map(([count]) => count)).toEqual([1])
     })
     expect(keysOf(CHILD)).toEqual([])
   })

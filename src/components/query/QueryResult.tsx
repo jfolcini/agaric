@@ -347,6 +347,14 @@ function QueryError({
   )
 }
 
+/**
+ * A structured (`v2:`) query carries its table flag in the decoded spec; a
+ * text query, older or search syntax, carries `table:true` as a word.
+ */
+const isTableQuery = (expression: string): boolean =>
+  decodeInlineQueryPayload(expression)?.table ??
+  parseQueryExpression(expression).params['table'] === 'true'
+
 export interface QueryResultProps {
   /** The raw query expression, e.g. "type:tag expr:project" */
   expression: string
@@ -392,17 +400,12 @@ export function QueryResult({
     fetchResults,
   } = useQueryExecution({ expression, pageId })
 
-  // A structured (`v2:`) query carries its table flag in the decoded spec; a
-  // text query, older or search syntax, carries `table:true` as a word.
-  const structured = decodeInlineQueryPayload(expression)
-  const tableMode = structured
-    ? structured.table
-    : parseQueryExpression(expression).params['table'] === 'true'
+  const tableMode = isTableQuery(expression)
 
   const [results, setEditing] = useHeldWhileEditing(found)
 
   // The found ones too: they show as soon as a cell's editor lets go of the held.
-  const { propertyRows, customProps } = useRowProperties(
+  const { propertyRows, customProps, reading } = useRowProperties(
     [...results, ...found],
     tableMode,
     resultsUpdatedAt,
@@ -433,6 +436,7 @@ export function QueryResult({
   // The form cannot hold a search text that is wrong, so that opens as the block's text.
   const editQuery = (id: string): void => {
     const empty = readQueryText(expression).source.trim() === ''
+    const structured = decodeInlineQueryPayload(expression) !== null
     if (structured || empty || isLegacyQueryText(expression)) setBuilderOpen(true)
     else useBlockStore.getState().setFocused(id)
   }
@@ -454,7 +458,8 @@ export function QueryResult({
 
   // The headings stay for the filters that leave no row, and the focus with them.
   const table = tableMode && (results.length > 0 || filters.length > 0)
-  const ready = !loading && !error
+  const waiting = loading || reading
+  const ready = !waiting && !error
   const noResults = <EmptyState message={t('query.noResults')} compact />
 
   const handleBuilderSave = useCallback(
@@ -553,7 +558,7 @@ export function QueryResult({
       {!collapsed && (
         <div className="border-t" data-filtered-table>
           <ColumnFilterChips filters={filters} onChange={setFilters} className="px-3 py-1.5" />
-          {loading && (
+          {waiting && (
             <div className="px-3 py-2">
               <LoadingSkeleton count={3} height="h-8" />
             </div>

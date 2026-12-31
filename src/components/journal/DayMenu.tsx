@@ -12,6 +12,7 @@ import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { SheetTrigger } from '@/components/ui/sheet'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useStarredPages } from '@/hooks/useStarredPages'
@@ -39,12 +40,18 @@ export function DayMenu({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  useCloseOnScroll(triggerRef, open && !(isTouch && phoneLayout), () => setOpen(false))
   const { isStarred, toggle } = useStarredPages()
   const starred = isStarred(pageId)
   // The confirm dialog waits for the menu to close and hand the focus back to
   // the ⋮: a dialog returns it to what held it as the dialog opened.
   const deleteOnClose = useRef(false)
-  const onCloseAutoFocus = () => {
+  const onCloseAutoFocus = (event: Event) => {
+    // Back to the ⋮ only when closing left the focus nowhere: a click into a line keeps it there.
+    // It can be out of view, where a scroll closed the menu, and does not take the day back there.
+    event.preventDefault()
+    if (document.activeElement === document.body) triggerRef.current?.focus({ preventScroll: true })
     if (!deleteOnClose.current) return
     deleteOnClose.current = false
     onDeleteRequest()
@@ -53,6 +60,7 @@ export function DayMenu({
   const label = t('journal.dayActions', { date: displayDate })
   const trigger = (
     <Button
+      ref={triggerRef}
       variant="ghost"
       size="icon-sm"
       className={className}

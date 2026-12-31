@@ -15,6 +15,7 @@ import { axe } from 'vitest-axe'
 import { PropertyDefinitionsList } from '@/components/properties/PropertyDefinitionsList'
 import type { AppError } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { formatPropertyName } from '@/lib/property-utils'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -32,7 +33,9 @@ beforeEach(() => {
 async function openSheet(key: string): Promise<HTMLElement> {
   const user = userEvent.setup()
   await user.click(
-    await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
+    await screen.findByRole('button', {
+      name: t('propertiesView.editLabel', { key: formatPropertyName(key, t) }),
+    }),
   )
   return screen.findByRole('dialog')
 }
@@ -60,7 +63,7 @@ describe('property descriptions', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(t('propertiesView.builtinDescription.todoState'))).toBeInTheDocument()
     const row = screen.getByRole('button', {
-      name: t('propertiesView.editLabel', { key: 'context' }),
+      name: t('propertiesView.editLabel', { key: 'Context' }),
     })
     expect(row).toHaveAccessibleDescription('Where the task happens')
   })

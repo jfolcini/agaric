@@ -29,7 +29,7 @@ Closing a toolbar menu leaves you in the block with the caret where it was; `Esc
 With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text moves into the bar too, and `Tab` back.
 
 When you select text inside a block, a formatting bubble appears above the selection (below it only where there is no room above).
-It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button.
+It holds the six mark toggles (Bold, Italic, Code, Strike, Highlight, Underline), *Highlight colour* and a link button, and says how many words are selected.
 *Highlight colour* offers the theme's default, which has a dot, and Obsidian's six colours (red, orange, yellow, green, blue, purple): one highlights the selection in that colour, or recolours the highlight it is in.
 A coloured highlight is saved as Obsidian writes it (`==🔴text==`), so it survives export, import and *Edit as Markdown*.
 On touch the bubble stays hidden, so it does not fight the system's selection handles; the toolbar's *Format* carries the same marks, colours and link button.
@@ -156,7 +156,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Merge the next block in | `Delete` at the end of a block; a task below loses its checkbox first. On an empty block it removes that block and leaves the next as it is, unless the empty one has a date or the like: then the two are treated as by `Backspace`. In blocks, a divider, code, a table and a folded block are never merged in. A folded block that takes in one with sub-blocks, or a heading with its section, unfolds |
 | Indent / outdent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
 | Select several blocks | Drag the mouse from beside their text, or from just above the first or below the last (`Escape` ends the drag), `Shift+Click` a range (from the block you are writing in, if you are), `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](moving-around.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
-| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*, which asks first and counts the blocks inside the selected ones too. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream a range goes on from one day into the next, and one bar acts on the blocks of every day. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks; the menu of a block outside it, but by a hold, ends it too |
+| Change the selected blocks | The bar that shows at the foot of the page with two or more selected (on a phone from one) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*, after how many blocks and words are selected. *Delete* asks first and counts the blocks inside the selected ones too. The block menu's rows and [its keys](keyboard.md#page-level-works-inside-or-outside-the-editor) act on all the selected blocks too, *Turn into* included. In the journal's Week and Stream a range goes on from one day into the next, and on a tag's page into the notes listed under it; one bar acts on them all. The selection stays for the next change until `Escape`, Android's Back, the bar's ✕ or a click beside the blocks; the menu of a block outside it, but by a hold, ends it too |
 | Block menu | Click the grip beside a block, right-click the block, or press the menu key / `Shift+F10` on a selected one; on touch, hold it and let go (in the text you are writing, a hold selects a word) |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
 | Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
@@ -164,10 +164,11 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Share a block's text (Android) | *Share…* in the block menu: Android's list of apps opens with the block and what is under it, or the selected blocks, as plain text |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. The caret goes on in the block after them, or the one before. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
+| Turn a line into a page | *Turn into* › *Page* in the block menu, on one block, in page mode too. The page takes the line as its title and the blocks under it as its text, a folded heading's section too, and a link to the page stands in the line's place. A link, a picture or bold in the line goes to the page as its first block, since a title holds plain words; an attached picture's file stays with the line. A line without words of its own, such as an equation or only a link, makes no page. The toast offers *Open page* and *Undo*, which brings all of it back and leaves the page empty |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast names it and offers *Undo*, until the block is back |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe, past more than half the row, deletes it. Any swipe on a row showing *Delete* only closes it, and so does a tap anywhere else. A finger on the text you are writing, on something that scrolls sideways (a wide table, equation or diagram) or on an image's corner handle swipes nothing |
 | Drag to reorder | Drag the handle in the left gutter; on touch, hold a block until it lifts, then drag it. It stays closed where it lands, or open if you were writing in it, and what was selected stays selected |
-| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty. A heading with nothing indented under it has no zoom: its section stands beside it |
+| Zoom into a block | `Alt+.` (`⌘⇧O` on macOS) or the block menu's *Zoom in*; while zoomed, the breadcrumb goes to any ancestor and `Escape` zooms out. While you write, the caret goes to the first line inside, and back to the block when `Escape` zooms out. In a block with nothing inside there is an empty line to write on, gone again if you leave it empty. A heading whose section stands beside it, nothing indented under it, has no *Zoom in*; its count of references still zooms to it, since they are listed there |
 
 Indenting, moving or *Turn into* leaves the caret, or the words selected, where they are.
 `Tab` / `Shift+Tab` indent and outdent by default; turn off *Tab indents blocks* in Settings → Editor to keep them for focus navigation, and indent from the block menu or with a key you set for *Indent block* in Settings → Keyboard.
@@ -177,6 +178,7 @@ Due and scheduled dates are set from the toolbar's *Date* menu, or `/due` and `/
 
 A parent block folds with its chevron or `Ctrl+.`.
 A heading with content after it folds too: its fold hides everything up to the next heading of the same or a higher level, so a folded H1 hides its H2 sections.
+*Collapse all headings* and *Expand all headings*, in the page menu and the command palette, do it for the whole page, in blocks and in page mode; a list keeps its folds.
 A folded heading moves, also to another page, indents, deletes and copies with its section, each undone by one `Ctrl+Z`.
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
 On a phone a top-level parent's chevron sits at the end of its row.
@@ -287,12 +289,12 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
   With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
-  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does under a table or code.
+  When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does too.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
-- **Switching keeps your place** (cursor and scroll), and holds for that page or day until the app closes.
+- **Switching keeps your place** (cursor and scroll), and holds for that page or day until the app closes or *Edit pages as* is changed; set back, it brings the page's own mode back too.
   `Escape` leaves the text with the page frame focused, and `Tab` returns to the cursor.
 - **Undo**: `Ctrl+Z` in the text undoes typing, and `Ctrl+Y` or `Ctrl+Shift+Z` brings it back, however many times you pressed; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit; on touch, on every block), list markers, attachments, reference counts, query results and embeds.
@@ -334,7 +336,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   Zoomed far out, a card shows only its first line, and a task's checkbox beside it.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
-  The canvas follows the card, or the caret in a tall one, as its text grows.
+  The canvas follows the card, or the caret in a tall one, as you type or move the caret.
   A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
   A middle click or `Ctrl+click` opens a link's page in a background tab and `Shift+click` in the side pane, the canvas staying, as in a block.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, `Ctrl+A` selects them all, and `Escape` clears the selection.
@@ -544,8 +546,8 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), with the bullet signs of other apps (`•`, `◦`, `▪`, `‣`) as bulleted too; HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
   Lines with no blank line between them are one block, with its line breaks; so is text indented as code is, with its indentation.
   Lines pasted into an empty task or list block are one task or list block each.
-  Pictures inside a copied page or document are attached where the pasted text ends.
-  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, and an emoji from Gmail or Slack as the character.
+  Pictures inside a copied page or document are attached where the pasted text ends; Word gives its own only as files on the disk, which cannot be read, and a message says they were left out.
+  Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, an emoji from Gmail or Slack as the character, and a Windows path with its backslashes.
   A line break at the end of a copied line is left out.
   A long paste shows *Pasting…* until its blocks are in.
 - **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.

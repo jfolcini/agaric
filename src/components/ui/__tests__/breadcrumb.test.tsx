@@ -18,7 +18,7 @@
  * Axe(container) audit passes (incl. after the focus-style change)
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -99,6 +99,15 @@ describe('Breadcrumb', () => {
     const last = screen.getByText('Gamma').parentElement
     expect(last?.tagName).toBe('SPAN')
     expect(last).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('ends in a link where the trail stops at the parent', () => {
+    const items = baseItems.map((item) => ({ ...item, onSelect: vi.fn() }))
+    render(<Breadcrumb items={items} endsAtParent ariaLabel="Trail" />)
+    const last = screen.getByRole('button', { name: 'Gamma' })
+    expect(last).not.toHaveAttribute('aria-current')
+    fireEvent.click(last)
+    expect(items.at(-1)?.onSelect).toHaveBeenCalledOnce()
   })
 
   it('does not mark intermediate crumbs with aria-current', () => {

@@ -41,12 +41,13 @@ pub(super) fn kind(slot: usize) -> Kind {
 }
 
 /// When `slot` was created: within the first days of 2026, two slots to a
-/// moment, some on the first or last millisecond of a day, and in no order
-/// the tree or the slots follow.
+/// moment, and in no order the tree or the slots follow. In the quarter of an
+/// hour from 10:00 UTC, so that its day is the same on every machine from
+/// UTC-10 to the Chatham Islands, where CI runs and that quarter ends the day.
 pub(super) fn created_ms(slot: usize) -> i64 {
     let pair = i64::try_from(slot / 2).unwrap();
-    let time_of_day = [0, 1, 43_200_000, DAY_MS - 1][slot / 2 % 4];
-    FIRST_DAY_MS + (pair * 5 % 13) * DAY_MS + time_of_day
+    let after_ten = [0, 1, 450_000, 899_999][slot / 2 % 4];
+    FIRST_DAY_MS + (pair * 5 % 13) * DAY_MS + 36_000_000 + after_ten
 }
 
 pub(super) fn id(slot: usize) -> String {

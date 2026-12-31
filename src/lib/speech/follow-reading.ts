@@ -25,6 +25,7 @@ export function followReading(blockId: string, lastId: string | null): string | 
     setTimeout(() => {
       row.style.scrollMarginBottom = `${window.innerHeight - messageTop(window.innerHeight)}px`
       row.scrollIntoView({ block: 'nearest' })
+      row.style.scrollMarginBottom = ''
     })
   }
   return blockId

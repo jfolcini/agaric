@@ -485,7 +485,7 @@ describe('BlockPropertyDrawer', () => {
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    const input = await screen.findByLabelText('status value')
+    const input = await screen.findByLabelText('Status value')
     expect(input).toBeInTheDocument()
   })
 
@@ -729,10 +729,10 @@ describe('BlockPropertyDrawer', () => {
     })
 
     // Should render a page picker button (from PropertyRowEditor) instead of a plain input
-    const pickerBtn = screen.getByLabelText('linked_page value')
+    const pickerBtn = screen.getByLabelText('Linked Page value')
     expect(pickerBtn.tagName).toBe('BUTTON')
     // Should not have a plain text input for this property
-    expect(screen.queryByRole('textbox', { name: 'linked_page value' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Linked Page value' })).not.toBeInTheDocument()
   })
 
   it('offers delete for a ref row unless recurrence or a move writes it', async () => {
@@ -749,10 +749,10 @@ describe('BlockPropertyDrawer', () => {
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByLabelText('Delete property linked_page')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Delete property repeat-origin')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('space value')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Delete property space')).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Delete property Linked Page')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Delete property Repeat Origin')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Space value')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Delete property Space')).not.toBeInTheDocument()
   })
 
   it('renders ref-type property with resolved page title', async () => {
@@ -889,7 +889,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('Status')).toBeInTheDocument()
     })
 
-    const input = screen.getByLabelText('status value')
+    const input = screen.getByLabelText('Status value')
     await user.clear(input)
     await user.type(input, 'new-value')
     await user.tab() // triggers onBlur → handleSave
@@ -1065,10 +1065,10 @@ describe('BlockPropertyDrawer', () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     expect(
-      await screen.findByRole('button', { name: t('property.valueLabel', { key: 'started' }) }),
+      await screen.findByRole('button', { name: t('property.valueLabel', { key: 'Started' }) }),
     ).toHaveTextContent(formatCompactDate('2026-06-15'))
     expect(
-      screen.getByRole('textbox', { name: t('property.valueLabel', { key: 'note' }) }),
+      screen.getByRole('textbox', { name: t('property.valueLabel', { key: 'Note' }) }),
     ).toHaveValue('2026-06-15')
   })
 
@@ -1217,6 +1217,28 @@ describe('BlockPropertyDrawer', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
+  it('a number refused is still a draft: clearing it writes no removal', async () => {
+    const user = userEvent.setup()
+    setupMock([], [makeDef('guests', 'number')])
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+    await waitFor(() => {
+      expect(screen.queryByTestId('block-property-drawer-loading')).not.toBeInTheDocument()
+    })
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.click(await screen.findByText('Guests'))
+    await user.type(await screen.findByTestId('property-value-input-guests'), 'abc{Enter}')
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.invalidNumber')),
+    )
+
+    const input = screen.getByTestId('property-value-input-guests')
+    await user.clear(input)
+    await user.tab()
+
+    await waitFor(() => expect(input).not.toBeInTheDocument())
+    expect(mockedInvoke).not.toHaveBeenCalledWith('delete_property', expect.anything())
+  })
+
   // The block never held the draft's key, and the undo of a DeleteProperty
   // for it fails, which aborts the page's undo group.
   it('removes a text draft without any delete_property', async () => {
@@ -1269,7 +1291,7 @@ describe('BlockPropertyDrawer', () => {
   describe('boolean property', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
     const checkbox = () =>
-      screen.findByRole('checkbox', { name: t('property.booleanToggle', { key: 'billable' }) })
+      screen.findByRole('checkbox', { name: t('property.booleanToggle', { key: 'Billable' }) })
 
     function seedBillable(valueBool: number) {
       seedBlocks()
@@ -1330,13 +1352,13 @@ describe('BlockPropertyDrawer', () => {
     const timeInput = () =>
       screen.findByLabelText(
         t('property.datetimeTimeLabel', {
-          label: t('pageProperty.valueLabel', { key: 'meeting' }),
+          label: t('pageProperty.valueLabel', { key: 'Meeting' }),
         }),
       )
     const dateInput = () =>
       screen.findByLabelText(
         t('property.datetimeDateLabel', {
-          label: t('pageProperty.valueLabel', { key: 'meeting' }),
+          label: t('pageProperty.valueLabel', { key: 'Meeting' }),
         }),
       )
     /** Berlin is UTC+1 in November; a worker that ignores `TZ` (Stryker's threads) skips. */
@@ -1404,7 +1426,7 @@ describe('BlockPropertyDrawer', () => {
   describe('ref draft', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
     const removeOwner = () =>
-      screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'owner' }) })
+      screen.getByRole('button', { name: t('pageProperty.deletePropertyLabel', { key: 'Owner' }) })
 
     beforeEach(() => {
       seedBlocks()
@@ -1427,7 +1449,7 @@ describe('BlockPropertyDrawer', () => {
       })
       await user.click(screen.getByRole('button', { name: 'Add property' }))
       await user.click(await screen.findByText('Owner'))
-      return screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'owner' }) })
+      return screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'Owner' }) })
     }
 
     it('writes it only once a page is picked', async () => {
@@ -1453,7 +1475,7 @@ describe('BlockPropertyDrawer', () => {
 
       await waitFor(() => {
         expect(
-          screen.queryByRole('button', { name: t('pageProperty.valueLabel', { key: 'owner' }) }),
+          screen.queryByRole('button', { name: t('pageProperty.valueLabel', { key: 'Owner' }) }),
         ).not.toBeInTheDocument()
       })
       expect(opLog.filter((op) => op.op_type === 'delete_property')).toEqual([])
@@ -1480,7 +1502,7 @@ describe('BlockPropertyDrawer', () => {
   // through the text field, and adding it writes nothing until it has one.
   describe('list property, against the real mock', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
-    const addItem = () => screen.getByLabelText(t('property.addListItem', { key: 'scores' }))
+    const addItem = () => screen.getByLabelText(t('property.addListItem', { key: 'Scores' }))
 
     beforeEach(() => {
       seedBlocks()
@@ -1579,7 +1601,7 @@ describe('BlockPropertyDrawer', () => {
         <BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} focusKey="assignee" />,
       )
       expect(
-        await screen.findByLabelText(t('property.addListItem', { key: 'assignee' })),
+        await screen.findByLabelText(t('property.addListItem', { key: 'Assignee' })),
       ).toHaveFocus()
 
       await user.keyboard(c.typed)
@@ -1738,7 +1760,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     )
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'project' }))).toHaveValue(
+    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'Project' }))).toHaveValue(
       'beta',
     )
     expect(mark('Project', 'beta')).toBeInTheDocument()
@@ -1749,7 +1771,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     setupMock([makeProp('note', { value_bool: 1 })], [makeDef('note')])
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'note' }))).toHaveValue(
+    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'Note' }))).toHaveValue(
       'true',
     )
     expect(mark('Note', 'true')).toBeInTheDocument()
@@ -1760,7 +1782,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     setupMock([makeProp('note', { value_list: ['a', 'b, c'] })], [makeDef('note')])
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'note' }))).toHaveValue(
+    expect(await screen.findByLabelText(t('property.valueLabel', { key: 'Note' }))).toHaveValue(
       'a, "b, c"',
     )
   })
@@ -1771,7 +1793,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     const items = await screen.findByRole('group', {
-      name: t('pageProperty.valueLabel', { key: 'note' }),
+      name: t('pageProperty.valueLabel', { key: 'Note' }),
     })
     expect(within(items).getByText('b, c')).toBeInTheDocument()
     expect(screen.queryByDisplayValue(/b, c/)).not.toBeInTheDocument()
@@ -1788,13 +1810,13 @@ describe("BlockPropertyDrawer values that don't fit", () => {
 
     // Asked for: the title is not cached.
     await waitFor(() =>
-      expect(screen.getByLabelText(t('property.valueLabel', { key: 'weight' }))).toHaveValue(
+      expect(screen.getByLabelText(t('property.valueLabel', { key: 'Weight' }))).toHaveValue(
         'My Target',
       ),
     )
     expect(mark('Weight', 'My Target')).toBeInTheDocument()
 
-    await user.click(screen.getByLabelText(t('property.valueLabel', { key: 'weight' })))
+    await user.click(screen.getByLabelText(t('property.valueLabel', { key: 'Weight' })))
     await user.tab()
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
@@ -1814,7 +1836,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     setupMock([makeProp('note', { value_ref: 'TARGET_PAGE' })], [makeDef('note')])
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
-    const input = await screen.findByLabelText(t('property.valueLabel', { key: 'note' }))
+    const input = await screen.findByLabelText(t('property.valueLabel', { key: 'Note' }))
     expect(input).toHaveValue('My Target')
 
     await user.click(input)
@@ -1841,7 +1863,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     it('writes nothing and raises no toast on an untouched blur, and saves an edit', async () => {
       const user = userEvent.setup()
       renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
-      const input = await screen.findByLabelText(t('property.valueLabel', { key: 'weight' }))
+      const input = await screen.findByLabelText(t('property.valueLabel', { key: 'Weight' }))
       expect(mark('Weight', 'abc')).toBeInTheDocument()
 
       await user.click(input)
@@ -1862,7 +1884,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
 
     it('has no a11y violations with a marked field', async () => {
       renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
-      await screen.findByLabelText(t('property.valueLabel', { key: 'weight' }))
+      await screen.findByLabelText(t('property.valueLabel', { key: 'Weight' }))
       const sheet = document.querySelector('[data-slot="sheet-content"]') as HTMLElement
       await waitFor(async () => {
         expect(await axe(sheet)).toHaveNoViolations()
@@ -2201,16 +2223,16 @@ describe('BlockPropertyDrawer offers the user-set built-ins', () => {
       renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
 
       await user.click(
-        await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'owner' }) }),
+        await screen.findByRole('button', { name: t('pageProperty.valueLabel', { key: 'Owner' }) }),
       )
       await user.click(await screen.findByRole('button', { name: 'Quick Notes' }))
-      const addScore = () => screen.getByLabelText(t('property.addListItem', { key: 'scores' }))
+      const addScore = () => screen.getByLabelText(t('property.addListItem', { key: 'Scores' }))
       await waitFor(() => expect(addScore()).toHaveFocus())
       expect(properties.get(blockId)?.get('owner')?.['value_ref']).toBe(SEED_IDS.PAGE_QUICK_NOTES)
 
       await user.keyboard('3{Enter}')
       await waitFor(() =>
-        expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'isbn' }))).toHaveFocus(),
+        expect(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Isbn' }))).toHaveFocus(),
       )
       expect(properties.get(blockId)?.get('scores')?.['value_list']).toEqual([3])
     })
@@ -2223,7 +2245,7 @@ describe('BlockPropertyDrawer offers the user-set built-ins', () => {
       ).toBeInTheDocument()
       expect(properties.get(blockId)?.has('isbn') ?? false).toBe(false)
 
-      await user.type(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'isbn' })), '978')
+      await user.type(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'Isbn' })), '978')
       await user.tab()
       await waitFor(() => {
         expect(properties.get(blockId)?.get('isbn')?.['value_text']).toBe('978')

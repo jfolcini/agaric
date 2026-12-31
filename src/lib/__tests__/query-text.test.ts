@@ -1255,6 +1255,9 @@ describe('this-page', () => {
     ['prop:finished>=today', true],
     ['prop:finished="today"', false],
     ['prop:finished~=today', false],
+    ['due:tomorrow', true],
+    ['due:15-dec', true],
+    ['due:2026-12-15', false],
   ])('%s opens as text: %s', async (text, textOnly) => {
     await expect(compileQueryText(text, names, 'PAGE_1')).resolves.toMatchObject({
       ok: true,

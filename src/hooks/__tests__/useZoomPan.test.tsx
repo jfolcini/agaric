@@ -194,4 +194,39 @@ describe('useZoomPan', () => {
     stroke(area, { x: 600, y: 200 }, { x: 500, y: 200 })
     expect(onUnzoomedSwipe).toHaveBeenCalledTimes(2)
   })
+
+  it('takes the last finger of a pinch back to the fitted view for no stroke', () => {
+    const onUnzoomedSwipe = vi.fn()
+    render(<Surface onUnzoomedSwipe={onUnzoomedSwipe} />)
+    const area = layOut()
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerId,
+      pointerType: 'touch',
+      clientX,
+      clientY: 200,
+    })
+    fireEvent.pointerDown(area, finger(1, 500))
+    fireEvent.pointerDown(area, finger(2, 700))
+    fireEvent.pointerMove(area, finger(1, 590))
+    fireEvent.pointerMove(area, finger(2, 610))
+    expect(shown().zoom).toBe(1)
+    fireEvent.pointerUp(area, finger(1, 590))
+    fireEvent.pointerUp(area, finger(2, 610))
+    expect(onUnzoomedSwipe).not.toHaveBeenCalled()
+  })
+
+  it('takes a touch the system took away for neither a tap nor a stroke', () => {
+    const onUnzoomedSwipe = vi.fn()
+    render(<Surface onUnzoomedSwipe={onUnzoomedSwipe} />)
+    const area = layOut()
+    const at = { x: 620, y: 190 }
+    const finger = { pointerId: 1, pointerType: 'touch', clientY: at.y }
+    fireEvent.pointerDown(area, { ...finger, clientX: at.x })
+    fireEvent.pointerCancel(area, { ...finger, clientX: at.x })
+    stroke(area, at)
+    expect(shown().zoom).toBe(1)
+    fireEvent.pointerDown(area, { ...finger, clientX: at.x })
+    fireEvent.pointerCancel(area, { ...finger, clientX: at.x - 100 })
+    expect(onUnzoomedSwipe).not.toHaveBeenCalled()
+  })
 })

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { readAppCss } from '@/__tests__/helpers/app-css'
 import { nodeRadius } from '@/lib/graph-forces'
+import { LABEL_GAP } from '@/lib/graph-labels'
 import {
   createApplyPositions,
   createZoomKeyHandler,
@@ -681,6 +682,36 @@ describe('labels — one size on screen, haloed, chosen by importance (#5430)', 
 
     rendered.highlight.mark({ currentPageId: null, selectedId: 'hub' })
     expect(labelled(svg)).toEqual(['hub', 'a', 'b'])
+  })
+
+  it('gives the first place to the hovered node, then the focused, the selected and the current page', () => {
+    const svg = makeSvg()
+    // Lower by a pixel, the last two have room for one name below the first two's.
+    const middle = nodes.map((n) =>
+      Object.assign({}, n, {
+        x: DEFAULT_WIDTH / 2,
+        y: DEFAULT_HEIGHT / 2 + (n.id === 'selected' || n.id === 'current' ? 1 : 0),
+      }),
+    )
+    const { highlight } = renderGraphElements(svg, middle, [], NO_ACTIONS, {
+      currentPageId: 'current',
+      selectedId: 'selected',
+    })
+    highlight.hover('far')
+    highlight.focus('lone')
+
+    const place = (id: string): (string | null)[] => {
+      const label = svg.querySelector(`g.node[aria-label="${id}"] > text`)
+      return ['text-anchor', 'x', 'y'].map((name) => label?.getAttribute(name) ?? null)
+    }
+    // Right of the dot, left of it, below, and right again where no side is free.
+    const away = String(nodeRadius(0) + LABEL_GAP)
+    expect(['far', 'lone', 'selected', 'current'].map(place)).toEqual([
+      ['start', away, '0'],
+      ['end', `-${away}`, '0'],
+      ['middle', '0', away],
+      ['start', away, '0'],
+    ])
   })
 })
 

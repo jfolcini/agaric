@@ -11,7 +11,14 @@
 
 import { readPastedText } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8, isBase64UrlNoPad, utf8ToBase64Url } from '@/lib/base64url'
-import type { AppError, MovedBlocks, PasteInput, PasteSplice, WithOps } from '@/lib/bindings'
+import type {
+  AppError,
+  MovedBlocks,
+  MovedToSpace,
+  PasteInput,
+  PasteSplice,
+  WithOps,
+} from '@/lib/bindings'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { INLINE_PROPERTY_RESERVED_KEYS } from '@/lib/inline-property-parse'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
@@ -72,6 +79,7 @@ import {
   blocks,
   fakeId,
   keptLinkKinds,
+  opLog,
   pageAliases,
   properties,
   propertyDefs,
@@ -2271,7 +2279,8 @@ export const blocksHandlers = {
     if (!b || b['deleted_at'] != null) {
       throw notFoundRejection(`block '${a['blockId'] as string}' not found`)
     }
-    return b
+    // A copy, as over the IPC: a query that reads the row again sees what changed.
+    return { ...b }
   },
 
   batch_resolve: (args) => {
@@ -2411,7 +2420,7 @@ export const blocksHandlers = {
   // set_property(space) op. Lenient skip of missing / deleted; returns count moved.
   // All-or-nothing, as the backend's one transaction: a refusal after the
   // writes below puts every row and op back.
-  move_blocks_to_space: allOrNothing((args) => {
+  move_blocks_to_space: allOrNothing((args): WithOps<MovedToSpace> => {
     const a = args as Record<string, unknown>
     const inputIds = (a['blockIds'] as string[]) ?? []
     const spaceId = a['spaceId'] as string
@@ -2426,9 +2435,10 @@ export const blocksHandlers = {
         `space_id '${spaceId}' does not refer to a live space block (is_space = 'true')`,
       )
     }
+    const opsBefore = opLog.length
     // The drops land before the `space` ops, as on the backend.
     dropAcknowledgedLosses(inputIds, spaceId, a['acknowledgedLoss'])
-    let count = 0
+    let moved = 0
     for (const blockId of inputIds) {
       const b = blocks.get(blockId)
       if (!b || b['deleted_at']) continue
@@ -2455,7 +2465,7 @@ export const blocksHandlers = {
         value_ref: spaceId,
         from_value: fromValue,
       })
-      count++
+      moved++
     }
     // After the writes, as `reject_taken_names` runs, so two names this
     // move brings into the space see each other.
@@ -2463,7 +2473,10 @@ export const blocksHandlers = {
       const b = blocks.get(blockId)
       if (b && !b['deleted_at']) rejectDuplicateName(b)
     }
-    return count
+    return {
+      moved,
+      op_refs: opLog.slice(opsBefore).map(({ device_id, seq }) => ({ device_id, seq })),
+    }
   }),
 
   // What a cross-space move would drop (`space-move.ts`).
