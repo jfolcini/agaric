@@ -23,6 +23,10 @@ const POLL_MS = 750
 export const KEYCODE_ESCAPE = '111'
 export const KEYCODE_HOME = '3'
 export const KEYCODE_BACK = '4'
+export const KEYCODE_TAB = '61'
+export const KEYCODE_ENTER = '66'
+/** Longer than the hold that opens a block's menu (`LONG_PRESS_DELAY` in `src/lib/touch-press.ts`). */
+const HOLD_MS = 900
 
 function resolveAdb() {
   const home = process.env['ANDROID_HOME']
@@ -74,6 +78,7 @@ function dumpNodes() {
       checked: attr('checked') === 'true',
       /** The field a key goes to. */
       typing: attr('class') === 'android.widget.EditText' && attr('focused') === 'true',
+      left: +b[1],
       top: +b[2],
       bottom: +b[4],
       x: Math.round((+b[1] + +b[3]) / 2),
@@ -85,6 +90,11 @@ function dumpNodes() {
 
 export function tap(node) {
   adb(['shell', 'input', 'tap', String(node.x), String(node.y)])
+}
+
+/** Press on `node` without moving. */
+export function hold({ x, y }) {
+  adb(['shell', 'input', 'swipe', ...[x, y, x, y, HOLD_MS].map(String)])
 }
 
 function screenText(nodes) {

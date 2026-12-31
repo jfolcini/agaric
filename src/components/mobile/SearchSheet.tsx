@@ -14,7 +14,7 @@
  */
 
 import { FileSearch, Pin, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -43,6 +43,7 @@ import {
   getPinnedSearchScope,
   setPinnedSearchScope,
 } from '@/lib/pinned-search-scope'
+import { showKeyboard } from '@/lib/platform/android-share-bridge'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { type SearchSheetMode, useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -53,10 +54,11 @@ function isWritingIn(element: Element | null): boolean {
 
 export function SearchSheet(): React.ReactElement {
   const { t } = useTranslation()
-  const { open, mode, close, closeForResult, setMode } = useSearchSheetStore(
+  const { open, mode, typeRequest, close, closeForResult, setMode } = useSearchSheetStore(
     useShallow((s) => ({
       open: s.open,
       mode: s.mode,
+      typeRequest: s.typeRequest,
       close: s.close,
       closeForResult: s.closeForResult,
       setMode: s.setMode,
@@ -86,6 +88,17 @@ export function SearchSheet(): React.ReactElement {
     })
     return () => cancelAnimationFrame(id)
   }, [open])
+
+  // A frame later, once the palette's field is there.
+  const contentRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open || typeRequest === null) return
+    const id = requestAnimationFrame(() => {
+      contentRef.current?.querySelector('input')?.focus()
+      showKeyboard()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open, typeRequest])
 
   // Long-press a scope segment to pin/unpin it as the default.
   // Toggling: long-pressing the already-pinned scope clears the pin.
@@ -138,6 +151,7 @@ export function SearchSheet(): React.ReactElement {
     // Find in a page leaves the page free: no scrim, and it scrolls behind the sheet.
     <Sheet open={open} onOpenChange={handleOpenChange} modal={!findsInPage}>
       <SheetContent
+        ref={contentRef}
         side="bottom"
         // Deliberately lower than SheetContent's shared viewport-minus-2rem
         // cap: 90dvh keeps the page partially visible for the in-page

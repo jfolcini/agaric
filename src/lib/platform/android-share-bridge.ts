@@ -11,7 +11,7 @@
  *
  * The shortcuts' names go the other way: their language is the one chosen in
  * Agaric, which only the web layer knows. So does text *Share…* gives to another
- * app.
+ * app. The clipboard's text is here too, for want of a way to it in the web view.
  */
 
 import { logger } from '@/lib/logger'
@@ -23,6 +23,8 @@ export interface AndroidShareBridge {
   takePendingAction: () => string | null
   setShortcutLabels: (capture: string, today: string, search: string) => void
   showKeyboard: () => void
+  /** The clipboard's text. Where it holds none, Kotlin's `null`, which the web view gives as `undefined`. */
+  readClipboard: () => string | undefined
   /** Offers `text` to the other apps; a mail takes `title` as its subject. */
   shareText: (title: string, text: string) => void
 }
@@ -73,11 +75,20 @@ export function setShortcutLabels(capture: string, today: string, search: string
 
 /**
  * Open Android's on-screen keyboard for the focused field. Chromium opens it by
- * itself only once the page has been touched, and *New note* behind the icon
- * can start the app right into a field.
+ * itself only once the page has been touched, and *New note* or *Search* behind
+ * the icon can start the app right into a field.
  */
 export function showKeyboard(): void {
   callBridge('opening the keyboard failed', (b) => b.showKeyboard())
+}
+
+/**
+ * The text on Android's clipboard, or `null` where it has none and off Android. The clipboard plugin
+ * refuses a clip that has HTML there, our own copies and a browser's, and the
+ * web view may not read the clipboard at all.
+ */
+export function readAndroidClipboard(): string | null {
+  return callBridge('reading the clipboard failed', (b) => b.readClipboard()) ?? null
 }
 
 /** Open Android's list of apps to share `text` with. Whether it did. */

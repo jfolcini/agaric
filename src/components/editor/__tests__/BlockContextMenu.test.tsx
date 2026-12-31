@@ -2727,6 +2727,7 @@ describe('BlockContextMenu — clipboard rows', () => {
   it('Share… gives the selection’s text to another app, where Android has the list of them', async () => {
     const shareText = vi.fn()
     window.AgaricShareBridge = {
+      readClipboard: () => '',
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},

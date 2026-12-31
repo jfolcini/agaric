@@ -629,6 +629,7 @@ describe('QuickCaptureDialog — text left when it closes', () => {
   it("asks Android for the keyboard once the field has the page's focus", async () => {
     const focused: (Element | null)[] = []
     window.AgaricShareBridge = {
+      readClipboard: () => '',
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},

@@ -195,6 +195,18 @@ describe('useBlockTouchLongPress', () => {
     hook.unmount()
   })
 
+  // A hold that lifts a block takes the rows of the blocks under it off the page.
+  it('lets none start either when another row leaves the page meanwhile', () => {
+    const [hook, child] = [setup(), setup()]
+    touchStart(hook, [{ x: 100, y: 200 }])
+    hold()
+    child.unmount()
+    expect(selectionStarts(document.body)).toBe(false)
+    touchEnd(hook)
+    expect(selectionStarts(document.body)).toBe(true)
+    hook.unmount()
+  })
+
   it.each<[string, (hook: Hook) => void]>([
     ['a scroll', (hook) => touchMove(hook, [{ x: 100, y: 240 }])],
     ['a touchcancel', (hook) => hook.result.current.handleTouchCancel()],

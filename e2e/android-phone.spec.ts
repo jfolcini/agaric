@@ -83,7 +83,10 @@ async function bindShareBridge(page: Page, started: Pending = {}): Promise<void>
         takePendingText: () => take('text'),
         takePendingAction: () => take('action'),
         setShortcutLabels: () => {},
-        showKeyboard: () => {},
+        showKeyboard: () => {
+          const { testid } = (document.activeElement as HTMLElement | null)?.dataset ?? {}
+          Object.assign(window, { __keyboardFor: testid })
+        },
         shareText: (...given: [title: string, text: string]) => {
           Object.assign(window, { __shared: given })
         },
@@ -208,7 +211,12 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
       'data-state',
       'on',
     )
-    await expect(page.getByTestId('command-palette-input')).toBeFocused()
+    const searchField = page.getByTestId('command-palette-input')
+    await expect(searchField).toBeFocused()
+    // The web view opens the keyboard by itself only on a page that has been touched.
+    const keyboardFor = () =>
+      page.evaluate(() => (window as unknown as { __keyboardFor?: string }).__keyboardFor)
+    await expect.poll(keyboardFor).toBe('command-palette-input')
 
     await comeBackWith(page, { action: 'today' })
     await expect(search).toHaveCount(0)

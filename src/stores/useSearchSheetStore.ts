@@ -22,9 +22,13 @@ interface SearchSheetState {
   open: boolean
   mode: SearchSheetMode
   query: string
+  /** A new object for each {@link SearchSheetState.openToType}, null when opened otherwise. */
+  typeRequest: object | null
 
   /** Open the sheet with the given default segment; all pages with the words `closeForResult` kept. */
   open$: (defaultMode: SearchSheetMode) => void
+  /** Open all pages with the keyboard up, also over the open sheet: *Search* behind Android's icon. */
+  openToType: () => void
   /** Close the sheet. Resets `query`; preserves `mode` for the next open. */
   close: () => void
   /** Close the sheet for a result of it to show, keeping `query`: the result may be the wrong one. */
@@ -37,13 +41,18 @@ export const useSearchSheetStore = create<SearchSheetState>((set) => ({
   open: false,
   mode: 'in-page',
   query: '',
+  typeRequest: null,
 
   open$: (defaultMode) => {
     set((s) => ({
       open: true,
+      typeRequest: null,
       mode: defaultMode,
       query: defaultMode === 'all-pages' ? s.query : '',
     }))
+  },
+  openToType: () => {
+    set({ open: true, mode: 'all-pages', typeRequest: {} })
   },
   close: () => {
     set({ open: false, query: '' })

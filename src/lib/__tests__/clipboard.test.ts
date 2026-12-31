@@ -220,6 +220,34 @@ describe('writeCopy, and readText of what it wrote', () => {
     expect(await readText()).toBe('from elsewhere')
   })
 
+  describe('on Android, whose plugin refuses a clip with HTML', () => {
+    const readClipboard = vi.fn()
+    beforeEach(() => {
+      plugin.writeHtml.mockImplementation(refuse)
+      plugin.readText.mockRejectedValue('Clipboard content reader not implemented')
+      Object.assign(navigator.clipboard, {
+        readText: () => Promise.reject(new Error('Read permission denied')),
+      })
+      vi.stubGlobal('AgaricShareBridge', { readClipboard })
+    })
+
+    it('our own copy reads as its Document text, and as plain text for a title', async () => {
+      const { readPlainText, readText, writeCopy } = await import('@/lib/clipboard')
+      await writeCopy(COPY)
+      readClipboard.mockReturnValue(COPY.text)
+      expect(await readText()).toBe(COPY.documentText)
+      expect(await readPlainText()).toBe(COPY.text)
+    })
+
+    it("another app's reads as its text, and a picture is refused, for the paste to say so", async () => {
+      const { readText } = await import('@/lib/clipboard')
+      // Kotlin's null reaches the page as undefined.
+      readClipboard.mockReturnValueOnce('from Chrome').mockReturnValueOnce(undefined)
+      expect(await readText()).toBe('from Chrome')
+      await expect(readText()).rejects.toThrow('Read permission denied')
+    })
+  })
+
   it('the same words written as text alone are no longer our copy', async () => {
     const { readText, writeCopy, writeText } = await import('@/lib/clipboard')
     await writeCopy(COPY)

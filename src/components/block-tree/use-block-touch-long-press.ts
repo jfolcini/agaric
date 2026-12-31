@@ -85,6 +85,8 @@ export function useBlockTouchLongPress({
   const textTouchedAt = useRef(-Infinity)
 
   const cancelPress = useCallback(() => {
+    // The listener below is then another row's: a hold that lifts a block unmounts the rows under it.
+    if (press.current === null) return
     if (holdTimer.current) {
       clearTimeout(holdTimer.current)
       holdTimer.current = null

@@ -62,7 +62,7 @@ export function useAndroidShareTarget(setQuickCaptureOpen: (open: boolean) => vo
           break
         }
         case 'search': {
-          useSearchSheetStore.getState().open$('all-pages')
+          useSearchSheetStore.getState().openToType()
           break
         }
       }
