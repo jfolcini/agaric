@@ -244,26 +244,32 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
       await browser.action('pointer').move(above).move(at).pause(300).down().up().perform()
     }
 
+    // WebKit first gives a block that opens or closes its height without the scrollbar.
+    const barHasRoom = (selector: string) =>
+      browser.waitUntil(
+        () =>
+          browser.execute((sel: string) => {
+            const box = document.querySelector(sel)
+            const block = box?.closest('[data-block-id]')
+            return (
+              box != null &&
+              block != null &&
+              box.getBoundingClientRect().bottom <= block.getBoundingClientRect().bottom
+            )
+          }, selector),
+        {
+          timeout: ACTION_TIMEOUT,
+          timeoutMsg: `the scrollbar of ${selector} lies over the next block`,
+        },
+      )
+
     await clickLow('.markdown-table', 2)
     const open = '[data-testid="block-editor"] .tableWrapper'
     await $(open).waitForDisplayed({
       timeout: ACTION_TIMEOUT,
       timeoutMsg: 'the click on the last row did not open the block',
     })
-    // WebKit first gives the block its height without the scrollbar.
-    await browser.waitUntil(
-      () =>
-        browser.execute((selector: string) => {
-          const box = document.querySelector(selector)
-          const block = box?.closest('[data-block-id]')
-          return (
-            box != null &&
-            block != null &&
-            box.getBoundingClientRect().bottom <= block.getBoundingClientRect().bottom
-          )
-        }, open),
-      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the table’s scrollbar lies over the next block' },
-    )
+    await barHasRoom(open)
     await clickLow(open, 3)
     await browser.waitUntil(
       () =>
@@ -273,6 +279,9 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
         }, open),
       { timeout: ACTION_TIMEOUT, timeoutMsg: 'the click did not reach the last row’s third cell' },
     )
+    await browser.keys(['Escape'])
+    await $(open).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await barHasRoom('.markdown-table')
   })
 
   it('closes a tooltip as the pointer leaves the window sideways from its trigger', async () => {

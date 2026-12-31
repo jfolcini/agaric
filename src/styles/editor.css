@@ -864,10 +864,12 @@
    whether you're editing it or reading it. */
 .ProseMirror .tableWrapper {
   @apply my-1 overflow-x-auto;
+}
+/* WebKit gives a block that opens or closes its height before the table has its scrollbar, which
+   then lay over the next block: laid out once more, it counts. */
+:is(.markdown-table, .ProseMirror .tableWrapper) {
   animation: table-bar-room 1ms;
 }
-/* WebKit gives the block its height before the table has its scrollbar, which then lay over the next
-   block until a key was typed: laid out once more, it counts. */
 @keyframes table-bar-room {
   from {
     padding-bottom: 1px;
@@ -890,8 +892,7 @@
   initial-value: 0px;
 }
 @supports (animation-timeline: scroll()) {
-  .markdown-table,
-  .ProseMirror .tableWrapper {
+  :is(.markdown-table, .ProseMirror .tableWrapper) {
     mask-image: linear-gradient(
       to right,
       transparent,
@@ -899,10 +900,6 @@
       #000 calc(100% - var(--table-fade-right)),
       transparent
     );
-    animation: table-fade linear;
-    animation-timeline: scroll(self x);
-  }
-  .ProseMirror .tableWrapper {
     animation:
       table-fade linear,
       table-bar-room 1ms;
