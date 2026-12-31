@@ -75,9 +75,22 @@ export function DatetimeInput({
   }
   const fieldsRef = useRef<HTMLDivElement>(null)
   const phoneLayout = usePhoneLayout()
+  /** Writes the waiting day when `to` is outside the fields and their open calendar. */
+  const leaveCalendar = (to: Node): void => {
+    const opener = fieldsRef.current?.querySelector('[aria-expanded="true"]')
+    // A phone's calendar is a sheet, which gives the focus back to its button.
+    if (!opener || phoneLayout) return
+    const calendar = document.getElementById(opener.getAttribute('aria-controls') ?? '')
+    if (!fieldsRef.current?.contains(to) && !calendar?.contains(to)) writeLoneDay()
+  }
   const onBlur = (e: React.FocusEvent<HTMLElement>): void => {
     const fields = e.currentTarget
-    if (!fields.contains(e.target) || fields.contains(e.relatedTarget)) return
+    // The calendar is no child of the fields in the page, but its blur bubbles here.
+    if (!fields.contains(e.target)) {
+      if (e.relatedTarget) leaveCalendar(e.relatedTarget)
+      return
+    }
+    if (fields.contains(e.relatedTarget)) return
     // Another window took the focus, and gives it back.
     if (document.activeElement === e.target) return
     // Into the date's own editor, to pick another.
@@ -86,16 +99,9 @@ export function DatetimeInput({
   }
   // The end of the app blurs nothing while another window has the focus.
   const onPageHide = useEffectEvent(writeLoneDay)
-  // A press outside the open date editor takes the focus from there, and not from the fields. Heard
-  // before the click, which can delete the property. A phone's editor is a sheet, which gives the
-  // focus back to its button.
-  const onMouseDown = useEffectEvent((e: MouseEvent) => {
-    const opener = fieldsRef.current?.querySelector('[aria-expanded="true"]')
-    if (!opener || phoneLayout) return
-    const editor = document.getElementById(opener.getAttribute('aria-controls') ?? '')
-    const pressed = e.target as Node
-    if (!fieldsRef.current?.contains(pressed) && !editor?.contains(pressed)) writeLoneDay()
-  })
+  // A press on what takes no focus shuts the calendar with no blur that names it. Heard before the
+  // click, which can delete the property.
+  const onMouseDown = useEffectEvent((e: MouseEvent) => leaveCalendar(e.target as Node))
   useEffect(() => {
     const listeners = new AbortController()
     const { signal } = listeners

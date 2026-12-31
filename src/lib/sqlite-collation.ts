@@ -59,6 +59,8 @@ function readCases(): Map<string, string> {
 
 /** `spellings` (`agaric-core/src/text_case.rs`): `c`, a letter outside ASCII, in each case {@link foldCase} holds equal. */
 export function spellings(c: string): string {
+  // Its cases are ASCII, which a caller folds; and the table takes long enough to build to be seen.
+  if (c < '\u0080') return c
   cases ??= readCases()
   return cases.get(foldCase(c)) ?? c
 }
