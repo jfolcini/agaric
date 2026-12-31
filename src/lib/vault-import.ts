@@ -652,8 +652,14 @@ function noteExtension(name: string): string | null {
   return NOTE_EXTENSIONS.find((ext) => lower.endsWith(ext)) ?? null
 }
 
-/** Whether a pick is a Notion export, as the names of its Markdown files tell. */
+/**
+ * Whether a pick is a Notion export, as the names of its Markdown files tell. A Logseq graph
+ * may hold pages copied from one, and its `config.edn` is no export's.
+ */
 export function isNotionPick(files: readonly VaultEntry[]): boolean {
+  if (files.some((file) => vaultRelativePath(file.webkitRelativePath) === LOGSEQ_CONFIG)) {
+    return false
+  }
   const mdNames = files.filter((file) => noteExtension(file.name) === '.md')
   return isNotionExport(mdNames.map((file) => file.name))
 }
