@@ -52,12 +52,33 @@ export function quoteValueIfNeeded(v: string, prefix = 'x'): string {
   return bare ? v : `"${v}"`
 }
 
+/** As the search reads a text: a quoted phrase, a quote that is never closed, an operator. */
+const PHRASE_OR_OPERATOR = /(?<!\S)("[^"]*")|(?<!\S)"|(?<=(?:^|\s)"?)(?:not|and|or)(?!\S)/gi
+
 /**
  * Plain words as a query that looks for each of them: the search reads a bare `not`, `and` or `or`
- * as an operator, and in quotes as the word. Text with a quote in it is left as it was typed.
+ * as an operator, and in quotes as the word. A quote that is never closed goes, as the search does
+ * with it, for it would pair up with these.
  */
 export function quoteOperatorWords(text: string): string {
-  return text.includes('"') ? text : text.replace(/(?<!\S)(?:not|and|or)(?!\S)/gi, '"$&"')
+  return text.replace(
+    PHRASE_OR_OPERATOR,
+    (part: string, phrase?: string) => phrase ?? (part === '"' ? '' : `"${part}"`),
+  )
+}
+
+/**
+ * The words of a query, for a list that looks for each of them; `null` when an `OR` or a `NOT`
+ * asks for something else.
+ */
+export function plainWords(text: string): string | null {
+  let more = false
+  const words = text.replace(PHRASE_OR_OPERATOR, (part: string, phrase?: string) => {
+    if (phrase !== undefined) return phrase.slice(1, -1)
+    more ||= /^(?:or|not)$/i.test(part)
+    return ''
+  })
+  return more ? null : words.replaceAll(/\s+/g, ' ').trim()
 }
 
 /** Render a single token back to its canonical source form. */

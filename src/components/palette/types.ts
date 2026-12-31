@@ -20,6 +20,6 @@ export interface PaletteGroup {
   matches: SearchBlockRow[]
   /** Number of matches dropped by the per-group cap. */
   surplus: number
-  /** Blended FTS+fuzzy score used for the 4-band ordering. */
+  /** Blended FTS+fuzzy score used for the ordering by band. */
   score: number
 }

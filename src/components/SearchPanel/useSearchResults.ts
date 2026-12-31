@@ -24,7 +24,11 @@ import {
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
-import { groupResultsByPage, type SearchResultGroup } from '@/components/search/SearchResultGroups'
+import {
+  groupResultsByPage,
+  type SearchResultGroup,
+  showsRows,
+} from '@/components/search/SearchResultGroups'
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
 import { parseSnippet } from '@/components/search/SnippetHighlight'
 import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/searchFilterParams'
@@ -235,8 +239,12 @@ export function useSearchResults({
   // array — refreshed on every commit, before any passive effect or user event
   // can read it.
   const queryKeyRef = useRef(queryKey)
+  // The search the rows are of, for `handleResultClick`: a row that stays the same through a new
+  // search is not drawn again (`SearchResultBlockRow`), and keeps the handler it had.
+  const searchedRef = useRef({ debouncedQuery, freeText: debouncedAst.freeText })
   useLayoutEffect(() => {
     queryKeyRef.current = queryKey
+    searchedRef.current = { debouncedQuery, freeText: debouncedAst.freeText }
   })
 
   // Fire when there is a free-text pattern OR at least one structural
@@ -481,7 +489,7 @@ export function useSearchResults({
     async (block: BlockRow | SearchBlockRow) => {
       const gen = ++navGenerationRef.current
       setLoadingResultId(block.id)
-      pushHistory(currentSpaceId, debouncedQuery)
+      pushHistory(currentSpaceId, searchedRef.current.debouncedQuery)
       try {
         if (block.block_type === 'tag') {
           openTag(block.id)
@@ -494,7 +502,7 @@ export function useSearchResults({
         }
         // `page_id`, not `parent_id`: an indented block's parent is a block.
         if (block.page_id) {
-          showWhatFound(block, debouncedAst.freeText)
+          showWhatFound(block, searchedRef.current.freeText)
           const resolve = useResolveStore.getState()
           if (resolve.isResolved(block.page_id)) {
             const title = resolve.resolveTitle(block.page_id)
@@ -523,16 +531,7 @@ export function useSearchResults({
         if (navGenerationRef.current === gen) setLoadingResultId(null)
       }
     },
-    [
-      addRecentPage,
-      currentSpaceId,
-      debouncedAst.freeText,
-      debouncedQuery,
-      navigateToPage,
-      openTag,
-      pushHistory,
-      t,
-    ],
+    [addRecentPage, currentSpaceId, navigateToPage, openTag, pushHistory, t],
   )
 
   // Page-group results. Groups are derived from the flat
@@ -558,8 +557,7 @@ export function useSearchResults({
   const visibleRows = useMemo(() => {
     const out: SearchBlockRow[] = []
     for (const g of groups) {
-      const isExpanded = expandedGroups[g.page_id] ?? true
-      if (!isExpanded) continue
+      if (!showsRows(g, expandedGroups)) continue
       for (const block of g.blocks) out.push(block)
     }
     return out

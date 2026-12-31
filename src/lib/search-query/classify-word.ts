@@ -81,11 +81,13 @@ export function unknownKeyWords(
 ): { source: string; error: string; span: [number, number] }[] {
   const tokens = tokenize(input, true)
   // Only an `OR`, or a `NOT` before them, makes parentheses a group; elsewhere they are text.
-  const grouped = tokens.some(
-    (tok, i) =>
-      isOrWord(tok) || (tok.text.toUpperCase() === 'NOT' && tokens[i + 1]?.text.startsWith('(')),
-  )
-  return tokens.flatMap((tok) => {
+  const or = tokens.some(isOrWord)
+  let depth = 0
+  return tokens.flatMap((tok, i) => {
+    const opened = /^\(*/.exec(tok.text)?.[0].length ?? 0
+    const negated = opened > 0 && tokens[i - 1]?.text.toUpperCase() === 'NOT'
+    const grouped = or || negated || depth > 0
+    if (grouped) depth += opened - (/\)*$/.exec(tok.text)?.[0].length ?? 0)
     const word = grouped ? tok.text.replace(/^\(+/, '').replace(/\)+$/, '') : tok.text
     const unk = tok.kind === 'word' && !tok.unclosedQuote ? looksLikeUnknownPrefix(word) : null
     const [start, end] = tok.span

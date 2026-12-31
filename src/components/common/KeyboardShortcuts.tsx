@@ -174,7 +174,7 @@ export function KeyboardShortcuts({
   // Filter visible shortcuts by description, key text, or category.
   const filtering = filter.trim() !== ''
   const filteredGroups = useMemo(() => {
-    if (!filtering) return shortcutGroups
+    if (filter.trim() === '') return shortcutGroups
     const matches = shortcutMatcher(filter, t)
     return shortcutGroups
       .map((group) => ({
@@ -182,7 +182,7 @@ export function KeyboardShortcuts({
         shortcuts: group.shortcuts.filter((s) => matches({ ...s, category: group.category })),
       }))
       .filter((group) => group.shortcuts.length > 0)
-  }, [shortcutGroups, filtering, filter, t])
+  }, [shortcutGroups, filter, t])
 
   const setOpen = useCallback(
     (value: boolean) => {

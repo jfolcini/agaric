@@ -413,6 +413,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.trashSelection': 'In Trash, with items selected',
   'keyboard.paletteOpenInNewTab': 'Open the result in a new tab',
   'keyboard.paletteRunNthRow': 'Run the Nth result',
+  'keyboard.paletteRowMenu': "Open the row's menu",
+  'keyboard.palettePageRows': 'Move ten rows up or down',
   'keyboard.condition.inPalette': 'In the command palette',
   'keyboard.condition.paletteEmptyQuery': "In the palette's commands, before typing",
 

@@ -393,6 +393,16 @@ test('Back from a page the switcher opened gives the caret back @editor @pages @
   await expect(editor).toBeFocused()
   await page.keyboard.type('?')
   await expect(editor).toHaveText(text.replace('Water', 'Water!?'))
+
+  // A tab closed through the open palette comes back with its caret too.
+  await page.keyboard.press('Control+o')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Control+w')
+  await expect(editor).toHaveCount(0)
+  await page.keyboard.press('Control+Shift+t')
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('.')
+  await expect(editor).toHaveText(text.replace('Water', 'Water!?.'))
 })
 
 test('a folder of a page’s path shows in Pages without touching the filters set there @pages', async ({

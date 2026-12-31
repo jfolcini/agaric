@@ -46,6 +46,10 @@ import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { type SearchSheetMode, useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
+function isWritingIn(element: Element | null): boolean {
+  return element?.closest('[contenteditable="true"]') != null
+}
+
 export function SearchSheet(): React.ReactElement {
   const { t } = useTranslation()
   const { open, mode, close, closeForResult, setMode } = useSearchSheetStore(
@@ -101,7 +105,10 @@ export function SearchSheet(): React.ReactElement {
   const findsInPage = mode === 'in-page' && inPageContainer !== null
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) close()
+    if (next) return
+    // In the same step, or the page's own find bar shows for a moment and takes the focus.
+    if (findsInPage) useInPageFindStore.getState().close()
+    close()
   }
 
   // ToggleGroup's `onValueChange` may fire with `''` when the user
@@ -147,13 +154,17 @@ export function SearchSheet(): React.ReactElement {
           const switched = useSearchSheetStore.getState().open
           if (mode !== 'in-page' && !switched) return
           e.preventDefault()
-          if (!switched) document.getElementById('main-content')?.focus({ preventScroll: true })
+          // Nor does it take the caret from the text that closed the sheet.
+          if (!switched && !isWritingIn(document.activeElement))
+            document.getElementById('main-content')?.focus({ preventScroll: true })
         }}
         // The page may take the focus then: a tap in a block goes on writing there.
         {...(findsInPage && { onBlur: undefined })}
-        // A tap on the page does not end the search there; a pull on the sheet does.
+        // A tap on the page does not end the search there. A pull on the sheet does, and writing
+        // in the page: above the keyboard the sheet would cover the caret and the toolbar.
         onInteractOutside={(e) => {
-          if (findsInPage && e.type !== 'sheet.pull') e.preventDefault()
+          if (e.type === 'sheet.pull' || !findsInPage) return
+          if (!isWritingIn(document.activeElement)) e.preventDefault()
         }}
         // Its × is in the row of the segments.
         showCloseButton={false}

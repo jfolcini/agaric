@@ -203,6 +203,40 @@ describe('TagsModeBody', () => {
       expect(rowNames()).toEqual(['work', 'home'])
     })
 
+    const used = (name: string, usage_count: number): TagCacheRow => ({
+      tag_id: name,
+      name,
+      usage_count,
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+
+    it('puts the tag of the very name first, also one used too little to be listed', async () => {
+      deferSearches()
+      const many = Array.from({ length: TAGS_QUERY_LIMIT }, (_, i) => used(`workshop-${i}`, 9))
+      renderBody(vi.fn(), 'space-1', [...many, used('Work', 1)])
+      await typeAndWait('work', 0)
+      expect(rowNames()).toHaveLength(TAGS_QUERY_LIMIT + 1)
+      expect(rowNames()[0]).toBe('Work')
+    })
+
+    it('keeps the tag of the very name first when the answer ranks it lower', async () => {
+      const pending = deferSearches()
+      renderBody(vi.fn(), 'space-1', [used('threads', 5), used('chrome', 4), used('hr', 1)])
+      await typeAndWait('hr', PALETTE_DEBOUNCE_MS)
+      await act(async () => pending.get('hr')?.(found('threads', 'chrome', 'hr')))
+      expect(rowNames()).toEqual(['hr', 'threads', 'chrome'])
+    })
+
+    it('goes back to the most used tags once an answered text is cleared', async () => {
+      const pending = deferSearches()
+      renderBody(vi.fn(), 'space-1', [used('garden', 3), used('work', 2)])
+      await typeAndWait('work', PALETTE_DEBOUNCE_MS)
+      await act(async () => pending.get('work')?.(found('work')))
+      await typeAndWait('', PALETTE_DEBOUNCE_MS)
+      await typeAndWait('gar', PALETTE_DEBOUNCE_MS)
+      expect(rowNames()).toEqual(['garden'])
+    })
+
     it('ignores an older answer that arrives after the newer one', async () => {
       const pending = deferSearches()
       renderBody()

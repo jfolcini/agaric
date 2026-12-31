@@ -34,6 +34,7 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
 import { stripBlockMarker } from '@/lib/block-type-convert'
+import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
 import { isQueryBlockText } from '@/lib/query-utils'
 import { cn } from '@/lib/utils'
 
@@ -135,6 +136,8 @@ function SearchResultBlockRowImpl({
         <span className={cn(ROW_TEXT_CLASS, 'text-block-sm line-clamp-2 bidi-plaintext')}>
           {isQueryBlockText(row.content ?? '') ? (
             <span className="text-muted-foreground">{t('search.queryBlock')}</span>
+          ) : row.block_type === 'page' && isDateFormattedPage(row.content ?? '') ? (
+            displayPageTitle(row.content ?? '')
           ) : row.snippet ? (
             <SnippetHighlight
               snippet={row.block_type === 'content' ? stripBlockMarker(row.snippet) : row.snippet}
@@ -182,13 +185,9 @@ function SearchResultBlockRowImpl({
  *
  * Custom comparator intentionally ignores `onClick` — the parent
  * passes `() => onResultClick(block)`, a fresh closure each render
- * that would defeat the default shallow check, but the closure's
- * EFFECT is invariant given the same `row` (the captured `block` is
- * the row, and `onResultClick` is the parent's stable handler). The
- * comparator returns `true` (skip re-render) when every other prop
- * is unchanged; the stale `onClick` is still wired up correctly
- * because the user can only fire it after the row commits, and on
- * commit it gets the latest closure.
+ * that would defeat the default shallow check. A row that is not drawn
+ * again keeps the one it had, so `onResultClick` reads what may have
+ * changed since (`searchedRef` in `useSearchResults`).
  */
 export const SearchResultBlockRow = memo(
   SearchResultBlockRowImpl,

@@ -22,7 +22,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { parseSnippet, SnippetHighlight } from '@/components/search/SnippetHighlight'
+import { markWords, parseSnippet, SnippetHighlight } from '@/components/search/SnippetHighlight'
 
 // The backend snippet sentinels the parser recognises.
 const OPEN = '\u{E000}'
@@ -176,5 +176,22 @@ describe('SnippetHighlight', () => {
     // The literal dangling sentinel appears as text — verifies no mark
     // element was emitted.
     expect(screen.queryByText(/unterminated end/)).toBeTruthy()
+  })
+})
+
+describe('markWords', () => {
+  const marked = (text: string, typed: string) =>
+    parseSnippet(markWords(text, typed))
+      .filter((part) => part.marked)
+      .map((part) => part.text)
+
+  it.each([
+    ['Node.js', 'nodejs', ['Node.js']],
+    ["What's next?", 'whats next', ["What's next"]],
+    ['Plans: Café (new) notes', 'cafe new', ['Café (new']],
+    ['Red roses', 'roses red', ['Red', 'roses']],
+    ['Node.js', 'node', ['Node']],
+  ])('in %j marks for %j %j', (text, typed, words) => {
+    expect(marked(text, typed)).toEqual(words)
   })
 })
