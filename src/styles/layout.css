@@ -347,12 +347,17 @@
     /* The room the views keep at their foot for it. The bar for picked rows
      * (`SelectionBar`) sets what it takes here, on a wide screen too. */
     --phone-nav-h: var(--nav-bar-h);
+    /* How much further a page scrolls on a phone, so that its last line, being written,
+     * stands clear of a message with buttons below its words (`uncoverCursor`). */
+    --message-room: 0px;
     @variant coarse {
       @media (max-width: 767px) {
         --nav-bar-h: 4rem;
+        --message-room: 4rem;
       }
       @media (max-device-height: 499px) {
         --nav-bar-h: 3rem;
+        --message-room: 4rem;
       }
     }
   }
