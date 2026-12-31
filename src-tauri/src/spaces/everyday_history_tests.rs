@@ -17,7 +17,8 @@
 //! left is needed, and told as a story: "B deletes page1; A syncs from B; ...".
 //!
 //! The pull request CI runs a few fixed seeds, in which pages move between
-//! spaces too. To search:
+//! spaces too; the weekly `random-histories` lane searches thousands of new
+//! ones. To search:
 //!
 //! ```sh
 //! EVERYDAY_HISTORIES=1000 EVERYDAY_FIRST_SEED=1 EVERYDAY_DEVICES=3 \
