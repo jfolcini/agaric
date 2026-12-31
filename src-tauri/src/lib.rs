@@ -800,13 +800,52 @@ pub fn run() {
                     app_handle.try_state::<materializer::Materializer>(),
                     app_handle.try_state::<WritePool>(),
                 ) {
-                    let saved = tauri::async_runtime::block_on(
-                        agaric_engine::loro::snapshot::compact_when_due(&pool.0, &materializer),
-                    );
-                    tracing::info!(saved, "loro: compaction check on exit");
+                    let (materializer, pool) = (materializer.inner().clone(), pool.0.clone());
+                    let check = async move {
+                        agaric_engine::loro::snapshot::compact_when_due(&pool, &materializer).await
+                    };
+                    if let Some(saved) = block_on_at_most(EXIT_COMPACTION_WAIT, check) {
+                        tracing::info!(saved, "loro: compaction check on exit");
+                    } else {
+                        tracing::warn!("loro: compaction check on exit did not end");
+                    }
                 }
             }
         });
+}
+
+/// Several times a snapshot pass of a large vault.
+const EXIT_COMPACTION_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The output of `future`, or `None` when it takes longer than `limit`.
+///
+/// For the main thread at quit. A page still starting has `listen` calls that
+/// hold every worker until the main thread runs their script
+/// ([`main_thread`]), which it no longer does: work that needs a worker never
+/// ends, nor does the runtime's own timer fire.
+fn block_on_at_most<F>(limit: std::time::Duration, future: F) -> Option<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let (done, output) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(tauri::async_runtime::block_on(future)));
+    output.recv_timeout(limit).ok()
+}
+
+#[cfg(test)]
+mod block_on_at_most_tests {
+    use super::block_on_at_most;
+    use std::time::Duration;
+
+    #[test]
+    fn gives_the_output_and_leaves_what_does_not_end() {
+        assert_eq!(block_on_at_most(Duration::MAX, async { 7 }), Some(7));
+        assert_eq!(
+            block_on_at_most(Duration::from_millis(10), std::future::pending::<i32>()),
+            None
+        );
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]
