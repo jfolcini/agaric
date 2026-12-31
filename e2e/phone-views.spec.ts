@@ -63,7 +63,7 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
     await expect(page.getByTestId('page-batch-trash-btn')).toBeInViewport({ ratio: 1 })
   })
 
-  test("History's touch pill is a small pill at the list's right edge", async ({ page }) => {
+  test("History's controls stand above the changes and above a change's text", async ({ page }) => {
     await waitForBoot(page)
     // The newest entry must be an edit, which has a diff: on the real backend
     // the seed's newest op is a property write, which has none.
@@ -72,16 +72,6 @@ test.describe('Phone views at 360 × 780 (#5932) @mobile @pages @journal @graph'
       toText: 'Edited for the History layout',
     })
     await navigateToView(page, 'History')
-    const pill = page.getByTestId('history-touch-nav')
-    await expect(pill).toBeVisible()
-    const p = await box(pill)
-    const list = await box(page.getByRole('grid', { name: 'History entries' }))
-    expect(p.width, 'pill width, px').toBeLessThan(120)
-    expect(
-      Math.abs(p.x + p.width - (list.x + list.width)),
-      'pill right vs list right',
-    ).toBeLessThan(2)
-
     // The type select and its ⓘ share a row; Diff and Go back sit above the text.
     const select = await box(page.locator('#op-type-filter'))
     const help = await box(page.getByTestId('history-filter-legend-trigger'))

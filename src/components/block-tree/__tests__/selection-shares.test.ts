@@ -37,6 +37,7 @@ function share(pageId: string, selectedBlockIds: string[]): SelectionShare {
     onMoveTo: vi.fn(() => Promise.resolve(true)),
     onCopy: vi.fn(() => Promise.resolve(true)),
     onBatchDelete: vi.fn(),
+    countInside: () => 0,
     onSetBatchDeleteConfirm: vi.fn(),
     onClearSelection: vi.fn(),
   }

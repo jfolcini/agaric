@@ -130,7 +130,6 @@ function WeekList({
     <div ref={weekRef} className="space-y-6">
       {entries.map((entry) => {
         const { dateStr, displayDate, pageId } = entry
-        const isToday = dateStr === today
         const dayTasks = (byDay.get(dateStr) ?? []).filter(
           ({ task }) => pageId == null || task.page_id !== pageId,
         )
@@ -139,7 +138,6 @@ function WeekList({
           <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
             <DaySection
               entry={entry}
-              headingLevel={isToday ? 'h2' : 'h3'}
               compact
               mode="weekly"
               agendaCountsBySource={agendaCountsBySource}
@@ -165,7 +163,7 @@ function WeekList({
           </RescheduleDropZone>
         )
       })}
-      <div data-slot="below-notes" className="space-y-6 empty:hidden">
+      <div data-slot="below-notes" data-find-skip className="space-y-6 empty:hidden">
         {lateElsewhere.length > 0 && (
           <FoldedTasks
             heading={t('duePanel.tabOverdue')}

@@ -247,11 +247,32 @@ export interface LinkMatch {
 }
 
 /**
+ * Where the backtick run that closes a code span of `runLen` backticks starts,
+ * from `from` on, or `-1`: the next run of exactly as many, since longer and
+ * shorter ones are content (CommonMark).
+ */
+export function codeSpanClose(src: string, from: number, runLen: number): number {
+  let i = from
+  while (i < src.length) {
+    if (src[i] !== '`') {
+      i++
+      continue
+    }
+    let closeLen = 1
+    while (src[i + closeLen] === '`') closeLen++
+    if (closeLen === runLen) return i
+    i += closeLen
+  }
+  return -1
+}
+
+/**
  * Scan `src` starting at `startPos` for the character `close` that balances a
  * single open paren/bracket of type `open` (the `open` char at `startPos - 1`
  * is assumed already consumed — i.e. depth starts at 1). Tracks nesting and
- * honors backslash escapes (`\x` skips the next char). Returns the index of
- * the matching `close`, or `-1` if not found within `maxPos`.
+ * honors backslash escapes (`\x` skips the next char). With `skipCode` what is
+ * in a code span counts for nothing. Returns the index of the matching `close`,
+ * or `-1` if not found within `maxPos`.
  */
 export function scanBalancedClose(
   src: string,
@@ -259,10 +280,18 @@ export function scanBalancedClose(
   open: string,
   close: string,
   maxPos: number,
+  skipCode = false,
 ): number {
   let depth = 1
   for (let i = startPos; i < maxPos; i++) {
     const c = src[i]
+    if (skipCode && c === '`') {
+      let runLen = 1
+      while (src[i + runLen] === '`') runLen++
+      const spanEnd = codeSpanClose(src, i + runLen, runLen)
+      i = (spanEnd === -1 ? i : spanEnd) + runLen - 1
+      continue
+    }
     if (c === '\\' && i + 1 < src.length) {
       i++ // skip escaped char
       continue
@@ -284,7 +313,7 @@ export function probeExternalLink(s: Scanner): LinkMatch | null {
 
   // Find matching ] (tracking bracket depth, capped to avoid O(n) on unclosed brackets)
   const maxBracketPos = Math.min(pos + MAX_LINK_SCAN, s.src.length)
-  const textEnd = scanBalancedClose(s.src, pos, '[', ']', maxBracketPos)
+  const textEnd = scanBalancedClose(s.src, pos, '[', ']', maxBracketPos, true)
   if (textEnd === -1) return null
 
   // Must have ( immediately after ]

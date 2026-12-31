@@ -332,9 +332,11 @@ export function DuePanel({
   ) => {
     const rowHandlers = getRowHandlers(block)
     const headingDate = underToday.has(block.id) ? todayStr : undefined
+    // Under its page's heading a row does not name the page again, nor does a page itself.
+    const hidesPage = inPageGroup || block.block_type === 'page'
     // Its second line would hold only the calendar button, so that joins the title.
     const oneLine =
-      inPageGroup &&
+      hidesPage &&
       !block.priority &&
       [block.due_date, block.scheduled_date].every((day) => !day || day === headingDate)
     return (
@@ -356,14 +358,13 @@ export function DuePanel({
         pageId={block.page_id}
         pageTitle={block.page_id ? (pageTitles.get(block.page_id) ?? t('duePanel.untitled')) : ''}
         className={cn(
-          'due-panel-item hover:bg-muted/50 active:bg-muted/70',
+          'due-panel-item',
           OUTLINE_ROW_CLASS,
           oneLine && 'two-line:flex-nowrap two-line:[&>.task-marker]:self-auto',
         )}
         contentClassName="due-panel-item-text"
-        // Under its page's heading a row does not name the page again.
         breadcrumbClassName="due-panel-breadcrumb tasks-beside:text-end"
-        hideBreadcrumb={inPageGroup}
+        hideBreadcrumb={hidesPage}
         testId="due-panel-item"
         onClick={rowHandlers.onClick}
         onKeyDown={rowHandlers.onKeyDown}

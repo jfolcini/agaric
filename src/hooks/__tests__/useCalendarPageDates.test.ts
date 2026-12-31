@@ -3,7 +3,6 @@
  *
  * Validates:
  * Loads pageMap from list_journal_pages_in_range on mount (follow-up)
- *  - highlightedDays derived from page-content YYYY-MM-DD strings
  *  - addPage merges a new entry without re-fetching
  *  - Multiple concurrent subscribers share ONE in-flight fetch (the
  * Perf bug fixes)
@@ -335,22 +334,6 @@ describe('useCalendarPageDates', () => {
     })
     expect(result.current.pageMap.size).toBe(0)
     expect(mockedInvoke).not.toHaveBeenCalledWith('list_journal_pages_in_range', expect.anything())
-  })
-
-  it('exposes highlightedDays derived from pageMap keys', async () => {
-    journalPagesResponse = () => [makePage({ id: 'P1', content: '2025-06-15' })]
-
-    const { result } = renderHook(() => useCalendarPageDates(RANGE))
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false)
-    })
-
-    expect(result.current.highlightedDays).toHaveLength(1)
-    const [day] = result.current.highlightedDays
-    expect(day?.getFullYear()).toBe(2025)
-    expect(day?.getMonth()).toBe(5) // 0-indexed June
-    expect(day?.getDate()).toBe(15)
   })
 
   it('addPage merges a new entry into pageMap without re-fetching', async () => {

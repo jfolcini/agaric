@@ -182,7 +182,7 @@ Consume via `usePreference` (which wraps `useLocalStoragePreference`) or the pur
 
 ## Reduced motion + a11y
 
-See `docs/ux/accessibility.md` for the canonical rule. Frontend specifics: hooks that drive motion (`useScrollToFocus`, `useAutoScrollOnDrag`, `useKeyboardNavigableList`) check `prefers-reduced-motion` and skip the smooth path. Roving tabindex is used in `TabBar` — exactly one `tabindex=0` per group, arrows move it.
+See `docs/ux/accessibility.md` for the canonical rule. Frontend specifics: hooks that drive motion (`useScrollToFocus`, `useAutoScrollOnDrag`, `useKeyboardNavigableList`) check `prefers-reduced-motion` and skip the smooth path; a drag near an edge still scrolls, at one slow speed. Roving tabindex is used in `TabBar` — exactly one `tabindex=0` per group, arrows move it.
 
 ## Rewriting user prose (matchers built from runtime strings)
 

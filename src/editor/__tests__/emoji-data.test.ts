@@ -88,10 +88,12 @@ describe('emoji-data', () => {
     expect(await names('ocket')).toEqual([])
   })
 
-  it('reads every name GitHub has as that emoji, a canonical name first', async () => {
+  it('reads every name GitHub has as that emoji', async () => {
     const { byShortcode } = await loadEmojiDataset()
     const read = (names: string[]) => names.map((name) => byShortcode.get(name))
-    expect(read(['smile', '+1', '-1', 'tada', 'white_check_mark', 'sob', 'pray', 'x'])).toEqual([
+    expect(
+      read(['smile', '+1', '-1', 'tada', 'white_check_mark', 'sob', 'pray', 'o', 'x']),
+    ).toEqual([
       '\u{1F604}',
       '\u{1F44D}',
       '\u{1F44E}',
@@ -99,10 +101,15 @@ describe('emoji-data', () => {
       '\u{2705}',
       '\u{1F62D}',
       '\u{1F64F}',
+      '\u{2B55}',
       '\u{274C}',
     ])
-    // `rabbit` is another name of the rabbit face and the canonical one of the whole animal.
-    expect(read(['rabbit'])).toEqual(['\u{1F407}'])
+    // Names that emojibase gives to another emoji: the whole animal, and the button.
+    expect(read(['rabbit', 'rabbit2', 'o2'])).toEqual([
+      '\u{1F430}',
+      '\u{1F407}',
+      '\u{1F17E}\u{FE0F}',
+    ])
     expect(byShortcode.get('happy')).toBeUndefined()
   })
 

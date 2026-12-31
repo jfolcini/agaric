@@ -27,12 +27,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { useNamesHeld } from '@/hooks/usePropertyKeysCache'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
-import { isInlinePropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inline-property-parse'
+import { knownPropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inline-property-parse'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
@@ -76,13 +77,13 @@ export interface AddPropertyPopoverProps {
 const PICKER_ROW_CLASS =
   'data-highlighted:bg-accent data-highlighted:text-accent-foreground coarse:min-h-(--touch-target)'
 
-/** Why `key` is no name for a new property, or null when it is one. */
-function refusedKey(key: string, t: TFunction): string | null {
+/** Why `key` is no name for a property, or null when it is one, or one of `known`. */
+function refusedKey(key: string, known: readonly string[], t: TFunction): string | null {
   if (key === '') return null
   if (isInternalPropertyKey(knownSpelling(key, INTERNAL_PROPERTY_KEYS))) {
     return t('propertiesView.reservedKey', { key })
   }
-  return isInlinePropertyKey(key) ? null : t('propertiesView.keySigns')
+  return knownPropertyKey(key, known) === null ? t('propertiesView.keySigns') : null
 }
 
 export function AddPropertyPopover({
@@ -124,9 +125,11 @@ export function AddPropertyPopover({
 
   // A name that is another spelling of a property's, or the one a property listed
   // or held shows under, is that property.
-  const inUse = [...definitions.map((d) => d.key), ...heldKeys]
+  const typed = typedPropertyKey(defSearch)
+  const namesHeld = useNamesHeld(typed, spaceId)
+  const inUse = [...definitions.map((d) => d.key), ...heldKeys, ...namesHeld]
   const knownKeys = [...inUse, ...NON_DELETABLE_PROPERTIES]
-  const spelled = knownSpelling(typedPropertyKey(defSearch), knownKeys)
+  const spelled = knownSpelling(typed, knownKeys)
   const typedName = foldForSearch(defSearch.trim())
   const shown = inUse.find((key) => foldForSearch(formatPropertyName(key, t)) === typedName)
   const newKey = shown !== undefined && !knownKeys.includes(spelled) ? shown : spelled
@@ -142,7 +145,7 @@ export function AddPropertyPopover({
 
   const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
-  const keyError = searchMatchesExistingDef ? null : refusedKey(newKey, t)
+  const keyError = searchMatchesExistingDef ? null : refusedKey(newKey, inUse, t)
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {

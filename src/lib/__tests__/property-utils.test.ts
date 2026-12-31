@@ -36,6 +36,10 @@ describe('formatPropertyName', () => {
     expect(formatPropertyName('Due_Date', t)).toBe('Due Date')
   })
 
+  it('takes a letter beyond a to z as part of its word', () => {
+    expect(formatPropertyName('größe_über-alles', t)).toBe('Größe Über Alles')
+  })
+
   it('handles empty string', () => {
     expect(formatPropertyName('', t)).toBe('')
   })

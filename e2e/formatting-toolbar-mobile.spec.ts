@@ -161,20 +161,6 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
     await expect(toolbar).toHaveCount(0)
   })
 
-  /**
-   * Regression — a toolbar popover opened with the IME up must be both
-   * fully visible AND usable.
-   *
-   * Turn into's Code-block disclosure expands the language list in place. Anchored
-   * to the pinned toolbar, which sits at the top edge of the keyboard, the menu
-   * once grew past the top of the screen with its upper third clipped away. On
-   * a phone it is a bottom sheet: it rests on the keyboard, stays on
-   * screen, and scrolls to its last row. The anchored cap is pinned on desktop
-   * by `toolbar-and-blocks.spec.ts`.
-   *
-   * The keyboard is raised BEFORE the menu opens — that is the real sequence
-   * (the user is typing, the IME is up, then they tap the toolbar).
-   */
   test('Format has the link button, which links the selected words, and 44 px colours', async ({
     page,
   }) => {
@@ -198,6 +184,20 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
     ).toHaveText('the docs')
   })
 
+  /**
+   * Regression — a toolbar popover opened with the IME up must be both
+   * fully visible AND usable.
+   *
+   * Turn into's Code-block disclosure expands the language list in place. Anchored
+   * to the pinned toolbar, which sits at the top edge of the keyboard, the menu
+   * once grew past the top of the screen with its upper third clipped away. On
+   * a phone it is a bottom sheet: it rests on the keyboard, stays on
+   * screen, and scrolls to its last row. The anchored cap is pinned on desktop
+   * by `toolbar-and-blocks.spec.ts`.
+   *
+   * The keyboard is raised BEFORE the menu opens — that is the real sequence
+   * (the user is typing, the IME is up, then they tap the toolbar).
+   */
   test('a toolbar popover opened with the keyboard up is fully visible and usable', async ({
     page,
   }) => {

@@ -40,7 +40,6 @@ export function DailyView({
     >
       <DaySection
         entry={entry}
-        headingLevel="h2"
         hideHeading
         mode="daily"
         onNavigateToPage={onNavigateToPage}

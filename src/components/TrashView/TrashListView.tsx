@@ -1,12 +1,9 @@
 /**
  * TrashListView — presentational shell for the trash listbox.
  *
- * Wraps ListViewState (loading skeleton + empty-state) plus the
- * filtered "no match" empty state, and renders one TrashRowItem per
- * filtered block. Extracted from TrashView.tsx so the
+ * Wraps ListViewState (loading skeleton + empty-state, or "no match" for a
+ * search) and renders one TrashRowItem per block. Extracted from TrashView.tsx so the
  * orchestrator only composes the filter bar / toolbar / list / dialogs.
- * It also owns the shared `LoadMoreButton`, so the no-match state and the
- * loaded list never show two copies of it.
  *
  * Virtualized: each `TrashRowItem` runs a heavy
  * `renderRichContent` parse plus two `TooltipProvider`s, so rendering
@@ -31,6 +28,7 @@ import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { TrashRowItem } from '@/components/TrashView/TrashRowItem'
+import type { TrashRow } from '@/components/TrashView/TrashRowItem'
 import { Button } from '@/components/ui/button'
 import { listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
@@ -50,8 +48,7 @@ import type { UiCopy } from '@/lib/i18n'
 const ESTIMATED_ROW_HEIGHT = 72
 
 interface TrashListViewProps {
-  blocks: BlockRow[]
-  filteredBlocks: BlockRow[]
+  blocks: TrashRow[]
   loading: boolean
   /**
    * Translated message when the trash load SETTLED IN FAILURE.
@@ -62,7 +59,6 @@ interface TrashListViewProps {
   /** Re-run the failed trash load. Rendered as the error card's Retry. */
   onRetryLoad?: (() => void) | undefined
   debouncedFilter: string
-  /** More trashed rows sit behind the cursor than the filter can see. */
   hasMore: boolean
   onLoadMore: () => void
   focusedIndex: number
@@ -87,7 +83,6 @@ interface TrashListViewProps {
 
 export function TrashListView({
   blocks,
-  filteredBlocks,
   loading,
   loadError,
   onRetryLoad,
@@ -109,7 +104,7 @@ export function TrashListView({
 }: TrashListViewProps): React.ReactElement {
   const { t } = useTranslation()
   const rowsRef = useFocusNear<HTMLDivElement>('[data-trash-item]', (row) =>
-    filteredBlocks.some((block) => row.id === `trash-item-${block.id}`),
+    blocks.some((block) => row.id === `trash-item-${block.id}`),
   )
 
   // Internal scroll-element ref for the virtualizer. The forwarded `ref`
@@ -121,11 +116,11 @@ export function TrashListView({
 
   // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and `TrashRowItem` is not `memo`, so the `VirtualItem` fields and once-bound `measureElement` it receives are re-read every render
   const virtualizer = useVirtualizer({
-    count: filteredBlocks.length,
+    count: blocks.length,
     getScrollElement: () => scrollParentRef.current,
     estimateSize,
     overscan: 5,
-    getItemKey: (index) => filteredBlocks[index]?.id ?? index,
+    getItemKey: (index) => blocks[index]?.id ?? index,
   })
 
   // Keep the keyboard-focused row in view (mirrors DonePanel /
@@ -141,9 +136,9 @@ export function TrashListView({
   useEffect(() => {
     if (focusedIndex === scrolledIndexRef.current) return
     scrolledIndexRef.current = focusedIndex
-    if (focusedIndex < 0 || focusedIndex >= filteredBlocks.length) return
+    if (focusedIndex < 0 || focusedIndex >= blocks.length) return
     virtualizer.scrollToIndex(focusedIndex, { align: 'auto' })
-  }, [focusedIndex, filteredBlocks.length, virtualizer])
+  }, [focusedIndex, blocks.length, virtualizer])
 
   return (
     <ListViewState
@@ -153,108 +148,97 @@ export function TrashListView({
       items={blocks}
       skeleton={<LoadingSkeleton count={2} height="h-14" className="trash-view-loading" />}
       empty={
-        <EmptyState
-          icon={Trash2}
-          picture="trash"
-          message={t('trash.emptyMessage')}
-          description={t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
-        />
-      }
-    >
-      {() =>
-        debouncedFilter && filteredBlocks.length === 0 ? (
+        debouncedFilter ? (
           <EmptyState
             icon={Search}
-            // Name the basis when the filter only saw the loaded pages, so
-            // "no match" doesn't read as "purged".
-            message={
-              hasMore
-                ? t('trash.noMatchLoadedMessage', { count: blocks.length })
-                : t('trash.noMatchMessage')
-            }
+            message={t('trash.noMatchMessage')}
             action={
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onClearFilter}
-                  data-testid="trash-clear-filter-btn"
-                >
-                  <X />
-                  {t('trash.clearFilter')}
-                </Button>
-                <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />
-              </>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onClearFilter}
+                data-testid="trash-clear-filter-btn"
+              >
+                <X />
+                {t('trash.clearFilter')}
+              </Button>
             }
           />
         ) : (
-          <>
-            <ViewListScrollArea
-              className={listCardVariants()}
-              viewportRef={(node: HTMLDivElement | null) => {
-                scrollParentRef.current = node
-                if (typeof ref === 'function') ref(node)
-                else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
-              }}
-              viewportClassName="trash-view-scroll"
-              viewportProps={{
-                className: 'trash-view-list',
-                role: 'grid',
-                'aria-label': t('trash.listLabel'),
-                tabIndex: 0,
-                ...(focusedIndex >= 0 && filteredBlocks[focusedIndex]
-                  ? { 'aria-activedescendant': `trash-item-${filteredBlocks[focusedIndex].id}` }
-                  : {}),
-              }}
-            >
-              {/* Sized spacer: total height of all rows so the scrollbar
+          <EmptyState
+            icon={Trash2}
+            picture="trash"
+            message={t('trash.emptyMessage')}
+            description={t('trash.retention', { days: TOMBSTONE_RETENTION_DAYS })}
+          />
+        )
+      }
+    >
+      {() => (
+        <>
+          <ViewListScrollArea
+            className={listCardVariants()}
+            viewportRef={(node: HTMLDivElement | null) => {
+              scrollParentRef.current = node
+              if (typeof ref === 'function') ref(node)
+              else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node
+            }}
+            viewportClassName="trash-view-scroll"
+            viewportProps={{
+              className: 'trash-view-list',
+              role: 'grid',
+              'aria-label': t('trash.listLabel'),
+              tabIndex: 0,
+              ...(focusedIndex >= 0 && blocks[focusedIndex]
+                ? { 'aria-activedescendant': `trash-item-${blocks[focusedIndex].id}` }
+                : {}),
+            }}
+          >
+            {/* Sized spacer: total height of all rows so the scrollbar
                   reflects the full list while only the windowed slice is
                   mounted. Each `TrashRowItem` is itself absolutely
                   positioned at its virtual offset (mirrors DonePanel /
                   PageBrowser, where the `role="row"` element IS the
                   positioned + measured node so it stays a direct grid child). */}
-              <div
-                ref={rowsRef}
-                className="trash-view-list-inner relative"
-                style={{ height: `${virtualizer.getTotalSize()}px`, width: '100%' }}
-              >
-                {virtualizer.getVirtualItems().map((virtualRow) => {
-                  const block = filteredBlocks[virtualRow.index]
-                  if (!block) return null
-                  return (
-                    <TrashRowItem
-                      key={virtualRow.key}
-                      block={block}
-                      isSelected={selectedIds.has(block.id)}
-                      isFocused={virtualRow.index === focusedIndex}
-                      pageLabel={getPageLabel(block)}
-                      descendantCount={descendantCounts[block.id] ?? 0}
-                      callbacks={callbacks}
-                      onTagClick={onTagClick}
-                      onRowClick={onRowClick}
-                      onToggleSelection={onToggleSelection}
-                      onRestore={onRestore}
-                      onRequestPurge={onRequestPurge}
-                      rowRef={virtualizer.measureElement}
-                      dataIndex={virtualRow.index}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                    />
-                  )
-                })}
-              </div>
-            </ViewListScrollArea>
-            {/* Rendered here, not in the orchestrator, so the no-match empty
-                state above owns the only other copy of this control. */}
-            <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />
-          </>
-        )
-      }
+            <div
+              ref={rowsRef}
+              className="trash-view-list-inner relative"
+              style={{ height: `${virtualizer.getTotalSize()}px`, width: '100%' }}
+            >
+              {virtualizer.getVirtualItems().map((virtualRow) => {
+                const block = blocks[virtualRow.index]
+                if (!block) return null
+                return (
+                  <TrashRowItem
+                    key={virtualRow.key}
+                    block={block}
+                    isSelected={selectedIds.has(block.id)}
+                    isFocused={virtualRow.index === focusedIndex}
+                    pageLabel={getPageLabel(block)}
+                    descendantCount={descendantCounts[block.id] ?? 0}
+                    callbacks={callbacks}
+                    onTagClick={onTagClick}
+                    onRowClick={onRowClick}
+                    onToggleSelection={onToggleSelection}
+                    onRestore={onRestore}
+                    onRequestPurge={onRequestPurge}
+                    rowRef={virtualizer.measureElement}
+                    dataIndex={virtualRow.index}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${virtualRow.start}px)`,
+                    }}
+                  />
+                )
+              })}
+            </div>
+          </ViewListScrollArea>
+          <LoadMoreButton hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} />
+        </>
+      )}
     </ListViewState>
   )
 }

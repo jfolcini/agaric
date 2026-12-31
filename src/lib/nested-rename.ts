@@ -28,20 +28,22 @@ export interface NestedRenamePlan {
 /**
  * The names under `from` at every depth, and what each becomes once `from` is
  * `to`. `names` are all of the space's. Tags nest in any capitals, pages do not.
+ * Of a `folder` none is renamed already, so a page titled `from` is one of those to rename.
  */
 export function planNestedRenames(
   kind: 'pages' | 'tags',
   names: readonly { id: string; name: string }[],
   from: string,
   to: string,
+  folder = false,
 ): NestedRenamePlan {
   // The renamed one itself, which the list can still hold under its old name.
-  const own = new Set([nameKey(from), nameKey(to)])
+  const own = new Set(folder ? [] : [nameKey(from), nameKey(to)])
   const others = names.filter(({ name }) => !own.has(nameKey(name)))
   const fold = (name: string) => (kind === 'tags' ? foldAsciiUppercase(name) : name)
   const prefix = fold(`${from}/`)
   const under = others
-    .filter(({ name }) => fold(name).startsWith(prefix))
+    .filter(({ name }) => fold(name).startsWith(prefix) || (folder && name === from))
     .map(({ id, name }) => ({ id, from: name, to: `${to}${name.slice(from.length)}` }))
     // New capitals can be the ones a nested tag has already.
     .filter((rename) => rename.to !== rename.from)

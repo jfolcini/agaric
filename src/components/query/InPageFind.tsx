@@ -137,6 +137,9 @@ function editBlockMatch(container: Element, match: BlockFindMatch): boolean {
 
 export type InPageFindVariant = 'pane' | 'overlay' | 'embedded'
 
+/** As wide as the strip, and never what makes it wider: the margin takes back the strip's gap. */
+const UNDER_THE_ROW = '-mr-1.5 w-0 min-w-full'
+
 interface InPageFindProps {
   /**
    * Render style. `'pane'` floats at the top of the view's scroller (desktop Ctrl+F).
@@ -769,7 +772,7 @@ export function InPageFind({
           id="in-page-find-error"
           role="alert"
           data-testid="in-page-find-error"
-          className="text-xs text-destructive"
+          className={cn(UNDER_THE_ROW, 'text-xs text-destructive')}
         >
           {regexErrorText(t, regexError)}
         </span>
@@ -778,7 +781,7 @@ export function InPageFind({
         <output
           aria-live="polite"
           data-testid="in-page-find-skipped"
-          className="text-xs text-muted-foreground"
+          className={cn(UNDER_THE_ROW, 'text-xs text-muted-foreground')}
         >
           {t('findInPage.skippedLongPassages', { count: skippedLongNodes })}
         </output>

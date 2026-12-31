@@ -35,14 +35,15 @@
  * as it mounts, and the checkbox's naming the task state to assistive
  * technology.
  *
- * A task marker typed or pasted at the start of a block, `- [ ] ` or a bare
- * `[ ] ` (`[/]`, `[x]`, `[-]`), becomes the block's state once the caret has
- * left the block: block mode's own commit (`commitCheckboxState`) writes the
+ * A task marker typed at the start of a block, `- [ ] ` or a bare `[ ] `
+ * (`[/]`, `[x]`, `[-]`), becomes the block's state on its space, and Ctrl+Z
+ * gives it back as text with the state before. One pasted becomes it with the
+ * paste's save: block mode's own commit (`commitCheckboxState`) writes the
  * state, then the text without the marker. `TODO` stays a word, as in block
  * mode.
  */
 
-import { type Editor, Extension } from '@tiptap/core'
+import { type Editor, Extension, InputRule } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { Decoration, EditorView, NodeView } from '@tiptap/pm/view'
@@ -54,11 +55,13 @@ import {
   type BlockInlineControlsProps,
 } from '@/components/editor/BlockInlineControls'
 import { StaticBlock, type StaticBlockProps } from '@/components/editor/StaticBlock'
+import { checkboxLength, TYPED_CHECKBOX_RE } from '@/editor/extensions/checkbox-input-rule'
+import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
 import { serialize } from '@/editor/markdown-serializer'
 import { selectedBlockIds, shownOf } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
-import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
+import { blockDocJson, blockIndex, PageBlock, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
 import {
   blockDeleteJoins,
@@ -96,6 +99,7 @@ import {
   isClosedTaskState,
   isTodoState,
   TASK_STATE_LABEL_KEYS,
+  taskStateFromMarker,
   type TodoState,
 } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -765,15 +769,61 @@ export function selectionTodo(
  * land on.
  */
 // Configured only through `pageTasks`, so `tasks` is always set.
-const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
+const PageTaskKeys = Extension.create<
+  { tasks: PageTaskSource },
+  { pending: Set<string>; before: MarkerBefore; given: GivenByMarker<TodoState | null> }
+>({
   name: 'pageTaskKeys',
   // Ahead of the list keys' Enter (a `- [ ] ` being typed is a bullet with a task's text), page mode's
   // own (`PageKeys`) and the hard break's Mod-Enter.
   priority: 1002,
+  addStorage: () => ({
+    // The tasks made here whose state waits for the save that makes the block.
+    pending: new Set(),
+    before: new MarkerBefore((state) => checkboxLength(state) > 0),
+    given: new GivenByMarker(),
+  }),
+  addInputRules() {
+    const { editor, storage } = this
+    const { tasks } = this.options
+    return [
+      new InputRule({
+        find: TYPED_CHECKBOX_RE,
+        // Backspace takes the checkbox off, as it does a list block's marker.
+        undoable: false,
+        handler: ({ state, match }) => {
+          const { $from } = state.selection
+          const id = fromBlockId(state)
+          const todoState = taskStateFromMarker(match[1] || ' ')
+          if (id === null || todoState === null || !inOwnTextblock($from)) return null
+          if ($from.index(1) !== 0 || $from.parent.type.name !== 'paragraph') return null
+          if (storage.before.isIn(state, editor.state)) return null
+          state.tr.delete($from.start(), $from.start() + checkboxLength(state))
+          storage.given.give(
+            id,
+            (tasks.blockOf(id)?.todo_state ?? null) as TodoState | null,
+            todoState,
+          )
+          storage.pending.add(id)
+          void Promise.resolve(tasks.setTask(id, todoState)).finally(() =>
+            storage.pending.delete(id),
+          )
+          return undefined
+        },
+      }),
+    ]
+  },
+  onTransaction({ editor: { state }, transaction }) {
+    if (!transaction.docChanged || transaction.getMeta(REMOTE_PATCH) === true) return
+    const given = this.storage.given.changed(transaction, state, (doc, id) => {
+      const index = blockIndex(doc, id)
+      return index !== null && leadingTask(doc.child(index)) !== null
+    })
+    for (const [id, todoState] of given) void this.options.tasks.setTask(id, todoState)
+  },
   addKeyboardShortcuts() {
     const { tasks } = this.options
-    // The tasks Enter made whose state waits for the save that makes the block.
-    const pending = new Set<string>()
+    const { pending } = this.storage
     const isTask = (id: string): boolean =>
       pending.has(id) || (tasks.blockOf(id)?.todo_state ?? null) !== null
     /** Take block `id`'s checkbox off, leaving its date and priority; whether it had one. */
@@ -804,7 +854,7 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
         const id = fromBlockId(state)
         if (pickerHasChoice(editor) || id === null) return false
         const block = state.selection.$from.node(1)
-        // A marker typed in the block counts: it becomes the task as the caret leaves.
+        // A marker the block holds as text counts, as one pasted: it is to become the task.
         if (!isTask(id) && leadingTask(block) === null) return false
         if (serialize(blockDocJson(block)).trim() === '') return leaveTask(id)
         const before = idsIn(state)
@@ -838,6 +888,7 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
     const { tasks } = this.options
     const gate = gateOf(this.editor)
     return [
+      this.storage.before.plugin(),
       new Plugin({
         // The caret's block shows its controls at once, which its keys change.
         view: () => ({

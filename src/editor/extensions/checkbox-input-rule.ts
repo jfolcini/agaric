@@ -17,7 +17,8 @@
  * rule. Text that comes in one piece with the checkbox's space, as a phone's
  * keyboard sends it, stays after it.
  *
- * Ctrl+Z gives the checkbox back as text, and with it the state the block had (`onCheckbox(null)`).
+ * Ctrl+Z gives the checkbox back as text, and with it the state the block had (`onCheckbox(null)`)
+ * and the list style the task took off (`onListStyle`).
  */
 
 import { Extension, InputRule } from '@tiptap/core'
@@ -25,13 +26,16 @@ import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { type EditorState, TextSelection } from '@tiptap/pm/state'
 
+import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
 import { GivenByMarker, MarkerBefore } from '@/editor/extensions/typed-marker'
+import type { ListStyle } from '@/lib/list-style'
 import type { TodoState } from '@/lib/task-states'
 import { taskStateFromMarker } from '@/lib/task-states'
 
 export interface CheckboxInputRuleOptions {
   /** The typed state; `null` puts back the one the block had before it. */
   onCheckbox: ((state: TodoState | null) => void) | null
+  onListStyle: ((style: ListStyle) => void) | null
 }
 
 /** A checkbox of the shared alphabet and its space; group 1 is the marker. */
@@ -51,8 +55,11 @@ const BARE_RE = new RegExp(`^${CHECKBOX}${REST}`)
 
 const STARTS_RE = new RegExp(`^(?:- )?${CHECKBOX}`)
 
+/** Either, for page mode's rule (`page-tasks.ts`). */
+export const TYPED_CHECKBOX_RE = new RegExp(`^(?:- )?${CHECKBOX}${REST}`)
+
 /** How long the checkbox is that the textblock starts with before the caret, or 0. */
-function checkboxLength({ selection: { $from } }: EditorState): number {
+export function checkboxLength({ selection: { $from } }: EditorState): number {
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC')
   return STARTS_RE.exec(before)?.[0].length ?? 0
 }
@@ -69,12 +76,12 @@ const THE_BLOCK = ''
 
 export const CheckboxInputRule = Extension.create<
   CheckboxInputRuleOptions,
-  { before: MarkerBefore; given: GivenByMarker<TodoState | null> }
+  { before: MarkerBefore; given: GivenByMarker<{ state: TodoState | null; style: ListStyle }> }
 >({
   name: 'checkboxInputRule',
 
   addOptions() {
-    return { onCheckbox: null }
+    return { onCheckbox: null, onListStyle: null }
   },
 
   addStorage() {
@@ -96,7 +103,8 @@ export const CheckboxInputRule = Extension.create<
     const fire = (match: RegExpMatchArray): void => {
       const todoState = taskStateFromMarker(match[1] || ' ')
       if (!todoState) return
-      storage.given.give(THE_BLOCK, null, todoState)
+      const { style } = listMarkerOf(editor.state)
+      storage.given.give(THE_BLOCK, { state: null, style }, { state: todoState, style: 'none' })
       this.options.onCheckbox?.(todoState)
     }
 
@@ -163,8 +171,10 @@ export const CheckboxInputRule = Extension.create<
       if (isHistoryTransaction(transaction)) given.forget()
       return
     }
-    for (const [, state] of given.changed(transaction, this.editor.state, startsWithCheckbox)) {
-      this.options.onCheckbox?.(state)
+    for (const [, had] of given.changed(transaction, this.editor.state, startsWithCheckbox)) {
+      this.options.onCheckbox?.(had.state)
+      // Out of this dispatch, as `ListStyleInputRule`'s: the marker the write shows is one too.
+      if (had.style !== 'none') queueMicrotask(() => this.options.onListStyle?.(had.style))
     }
   },
 })

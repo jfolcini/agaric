@@ -8,6 +8,8 @@ export const pageSource: Record<string, string> = {
   'pageSource.edit': 'Editar como Markdown',
   'pageSource.editorLabel': 'Código-fonte Markdown',
   'pageSource.blockMenuTip': 'Ações para o bloco no cursor',
+  'pageSource.hintTouch':
+    'Uma linha em branco separa os blocos; itens de lista não precisam dela. “Nova linha”, na barra de ferramentas, inicia uma nova linha no mesmo bloco. Apagar as linhas de um bloco o exclui, e juntar dois blocos exclui o segundo.',
   'pageSource.hint':
     'Uma linha em branco separa os blocos; itens de lista não precisam dela. Enter inicia um novo bloco e Shift+Enter uma nova linha no mesmo bloco. Cada bloco mantém seu id enquanto você o edita, e um bloco que você recorta e cola é movido. Apagar as linhas de um bloco o exclui, e juntar dois blocos exclui o segundo. Esc sai do editor, perguntando antes se você fez alterações.',
   'pageSource.draftRestored': 'Suas edições não salvas foram restauradas.',

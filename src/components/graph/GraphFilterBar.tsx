@@ -36,6 +36,7 @@ import {
 } from '@/lib/graph-filters'
 import { logger } from '@/lib/logger'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /**
@@ -201,14 +202,18 @@ export interface GraphFilterBarProps {
 // ---------------------------------------------------------------------------
 
 /** Human-readable label for a single filter (used inside the pill). */
-function filterLabel(filter: GraphFilter, t: TFunction): string {
+function filterLabel(filter: GraphFilter, t: TFunction, tagName: (id: string) => string): string {
   switch (filter.type) {
     case 'tag': {
       // Robustness: an empty set is a match-everything no-op (the Add-filter
       // form prevents constructing one); never render 'Tag: 0'.
-      return filter.tagIds.length === 0
-        ? t('graph.filter.tag')
-        : `${t('graph.filter.tag')}: ${filter.tagIds.length}`
+      const [first, ...rest] = filter.tagIds.map(tagName)
+      if (first === undefined) return t('graph.filter.tag')
+      const names =
+        rest.length > 1
+          ? t('graph.filter.tagsMore', { name: first, more: rest.length })
+          : [first, ...rest].join(', ')
+      return `${t('graph.filter.tag')}: ${names}`
     }
     case 'status': {
       return filter.values.length === 0
@@ -437,6 +442,10 @@ export function GraphFilterBar({
     onFiltersChange([])
   }, [onFiltersChange])
 
+  const tagName = useResolveStore((s) => s.resolveTitle)
+  // The names arrive after a start that restores the filters.
+  useResolveStore((s) => s.version)
+
   const hasFilters = filters.length > 0
   const showingCount =
     typeof totalCount === 'number' &&
@@ -476,7 +485,7 @@ export function GraphFilterBar({
   // On a phone the journal filter is a switch, so the chips and the count are the filters the user added.
   const shown = onPhone ? filters.filter((f) => f.type !== 'excludeJournal') : filters
   const chips = shown.map((filter) => {
-    const label = filterLabel(filter, t)
+    const label = filterLabel(filter, t, tagName)
     return (
       <FilterPill
         key={`${filter.type}-${getGraphFilterKey(filter)}`}

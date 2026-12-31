@@ -80,11 +80,13 @@ export const shortcuts: Record<string, string> = {
   // Settings › Keyboard. atLink is a condition: when the text cursor is on a link.
   'keyboard.moveToPreviousBlock': 'Move to previous block',
   'keyboard.moveToNextBlock': 'Move to next block',
+  'keyboard.scrollPage': 'Scroll a page, the caret with it',
+  'keyboard.goToPageEdge': 'Go to the block’s start / end, then to the page’s',
   'keyboard.followLink': 'Follow the link',
   'keyboard.condition.atLink': 'At a page link or block reference',
 
   // Translators: Editing section: action labels for keys used while typing in a block. "Indent" /
-  // "Dedent" move the block one level right / left in the outline; "children" are the blocks
+  // "Outdent" move the block one level right / left in the outline; "children" are the blocks
   // nested under it. TODO, DOING, DONE and CANCELLED are task-state keywords; keep them.
   'keyboard.saveBlockAndClose': 'Save block and add a new block below',
   'keyboard.leaveBlockAndSelect': 'Save block, close editor and select the block',
@@ -93,7 +95,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.mergeWithPrevious': 'Merge with previous',
   'keyboard.mergeWithNext': 'Merge with next',
   'keyboard.indentBlock': 'Indent block',
-  'keyboard.dedentBlock': 'Dedent block',
+  'keyboard.dedentBlock': 'Outdent block',
   'keyboard.cycleTaskState': 'Cycle task state (TODO → DOING → DONE → CANCELLED → none)',
   'keyboard.collapseExpandChildren': 'Collapse / expand children',
   'keyboard.insertOrEditLink': 'Insert or edit external link',
@@ -404,8 +406,9 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.tabIndents': 'When Tab indents blocks is on',
   'keyboard.peekBlockRef': 'Preview the referenced block',
   'keyboard.condition.blockRefFocused': 'When a block reference has focus',
-  'keyboard.trashRestoreSelected': 'Restore the selected items',
+  'keyboard.trashRestoreSelected': 'Restore the selected items, or the one at the cursor',
   'keyboard.trashPurgeSelected': 'Delete the selected items permanently',
+  'keyboard.condition.inTrash': 'In Trash',
   'keyboard.condition.trashSelection': 'In Trash, with items selected',
   'keyboard.paletteOpenInNewTab': 'Open the result in a new tab',
   'keyboard.paletteRunNthRow': 'Run the Nth result',

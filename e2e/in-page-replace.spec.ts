@@ -66,9 +66,7 @@ async function openReplace(page: Page) {
 }
 
 test.describe('In-page replace @pages @search @editor', () => {
-  test('replaces one and all in a long page, and one Ctrl+Z undoes a replace all', async ({
-    page,
-  }) => {
+  test('replaces one and all in a long page, and leaves a link’s label', async ({ page }) => {
     await waitForBoot(page)
     const pageId = await seedLongPage(page)
     await openPage(page, TITLE)
@@ -91,33 +89,36 @@ test.describe('In-page replace @pages @search @editor', () => {
     await expect.poll(() => storedCount(page, pageId, 'row 4 pin')).toBe(1)
 
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(bar.status).toHaveText(
-      'Replaced 39 matches · 1 in a link, tag or reference left as it is',
-    )
+    await expect(bar.status).toHaveText('39 replaced · 1 in a link, tag or reference left as it is')
     await expect(bar.counter).toHaveText('1 of 1')
 
     await reopenPage(page, TITLE)
     expect(await storedCount(page, pageId, 'pin')).toBe(40)
     expect(await storedCount(page, pageId, 'needle')).toBe(1)
     await expect(page.getByText('row 4 pin', { exact: true })).toBeVisible()
+  })
 
-    // A second replace all, then one Ctrl+Z puts every block it changed back.
-    const again = await openReplace(page)
-    await again.find.fill('pin')
-    await expect(again.counter).toHaveText('1 of 40')
-    await again.replace.fill('thread')
+  test('one Ctrl+Z undoes a replace all in a long page', async ({ page }) => {
+    await waitForBoot(page)
+    const pageId = await seedLongPage(page)
+    await openPage(page, TITLE)
+
+    const bar = await openReplace(page)
+    await bar.find.fill('needle')
+    await expect(bar.counter).toHaveText('1 of 41')
+    await bar.replace.fill('thread')
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(again.status).toHaveText('Replaced 40 matches')
+    await expect(bar.status).toHaveText('40 replaced · 1 in a link, tag or reference left as it is')
     await expect.poll(() => storedCount(page, pageId, 'thread')).toBe(40)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('toolbar', { name: /find/i })).toHaveCount(0)
     await page.keyboard.press('Control+z')
-    await expect.poll(() => storedCount(page, pageId, 'pin')).toBe(40)
+    await expect.poll(() => storedCount(page, pageId, 'needle')).toBe(41)
     expect(await storedCount(page, pageId, 'thread')).toBe(0)
 
     await reopenPage(page, TITLE)
-    expect(await storedCount(page, pageId, 'pin')).toBe(40)
-    await expect(page.getByText('row 4 pin', { exact: true })).toBeVisible()
+    expect(await storedCount(page, pageId, 'needle')).toBe(41)
+    await expect(page.getByText('row 4 needle', { exact: true })).toBeVisible()
   })
 
   test('replaces in page mode, through its editor', async ({ page }) => {
@@ -148,7 +149,7 @@ test.describe('In-page replace @pages @search @editor', () => {
     await expect(bar.counter).toHaveText('1 of 2')
     await bar.replace.fill('pin')
     await page.getByRole('button', { name: 'Replace all' }).click()
-    await expect(bar.status).toHaveText('Replaced 2 matches')
+    await expect(bar.status).toHaveText('2 replaced')
     await expect(page.getByTestId('page-mode-editor')).toContainText('one pin here')
     // Find ran again: a second Replace all on the old matches would overwrite `pin th`.
     await expect(bar.counter).toHaveText('0 of 0')

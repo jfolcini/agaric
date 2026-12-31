@@ -22,6 +22,8 @@ pub(super) struct ImportFile<'a> {
     pub(super) vault_files: &'a [VaultFile],
     /// A folder's note: the paths of the pick's notes.
     pub(super) vault_notes: Option<&'a [String]>,
+    /// The names beyond a to z the space has.
+    pub(super) property_names: &'a PropertyNames,
 }
 
 /// The page an import writes its file into, open in `tx`: the page it
@@ -220,30 +222,32 @@ pub(super) async fn merge_into_page(
         .collect();
     let content = outline.map_or(file.content, |outline| outline.text.as_str());
     let stripped = import::strip_title_heading(content, file.title);
-    let mut source = merge_source(&stripped, &vault, &held, &own);
-    let (text, mut anchors) = anchor_free(&source.text);
+    let mut source = merge_source(&stripped, &vault, &held, &own, file.property_names);
+    let names = file.property_names;
+    let (text, mut anchors) = anchor_free(&source.text, names);
     let placeholders = outline.map(|_| anchors.clone());
     for anchor in &mut anchors {
         if anchor.as_deref().is_some_and(|id| !own.contains(id)) {
             *anchor = None;
         }
     }
-    let (text, named) = strip_named_anchors(&text);
-    let mut line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &text, &anchors);
+    let (text, named) = strip_named_anchors(&text, names);
+    let mut line_ids =
+        pair_unanchored_lines(&buffer.text, &buffer.line_ids, &text, &anchors, names);
     let mut text = text;
     if !named.is_empty() {
         // The links to a name are refs to its block once its line has paired,
         // and the lines holding them pair again as refs.
-        let (linked, fresh) = link_named_anchors(&text, file.title, &named, &line_ids);
-        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
+        let (linked, fresh) = link_named_anchors(&text, file.title, &named, &line_ids, names);
+        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors, names);
         (text, source.named) = (linked, fresh);
     }
     if let (Some(outline), Some(placeholders)) = (outline, &placeholders) {
         // A block's placeholder is the id of the block its line paired with,
         // and the lines holding refs to it pair again as refs.
         let (linked, fresh, folds) =
-            link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed);
-        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors);
+            link_outline_ids(&text, placeholders, &line_ids, &outline.collapsed, names);
+        line_ids = pair_unanchored_lines(&buffer.text, &buffer.line_ids, &linked, &anchors, names);
         text = linked;
         source.named.extend(fresh);
         source.collapsed = folds;

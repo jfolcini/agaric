@@ -63,7 +63,7 @@ function FilterSyntaxBody() {
       <p>
         <Trans i18nKey="search.help.filter.intro" components={{ mono }} />
       </p>
-      <table className="w-full text-xs font-mono">
+      <table className="w-full text-sm [&_td]:py-1 [&_td]:align-top">
         <thead>
           <tr className="text-left">
             <th className="pr-3">{t('search.help.filter.col.token')}</th>
@@ -72,87 +72,87 @@ function FilterSyntaxBody() {
         </thead>
         <tbody>
           <tr>
-            <td className="pr-3">tag:#name</td>
+            <td className="pr-3 font-mono">tag:#name</td>
             <td>{t('search.help.filter.cell.tagName')}</td>
           </tr>
           <tr>
-            <td className="pr-3">#name</td>
+            <td className="pr-3 font-mono">#name</td>
             <td>{t('search.help.filter.cell.bareTag')}</td>
           </tr>
           <tr>
-            <td className="pr-3">under:#name</td>
+            <td className="pr-3 font-mono">under:#name</td>
             <td>{t('search.help.filter.cell.underTag')}</td>
           </tr>
           <tr>
-            <td className="pr-3">not-tag:#name</td>
+            <td className="pr-3 font-mono">not-tag:#name</td>
             <td>{t('search.help.filter.cell.notTag')}</td>
           </tr>
           <tr>
-            <td className="pr-3">path:GLOB</td>
+            <td className="pr-3 font-mono">path:GLOB</td>
             <td>{t('search.help.filter.cell.path')}</td>
           </tr>
           <tr>
-            <td className="pr-3">not-path:GLOB</td>
+            <td className="pr-3 font-mono">not-path:GLOB</td>
             <td>{t('search.help.filter.cell.notPath')}</td>
           </tr>
           <tr>
-            <td className="pr-3">state:VALUE</td>
+            <td className="pr-3 font-mono">state:VALUE</td>
             <td>{t('search.help.filter.cell.state')}</td>
           </tr>
           <tr>
-            <td className="pr-3">priority:VALUE</td>
+            <td className="pr-3 font-mono">priority:VALUE</td>
             <td>{t('search.help.filter.cell.priority')}</td>
           </tr>
           <tr>
-            <td className="pr-3">due:RANGE</td>
+            <td className="pr-3 font-mono">due:RANGE</td>
             <td>{t('search.help.filter.cell.due')}</td>
           </tr>
           <tr>
-            <td className="pr-3">scheduled:RANGE</td>
+            <td className="pr-3 font-mono">scheduled:RANGE</td>
             <td>{t('search.help.filter.cell.scheduled')}</td>
           </tr>
           <tr>
-            <td className="pr-3">edited:RANGE</td>
+            <td className="pr-3 font-mono">edited:RANGE</td>
             <td>{t('search.help.filter.cell.edited')}</td>
           </tr>
           <tr>
-            <td className="pr-3">created:RANGE</td>
+            <td className="pr-3 font-mono">created:RANGE</td>
             <td>{t('search.help.filter.cell.created')}</td>
           </tr>
           <tr>
-            <td className="pr-3">prop:KEY=VALUE</td>
+            <td className="pr-3 font-mono">prop:KEY=VALUE</td>
             <td>{t('search.help.filter.cell.prop')}</td>
           </tr>
           <tr>
-            <td className="pr-3">prop:KEY&gt;=VALUE</td>
+            <td className="pr-3 font-mono">prop:KEY&gt;=VALUE</td>
             <td>{t('search.help.filter.cell.propCompare')}</td>
           </tr>
           <tr>
-            <td className="pr-3">not-prop:KEY=VALUE</td>
+            <td className="pr-3 font-mono">not-prop:KEY=VALUE</td>
             <td>{t('search.help.filter.cell.notProp')}</td>
           </tr>
           <tr>
-            <td className="pr-3">block-type:VALUE</td>
+            <td className="pr-3 font-mono">block-type:VALUE</td>
             <td>{t('search.help.filter.cell.blockType')}</td>
           </tr>
           <tr>
-            <td className="pr-3">links-to:[[NAME]]</td>
+            <td className="pr-3 font-mono">links-to:[[NAME]]</td>
             <td>{t('search.help.filter.cell.linksTo')}</td>
           </tr>
           <tr>
-            <td className="pr-3">linked-from:[[NAME]]</td>
+            <td className="pr-3 font-mono">linked-from:[[NAME]]</td>
             <td>{t('search.help.filter.cell.linkedFrom')}</td>
           </tr>
           <tr>
-            <td className="pr-3">"phrase"</td>
+            <td className="pr-3 font-mono">"phrase"</td>
             <td>{t('search.help.filter.cell.phrase')}</td>
           </tr>
           <tr>
-            <td className="pr-3">AND / OR / NOT</td>
+            <td className="pr-3 font-mono">AND / OR / NOT</td>
             <td>{t('search.help.filter.cell.boolean')}</td>
           </tr>
           <tr>
-            <td className="pr-3">OR / NOT / ( )</td>
+            <td className="pr-3 font-mono">OR / NOT / ( )</td>
             <td>{t('search.help.filter.cell.booleanFilters')}</td>
           </tr>
         </tbody>
@@ -202,7 +202,7 @@ function TogglesBody() {
   return (
     <div className="text-muted-foreground text-sm space-y-2">
       <p>{t('search.help.toggles.intro')}</p>
-      <table className="w-full text-xs font-mono">
+      <table className="w-full text-sm [&_td]:py-1 [&_td]:align-top">
         <thead>
           <tr className="text-left">
             <th className="pr-3">{t('search.help.toggles.col.icon')}</th>

@@ -266,3 +266,28 @@ export function findFoldedMatch(
   // Defensive fallback: should not happen for well-formed input.
   return null
 }
+
+/** Whether `haystack` holds every word of `typed`, in any order. */
+export function matchesWordsFolded(haystack: string, typed: string): boolean {
+  const text = foldForSearch(haystack)
+  return foldForSearch(typed)
+    .split(/\s+/)
+    .every((word) => text.includes(word))
+}
+
+/** Where `typed` stands in `text`, or each of its words where they do not stand together. */
+export function findFoldedWords(text: string, typed: string): { start: number; length: number }[] {
+  const whole = findFoldedMatch(text, typed)
+  const found = whole
+    ? [whole]
+    : typed.split(/\s+/).flatMap((word) => findFoldedMatch(text, word) ?? [])
+  // Of two that start together the longer one, and none that starts in another.
+  let end = 0
+  return found
+    .toSorted((a, b) => a.start - b.start || b.length - a.length)
+    .filter(({ start, length }) => {
+      if (start < end || length === 0) return false
+      end = start + length
+      return true
+    })
+}

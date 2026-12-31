@@ -63,6 +63,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { selectPageFiltersForSpace, usePageBrowserFiltersStore } from '@/stores/pageBrowserFilters'
 import { type PageRef, useRecentPagesStore } from '@/stores/recent-pages'
+import { getRecentSearches } from '@/stores/recent-searches'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useSyncStore } from '@/stores/sync'
@@ -1121,6 +1122,21 @@ describe('CommandPalette — click semantics', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
+  it('a finger that scrolls the results takes the focus off the field', async () => {
+    mockedSearchBlocksPartitioned.mockResolvedValue(
+      partitionedResp([makePageRow('PAGE_A', 'Alpha')], []),
+    )
+    render(<CommandPalette />)
+    openPalette()
+    const input = screen.getByTestId('command-palette-input')
+    act(() => input.focus())
+    fireEvent.change(input, { target: { value: 'alpha' } })
+    fireEvent.touchMove(await screen.findByTestId('palette-page-header-PAGE_A'), {
+      changedTouches: [{ clientX: 0, clientY: 0 }],
+    })
+    expect(input).not.toHaveFocus()
+  })
+
   describe('opened for a new tab (Ctrl+T)', () => {
     /** The palette with one page and one block on screen, over one open tab. */
     async function openForNewTab(newTab = true) {
@@ -1155,6 +1171,15 @@ describe('CommandPalette — click semantics', () => {
       expect(openTabs()).toEqual(['CUR', 'PAGE_A'])
       expect(useTabsStore.getState().activeTabIndex).toBe(1)
       expect(useNavigationStore.getState().selectedBlockId).toBe('BLOCK_42')
+    })
+
+    it.each([
+      ['palette-block-BLOCK_42', ['alpha']],
+      ['palette-page-header-PAGE_A', []],
+    ])('remembers the words a block was found by, not a page’s name: %s', async (row, words) => {
+      await openForNewTab()
+      fireEvent.click(screen.getByTestId(row))
+      expect(getRecentSearches()).toEqual(words)
     })
 
     it('leaves Ctrl+click opening behind', async () => {
@@ -2268,6 +2293,16 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     expect(useCommandPaletteStore.getState().query).toBe('')
   })
 
+  it('shows no keys for Quick capture where no system key opens it', async () => {
+    onAndroid()
+    render(<CommandPalette />)
+    openPalette()
+    fireEvent.click(screen.getByTestId('palette-mode-chip'))
+    const row = await screen.findByTestId('palette-cmd-quick-capture')
+    expect(within(row).queryByTestId('palette-cmd-shortcut-quick-capture')).toBeNull()
+    expect(screen.getByTestId('palette-cmd-shortcut-focusSearch')).toBeInTheDocument()
+  })
+
   it.each(MOD_BY_PLATFORM)(
     'renders an inline shortcut chip for commands with a shortcutId (Phase 1) on %s',
     async (platform, mod) => {
@@ -2283,6 +2318,10 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
       // `Ctrl` is the platform mod key.
       expect(chip.tagName).toBe('KBD')
       expect(chip).toHaveTextContent(mod === '⌘' ? '⌘⇧F' : 'Ctrl+Shift+F')
+      // The system holds Quick capture's.
+      expect(screen.getByTestId('palette-cmd-shortcut-quick-capture')).toHaveTextContent(
+        mod === '⌘' ? '⌘⌥N' : 'Ctrl+Alt+N',
+      )
     },
   )
 

@@ -21,10 +21,13 @@ pub(super) struct NewNamedBlock {
 /// `text` with each Obsidian `^name` marker taken off the block it ends, and
 /// each such block's name by the line it starts on. A page's own id is no
 /// name: [`anchor_free`] has read those.
-pub(super) fn strip_named_anchors(text: &str) -> (String, Vec<(usize, String)>) {
+pub(super) fn strip_named_anchors(
+    text: &str,
+    names: &PropertyNames,
+) -> (String, Vec<(usize, String)>) {
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
     let mut named = Vec::new();
-    for block in import::parse_document_outline(text).blocks {
+    for block in import::parse_document_outline_of(text, names).blocks {
         let (Some(name), Some(start)) = (block.block_anchor, block.line) else {
             continue;
         };
@@ -51,6 +54,7 @@ pub(super) fn link_named_anchors(
     title: &str,
     named: &[(usize, String)],
     line_ids: &[Option<String>],
+    names: &PropertyNames,
 ) -> (String, Vec<NewNamedBlock>) {
     let mut fresh = Vec::new();
     let ids: HashMap<&str, String> = named
@@ -64,7 +68,7 @@ pub(super) fn link_named_anchors(
             (name.as_str(), id)
         })
         .collect();
-    let outline = import::parse_document_outline(text).blocks;
+    let outline = import::parse_document_outline_of(text, names).blocks;
     let code: HashSet<usize> = outline
         .iter()
         .filter(|block| block.is_code)
@@ -84,7 +88,7 @@ pub(super) fn link_named_anchors(
         })
         .collect();
     let linked = linked.join("\n");
-    let contents = import::parse_document_outline(&linked).blocks;
+    let contents = import::parse_document_outline_of(&linked, names).blocks;
     let fresh = fresh
         .into_iter()
         .filter_map(|(line, placeholder)| {
@@ -158,7 +162,8 @@ pub(super) async fn new_block_ids(
         return Ok(Vec::new());
     }
     let buffer = get_page_buffer_inner(ctx.pool, &ctx.page_id).await?;
-    let blocks = import::parse_document_outline(&buffer.text).blocks;
+    let names = buffer.property_names.iter().map(String::as_str).collect();
+    let blocks = import::parse_document_outline_of(&buffer.text, &names).blocks;
     Ok(fresh
         .iter()
         .map(|named| {
@@ -200,4 +205,27 @@ async fn replace_in_page(
         op_refs.extend(capture_op_refs(edit).await?.op_refs);
     }
     Ok(op_refs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A property line under a name beyond a to z is no text of its block, so
+    /// a marker above it still ends the block.
+    #[test]
+    fn a_marker_above_a_property_beyond_a_to_z_is_the_blocks() {
+        let text = "see [[#^mark]]\n\ntable ^mark\n  Größe:: 5\n";
+        let names = ["Größe"].into_iter().collect();
+
+        let (stripped, named) = strip_named_anchors(text, &names);
+        assert_eq!(stripped, "see [[#^mark]]\n\ntable\n  Größe:: 5\n");
+        assert_eq!(named, [(2, "mark".to_owned())]);
+
+        let ids = vec![None; stripped.split('\n').count()];
+        let (linked, fresh) = link_named_anchors(&stripped, "Plan", &named, &ids, &names);
+        assert_eq!(fresh.len(), 1);
+        assert_eq!(fresh[0].content, "table");
+        assert!(linked.starts_with(&format!("see (({}))\n", fresh[0].placeholder)));
+    }
 }

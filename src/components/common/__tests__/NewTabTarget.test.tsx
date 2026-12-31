@@ -373,6 +373,22 @@ describe('NewTabTarget', () => {
       expect(rows.map((row) => row.textContent)).toEqual(['Open in new tab', 'Tomorrow'])
     })
 
+    it('has them alone on what is no page', async () => {
+      render(
+        <NewTabTarget
+          pageId={null}
+          title="Money"
+          items={[{ icon: null, label: 'Rename', onSelect: onItem }]}
+          menuTitle="Folder actions"
+        >
+          <button type="button">Money</button>
+        </NewTabTarget>,
+      )
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Money' }))
+      const items = await screen.findAllByRole('menuitem')
+      expect(items.map((item) => item.textContent)).toEqual(['Rename'])
+    })
+
     it.each([
       ['a phone', 500, 'dialog', 'button'],
       ['a desktop', 1280, 'menu', 'menuitem'],

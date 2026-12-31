@@ -42,6 +42,7 @@ import {
   holdScroll,
   placeOf,
   type ScrollPlace,
+  placeToKeep,
   scrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
@@ -410,7 +411,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       pageModeRef.current?.cursor()?.blockId ?? useBlockStore.getState().focusedBlockId
     const top = document.getElementById('main-content')?.scrollTop ?? 0
     // At its top a page shows its title, and the buffer what comes before the blocks.
-    const place = (caretIn && placeOf(caretIn)) || (top === 0 ? null : scrollPlace())
+    const place = (caretIn && placeOf(caretIn)) || placeToKeep()
     // Page mode's unsaved text first, or the buffer would load without it.
     afterFlush(() => {
       if (!isShown()) return
@@ -675,9 +676,10 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         </PageLoadGate>
       )}
 
-      {/* Below a canvas there is nothing: it takes the height the view has left. */}
+      {/* Below a canvas there is nothing: it takes the height the view has left.
+          Find reads the page's own text, which none of this is. */}
       {!canvasShown && (
-        <div data-slot="below-notes" className="contents">
+        <div data-slot="below-notes" data-find-skip className="contents">
           <PageOutlineFooter
             pageId={pageId}
             pageTitle={title}

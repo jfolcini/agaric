@@ -44,15 +44,15 @@ export interface SavedViewsDropdownProps<V extends NamedView> {
   renderViewActions?: ((view: V, close: () => void) => React.ReactNode) | undefined
   /** Saves under the name the dialog takes; resolves to why that name is refused. */
   onSaveCurrentView: (name: string) => Promise<string | null>
-  /** The view the query on screen comes from and no longer matches, which can take the changes. */
-  changedView?: V | null | undefined
-  onSaveChanges?: ((view: V) => void) | undefined
+  /** The view the list or query on screen comes from and no longer matches, which can take the changes. */
+  changedView: V | null
+  onSaveChanges: (view: V) => void
   /**
    * Replaces the labelled "Saved views" button. The phone Pages header passes
    * its ⋮ button, which turns this popover into the header's overflow menu.
    */
   trigger?: React.ReactElement | undefined
-  /** False hides "Save current view…", for a list with nothing to save. */
+  /** False hides "Save current view…" and *Save changes*, for a list with nothing to save. */
   canSaveCurrentView?: boolean
   /** Extra rows below the saved views, after a separator. */
   children?: ((close: () => void) => React.ReactNode) | undefined
@@ -154,12 +154,12 @@ export function SavedViewsDropdown<V extends NamedView>({
           <Separator className="my-1" />
         </>
       )}
-      {changedView && (
+      {canSaveCurrentView && changedView && (
         <>
           <PopoverMenuItem
             onClick={() => {
               setOpen(false)
-              onSaveChanges?.(changedView)
+              onSaveChanges(changedView)
             }}
           >
             <Save aria-hidden="true" />

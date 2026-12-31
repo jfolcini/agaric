@@ -240,7 +240,9 @@ test.describe('Markdown syntax revealed around the cursor in page mode (#5974) @
     const saved = ['first **bold**', 'bold end', 'Title', 'see label x']
     await expect.poll(() => stored(page, pageId)).toEqual(saved)
     await reopenPage(page, TITLE)
-    await expect(page.getByTestId('block-static')).toHaveCount(4)
+    await expect
+      .poll(() => shownText(page))
+      .toEqual(['first bold', 'bold end', 'Title', 'see label x'])
     expect(await stored(page, pageId)).toEqual(saved)
   })
 

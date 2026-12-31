@@ -123,10 +123,10 @@
       "has_more": false,
       "name": "page_history_alpha_newest_first",
       "rows": [
-        "delete_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "delete_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -136,8 +136,8 @@
       "has_more": true,
       "name": "page_history_alpha_page_1",
       "rows": [
-        "delete_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "delete_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -147,8 +147,8 @@
       "has_more": false,
       "name": "page_history_alpha_page_2",
       "rows": [
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -158,9 +158,9 @@
       "has_more": false,
       "name": "page_history_alpha_edits_only",
       "rows": [
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -170,8 +170,8 @@
       "has_more": false,
       "name": "page_history_beta_subtree_only",
       "rows": [
-        "set_property#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "set_property#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -189,12 +189,12 @@
       "has_more": false,
       "name": "page_history_global",
       "rows": [
-        "set_property#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "delete_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "set_property#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "delete_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -212,8 +212,8 @@
       "has_more": false,
       "name": "block_history_one_block_only",
       "rows": [
-        "edit_block#is_replicated=false#agent=null",
-        "edit_block#is_replicated=false#agent=null"
+        "edit_block#is_replicated=false#is_undo=false#agent=null",
+        "edit_block#is_replicated=false#is_undo=false#agent=null"
       ],
       "total_count": null
     },
@@ -222,7 +222,7 @@
       "error": null,
       "has_more": true,
       "name": "block_history_page_1",
-      "rows": ["delete_block#is_replicated=false#agent=null"],
+      "rows": ["delete_block#is_replicated=false#is_undo=false#agent=null"],
       "total_count": null
     },
     {
@@ -230,7 +230,7 @@
       "error": null,
       "has_more": false,
       "name": "block_history_page_2",
-      "rows": ["edit_block#is_replicated=false#agent=null"],
+      "rows": ["edit_block#is_replicated=false#is_undo=false#agent=null"],
       "total_count": null
     },
     {
@@ -238,7 +238,7 @@
       "error": null,
       "has_more": false,
       "name": "block_history_type_filter",
-      "rows": ["edit_block#is_replicated=false#agent=null"],
+      "rows": ["edit_block#is_replicated=false#is_undo=false#agent=null"],
       "total_count": null
     },
     {

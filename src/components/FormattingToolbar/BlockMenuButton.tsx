@@ -19,7 +19,7 @@ export const BLOCK_MENU = 'pageSource.blockMenu'
 /** Its items, after the bar's own: a separator, then the button, which outlasts most in overflow. */
 export const BLOCK_MENU_ITEMS: readonly ToolbarItem[] = [
   { kind: 'separator', key: 'sep-3', group: 3, priority: 0 },
-  { kind: 'button', key: BLOCK_MENU, group: 4, priority: 85 },
+  { kind: 'button', key: BLOCK_MENU, group: 4, priority: 95 },
 ]
 
 interface BlockMenuButtonProps {

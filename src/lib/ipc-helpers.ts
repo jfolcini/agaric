@@ -25,6 +25,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 
 import { isAppError, unwrap } from '@/lib/app-error'
+import { orLowered } from '@/lib/backend-cap'
 import { commands } from '@/lib/bindings'
 import type {
   AppError,
@@ -119,7 +120,7 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * of this size. Exported so tests size their fixtures off it
  * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
-export const MAX_BATCH_BLOCK_IDS = 5000
+export const MAX_BATCH_BLOCK_IDS = orLowered(5000)
 
 /** `list` in runs of at most `size`, in order. */
 export function inChunks<T>(list: readonly T[], size: number): T[][] {
@@ -138,6 +139,11 @@ export async function readProperties(
     ),
   )
   return Object.assign({}, ...parts) as Record<string, PropertyRow[]>
+}
+
+/** The rows of the Trash one chunk took. The answer counts every block in them, and 0 is a chunk that did nothing. */
+function rowsTaken(chunk: readonly string[], { affected_count }: BulkTrashResponse): number {
+  return affected_count > 0 ? chunk.length : 0
 }
 
 /**
@@ -196,9 +202,9 @@ export async function restoreAllDeletedInSpace(spaceId: string): Promise<BulkTra
   // If that ordering ever changes, this loop breaks silently — nothing here
   // would notice.
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
     try {
-      const resp = unwrap(await commands.restoreBlocksByIds(ids.slice(i, i + MAX_BATCH_BLOCK_IDS)))
-      affectedCount += resp.affected_count
+      affectedCount += rowsTaken(chunk, unwrap(await commands.restoreBlocksByIds(chunk)))
     } catch (err) {
       throw new PartialPurgeError(affectedCount, err)
     }
@@ -268,9 +274,9 @@ export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrash
   const ids = await collectAllTrashRootIds(spaceId, true)
   let affectedCount = 0
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
     try {
-      const resp = unwrap(await commands.purgeBlocksByIds(ids.slice(i, i + MAX_BATCH_BLOCK_IDS)))
-      affectedCount += resp.affected_count
+      affectedCount += rowsTaken(chunk, unwrap(await commands.purgeBlocksByIds(chunk)))
     } catch (err) {
       throw new PartialPurgeError(affectedCount, err)
     }

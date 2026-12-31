@@ -253,7 +253,7 @@
       "error": null,
       "has_more": null,
       "name": "view_title_resolves_by_id",
-      "rows": ["B2#title=Weekly review#block_type=page#deleted=false"],
+      "rows": ["B2#title=Weekly review#block_type=page#deleted=false#page_id=B2"],
       "total_count": null
     },
     {

@@ -29,8 +29,8 @@ export const search: Record<string, string> = {
     '{{count}} coincidencia está en un enlace, una etiqueta o una referencia a bloque y se dejará como está',
   'findInPage.unreplaceable_other':
     '{{count}} coincidencias están en un enlace, una etiqueta o una referencia a bloque y se dejarán como están',
-  'findInPage.replaced_one': 'Se ha reemplazado {{count}} coincidencia',
-  'findInPage.replaced_other': 'Se han reemplazado {{count}} coincidencias',
+  'findInPage.replaced_one': '{{count}} reemplazada',
+  'findInPage.replaced_other': '{{count}} reemplazadas',
   'findInPage.replaceSkipped_one':
     '{{count}} en un enlace, una etiqueta o una referencia se ha dejado como está',
   'findInPage.replaceSkipped_other':
@@ -68,13 +68,12 @@ export const search: Record<string, string> = {
     'El texto libre se compara como expresión regular. Los filtros como tag: y path: se siguen aplicando.',
   'search.recentTitle': 'Recientes',
   'search.noResultsHeadline': 'Sin resultados',
-  'search.noResultsFound':
-    'No se han encontrado resultados. Prueba con otras palabras clave o revisa la ortografía.',
   'search.noResultsRegexScope':
     'No hay coincidencias en el rango analizado. La búsqueda con expresiones regulares solo analiza tus bloques más recientes, así que las coincidencias más antiguas no se revisan — añade un filtro tag: o path: para acotar el análisis.',
   'search.regexScopeNotice':
     'La búsqueda con expresiones regulares solo analiza tus bloques más recientes. No se incluyen las coincidencias de bloques más antiguos — añade un filtro tag: o path: para acotar el análisis.',
   'search.clearFilters': 'Quitar filtros',
+  'search.lookInTrash': 'Buscar en la papelera',
   'search.loadingMessage': 'Cargando...',
   'search.loadMoreButton': 'Cargar más',
   'search.resultsCount_one': 'Se ha encontrado {{count}} resultado',
@@ -168,11 +167,12 @@ export const search: Record<string, string> = {
   'search.resultsRegionLabel': 'Resultados de búsqueda',
   'search.matchCount_one': '{{count}} coincidencia en {{pages}}',
   'search.matchCount_other': '{{count}} coincidencias en {{pages}}',
+  'search.firstMatches_one': 'Primera {{count}} coincidencia',
+  'search.firstMatches_other': 'Primeras {{count}} coincidencias',
   'search.pageCount_one': '{{count}} página',
   'search.pageCount_other': '{{count}} páginas',
   'search.matchCountInGroupSingular': '1 coincidencia',
   'search.matchCountInGroupPlural': '{{count}} coincidencias',
-  'search.matchCountInGroupNameOnly': '1 coincidencia (en el nombre)',
   'search.helpButtonLabel': 'Ayuda de la búsqueda',
   'search.help.description': 'Encuentra texto en tus bloques y páginas.',
   'search.help.examples.tagState': 'Tareas pendientes con la etiqueta work.',
@@ -236,7 +236,7 @@ export const search: Record<string, string> = {
   'search.help.filter.col.token': 'Escribes',
   'search.help.filter.col.meaning': 'Encuentra',
   'search.help.filter.cell.tagName':
-    'Bloques con la etiqueta `name` o una anidada en ella (`name/sub`). Si la escribes dos veces, ambas etiquetas.',
+    'Bloques con la etiqueta name o una anidada en ella (name/sub). Si la escribes dos veces, ambas etiquetas.',
   'search.help.filter.cell.bareTag': 'Lo mismo que tag:#name.',
   'search.help.filter.cell.underTag':
     'Lo mismo, y también los bloques que reciben la etiqueta de su página o de un bloque padre.',

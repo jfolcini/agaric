@@ -18,6 +18,7 @@ import { renderRichContent } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
   clickedNode,
+  endOfChange,
   equationAt,
   highlightIn,
   posAtTextPoint,
@@ -479,5 +480,52 @@ describe('the line of text a press is on', () => {
 
   it('is where the press was when there is no text', () => {
     expect(onLineOfText(document.createElement('div'), 7)).toBe(7)
+  })
+})
+
+describe('endOfChange', () => {
+  it.each([
+    ['a word put back', 'make blank blocks', 'make new blocks', { textOffset: 8, bias: 'before' }],
+    ['a word taken out', 'one two three', 'one three', { textOffset: 3, bias: 'before' }],
+    ['a word taken off the start', 'one two', 'two', { textOffset: 0, bias: 'after' }],
+    ['repeated letters', 'aaa', 'aa', { textOffset: 2, bias: 'after' }],
+    ['a sentence taken off the end', 'One. Two.', 'One.', { textOffset: 4, bias: 'after' }],
+    ['a sentence put back at the end', 'One.', 'One. Two.', { textOffset: 9, bias: 'after' }],
+    ['all of it taken', 'one', '', { textOffset: 0, bias: 'after' }],
+    ['text after a mark', '**bold** and x', '**bold** and', { textOffset: 8, bias: 'after' }],
+    [
+      'a letter put back in a word',
+      'the cat sat',
+      'the cart sat',
+      { textOffset: 7, bias: 'before' },
+    ],
+    [
+      'words that end as those did',
+      'alpha one',
+      'alpha X three',
+      { textOffset: 13, bias: 'before' },
+    ],
+    [
+      'a word that ends as that did',
+      'go home now',
+      'go there now',
+      { textOffset: 8, bias: 'before' },
+    ],
+    [
+      'a word with the same accent on another letter',
+      'a fe\u0301 now',
+      'a go\u0301 now',
+      { textOffset: 5, bias: 'before' },
+    ],
+    ['the same text as a heading', 'title', '## title', null],
+  ] as const)('of %s', (_, before, after, expected) => {
+    expect(endOfChange(before, after)).toEqual(expected)
+  })
+
+  it('is past a link that the text left ends in', () => {
+    const left = `see [[${TAG}]]`
+    const { doc } = editorWith(left).state
+    const point = endOfChange(`${left} now`, left)
+    expect(posAtTextPoint(doc, point as TextPoint)).toBe(doc.content.size - 1)
   })
 })

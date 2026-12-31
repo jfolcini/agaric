@@ -59,6 +59,23 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
+    id: 'pageStep',
+    keys: 'Page Up / Page Down',
+    category: 'keyboard.category.navigation',
+    description: 'keyboard.scrollPage',
+    condition: 'keyboard.condition.inEditor',
+    rebindable: false,
+  },
+  {
+    id: 'pageEdge',
+    keys: 'Ctrl + Home / Ctrl + End',
+    macKeys: 'Ctrl + Arrow Up / Ctrl + Arrow Down',
+    category: 'keyboard.category.navigation',
+    description: 'keyboard.goToPageEdge',
+    condition: 'keyboard.condition.inEditor',
+    rebindable: false,
+  },
+  {
     // A link chip's click handler, from the keyboard (`use-block-keyboard.ts`, `page-keys.ts`).
     id: 'followLink',
     keys: 'Alt + Enter',
@@ -649,7 +666,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Shift + R',
     category: 'keyboard.category.listSelection',
     description: 'keyboard.trashRestoreSelected',
-    condition: 'keyboard.condition.trashSelection',
+    condition: 'keyboard.condition.inTrash',
     rebindable: false,
   },
   {

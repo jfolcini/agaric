@@ -23,6 +23,7 @@ pub mod issue_status;
 // `op_log` — op-log writer / reader (append, bypass, payload, query, record).
 // Carries `sqlx::query!` macros, cached in the workspace-root `.sqlx`.
 pub mod op_log;
+pub mod property_names;
 // `space` — `SpaceId`/`SpaceScope` newtype + space-scoped query helpers.
 pub mod space;
 // `block_descendants` — shared recursive descendant/ancestor CTEs, exposed as

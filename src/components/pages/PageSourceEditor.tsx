@@ -44,6 +44,7 @@ import type { ScrollPlace } from '@/editor/page-mode/page-mode-switch'
 import type { SourceLines } from '@/editor/source-buffer'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { isAppError, unwrap, validationCode } from '@/lib/app-error'
 import { commands, type PageBuffer } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
@@ -213,6 +214,7 @@ export function PageSourceEditor({
 }: PageSourceEditorProps): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
+  const keyboardHints = useKeyboardHints()
   const applyPageSource = usePageBlockStore((s) => s.applyPageSource)
   const hintId = useId()
   const draftNoteId = useId()
@@ -565,6 +567,7 @@ export function PageSourceEditor({
                 ref={bufferRef}
                 pageId={pageId}
                 initial={opened.initial}
+                propertyNames={opened.base.property_names}
                 openAt={openAt}
                 pageIds={opened.page.lineIds}
                 readOnly={saving}
@@ -580,14 +583,14 @@ export function PageSourceEditor({
               />
             </div>
           </Suspense>
-          <p id={hintId} className="text-xs text-muted-foreground">
-            {t('pageSource.hint')}
+          <p id={hintId} data-find-skip className="text-xs text-muted-foreground">
+            {t(keyboardHints ? 'pageSource.hint' : 'pageSource.hintTouch')}
           </p>
         </div>
         <TabsContent value="preview">
           {shown !== null && (
             <Suspense fallback={loading}>
-              <LazyPageSourcePreview lines={shown} />
+              <LazyPageSourcePreview lines={shown} propertyNames={opened.base.property_names} />
             </Suspense>
           )}
         </TabsContent>

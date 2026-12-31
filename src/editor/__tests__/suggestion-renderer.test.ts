@@ -117,6 +117,25 @@ describe('createSuggestionRenderer', () => {
     expect(() => renderer.onExit()).not.toThrow()
   })
 
+  it('moves the caret from behind the mark around the typed sign to its text, where Chrome puts the next letter', () => {
+    const line = document.createElement('p')
+    const mark = document.createElement('span')
+    mark.append('/')
+    line.append(mark)
+    document.body.append(line)
+    const caretAt = () => [getSelection()?.anchorNode, getSelection()?.anchorOffset]
+    const before = () => createSuggestionRenderer().onBeforeStart({ decorationNode: mark } as any)
+
+    getSelection()?.collapse(line, 1)
+    before()
+    expect(caretAt()).toEqual([mark.firstChild, 1])
+
+    getSelection()?.collapse(line, 0)
+    before()
+    expect(caretAt()).toEqual([line, 0])
+    line.remove()
+  })
+
   it('popup has role=region attribute', () => {
     const renderer = createSuggestionRenderer()
     const mockRect = { left: 100, right: 120, top: 80, bottom: 100, width: 20, height: 20 }

@@ -133,8 +133,6 @@ function stubSlashInvoke(overrides: TypedInvokeHandlers = {}): void {
         todo_state: args['state'] as string | null,
       }),
     }),
-    set_priority: (args) =>
-      makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
     list_property_keys: () => [],
     // The `blocked_by` dependency warning probe that fires when a checkbox lands on DONE;
     // the old catch-all absorbed it silently.
@@ -358,10 +356,14 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
       await result.current.handleSlashCommand({ id: 'priority-high', label: 'PRIORITY 1' })
     })
 
-    expect(mockedInvoke).toHaveBeenCalledWith('set_priority', {
-      blockId: 'BLOCK_1',
-      level: '1',
-    })
+    expect(mockedInvoke).toHaveBeenCalledWith(
+      'set_property',
+      expect.objectContaining({
+        blockId: 'BLOCK_1',
+        key: 'priority',
+        value: expect.objectContaining({ value_text: '1' }),
+      }),
+    )
   })
 
   it('records the run into the slash MRU (#1105)', async () => {
@@ -776,7 +778,12 @@ describe('useBlockSlashCommands undo notifications', () => {
       await result.current.handleSlashCommand({ id: 'todo', label: 'TODO' })
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 4 }])
+    expect(onNewActionSpy).toHaveBeenCalledWith(
+      'PAGE_1',
+      [{ device_id: 'dev1', seq: 4 }],
+      undefined,
+      { opens: true },
+    )
   })
 
   it('does not call onNewAction when rootParentId is null', async () => {
@@ -810,7 +817,12 @@ describe('useBlockSlashCommands undo notifications', () => {
     })
 
     // EditBlock-backed commands forward the edit's op_refs.
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
+    expect(onNewActionSpy).toHaveBeenCalledWith(
+      'PAGE_1',
+      [{ device_id: 'dev1', seq: 3 }],
+      undefined,
+      { opens: true },
+    )
   })
 
   it('callout slash command calls onNewAction (clears redo stack)', async () => {
@@ -821,7 +833,12 @@ describe('useBlockSlashCommands undo notifications', () => {
       await result.current.handleSlashCommand({ id: 'callout-info', label: 'Info callout' })
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
+    expect(onNewActionSpy).toHaveBeenCalledWith(
+      'PAGE_1',
+      [{ device_id: 'dev1', seq: 3 }],
+      undefined,
+      { opens: true },
+    )
   })
 
   // #4552 slice 2 — `numbered-list` calls `setListStyle` (a property write)
@@ -835,7 +852,9 @@ describe('useBlockSlashCommands undo notifications', () => {
       await result.current.handleSlashCommand({ id: 'numbered-list', label: 'Numbered list' })
     })
 
-    expect(onNewActionSpy.mock.calls).toEqual([['PAGE_1', [{ device_id: 'dev1', seq: 1 }]]])
+    expect(onNewActionSpy.mock.calls).toEqual([
+      ['PAGE_1', [{ device_id: 'dev1', seq: 1 }], undefined, { opens: true }],
+    ])
   })
 })
 
@@ -915,7 +934,12 @@ describe('useBlockSlashCommands handleSlashCommand stability (#)', () => {
     await act(async () => {
       await result.current.handleSlashCommand({ id: 'todo', label: 'TODO' })
     })
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_UPDATED', [{ device_id: 'dev1', seq: 4 }])
+    expect(onNewActionSpy).toHaveBeenCalledWith(
+      'PAGE_UPDATED',
+      [{ device_id: 'dev1', seq: 4 }],
+      undefined,
+      { opens: true },
+    )
   })
 })
 

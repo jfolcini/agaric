@@ -24,6 +24,7 @@
 import { create } from 'zustand'
 
 import { isNonReversible, isNotFound, isValidation, unwrap, validationCode } from '@/lib/app-error'
+import { orLowered } from '@/lib/backend-cap'
 import type { OpRef, UndoResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
@@ -58,7 +59,7 @@ export const MAX_COALESCED_UNDO_REFS = 200
  * The refs one `undo_ops` call takes back (`MAX_REVERT_OPS` in
  * `src-tauri/src/commands/history.rs`); a longer list is refused.
  */
-export const MAX_REVERT_OPS = 5000
+export const MAX_REVERT_OPS = orLowered(5000)
 
 /** Revert `refs` newest first, the backend's order: one `undoOp`, or one atomic `undoOps`. */
 async function revertNewestFirst(refs: readonly OpRef[]): Promise<UndoResult[]> {
@@ -228,14 +229,16 @@ interface UndoStore {
    * no-op and is ignored. `coalesceKey` groups same-key actions, and
    * `holdUndoWhile` the writes of one action, regardless of time; `merge: false`
    * never joins the top entry, so a paste's toast Undo does not take the typing
-   * flushed just before it. `offPage` marks a write from outside the page, and `name`
-   * is what the messages of its undo and redo call it (`undo.op.*`, `redo.op.*`).
+   * flushed just before it. `opens` joins only an entry that another `opens` of
+   * its `holdUndoWhile` action started, as a command's on several blocks do. `offPage` marks a
+   * write from outside the page, and `name` is what the messages of its undo and redo call it
+   * (`undo.op.*`, `redo.op.*`).
    */
   onNewAction: (
     pageId: string,
     opRefs?: OpRef[],
     coalesceKey?: string,
-    opts?: { merge?: boolean; offPage?: boolean; name?: string },
+    opts?: { merge?: boolean; opens?: boolean; offPage?: boolean; name?: string },
   ) => void
 
   /**
@@ -778,17 +781,23 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true, offPage, name } = {}) => {
+    onNewAction: (
+      writtenPageId,
+      opRefs,
+      coalesceKey,
+      { merge = true, opens, offPage, name } = {},
+    ) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
       // What follows a change at once joins it, unless one of them was made outside the page.
       const inTime = (top: UndoStackEntry) =>
-        !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
+        !opens && !offPage && !top.offPage && now >= top.at && now - top.at <= UNDO_GROUP_WINDOW_MS
       const action = merge ? openAction(writtenPageId) : undefined
       const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
       const joined = action?.entry
+      const joinable = opens && !action?.opened ? undefined : joined
       set((state) => {
         let pages = setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
@@ -801,7 +810,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           const sameKeyGroup =
             growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
           const withinWindow = growable && inTime(top)
-          const sameAction = !topIsInFlightUndo && action?.entry === top
+          const sameAction = !topIsInFlightUndo && joinable === top
           // Only a ref-carrying merge grows; a ref-less one degrades to positional.
           const withinCoalesceCap =
             top === undefined ||
@@ -831,7 +840,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             const pushed = { refs: opRefs ?? null, at: now, coalesceKey, offPage, name }
             undoStack = [pushed, ...base.undoStack].slice(0, MAX_UNDO_STACK)
           }
-          if (action) action.entry = undoStack[0]
+          if (action) Object.assign(action, { entry: undoStack[0] }, opens && { opened: true })
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
         })
         const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []

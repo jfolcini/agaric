@@ -158,7 +158,7 @@ export function PropertyDefinitionSheet({
       : nextName !== key &&
           definitions.some((d) => d.key !== key && foldPropertyKey(d.key) === nextFold)
         ? t('propertiesView.duplicateKey')
-        : nextName !== '' && !isInlinePropertyKey(nextName)
+        : nextName !== '' && nextName !== key && !isInlinePropertyKey(nextName)
           ? t('propertiesView.keySigns')
           : null
   const nameChanged = nextName !== key

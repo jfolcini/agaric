@@ -31,6 +31,14 @@ export function useLeaveFieldWithKeyboard(): void {
 }
 
 /**
+ * For the `onTouchMove` of a list under its field: the finger scrolls the list now, and the
+ * on-screen keyboard, which covers half of it, goes.
+ */
+export function leaveFieldOnDrag(): void {
+  if (isTypingIn('*')) (document.activeElement as HTMLElement).blur()
+}
+
+/**
  * Whether focus is in a text field (one inside `selector`). On a touch phone that means the
  * on-screen keyboard is up.
  */

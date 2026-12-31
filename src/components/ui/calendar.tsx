@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useSwipeSteps } from '@/hooks/useSwipeSteps'
 import { getDateLocale } from '@/lib/date-locale'
 import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -40,9 +41,6 @@ export type CalendarPicker = 'months' | 'years'
 
 /** The year list runs this many years either side of the current year. */
 export const YEAR_PICKER_SPAN = 50
-
-/** A horizontal swipe shorter than this does not page the month (px). */
-export const SWIPE_MIN_DISTANCE = 50
 
 // Hoisted to module scope: `buttonVariants` arguments are literal, so the
 // resulting class strings never change between renders. Computing once at
@@ -169,7 +167,7 @@ const makeWeekNumber = (
       <th {...thProps}>
         <button
           type="button"
-          className="text-xs text-muted-foreground w-8 text-center cursor-pointer hover:text-foreground hover:bg-accent rounded-md transition-colors focus-ring-visible"
+          className="touch-hit-area text-xs text-muted-foreground w-8 text-center cursor-pointer hover:text-foreground hover:bg-accent rounded-md transition-colors focus-ring-visible"
           onClick={() => onWeekNumberClick(weekNum, dates)}
           aria-label={i18n.t('journal.goToWeek', { weekNum })}
         >
@@ -252,26 +250,10 @@ const CalendarNav: CustomComponents['Nav'] = (props) => {
 /** Touch handlers that page the month on a horizontal swipe. */
 function useMonthSwipe() {
   const { previousMonth, nextMonth, goToMonth } = useDayPicker()
-  const start = useRef<{ x: number; y: number } | null>(null)
-  return {
-    onTouchStart: (e: React.TouchEvent) => {
-      const touch = e.touches[0]
-      // A second finger is a pinch, not a swipe.
-      start.current =
-        e.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null
-    },
-    onTouchEnd: (e: React.TouchEvent) => {
-      const from = start.current
-      const touch = e.changedTouches[0]
-      start.current = null
-      if (from === null || !touch) return
-      const dx = touch.clientX - from.x
-      const dy = touch.clientY - from.y
-      if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < 2 * Math.abs(dy)) return
-      const target = dx < 0 ? nextMonth : previousMonth
-      if (target) goToMonth(target)
-    },
-  }
+  return useSwipeSteps((by) => {
+    const target = by === 1 ? nextMonth : previousMonth
+    if (target) goToMonth(target)
+  })
 }
 
 const PICKER_BUTTON_CLASS = 'w-full tabular-nums'

@@ -8,6 +8,8 @@
  *   1. Brings the window forward (unminimize + show + setFocus) so the
  *      dialog is visible even if the app was hidden / minimized.
  *   2. Opens `QuickCaptureDialog` via `setQuickCaptureOpen(true)`.
+ * Once that dialog closes, a window that was hidden or minimized is so again;
+ * one that was only behind others stays, which no system puts back alike.
  *
  * **Sequencing.** `registerGlobalShortcut` / `unregisterGlobalShortcut`
  * are async IPC calls. The previous App.tsx effect fired them without
@@ -29,7 +31,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { matchesKeys } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
-import { isMobilePlatform } from '@/lib/platform'
+import { isMobilePlatform, isWebKitGtk } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import {
   acceleratorToKeys,
@@ -37,7 +39,45 @@ import {
   QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
 } from '@/lib/quick-capture-shortcut'
 
-export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => void): void {
+/** Where a window that is not on the screen is put back. */
+type Away = 'hide' | 'minimize'
+
+const appWindow = async () => (await import('@tauri-apps/api/window')).getCurrentWindow()
+
+/** Bring the window forward; `null` when it was on the screen already. */
+async function bringForward(): Promise<Away | null> {
+  const w = await appWindow()
+  const isMinimized = await w.isMinimized().catch(() => false)
+  const isVisible = await w.isVisible().catch(() => true)
+  // Order matters: unminimize before show before setFocus.
+  if (isMinimized) {
+    await w
+      .unminimize()
+      .catch((err) => logger.warn('App', 'window operation failed', { op: 'unminimize' }, err))
+  }
+  await w.show().catch((err) => logger.warn('App', 'window operation failed', { op: 'show' }, err))
+  await w
+    .setFocus()
+    .catch((err) => logger.warn('App', 'window operation failed', { op: 'setFocus' }, err))
+  // A Mac calls a minimized window not visible.
+  if (isMinimized) return 'minimize'
+  return isVisible ? null : 'hide'
+}
+
+async function sendAway(how: Away): Promise<void> {
+  const w = await appWindow()
+  if (how === 'minimize' || !isWebKitGtk()) return w[how]()
+  // As `hide_window` in tray.rs: an X11 window manager places a window that comes back as a new
+  // one, unless it asks for its place.
+  const place = await w.outerPosition()
+  await w.hide()
+  await w.setPosition(place)
+}
+
+export function useQuickCaptureShortcut(
+  quickCaptureOpen: boolean,
+  setQuickCaptureOpen: (open: boolean) => void,
+): void {
   // Lift the chord into state so the registration effect
   // re-runs when SettingsView changes it. Lazy-init from localStorage
   // so we don't read on every render. The storage-event listener
@@ -48,6 +88,19 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
   // IPC call (see module doc). Refs survive StrictMode's
   // mount-unmount-mount of the same fiber, so the chain spans the remount.
   const opChain = useRef<Promise<void>>(Promise.resolve())
+
+  // A promise, because the dialog can close before the window has come forward.
+  const cameFrom = useRef<Promise<Away | null> | null>(null)
+  useEffect(() => {
+    const from = cameFrom.current
+    if (quickCaptureOpen || from === null) return
+    cameFrom.current = null
+    from
+      .then((away) => away && sendAway(away))
+      .catch((err: unknown) =>
+        logger.warn('App', 'window operation failed', { op: 'sendAway' }, err),
+      )
+  }, [quickCaptureOpen])
 
   // Storage-event listener that updates the chord state, kept in its
   // own effect so it never tears down between chord-driven re-binds.
@@ -90,28 +143,12 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
       // Best-effort window focus. The IPC failures here are non-fatal —
       // the dialog still opens; only the visibility / focus state may
       // be wrong if the user already closed the window manually.
-      void (async () => {
-        try {
-          const { getCurrentWindow } = await import('@tauri-apps/api/window')
-          const w = getCurrentWindow()
-          // Order matters: unminimize before show before setFocus.
-          if (await w.isMinimized().catch(() => false)) {
-            await w
-              .unminimize()
-              .catch((err) =>
-                logger.warn('App', 'window operation failed', { op: 'unminimize' }, err),
-              )
-          }
-          await w
-            .show()
-            .catch((err) => logger.warn('App', 'window operation failed', { op: 'show' }, err))
-          await w
-            .setFocus()
-            .catch((err) => logger.warn('App', 'window operation failed', { op: 'setFocus' }, err))
-        } catch (err) {
-          logger.warn('App', 'quick-capture window focus failed', undefined, err)
-        }
-      })()
+      const from = bringForward().catch((err: unknown) => {
+        logger.warn('App', 'quick-capture window focus failed', undefined, err)
+        return null
+      })
+      // Pressed again with the dialog open, it finds the window on the screen.
+      cameFrom.current ??= from
       if (active) setQuickCaptureOpen(true)
     }
 

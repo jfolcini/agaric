@@ -24,7 +24,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
 import * as fc from 'fast-check'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExternalLink } from '@/editor/extensions/external-link'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
@@ -41,11 +41,14 @@ const HREFS = ['https://a.io', 'https://b.io'] as const
 const editors: Array<{ editor: Editor; host: HTMLElement }> = []
 
 beforeEach(() => {
+  // A pause of the machine between the two editors would start a new undo step in one of them.
+  vi.useFakeTimers({ toFake: ['Date'] })
   localStorage.clear()
   writePreference(PREFERENCES.revealMarkdownSyntax, true)
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   destroyEditors()
 })
 

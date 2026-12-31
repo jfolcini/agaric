@@ -7,7 +7,7 @@ import { expect, navigateToView, test, waitForBoot } from './helpers'
 const [MONDAY, FRIDAY] = ['2026-03-09', '2026-03-13']
 
 const day = (page: Page, iso: string): Locator =>
-  page.locator(`#journal-${iso}`).getByRole('button', { name: /^Go to daily view/ })
+  page.locator(`#journal-${iso}`).getByRole('heading', { level: 2 }).getByRole('button')
 
 const openWeek = (page: Page): Promise<void> =>
   page.getByRole('tab', { name: 'Weekly view' }).click()

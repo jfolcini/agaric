@@ -156,7 +156,11 @@ export function PageToolbar({
   useEffect(
     () =>
       registerFocusedCommandTarget(
-        () => (getActiveEditor() === editor ? caretBlockId(editor.state) : null),
+        () => {
+          if (getActiveEditor() !== editor) return null
+          // After Ctrl+A the caret is in no block.
+          return caretBlockId(editor.state) ?? (selectedBlockIds(editor.state)[0] as string)
+        },
         pageToolbarCommands(editor, actions, pageStore),
       ),
     [editor, actions, pageStore],

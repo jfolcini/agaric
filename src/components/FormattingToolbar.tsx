@@ -147,23 +147,23 @@ export function FormattingToolbar({
     },
   })
 
+  const hasBlockMenu = blockMenu !== undefined
   const groups = useMemo(
     () => ({
       refsAndBlocks: createRefsAndBlocks(editor),
       structureButtons: [
         ...createStructureButtons(editor),
         ...(isTouch && indent !== undefined
-          ? createIndentButtons(indent.onIndent, indent.onOutdent)
+          ? createIndentButtons(indent.onIndent, indent.onOutdent, hasBlockMenu)
           : []),
       ],
-      taskButtons: createTaskButtons(),
+      taskButtons: createTaskButtons(hasBlockMenu),
       dateButtons: createDateButtons(),
       historyButtons: createHistoryButtons(editor, isTouch),
     }),
-    [editor, isTouch, indent],
+    [editor, isTouch, indent, hasBlockMenu],
   )
   const configByKey = useMemo(() => buildConfigByKey(groups), [groups])
-  const hasBlockMenu = blockMenu !== undefined
   const items: ToolbarItem[] = useMemo(() => {
     const shown = buildToolbarItems(groups, {
       includeTableOps: state.isInsideTable,

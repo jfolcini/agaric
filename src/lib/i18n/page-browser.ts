@@ -37,6 +37,9 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.searchPlaceholder': 'Search pages...',
   'pageBrowser.noMatches': 'No matching pages',
   'pageBrowser.createPageNamed': 'Create page \u201C{{name}}\u201D',
+  // Translators: Pages view: stands in place of Create page when the typed text is a journal
+  // day that has a page; {{name}} = the day, such as Fri, Nov 20, 2026.
+  'pageBrowser.openPageNamed': 'Open \u201C{{name}}\u201D',
 
   // Translators: Pages view header: the page count next to the search box. {{count}} = number of
   // pages; while searching, {{loaded}} of {{total}} pages match; with filters only, {{count}}
@@ -124,6 +127,13 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.rowMenu.rename': 'Rename',
   'pageBrowser.rowMenu.moveToSpace': 'Move to space…',
 
+  // Translators: Pages view: the menu of a folder (screen-reader label) and the dialog its "Rename"
+  // opens. A folder is the shared start of page titles: "Work" of "Work/Plans".
+  'pageBrowser.folderActions': 'Folder actions',
+  'pageBrowser.renameFolderDialog.title': 'Rename folder',
+  'pageBrowser.renameFolderDialog.description': 'The pages in it are renamed with it.',
+  'pageBrowser.renameFolderDialog.name': 'Folder name',
+
   // Translators: Pages view: the dialogs "Rename" and "Move to space…" of a page's menu open. The
   // description: links to the page follow the new name; a page named "Work/Plans" stands in the
   // folder "Work" (translate the example, keep the slash). {{title}} = the page's title; the names
@@ -137,16 +147,13 @@ export const pageBrowser: Record<string, string> = {
   // Translators: Pages view multi-select: aria-label of a row's checkbox, and the batch toolbar
   // shown while pages are selected. "Trash" is a verb here (move the selected pages to the Trash).
   // "Move to space" moves them to another space (a separate collection of pages). The pickers have
-  // a placeholder; Add / Move confirm, Cancel closes the picker.
+  // a placeholder; Move confirms, Cancel closes the picker.
   'pageBrowser.select.toggle': 'Select page',
   'pageBrowser.select.selectAll': 'Select all',
-  'pageBrowser.select.clear': 'Clear selection',
   'pageBrowser.batch.trash': 'Trash',
   'pageBrowser.batch.addTag': 'Add tag',
   'pageBrowser.batch.moveToSpace': 'Move to space',
-  'pageBrowser.batch.tagPlaceholder': 'Choose a tag…',
   'pageBrowser.batch.spacePlaceholder': 'Choose a space…',
-  'pageBrowser.batch.confirmAddTag': 'Add',
   'pageBrowser.batch.confirmMove': 'Move',
   'pageBrowser.batch.cancel': 'Cancel',
 
@@ -170,7 +177,6 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.batch.moved_one': 'Moved {{count}} page',
   'pageBrowser.batch.moved_other': 'Moved {{count}} pages',
   'pageBrowser.batch.moveFailed': 'Failed to move the selected pages',
-  'pageBrowser.batch.noTags': 'No tags in this space yet',
   'pageBrowser.batch.noSpaces': 'No other spaces to move to',
 
   // Translators: Batch toolbar: button that bookmarks the selected pages or removes their

@@ -9,7 +9,8 @@
  * label; the page editor's title is its own (`PageTitleEditor`).
  * `ViewHeader`-portaled views (PageBrowser, HistoryView, SearchPanel) render
  * it inside the portal with `md:mt-3`, which tops the outlet's padding up to
- * the scroller's so their title sits where an in-content one does; agenda mode
+ * the scroller's so their title sits where an in-content one does, and `mb-4`,
+ * the 16 px every title has under it; agenda mode
  * renders it inside its `ViewHeader`.
  *
  * Layout:

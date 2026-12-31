@@ -28,6 +28,7 @@ import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tipta
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { CARET_PROPS } from '@/editor/caret-props'
+import { clearHistory } from '@/editor/clear-history'
 import {
   equationAt,
   posAtTextPoint,
@@ -86,6 +87,7 @@ import {
 import { QueryHint } from '@/editor/extensions/query-hint'
 import { QueryPicker, queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { RefPaste } from '@/editor/extensions/ref-paste'
+import { ShiftEnterInput } from '@/editor/extensions/shift-enter-input'
 import { SlashCommand, slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { TagRef } from '@/editor/extensions/tag-ref'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
@@ -115,6 +117,7 @@ import { tipTapShortcutMap } from '@/lib/keyboard-config'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { curatedLowlight } from '@/lib/lowlight-curated'
+import { NO_CHOICES, type PropertyChoices } from '@/lib/property-fit'
 import type { TodoState } from '@/lib/task-states'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
 import { picturesEntered, picturesLeft } from '@/stores/removed-pictures'
@@ -697,6 +700,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     HardBreakOutsideCells,
     UndoRedoKeys,
     KeyEndsFocusReset,
+    ShiftEnterInput,
   ]
   const inline: Extensions = [
     ExternalLink,
@@ -814,7 +818,7 @@ export interface RovingEditorOptions {
   /** Return property keys matching query (for :: picker). Without it `::` opens none. */
   searchPropertyKeys?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** The fixed values of a property, offered after its `key:: `. */
-  propertyChoices?: (key: string) => string[]
+  propertyChoices?: (key: string) => PropertyChoices
   /** Called when a property is selected from the :: picker. */
   onPropertySelect?: (item: PickerItem) => void
   /** Return blocks matching query (for (( picker). */
@@ -968,7 +972,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     nextBlock,
     listInputRules = true,
     searchPropertyKeys = () => [],
-    propertyChoices = () => [],
+    propertyChoices = () => NO_CHOICES,
     onPropertySelect,
   } = options
 
@@ -1148,6 +1152,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
             // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `onCheckboxRef` fires when a typed markdown checkbox pattern (`[ ]`, `[/]`, `[x]`, `[-]`) completes; see #4406
             CheckboxInputRule.configure({
               onCheckbox: (state: TodoState | null) => onCheckboxRef.current?.(state),
+              onListStyle: (style: ListStyle) => onListStyleRef.current?.(style),
             }),
             // Block-level `1. ` / `- ` list-marker syntax. Its
             // bullet rule excludes a leading `[` precisely so it never competes
@@ -1291,23 +1296,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       picturesEntered(blockId, pictures)
       mountCountRef.current += 1
       // Clear undo history so previous block's edits don't leak into this one.
-      // We reset the History plugin's internal state directly via setMeta,
-      // which avoids state.reconfigure() — reconfigure creates a new plugins
-      // array reference that causes ProseMirror's updatePluginViews to destroy
-      // and recreate ALL plugin views (including Suggestion views), breaking
-      // suggestion popups (slash commands, tag picker, etc.) and adding
-      // unnecessary overhead on every block switch.
-      // Plugin.key is @internal in ProseMirror's types but always present at runtime
-      const histPlugin = editor.state.plugins.find((p) =>
-        (p as unknown as { key: string }).key.startsWith('history$'),
-      )
-      if (histPlugin?.spec.state?.init) {
-        const freshHistory = histPlugin.spec.state.init({}, editor.state)
-        const { tr } = editor.state
-        tr.setMeta(histPlugin, { historyState: freshHistory })
-        tr.setMeta('addToHistory', false)
-        editor.view.dispatch(tr)
-      }
+      clearHistory(editor)
       // Honour the caller's cursor-placement hint.
       const placement = opts?.cursorPlacement ?? null
       let equation: number | null = null

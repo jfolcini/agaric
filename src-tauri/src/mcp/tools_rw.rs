@@ -108,6 +108,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpRef;
+use agaric_store::property_names::PropertyNames;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_store::task_locals::{ActorContext, current_actor};
 
@@ -1195,7 +1196,8 @@ fn tool_desc_add_meeting() -> ToolDescription {
              and a recording block holding the audio, transcript and summary. Every file is \
              optional. A `template` page is copied under the page with its variables read \
              against the meeting's date and title; its block reading `<% recording %>` \
-             becomes the recording block, else the recording block opens the page. A \
+             becomes the recording block, else the recording block opens the page, or is left \
+             out when there is neither a file nor a summary. A \
              `summary_markdown` is written as blocks just above the recording block; a \
              `summary_path` is attached instead. The transcript is stored as \
              `<name>.transcript.md` and an attached summary as `<name>.summary.md`; a \
@@ -1463,6 +1465,21 @@ async fn read_datetime_value(
     Ok(())
 }
 
+/// `key` as the space of block `block_id` spells it: a name beyond a to z may
+/// reach a tool in the other Unicode form. One the space does not have stays
+/// as written, for the write to refuse.
+async fn spelled_key(pool: &SqlitePool, block_id: &str, key: String) -> Result<String, AppError> {
+    if key.is_ascii() {
+        return Ok(key);
+    }
+    let names = PropertyNames::of_block(
+        &mut *pool.acquire().await?,
+        &BlockId::from_trusted(block_id),
+    )
+    .await?;
+    Ok(names.key(&key).map(str::to_owned).unwrap_or(key))
+}
+
 async fn handle_set_property(
     pool: &SqlitePool,
     materializer: &Materializer,
@@ -1473,6 +1490,7 @@ async fn handle_set_property(
     let args: SetPropertyArgs = parse_args(TOOL_SET_PROPERTY, args)?;
     let space_id = normalize_ulid_arg(&args.space_id);
     let mut args = prepare_set_property(args)?;
+    args.key = spelled_key(pool, &args.block_id, args.key).await?;
     read_datetime_value(&mut *pool.acquire().await?, &mut args).await?;
     let list = args.list_value();
     let block_id = args.block_id;
@@ -1825,7 +1843,7 @@ async fn handle_delete_property(
     emitter: &dyn ViewChangeEmitter,
     args: Value,
 ) -> Result<Value, AppError> {
-    let args: DeletePropertyArgs = parse_args(TOOL_DELETE_PROPERTY, args)?;
+    let mut args: DeletePropertyArgs = parse_args(TOOL_DELETE_PROPERTY, args)?;
     // Deleting `space` clears the page's membership, hiding it from
     // every space-scoped view; space changes go through `move_page_to_space`.
     if args.key == agaric_store::op::SPACE_PROPERTY_KEY {
@@ -1838,6 +1856,7 @@ async fn handle_delete_property(
     let block_id = normalize_ulid_arg(&args.block_id);
     let space_id = normalize_ulid_arg(&args.space_id);
     let active_id = crate::ulid::verify_active(pool, &BlockId::from_trusted(&block_id)).await?;
+    args.key = spelled_key(pool, &block_id, args.key).await?;
     let deleted_keys = with_space_guard(
         &space_id,
         vec![block_id.clone()],
@@ -2129,7 +2148,12 @@ async fn handle_add_meeting(
         add_meeting_inner(pool, device_id, materializer, app_data_dir, req),
     )
     .await?;
-    let mut seeds = vec![meeting.recording_block_id.clone()];
+    let mut seeds = vec![
+        meeting
+            .recording_block_id
+            .clone()
+            .unwrap_or_else(|| meeting.page_id.clone()),
+    ];
     seeds.extend(meeting.link_block_id.clone());
     emit_blocks_changed_for_all(pool, emitter, &seeds).await;
     let attachments = meeting
@@ -2485,7 +2509,9 @@ async fn prepare_batch_op(
             }
         }
         TOOL_SET_PROPERTY => {
-            BatchOp::SetProperty(prepare_set_property(parse_args(TOOL_SET_PROPERTY, args)?)?)
+            let mut args = prepare_set_property(parse_args(TOOL_SET_PROPERTY, args)?)?;
+            args.key = spelled_key(pool, &args.block_id, args.key).await?;
+            BatchOp::SetProperty(args)
         }
         TOOL_ADD_TAG => {
             let a: AddTagArgs = parse_args(TOOL_ADD_TAG, args)?;
@@ -2723,7 +2749,8 @@ async fn handle_edit_page_markdown(
         &space_id,
     )
     .await?;
-    let (text, line_ids) = anchor_free(&args.markdown);
+    let names = PropertyNames::of_space(&mut *pool.acquire().await?, Some(&space_id)).await?;
+    let (text, line_ids) = anchor_free(&args.markdown, &names);
     // A stale base is refused, as the app's save first refuses it: a merge
     // keeps a block both sides changed twice, which an agent cannot review.
     let flags = SourceSaveFlags {

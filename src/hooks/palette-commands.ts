@@ -33,7 +33,6 @@ import {
   CheckSquare,
   Clock,
   Download,
-  Feather,
   FileDown,
   FilePlus2,
   FileSearch,
@@ -50,6 +49,7 @@ import {
   type LucideIcon,
   Network,
   PanelLeftIcon,
+  PenLine,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -88,7 +88,8 @@ import {
   TOGGLE_FOCUS_MODE_EVENT,
   TOGGLE_SIDEBAR_EVENT,
 } from '@/lib/overlay-events'
-import { isAndroid } from '@/lib/platform'
+import { isAndroid, isMobilePlatform } from '@/lib/platform'
+import { acceleratorToKeys, loadQuickCaptureShortcut } from '@/lib/quick-capture-shortcut'
 import { SETTINGS_INDEX, SETTINGS_TAB_LABEL_KEYS, type SettingEntry } from '@/lib/settings-index'
 import { stopReading } from '@/lib/speech/read-aloud'
 import { useJournalStore } from '@/stores/journal'
@@ -125,6 +126,8 @@ export interface PaletteCommandSpec {
   icon: LucideIcon
   /** Optional `keyboard-config/catalog.ts` id surfaced as an inline chord chip. */
   shortcutId?: string
+  /** Keys the system holds for it, which the catalog has not. */
+  keys?: () => string
   /** The section or the row of Settings it opens. */
   setting?: SettingEntry
   /** Side-effect for the command. Receives a context so the same spec works in/outside the palette. */
@@ -389,7 +392,8 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     id: 'quick-capture',
     labelKey: 'quickCapture.openButton',
     category: 'action',
-    icon: Feather,
+    icon: PenLine,
+    keys: () => (isMobilePlatform() ? '' : acceleratorToKeys(loadQuickCaptureShortcut())),
     run: ({ onClose }) => {
       onClose()
       openQuickCapture('')

@@ -22,7 +22,7 @@ import { listHeaderVariants } from '@/components/ui/list-item'
 import { type PageBrowserRow, pageBrowserRowKey } from '@/hooks/usePageBrowserGrouping'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import type { PageWithMetadataRow } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { matchesWordsFolded } from '@/lib/fold-for-search'
 
 export interface PageBrowserRowRendererProps {
   virtualRow: VirtualItem
@@ -43,6 +43,7 @@ export interface PageBrowserRowRendererProps {
   onCreateUnder: (path: string) => void
   /** What a page row's menu offers beside *Open in new tab*. */
   menuItems: (page: PageRowMenuPage) => TargetMenuItem[]
+  folderMenuItems: (path: string) => TargetMenuItem[]
   /**
    * #81 / batch multi-select. `selectedIds` carries the ids of
    * every page currently in the selection; `onToggleMultiSelect` flips
@@ -142,6 +143,7 @@ function PureFolderRow({
   folderCounts,
   onToggleFolder,
   onCreateUnder,
+  folderMenuItems,
 }: PureFolderRowProps): React.ReactElement {
   const { path, expanded } = row.folder
   return (
@@ -160,6 +162,7 @@ function PureFolderRow({
       filterText={filterText.trim()}
       onToggleFolder={onToggleFolder}
       onCreateUnder={onCreateUnder}
+      menuItems={folderMenuItems}
     />
   )
 }
@@ -204,7 +207,7 @@ function FlatPageRow({
   const showAliasBadge =
     aliasMatchId === page.id &&
     trimmedFilter !== '' &&
-    !matchesSearchFolded(page.content ?? '', trimmedFilter)
+    !matchesWordsFolded(page.content ?? '', trimmedFilter)
 
   // The grouping hook normalises the payload to `BlockRow`; the row
   // object is actually a `PageWithMetadataRow` with the metadata columns

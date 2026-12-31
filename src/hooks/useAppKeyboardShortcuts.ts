@@ -255,16 +255,21 @@ function openInPageFindFromShortcut(t: (key: string) => UiCopy, replace = false)
 /**
  * `findInPage` (Ctrl+F by default) opens the in-page find toolbar;
  * `replaceInPage` (Ctrl+H) opens it with its replace row. Neither does from a dialog, which hides
- * the page they search.
+ * the page they search. In a view that shows no page they go to its own search field, if it has one.
  */
 function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
   const replace = matchesShortcutBinding(e, 'replaceInPage')
   if (!replace && !matchesShortcutBinding(e, 'findInPage')) return false
   e.preventDefault()
   const { activeElement } = document
-  if (activeElement?.closest('[role="dialog"], [role="alertdialog"]') == null) {
+  if (activeElement?.closest('[role="dialog"], [role="alertdialog"]') != null) return true
+  if (useInPageFindStore.getState().container !== null) {
     openInPageFindFromShortcut(t, replace)
+    return true
   }
+  const field = document.querySelector<HTMLInputElement>('[data-slot="search-input"] input')
+  field?.focus()
+  field?.select()
   return true
 }
 

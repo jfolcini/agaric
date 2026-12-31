@@ -101,12 +101,6 @@ function enumerateUndoGroup(
   return group
 }
 
-/** The parent a move or a create names. */
-interface MockParents {
-  new_parent_id?: string | null
-  parent_id?: string | null
-}
-
 /** The create or the delete of a blank line come and gone, as `enumerate_undo_group_in_tx` leaves out. */
 function isTidiedBlankLineOp(entry: MockOpLogEntry, since: number): boolean {
   const comesOrGoes = (o: MockOpLogEntry) =>
@@ -122,7 +116,10 @@ function isTidiedBlankLineOp(entry: MockOpLogEntry, since: number): boolean {
     !opLog.some((o) => {
       const recent = new Date(o.created_at).getTime() >= since
       if (opBlockId(o) === id) return !recent || !comesOrGoes(o)
-      const { new_parent_id: to, parent_id: under } = JSON.parse(o.payload) as MockParents
+      const { new_parent_id: to, parent_id: under } = JSON.parse(o.payload) as {
+        new_parent_id?: string
+        parent_id?: string
+      }
       return recent && (to ?? under) === id
     })
   )
@@ -389,10 +386,12 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
     seq: o.seq,
     op_type: o.op_type,
     payload: o.payload,
-    created_at: o.created_at,
+    // The op log's own stamps are ISO strings; the backend sends epoch milliseconds.
+    created_at: Date.parse(o.created_at),
     // Foreign audit ops carry is_replicated=1; the mock
     // op log is local-authored unless a row seeds it otherwise.
     is_replicated: (o as { is_replicated?: boolean }).is_replicated ?? false,
+    is_undo: o.is_undo,
     // The backend's `CASE WHEN origin LIKE 'agent:%'`.
     agent: o.origin?.startsWith('agent:') ? o.origin.slice('agent:'.length) : null,
   }))
@@ -403,7 +402,7 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
  *  `seq` alone would rank a multi-device vault by each device's lifetime op
  *  count, because the op_log PK is `(device_id, seq)`. */
 function historyKey(row: Record<string, unknown>): SortKey {
-  return [row['created_at'] as string, row['seq'] as number, row['device_id'] as string]
+  return [row['created_at'] as number, row['seq'] as number, row['device_id'] as string]
 }
 
 export const historyHandlers = {
