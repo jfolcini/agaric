@@ -16,7 +16,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, type Mark, type NodeType, Slice } from '@tiptap/pm/model'
 import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
@@ -875,6 +875,75 @@ describe('cut and paste', () => {
       [B, 0, 'two'],
       [C, 0, 'three'],
       [A, 0, 'one'],
+    ])
+  })
+
+  /** Drag `from`'s first `length` letters to the start of block `to`, through the view's own drop. */
+  function drag(ed: Editor, from: number, length: number, to: number, move = true): void {
+    const start = posIn(ed, from, 0)
+    ed.commands.setTextSelection({ from: start, to: start + length })
+    const { view } = ed
+    view.dragging = { slice: ed.state.selection.content(), move }
+    const pos = posIn(ed, to, 0)
+    vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos, inside: pos - 1 })
+    const init = { bubbles: true, cancelable: true, ctrlKey: !move }
+    const event = new MouseEvent('drop', init)
+    Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
+    view.dom.dispatchEvent(event)
+  }
+
+  it.each<[string, number, Row[], Row[]]>([
+    [
+      'a line below',
+      1,
+      [
+        [A, 0, 'one'],
+        [B, 1, ''],
+      ],
+      [
+        [NEW_1, 0, ''],
+        [A, 1, 'one'],
+      ],
+    ],
+    [
+      'a line above',
+      0,
+      [
+        [B, 0, ''],
+        [A, 0, 'one'],
+      ],
+      [
+        [A, 0, 'one'],
+        [NEW_1, 0, ''],
+      ],
+    ],
+  ])(
+    'a block’s whole text dragged onto %s that is empty moves the block, and one undo takes it back',
+    (_, to, rows, moved) => {
+      const ed = build(rows)
+      drag(ed, 1 - to, 3, to)
+      expect(rowsOf(ed.state.doc)).toEqual(moved)
+      ed.commands.undo()
+      expect(rowsOf(ed.state.doc)).toEqual(rows)
+    },
+  )
+
+  it('part of a block’s text dragged onto an empty line, or a copy of it all, leaves each its id', () => {
+    const rows: Row[] = [
+      [A, 0, 'one'],
+      [B, 0, ''],
+    ]
+    const ed = build(rows)
+    drag(ed, 0, 2, 1)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'e'],
+      [B, 0, 'on'],
+    ])
+    ed.commands.undo()
+    drag(ed, 0, 3, 1, false)
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'one'],
+      [B, 0, 'one'],
     ])
   })
 })
