@@ -201,7 +201,7 @@ export async function turnIntoPage(
     await load()
     return
   } finally {
-    if (refs.length > 0) notifyUndoNewAction(rootParentId, refs, undefined, { merge: false })
+    notifyUndoNewAction(rootParentId, refs, undefined, { merge: false })
     recorded()
   }
   const message = t('turnIntoPage.done', { title: displayPageTitle(title) })

@@ -100,7 +100,7 @@ async function openedMeeting(
     ])
     const lines = buildFlatTree(blocks, page_id)
     const line = lines.find((block) => !block.content?.trim()) ?? lines[0]
-    return { title: String(page.content), freeLine: line?.id ?? page_id }
+    return { title: page.content as string, freeLine: line?.id ?? page_id }
   } catch (err) {
     logger.warn('MeetingDialog', 'could not read the new meeting', { page_id }, err)
     return null

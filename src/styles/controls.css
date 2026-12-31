@@ -249,20 +249,17 @@ html:active [data-sonner-toaster][data-sonner-toaster]:not(:active) {
   }
 }
 
-/* The words of a toast with two buttons keep a line of their own on a phone too
-   narrow for all three, with the buttons below them. */
-@media (width < 25rem) {
-  [data-sonner-toaster] [data-sonner-toast][data-styled='true']:has(> [data-cancel]) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    row-gap: 0.75rem;
-    & > [data-content] {
-      flex-basis: calc(100% - 4rem);
-    }
-    & > [data-button] {
-      order: 2;
-      margin-inline-start: 0;
-    }
+/* A toast is too narrow for its words beside two buttons, so they go below. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true']:has(> [data-cancel]) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0.75rem;
+  & > [data-content] {
+    flex-basis: calc(100% - 4rem);
+  }
+  & > [data-button] {
+    order: 2;
+    margin-inline-start: 0;
   }
 }
 

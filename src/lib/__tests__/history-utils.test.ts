@@ -560,14 +560,6 @@ describe('getPropertyPayload', () => {
   })
 })
 
-/**
- * #3756 EQUIVALENCE LEDGER — `history-utils.ts` mutants no input can distinguish.
- *
- * 45:42 [ConditionalExpression] `parsed !== null` -> true — `typeof null` is
- *   `'object'` and `Array.isArray(null)` is false, so a `null` payload takes the
- *   true arm and returns `parsed`, which is that same `null`. The operand stays:
- *   it narrows `object | null` to `object`, so the cast does not hide a `null`.
- */
 describe('getRestorableText', () => {
   it.each([
     ['edit_block', '{"block_id":"B1","to_text":"new words"}', 'new words'],

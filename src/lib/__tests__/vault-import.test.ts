@@ -1715,15 +1715,18 @@ describe('Notion export (#6032)', () => {
     expect(plan?.attached).toEqual([`Tasks ${OTHER}.csv`, `Tasks ${OTHER}_all.csv`])
   })
 
-  it('titles the pages of an export with folders named as a graph as the graph does', async () => {
+  it('reads an export with folders named as those of a Logseq graph as Notion’s', async () => {
     const files = [
-      folderFile([''], 'config.edn', 'Export/logseq/config.edn', ''),
-      folderFile(['# Plan\n\nx'], `Plan ${PLAN}.md`, `Export/pages/Plan ${PLAN}.md`),
-      folderFile(['# Ann\n\nx'], `Ann ${OTHER}.md`, `Export/pages/Ann ${OTHER}.md`),
+      folderFile(
+        [`# Plan\n\nSee [Day](../journals/Day%20${OTHER}.md)`],
+        `Plan ${PLAN}.md`,
+        `Export/pages/Plan ${PLAN}.md`,
+      ),
+      folderFile(['# Day\n\nx'], `Day ${OTHER}.md`, `Export/journals/Day ${OTHER}.md`),
     ]
-    expect((await loadedNotes(files)).map((note) => note.path)).toEqual([
-      `Plan ${PLAN}.md`,
-      `Ann ${OTHER}.md`,
+    expect(await loadedNotes(files)).toMatchObject([
+      { path: 'pages/Plan.md', content: 'See [Day](../journals/Day.md)', dialect: 'Markdown' },
+      { path: 'journals/Day.md', content: 'x', dialect: 'Markdown' },
     ])
   })
 

@@ -397,34 +397,50 @@ test.describe('The Sync row @sync @mobile', () => {
   }
 })
 
-/** A message with two buttons has them below its words on a phone too narrow for all of it. */
-test.describe('A message with two buttons on a narrow phone @journal @mobile', () => {
-  test.use({ ...pixel, viewport: { width: 320, height: 700 } })
+/** A message with two buttons has them below its words, which no language leaves room beside. */
+test.describe('A message with two buttons @journal @mobile', () => {
+  const phone = (width: number) => ({ ...pixel, viewport: { width, height: 700 } })
+  const english = { said: "Captured to today's journal", open: 'Open', undo: 'Undo' }
+  const german = { said: 'Im heutigen Journal erfasst', open: 'Öffnen', undo: 'Rückgängig' }
 
-  test('keeps its words in the full width, above its buttons', async ({ page }) => {
-    await waitForBoot(page)
-    await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Call the dentist' })
-    await page.getByRole('button', { name: 'Capture', exact: true }).click()
-    const message = page.locator('[data-sonner-toast]').filter({ hasText: 'Captured' })
-    const words = message.getByText("Captured to today's journal")
-    const open = message.getByRole('button', { name: 'Open', exact: true })
-    const undo = message.getByRole('button', { name: 'Undo', exact: true })
-    const close = message.getByRole('button', { name: 'Close toast', exact: true })
-    for (const part of [message, words, open, undo, close]) await expect(part).toBeInViewport()
-    const [said, first, second, shut] = [
-      await boxOf(words),
-      await boxOf(open),
-      await boxOf(undo),
-      await boxOf(close),
-    ]
-    expect(said.height, 'the words stand on one line').toBeLessThan(30)
-    expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
-    expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
-    expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
-    expect(second.x - first.right).toBeLessThan(20)
-    expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
-    expect(shut.y).toBeLessThan(first.y)
-  })
+  for (const [where, use, language, names] of [
+    ['320 px phone', phone(320), 'en', english],
+    ['412 px phone, in German', phone(412), 'de', german],
+    ['computer, in German', {}, 'de', german],
+  ] as const) {
+    test.describe(where, () => {
+      test.use(use)
+
+      test('keeps its words on a line of their own, above its buttons', async ({ page }) => {
+        await page.addInitScript((l) => localStorage.setItem('agaric-language', l), language)
+        await waitForBoot(page)
+        await emitMockEvent(page, 'deeplink:capture', { kind: 'prefill', text: 'Call the dentist' })
+        await expect(page.getByTestId('quick-capture-dialog').getByRole('textbox')).toHaveValue(
+          'Call the dentist',
+        )
+        await page.keyboard.press('Control+Enter')
+        const message = page.locator('[data-sonner-toast]').filter({ hasText: names.said })
+        const words = message.getByText(names.said)
+        const open = message.getByRole('button', { name: names.open, exact: true })
+        const undo = message.getByRole('button', { name: names.undo, exact: true })
+        const close = message.locator('[data-close-button]')
+        for (const part of [message, words, open, undo, close]) await expect(part).toBeInViewport()
+        const [said, first, second, shut] = [
+          await boxOf(words),
+          await boxOf(open),
+          await boxOf(undo),
+          await boxOf(close),
+        ]
+        expect(said.height, 'the words stand on one line').toBeLessThan(30)
+        expect(first.y, 'the buttons stand under them').toBeGreaterThanOrEqual(said.bottom)
+        expect(second.y, 'on one line').toBeCloseTo(first.y, 0)
+        expect(second.x - first.right, 'side by side').toBeGreaterThanOrEqual(0)
+        expect(second.x - first.right).toBeLessThan(20)
+        expect(shut.x, 'the X ends the line of the words').toBeGreaterThanOrEqual(said.right)
+        expect(shut.y).toBeLessThan(first.y)
+      })
+    })
+  }
 })
 
 /** A page's title reads in the full width of its page, and its buttons stand together. */

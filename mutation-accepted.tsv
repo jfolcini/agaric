@@ -301,6 +301,7 @@ frontend	src/components/editor/BlockTree.tsx	OptionalChaining	8	1	return editor?
 frontend	src/components/block-tree/paste-into-block.ts	ConditionalExpression	5	1	if (pageId !== null) pushed = latestUndoEntry(pageId)
 # move-to-page: no block has the `''` id, nor any other text in its place; a loaded page's store has a root and no page is open without a space, so both null checks are for the types
 frontend	src/components/block-tree/move-to-page.ts	StringLiteral	40	1	const first = blocksById.get(ids[0] ?? '')
+frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	5	1	if (rootParentId === null || currentSpaceId === null) return
 frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	28	1	if (first === undefined || rootParentId === null || currentSpaceId === null) return false
 frontend	src/components/block-tree/move-to-page.ts	ConditionalExpression	53	1	if (first === undefined || rootParentId === null || currentSpaceId === null) return false
 # use-block-dnd: a drag's start sets it to true before any drop reads it, so its first value is never seen
