@@ -161,6 +161,49 @@ describe('useReturnFocus', () => {
       return editor
     }
 
+    it('goes to the editor that opened behind the layer, its click having focused the scroller', async () => {
+      onTestFinished(() => useBlockStore.getState().setFocused(null))
+      render(
+        <div data-testid="scroller" tabIndex={-1}>
+          <div data-block-id="BLOCK" />
+        </div>,
+      )
+      const scroller = screen.getByTestId('scroller')
+      scroller.focus()
+      useBlockStore.getState().setFocused('BLOCK')
+      const { rerender } = render(<Layer open />)
+      const editor = focusedEditor()
+      scroller.firstElementChild?.append(editor.view.dom)
+      screen.getByLabelText('Field').focus()
+      rerender(<Layer open={false} />)
+      await anExit()
+      expect(editor.view.dom).toHaveFocus()
+    })
+
+    it('leaves a block closed that was being left as the layer opened, by a click that focused the scroller', async () => {
+      onTestFinished(() => useBlockStore.getState().setFocused(null))
+      render(
+        <PageBlockStoreProvider pageId="PAGE">
+          <div data-testid="scroller" tabIndex={-1}>
+            <div data-block-id="BLOCK" />
+          </div>
+        </PageBlockStoreProvider>,
+      )
+      const blocks = [makeBlock({ id: 'BLOCK', content: 'Left' })]
+      getPageStore('PAGE')?.setState({ blocks, blocksById: buildBlocksById(blocks) })
+      const scroller = screen.getByTestId('scroller')
+      scroller.firstElementChild?.append(focusedEditor().view.dom)
+      useBlockStore.getState().setFocused('BLOCK')
+      scroller.focus()
+      const { rerender } = render(<Layer open />)
+      useBlockStore.getState().setFocused(null)
+      screen.getByLabelText('Field').focus()
+      rerender(<Layer open={false} />)
+      await anExit()
+      expect(useBlockStore.getState().focusedBlockId).toBeNull()
+      expect(scroller).toHaveFocus()
+    })
+
     it('keeps what is typed before the caret is back, and types it there', async () => {
       const editor = focusedEditor()
       const { rerender } = render(<Layer open />)

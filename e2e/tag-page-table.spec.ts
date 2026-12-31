@@ -115,6 +115,13 @@ const alsoTagged = (page: Page): Locator => page.getByRole('region', { name: /^A
 const undoToast = (page: Page, text: string): Locator =>
   page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' })
 
+/** Close the message of a write, so that the next one with `text` is the next write's. */
+async function closeToast(page: Page, text: string): Promise<void> {
+  const shown = page.locator('[data-sonner-toast]', { hasText: text })
+  await shown.getByRole('button', { name: 'Close toast' }).click()
+  await expect(shown).toHaveCount(0)
+}
+
 async function held(page: Page, blockId: string, key: string): Promise<Row | undefined> {
   return (await ipc<Row[]>(page, 'get_properties', { blockId })).find((row) => row.key === key)
 }
@@ -199,16 +206,18 @@ test('a page is edited in its cell, stays so after going away, and Undo takes it
   await page.keyboard.type('Frank Herbert')
   await page.keyboard.press('Enter')
   await expect(table.getByRole('button', { name: 'Edit Author: Frank Herbert' })).toBeFocused()
+  await closeToast(page, 'Author')
 
   table = await openTag(page, 'book')
   await table.getByRole('button', { name: 'Edit Author: Frank Herbert' }).press('Enter')
   await table.getByRole('textbox', { name: 'Author value' }).fill('Brian Herbert')
   await page.keyboard.press('Enter')
   await expect(table.getByRole('button', { name: 'Edit Author: Brian Herbert' })).toBeVisible()
-  expect((await held(page, dune, 'author'))?.value_text).toBe('Brian Herbert')
+  await expect
+    .poll(async () => (await held(page, dune, 'author'))?.value_text)
+    .toBe('Brian Herbert')
 
-  // The first write's toast can still be up behind it: the newest comes first.
-  await undoToast(page, 'Author').first().click()
+  await undoToast(page, 'Author').click()
   await expect(table.getByRole('button', { name: 'Edit Author: Frank Herbert' })).toBeVisible()
   expect((await held(page, dune, 'author'))?.value_text).toBe('Frank Herbert')
 
@@ -460,11 +469,9 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
 
   // One word that is longer than that is broken, not cut.
   await tag(page, await createPage(page, `Report_${'section_'.repeat(8)}final`), book)
-  const [word] = await titles(await openTag(page, 'book'))
-    .filter({ hasText: 'Report_' })
-    .all()
+  const word = titles(await openTag(page, 'book')).filter({ hasText: 'Report_' })
   expect(
-    await word?.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
+    await word.locator('> span').evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(0)
 })
 
@@ -552,8 +559,10 @@ test('a checkbox stands in its cell, one click ticks it, and new rows still appe
     .locator('td')
     .nth(1)
     .click({ position: { x: 3, y: 3 } })
+  // The box shows a press before it is written.
   await expect(checkbox).toBeChecked()
-  expect(await owned()).toBe(1)
+  await expect.poll(owned).toBe(1)
+  await closeToast(page, 'Owned updated')
   await newField(page).fill('Emma')
   await newField(page).press('Enter')
   await expect(titles(table)).toHaveText(['Dune', 'Emma'])
@@ -561,8 +570,8 @@ test('a checkbox stands in its cell, one click ticks it, and new rows still appe
   await checkbox.press(' ')
   await expect(checkbox).not.toBeChecked()
   await expect(checkbox).toHaveAttribute('aria-checked', 'false')
-  expect(await owned()).toBe(0)
-  await undoToast(page, 'Owned updated').first().click()
+  await expect.poll(owned).toBe(0)
+  await undoToast(page, 'Owned updated').click()
   await expect(checkbox).toBeChecked()
   expect(await owned()).toBe(1)
 })

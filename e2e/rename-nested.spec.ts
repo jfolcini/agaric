@@ -6,6 +6,7 @@ import {
   activeAlertDialog,
   expect,
   focusBlockById,
+  holdEditor,
   ipc,
   navigateToView,
   openPage,
@@ -297,6 +298,27 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await expect(activeAlertDialog(page)).toHaveCount(0)
     await expect(editor).toBeFocused()
     await page.keyboard.type(' daily')
+    await expect(editor).toContainText('daily')
+  })
+
+  test('gives the caret to the notes whose editor came behind the question', async ({ page }) => {
+    const load = await holdEditor(page)
+    const note = await addBlock(page, await addPage(page, 'Health'), 'Walk')
+    await addPage(page, 'Health/Sleep')
+    await openPage(page, 'Health')
+
+    await pageTitle(page).fill('Wellness')
+    await page.locator(`[data-testid="block-static"][data-block-id="${note.id}"]`).click()
+    const question = activeAlertDialog(page)
+    await expect(question).toBeFocused()
+    load()
+    await expect(page.locator('.block-active:not(:has(.ProseMirror))')).toHaveCount(0)
+    await expect(question).toBeFocused()
+    await page.keyboard.press('Escape')
+
+    const editor = page.getByTestId('block-editor').locator('.ProseMirror')
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('daily')
     await expect(editor).toContainText('daily')
   })
 

@@ -392,7 +392,7 @@ Publishing offers the build to every install at once, and an app that cannot sta
 - **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
 - **Google Play:** nothing once it is set up ([Google Play](#google-play)).
 
-Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag. When one fails after a release, the watchdog (`workflow-watchdog.yml`) files an issue within a day. Re-running the failed job or the next release clears it, and only the next release clears a run refused for an older tag; a run by hand clears neither. It also asks the Microsoft Store's public catalogue each day whether a Windows PC can get the app, and at the newest release older than five days, the time certification can take.
+Each store workflow first checks its file with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag. On its own it ships only the newest release, so re-running an older tag's release changes no store; run the workflow by hand to ship another tag.
 
 ### What `release.yml` does on tag push
 

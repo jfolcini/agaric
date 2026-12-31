@@ -13,6 +13,7 @@ import {
   openPage,
   openPageProperties,
   openSettingsTab,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -106,6 +107,24 @@ test('a boolean toggled in the drawer is checked and reads Yes after navigating 
   await expect(blockRow(page, GS_1).getByTestId('property-chip')).toHaveText(['Billable:Yes'])
   const reopened = await openBlockDrawer(page, GS_1)
   await expect(reopened.getByRole('checkbox', { name: 'Billable, yes or no' })).toBeChecked()
+})
+
+test('a yes/no chip ticked and undone at once shows No again @editor', async ({ page }) => {
+  await defineInSettings(page, 'billable', 'yes/no')
+  await openPage(page, 'Getting Started')
+  const sheet = await openBlockDrawer(page, GS_1)
+  await addFromDefinition(page, sheet, 'Billable yes/no')
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  // Its adding is a step before the tick once it has answered.
+  await settleBackend(page)
+
+  const chip = blockRow(page, GS_1).getByRole('checkbox', { name: /^Billable/ })
+  await chip.click()
+  await expect(chip).toBeChecked()
+  await page.keyboard.press('Control+z')
+  await expect(chip).not.toBeChecked()
+  await reopenFromPages(page, 'Getting Started')
+  await expect(blockRow(page, GS_1).getByTestId('property-chip')).toHaveText(['Billable:No'])
 })
 
 test('a ref chip shows its page renamed after navigating away and back, and opens it @editor', async ({

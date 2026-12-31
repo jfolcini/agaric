@@ -161,9 +161,10 @@ describe('PairingPeersList', () => {
   })
 
   it('shows last synced time for peers with synced_at', () => {
-    render(<PairingPeersList peers={mockPeers} onUnpair={vi.fn()} />)
+    // Counted here, not when this file is read, which is minutes earlier on a busy machine.
+    const synced_at = Date.now() - 5 * 60_000
+    render(<PairingPeersList peers={[{ ...firstPeer, synced_at }]} onUnpair={vi.fn()} />)
 
-    // The first peer was synced 5 minutes ago
     expect(screen.getByText(/Last: 5m ago/)).toBeInTheDocument()
   })
 

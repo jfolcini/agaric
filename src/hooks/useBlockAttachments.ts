@@ -10,7 +10,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, undoHolds } from '@/stores/undo-holds'
 
 export interface UseBlockAttachmentsReturn {
   attachments: AttachmentRow[]
@@ -43,15 +43,13 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
   const handleDeleteAttachment = useCallback(
     async (attachmentId: string) => {
       if (!blockId) return
-      const recorded = holdUndo(pageStore.getState().rootParentId)
+      const { rootParentId } = pageStore.getState()
+      const earlier = Promise.all(undoHolds(rootParentId))
+      const recorded = holdUndo(rootParentId)
       try {
         const refs = unwrap(await commands.deleteAttachment(attachmentId))
         // An inline `attachment:<id>` image mounted later must find the file gone.
         dropAttachmentObjectUrls(attachmentId)
-        const { rootParentId } = pageStore.getState()
-        if (rootParentId) {
-          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
-        }
         const deleted = attachments.find((a) => a.id === attachmentId)
         setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
         // Invalidate the page-level batch cache.
@@ -59,6 +57,11 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
         // The id always comes from this same list; the fallback only satisfies
         // `find`'s possibly-undefined type.
         notify.success(i18n.t('attachments.deleted', { name: deleted?.filename ?? attachmentId }))
+        // A save sent before this can answer after it: its step goes in first, under this one.
+        await earlier
+        if (rootParentId) {
+          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
+        }
       } catch (err) {
         logger.error(
           'useBlockAttachments',
@@ -77,18 +80,21 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
   const handleRenameAttachment = useCallback(
     async (attachmentId: string, newFilename: string) => {
       if (!blockId) return
-      const recorded = holdUndo(pageStore.getState().rootParentId)
+      const { rootParentId } = pageStore.getState()
+      const earlier = Promise.all(undoHolds(rootParentId))
+      const recorded = holdUndo(rootParentId)
       try {
         const refs = unwrap(await commands.renameAttachment(attachmentId, newFilename))
-        const { rootParentId } = pageStore.getState()
-        if (rootParentId) {
-          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
-        }
         setAttachments((prev) =>
           prev.map((a) => (a.id === attachmentId ? { ...a, filename: newFilename } : a)),
         )
         // Invalidate the page-level batch cache.
         batchProvider?.invalidate(blockId)
+        // A save sent before this can answer after it: its step goes in first, under this one.
+        await earlier
+        if (rootParentId) {
+          useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })
+        }
       } catch (err) {
         logger.error(
           'useBlockAttachments',

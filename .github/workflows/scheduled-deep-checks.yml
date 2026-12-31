@@ -125,17 +125,6 @@ name: Scheduled deep checks
 #                    receives the files as the release's attesting job does.
 #                    Nothing else builds or starts either system before a
 #                    release tag. Weekly only.
-#   report-scheduled-failures — #3359: the NOTIFICATION path for this whole
-#                    workflow. Every lane above is non-blocking, so before
-#                    this job a red lane was visible only to whoever opened
-#                    the Actions tab (the #3163 fuzz break survived five days
-#                    that way). It reads every lane's `needs.*.result` (the `full-suite`
-#                    legs fold into one)
-#                    and keeps ONE rolling tracking issue that reopens on a
-#                    newly-failing lane and closes itself when all are green
-#                    (see `scripts/file-scheduled-failures.mjs`). Its own
-#                    `if: failure()` bash fallback covers the reporter
-#                    breaking. Needs `issues: write`.
 on:
   schedule:
     # Mondays 04:17 UTC, every lane — off-peak, odd minute to avoid the
@@ -178,9 +167,8 @@ on:
 
           A dispatch from main still WRITES for the two mutation lanes: each
           owns the issues of its own files or modules, so running one alone is
-          complete data about them. It is a smoke run for the fuzz and
-          scheduled-failure trackers, which span the whole run — those
-          `--dry-run` on any dispatch (see `CRON_EQUIVALENT`).
+          complete data about them. It is a smoke run for the fuzz findings,
+          which `--dry-run` on any dispatch (see `CRON_EQUIVALENT`).
         required: true
         default: all
         type: string
@@ -216,19 +204,11 @@ env:
   # still exist and still read this variable outside comments.
   SLO_BENCHES: interactive_slo
   # #6553 — the second cron in `on.schedule` (an `on:` block cannot read `env`,
-  # so the string is repeated there) and the lanes it runs. `select-lanes`
-  # selects them and `report-scheduled-failures` judges only them on that cron.
-  # Lane names here are also their job ids, which the reporter's `--scope` needs.
+  # so the string is repeated there) and the lanes `select-lanes` picks on it.
   NIGHTLY_CRON: '17 4 * * 0,2-6'
   NIGHTLY_LANES: android-launch
-  # #3960 — the runs the fuzz and scheduled-failure writers
-  # (`file-fuzz-findings`, `report-scheduled-failures`) treat as
-  # authoritative: the cron alone. Their trackers span the whole run, and only
-  # the cron runs every lane (a dispatch cannot ask for `all`), so a dispatch
-  # is a smoke run: the writers still perform every read and `--dry-run` the
-  # `gh` writes. The nightly cron is a cron too: its subset writes because the
-  # scheduled-failure reporter judges only the nightly lanes on it (`--scope`),
-  # and no other writer runs then.
+  # #3960 — the runs `file-fuzz-findings` writes on: the cron alone. A dispatch
+  # is a smoke run: it performs every read and `--dry-run`s the `gh` writes.
   #
   # `file-mutation-survivors` has its own `LANE_AUTHORITATIVE`: a lane subset
   # is complete data about every issue it writes. See that job.
@@ -245,10 +225,8 @@ jobs:
   # lane alone would silently start the whole rust matrix. Matching is
   # therefore space-anchored against a whole-word list.
   #
-  # Fails CLOSED on an unknown name. A typo would otherwise select no lane at
-  # all: every lane `skipped`, which `file-scheduled-failures.mjs` reads as
-  # failing (`isFailing` is `result !== 'success'`), so the run would report
-  # eight broken lanes instead of one bad argument.
+  # Fails CLOSED on an unknown name: a typo would otherwise skip every lane and
+  # leave the run green.
   # ---------------------------------------------------------------------------
   select-lanes:
     runs-on: ubuntu-24.04
@@ -2104,8 +2082,7 @@ jobs:
 
       - name: File, update or close each area's mutation-survivor issue
         # `--require-input` (#3364): a lane that left no report is not a lane
-        # with no survivors. It reds this job rather than skipping it, so
-        # `report-scheduled-failures`, which `needs:` it, reports the failure.
+        # with no survivors. It reds this job rather than skipping it.
         #
         # `--dry-run` unless `LANE_AUTHORITATIVE` (below) holds, and also on a
         # short merge (#3393): a dead shard's survivors are absent from
@@ -2116,8 +2093,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RAN_RUST: ${{ needs.select-lanes.outputs.mutants }}
           RAN_FRONTEND: ${{ needs.select-lanes.outputs.mutants_frontend }}
-          # Per-lane authority, deliberately not `CRON_EQUIVALENT`: the fuzz
-          # and scheduled-failure trackers span the whole run, but a lane here
+          # Per-lane authority, deliberately not `CRON_EQUIVALENT`: a lane here
           # writes only its own areas' issues, so a run of that lane alone is
           # complete data about them.
           #
@@ -2810,12 +2786,9 @@ jobs:
         # from a clean week. The flags only fire where the script's own `[lane]`
         # fallback does not (a lane that succeeded, or whose status is unknown,
         # and a partial artifact with no `targets.txt`), so a lane that died
-        # outright still gets reported rather than erroring out first. The
-        # resulting red filer job is itself reported by #3359's
-        # `report-scheduled-failures`, which `needs:` this job.
+        # outright still gets reported rather than erroring out first.
         run: |
           set -euo pipefail
-          # Seeded, never `extra=()`: see the reporter step below.
           extra=(--require-results --require-targets-manifest)
           if [ "$CRON_EQUIVALENT" != 'true' ]; then
             extra+=(--dry-run)
@@ -2952,14 +2925,10 @@ jobs:
   # stage over the whole tree, and typecheck + vitest on the `engines.node`
   # floor. Not a required check — a maintainer triages any failure.
   #
-  # #4675: one job became independent legs. As one job it grew 46 min (08-24) ->
-  # 48 (08-31) -> 69 (09-03) -> the 75-minute cap on run 33823056127, and a
-  # cancelled job reports through #3394 as a failing lane with no artifact —
-  # a worse failure than a slow pass. Its cost tracks test-suite growth, so
-  # a cap raise only buys headroom once. The legs are the lane's natural
-  # cut lines (each is a different toolchain and a different critical path);
-  # `full-suite` at the end folds their results into the single pass/fail
-  # that `report-scheduled-failures` reads, so #3394 keeps one lane name.
+  # #4675: independent legs, not one job. As one job it reached the 75-minute
+  # cap, and a cancelled job leaves no artifact, which is worse than a slow
+  # pass. The legs are the lane's natural cut lines: each is a different
+  # toolchain and a different critical path.
   full-suite-prek:
     needs: select-lanes
     if: needs.select-lanes.outputs.full_suite == 'true'
@@ -3140,33 +3109,6 @@ jobs:
           npm run typecheck
           npx vitest run
 
-  full-suite:
-    # The one job `report-scheduled-failures` needs for this lane (#3394): it
-    # folds the legs above into a single result under the lane's own name.
-    # `always()` so a red leg is folded rather than skipped past; the lane
-    # gate is repeated so a deselected lane still reads as `skipped`.
-    needs: [select-lanes, full-suite-prek, full-suite-frontend]
-    if: always() && needs.select-lanes.outputs.full_suite == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Fold the legs into one result
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          set -euo pipefail
-          not_green=$(jq -r 'to_entries[]
-            | select(.key != "select-lanes")
-            | select(.value.result != "success")
-            | "\(.key)=\(.value.result)"' <<<"$NEEDS_JSON")
-          if [ -n "$not_green" ]; then
-            echo "::error::full-suite leg(s) not green: $(printf '%s' "$not_green" | tr '\n' ' ')"
-            exit 1
-          fi
-          echo "full-suite: every leg green" >> "$GITHUB_STEP_SUMMARY"
-
   # ---------------------------------------------------------------------------
   # stale-pins — see the header. The step summary lists every pin, its
   # upstream version and the `just pin-bump` that moves it.
@@ -3295,161 +3237,3 @@ jobs:
           set -euo pipefail
           node scripts/handover.mjs verify "$RUNNER_TEMP/release-files"
           printf '%s\n' "$EXPECTED"
-
-  report-scheduled-failures:
-    needs:
-      # `select-lanes` included so the comment above stays true, and for a
-      # concrete failure: if it dies for an infra reason on the cron, every
-      # lane skips and this reporter — authoritative, since `lanes` defaults
-      # to `all` — would file every lane as broken without naming the one
-      # job that actually failed.
-      - select-lanes
-      - clippy-clean
-      - bench-smoke
-      - bench-slo
-      - bench-perf-gates
-      - mutants
-      - mutants-merge
-      - mutants-frontend
-      - mutants-frontend-merge
-      - file-mutation-survivors
-      - fuzz
-      - file-fuzz-findings
-      - type-aware-lint
-      - android-launch
-      - full-suite
-      - stale-pins
-      - e2e-coverage-map
-      - desktop-boot
-      - desktop-handover
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Node.js
-        uses: ./.github/actions/setup-node
-        with:
-          npm: false
-          package-manager-cache: false
-
-      - name: File, update or close the single scheduled-failure tracking issue
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Rides via `env:` (not inline `${{ }}`) per zizmor template-injection.
-          # `toJSON(needs)` carries every needed job's `result`; written to a
-          # file rather than passed as an argv string so a payload containing
-          # quotes can never be re-parsed by the shell.
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          SCHEDULE: ${{ github.event.schedule }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$NEEDS_JSON" > needs.json
-          # SEEDED, never `extra=()`: on bash < 4.4 — stock /bin/bash on
-          # macOS, which scripts/setup-hooks.sh keeps compatibility with on
-          # purpose — expanding an EMPTY array under `set -u` is an
-          # unbound-variable abort, not an empty expansion. On the `schedule`
-          # path this array stayed empty, so the step aborted before running
-          # the reporter at all for anyone on that shell. Keeping the always-
-          # passed arguments in the array means it is never empty at the point
-          # of expansion.
-          extra=(--needs-json-file needs.json)
-          if [ "$CRON_EQUIVALENT" != 'true' ]; then
-            extra+=(--dry-run)
-          fi
-          # The nightly run is evidence about its own lanes only: every other
-          # lane keeps the state the weekly run left in the issue (#6553).
-          if [ "$SCHEDULE" = "$NIGHTLY_CRON" ]; then
-            extra+=(--scope "select-lanes,${NIGHTLY_LANES// /,}")
-          fi
-          node scripts/file-scheduled-failures.mjs "${extra[@]}"
-
-      - name: Last-resort notice (the reporter itself broke)
-        # Fires only when a step ABOVE in this job failed — i.e. the Node
-        # reporter is the thing that broke, so the normal tracking issue was
-        # NOT updated and the run's lane failures went unreported.
-        #
-        # Deliberately minimal and Node-free: three `gh` calls, no parsing, no
-        # marker block, and a SEPARATE tracking issue so it cannot corrupt the
-        # primary issue's machine-readable state. This is the step that makes
-        # the failure path independent of the reporter it reports on; keep it
-        # boring. `|| true` on `issue reopen` because reopening an
-        # already-open issue exits non-zero.
-        #
-        # Fires for exactly the runs that can WRITE (#3960). This step used
-        # to be gated on `schedule` because a dispatch ran the reporter with
-        # `--dry-run`: it wrote nothing, so a crash there cost nothing but
-        # the human's own console output. #3716 removed that `--dry-run`, so
-        # the gate was removed with it — a dispatch issues real `gh issue
-        # edit` / `comment` / `close` calls in that order, and a reporter
-        # crash MID-SEQUENCE leaves the tracking issue partially rewritten,
-        # a body whose marker block no longer matches its comments. Being
-        # watched by a human is not coverage: the whole point of this
-        # fallback is that the run's own summary is the thing that broke.
-        #
-        # But the un-gate then outlived its premise, in the same PR: #3960's
-        # third pass RESTORED `--dry-run` for every ref except the cron's, so
-        # a branch dispatch writes nothing again and a crash there cannot
-        # have left anything half-written. Reopening the repo-wide "the
-        # reporter is broken" issue for it is a false alarm on the one
-        # channel that must stay trustworthy. So the condition tracks the ref
-        # the way the reporter step does.
-        #
-        # It deliberately does NOT also track the dispatch INPUTS. A cron-ref
-        # dispatch with a shortened budget writes nothing either, and this
-        # notice still firing for it over-approximates in the LOUD direction —
-        # the only direction a last-resort notice may err in. Over-firing
-        # costs a comment on an idempotent issue; under-firing is the silence
-        # this job exists to end. Keep the ref in step with the authority
-        # gate's.
-        if: failure() && (github.event_name == 'schedule' || github.ref == 'refs/heads/main')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -uo pipefail
-          title='Scheduled deep checks: the failure reporter is broken (auto-filed, do not rename)'
-          body="$(printf '%s\n' \
-            "The \`report-scheduled-failures\` job's own reporting step failed, so the rolling \"failing lanes\" tracking issue was **not** updated for this run — its lane results are unreported." \
-            "" \
-            "This notice is written by a deliberately minimal bash fallback (no Node, no parsing, no shared code with the reporter) so that a break in \`scripts/file-scheduled-failures.mjs\` cannot also swallow the report of itself (#3359)." \
-            "" \
-            "Run: $RUN_URL" \
-            "" \
-            "Open that run and read the lane results directly, then fix the reporter.")"
-          number="$(gh issue list --repo "$TARGET_REPO" \
-            --search "in:title \"$title\"" --state all \
-            --json number,title,state --limit 20 \
-            --jq "[.[] | select(.title == \"$title\")] | sort_by(.state != \"OPEN\") | .[0].number // empty")"
-          # Every `gh` WRITE below is checked explicitly. `set -e` is
-          # deliberately NOT used — a failing `gh issue list` must still fall
-          # through to `gh issue create` rather than abort — but that also
-          # means a bare `gh ...` followed by `echo` would leave the step's
-          # exit status at the `echo`'s 0, i.e. this last-resort notice would
-          # report "filed" while having written NOTHING. That is the exact
-          # class of vacuous check (#3359) this job exists to eliminate, in
-          # the one layer that has no layer beneath it.
-          if [ -n "$number" ]; then
-            gh issue reopen "$number" --repo "$TARGET_REPO" || true
-            if gh issue comment "$number" --repo "$TARGET_REPO" --body "$body"; then
-              echo "commented on existing reporter-broken issue #$number"
-            else
-              echo "::error::could not comment on reporter-broken issue #$number — this run's lane results are UNREPORTED"
-              exit 1
-            fi
-          else
-            if gh issue create --repo "$TARGET_REPO" --title "$title" --body "$body" \
-              --label github-actions --label testing; then
-              echo "filed a new reporter-broken issue"
-            else
-              echo "::error::could not file the reporter-broken issue — this run's lane results are UNREPORTED"
-              exit 1
-            fi
-          fi

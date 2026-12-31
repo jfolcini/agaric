@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import type { Locator, Page } from '@playwright/test'
 
 import { expect } from './fixtures'
+import { afterFrame } from './navigation'
 
 // ---------------------------------------------------------------------------
 // Horizontal-overflow assertion (mobile responsiveness sweep — #1966).
@@ -45,6 +46,10 @@ export async function expectNoHorizontalOverflow(
   label = 'document',
 ): Promise<void> {
   const TOLERANCE = 1 // sub-pixel layout rounding headroom
+
+  // What an observer measures, as the width of a table that leaves the column, follows a resize
+  // in the next frame, before it is painted.
+  await afterFrame(page)
 
   // In-page collector for a dialog/sheet element. Returns the scroll/client
   // widths plus the worst offenders (in-flow elements whose right edge passes the
