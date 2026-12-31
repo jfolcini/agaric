@@ -18,9 +18,12 @@ Clears the notes of #8196 and #8185 on #7338, and what reviews of 30 and 31 Dece
 - The day chosen in the month grid: *Today* with today's month on screen opens the day, and every other way to set a date there goes to another month. Only midnight sets the same month anew.
 - `scripts/watch-prs.sh` is #8214's.
 
-## Left, with the reason on #7338
+## Left
 
-A window maximized on one screen and restored on one of another scale; the time saved at each change on a phone; the count at the foot of the page menu; a picture's file that stays with the line it was attached to when *Turn into › Page* shows it elsewhere.
+- **A window maximized on a screen of one scale and restored on one of another.** Its size is put right as the page first shows, when it is maximized and has none; doing it later needs a watch on the un-maximize of every platform, for a rare chain of steps.
+- **A time saved at each change of a phone's own field.** Android's clock reports once, so nobody is hurt.
+- **The word and block count at the foot of the page menu.** At the top it would push every action down in every window, for the ones that are too low.
+- **A picture's file that stays with its line on *Turn into › Page*.** A file belongs to a block, and there is no op that moves one to another; `docs/features/editor.md` says where it stays.
 
 ## Seen red
 

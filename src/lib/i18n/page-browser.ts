@@ -21,9 +21,8 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.untitled': 'Untitled',
   'pageBrowser.loadMore': 'Load more',
 
-  // Translators: Pages view errors: toasts when the list cannot load or a page cannot be deleted;
-  // the create errors and "Loading spaces…" appear in the New page dialog. {{error}} = a raw
-  // technical error message.
+  // Translators: Pages view errors: a toast when the list cannot load; the create errors and
+  // "Loading spaces…" appear in the New page dialog. {{error}} = a raw technical error message.
   'pageBrowser.loadFailed': "Couldn't load your pages",
   'pageBrowser.createFailed': "Couldn't create the page: {{error}}",
   'pageBrowser.createBusy': "Couldn't create the page. Agaric is busy; try again in a moment.",
