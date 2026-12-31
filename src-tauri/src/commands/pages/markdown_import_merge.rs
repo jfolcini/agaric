@@ -192,12 +192,10 @@ pub(super) async fn import_target(
         page_id.is_some_and(|id| !rule.merges(id))
     });
     let target = titled(conn, &numbered).await?;
-    if !matches!(target, Some(ImportTarget::Merge { .. })) {
-        warnings.push(format!(
-            "an earlier file of this import wrote the page '{title}'; the file was imported as \
-             '{numbered}'"
-        ));
-    }
+    warnings.push(format!(
+        "an earlier file of this import wrote the page '{title}'; the file was imported as \
+         '{numbered}'"
+    ));
     Ok(target.unwrap_or(ImportTarget::Create(numbered)))
 }
 
@@ -289,6 +287,7 @@ pub(super) async fn merge_into_page(
     }
     let flags = SourceSaveFlags {
         merge: false,
+        front_block: false,
         line_ids,
     };
     let saved = capture_op_refs(Box::pin(async {

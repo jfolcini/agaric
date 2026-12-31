@@ -167,12 +167,19 @@ pub(super) async fn new_block_ids(
     Ok(fresh
         .iter()
         .map(|named| {
-            let mut holders = blocks.iter().filter(|block| {
-                let rest = block.content.strip_prefix(&named.content);
-                rest.is_some_and(|rest| rest.is_empty() || is_kept_lines(rest))
-            });
-            match (holders.next(), holders.next()) {
-                (Some(block), None) => block
+            let holding = |test: fn(&str) -> bool| -> Vec<_> {
+                let rest = |block: &&import::ParsedBlock| {
+                    let rest = block.content.strip_prefix(&named.content);
+                    rest.is_some_and(test)
+                };
+                blocks.iter().filter(rest).collect()
+            };
+            let mut holders = holding(str::is_empty);
+            if holders.is_empty() {
+                holders = holding(is_kept_lines);
+            }
+            match holders[..] {
+                [block] => block
                     .line
                     .and_then(|line| buffer.line_ids.get(line - 1).cloned().flatten()),
                 _ => None,

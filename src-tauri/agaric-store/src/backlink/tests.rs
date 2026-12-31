@@ -853,6 +853,22 @@ async fn filter_has_tag_prefix() {
     assert!(!set.contains("SRC_C"), "SRC_C has no work/ tag");
 }
 
+/// `LIKE` folds `A`-`Z` alone, so this prefix is matched another way.
+#[tokio::test]
+async fn filter_has_tag_prefix_ignores_the_case_of_letters_beyond_a_z() {
+    let (pool, _dir) = test_pool().await;
+    setup_backlinks(&pool).await;
+    insert_block(&pool, "TAG_AE", "tag", "Ärger/büro").await;
+    insert_tag_cache(&pool, "TAG_AE", "Ärger/büro", 1).await;
+    insert_tag_assoc(&pool, "SRC_A", "TAG_AE").await;
+
+    let filter = BacklinkFilter::HasTagPrefix {
+        prefix: "ärger/BÜ".into(),
+    };
+    let set = resolve_filter(&pool, &filter, 0).await.unwrap();
+    assert_eq!(set.into_iter().collect::<Vec<_>>(), ["SRC_A"]);
+}
+
 #[tokio::test]
 async fn filter_has_tag_prefix_no_match() {
     let (pool, _dir) = test_pool().await;

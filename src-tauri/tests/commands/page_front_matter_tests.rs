@@ -555,6 +555,7 @@ async fn apply_page_source_merge_keeps_the_front_matter_the_page_changed() {
         base,
         SourceSaveFlags {
             merge: true,
+            front_block: false,
             line_ids,
         },
     )
@@ -668,6 +669,7 @@ async fn apply_page_source_merges_each_property_by_what_either_side_did() {
             anchor_free(&source, agaric_store::property_names::PropertyNames::NONE);
         let flags = SourceSaveFlags {
             merge: true,
+            front_block: false,
             line_ids,
         };
 

@@ -424,7 +424,14 @@ async fn the_notes_of_one_title_update_their_pages_when_imported_again() {
     let edited = import_in_run(&pool, &mat, dir, ("Meeting.md", "two, edited"), &run).await;
     assert_eq!(again.page_id, first.page_id);
     assert_eq!(edited.page_id, second.page_id);
-    assert_eq!(edited.warnings, Vec::<String>::new());
+    assert_eq!(
+        edited.warnings,
+        [
+            "an earlier file of this import wrote the page 'Meeting'; the file was imported as \
+             'Meeting (2)'"
+        ],
+        "the page may be the user's own, so the import names it"
+    );
     assert_eq!(contents(&pool, &second.page_id).await, ["two, edited"]);
     assert!(pages_titled(&pool, "Meeting (3)").await.is_empty());
     mat.shutdown();
@@ -1086,6 +1093,16 @@ async fn a_new_block_keeping_a_refused_value_as_text_keeps_its_anchor_and_its_fo
     let texts: Vec<&str> = kids.iter().map(|(_, text)| text.as_str()).collect();
     let link = format!("see (({}))", kids[1].0);
     assert_eq!(texts, ["old", refused, &link]);
+
+    // The block of exactly the named text is the one, over one that keeps more.
+    let twins = dup_page(&pool, &mat, "Twins").await;
+    dup_child(&pool, &mat, &twins, "old").await;
+    let md = "- old\n- fresh ^two\n- fresh\n  priority:: urgent\n- see [[Twins#^two]]\n";
+    import(&pool, &mat, dir.path(), "Twins.md", md)
+        .await
+        .unwrap();
+    let kids = children(&pool, twins.as_str()).await;
+    assert_eq!(kids[3].1, format!("see (({}))", kids[1].0));
 
     let md = "- old\n- fresh\n  priority:: urgent\n  collapsed:: true\n\t- under\n";
     let result = import_outline(&pool, &mat, dir.path(), "Graph.md", md)

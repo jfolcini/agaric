@@ -879,6 +879,34 @@ async fn an_outside_edit_keeps_the_front_matter_line_a_block_has_as_text() {
     assert_eq!(*fx.told_warnings.lock().unwrap(), Vec::<String>::new());
 }
 
+/// An edit in the app that no write has reached yet is not lost to one outside
+/// it: the file takes both, its front matter kept, and the page keeps its own.
+#[tokio::test]
+async fn an_outside_edit_of_kept_front_matter_takes_the_apps_own_edit_too() {
+    let own = "---\nrating: 4\ncreated_at: 2020-01-02\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    fx.edit(&page, 1, "ONE-app").await;
+    std::fs::write(fx.vault.join("Book.md"), own.replace("Two", "TWO")).unwrap();
+    fx.ticks(&mut mirror, 4).await;
+
+    let both = own.replace("* One", "- ONE-app").replace("Two", "TWO");
+    assert_eq!(fx.files()["Book.md"], both);
+    let blocks: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM blocks WHERE parent_id = ? AND deleted_at IS NULL ORDER BY position",
+    )
+    .bind(&page)
+    .fetch_all(&fx.pool)
+    .await
+    .unwrap();
+    assert_eq!(blocks, ["created_at: 2020-01-02", "ONE-app", "TWO"]);
+}
+
 /// A value its property refuses is a line the front matter can be read with, so
 /// it is told from the block by its id alone.
 #[tokio::test]

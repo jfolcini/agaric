@@ -393,8 +393,10 @@ pub(super) async fn create_import_page(
         ..*file
     };
 
-    let warnings = &mut parse_output.warnings;
-    let (page_id, title) = match import_target(&mut tx, file, warnings).await? {
+    let mut warnings = Vec::new();
+    let target = import_target(&mut tx, file, &mut warnings).await?;
+    parse_output.warnings.extend(warnings.iter().cloned());
+    let (page_id, title) = match target {
         ImportTarget::Adopt { page_id, title } => (page_id, title),
         ImportTarget::Merge { page_id, title } => {
             // A tag the title brought stays: the page merged into is its.
@@ -411,7 +413,9 @@ pub(super) async fn create_import_page(
                 file,
                 outline.as_ref(),
             );
-            let (saved, source) = Box::pin(merge).await?;
+            let (mut saved, source) = Box::pin(merge).await?;
+            // The save gives the reading's own again.
+            saved.inner.warnings.splice(..0, warnings);
             return Ok(ImportPage::Merged(Box::new(MergedPage {
                 page_id,
                 title,

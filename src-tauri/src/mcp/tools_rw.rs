@@ -2753,6 +2753,7 @@ async fn handle_edit_page_markdown(
     // keeps a block both sides changed twice, which an agent cannot review.
     let flags = SourceSaveFlags {
         merge: false,
+        front_block: false,
         line_ids,
     };
     // Refuses a page in another space inside the save's own transaction.

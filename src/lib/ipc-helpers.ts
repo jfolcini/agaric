@@ -316,7 +316,7 @@ export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrash
  * file, `Markdown` for everything else.
  *
  * `runPages` — the pages earlier files of the same run created or
- * merged into: a file of one of their titles becomes a new page `Title (2)`
+ * merged into: a file of one of their titles goes to the page `Title (2)`
  * rather than merging into it.
  */
 export async function importMarkdown(

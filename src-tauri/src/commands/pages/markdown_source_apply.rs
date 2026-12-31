@@ -33,6 +33,11 @@ pub struct SourceSaveFlags {
     /// Fold the changes the page took since `base_source` into the buffer
     /// instead of refusing the save as stale.
     pub merge: bool,
+    /// Read an id beside a front matter line as the block that holds the lines
+    /// no property could, as the mirror keeps them in an adopted file. In any
+    /// other save such a line refuses it, as a `---` typed above a page's
+    /// blocks would else make them one.
+    pub front_block: bool,
     /// The id each line of the buffer carries, one entry per line
     /// (`get_page_buffer_inner`, #5160 A).
     pub line_ids: Vec<Option<String>>,
@@ -217,6 +222,7 @@ pub async fn create_page_from_source_inner(
     let (empty, _) = render_page_document(&data);
     let flags = SourceSaveFlags {
         merge: false,
+        front_block: false,
         line_ids,
     };
     let (tx, report, deletes) = Box::pin(apply_page_source_in_tx(
@@ -259,7 +265,7 @@ pub(super) async fn apply_page_source_in_tx(
     let mut warnings = Vec::new();
     let (mut blocks, mut front) = read_buffer(
         &source,
-        &flags.line_ids,
+        &flags,
         &base,
         stale.then_some(base_source.as_str()),
         &data.property_names,
@@ -499,17 +505,18 @@ struct Buffer {
 /// D13) before anything is compared, unless its block held it as written in
 /// the source the edit started from, and a `key::` line for a key it did not
 /// hold is text (P7). The front matter is read against the one the edit
-/// started from, as the page's properties; when one of its lines carries an
-/// id, its lines that are no property are that block's text.
+/// started from, as the page's properties; with `front_block`, its lines that
+/// are no property are the text of the block whose id one of them carries.
 fn read_buffer(
     text: &str,
-    line_ids: &[Option<String>],
+    flags: &SourceSaveFlags,
     base: &Base,
     stale: Option<&str>,
     names: &PropertyNames,
     lines: &mut PropertyLines,
     warnings: &mut Vec<String>,
 ) -> Result<(Vec<import::ParsedBlock>, front_matter::FrontMatterEdit), AppError> {
+    let line_ids = &flags.line_ids;
     let older = stale.map(|base_source| read_own_source(base_source, names));
     let from = older
         .as_ref()
@@ -525,7 +532,7 @@ fn read_buffer(
     // The block whose text an adopted file's front matter lines are.
     let body = (parsed.blocks.first().and_then(|block| block.line)).unwrap_or(line_ids.len() + 1);
     let in_front = line_ids.iter().take(body - 1).flatten().next();
-    let in_front = in_front.filter(|id| known.contains(id.as_str()));
+    let in_front = in_front.filter(|id| flags.front_block && known.contains(id.as_str()));
     let keeps = in_front.is_some();
     let mut front = front_matter::FrontMatterEdit::read(&parsed, from, keeps, lines, warnings)?;
     let mut blocks = parsed.blocks;
@@ -1324,7 +1331,11 @@ pub async fn apply_page_source(
         page_id.as_str(),
         source,
         base_source,
-        SourceSaveFlags { merge, line_ids },
+        SourceSaveFlags {
+            merge,
+            front_block: false,
+            line_ids,
+        },
     )))
     .await
     .map_err(sanitize_internal_error)

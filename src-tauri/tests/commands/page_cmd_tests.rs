@@ -2934,7 +2934,11 @@ async fn save_text(
         page.as_str(),
         text,
         base.to_owned(),
-        SourceSaveFlags { merge, line_ids },
+        SourceSaveFlags {
+            merge,
+            front_block: false,
+            line_ids,
+        },
     )
     .await;
     settle(mat).await;
@@ -4222,6 +4226,7 @@ async fn apply_page_source_op_refs_undo_the_whole_save() {
         base.clone(),
         SourceSaveFlags {
             merge: false,
+            front_block: false,
             line_ids,
         },
     ))
@@ -4415,6 +4420,7 @@ async fn apply_page_source_merge_op_refs_undo_the_whole_save() {
         base,
         SourceSaveFlags {
             merge: true,
+            front_block: false,
             line_ids,
         },
     ))
@@ -4831,6 +4837,7 @@ async fn apply_page_source_by_line_ids_of_the_wrong_length_is_refused() {
             source.clone(),
             SourceSaveFlags {
                 merge: false,
+                front_block: false,
                 line_ids: ids,
             },
         )
@@ -4845,6 +4852,36 @@ async fn apply_page_source_by_line_ids_of_the_wrong_length_is_refused() {
         Vec::<String>::new(),
         "nothing written"
     );
+}
+
+/// Two `---` dividers typed around a page's blocks read as front matter: the
+/// save is refused, whichever of the lines carries an id, and the blocks
+/// between them stay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apply_page_source_by_line_ids_refuses_blocks_between_two_dividers() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Dividers").await;
+    dup_child(&pool, &mat, &page, "One").await;
+    dup_child(&pool, &mat, &page, "Two").await;
+    dup_child(&pool, &mat, &page, "Three").await;
+    settle(&mat).await;
+    let (source, lines) = buffer_lines(&pool, &page).await;
+    let before = last_seq(&pool).await;
+    let divider = |id: &Option<String>| ("---".to_owned(), id.clone());
+
+    let (above, below) =
+        lines.split_at(lines.iter().position(|(line, _)| line == "Three").unwrap());
+
+    for top in [divider(&None), divider(&below[0].1)] {
+        let edited = [&[top], above, &[divider(&None)], below].concat();
+        let result = save_by_line(&pool, &mat, &page, &edited, &source, false).await;
+        assert!(
+            matches!(&result, Err(AppError::Validation { message, .. }) if message.contains("is not a `key: value` line")),
+            "{result:?}"
+        );
+    }
+    assert_eq!(ops_after(&pool, before).await, Vec::<String>::new());
 }
 
 /// #5160 D5 by id: a fence left open ends before the next line carrying an id, and

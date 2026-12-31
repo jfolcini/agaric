@@ -201,6 +201,7 @@ pub async fn ingest(
         base,
         SourceSaveFlags {
             merge: true,
+            front_block: true,
             line_ids: line_ids.clone(),
         },
     )))
@@ -222,7 +223,7 @@ pub async fn ingest(
         read_pool,
         page_id,
         (&text, &edited, &kept, &line_ids),
-        in_front.map(|_| render),
+        in_front.and_then(|_| shadow.base()),
         links,
     )
     .await;
@@ -433,7 +434,7 @@ async fn rendered_back(
     read_pool: &SqlitePool,
     page_id: &str,
     (text, edited, kept, saved_ids): (&str, &str, &[usize], &[Option<String>]),
-    before: Option<&PageFile>,
+    base: Option<(&str, &[Option<String>])>,
     links: &Links,
 ) -> Option<Shadow> {
     match get_page_file_inner(read_pool, page_id).await {
@@ -442,7 +443,7 @@ async fn rendered_back(
             edited,
             kept,
             saved_ids,
-            before,
+            base,
             &links.localize(now),
         )),
         Err(e) => {
@@ -457,15 +458,15 @@ async fn rendered_back(
 /// `now`, the page's render after the save: the blocks the save created get
 /// their ids by pairing against the render, and only the blocks the render
 /// writes differently, an anchor added or dropped, take its lines. With
-/// `before`, the page's render before the save, given for a file whose front
-/// matter holds lines a block has as text, what renders as it did keeps the
-/// file's lines, those among them.
+/// `base`, the render the file was last written from, given for a file whose
+/// front matter holds lines a block has as text, what renders as it did keeps
+/// the file's lines, those among them.
 fn write_back(
     text: &str,
     edited: &str,
     kept: &[usize],
     saved_ids: &[Option<String>],
-    before: Option<&PageFile>,
+    base: Option<(&str, &[Option<String>])>,
     now: &PageFile,
 ) -> Shadow {
     let (rendered, rendered_ids) = free_of(&now.text, &now.line_ids, &now.property_names);
@@ -487,7 +488,7 @@ fn write_back(
     let (text, line_ids) = splice(
         text,
         &ids,
-        before.map(|before| (&*before.text, &*before.line_ids)),
+        base,
         &now.text,
         &now.line_ids,
         &now.property_names,
