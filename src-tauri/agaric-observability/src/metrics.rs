@@ -12,11 +12,11 @@
 //! [`register_instruments`] registers the **observable counters** that read the
 //! existing process-global materializer atomics on each collection cycle, plus
 //! the two **latency histograms** (`record_ipc_duration` /
-//! `record_op_apply_duration`), which it builds from the OWNED provider so they
+//! `time_op_apply`), which it builds from the OWNED provider so they
 //! bind to the real meter regardless of global-set ordering (a lazy
 //! `opentelemetry::global::meter` lookup on first record could otherwise pin the
 //! default no-op meter forever if a record fired before `init`).
-//! `record_op_apply_duration` is unconditional but no-ops until the histograms
+//! `time_op_apply` is unconditional but no-ops until the histograms
 //! are installed: when no meter provider is registered (observability off — the
 //! default) the record helpers simply return. `record_ipc_duration` goes one
 //! step further and is gated on
@@ -34,7 +34,7 @@
 //! content, query string, tag name, or property value anywhere in this module.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Histogram, MeterProvider as _};
@@ -150,7 +150,7 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
     // Build the latency histograms from the OWNED provider here, right
     // after it is installed, and cache them process-globally. Previously they
     // were built lazily from `opentelemetry::global::meter` on first `record`;
-    // an unconditional `record_op_apply_duration` (or an enabled
+    // an unconditional `time_op_apply` (or an enabled
     // `record_ipc_duration`) that fired BEFORE `super::init` set the global
     // provider would resolve the default **no-op** meter and pin it into the
     // OnceLock forever, silently dropping every later metric. Installing from
@@ -249,13 +249,29 @@ pub fn record_ipc_duration(ms: f64, cmd: &str) {
     }
 }
 
-/// Record one materializer `apply_op` duration (milliseconds).
+/// Times one materializer `apply_op`, from here until the returned guard drops,
+/// so a failed apply is recorded too.
 ///
 /// No-op until [`register_instruments`] installs the histograms at
 /// [`super::init`] time; free when observability is off.
-pub fn record_op_apply_duration(ms: f64) {
-    if let Some(h) = histograms() {
-        h.op_apply_duration.record(ms, &[]);
+#[must_use]
+pub fn time_op_apply() -> OpApplyTimer {
+    OpApplyTimer {
+        started: Instant::now(),
+    }
+}
+
+/// What [`time_op_apply`] returns.
+pub struct OpApplyTimer {
+    started: Instant,
+}
+
+impl Drop for OpApplyTimer {
+    fn drop(&mut self) {
+        if let Some(h) = histograms() {
+            let ms = self.started.elapsed().as_secs_f64() * 1000.0;
+            h.op_apply_duration.record(ms, &[]);
+        }
     }
 }
 
@@ -375,7 +391,7 @@ mod tests {
 
     /// The latency histograms are built from the OWNED provider at
     /// `register_instruments` time, not lazily from the global meter on first
-    /// record. So a `record_op_apply_duration` that fires with no real provider
+    /// record. So a `time_op_apply` guard that drops with no real provider
     /// installed is a safe no-op that CANNOT pin the no-op meter, and once
     /// instruments are registered against a real provider the record reaches it.
     /// A lazy-from-global design would populate the OnceLock with the no-op
@@ -387,7 +403,7 @@ mod tests {
         // (a) Record BEFORE any provider/instruments are installed. This must
         // NOT populate the histogram cache (the old design pinned the no-op
         // meter here).
-        record_op_apply_duration(1.0);
+        drop(time_op_apply());
         assert!(
             HISTOGRAMS.get().is_none(),
             "a record before register_instruments must not populate (pin) the histogram cache",
@@ -405,19 +421,30 @@ mod tests {
             },
         );
 
-        record_op_apply_duration(12.5);
+        let started = Instant::now()
+            .checked_sub(Duration::from_millis(1500))
+            .expect("the clock is past 1.5 s");
+        drop(OpApplyTimer { started });
         provider.force_flush().expect("force_flush");
 
-        let found = exporter
+        let recorded = exporter
             .get_finished_metrics()
             .expect("finished metrics")
             .iter()
             .flat_map(opentelemetry_sdk::metrics::data::ResourceMetrics::scope_metrics)
             .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-            .any(|m| m.name() == "agaric.materializer.op_apply.duration");
+            .find(|m| m.name() == "agaric.materializer.op_apply.duration")
+            .and_then(|m| match m.data() {
+                AggregatedMetrics::F64(MetricData::Histogram(h)) => h
+                    .data_points()
+                    .next()
+                    .map(opentelemetry_sdk::metrics::data::HistogramDataPoint::sum),
+                _ => None,
+            })
+            .expect("a timer dropped after register_instruments reaches the real provider");
         assert!(
-            found,
-            "after register_instruments, record_op_apply_duration must reach the real provider",
+            recorded >= 1500.0,
+            "1.5 s is recorded in milliseconds, got {recorded}"
         );
     }
 }

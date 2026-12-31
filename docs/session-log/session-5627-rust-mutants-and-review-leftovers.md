@@ -9,6 +9,10 @@ Most of the mutants sat in code that nothing needed, so that code is gone rather
 - The agenda oracle's backward window ends today instead of yesterday: the forward window holds today too, and the result is a set, so `- 1` changed nothing.
 - `resolve_changed_page_ids` counted its rounds for a warning only.
 - `project_add_page_alias_to_sql` asked first who holds the alias. One upsert does it: it respells the page's own row and leaves another page's alone. The warning for the second case went; the write path refuses such an alias before it is an op.
+- The timer of an op apply lives in `agaric-observability`, beside the histogram it fills and the test that reads it; that test now checks the milliseconds.
+- `rebuild_index` sorts the two copies of a block instead of comparing them: `<` and `<=` are the same, as two nodes never tie.
+- The log line for an attachment name made safe on a reprojection is gone. The name is still made safe, which its test reads, and the op's own apply still logs it.
+- `DELTA_COMPACTION_BYTES` is written out. It is a tuning value: a test of it would only repeat it.
 
 Killed by a test: the key an undo's notice names (`OpPayload::property_key`), and the log line that names the dangling edge after a foreign-key failure on a sync import, SQLite's own error naming no row.
 
@@ -30,3 +34,5 @@ Shown red first with `just falsify`, each by the assertion meant:
 - `list_tags_by_prefix_escapes_percent_in_prefix`: a pattern that contains instead of starts.
 - `the_documents_of_the_spaces_go_once_the_vault_has_its_own_7967`: the `EXISTS` taken out, 2 documents deleted from a vault that has nothing else.
 - `page_alias_projection_keeps_the_first_claim_and_respells_its_own`: the upsert as `DO NOTHING`, then without its `WHERE`.
+- `record_before_register_does_not_pin_noop_meter`: `+ 1000.0` for `* 1000.0`, then nothing recorded.
+- Ten twin tests of `agaric-engine`: the kept copy and the other swapped in `rebuild_index`.

@@ -1138,14 +1138,6 @@ pub async fn reproject_attachments_from_engine(
         let fs_path =
             agaric_core::attachment_path::AttachmentFsPath::coerce_from_peer(&f.fs_path, id);
         let fs_path = fs_path.as_str();
-        if filename != f.filename || fs_path != f.fs_path {
-            tracing::warn!(
-                attachment_id = id,
-                filename = %f.filename,
-                fs_path = %f.fs_path,
-                "sanitized an unsafe attachment filename or fs_path on reprojection (#5608)"
-            );
-        }
         sqlx::query!(
             "INSERT INTO attachments \
                  (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, content_hash) \
