@@ -47,6 +47,8 @@ interface SimEdge extends SimulationLinkDatum<SimNode> {
 let simulation: Simulation<SimNode, SimEdge> | null = null
 let simNodes: SimNode[] = []
 let reducedMotion = false
+/** The latest `start`, `update` or `resize`, which the positions posted answer. */
+let request = 0
 /** The held node has moved since it was taken hold of. */
 let dragMoved = false
 
@@ -113,7 +115,7 @@ type PostWithTransfer = (message: unknown, transfer: Transferable[]) => void
 function postPositions(type: 'tick' | 'done'): void {
   const positions = packPositions(simNodes)
   const post = self.postMessage as unknown as PostWithTransfer
-  post({ type, positions, count: simNodes.length }, [positions.buffer])
+  post({ type, request, positions, count: simNodes.length }, [positions.buffer])
 }
 
 /**
@@ -151,6 +153,7 @@ function settle(sim: Simulation<SimNode, SimEdge>): void {
 self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => {
   try {
     const msg = event.data
+    if ('request' in msg) request = msg.request
 
     switch (msg.type) {
       case 'start': {

@@ -128,6 +128,10 @@ type Handler = (evt: { data?: any; type?: string; error?: any; message?: any }) 
 class MockWorker {
   static instances: MockWorker[] = []
   postMessageCalls: any[] = []
+  /** The latest layout asked for, which the positions a worker posts answer. */
+  get request(): number {
+    return this.postMessageCalls.filter((m) => 'request' in m).length
+  }
   terminated = false
   private listeners = new Map<string, Handler[]>()
 
@@ -796,12 +800,15 @@ describe('useGraphSimulation', () => {
       { x: 300, y: 150 },
     ]
 
-    function settleWorker(points = SETTLED): void {
-      const worker = MockWorker.instances.at(-1) as InstanceType<typeof MockWorker>
+    const lastWorker = () => MockWorker.instances.at(-1) as InstanceType<typeof MockWorker>
+
+    function settleWorker(points = SETTLED, request = lastWorker().request): void {
+      const worker = lastWorker()
       act(() => {
         worker.dispatch('message', {
           data: {
             type: 'done',
+            request,
             positions: new Float32Array(points.flatMap((p) => [p.x, p.y])),
             count: points.length,
           },
@@ -877,6 +884,7 @@ describe('useGraphSimulation', () => {
         worker.dispatch('message', {
           data: {
             type: 'tick',
+            request: worker.request,
             positions: new Float32Array(points.flatMap((p) => [p.x, p.y])),
             count: points.length,
           },
@@ -990,6 +998,29 @@ describe('useGraphSimulation', () => {
         fitTransform(SETTLED, 800, 600),
         fitTransform(SETTLED, 800, 600),
       ])
+    })
+
+    it('fits the layout of the new size, not one still on its way from before the resize', () => {
+      render(
+        React.createElement(Harness, {
+          nodes: makeNodes(),
+          edges: makeEdges(),
+          onResult: () => {},
+        }),
+      )
+      const observer = MockResizeObserver.instances[0] as InstanceType<typeof MockResizeObserver>
+      Object.defineProperties(observer.observed[0] as SVGSVGElement, {
+        clientWidth: { configurable: true, value: 400 },
+        clientHeight: { configurable: true, value: 500 },
+      })
+      observer.fire()
+      const recentred = transformsApplied().length
+      const moved = SETTLED.map(({ x, y }) => ({ x: x - 200, y }))
+
+      settleWorker(SETTLED, 1)
+      settleWorker(moved)
+
+      expect(transformsApplied().slice(recentred)).toEqual([fitTransform(moved, 400, 500)])
     })
 
     it('fits without animating under reduced motion', () => {

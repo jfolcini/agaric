@@ -126,7 +126,16 @@ describe('the worker', () => {
     const { simNodes, width, height } = rendered(NODES)
     const nodes = simNodes.map(({ id, label, degree = 0 }) => ({ id, label, degree }))
     const edges = structuredClone(EDGES)
-    send({ type: 'start', nodes, edges, width, height, keptSettled: false, reducedMotion })
+    send({
+      type: 'start',
+      request: 1,
+      nodes,
+      edges,
+      width,
+      height,
+      keptSettled: false,
+      reducedMotion,
+    })
     return { nodes, edges }
   }
 
@@ -144,15 +153,15 @@ describe('the worker', () => {
   // positions have reached it. The view was fitted to the first layout.
   it('lays an update without positions out as it did the start', () => {
     const { nodes, edges } = start(true)
-    send({ type: 'update', nodes, edges })
+    send({ type: 'update', request: 2, nodes, edges })
 
     expect(posted).toHaveLength(2)
-    expect(posted[1]).toEqual(posted[0])
+    expect(posted[1]).toEqual({ ...posted[0], request: 2 })
   })
 
   it('warms an update without positions up too', async () => {
     const { nodes, edges } = start(false)
-    send({ type: 'update', nodes, edges })
+    send({ type: 'update', request: 2, nodes, edges })
 
     await vi.waitFor(() => expect(posted).not.toHaveLength(0))
     expect(posted[0]).toMatchObject({

@@ -49,7 +49,12 @@ class RecordingWorker {
   settle(at: Record<string, [number, number]>): void {
     const points = lastNodes().map((n) => at[n.id] ?? [0, 0])
     this.onMessage?.({
-      data: { type: 'done', positions: new Float32Array(points.flat()), count: points.length },
+      data: {
+        type: 'done',
+        request: this.posted.filter((m) => 'request' in m).length,
+        positions: new Float32Array(points.flat()),
+        count: points.length,
+      },
     })
   }
 }

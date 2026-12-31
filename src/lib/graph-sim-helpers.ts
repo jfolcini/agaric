@@ -1119,9 +1119,10 @@ function toWorkerNode(n: GraphNode): WorkerNode {
   }
 }
 
-function postWorkerStart(worker: Worker, ctx: SimulationCtx): void {
+function postWorkerStart(worker: Worker, request: number, ctx: SimulationCtx): void {
   worker.postMessage({
     type: 'start',
+    request,
     nodes: ctx.simNodes.map(toWorkerNode),
     edges: ctx.simEdges.map((e) => ({
       source: typeof e.source === 'string' ? e.source : (e.source as GraphNode).id,
@@ -1141,9 +1142,10 @@ function postWorkerStart(worker: Worker, ctx: SimulationCtx): void {
  * Node order matches `ctx.simNodes`, which the main thread also uses as the
  * tick index→id mapping.
  */
-function postWorkerUpdate(worker: Worker, ctx: SimulationCtx): void {
+function postWorkerUpdate(worker: Worker, request: number, ctx: SimulationCtx): void {
   worker.postMessage({
     type: 'update',
+    request,
     nodes: ctx.simNodes.map(toWorkerNode),
     edges: ctx.simEdges.map((e) => ({
       source: typeof e.source === 'string' ? e.source : (e.source as GraphNode).id,
@@ -1303,9 +1305,11 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
     ctx.onSettled(live.order)
   }
 
+  let request = 1
   const handleMessage = (evt: MessageEvent<WorkerOutboundMessage>): void => {
     if (failed) return
     const msg = evt.data
+    if (msg.type !== 'error' && msg.request !== request) return
     if (msg.type === 'tick') {
       scheduleFlush(msg.positions, msg.count)
     } else if (msg.type === 'done') {
@@ -1338,7 +1342,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
   // on every sidebar toggle / orientation change). Mirrors the
   // main-thread `applyResizeForces` path below.
   const current = { width: ctx.width, height: ctx.height }
-  postWorkerStart(worker, { ...ctx, width: current.width, height: current.height })
+  postWorkerStart(worker, request, { ...ctx, width: current.width, height: current.height })
   ctx.node.call(createWorkerDrag(worker))
 
   return {
@@ -1358,7 +1362,8 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
       current.width = width
       current.height = height
       settled = false
-      worker.postMessage({ type: 'resize', width, height })
+      request += 1
+      worker.postMessage({ type: 'resize', request, width, height })
     },
     onUpdate: (nextCtx) => {
       if (failed) return
@@ -1373,7 +1378,8 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
       pendingPositions = null
       settled = false
 
-      postWorkerUpdate(worker, nextCtx)
+      request += 1
+      postWorkerUpdate(worker, request, nextCtx)
 
       // Re-point the tick pipeline at the new selections/ordering and re-bind
       // drag to the refreshed node selection (its data + closures changed).

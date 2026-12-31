@@ -59,14 +59,17 @@ class FakeWorker {
 function packed(
   type: 'tick' | 'done',
   positions: Array<{ x: number; y: number }>,
+  request = 1,
 ): WorkerOutboundMessage {
   const buf = new Float32Array(positions.length * 2)
   positions.forEach((p, i) => {
     buf[i * 2] = p.x
     buf[i * 2 + 1] = p.y
   })
-  return { type, positions: buf, count: positions.length } as WorkerOutboundMessage
+  return { type, request, positions: buf, count: positions.length } as WorkerOutboundMessage
 }
+
+type Handle = ReturnType<typeof runWorkerSimulation>
 
 let lastWorker: FakeWorker | null = null
 
@@ -302,7 +305,7 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     handle.onResize(1000, 400)
 
     const resize = worker.posted.find((m) => m.type === 'resize')
-    expect(resize).toEqual({ type: 'resize', width: 1000, height: 400 })
+    expect(resize).toEqual({ type: 'resize', request: 2, width: 1000, height: 400 })
     // Did NOT re-post `start` on resize (no second start message).
     expect(worker.posted.filter((m) => m.type === 'start')).toHaveLength(1)
 
@@ -426,6 +429,33 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
     })
   })
 
+  it.each([
+    ['resize', (h: Handle) => h.onResize(1000, 400)],
+    ['update', (h: Handle, ctx: SimulationCtx) => h.onUpdate(ctx)],
+  ] as const)('after a %s, positions still on their way from before it are dropped', (_, ask) => {
+    const onSettled = vi.fn()
+    const { ctx, applyPositions } = makeCtx()
+    const handle = runWorkerSimulation({ ...ctx, onSettled, onWorkerFailed: () => {} })
+    const worker = lastWorker as unknown as FakeWorker
+    const positions = [
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ]
+    ask(handle, ctx)
+    applyPositions.mockClear()
+
+    worker.emit(packed('tick', positions, 1))
+    flushFrame()
+    worker.emit(packed('done', positions, 1))
+    expect(applyPositions).not.toHaveBeenCalled()
+    expect(onSettled).not.toHaveBeenCalled()
+    expect(handle.settled()).toBe(false)
+
+    worker.emit(packed('done', positions, 2))
+    expect(onSettled).toHaveBeenCalledTimes(1)
+    expect(handle.settled()).toBe(true)
+  })
+
   it('onUpdate posts an `update` message (not terminate + respawn) and re-points the tick order (#2194)', () => {
     const { ctx } = makeCtx()
     const handle = runWorkerSimulation({ ...ctx, onWorkerFailed: () => {} })
@@ -473,12 +503,11 @@ describe('runWorkerSimulation — rAF tick coalescing (#747 item 2)', () => {
 
     // A subsequent tick is unpacked against the NEW node ordering [a, c] and
     // applied via the NEW applyPositions.
-    worker.emit(
-      packed('tick', [
-        { x: 10, y: 20 },
-        { x: 30, y: 40 },
-      ]),
-    )
+    const positions = [
+      { x: 10, y: 20 },
+      { x: 30, y: 40 },
+    ]
+    worker.emit(packed('tick', positions, 2))
     flushFrame()
     expect(applyPositions2).toHaveBeenCalledTimes(1)
     expect(nextCtx.nodeById.get('a')?.x).toBe(10)

@@ -33,7 +33,12 @@ class RecordingWorker {
   /** The worker reports the layout it settled on, packed in node order. */
   settle(points: Array<[number, number]>): void {
     this.onMessage?.({
-      data: { type: 'done', positions: new Float32Array(points.flat()), count: points.length },
+      data: {
+        type: 'done',
+        request: this.posted.filter((m) => 'request' in m).length,
+        positions: new Float32Array(points.flat()),
+        count: points.length,
+      },
     })
   }
   /** The worker reports a crash, so the graph falls back to the main thread. */
