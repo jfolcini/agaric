@@ -1,6 +1,8 @@
 //! Expression resolution: `TagExpr` -> set of `block_id`s.
 
 #[cfg(test)]
+use agaric_core::sql_utils::escape_like;
+#[cfg(test)]
 use futures_util::future::try_join_all;
 #[cfg(test)]
 use rustc_hash::FxHashSet;
@@ -8,10 +10,8 @@ use sqlx::SqlitePool;
 
 use super::TagExpr;
 use agaric_core::error::AppError;
-use agaric_core::sql_utils::escape_like;
 
 use crate::filters::primitive::like_test;
-use crate::fts::glob_spellings;
 
 /// Resolve a single tag id to the set of `block_id`s that match it,
 /// Honouring the inline-ref union semantics.
@@ -76,36 +76,12 @@ pub async fn resolve_tag_leaves(
     }
 }
 
-/// Does `prefix` contain any character that has special meaning inside a
-/// `LIKE` pattern (`%`, `_`) or the escape character (`\`) itself?
-///
-/// When it does NOT, the prefix can be bound verbatim with a trailing `%`
-/// and a plain `LIKE 'prefix%'` (no `ESCAPE` clause). SQLite then applies
-/// the `LIKE`→range optimization and probes `idx_tags_cache_name_nocase`
-/// instead of scanning every row of `tags_cache`. The unconditional
-/// `ESCAPE '\'` form defeats that optimization.
-///
-/// When it DOES, we keep the [`escape_like`] + `ESCAPE '\'` form so the
-/// metacharacters match literally — correctness is identical to before.
-#[must_use]
-fn prefix_has_like_metachars(prefix: &str) -> bool {
-    prefix.contains(['%', '_', '\\'])
-}
-
 /// Resolve a tag-name prefix to the set of `block_id`s whose tags match
 /// The prefix, honouring the inline-ref union semantics.
 ///
-/// `prefix` is the raw user-supplied prefix. When it contains LIKE
-/// wildcards (`%`, `_`) or the escape char (`\`), those are escaped via
-/// [`escape_like`] and matched with `ESCAPE '\'` so they match literally.
-/// For the common metacharacter-free prefix we bind it verbatim and use a
-/// plain `LIKE 'prefix%'` (no `ESCAPE`) so SQLite can use the index range
-/// — both forms select exactly the same tags.
-///
-/// See [`resolve_tag_leaves`] for the shared semantics. This is
-/// the single source of truth for the prefix leaf SQL — both
-/// `resolve_expr` (here) and `BacklinkFilter::HasTagPrefix`
-/// (`backlink/filters.rs`) call it.
+/// See [`resolve_tag_leaves`] for the shared semantics. The leaf SQL is
+/// [`prefix_leaf_subquery`]'s; both `resolve_expr` (here) and
+/// `BacklinkFilter::HasTagPrefix` (`backlink/filters.rs`) call this.
 ///
 /// **`tags_cache` lookup contract.** The query joins
 /// `tags_cache → block_tags → blocks` and filters
@@ -118,148 +94,13 @@ pub async fn resolve_tag_prefix_leaves(
     prefix: &str,
     include_inherited: bool,
 ) -> Result<Vec<String>, AppError> {
-    // Metacharacter-free prefixes bind verbatim and use a plain
-    // `LIKE 'prefix%'` (no ESCAPE) so SQLite applies the LIKE→range
-    // optimization on `idx_tags_cache_name_nocase`.
-    // Prefixes containing `%`/`_`/`\` keep the escaped + `ESCAPE '\'`
-    // form so those characters match literally — same tags either way.
-    // A prefix with a letter `LIKE` does not fold is a `GLOB`.
-    if glob_spellings(prefix, false).is_some() {
-        let (body, patterns) = prefix_leaf_subquery(prefix, include_inherited);
-        // dynamic-sql: the operator is `like_test`'s; the pattern is bound.
-        let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(body));
-        for pattern in patterns {
-            query = query.bind(pattern);
-        }
-        return Ok(query.fetch_all(pool).await?);
+    let (body, patterns) = prefix_leaf_subquery(prefix, include_inherited);
+    // dynamic-sql: the operator is `like_test`'s; the pattern is bound.
+    let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(body));
+    for pattern in patterns {
+        query = query.bind(pattern);
     }
-    if prefix_has_like_metachars(prefix) {
-        let escaped = format!("{}%", escape_like(prefix));
-        if include_inherited {
-            prefix_leaves_escaped_inherited(pool, &escaped).await
-        } else {
-            prefix_leaves_escaped(pool, &escaped).await
-        }
-    } else {
-        let pattern = format!("{prefix}%");
-        if include_inherited {
-            prefix_leaves_plain_inherited(pool, &pattern).await
-        } else {
-            prefix_leaves_plain(pool, &pattern).await
-        }
-    }
-}
-
-/// `LIKE ?1 ESCAPE` prefix leaves, with the inherited arm.
-async fn prefix_leaves_escaped_inherited(
-    pool: &SqlitePool,
-    escaped: &str,
-) -> Result<Vec<String>, AppError> {
-    let rows = sqlx::query_scalar!(
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ?1 ESCAPE '\\' \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT bti.block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_inherited bti ON bti.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bti.block_id \
-         WHERE tc.name LIKE ?1 ESCAPE '\\' \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id AS block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ?1 ESCAPE '\\' \
-           AND b.deleted_at IS NULL",
-        escaped
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
-}
-
-/// `LIKE ?1 ESCAPE` prefix leaves, without the inherited arm.
-async fn prefix_leaves_escaped(pool: &SqlitePool, escaped: &str) -> Result<Vec<String>, AppError> {
-    let rows = sqlx::query_scalar!(
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ?1 ESCAPE '\\' \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id AS block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ?1 ESCAPE '\\' \
-           AND b.deleted_at IS NULL",
-        escaped
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
-}
-
-/// `LIKE ?1` prefix leaves, with the inherited arm.
-async fn prefix_leaves_plain_inherited(
-    pool: &SqlitePool,
-    pattern: &str,
-) -> Result<Vec<String>, AppError> {
-    let rows = sqlx::query_scalar!(
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ?1 \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT bti.block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_inherited bti ON bti.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bti.block_id \
-         WHERE tc.name LIKE ?1 \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id AS block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ?1 \
-           AND b.deleted_at IS NULL",
-        pattern
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
-}
-
-/// `LIKE ?1` prefix leaves, without the inherited arm.
-async fn prefix_leaves_plain(pool: &SqlitePool, pattern: &str) -> Result<Vec<String>, AppError> {
-    let rows = sqlx::query_scalar!(
-        "SELECT DISTINCT bt.block_id \
-         FROM tags_cache tc \
-         JOIN block_tags bt ON bt.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = bt.block_id \
-         WHERE tc.name LIKE ?1 \
-           AND b.deleted_at IS NULL \
-         UNION \
-         SELECT DISTINCT btr.source_id AS block_id \
-         FROM tags_cache tc \
-         JOIN block_tag_refs btr ON btr.tag_id = tc.tag_id \
-         JOIN blocks b ON b.id = btr.source_id \
-         WHERE tc.name LIKE ?1 \
-           AND b.deleted_at IS NULL",
-        pattern
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
+    Ok(query.fetch_all(pool).await?)
 }
 
 /// Bare id-set subquery (no `b.id IN (...)` wrapper) for a single
@@ -302,9 +143,8 @@ pub(crate) fn tag_leaf_subquery_body(include_inherited: bool) -> &'static str {
 }
 
 /// Bare id-set subquery for a single `TagExpr::Prefix` leaf.
-/// Mirrors [`resolve_tag_prefix_leaves`] EXACTLY: same UNION shape as the
-/// tag leaf but joining `tags_cache tc`, whose name starts with `prefix`
-/// ([`like_test`]), and `SELECT DISTINCT`. Returned with its binds, the
+/// Same UNION shape as the tag leaf but joining `tags_cache tc`, whose name
+/// starts with `prefix` ([`like_test`]), and `SELECT DISTINCT`. Returned with its binds, the
 /// pattern once per arm.
 ///
 /// `pub(crate)` so the prefix-leaf fast path in `query.rs`

@@ -359,22 +359,37 @@ async fn resolve_prefix_escapes_like_wildcards() {
     assert!(!result.contains("BLK_2"));
 }
 
-#[test]
-fn prefix_has_like_metachars_detects_specials() {
-    // Plain prefixes (no metachars) take the fast plain-LIKE path.
-    assert!(!prefix_has_like_metachars("work/"));
-    assert!(!prefix_has_like_metachars("proj-alpha"));
-    assert!(!prefix_has_like_metachars(""));
-    // `%`, `_`, and `\` force the escaped + ESCAPE path.
-    assert!(prefix_has_like_metachars("100%"));
-    assert!(prefix_has_like_metachars("a_b"));
-    assert!(prefix_has_like_metachars("c\\d"));
+/// Every arm of the prefix leaf probes the name index of migration 0050 for a
+/// `LIKE` prefix: a scan of every tag on each keystroke of a tag filter is what
+/// it was added against.
+#[tokio::test]
+async fn prefix_leaf_probes_the_name_index() {
+    let (pool, _dir) = test_pool().await;
+    let (body, patterns) = prefix_leaf_subquery("work/", true);
+    let mut explain = sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(format!(
+        "EXPLAIN QUERY PLAN {body}"
+    )));
+    for pattern in patterns {
+        explain = explain.bind(pattern);
+    }
+    let plan: Vec<String> = explain
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(.., detail)| detail)
+        .collect();
+    let probes = plan
+        .iter()
+        .filter(|step| {
+            step.contains("tc USING INDEX idx_tags_cache_name_nocase (name>? AND name<?)")
+        })
+        .count();
+    assert_eq!(probes, 3, "one range probe an arm, got {plan:#?}");
 }
 
-/// (a) No-metacharacter prefix uses the plain `LIKE 'prefix%'` path and
-/// still matches exactly the tags it should (and nothing more). This
-/// guards the branch that drops `ESCAPE '\'` for the index-range fast
-/// path.
+/// (a) A prefix without a metacharacter matches exactly the tags it should
+/// (and nothing more).
 #[tokio::test]
 async fn resolve_prefix_plain_path_matches_only_intended_tags() {
     let (pool, _dir) = test_pool().await;
@@ -404,8 +419,7 @@ async fn resolve_prefix_plain_path_matches_only_intended_tags() {
 
 /// (b) A prefix containing BOTH `%` and `_` must match ONLY the literal
 /// tag — those metacharacters are escaped and matched literally, NOT
-/// treated as LIKE wildcards. Guards the correctness of the metacharacter
-/// branch retained alongside the plain fast path.
+/// treated as LIKE wildcards.
 #[tokio::test]
 async fn resolve_prefix_percent_and_underscore_match_literally() {
     let (pool, _dir) = test_pool().await;

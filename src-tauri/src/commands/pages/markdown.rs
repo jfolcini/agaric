@@ -870,7 +870,7 @@ async fn merge_ctx<'a>(
         blocks_total: 0,
         lines,
         warnings: Vec::new(),
-        folder: merged.defers,
+        folder: false,
         deferred: Vec::new(),
     })
 }

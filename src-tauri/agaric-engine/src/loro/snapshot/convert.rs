@@ -103,17 +103,21 @@ pub async fn convert_saved_docs(
     Ok(true)
 }
 
-/// Delete the documents the spaces had. Returns how many there were.
+/// Delete the documents the spaces had, in a vault that has its own. Returns
+/// how many there were.
 ///
-/// Only for a vault that has its own document: without one they are all it
-/// has. They have no `loro_doc_delta` rows, which the conversion folded into
-/// them.
+/// A vault without its own document keeps them: they are all it has. They have
+/// no `loro_doc_delta` rows, which the conversion folded into them.
 pub async fn delete_space_docs(pool: &SqlitePool) -> Result<u64, AppError> {
     let vault = DocKey::vault();
     let vault = vault.as_str();
-    let deleted = sqlx::query!("DELETE FROM loro_doc_state WHERE space_id != ?", vault,)
-        .execute(pool)
-        .await?;
+    let deleted = sqlx::query!(
+        "DELETE FROM loro_doc_state WHERE space_id != ?1 \
+         AND EXISTS (SELECT 1 FROM loro_doc_state WHERE space_id = ?1)",
+        vault,
+    )
+    .execute(pool)
+    .await?;
     Ok(deleted.rows_affected())
 }
 
@@ -470,6 +474,11 @@ mod tests {
     #[tokio::test]
     async fn the_documents_of_the_spaces_go_once_the_vault_has_its_own_7967() {
         let (pool, _dir) = vault().await;
+        let before = kept(&pool, false).await;
+        assert_eq!(before.len(), 3, "two documents, one with a row since");
+        assert_eq!(delete_space_docs(&pool).await.unwrap(), 0);
+        assert_eq!(kept(&pool, false).await, before, "they are all it has");
+
         assert!(convert(&pool).await.unwrap());
         let joined = kept(&pool, true).await;
         assert_eq!(delete_space_docs(&pool).await.unwrap(), 2);

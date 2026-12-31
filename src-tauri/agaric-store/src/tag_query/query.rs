@@ -6,9 +6,8 @@ use super::resolve::{compile_candidate_subquery, prefix_leaf_subquery, tag_leaf_
 use super::{TagCacheRow, TagExpr};
 use crate::pagination::{ActiveBlockRow, Cursor, PageRequest, PageResponse};
 use agaric_core::error::AppError;
-use agaric_core::sql_utils::escape_like;
 
-use crate::fts::glob_spellings;
+use crate::filters::primitive::like_test;
 
 /// Evaluate a boolean tag expression and return a paginated set of blocks.
 ///
@@ -292,7 +291,6 @@ pub async fn list_tags_by_prefix(
     prefix: &str,
     limit: Option<i64>,
 ) -> Result<Vec<TagCacheRow>, AppError> {
-    let like_pattern = format!("{}%", escape_like(prefix));
     let effective_limit = match limit {
         Some(l) if (1..=MAX_TAGS_PREFIX).contains(&l) => l,
         Some(l) => {
@@ -304,10 +302,8 @@ pub async fn list_tags_by_prefix(
         }
         None => MAX_TAGS_PREFIX,
     };
-    // `LIKE` folds ASCII letters only: another letter needs a `GLOB` that
-    // spells out its cases, which starts with the `*` of a text that contains.
-    let mut rows = if let Some(glob) = glob_spellings(prefix, false) {
-        let glob_pattern = glob.trim_start_matches('*');
+    let (op, _, pattern) = like_test(prefix, false);
+    let mut rows = if op == "GLOB" {
         sqlx::query_as!(
             TagCacheRow,
             r#"SELECT tag_id, name, usage_count, updated_at
@@ -315,7 +311,7 @@ pub async fn list_tags_by_prefix(
              WHERE name GLOB ?1
                AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)
              ORDER BY name LIMIT ?3"#,
-            glob_pattern,
+            pattern,
             space_id,
             effective_limit
         )
@@ -329,7 +325,7 @@ pub async fn list_tags_by_prefix(
              WHERE name LIKE ?1 ESCAPE '\'
                AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = tc.tag_id AND b.space_id = ?2)
              ORDER BY name LIMIT ?3"#,
-            like_pattern,
+            pattern,
             space_id,
             effective_limit
         )

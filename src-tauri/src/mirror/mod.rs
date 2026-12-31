@@ -41,7 +41,7 @@ pub mod read_back;
 pub mod splice;
 pub mod store;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
@@ -235,7 +235,7 @@ struct Inner {
     /// The space folders whose changed files hold reading back
     /// ([`MirrorState::hold_mass_change`]), each listed as failed; none while
     /// nothing does.
-    held: BTreeMap<String, FailureReason>,
+    held: BTreeSet<String>,
     /// The files the user chose to read in, which hold nothing while they
     /// stay changed as they were shown.
     confirmed: HashSet<read_back::MirrorPending>,
@@ -376,10 +376,7 @@ impl MirrorState {
             // read in now, not once their wait runs out.
             inner.backoff.clear();
         }
-        inner.held = held
-            .into_keys()
-            .map(|folder| (folder.to_owned(), FailureReason::Held))
-            .collect();
+        inner.held = held.into_keys().map(str::to_owned).collect();
         !inner.held.is_empty()
     }
 
@@ -404,7 +401,7 @@ impl MirrorState {
     /// The space folders that hold reading back
     /// ([`MirrorState::hold_mass_change`]).
     fn held_folders(&self) -> Vec<String> {
-        self.lock().held.keys().cloned().collect()
+        self.lock().held.iter().cloned().collect()
     }
 
     /// The status, for `settings`, with `pending` from [`read_back::pending`].
@@ -425,6 +422,7 @@ impl MirrorState {
         } = settings;
         let on = folder.is_some();
         let paused = inner.start_error.as_ref().or(inner.paused.as_ref());
+        let held = inner.held.iter();
         MirrorStatus {
             supported: cfg!(desktop),
             folder,
@@ -462,7 +460,7 @@ impl MirrorState {
                         .failed_files
                         .iter()
                         .chain(&inner.failed_copies)
-                        .chain(&inner.held)
+                        .chain(held.map(|folder| (folder, &FailureReason::Held)))
                         .filter(|_| on)
                         .map(|(path, reason)| MirrorFailure {
                             page_id: String::new(),
@@ -476,7 +474,7 @@ impl MirrorState {
             pending,
             copy_files,
             ask_mass_change,
-            held: inner.held.keys().filter(|_| on).cloned().collect(),
+            held: inner.held.iter().filter(|_| on).cloned().collect(),
             unmirrored_spaces: unmirrored,
             adopted_space: adopted.map(|adoption| adoption.space_id),
         }
