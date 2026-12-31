@@ -65,6 +65,28 @@ test.describe('A tag name holds no whitespace (#6278 I4) @pages', () => {
     await expect(page.getByTestId('tag-item-idea')).toBeVisible()
     expect(await tagNames(page)).toEqual(['idea', 'personal', 'work'])
   })
+
+  test('a tag found by its old name stays listed under the new one, and no alert is raised', async ({
+    page,
+  }) => {
+    await tagField(page).fill('idea')
+    await pickTagAction(page, 'idea', 'Rename tag')
+    // The dialog fades out with the new name in it, which the list holds by then.
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        const alert = document.querySelector('[role="dialog"] [role="alert"]')?.textContent
+        if (alert) document.body.dataset['raised'] = alert
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
+    const dialog = activeDialog(page)
+    await dialog.getByLabel('New tag name').fill('insight')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    await expect(page.getByTestId('tag-item-insight')).toBeVisible()
+    await expect(tagField(page)).toHaveValue('insight')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveAttribute('data-raised')
+  })
 })
 
 test.describe('A picker names the tag it creates (#6278 I4) @pages', () => {

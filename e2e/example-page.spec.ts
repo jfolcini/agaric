@@ -32,7 +32,7 @@ const DESKTOP_LINES = [
   'This is a link: Ideas. Type [[ to make your own.',
   'Tags gather lines from everywhere: example.',
   'Deleted something? Undo brings it back, and the Trash keeps it too.',
-  'Done? Delete this page and Ideas, each from its ⋮ menu.',
+  'Done? Move this page and Ideas to the Trash, each from its ⋮ menu.',
 ]
 
 const lines = (page: Page) => page.getByTestId('block-static')

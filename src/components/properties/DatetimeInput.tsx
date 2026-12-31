@@ -1,6 +1,6 @@
 /**
  * DatetimeInput — the editor of a `datetime` value: the date editor behind a
- * button (`DateField`) and a native time input, both in the device's time zone.
+ * button (`DateField`) and a `TimeInput`, both in the device's time zone.
  * Once both are set, picking a day, or leaving the time or pressing Enter in
  * it, commits the canonical UTC value (`localPartsToDatetime`) when it differs
  * from `value`.
@@ -10,7 +10,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
-import { Input } from '@/components/ui/input'
+import { TimeInput } from '@/components/ui/time-input'
 import { useSavedDraft } from '@/hooks/useSavedDraft'
 import { datetimeToLocalParts, localPartsToDatetime } from '@/lib/datetime-value'
 
@@ -68,20 +68,15 @@ export function DatetimeInput({
           commit(picked, time.value === '' && dayAlone ? localTimeNow() : time.value)
         }
       />
-      <Input
+      <TimeInput
         size="sm"
-        className="w-auto shrink-0"
-        type="time"
+        className="shrink-0"
         value={time.value}
         readOnly={busy}
-        onChange={(e) => time.type(e.target.value)}
-        onBlur={() => commit(day.value, time.value)}
+        onTime={(read) => commit(day.value, read)}
         data-unsaved={time.value !== parts.time || undefined}
         onKeyDown={(e) => {
           if (e.key === 'Escape') time.drop()
-          if (e.key !== 'Enter') return
-          e.preventDefault()
-          commit(day.value, time.value)
         }}
         aria-label={t('property.datetimeTimeLabel', { label: ariaLabel })}
       />

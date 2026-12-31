@@ -37,10 +37,10 @@ import {
 } from '@/lib/app-error'
 import type { BlockRow, FilterPrimitive, PageResponse, PageWithMetadataRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { PAGINATION_LIMIT } from '@/lib/constants'
 import { t as i18nT } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
+import { LIST_PAGES_WITH_METADATA_LIMIT } from '@/lib/safe-limit'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 /**
@@ -177,7 +177,7 @@ export function usePageBrowserData({
                   filters: wireFilters,
                 } as Parameters<typeof commands.listPagesWithMetadata>[0],
                 c ?? null,
-                PAGINATION_LIMIT,
+                LIST_PAGES_WITH_METADATA_LIMIT,
               )
               .then(unwrap),
           pageParam,

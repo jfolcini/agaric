@@ -196,12 +196,12 @@ describe('DeviceManagement', () => {
     render(<DeviceManagement />)
 
     expect(await screen.findByText(mockDeviceId)).toBeInTheDocument()
-    expect(screen.getByText('Local device ID')).toBeInTheDocument()
+    expect(screen.getByText('This device’s ID')).toBeInTheDocument()
   })
 
   it('exposes stable testids on the local device id label and value', async () => {
     // e2e/sync-ui.spec.ts targets these test-ids instead of the English
-    // label text (which has been i18n-ified to "Local device ID"). Keep
+    // label text (which has been i18n-ified to "This device’s ID"). Keep
     // them in sync if renaming the UI string.
     mockInvokeByCommand({
       get_device_id: () => mockDeviceId,
@@ -216,7 +216,7 @@ describe('DeviceManagement', () => {
     expect(valueEl.tagName).toBe('SPAN')
 
     const labelEl = screen.getByTestId('local-device-id-label')
-    expect(labelEl).toHaveTextContent('Local device ID')
+    expect(labelEl).toHaveTextContent('This device’s ID')
   })
 
   it('does not repeat the tab name as a panel title', async () => {

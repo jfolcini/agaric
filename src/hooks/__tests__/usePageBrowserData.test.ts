@@ -113,6 +113,14 @@ describe('usePageBrowserData', () => {
     expect(result.current.allLoaded).toBe(true)
   })
 
+  it('asks for the most pages one call gives', async () => {
+    mockedList.mockResolvedValue(resp([page('A')], { cursor: null, hasMore: false, total: 1 }))
+    const { result } = renderHook(usePageBrowserData, { initialProps: BASE })
+    await waitFor(() => expect(result.current.pages).toHaveLength(1))
+
+    expect(mockedList.mock.calls.map(([, , limit]) => limit)).toEqual([100])
+  })
+
   it('retries the IPC without a cursor on a RequiresRefresh-coded validation error', async () => {
     // First page resolves; the cursor page rejects with RequiresRefresh,
     // then the cursorless retry resolves.

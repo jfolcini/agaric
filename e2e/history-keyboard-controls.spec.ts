@@ -14,7 +14,7 @@ import {
 
 const historyRow = (page: Page, index: number) =>
   page.getByRole('grid', { name: 'History entries' }).getByTestId(`history-item-${index}`)
-const legendButton = (page: Page) => page.getByRole('button', { name: 'Op type legend' })
+const legendButton = (page: Page) => page.getByRole('button', { name: 'Kinds of change' })
 const legend = (page: Page) => activePopover(page).getByText('What do these mean?')
 const selectedRows = (page: Page) => page.locator('[data-history-item][aria-selected="true"]')
 

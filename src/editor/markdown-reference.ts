@@ -89,7 +89,7 @@ export const MARKDOWN_REFERENCE: readonly MarkdownReferenceEntry[] = [
   {
     id: 'query',
     group: 'blocks',
-    typed: '{{query tag:project}}',
+    typed: '{{query tag:#project}}',
     covers: [],
     readBy: 'query',
   },

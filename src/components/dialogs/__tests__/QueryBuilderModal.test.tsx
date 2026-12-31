@@ -96,7 +96,7 @@ describe('QueryBuilderModal', () => {
 
     expect(screen.getByRole('radio', { name: /^Tag$/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /^Property$/i })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /^Backlinks$/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Incoming links$/i })).toBeInTheDocument()
   })
 
   it('shows tag form by default', () => {
@@ -127,9 +127,9 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
+    await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
 
-    expect(screen.getByRole('radio', { name: /^Backlinks$/i })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /^Incoming links$/i })).toHaveAttribute(
       'aria-checked',
       'true',
     )
@@ -157,7 +157,7 @@ describe('QueryBuilderModal', () => {
       expect(screen.getAllByRole('radio').filter((r) => r.tabIndex === 0)).toEqual([propertyRadio])
 
       await user.keyboard('{ArrowDown}')
-      const backlinksRadio = screen.getByRole('radio', { name: /^Backlinks$/i })
+      const backlinksRadio = screen.getByRole('radio', { name: /^Incoming links$/i })
       expect(backlinksRadio).toHaveAttribute('aria-checked', 'true')
       expect(backlinksRadio).toHaveFocus()
     })
@@ -167,8 +167,8 @@ describe('QueryBuilderModal', () => {
       render(<QueryBuilderModal {...defaultProps} />)
 
       // Move to backlinks first.
-      await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
-      screen.getByRole('radio', { name: /^Backlinks$/i }).focus()
+      await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
+      screen.getByRole('radio', { name: /^Incoming links$/i }).focus()
 
       await user.keyboard('{ArrowUp}')
       const propertyRadio = screen.getByRole('radio', { name: /^Property$/i })
@@ -188,7 +188,7 @@ describe('QueryBuilderModal', () => {
       screen.getByRole('radio', { name: /^Tag$/i }).focus()
       await user.keyboard('{ArrowLeft}')
 
-      const backlinksRadio = screen.getByRole('radio', { name: /^Backlinks$/i })
+      const backlinksRadio = screen.getByRole('radio', { name: /^Incoming links$/i })
       expect(backlinksRadio).toHaveAttribute('aria-checked', 'true')
       expect(backlinksRadio).toHaveFocus()
     })
@@ -197,8 +197,8 @@ describe('QueryBuilderModal', () => {
       const user = userEvent.setup()
       render(<QueryBuilderModal {...defaultProps} />)
 
-      await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
-      screen.getByRole('radio', { name: /^Backlinks$/i }).focus()
+      await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
+      screen.getByRole('radio', { name: /^Incoming links$/i }).focus()
 
       await user.keyboard('{ArrowRight}')
       const tagRadio = screen.getByRole('radio', { name: /^Tag$/i })
@@ -212,7 +212,7 @@ describe('QueryBuilderModal', () => {
 
       screen.getByRole('radio', { name: /^Tag$/i }).focus()
       await user.keyboard('{End}')
-      const backlinksRadio = screen.getByRole('radio', { name: /^Backlinks$/i })
+      const backlinksRadio = screen.getByRole('radio', { name: /^Incoming links$/i })
       expect(backlinksRadio).toHaveAttribute('aria-checked', 'true')
       expect(backlinksRadio).toHaveFocus()
 
@@ -295,7 +295,7 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     const { container } = render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
+    await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
     await user.click(await screen.findByRole('button', { name: 'Roadmap' }))
 
     expect(await axe(container)).toHaveNoViolations()
@@ -412,7 +412,7 @@ describe('QueryBuilderModal', () => {
       />,
     )
 
-    expect(screen.getByRole('radio', { name: /^Backlinks$/i })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /^Incoming links$/i })).toHaveAttribute(
       'aria-checked',
       'true',
     )
@@ -511,7 +511,7 @@ describe('QueryBuilderModal', () => {
     const user = userEvent.setup()
     render(<QueryBuilderModal {...defaultProps} />)
 
-    await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
+    await user.click(screen.getByRole('radio', { name: /^Incoming links$/i }))
     await user.click(await screen.findByRole('button', { name: 'Roadmap' }))
 
     const readable = screen.getByTestId('readable-preview')

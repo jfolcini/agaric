@@ -4,6 +4,7 @@ import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { t } from '@/lib/i18n'
 import { _resetRateLimits } from '@/lib/logger'
 
 vi.mock('lucide-react', async (importOriginal) => ({
@@ -91,7 +92,8 @@ describe('ErrorBoundary', () => {
     )
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    expect(screen.getByText('test render error')).toBeInTheDocument()
+    expect(screen.getByText(t('error.unexpected'))).toBeInTheDocument()
+    expect(screen.queryByText('test render error')).not.toBeInTheDocument()
     expect(screen.getByTestId('alert-circle-icon')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Reload/i })).toBeInTheDocument()
 

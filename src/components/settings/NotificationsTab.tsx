@@ -34,8 +34,8 @@ import { useTranslation } from 'react-i18next'
 import { ListErrorState } from '@/components/common/ListViewState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { SettingRow, settingDescriptionId } from '@/components/ui/setting-row'
+import { TimeInput } from '@/components/ui/time-input'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useKeepRunning } from '@/hooks/useKeepRunning'
 import { unwrap } from '@/lib/app-error'
@@ -45,12 +45,10 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid, isMobilePlatform } from '@/lib/platform'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
+import { trackWrite } from '@/lib/unanswered-writes'
 
 /** Mirrors `ReminderSettings::default()` in `src-tauri/src/reminders.rs`. */
 const DEFAULT_SETTINGS: ReminderSettings = { enabled: false, time: '09:00' }
-
-/** A `<input type="time">` reports `''` while incomplete; save only whole values. */
-const HH_MM = /^\d{2}:\d{2}$/
 
 export function NotificationsTab(): React.ReactElement {
   const { t } = useTranslation()
@@ -86,7 +84,7 @@ export function NotificationsTab(): React.ReactElement {
       const previous = settings
       setSettings(next)
       try {
-        unwrap(await commands.setReminderSettings(next))
+        unwrap(await trackWrite(commands.setReminderSettings(next)))
       } catch (err) {
         logger.warn('NotificationsTab', 'saving reminder settings failed', undefined, err)
         notify.error(t('notifications.settingsSaveFailed'))
@@ -194,16 +192,13 @@ export function NotificationsTab(): React.ReactElement {
             description={t('notifications.reminderTimeDescription')}
             controlId="notifications-reminder-time"
           >
-            <Input
+            <TimeInput
               id="notifications-reminder-time"
-              type="time"
               value={time}
               disabled={!enabled}
-              onChange={(e) => {
-                const next = e.target.value
-                if (HH_MM.test(next)) void save({ enabled, time: next })
+              onTime={(next) => {
+                if (next !== '' && next !== time) void save({ enabled, time: next })
               }}
-              className="w-40"
               aria-describedby={settingDescriptionId('notifications-reminder-time')}
               data-testid="notifications-reminder-time"
             />

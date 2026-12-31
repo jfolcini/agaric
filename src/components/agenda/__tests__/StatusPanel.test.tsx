@@ -884,7 +884,7 @@ describe('StatusPanel', () => {
       mockSyncStoreState.peers = [{ peer_id: 'P1' }, { peer_id: 'P2' }]
       render(<SyncStatusCard />)
       expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
-        'Peers',
+        'Devices',
         'Last synced',
       ])
       expect(document.querySelector('.sync-peer-count')?.textContent).toBe('2')

@@ -18,6 +18,7 @@ import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helper
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { saveBeforeExit } from '@/lib/unanswered-writes'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -130,6 +131,25 @@ describe('ListEditor', () => {
       },
     })
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('the end of the app takes the item still being typed, and waits for its write', async () => {
+    const user = userEvent.setup()
+    let answer: (refs: typeof written) => void = () => {}
+    stubInvoke({ set_property: () => new Promise((resolve) => (answer = resolve)) })
+    renderList(listDef('text'), ['alpha'])
+    await user.type(addInput(), 'beta')
+
+    const ended = vi.fn()
+    const end = saveBeforeExit().then(ended)
+    await waitFor(() => expect(writtenList()).toEqual(['alpha', 'beta']))
+    await act(async () => {})
+    expect(ended).not.toHaveBeenCalled()
+    await act(async () => {
+      answer(written)
+      await end
+    })
+    expect(ended).toHaveBeenCalledOnce()
   })
 
   it('removing the last item deletes the property', async () => {

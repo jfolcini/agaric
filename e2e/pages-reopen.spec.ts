@@ -70,7 +70,7 @@ test('returning to Pages after only reading sends no list call @pages', async ({
   await seedBulkPages(page, 120)
   await installIpcRecorder(page)
   await navigateToView(page, 'Pages')
-  // Load every page of the list: 120 bulk pages + the seed is three of 50.
+  // Load every page of the list: 120 bulk pages + the seed is two of 100.
   await expect
     .poll(async () => {
       await grid(page).evaluate((el) => {
@@ -78,7 +78,7 @@ test('returning to Pages after only reading sends no list call @pages', async ({
       })
       return listCalls(page)
     })
-    .toBe(3)
+    .toBe(2)
   await grid(page).evaluate((el) => {
     el.scrollTop = 0
   })

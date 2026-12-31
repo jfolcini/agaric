@@ -182,7 +182,7 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     const dayActions = $('button[aria-label="Page actions"]')
     await dayActions.waitForClickable({ timeout: ACTION_TIMEOUT })
     await dayActions.click()
-    const deletePage = $('[role="menu"]').$('button*=Delete page')
+    const deletePage = $('[role="menu"]').$('button*=Move to Trash')
     await deletePage.waitForClickable({ timeout: ACTION_TIMEOUT })
     await deletePage.click()
     const confirm = $('[role="alertdialog"]').$('button=Move to Trash')
