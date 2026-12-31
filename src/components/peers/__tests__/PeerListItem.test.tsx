@@ -279,15 +279,15 @@ describe('PeerListItem', () => {
   // session that WORKED, so a pairing dead for a week still reads "Last: 6
   // days ago" beside a device that will never sync again.
   describe('a peer that has unpaired us (#4297)', () => {
-    const FIVE_MINUTES_AGO = Date.now() - 5 * 60 * 1000
-    const TWO_MINUTES_AGO = Date.now() - 2 * 60 * 1000
+    // Counted in each test: on a busy machine the first runs minutes after this file is read.
+    const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000
 
     it('replaces the stale last-synced line with a destructive pairing-lost state', () => {
       const peer = makePeer({
         device_name: 'Work Laptop',
         remote_device_name: null,
-        synced_at: FIVE_MINUTES_AGO,
-        unpaired_by_peer_at_ms: TWO_MINUTES_AGO,
+        synced_at: minutesAgo(5),
+        unpaired_by_peer_at_ms: minutesAgo(2),
       })
 
       render(<PeerListItem peer={peer} {...defaultProps} />)
@@ -309,8 +309,8 @@ describe('PeerListItem', () => {
       const peer = makePeer({
         device_name: 'Work Laptop',
         remote_device_name: null,
-        synced_at: FIVE_MINUTES_AGO,
-        unpaired_by_peer_at_ms: TWO_MINUTES_AGO,
+        synced_at: minutesAgo(5),
+        unpaired_by_peer_at_ms: minutesAgo(2),
       })
 
       render(<PeerListItem peer={peer} {...defaultProps} />)
@@ -326,7 +326,7 @@ describe('PeerListItem', () => {
       const peer = makePeer({
         device_name: 'Work Laptop',
         remote_device_name: null,
-        synced_at: FIVE_MINUTES_AGO,
+        synced_at: minutesAgo(5),
         unpaired_by_peer_at_ms: null,
       })
 
@@ -340,8 +340,8 @@ describe('PeerListItem', () => {
       const peer = makePeer({
         device_name: 'Work Laptop',
         remote_device_name: null,
-        synced_at: FIVE_MINUTES_AGO,
-        unpaired_by_peer_at_ms: TWO_MINUTES_AGO,
+        synced_at: minutesAgo(5),
+        unpaired_by_peer_at_ms: minutesAgo(2),
       })
 
       const { container } = render(<PeerListItem peer={peer} {...defaultProps} />)
@@ -383,7 +383,7 @@ describe('PeerListItem', () => {
       // blocks malformed input before it reaches the IPC.
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '192.168.1.1:5000')
+      await user.paste('192.168.1.1:5000')
       await user.click(screen.getByRole('button', { name: /Save/i }))
 
       const refused = t('status.addressInvalidWithFormat', { format: '192.168.1.100:5000' })
@@ -416,7 +416,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '192.168.1.1:8080')
+      await user.paste('192.168.1.1:8080')
       await user.click(screen.getByRole('button', { name: /Save/i }))
 
       await waitFor(() => {
@@ -468,7 +468,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '10.0.0.1:9090')
+      await user.paste('10.0.0.1:9090')
       await user.click(screen.getByRole('button', { name: /Save/i }))
 
       await waitFor(() => {
@@ -494,7 +494,7 @@ describe('PeerListItem', () => {
       // Type something so the popover has unsaved state.
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '10.0.0.5:5000')
+      await user.paste('10.0.0.5:5000')
 
       const cancelBtn = screen.getByRole('button', { name: /Cancel/i })
       expect(cancelBtn).toBeInTheDocument()
@@ -555,9 +555,9 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      for (const valid of ['192.168.1.100:5000', '[[fe80::1]:5000', '[[fe80::1%eth0]:5000']) {
+      for (const valid of ['192.168.1.100:5000', '[fe80::1]:5000', '[fe80::1%eth0]:5000']) {
         await user.clear(input)
-        await user.type(input, valid)
+        await user.paste(valid)
 
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(input).not.toHaveAttribute('aria-invalid', 'true')
@@ -576,7 +576,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, 'laptop.local:5000')
+      await user.paste('laptop.local:5000')
 
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Format must be IP:port (e.g., 192.168.1.100:5000)',
@@ -594,7 +594,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, 'notahost')
+      await user.paste('notahost')
 
       const alert = screen.getByRole('alert')
       expect(alert).toHaveTextContent('Format must be IP:port (e.g., 192.168.1.100:5000)')
@@ -614,7 +614,7 @@ describe('PeerListItem', () => {
 
       const input = screen.getByLabelText('Address (IP:port)')
       await user.clear(input)
-      await user.type(input, '192.168.1.100:99999')
+      await user.paste('192.168.1.100:99999')
 
       const alert = screen.getByRole('alert')
       expect(alert).toHaveTextContent('Port must be between 1 and 65535')

@@ -12,6 +12,7 @@ import {
   focusBlockById,
   getInvokeCalls,
   holdAnswer,
+  holdEditor,
   installIpcRecorder,
   ipc,
   navigateToView,
@@ -887,18 +888,6 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
   async function paste(page: Page, words: string): Promise<void> {
     await page.evaluate((plain) => navigator.clipboard.writeText(plain), words)
     await page.keyboard.press('Control+v')
-  }
-
-  /** Boot with the editor's code held back until the function returned is called. */
-  async function holdEditor(page: Page): Promise<() => void> {
-    let load = () => {}
-    const held = new Promise<void>((resolve) => (load = resolve))
-    await page.route('**/assets/RovingEditorHost-*.js', async (route) => {
-      await held
-      await route.continue()
-    })
-    await waitForBoot(page)
-    return load
   }
 
   const stored = async (page: Page, pageId: string) =>
