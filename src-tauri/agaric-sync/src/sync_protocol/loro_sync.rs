@@ -2202,8 +2202,8 @@ async fn import_with_kept_edits(
     unsaved.delta = delta;
     unsaved._exports = exports;
     let (imported, merged) = imported?;
-    settle_arrived_drafts(tx, &merged).await?;
     unsaved.merged = merged;
+    settle_arrived_drafts(tx, &unsaved.merged).await?;
     Ok(imported)
 }
 

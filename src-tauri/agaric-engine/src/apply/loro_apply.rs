@@ -969,8 +969,12 @@ pub async fn hydrate_page_subtree_into_engine(
         sql_ranks.as_ref(),
         only,
     )?;
-    // The seed is each row's text, what was kept for its block included.
-    crate::draft::settle_arrived_drafts(conn, &seeded).await?;
+    // The seed is each row's text, what was kept for its block included. Boot
+    // replay writes the drafts after it, and one typed before a peer's edit
+    // reached the row must still be a change from its own base then.
+    if admit_deleted_since.is_none() {
+        crate::draft::settle_arrived_drafts(conn, &seeded).await?;
+    }
 
     // 4. Reproject each touched parent group so the engine's sibling order and
     //    the SQL dense positions agree (mirrors the create path). Empty on a

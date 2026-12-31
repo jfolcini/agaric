@@ -1681,18 +1681,7 @@ async fn typing_after_a_save_is_written_once_on_a_device_with_no_peer() {
     b.shutdown();
 }
 
-/// Moving the page to another space puts B's rows in the engine, the saved edit
-/// with them: no flush after the next sync makes that edit again.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_kept_edit_is_done_once_a_space_move_puts_its_block_in_the_engine() {
-    let (a, mut b, space, block) = a_block_a_peer_made().await;
-    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
-    save_on_b(&b, &block, "from A", "from A, typed on B").await;
-    let page: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
-        .bind(block.as_str())
-        .fetch_one(&b.pool)
-        .await
-        .unwrap();
+async fn move_to_another_space_on_b(b: &Device, page: &str) {
     let other = create_space_inner(&b.pool, DEV_B, &b.mat, "Other".into(), None)
         .await
         .unwrap();
@@ -1711,6 +1700,21 @@ async fn a_kept_edit_is_done_once_a_space_move_puts_its_block_in_the_engine() {
     )
     .await
     .unwrap();
+}
+
+/// Moving the page to another space puts B's rows in the engine, the saved edit
+/// with them: no flush after the next sync makes that edit again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_kept_edit_is_done_once_a_space_move_puts_its_block_in_the_engine() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    replay_boot_that_loses_the_block(&mut b, &space, &block).await;
+    save_on_b(&b, &block, "from A", "from A, typed on B").await;
+    let page: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(block.as_str())
+        .fetch_one(&b.pool)
+        .await
+        .unwrap();
+    move_to_another_space_on_b(&b, &page).await;
     assert_eq!(
         text_and_drafts(&b, &space, &block).await,
         written("from A, typed on B")
@@ -1726,6 +1730,32 @@ async fn a_kept_edit_is_done_once_a_space_move_puts_its_block_in_the_engine() {
 
     let text = b.sql_content(&block).await;
     assert_eq!(text.matches(", typed on B").count(), 1, "{text}");
+    a.shutdown();
+    b.shutdown();
+}
+
+/// The replay boot puts a page B had moved back in the engine from its rows,
+/// before it writes what B was typing: that is still written beside the edit of
+/// A that reached the row meanwhile, not over it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_replayed_space_move_leaves_the_typing_a_change_from_its_own_base() {
+    let (a, mut b, space, block) = a_block_a_peer_made().await;
+    let page: String = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+        .bind(block.as_str())
+        .fetch_one(&b.pool)
+        .await
+        .unwrap();
+    move_to_another_space_on_b(&b, &page).await;
+    autosave_on_b(&b, &block, "from A", "from A, typed on B").await;
+    edit_block_inner(&a.pool, DEV_A, &a.mat, block.clone(), "FROM A".into())
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+
+    b.kill_and_boot().await;
+    b.pull(&a, &space).await;
+
+    assert_eq!(b.sql_content(&block).await, "FROM A, typed on B");
     a.shutdown();
     b.shutdown();
 }
