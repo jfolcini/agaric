@@ -653,6 +653,20 @@ function dropOtherSelection(blockId: string): void {
   if (selectedBlockIds.length > 0 && !selectedBlockIds.includes(blockId)) clearSelected()
 }
 
+/**
+ * The row a phone's menu opens on has the focus from now, unless a control has it: the menu, and
+ * what is opened from it, give it back there. Back on the page's scroller, TalkBack would read the
+ * whole page before anything else.
+ */
+function focusHeldLine(row: HTMLElement | null): void {
+  const line = row?.querySelector<HTMLElement>('[data-testid="block-static"]')
+  const focused = document.activeElement
+  if (!line || !(focused?.contains(line) || focused?.matches('[data-testid="block-static"]')))
+    return
+  line.tabIndex = -1
+  line.focus({ preventScroll: true })
+}
+
 function SortableBlockInner({
   blockId,
   content,
@@ -839,6 +853,8 @@ function SortableBlockInner({
     return () => document.removeEventListener('pointerdown', closeOutside, true)
   }, [swipeRevealed, swipeReset])
 
+  const phoneLayout = usePhoneLayout()
+
   // A fired long-press (or native contextmenu) claims the
   // in-progress touch so a continued drag can't outdent/indent/delete the
   // block behind the open menu. The claim must live HERE (checked by the
@@ -861,9 +877,10 @@ function SortableBlockInner({
       const { from, to } = editor?.state.selection ?? { from: 0, to: 0 }
       const atCaret = editor !== null && at !== undefined && from <= at && at <= to
       const link = pageLinkId ?? (atCaret ? linkAtCaret(editor.state) : null) ?? undefined
+      if (phoneLayout) focusHeldLine(blockRef.current)
       openContextMenu(x, y, linkUrl, link, caret ?? undefined)
     },
-    [openContextMenu, swipeReset, content, blockId, rovingEditor.editor],
+    [openContextMenu, swipeReset, content, blockId, rovingEditor.editor, phoneLayout],
   )
 
   const {
@@ -875,7 +892,6 @@ function SortableBlockInner({
   } = useBlockTouchLongPress({ openContextMenu: openContextMenuClaimingGesture, isDraggingRef })
 
   const isTouchDevice = useIsTouch()
-  const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
   const chevronBeside = hasChildren && !isPhone
   // The grip's and the chevron's.
