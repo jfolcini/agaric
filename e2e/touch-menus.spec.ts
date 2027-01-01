@@ -106,6 +106,21 @@ test.describe('Touch block menus (iPhone viewport, #1171) @editor @mobile', () =
     await expect.poll(async () => (await blockIds(page)).includes(gs1)).toBe(false)
   })
 
+  // On the page's scroller, TalkBack read the whole page before "Priority set to P1" (#8335).
+  test('the line that was held has the focus after its menu, and after the next line’s', async ({
+    page,
+  }) => {
+    for (const id of (await blockIds(page)).slice(0, 2)) {
+      const line = page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
+      await touchLongPress(page, `[data-testid="block-static"][data-block-id="${id}"]`)
+      await activeMenu(page)
+        .getByRole('menuitem', { name: /^(Set priority|Priority)/ })
+        .click()
+      await expect(page.getByRole('menu', { name: 'Block actions' })).toHaveCount(0)
+      await expect(line).toBeFocused()
+    }
+  })
+
   // ── Gap 2 — external-link long-press context menu (touch) ──
   //
   // The right-click path lives in `external-link-context-menu.spec.ts`; this is
