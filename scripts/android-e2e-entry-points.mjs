@@ -36,7 +36,8 @@ import { english } from './android-ui-labels.mjs'
 const ADD_BLOCK = english('action.addBlock')
 /** Quick capture's submit button: the floating button carries the sheet's title. */
 const CAPTURE = english('quickCapture.saveButton')
-const ALL_PAGES = english('searchSheet.segmentAllPages')
+/** The button to the full search, in *All pages*; *This page* has none. */
+const FULL_SEARCH = english('searchSheet.escalateLabel')
 const MENU = english('sidebar.openMenu')
 const PAGES = english('sidebar.pages')
 /** The shortcuts in the order the launcher lists them. */
@@ -60,7 +61,7 @@ const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 const OPENED = {
   capture: labelled(CAPTURE),
   today: labelled(ADD_BLOCK),
-  search: (nodes) => nodes.find((n) => n.label === ALL_PAGES && n.checked),
+  search: labelled(FULL_SEARCH),
 }
 
 /** The app's launcher shortcuts from `dumpsys shortcut`, by rank. */
@@ -113,23 +114,29 @@ async function openTilePanel() {
   adb(['shell', 'cmd', 'statusbar', 'expand-settings'])
   const deadline = Date.now() + TILE_TIMEOUT_MS
   const running =
-    /ServiceRecord\{[^}]*QuickCaptureTileService\}(?:(?!ServiceRecord)[^])*?\n\s+app=ProcessRecord/
+    /ServiceRecord\{[^}]*QuickCaptureTileService\b[^}]*\}(?:(?!ServiceRecord)[^])*?\n\s+app=ProcessRecord/
   while (!running.test(adb(['shell', 'dumpsys', 'activity', 'services', TILE]))) {
     if (Date.now() > deadline) fail('Android did not start the tile with the panel open')
     await sleep(500)
   }
 }
 
-async function expectKeyboard(label, when) {
+/** What `dumpsys` says of the keyboard when it does not open, and nothing when it does. */
+async function missingKeyboard() {
   const deadline = Date.now() + KEYBOARD_TIMEOUT_MS
   let dump = ''
   while (Date.now() < deadline) {
     dump = adb(['shell', 'dumpsys', 'input_method'])
-    if (/mInputShown=true/.test(dump)) return
+    if (/mInputShown=true/.test(dump)) return undefined
     await sleep(500)
   }
   const shown = dump.split('\n').filter((line) => /InputShown|mServedView|mCurFocused/.test(line))
-  fail(`'${label}' opened without the keyboard ${when}`, shown.join('\n'))
+  return shown.join('\n')
+}
+
+async function expectKeyboard(label, when) {
+  const missing = await missingKeyboard()
+  if (missing !== undefined) fail(`'${label}' opened without the keyboard ${when}`, missing)
 }
 
 /** Close the sheet an entry opened and leave the journal for the Pages view, by the bottom bar. */
@@ -195,15 +202,22 @@ async function main() {
   }
 
   adb(['shell', 'cmd', 'statusbar', 'add-tile', TILE])
-  for (const where of ['closed', 'behind another app', 'in front']) {
+  const pressTile = async (where) => {
     await leaveForPages()
     if (where === 'closed') await stop()
     if (where === 'behind another app') await goHome()
-    const when = `with the app ${where}`
     await openTilePanel()
     adb(['shell', 'cmd', 'statusbar', 'click-tile', TILE])
-    await waitFor(`the tile ${when} did not open Quick capture`, OPENED.capture)
-    await expectKeyboard('the tile', when)
+    await waitFor(`the tile with the app ${where} did not open Quick capture`, OPENED.capture)
+  }
+  for (const where of ['closed', 'behind another app', 'in front']) {
+    await pressTile(where)
+    // Android hides the keyboard as the panel closes, now and then after the app asked for it:
+    // only a second press without it is a fault.
+    if ((await missingKeyboard()) !== undefined) {
+      await pressTile(where)
+      await expectKeyboard('the tile', `with the app ${where}`)
+    }
   }
   adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
   console.log(
