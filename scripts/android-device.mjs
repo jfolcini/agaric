@@ -178,8 +178,9 @@ export async function openSettings(tab) {
 
 /** The screen's colours: `at(x, y)` is `[r, g, b]` of that pixel. */
 export function screenshot() {
-  // adb can drop the connection in the middle of a picture, or before it, and come back.
-  for (let t = 0; t < 10; t++) {
+  // The emulator can hang up on adb in the middle of a picture, or before it, several times in a row.
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
     let raw
     try {
       raw = execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
