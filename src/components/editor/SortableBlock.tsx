@@ -853,7 +853,9 @@ function SortableBlockInner({
     return () => document.removeEventListener('pointerdown', closeOutside, true)
   }, [swipeRevealed, swipeReset])
 
+  const isTouchDevice = useIsTouch()
   const phoneLayout = usePhoneLayout()
+  const isPhone = isTouchDevice && phoneLayout
 
   // A fired long-press (or native contextmenu) claims the
   // in-progress touch so a continued drag can't outdent/indent/delete the
@@ -877,10 +879,10 @@ function SortableBlockInner({
       const { from, to } = editor?.state.selection ?? { from: 0, to: 0 }
       const atCaret = editor !== null && at !== undefined && from <= at && at <= to
       const link = pageLinkId ?? (atCaret ? linkAtCaret(editor.state) : null) ?? undefined
-      if (phoneLayout) focusHeldLine(blockRef.current)
+      if (isPhone) focusHeldLine(blockRef.current)
       openContextMenu(x, y, linkUrl, link, caret ?? undefined)
     },
-    [openContextMenu, swipeReset, content, blockId, rovingEditor.editor, phoneLayout],
+    [openContextMenu, swipeReset, content, blockId, rovingEditor.editor, isPhone],
   )
 
   const {
@@ -891,8 +893,6 @@ function SortableBlockInner({
     handleContextMenu,
   } = useBlockTouchLongPress({ openContextMenu: openContextMenuClaimingGesture, isDraggingRef })
 
-  const isTouchDevice = useIsTouch()
-  const isPhone = isTouchDevice && phoneLayout
   const chevronBeside = hasChildren && !isPhone
   // The grip's and the chevron's.
   const frameCells = (isTouchDevice ? 0 : 1) + (chevronBeside ? 1 : 0)

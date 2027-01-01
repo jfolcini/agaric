@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeMenu,
   chooseForSelection,
   expect,
   focusBlockById,
@@ -161,6 +162,24 @@ test.describe('The cursor ring marks keyboard use only (#7165) @editor', () => {
       /0px 0px 0px 3px/,
     )
   })
+})
+
+// The menu is the phone's sheet there, which gives the focus to the line on a touch phone.
+test('in a narrow window Tab moves the ticked blocks after their menu @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, PAGE)
+  await page.setViewportSize({ width: 700, height: 800 })
+  const line = (id: string) => row(page, id).getByTestId('block-static')
+  const position = { x: 6, y: 6 }
+  for (const id of [GS2, GS3]) await line(id).click({ modifiers: ['Control'], position })
+  await line(GS2).click({ button: 'right', position })
+  await expect(activeMenu(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(activeMenu(page)).toHaveCount(0)
+  await page.keyboard.press('Tab')
+  for (const id of [GS2, GS3]) await expect(row(page, id)).toHaveAttribute('aria-level', '2')
 })
 
 const pixel = devices['Pixel 7']
