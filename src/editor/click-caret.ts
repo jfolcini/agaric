@@ -359,8 +359,8 @@ export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
   return found ?? lastEnd
 }
 
-/** A page link, a block reference or a tag, as the static render draws it. */
-const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
+/** A page link, a block reference or a tag, as the static render and the editor draw it. */
+export const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
 
 /** What the page's highlight covers of `content`, whose static render is `root`; null where it covers none. */
 export function highlightIn(root: Element, content: string): TextSpan | null {

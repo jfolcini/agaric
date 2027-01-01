@@ -17,7 +17,12 @@ Chromium shows neither fault by itself. The mock build of the frontend runs in a
 
 Over a chip's `::before` WebKitGTK answers, from `caretPositionFromPoint` and `caretRangeFromPoint` alike, with offset 0 of the block's first box: the list marker, or the first text where there is none. The fix is in `caretAt`, which the arrows, clicks and the highlight drawn over blocks share, and applies only where the answer lies before the chip under the pointer. The svg icons of external links and attachments are in the DOM and answered right.
 
+Page Up and Page Down read their landing in the mounted editor through ProseMirror's `posAtCoords`, which is given the same wrong answer; they now ask `caretAt` for a chip first. The review found that one.
+
 ## Reds
 
 - `npx playwright test e2e/print-page.spec.ts -g "two tabs|folded section"`: the sheet holds `#fdfbf9`, and the bullet has the ring.
 - `npx vitest run src/editor/__tests__/click-caret.test.tsx`: the caret is before `see`, not before the link.
+- `e2e-tauri/smoke.e2e.ts` on the real app built without the fix: `•xxSee the …` for the two arrows, and `•xSee the …` for Page Down.
+
+Ran here: the related vitest files, `print-page`, `click-caret` and the smoke spec. Its two screen-reader tests need `org.a11y.Bus`, which the container lacks. `print.css` makes `e2e-related` pick every lane whole, so those are CI's.

@@ -54,7 +54,7 @@
     --recents-foot: 0px !important;
   }
   /* WebKitGTK prints backgrounds, and has no choice not to: the paper is the page's ground. */
-  :is(body, [data-slot='sidebar-wrapper'], [data-slot='sidebar-inset']) {
+  :is(body, [data-slot='sidebar-inset']) {
     background: white !important;
   }
   /* The children of a folded block print, so its bullet has no ring that says they are hidden. */
