@@ -51,7 +51,7 @@ function padLine(view: EditorView): (() => void) | undefined {
 /** What can come before the timeout. Its handlers ask the page where the caret is. */
 const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart', 'compositionend']
 
-function createCaretBehindChipPlugin(): Plugin {
+function createCaretBehindMarkerPlugin(): Plugin {
   let clear: (() => void) | undefined
   let timeout: ReturnType<typeof setTimeout>
   const unpad = (): void => {
@@ -102,5 +102,5 @@ export const CaretBehindMarker = Extension.create({
   name: 'caretBehindMarker',
   // After TipTap's own `input` handler, by which ProseMirror reads the deletion.
   priority: 1,
-  addProseMirrorPlugins: () => (isAndroid() ? [createCaretBehindChipPlugin()] : []),
+  addProseMirrorPlugins: () => (isAndroid() ? [createCaretBehindMarkerPlugin()] : []),
 })
