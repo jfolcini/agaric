@@ -18,7 +18,7 @@ import {
   highlightedParts,
   highlightedWords,
 } from '@/components/block-tree/highlight-copy'
-import { removeHighlight } from '@/components/block-tree/highlight-remove'
+import { blocksLeft, removeHighlight } from '@/components/block-tree/highlight-remove'
 import { composeOverHighlight, typedBy } from '@/components/block-tree/highlight-type'
 import { pasteAtCaret } from '@/components/block-tree/paste-into-block'
 import { rowsIn } from '@/components/block-tree/use-block-drag-select'
@@ -238,7 +238,7 @@ export function useBlockCopy({
       const ahead = startTypeAhead()
       let removing = false
       const removed = withSchema(async (schema) => {
-        if (cut) await copyHighlight(blocks, schema)
+        if (cut) await copyHighlight(blocks, schema, await blocksLeft(blocks, schema))
         removing = true
         await remove(blocks, schema, replacement, ahead)
       }).finally(() => {

@@ -44,7 +44,10 @@ vi.mock('@/components/block-tree/highlight-copy', () => ({
   highlightedParts: (blocks: unknown[]) => blocks,
   highlightedWords: () => '',
 }))
-vi.mock('@/components/block-tree/highlight-remove', () => ({ removeHighlight: vi.fn() }))
+vi.mock('@/components/block-tree/highlight-remove', () => ({
+  blocksLeft: vi.fn(() => Promise.resolve(new Set(['A']))),
+  removeHighlight: vi.fn(),
+}))
 const notifyError = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/platform', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/platform')>()),
@@ -442,6 +445,8 @@ describe('the keys on a highlight', () => {
     await vi.waitFor(() => expect(copyInFlight()).toBeNull())
     expect(removeHighlight).toHaveBeenCalledTimes(1)
     expect(copyHighlight).toHaveBeenCalledTimes(1)
+    // The files of a block that stays are not copied.
+    expect(vi.mocked(copyHighlight).mock.calls[0]?.[2]).toEqual(new Set(['A']))
   })
 
   it('Ctrl+X removes nothing when the copy fails, and tells', async () => {

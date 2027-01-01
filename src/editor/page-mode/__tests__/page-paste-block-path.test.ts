@@ -521,7 +521,7 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
 
 describe('whole blocks cut and pasted in their page (#7964)', () => {
   /** A page holding `rows` by name, which is also each block's text. */
-  function openRows(rows: ReadonlyArray<[name: string, depth: number]>) {
+  function openRows(rows: ReadonlyArray<[name: string, depth: number]>, tasks?: PageTaskSource) {
     seedBlocks()
     const pageId = dispatch('create_page_in_space', {
       parentId: null,
@@ -542,7 +542,7 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
       names.set(block.id, content)
       return { id: block.id, depth, content }
     })
-    const ed = open(blocks)
+    const ed = open(blocks, tasks)
     const idOf = (name: string) => blocks.find(({ content }) => content === name)?.id as string
     /** Each block by the name of the one it was, `new` for one it was not. */
     const shown = (): Array<[string, number]> =>
@@ -638,6 +638,52 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
       ['deep', 1],
       ['two', 0],
       ['last', 0],
+    ])
+  })
+
+  it('the first with a file stays a block when part of a later one was cut too, and is copied when pasted again', () => {
+    const tasks = new FakeTasks()
+    const { ed, idOf, shown } = openRows(
+      [
+        ['photo', 0],
+        ['two', 0],
+        ['three', 0],
+        ['last', 0],
+      ],
+      tasks,
+    )
+    tasks.attachments.take({
+      [idOf('photo')]: [{ id: 'ATT1', filename: 'a.png' } as AttachmentRow],
+    })
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 2, 2) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    expect(shown()).toEqual([
+      ['three', 0],
+      ['last', 0],
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 'last'.length))
+
+    send(ed, 'paste', data)
+
+    expect(shown()).toEqual([
+      ['three', 0],
+      ['last', 0],
+      ['photo', 0],
+      ['two', 0],
+      ['new', 0],
+    ])
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      'ree',
+      'last',
+      'photo',
+      'two',
+      'th',
+    ])
+    expect(routed).toEqual([])
+    send(ed, 'paste', data)
+    expect(routed.map(({ input }) => input.text)).toEqual([
+      'photo\n  attachments:: [a.png](attachment:ATT1)\n\ntwo\n\nth\n',
     ])
   })
 

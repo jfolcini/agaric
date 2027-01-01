@@ -110,6 +110,59 @@ test.describe('A copied block keeps its files @editor @attachments', () => {
     })
   }
 
+  test('cut by a highlight into another block, the first keeps its picture and the next takes its PDF', async ({
+    page,
+  }) => {
+    const { pageId, photos, last } = await seedFiles(page)
+    await page.evaluate(
+      ([from, to]) => {
+        const words = (id: string | undefined) => {
+          const text = document.querySelector(`.block-static[data-block-id="${id}"]`) as Element
+          return document.createTreeWalker(text, NodeFilter.SHOW_TEXT).nextNode() as Text
+        }
+        getSelection()?.setBaseAndExtent(words(from), 0, words(to), 2)
+      },
+      [photos, last],
+    )
+    await page.keyboard.press('Control+x')
+    await expect.poll(() => childIds(page, pageId)).toEqual([photos])
+    await page.keyboard.press('Escape')
+
+    await fromMenu(page, photos, /^Paste/)
+
+    await expect.poll(() => childIds(page, pageId)).toHaveLength(3)
+    const [, pasted] = (await childIds(page, pageId)) as [string, string]
+    const [map] = (await childIds(page, pasted)) as [string]
+    await expect(row(page, map).getByText('map.pdf')).toBeVisible()
+    await expect(row(page, photos).getByRole('img', { name: 'beach.png' })).toHaveCount(1)
+    await expect(page.getByRole('img', { name: 'beach.png' })).toHaveCount(1)
+  })
+
+  test('cut in page mode with part of a later block, they stay blocks with their files', async ({
+    page,
+  }) => {
+    const { pageId, photos, map, last } = await seedFiles(page)
+    await modeSwitch(page, 'Page').click()
+    const editor = page.locator(PAGE_EDITOR)
+    await editor.getByText('photos').click()
+    await page.keyboard.press('Home')
+    await editor.getByText('last').click({ modifiers: ['Shift'], position: { x: 1, y: 8 } })
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('Control+x')
+    await expect(editor.getByRole('img', { name: 'beach.png' })).toHaveCount(0)
+    await page.keyboard.press('End')
+
+    await page.keyboard.press('Control+v')
+
+    await expect(editor.getByRole('img', { name: 'beach.png' })).toHaveJSProperty(
+      'naturalWidth',
+      60,
+    )
+    await expect(editor.getByText('map.pdf')).toBeVisible()
+    await expect.poll(() => childIds(page, pageId)).toEqual([last, photos, expect.any(String)])
+    expect(await childIds(page, photos)).toEqual([map])
+  })
+
   test('pasted in page mode on another page, and one undo takes them back', async ({ page }) => {
     const { pageId, photos } = await seedFiles(page)
     const other = await seedPage(page, 'Files pasted', [[0, 'line']])

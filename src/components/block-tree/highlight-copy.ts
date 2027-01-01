@@ -15,7 +15,6 @@ import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { extraPropertiesOf } from '@/hooks/useExtraBlockProperties'
 import { unwrap } from '@/lib/app-error'
-import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
 import { writeCopy } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
@@ -106,10 +105,19 @@ export function highlightedParts(blocks: readonly HighlightedBlock[], schema: Sc
   return parts
 }
 
-/** Copy `blocks`' highlighted words. */
+export type HighlightedPart = ReturnType<typeof highlightedParts>[number]
+
+/** Whether the highlight takes all of a block, and so what is attached to it. */
+function isWhole({ doc, from, to, cutInto, attachedAfter }: HighlightedPart): boolean {
+  const all = posOfSpan(doc, WHOLE)
+  return !cutInto && !attachedAfter && from <= all.from && to >= all.to
+}
+
+/** Copy `blocks`' highlighted words, and the files of the blocks highlighted whole, less those of `staying`. */
 export async function copyHighlight(
   blocks: readonly HighlightedBlock[],
   schema: Schema,
+  staying: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const [{ copiedForms, copiedTextForms, documentTextOf }, { selectedText }, { TextSelection }] =
     await Promise.all([
@@ -126,25 +134,20 @@ export async function copyHighlight(
     await writeCopy(copiedTextForms(text, serialize(text, notifyUnknownNodeTypeToast)))
     return
   }
-  const ids = parts.filter((part) => !part.attachedAfter).map(({ block }) => block.id)
+  const ids = parts
+    .filter((part) => isWhole(part) && !staying.has(part.block.id))
+    .map(({ block }) => block.id)
   const [attached, properties] = await Promise.all([
     commands.listAttachmentsBatch(ids).then(unwrap),
     commands.getBatchProperties(ids).then(unwrap),
   ])
-  const shown = parts.map(({ block, style, doc, from, to }) => {
-    const copied = doc.cut(from, to).toJSON() as DocNode
-    const text = JSON.stringify(copied)
-    return {
-      depth: block.depth,
-      style,
-      todoState: block.todo_state,
-      doc: copied,
-      // Not one the text shows where it is not highlighted.
-      files: (attached[block.id] ?? []).filter(
-        ({ id }) => !block.content?.includes(attachmentRef(id)) || text.includes(attachmentRef(id)),
-      ),
-      properties: extraPropertiesOf(properties[block.id] ?? []),
-    }
-  })
+  const shown = parts.map(({ block, style, doc, from, to }) => ({
+    depth: block.depth,
+    style,
+    todoState: block.todo_state,
+    doc: doc.cut(from, to).toJSON() as DocNode,
+    files: attached[block.id] ?? [],
+    properties: extraPropertiesOf(properties[block.id] ?? []),
+  }))
   await writeCopy(copiedForms(documentTextOf(shown)))
 }

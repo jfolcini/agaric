@@ -55,10 +55,16 @@ function show(...days: [id: string, depth: number, style?: string][][]): void {
 }
 
 /** Highlight from `offset` in block `from` to `end` in block `to`, and copy it. */
-async function copied(from: string, offset: number, to: string, end: number): Promise<unknown> {
+async function copied(
+  from: string,
+  offset: number,
+  to: string,
+  end: number,
+  staying?: ReadonlySet<string>,
+): Promise<unknown> {
   const words = (id: string) => document.querySelector(`li[data-block-id="${id}"] p`)?.firstChild
   getSelection()?.setBaseAndExtent(words(from) as Node, offset, words(to) as Node, end)
-  await copyHighlight(highlightedBlocks(), schema)
+  await copyHighlight(highlightedBlocks(), schema, staying)
   return writeCopy.mock.calls[0]?.[0].text
 }
 
@@ -71,7 +77,10 @@ beforeEach(() => {
   attached = {}
   properties = {}
   stubInvoke(vi.mocked(invoke), {
-    list_attachments_batch: () => attached,
+    list_attachments_batch: ({ blockIds }) =>
+      Object.fromEntries(
+        Object.entries(attached).filter(([id]) => (blockIds as string[]).includes(id)),
+      ),
     get_batch_properties: () => properties,
   })
   mounted.length = 0
@@ -95,26 +104,42 @@ describe('copyHighlight', () => {
     expect(await copied('one', 2, 'two', 5)).toBe('- e text\n  - far text\n1. two t\n')
   })
 
-  it('takes the files of the blocks it holds to their end, not of one it ends inside', async () => {
-    show([
-      ['one', 0],
-      ['two', 0],
-      ['last', 0],
-    ])
-    const file = (id: string) => [{ id, filename: `${id}.png` } as AttachmentRow]
-    attached = { one: file('ATT1'), two: file('ATT2') }
-    properties = { one: [makePropertyRow({ key: 'image_alignment', value_text: 'left' })] }
-    document
-      .querySelector('li[data-block-id="last"]')
-      ?.insertAdjacentHTML('beforeend', '<div data-testid="attachment-section">last.pdf</div>')
-    expect(await copied('one', 2, 'last', 3)).toBe('e text\n\ntwo text\n\nlas\n')
-    const [copy] = writeCopy.mock.calls[0] as unknown as [CopiedForms]
-    expect(copy.documentText).toBe(
-      'e text\n  image_alignment:: left\n  attachments:: [ATT1.png](attachment:ATT1)\n\n' +
-        'two text\n  attachments:: [ATT2.png](attachment:ATT2)\n\nlas\n',
-    )
-    const asked = vi.mocked(invoke).mock.calls.find(([cmd]) => cmd === 'list_attachments_batch')
-    expect(asked?.[1]).toEqual({ blockIds: ['one', 'two'] })
+  describe('the files of the blocks it holds', () => {
+    beforeEach(() => {
+      show([
+        ['one', 0],
+        ['two', 0],
+        ['last', 0],
+      ])
+      const file = (id: string) => [{ id, filename: `${id}.png` } as AttachmentRow]
+      attached = { one: file('ATT1'), two: file('ATT2'), last: file('ATT3') }
+      properties = { one: [makePropertyRow({ key: 'image_alignment', value_text: 'left' })] }
+      document
+        .querySelector('li[data-block-id="last"]')
+        ?.insertAdjacentHTML('beforeend', '<div data-testid="attachment-section">ATT3.png</div>')
+    })
+    const TWO = 'two text\n  attachments:: [ATT2.png](attachment:ATT2)\n\n'
+    const text = () => (writeCopy.mock.lastCall as unknown as [CopiedForms])[0].documentText
+
+    it('go with those it holds whole, not with one it ends before the file of', async () => {
+      await copied('one', 0, 'last', 'last text'.length)
+      expect(text()).toBe(
+        'one text\n  image_alignment:: left\n  attachments:: [ATT1.png](attachment:ATT1)\n\n' +
+          `${TWO}last text\n`,
+      )
+      const asked = vi.mocked(invoke).mock.calls.find(([cmd]) => cmd === 'list_attachments_batch')
+      expect(asked?.[1]).toEqual({ blockIds: ['one', 'two'] })
+    })
+
+    it('stay with one it starts inside', async () => {
+      await copied('one', 2, 'last', 3)
+      expect(text()).toBe(`e text\n\n${TWO}las\n`)
+    })
+
+    it('stay with one that stays when it is cut', async () => {
+      await copied('one', 0, 'last', 3, new Set(['one']))
+      expect(text()).toBe(`one text\n\n${TWO}las\n`)
+    })
   })
 
   it('leaves out a block it only touches the edge of', async () => {

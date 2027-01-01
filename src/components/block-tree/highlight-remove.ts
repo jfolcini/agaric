@@ -11,7 +11,11 @@ import type { Node as PMNode, ResolvedPos, Schema } from '@tiptap/pm/model'
 import type { StoreApi } from 'zustand'
 
 import { deleteBlocks } from '@/components/block-tree/copy-blocks'
-import { type highlightedBlocks, highlightedParts } from '@/components/block-tree/highlight-copy'
+import {
+  type highlightedBlocks,
+  type HighlightedPart,
+  highlightedParts,
+} from '@/components/block-tree/highlight-copy'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
@@ -21,8 +25,6 @@ import { computeSelectionRoots, type FlatBlock } from '@/lib/tree-utils'
 import { forEachPageStore, type PageBlockState } from '@/stores/page-blocks'
 import { deleteRemovedPictures } from '@/stores/removed-pictures'
 import { holdUndoWhile, takePaste } from '@/stores/undo-holds'
-
-type HighlightedPart = ReturnType<typeof highlightedParts>[number]
 
 const markdown = (doc: PMNode): string =>
   serialize(doc.toJSON() as DocNode, notifyUnknownNodeTypeToast)
@@ -74,6 +76,56 @@ async function joinedText(
   return new TextEncoder().encode(joined).length > MAX_CAPTURE_TEXT_BYTES ? null : joined
 }
 
+/** The pages `parts` are on, the one of the first first, and the top one of each. */
+function pagesOf(parts: readonly HighlightedPart[]) {
+  const pages: { pageId: string; store: StoreApi<PageBlockState>; top: FlatBlock }[] = []
+  forEachPageStore((pageId, store) => {
+    const top = parts.find(({ block }) => store.getState().blocksById.has(block.id))?.block
+    if (top === undefined) return
+    if (top === parts[0]?.block) pages.unshift({ pageId, store, top })
+    else pages.push({ pageId, store, top })
+  })
+  return pages
+}
+
+/**
+ * The new text of each end of a highlight over `pages` pages that stays, null where it stays as it
+ * is, and the one text the two join into, if they do. `text` replaces the words in `taker`.
+ */
+async function textsLeft(
+  first: HighlightedPart,
+  last: HighlightedPart,
+  pages: number,
+  text = '',
+  taker: HighlightedPart | null = null,
+) {
+  const joined = pages === 1 ? await joinedText(first, last, text) : null
+  const ends = new Map<HighlightedPart, string | null>()
+  const trim = async (end: HighlightedPart, rest: PMNode) => {
+    if (end.cutInto) ends.set(end, null)
+    else if (end === taker) ends.set(end, markdown(await withText(rest, end.from, text)))
+    else if (end.attachedAfter || !isBlank(rest)) ends.set(end, markdown(rest))
+  }
+  if (joined === null) {
+    await trim(first, first.doc.cut(0, first.from))
+    await trim(last, last.doc.cut(last.to))
+  } else ends.set(first, joined)
+  return { ends, joined }
+}
+
+/** The blocks that stay where `blocks`' highlight is cut: what is attached to them stays too. */
+export async function blocksLeft(
+  blocks: ReturnType<typeof highlightedBlocks>,
+  schema: Schema,
+): Promise<ReadonlySet<string>> {
+  const parts = highlightedParts(blocks, schema)
+  const [first] = parts
+  const last = parts.at(-1)
+  if (first === undefined || last === undefined) return new Set()
+  const { ends } = await textsLeft(first, last, pagesOf(parts).length)
+  return new Set([...ends.keys()].map(({ block }) => block.id))
+}
+
 /**
  * The moves that keep `state`'s blocks whose parent is in `gone`: under `first`, the page's first
  * highlighted block, or the nearest block above it that stays and is not deeper than the parent
@@ -117,30 +169,14 @@ export async function removeHighlight(
   const last = parts.at(-1)
   if (first === undefined || last === undefined) return true
   const text = typeof replacement === 'string' ? replacement : ''
-  const pages: { pageId: string; store: StoreApi<PageBlockState>; top: FlatBlock }[] = []
-  forEachPageStore((pageId, store) => {
-    const top = parts.find(({ block }) => store.getState().blocksById.has(block.id))?.block
-    if (top === first.block) pages.unshift({ pageId, store, top })
-    else if (top !== undefined) pages.push({ pageId, store, top })
-  })
+  const pages = pagesOf(parts)
   const taker = first.cutInto ? last : first
   const canTake = !taker.cutInto && pages[0]?.store.getState().blocksById.has(taker.block.id)
   if (replacement !== '' && canTake !== true) return true
   // At once: another key meanwhile must not remove it again.
   getSelection()?.removeAllRanges()
-  const joined = pages.length === 1 ? await joinedText(first, last, text) : null
-  // The new text of each end that stays, null where it stays as it is.
-  const ends = new Map<HighlightedPart, string | null>()
-  const trim = async (end: HighlightedPart, rest: PMNode) => {
-    if (end.cutInto) ends.set(end, null)
-    else if (end === taker && replacement !== '')
-      ends.set(end, markdown(await withText(rest, end.from, text)))
-    else if (end.attachedAfter || !isBlank(rest)) ends.set(end, markdown(rest))
-  }
-  if (joined === null) {
-    await trim(first, first.doc.cut(0, first.from))
-    await trim(last, last.doc.cut(last.to))
-  } else ends.set(first, joined)
+  const taking = replacement === '' ? null : taker
+  const { ends, joined } = await textsLeft(first, last, pages.length, text, taking)
   const gone = new Set(parts.filter((part) => !ends.has(part)).map((part) => part.block.id))
 
   const save = async ({ block }: HighlightedPart, content: string | null): Promise<boolean> => {

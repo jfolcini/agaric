@@ -203,6 +203,7 @@ What a fold hides, and what follows the highlight under a block that goes, stays
 The two ends do not join over two days of the journal, in a code block or a table, where only one is a quote, or where a file is attached to the last: each keeps what was not highlighted. `Ctrl+Z` in either day brings both back; when the other day has a newer change, that one has to be undone first. An embed, a query or a picture the highlight ends in stays whole.
 A block is left out when the highlight only touches its edge: from the end of one line into the next, the next is shortened and the lines stay two, where page mode joins them.
 `Ctrl+X` removes nothing when the clipboard refuses the copy, and what it cut pastes as new blocks.
+The files of a block go with a highlight that takes all of it, in page mode too; a cut leaves those of a block that stays where they are.
 Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.
 Either drag scrolls on near the top or bottom of the view.

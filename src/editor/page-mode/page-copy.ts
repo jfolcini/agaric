@@ -30,7 +30,7 @@ import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 
-/** The last cut made in a page's editor, `copy` on the clipboard: its whole blocks, and it as ProseMirror's HTML. */
+/** The last cut made in a page's editor, `copy` on the clipboard: the blocks it took whole, and it as ProseMirror's HTML. */
 let lastPageCut: {
   view: EditorView
   copy: CopiedForms | null
@@ -39,10 +39,19 @@ let lastPageCut: {
   html: string
 } | null = null
 
-/** `ids`, none where it was parts of blocks, were cut as `slice`, `documentText` on the clipboard. */
-function rememberPageCut(view: EditorView, documentText: string, ids: string[], slice: Slice) {
+/**
+ * `ids`, none where it was parts of blocks, were cut as `slice`, `documentText` on the clipboard.
+ * `whole` are the blocks a cut of parts took whole.
+ */
+function rememberPageCut(
+  view: EditorView,
+  documentText: string,
+  ids: string[],
+  slice: Slice,
+  whole = ids,
+) {
   const html = view.serializeForClipboard(slice).dom.innerHTML
-  lastPageCut = { view, copy: lastCopied(), documentText, ids, html }
+  lastPageCut = { view, copy: lastCopied(), documentText, ids: whole, html }
   rememberCut(ids, documentText)
 }
 
@@ -176,31 +185,34 @@ export async function pasteAfterBlock(view: EditorView, id: string): Promise<voi
   else pasteForms(view, plain, ownHtml(view, plain) ?? (html === '' ? null : html))
 }
 
+/** What the selection holds of each block, and whether that is all of it. */
+function selectedBlocks(state: EditorState): { block: PMNode; id: string; whole: boolean }[] {
+  const { doc } = state
+  const { from, to, $from, $to } = state.selection
+  const end = endsBeforeBlock(state) ? startOf(doc, $to.index(0)) : to
+  return doc.cut(from, end).children.map((block, i) => ({
+    block,
+    id: blockIdOf(block) ?? '',
+    whole: block.nodeSize === doc.child($from.index(0) + i).nodeSize,
+  }))
+}
+
 /** The Document text of a selection over several blocks, as the document holds them. */
 function blocksText(
   state: EditorState,
   lists: PageListSource | undefined,
   tasks: PageTaskSource | undefined,
 ): string | null {
-  const { doc } = state
-  const { from, to, $from, $to } = state.selection
+  const { $from, $to } = state.selection
   if ($from.depth > 0 && $from.index(0) === $to.index(0)) return null
-  const blocks: ShownBlock[] = []
-  const end = endsBeforeBlock(state) ? startOf(doc, $to.index(0)) : to
-  doc.cut(from, end).forEach((block, _offset, i) => {
-    const id = blockIdOf(block) ?? ''
-    blocks.push({
-      depth: depthOf(block),
-      style: lists?.lists.styleOf(id) ?? 'none',
-      todoState: tasks?.blockOf(id)?.todo_state ?? null,
-      doc: { type: 'doc', content: block.content.toJSON() },
-      files:
-        block.nodeSize === doc.child($from.index(0) + i).nodeSize
-          ? (tasks?.attachmentsOf(id) ?? [])
-          : [],
-      properties: tasks?.propertiesOf(id) ?? [],
-    })
-  })
+  const blocks = selectedBlocks(state).map(({ block, id, whole }): ShownBlock => ({
+    depth: depthOf(block),
+    style: lists?.lists.styleOf(id) ?? 'none',
+    todoState: tasks?.blockOf(id)?.todo_state ?? null,
+    doc: { type: 'doc', content: block.content.toJSON() },
+    files: whole ? (tasks?.attachmentsOf(id) ?? []) : [],
+    properties: tasks?.propertiesOf(id) ?? [],
+  }))
   return documentTextOf(blocks)
 }
 
@@ -236,9 +248,15 @@ export function pageCopy(
     CopyForms.configure({
       blocksText: (state) => blocksText(state, lists, tasks),
       onCut: (view, text) => {
-        const range = wholeBlocks(view.state)
-        const ids = range === null ? [] : rootsIn(view.state, range)
-        rememberPageCut(view, text, ids, view.state.selection.content())
+        const { state } = view
+        const range = wholeBlocks(state)
+        const slice = state.selection.content()
+        if (range !== null) return rememberPageCut(view, text, rootsIn(state, range), slice)
+        const whole = selectedBlocks(state).flatMap(({ id, whole: all }) => (all ? [id] : []))
+        const first = blockIdOf(state.doc.child(state.selection.$from.index(0))) ?? ''
+        // Closed, so that a block with files stays one where it lands: in another's text they have no place.
+        const closed = whole.includes(first) && tasks?.attachmentsOf(first).length
+        rememberPageCut(view, text, [], closed ? new Slice(slice.content, 0, 0) : slice, whole)
       },
       ownHtml,
     }),
