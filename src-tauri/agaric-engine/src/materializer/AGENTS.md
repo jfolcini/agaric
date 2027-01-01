@@ -25,4 +25,4 @@ Write a durable obligation (`retry_queue::record_failure`) before retiring the r
 
 Before writing code that makes one path add or remove derived rows, list every path that must undo or repeat it: undo, redo, move (both directions), restore, the batch variant, inbound apply, and the boot rebuild. Restore and move carry descendants the per-op arm cannot see.
 
-A projection that drops a row because its target has no `blocks` row yet (a ref or tag into a block that a purge took and another device then kept) heals it when the target lands (`project_dropped_refs`, `project_dropped_tags`), on inbound sync and engine-first recovery alike: nothing else revisits the holder.
+A projection that drops a row because its target has no `blocks` row yet (a ref or tag into a block that a purge took and another device then kept) heals it when the target lands (`project_dropped_refs`, `project_dropped_tags`), on inbound sync: nothing else revisits the holder.
