@@ -151,16 +151,12 @@ async function expectKeyboard(label, when) {
   if (missing !== undefined) fail(`'${label}' opened without the keyboard ${when}`, missing)
 }
 
-/** Close the sheet or line open for typing and leave the journal for the Pages view, by the bottom bar. */
+/** Close the sheet an entry opened and leave the journal for the Pages view, by the bottom bar. */
 async function leaveForPages() {
-  for (let presses = 0; presses < 5; presses++) {
+  for (let n = 0; n < 5; n++) {
     const shown = await waitFor(
-      `neither '${PAGES}' nor a sheet or an open line showed`,
-      (nodes) =>
-        labelled(PAGES)(nodes) ??
-        OPENED.capture(nodes) ??
-        OPENED.search(nodes) ??
-        nodes.find((n) => n.typing),
+      `neither '${PAGES}' nor a sheet showed`,
+      (nodes) => labelled(PAGES)(nodes) ?? OPENED.capture(nodes) ?? OPENED.search(nodes),
     )
     if (shown.label === PAGES) {
       tap(shown)
@@ -169,11 +165,10 @@ async function leaveForPages() {
       )
       return
     }
-    // Not Back: with the line closed and the dump a moment behind, it would leave the app.
-    adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+    adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
     await sleep(500)
   }
-  fail('Escape did not close what was open')
+  fail('Back did not close the open sheet')
 }
 
 async function main() {
@@ -181,13 +176,19 @@ async function main() {
   if (!apk) fail('usage: android-e2e-entry-points.mjs <for-result.apk>')
   adb(['wait-for-device'])
   adb(['install', '-r', apk])
-  // The emulator types through a hardware keyboard, which hides the on-screen one.
-  adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'])
+  // The emulator types through a hardware keyboard, which hides the on-screen one. That one is for
+  // later: with it, the dump still has the first line open after Escape.
+  const onScreenKeyboard = (on) =>
+    adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', on])
+  onScreenKeyboard('0')
   // From an empty app: the blocks of earlier scripts push *Add block* under the bottom bar.
   adb(['shell', 'pm', 'clear', PKG])
   openFromIcon()
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+  // The welcome opened a line for writing, which hides the bottom bar.
+  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
   await sleep(STORED_MS)
+  onScreenKeyboard('1')
 
   const { dump, shortcuts } = publishedShortcuts()
   const labels = shortcuts.map((s) => s.label)
