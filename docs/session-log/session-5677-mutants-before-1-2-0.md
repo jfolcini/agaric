@@ -8,7 +8,8 @@ Set out to leave no surviving mutant before release 1.2.0: the seven the weekly 
 - The outline line's `data-testid` in Page mode is gone instead of tested. Nothing reads it: the specs that look for `indent-guide` are scoped to Block mode's rows.
 - A silent sync peer's grace is checked with tokio's clock paused, at the limit itself.
 - The mirror's two adoption commands are checked through the commands and not their inner functions, since a command that returned nothing survived.
-- Accepted instead of killed, each with its reason in `mutation-accepted.tsv`: what only a real web view, a desktop portal, a native dialog or Android runs.
+- Reading GNOME's monospace font takes its connection as an argument now, so a test gives it a slow portal of its own: no bus daemon, and the developer's session bus is not asked.
+- Accepted instead of killed, each with its reason in `mutation-accepted.tsv`: what only a real web view, a native dialog or Android runs.
 
 ## Traps
 
@@ -21,4 +22,4 @@ Set out to leave no surviving mutant before release 1.2.0: the seven the weekly 
 - StrykerJS on `undo-shortcuts`, `page-tasks` and `page-gutter`: no survivor outside the accepted list.
 - `just mutants-diff` over `8b773468..HEAD`: nothing left in `agaric-engine`, `agaric-store` and `agaric-sync`.
 - Each new or changed test was red with its mutant in place (`just falsify`).
-- `page-mode-gutter`, `page-mode-look`, `page-mode-touch` and `reading-room` pass on the mock.
+- `page-mode-look`, `page-mode-touch` and `reading-room` pass on the mock.
