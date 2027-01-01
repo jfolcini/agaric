@@ -10,10 +10,8 @@ import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
  * the caller mounted. `enabled === false` starts entered (eager path).
  *
  * Callers gate expensive work on real visibility: `DaySection` mounts its
- * `BlockTree`, `AttachmentRenderer` reads the attachment bytes over IPC
- * (`loading="lazy"` on the `<img>` was decorative — the bytes were fetched in
- * the mount effect regardless of visibility, which hurt mobile memory on long
- * pages).
+ * `BlockTree`, `AttachmentRenderer` reads the attachment bytes over IPC, which
+ * on mount would cost a phone's memory on a long page.
  *
  * The ref is a callback that observes the element it is given, so an element
  * that mounts after the hook did (a week day whose page arrives later)

@@ -16,6 +16,31 @@ Nine tests took longer than the limits set before release 1.2.0: 6 s in a browse
 - No mutation of the app that was tried turned the restore history red. It goes red when the search reads the rows ahead of what the sync owed, as in session 5672: it pins how the search judges that history.
 - Nested `just falsify` runs report the opposite of each other, since a caught mutation exits 0. Read the failures. `just` also runs from the repository's root, so a `cargo` command under it needs `bash -c 'cd src-tauri && …'`.
 
+## Reds
+
+Each was one `just falsify` on the file named, running that test.
+
+| Test | Broken | Red |
+| --- | --- | --- |
+| attached picture (`StaticBlock`, `GatedImage`) | `loading="lazy"` put back in `AttachmentRenderer.tsx`, `GatedImage.tsx` | expected `'lazy'` not to be `'lazy'` |
+| print, both modes | `PRINT_FILL` not dispatched in `print-fill.ts` | `paper.pictures` is empty |
+| date editor, all three | `onInteractOutside` prevented in `TaskRowMarks.tsx` | 2 editors, not 1 |
+| caret above the keyboard | no resize listener in `useScrollIntoViewOnFocus.ts` | caret at 632, limit 462 |
+| one scroll reaches the header | `touch-action: none` on the scroller | "the swipes reach the top": 725, not 0 |
+| icon set | no `PageIcon` in `PageRow.tsx` | 🌱 not found |
+| icon removed | *Remove icon* does nothing | 1 icon, not 0 |
+| `Ctrl+A` | whole-page scope in `use-block-zoom.ts` | 512 ids, not 510 |
+| `Ctrl+A` | ids cut at 500 in `use-block-tree-keyboard-shortcuts.ts` | 500 ids, not 510 |
+| dial timeout | the away peer logs at `warn!` | 2 warnings, not 0 |
+| dial timeout | `silent_but_there` ignored | `PeerAway`, not a failure |
+| old network | `discovered.clear()` removed in `session_supervisor.rs` | `[(None, None)]`, not `PeerAway` |
+| histories: undo, purge | the debt marked tried without a replay in `owed_rows.rs` | "text lost", "text lost to a purge" |
+| history: restore | `rows_for_a_command(d)` made `rows(d)` in the test's own `restore` | `deleted_at mismatch` |
+
+## Review
+
+Three findings, none blocking, and it saw every changed test go red for itself. The comment in `useEnteredViewport.ts` still told of the lazy attribute: fixed. The reds were not in this log: added above. A picture from the web still costs a print two seconds: a deliberate trade, said in the comment in `GatedImage.tsx` and in the pull request.
+
 ## Checks
 
-`npm run typecheck`, lint, the 229 related vitest files, clippy, the three Rust files' tests, and the related Playwright specs on the mock and on the bridge. The commands that show each test red, and the times, are in the pull request.
+`npm run typecheck`, lint, the 229 related vitest files, clippy, the three Rust files' tests, and the related Playwright specs on the mock and on the bridge. The times are in the pull request.
