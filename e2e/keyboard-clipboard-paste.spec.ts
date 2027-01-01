@@ -236,12 +236,21 @@ test.describe('lines from a keyboard’s clipboard are pasted (#8277) @editor @p
       await commit(page, ' ')
       await compose('o')
       await compose('ok')
+      // Enter as such a keyboard sends it, which names it only in `beforeinput`.
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Unidentified',
+        windowsVirtualKeyCode: 229,
+        text: '\r',
+      })
+      await compose('m')
+      await expect(page.locator('main')).toContainText('Plums ok')
       await page.keyboard.press('Escape')
       await expect
         .poll(async () =>
           (await backendTexts(page, pageId)).map((text) => text.replace(/.*\]\]/, '')),
         )
-        .toEqual([...ITEMS.with(-1, `${ITEMS.at(-1)} ok`).map((item) => ` ${item}`), 'next'])
+        .toEqual([...ITEMS.with(-1, `${ITEMS.at(-1)} ok`).map((item) => ` ${item}`), 'm', 'next'])
     })
   }
 
