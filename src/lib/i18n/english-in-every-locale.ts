@@ -19,6 +19,7 @@ export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
   'settings.noteFontInter',
   'settings.noteFontLiterata',
   'settings.noteFontHyperlegible',
+  'settings.codeFontJetBrainsMono',
   'integrations.github.title',
   'integrations.gitlab.title',
   // A longer word leaves the row's state no room (`e2e/nothing-cut-off.spec.ts`).

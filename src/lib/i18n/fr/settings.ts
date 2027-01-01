@@ -120,6 +120,13 @@ export const settings: Record<string, string> = {
   'settings.noteFontHyperlegible': 'Hyperlegible',
   'settings.noteFontSystem': 'Système',
   'settings.noteFontSample': 'Vos notes',
+  'settings.codeFontLabel': 'Police du code',
+  'settings.codeFontHelp': 'Le code de vos notes et du reste de l’application.',
+  'settings.codeFontJetBrainsMono': 'JetBrains Mono',
+  'settings.codeFontOther': 'Autre…',
+  'settings.codeFontNameLabel': 'Nom de la police',
+  'settings.codeFontNameHelp':
+    'Une police installée sur cet appareil. Si elle ne l’est pas, le code s’affiche dans celle du système.',
   'settings.customCssLabel': 'CSS personnalisé',
   'settings.customCssHelp':
     'Votre propre feuille de style, appliquée après celle de l’application.',
@@ -425,6 +432,7 @@ export const settings: Record<string, string> = {
   'settings.search.look': 'champignon crème papier image style apparence rouge vert forêt',
   'settings.search.accent': 'accent boutons liens',
   'settings.search.noteFont': 'caractères serif lettres typographie',
+  'settings.search.codeFont': 'caractères monospace chasse fixe programmation lettres typographie',
   'settings.search.zoom': 'échelle taille plus grand petit accessibilité',
   'settings.search.motion': 'mouvement effets transitions réduire animation accessibilité',
   'settings.search.tooltipDelay': 'survol aide souris',

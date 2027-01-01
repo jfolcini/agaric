@@ -198,6 +198,17 @@ export const settings: Record<string, string> = {
   'settings.noteFontSystem': 'System',
   'settings.noteFontSample': 'Your notes',
 
+  // Translators: "Code typeface" (the font of code): label, description, and the cards, beside
+  // "System" from above. "JetBrains Mono" is a font's name: keep it. "Other…" opens a field for
+  // the name of a font installed on the computer, with its label and a line under it.
+  'settings.codeFontLabel': 'Code typeface',
+  'settings.codeFontHelp': 'Code in your notes and everywhere else in the app.',
+  'settings.codeFontJetBrainsMono': 'JetBrains Mono',
+  'settings.codeFontOther': 'Other…',
+  'settings.codeFontNameLabel': 'Font name',
+  'settings.codeFontNameHelp':
+    'A font installed on this device. If it isn’t, code shows in the system’s.',
+
   // Translators: Settings › Appearance: Custom CSS row (your own stylesheet): label and
   // description, screen-reader label of the text box, and a button that opens the online list
   // of style tokens. Keep "agaric://settings/safe-mode" as written: it is an address to type.
@@ -692,6 +703,7 @@ export const settings: Record<string, string> = {
     'mushroom cream paper picture style skin red green forest glow appearance',
   'settings.search.accent': 'highlight tint buttons links',
   'settings.search.noteFont': 'font serif lettering',
+  'settings.search.codeFont': 'font monospace programming lettering',
   'settings.search.zoom': 'scale size bigger smaller larger accessibility',
   'settings.search.motion': 'movement effects transitions motion reduce animation accessibility',
   'settings.search.tooltipDelay': 'hover hints',

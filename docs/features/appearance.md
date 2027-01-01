@@ -1,6 +1,6 @@
 # Appearance
 
-How notes look: the theme, the look, an accent colour, the note typeface, the text size and zoom, right-to-left text, printing, and your own stylesheet.
+How notes look: the theme, the look, an accent colour, the note and code typefaces, the text size and zoom, right-to-left text, printing, and your own stylesheet.
 The settings under Settings › Appearance are per device and never sync.
 *Theme* is a card for each of Light, Dark, System (follows the OS light or dark mode), Solarized Light, Solarized Dark, Dracula and One Dark Pro, drawn as a small page in that theme's colours; the arrow keys move between the cards.
 Solarized, Dracula and One Dark Pro bring their own colours for code too.
@@ -47,9 +47,18 @@ When the system asks for more contrast, or a Windows contrast theme is on, the t
 It offers Inter, Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
 Until you pick one, the look decides: Literata in Spore print and Inter in the others, with titles and headings in Bricolage Grotesque in Fly agaric.
 Buttons, menus, chips and code keep theirs.
-Code is in your system's monospace font: on GNOME the one set there, read when Agaric starts.
 The faces ship inside the app, so nothing is downloaded.
 Literata covers Latin, Greek and Cyrillic, Hyperlegible and Bricolage Grotesque Latin only; a letter a face lacks shows in Inter, then in your device's font.
+
+## Code typeface
+
+*Make it yours* › *Code typeface* sets the font of code wherever the app shows it: code blocks and inline code in both editing modes, *Edit as Markdown*, and the *Custom CSS* field.
+
+- **System** (the default): your system's monospace font, on GNOME the one set there, read when Agaric starts.
+- **JetBrains Mono**: ships inside the app, and covers Latin, Greek, Cyrillic and Vietnamese.
+- **Other…** (not on Android, where you cannot install a font): type the name of a font installed on this device, and the card shows it as you type.
+
+A font that is not installed, a letter a font lacks, and an empty name show in the system's monospace font.
 
 ## Note text size and headings
 
@@ -136,7 +145,7 @@ Radius:
 Typography:
 
 - `--font-sans`: the interface font, and the note font while the note typeface is Inter
-- `--font-mono`: code
+- `--font-mono`: code, whatever the code typeface is
 
 Spacing:
 

@@ -118,6 +118,13 @@ export const settings: Record<string, string> = {
   'settings.noteFontHyperlegible': 'Hyperlegible',
   'settings.noteFontSystem': 'Sistema',
   'settings.noteFontSample': 'Tus notas',
+  'settings.codeFontLabel': 'Tipo de letra del código',
+  'settings.codeFontHelp': 'El código de tus notas y del resto de la aplicación.',
+  'settings.codeFontJetBrainsMono': 'JetBrains Mono',
+  'settings.codeFontOther': 'Otro…',
+  'settings.codeFontNameLabel': 'Nombre del tipo de letra',
+  'settings.codeFontNameHelp':
+    'Un tipo de letra instalado en este dispositivo. Si no lo está, el código se ve en el del sistema.',
   'settings.customCssLabel': 'CSS personalizado',
   'settings.customCssHelp': 'Tu propia hoja de estilos, aplicada después de la de la aplicación.',
   'settings.customCssInfo':
@@ -419,6 +426,7 @@ export const settings: Record<string, string> = {
     'seta hongo crema papel imagen estilo apariencia rojo verde bosque aspecto',
   'settings.search.accent': 'acento botones enlaces',
   'settings.search.noteFont': 'fuente letra serif tipografía',
+  'settings.search.codeFont': 'fuente letra monoespaciada programación tipografía',
   'settings.search.zoom': 'escala tamaño más grande pequeño accesibilidad',
   'settings.search.motion': 'movimiento efectos transiciones reducir animación accesibilidad',
   'settings.search.tooltipDelay': 'ayuda al pasar el ratón',

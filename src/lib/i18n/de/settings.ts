@@ -121,6 +121,13 @@ export const settings: Record<string, string> = {
   'settings.noteFontHyperlegible': 'Hyperlegible',
   'settings.noteFontSystem': 'Systemschrift',
   'settings.noteFontSample': 'Deine Notizen',
+  'settings.codeFontLabel': 'Schriftart für Code',
+  'settings.codeFontHelp': 'Code in deinen Notizen und überall sonst in der App.',
+  'settings.codeFontJetBrainsMono': 'JetBrains Mono',
+  'settings.codeFontOther': 'Andere…',
+  'settings.codeFontNameLabel': 'Name der Schriftart',
+  'settings.codeFontNameHelp':
+    'Eine auf diesem Gerät installierte Schriftart. Fehlt sie, erscheint Code in der des Systems.',
   'settings.customCssLabel': 'Benutzerdefiniertes CSS',
   'settings.customCssHelp': 'Dein eigenes Stylesheet, angewendet nach dem der App.',
   'settings.customCssInfo':
@@ -424,6 +431,7 @@ export const settings: Record<string, string> = {
   'settings.search.look': 'Pilz Creme Papier Bild Stil Look Rot Grün Wald Aussehen',
   'settings.search.accent': 'Farbe Akzent Schaltflächen Links',
   'settings.search.noteFont': 'Schrift Font Serifen Buchstaben',
+  'settings.search.codeFont': 'Schrift Font Monospace Festbreitenschrift Programmieren Buchstaben',
   'settings.search.zoom': 'Größe Skalierung größer kleiner Barrierefreiheit Bedienungshilfen',
   'settings.search.motion':
     'Bewegung Effekte Übergänge Animation reduzieren reduzierte Barrierefreiheit Bedienungshilfen',

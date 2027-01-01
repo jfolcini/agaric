@@ -16,8 +16,12 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css'
 // The titles of the Fly agaric look, in both its axes too.
 import '@fontsource-variable/bricolage-grotesque/opsz.css'
+// The face *Code typeface* offers; code in italic text is italic.
+import '@fontsource-variable/jetbrains-mono/wght.css'
+import '@fontsource-variable/jetbrains-mono/wght-italic.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { applyCodeFont } from '@/hooks/useCodeFont'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { prefetchIntegrations } from '@/hooks/useIssueStatus'
 import { applyNoteFont } from '@/hooks/useNoteFont'
@@ -147,6 +151,7 @@ async function main() {
   syncPointerAttribute()
   applyStoredTheme()
   applyNoteFont(readPreference(PREFERENCES.noteFont))
+  applyCodeFont(readPreference(PREFERENCES.codeFont))
 
   // When running in a regular browser (not Tauri webview), activate IPC mocks
   // so the UI renders for visual development/debugging.

@@ -94,6 +94,20 @@ test.describe('custom CSS @settings', () => {
     await expect(note).toHaveCSS('font-family', '"Sheet Sans"')
   })
 
+  test('a stylesheet’s code font wins over the code typeface picked in Settings', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('agaric:code-font', '{"face":"jetbrains-mono","name":""}')
+      localStorage.setItem('agaric-custom-css', ':root { --font-mono: Sheet Mono; }')
+    })
+    await page.reload()
+    await openAppearance(page)
+    await expect(stylesheet(page)).toHaveCSS('font-family', '"Sheet Mono"')
+    await offSwitch(page).click()
+    await expect(stylesheet(page)).toHaveCSS('font-family', /^"JetBrains Mono Variable"/)
+  })
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`the sheet wins over a look, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme })

@@ -1,5 +1,5 @@
 /**
- * Settings › Appearance: theme, look, note typeface, animations and tooltip delay take effect on
+ * Settings › Appearance: theme, look, note and code typeface, animations and tooltip delay take effect on
  * the live app and survive leaving Settings. Also the command
  * palette's "Toggle theme" entry.
  *
@@ -49,6 +49,24 @@ function typefaceCard(page: Page, name: string): Locator {
   return page
     .getByRole('radiogroup', { name: 'Note typeface' })
     .getByRole('radio', { name, exact: true })
+}
+
+function codeCard(page: Page, name: string): Locator {
+  return page
+    .getByRole('radiogroup', { name: 'Code typeface' })
+    .getByRole('radio', { name, exact: true })
+}
+
+/** The styles of JetBrains Mono the page has read a file for. */
+function jetBrainsMonoLoaded(page: Page): Promise<string[]> {
+  return page.evaluate(() => [
+    ...new Set(
+      [...document.fonts]
+        .filter((f) => f.family.includes('JetBrains') && f.status === 'loaded')
+        .map((f) => f.style)
+        .toSorted(),
+    ),
+  ])
 }
 
 function lookCard(page: Page, name: string): Locator {
@@ -654,6 +672,74 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect.poll(() => tokenColor(page, '--primary')).not.toBe(personal)
     await switchToSpace(page, 'Personal')
     await expect.poll(() => tokenColor(page, '--primary')).toBe(personal)
+  })
+
+  test('a picked code typeface reaches code, and is kept', async ({ page }) => {
+    await seedSearchBlocks(page, [
+      { content: 'Code probe `inline` and *`slanted`*' },
+      { content: '```js\nconst probe = 1\n```' },
+    ])
+    const codeBlock = page.locator('[data-testid="sortable-block"] code.language-js')
+    const inline = page
+      .locator('[data-testid="sortable-block"]', { hasText: 'Code probe' })
+      .getByText('inline', { exact: true })
+    await openPage(page, 'Projects')
+    await expect(codeBlock).toHaveCSS('font-family', /^ui-monospace, .*, monospace$/)
+    expect(await jetBrainsMonoLoaded(page)).toEqual([])
+
+    await openAppearance(page)
+    await expect(codeCard(page, 'System')).toBeChecked()
+    await codeCard(page, 'JetBrains Mono').click()
+    await openPage(page, 'Projects')
+    const picked = /^"JetBrains Mono Variable", ui-monospace, .*, monospace$/
+    await expect(codeBlock).toHaveCSS('font-family', picked)
+    await expect(inline).toHaveCSS('font-family', picked)
+    await expect.poll(() => jetBrainsMonoLoaded(page)).toEqual(['italic', 'normal'])
+    // Page mode too.
+    await page.getByRole('radio', { name: 'Page', exact: true }).click()
+    await expect(page.locator('.ProseMirror pre code').first()).toHaveCSS('font-family', picked)
+
+    await openAppearance(page)
+    await expect(codeCard(page, 'JetBrains Mono')).toBeChecked()
+    await expect(page.getByRole('textbox', { name: 'Custom CSS stylesheet' })).toHaveCSS(
+      'font-family',
+      picked,
+    )
+    await codeCard(page, 'System').click()
+    await openPage(page, 'Projects')
+    await expect(page.locator('.ProseMirror pre code').first()).toHaveCSS(
+      'font-family',
+      /^ui-monospace/,
+    )
+  })
+
+  test('a typed font name reaches code whatever is in it, and is kept', async ({ page }) => {
+    await seedSearchBlocks(page, [{ content: '```js\nconst probe = 1\n```' }])
+    const code = page.locator('[data-testid="sortable-block"] code.language-js')
+    // The families as the browser reads them, each unquoted.
+    const families = (locator: Locator) =>
+      locator.evaluate((el) => {
+        const all = getComputedStyle(el).fontFamily
+        const [, quoted, rest] = /^"((?:[^"\\]|\\.)*)", (.*)$/.exec(all) ?? [all, '', all]
+        return [quoted?.replaceAll(/\\(.)/g, '$1'), rest?.split(', ')[0], rest?.split(', ').at(-1)]
+      })
+    const field = page.getByRole('textbox', { name: 'Font name' })
+    await openAppearance(page)
+    await codeCard(page, 'Other…').click()
+    const sample = codeCard(page, 'Other…').getByText('Aa')
+    for (const name of ['Fira Code', '3270 "Semi"; } \\', 'monospace, x), url(y)']) {
+      await field.fill(name)
+      await expect.poll(() => families(sample), name).toEqual([name, 'ui-monospace', 'monospace'])
+      await openPage(page, 'Projects')
+      expect(await families(code), name).toEqual([name, 'ui-monospace', 'monospace'])
+      await openAppearance(page)
+      await expect(codeCard(page, 'Other…')).toBeChecked()
+      await expect(field).toHaveValue(name)
+    }
+
+    await field.fill('')
+    await openPage(page, 'Projects')
+    await expect(code).toHaveCSS('font-family', /^ui-monospace/)
   })
 
   test('code, chips and the Markdown source keep their own font under a note typeface', async ({
