@@ -8,7 +8,7 @@ Search results, *Completed* (day panel and week), the agenda lists and History d
 
 **History groups edits, which made a new one on top a trap.** The next edit of a block joins the row of the ones before it, and the row's key is its newest edit: a ticked row lost its tick and an open diff closed. While a row of that run is ticked, holds the keyboard or has its diff open, what comes in starts a row of its own. Otherwise they join as before, other blocks' edits included.
 
-**Reading the same number of pages again is not enough in a log that grows at the top:** each new entry pushed the oldest loaded one off the end, with its tick. The first page is now read down to where it ended before (`readFirstPage`).
+**Reading the same number of pages again is not enough in a log that grows at the top:** each new entry pushed the oldest loaded one off the end, with its tick. The first page is now read down to where it ended before (`readFirstPage`). That also uncovered a jump the dropped rows had hidden, caught by the revert spec: with the cursor out of view, the effect that scrolls to a moved cursor ran between the two halves of the cursor following its row.
 
 **`useLoadMore` asked again after the list had moved on to another question** (a filter, a day), and brought that one a page nobody asked for. It now takes the query key; every caller passes it.
 

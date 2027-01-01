@@ -140,7 +140,7 @@ export function HistoryListView({
   // Changes that come in above the rows leave them where they are: the scroll moves by as much as
   // the first row in view did, and the cursor goes with its row. At the top with no row in use, the
   // new ones show.
-  const scrolledIndexRef = useRef(focusedIndex)
+  const followedIndexRef = useRef<number | null>(null)
   const seenRef = useRef({ entries, list, rows: virtualItems })
   useLayoutEffect(() => {
     const seen = seenRef.current
@@ -174,8 +174,7 @@ export function HistoryListView({
     }
     const cursor = cursorInUse ? indexNow(focusedIndex) : undefined
     if (cursor === undefined || cursor === focusedIndex) return
-    // The cursor stays on its row, which is no move to scroll to.
-    scrolledIndexRef.current = cursor
+    followedIndexRef.current = cursor
     onCursorRowMoved(cursor)
   })
 
@@ -184,11 +183,16 @@ export function HistoryListView({
   // finds nothing; `scrollToIndex` walks to the absolute index and mounts it.
   // Only a move scrolls: Load more grows `entries` under a still cursor, and
   // the list stays where the wheel left it.
+  const scrolledIndexRef = useRef(focusedIndex)
   const revealPendingRef = useRef(false)
   useEffect(() => {
     const from = scrolledIndexRef.current
     if (focusedIndex === from) return
     scrolledIndexRef.current = focusedIndex
+    // The cursor stayed on its row, which others came in above.
+    const followed = followedIndexRef.current === focusedIndex
+    followedIndexRef.current = null
+    if (followed) return
     // Nor does a list that got shorter than the cursor's row was far down.
     if (from >= entries.length && focusedIndex === entries.length - 1) return
     if (focusedIndex < 0 || focusedIndex >= entries.length) return

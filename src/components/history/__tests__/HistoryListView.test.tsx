@@ -144,6 +144,8 @@ describe('HistoryListView live region (#2245)', () => {
     rerender(<Harness entries={[...all]} {...shown} focusedIndex={3} />)
     expect(onCursorRowMoved).toHaveBeenCalledTimes(1)
     expect(list.scrollTop).toBe(100 + 2 * 64)
+    // Nor does the list jump to a cursor out of view.
+    expect(scrollToIndex).not.toHaveBeenCalled()
   })
 
   it('at the top shows what comes in, but under a row in use', () => {
