@@ -15,6 +15,9 @@ A key that types a character goes on typing it, so some chords are not there on 
 
 On a Mac `Ctrl` is `⌘` and `Alt` is `⌥`; where a shortcut has a key of its own there, the table names it.
 
+On Linux the screen reader Orca takes single letters as jump keys of its own in every window like Agaric's, also while you write.
+`Orca+Z` (`Insert+Z`) turns them off.
+
 The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise
