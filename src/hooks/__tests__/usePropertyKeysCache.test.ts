@@ -31,7 +31,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 // The cache only registers its `block:properties-changed` listener
 // when running inside Tauri. Stamp the marker so the lazy-init path
 // hits the mocked `listen()` above.
-;(window as unknown as { __TAURI_INTERNALS__: object }).__TAURI_INTERNALS__ = {}
+Object.assign(window, { __TAURI_INTERNALS__: {} })
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
