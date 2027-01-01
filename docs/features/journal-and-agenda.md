@@ -298,7 +298,8 @@ Agaric can send an OS notification for each open task on its due date; the tasks
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*, typed as in [Date & time](properties.md) properties; it is off by default and set per device.
 On desktop reminders fire while Agaric is running, minimised included, never while it is closed.
 On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([settings.md](settings.md)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
-On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
+On Android they also come while Agaric is closed and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
+A task written just before you swipe Agaric away from the recent apps counts once they have been open for a couple of seconds.
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 A reminder whose day has passed is not sent any more.

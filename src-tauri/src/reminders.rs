@@ -23,11 +23,11 @@
 //! minimised or unfocused one does. On Android the tick announces while Agaric
 //! is on screen, and `AlarmManager` while it is not (#7613): each time the app
 //! starts, comes to the screen or leaves it, the web layer cancels the alarms
-//! that have not rung and [`hand_over`] answers with the ones to set. A task
-//! due today is only handed over when Agaric leaves the screen, so one finished
-//! in front of it cannot ring. A handed-over reminder gets its ledger row too,
-//! holding the alarm's time instead of `'1'`; the row goes when the alarm is
-//! cancelled before it rang.
+//! that have not rung and [`hand_over`] answers with the ones to set. The recent
+//! apps or a system dialog over it count as leaving. A task due today is only
+//! handed over then, so one finished in front of Agaric cannot ring. A
+//! handed-over reminder gets its ledger row too, holding the alarm's time
+//! instead of `'1'`; the row goes when the alarm is cancelled before it rang.
 //!
 //! Lead offsets, a per-task `reminder` property and the catch-up digest are
 //! not built.
