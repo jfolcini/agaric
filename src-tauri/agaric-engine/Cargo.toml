@@ -5,7 +5,7 @@ name = "agaric-engine"
 version = "0.1.0"
 edition = "2024"
 # Keep in lockstep with ../Cargo.toml (the app crate).
-rust-version = "1.98"
+rust-version = "1.100"
 license = "GPL-3.0-or-later"
 publish = false
 
@@ -41,7 +41,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 # `draft::Draft` derives `specta::Type` (frontend binding generation). Version/
 # features mirror the app crate exactly for cargo feature-unification.
-specta = { version = "=2.0.0-rc.29", features = ["derive", "chrono04"] }
+specta = { version = "2", features = ["derive", "chrono04"] }
 # The Loro CRDT crate — `LoroEngine` wraps `LoroDoc`, `Frontiers`, tree/map
 # containers. This is the workspace's owning entry (the app crate does not
 # depend on it); agaric-sync mirrors it. Not part of any coupled

@@ -414,16 +414,13 @@ mod specta_tests {
             EVENT_SYNC_LOCAL_TEXT_KEPT, EVENT_SYNC_PAIRED, SyncEvent,
         };
 
-        // tauri-specta 2.0.0-rc.25 forbids BigInt-style integer types
+        // tauri-specta forbids BigInt-style integer types
         // (u64/i64/u128/i128/usize/isize) in TypeScript exports by default
         // because JS `number` is f64 and silently loses precision above
-        // ~2^53. We've shipped on the rc.24 default (cast as `number`) for
-        // the lifetime of the app — every IPC u64/i64 we surface is a row
-        // count, byte count, or millisecond timestamp, all comfortably
-        // under the safe-integer ceiling. The `dangerously_*` opt-in
-        // preserves that behavior so we keep wire compatibility without
-        // forcing a frontend-wide BigInt audit. Revisit if any IPC field
-        // ever needs to carry values >2^53.
+        // ~2^53. Every IPC u64/i64 we surface is a row count, byte count, or
+        // millisecond timestamp, all comfortably under the safe-integer
+        // ceiling, so `dangerously_*` casts them to `number`. Revisit if any
+        // IPC field ever needs to carry values >2^53.
         Builder::<tauri::Wry>::new()
             .commands(agaric_commands!())
             // The events `useSyncEvents` reloads on are not commands,
@@ -443,8 +440,8 @@ mod specta_tests {
                 crate::maintenance::TOMBSTONE_RETENTION_DAYS,
             )
             .dangerously_cast_bigints_to_number()
-            // tauri-specta rc.26 made both of these opt-outs. Every caller reads
-            // the `{ status, data | error }` result, so a throwing command would
+            // Both opt out of a tauri-specta default. Every caller reads the
+            // `{ status, data | error }` result, so a throwing command would
             // bypass its error handling. Phase-split export turns a type with an
             // `Option` field into the union of its `_Serialize` and
             // `_Deserialize` shapes; no command takes and returns a type whose

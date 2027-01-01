@@ -32,7 +32,7 @@ edition = "2024"
 # `incompatible_msrv` flags a std API newer than it. Raising it moves
 # dependency resolution (edition 2024's resolver prefers versions that
 # support it), so it changes on its own, never with a toolchain bump.
-rust-version = "1.98"
+rust-version = "1.100"
 license = "GPL-3.0-or-later"
 publish = false
 # Two binaries in this crate — `agaric` (the Tauri app) and `agaric-mcp`
@@ -234,9 +234,9 @@ aho-corasick = "1"
 base64 = "0.23.0"
 # #695 — "chrono04" lets `ActivityEntry.timestamp: DateTime<Utc>` derive
 # `specta::Type` for the `get_mcp_recent_activity` command bindings.
-specta = { version = "=2.0.0-rc.29", features = ["derive", "chrono04"] }
-specta-typescript = "0.0.16"
-tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+specta = { version = "2", features = ["derive", "chrono04"] }
+specta-typescript = "0.1"
+tauri-specta = { version = "2", features = ["derive", "typescript"] }
 # `parking_lot` moved with `loro/registry.rs` into `agaric-engine` (#2621, wave
 # E1) — the `arc_lock` owned-guard sharding lives there now; the app crate no
 # longer references it directly.
