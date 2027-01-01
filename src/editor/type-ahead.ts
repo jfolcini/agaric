@@ -167,6 +167,24 @@ interface ViewInside {
 }
 
 /**
+ * A tap under way as the paste landed has the keyboard send its word again, which was `taken` from
+ * it by then and typed: the word goes over that.
+ */
+function typeOverWordSentAgain(taken: string): void {
+  const onBeforeInput = ({ inputType, data, target }: InputEvent): void => {
+    // A new word starts with one letter.
+    if (inputType !== 'insertCompositionText' || !data || data.length < 2) return
+    const { editor } = target as Partial<TiptapEditorHTMLElement>
+    if (!editor || !data.startsWith(taken)) return
+    const { from, $from } = editor.state.selection
+    const start = from - taken.length
+    if (start >= $from.start() && editor.state.doc.textBetween(start, from) === taken)
+      editor.commands.setTextSelection({ from: start, to: from })
+  }
+  window.addEventListener('beforeinput', onBeforeInput, { capture: true, once: true })
+}
+
+/**
  * Lets Android's on-screen keyboard type on in the line of `view` without the editor knowing. It
  * names no key and cannot be refused a word it composes, and it misses taps whenever its word is
  * taken off the page. `take` gives what it typed since, read off the line, and puts that back.
@@ -258,6 +276,7 @@ function typeUnheard(view: EditorView): { take: () => string; end: () => void } 
       editor.off('beforeTransaction', beforeChange)
       editor.off('transaction', afterChange)
       if (!view.isDestroyed) inside.domObserver.start()
+      if (taken) typeOverWordSentAgain(taken)
     },
   }
 }

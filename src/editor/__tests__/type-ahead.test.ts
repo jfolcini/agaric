@@ -11,6 +11,7 @@ import {
   onOneLine,
   startTypeAhead,
   type TypeAhead,
+  typeInto,
   typeAheadOf,
 } from '@/editor/type-ahead'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
@@ -341,6 +342,36 @@ describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
     send(editor.view.dom, 'insertText', ' ')
     await type('pastedoh', 'oh')
     expect(kept()).toBe('oo oh')
+  })
+
+  const over = () => {
+    const { from, to } = editor.state.selection
+    return editor.state.doc.textBetween(from, to)
+  }
+
+  it('has a word sent again after the paste landed go over what was kept of it', async () => {
+    await type('lineok', 'ok')
+    typeInto(editor.view, kept())
+    send(editor.view.dom, 'insertCompositionText', 'oka')
+    expect(over()).toBe('ok')
+  })
+
+  it.each([
+    ['a new word', 'ok', ['o', 'ok']],
+    ['another word', 'ok', ['at']],
+    ['the same letter', 'o', ['o']],
+  ])('has %s go behind what was kept', async (_what, word, then) => {
+    await type(`line${word}`, word)
+    typeInto(editor.view, kept())
+    for (const data of then) send(editor.view.dom, 'insertCompositionText', data)
+    expect(over()).toBe('')
+  })
+
+  it('has a word sent again go in where the caret has left what was kept of it', async () => {
+    await type('lineok', 'ok')
+    typeInto(editor.view, `${kept()} `)
+    send(editor.view.dom, 'insertCompositionText', 'oka')
+    expect(over()).toBe('')
   })
 
   it('keeps letters that come one by one off the line, with Backspace', () => {
