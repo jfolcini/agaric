@@ -119,6 +119,12 @@ test.describe('Touch block menus (iPhone viewport, #1171) @editor @mobile', () =
       await expect(page.getByRole('menu', { name: 'Block actions' })).toHaveCount(0)
       await expect(line).toBeFocused()
     }
+    // A key the keyboard sent in a sheet, as Enter behind a date, makes the browser draw its ring.
+    await page.keyboard.press('Shift')
+    await expect(page.locator('[data-testid="block-static"]:focus-visible')).toHaveCSS(
+      'outline-style',
+      'none',
+    )
   })
 
   // ── Gap 2 — external-link long-press context menu (touch) ──

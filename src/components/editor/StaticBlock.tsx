@@ -175,7 +175,7 @@ function StaticBlockInner({
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons
     <div
       id={textId}
-      className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-(--block-pad) leading-normal"
+      className="block-static w-full min-h-[1.75rem] cursor-text rounded-md outline-none px-(--block-inset) py-(--block-pad) leading-normal"
       data-testid="block-static"
       data-block-id={blockId}
       // The content runs and mirrors in the direction of its first strong letter.
