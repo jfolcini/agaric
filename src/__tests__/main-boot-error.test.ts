@@ -187,7 +187,6 @@ describe('main.tsx — theme, look and typefaces before the first render (#7594)
   }
 
   afterEach(() => {
-    localStorage.clear()
     Reflect.deleteProperty(document, 'fonts')
     const root = document.documentElement
     root.removeAttribute('class')

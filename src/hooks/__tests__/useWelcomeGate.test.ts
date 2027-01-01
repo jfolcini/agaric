@@ -20,7 +20,6 @@ vi.mock('@/hooks/useShouldShowMobileChrome', () => ({
 const write = (text: string) => act(() => announceLineWritten(text))
 
 beforeEach(() => {
-  localStorage.clear()
   vi.mocked(useShouldShowMobileChrome).mockReturnValue(true)
 })
 

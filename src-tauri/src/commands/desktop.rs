@@ -103,15 +103,13 @@ mod tests {
             std::process::exit(if get_on_wayland().unwrap() { 7 } else { 8 });
         }
         for (display, status) in [("wayland-0", 7), ("", 8)] {
-            let child = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "commands::desktop::tests::the_command_reads_the_display_the_session_names",
-                ])
-                .env(CHILD, "1")
-                .env("WAYLAND_DISPLAY", display)
-                .status()
-                .unwrap();
+            let child = crate::test_in_a_child(
+                "commands::desktop::tests::the_command_reads_the_display_the_session_names",
+                CHILD,
+            )
+            .env("WAYLAND_DISPLAY", display)
+            .status()
+            .unwrap();
             assert_eq!(child.code(), Some(status), "{display:?}: {child}");
         }
     }

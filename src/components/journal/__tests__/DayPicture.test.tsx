@@ -60,7 +60,6 @@ beforeEach(() => {
   vi.useFakeTimers()
   drawn.mockClear()
   Object.assign(window_, { touch: false, phone: false, paneWidth: 1100 })
-  localStorage.clear()
   localStorage.setItem('agaric:look', 'spore')
   localStorage.setItem('theme-preference', 'light')
   __resetThemeStoreForTests()

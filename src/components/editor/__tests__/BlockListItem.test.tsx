@@ -22,7 +22,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 const mockNavigateToPage = vi.fn()
@@ -176,10 +176,6 @@ beforeEach(() => {
 })
 
 describe('BlockListItem', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it.each(['a middle click', 'Ctrl+click'])(
     '%s on the row opens its page in a background tab, on its block (#8049)',
     async (how) => {

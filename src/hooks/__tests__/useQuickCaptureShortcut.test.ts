@@ -70,7 +70,6 @@ async function flush(): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.clear()
   mockedRegister.mockResolvedValue(undefined)
   mockedUnregister.mockResolvedValue(undefined)
 })

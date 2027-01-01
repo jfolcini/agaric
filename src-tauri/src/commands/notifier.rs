@@ -503,20 +503,19 @@ mod tests {
                 std::process::exit(PASSED);
             }
             let dir = tempfile::tempdir().unwrap();
-            let child = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "--nocapture"])
-                .arg(format!(
-                    "commands::notifier::tests::on_a_session_bus::{test}"
-                ))
-                .env(CHILD, "1")
-                .env(
-                    "DBUS_SESSION_BUS_ADDRESS",
-                    format!("unix:path={}", dir.path().join("bus").display()),
-                )
-                .env_remove("SNAP_NAME")
-                .env_remove("APPIMAGE")
-                .status()
-                .unwrap();
+            let child = crate::test_in_a_child(
+                &format!("commands::notifier::tests::on_a_session_bus::{test}"),
+                CHILD,
+            )
+            .arg("--nocapture")
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                format!("unix:path={}", dir.path().join("bus").display()),
+            )
+            .env_remove("SNAP_NAME")
+            .env_remove("APPIMAGE")
+            .status()
+            .unwrap();
             assert_eq!(child.code(), Some(PASSED), "{test}: {child}");
         }
 

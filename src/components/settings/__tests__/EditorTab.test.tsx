@@ -23,7 +23,6 @@ describe('EditorTab', () => {
     vi.clearAllMocks()
     mockIsMobile.mockReturnValue(false)
     mockKeyboardHints.mockReturnValue(true)
-    localStorage.clear()
   })
 
   it('emoji-picker toggle defaults to on', () => {

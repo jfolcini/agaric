@@ -117,7 +117,6 @@ describe('useLinkPreview', () => {
   afterEach(() => {
     vi.useRealTimers()
     mockIsMobile.mockReturnValue(false)
-    localStorage.clear()
   })
 
   it('returns null state when no link is hovered', () => {

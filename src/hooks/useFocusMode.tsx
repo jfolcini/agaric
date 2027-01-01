@@ -81,7 +81,7 @@ function keepPlace(place: ScrollPlace | null): void {
     const editor = getActiveEditor()
     if (editor?.isFocused) editor.commands.scrollIntoView()
   }
-  if (place !== null) restoreScrollPlace(place, undefined, showCaret)
+  if (place !== null) restoreScrollPlace(place, showCaret)
   showCaret()
 }
 

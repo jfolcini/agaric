@@ -526,13 +526,6 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
     }),
   clearBuilder: (spaceKey) =>
     set((state) => {
-      const current = state.buildersBySpace[spaceKey]
-      if (
-        current == null ||
-        (current.children.length === 0 && current.op === 'And' && !current.negated)
-      ) {
-        return state
-      }
       const { [spaceKey]: _cleared, ...viewBySpace } = state.viewBySpace
       return {
         viewBySpace,

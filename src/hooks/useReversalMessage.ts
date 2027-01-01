@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 
-import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { UndoResult } from '@/lib/bindings'
@@ -8,7 +7,7 @@ import { takenNameReason } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { writesSettled } from '@/lib/unanswered-writes'
+import { saveTyped } from '@/lib/unanswered-writes'
 import { useUndoStore, withoutStep } from '@/stores/undo'
 
 /** Calls `onChange` once, at the first change made after now: a step of undo, or one that is none. */
@@ -45,8 +44,7 @@ export function useReversalMessage(
       let outdated = false
       const undo = async () => {
         // What is being typed or saved counts too: it is a change once the save is answered.
-        await flushActiveDraft()
-        await writesSettled()
+        await saveTyped()
         stopWatching()
         if (outdated) {
           notify.error(words.failed)

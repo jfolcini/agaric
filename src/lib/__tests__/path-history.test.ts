@@ -3,7 +3,7 @@
  * Search input's caret-anchored autocomplete.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   clearPathHistory,
@@ -13,10 +13,6 @@ import {
 } from '@/lib/path-history'
 
 const KEY_PREFIX = 'agaric:pathHistory:v1:'
-
-beforeEach(() => {
-  localStorage.clear()
-})
 
 describe('path-history', () => {
   it('returns [] for an unknown space', () => {

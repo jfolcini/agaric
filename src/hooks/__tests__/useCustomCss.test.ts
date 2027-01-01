@@ -6,7 +6,6 @@ import { applyCustomCss, CUSTOM_CSS_ELEMENT_ID, useCustomCss } from '@/hooks/use
 const sheet = () => document.getElementById(CUSTOM_CSS_ELEMENT_ID)
 
 afterEach(() => {
-  localStorage.clear()
   sheet()?.remove()
 })
 

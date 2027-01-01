@@ -31,7 +31,6 @@ import type { BacklinkFilter } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 
 beforeEach(() => {
-  localStorage.clear()
   vi.clearAllMocks()
 })
 

@@ -11,12 +11,10 @@ import { useSpaceStore } from '@/stores/space'
 const initialSpace = useSpaceStore.getState()
 
 beforeEach(() => {
-  localStorage.clear()
   useSpaceStore.setState({ ...initialSpace, currentSpaceId: 'SPACE_A' })
 })
 
 afterEach(() => {
-  localStorage.clear()
   useSpaceStore.setState({ ...initialSpace })
 })
 

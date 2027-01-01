@@ -22,7 +22,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
@@ -64,10 +64,6 @@ function groupKeyText(): string {
 }
 
 describe('GroupedResults header labels (#1447)', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('resolves a Tag group key (block id) to its title via pageTitles', () => {
     const tagId = '01J000000000000000000TAG00'
     render(

@@ -482,9 +482,9 @@ describe('BlockGutterControls (touch / pointer:coarse)', () => {
   })
 })
 
-/* ── Fix 6: multiselect mode shows ONLY the select checkbox ──────────── */
+/* ── Multiselect mode shows ONLY the select checkbox ─────────────────── */
 
-describe('BlockGutterControls multiselect mode (Fix 6)', () => {
+describe('BlockGutterControls multiselect mode', () => {
   afterEach(() => {
     useBlockStore.setState({ selectedBlockIds: [] })
   })

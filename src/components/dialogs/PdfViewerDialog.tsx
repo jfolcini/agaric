@@ -1,6 +1,6 @@
 /**
  * PdfViewerDialog — renders a PDF file in a near-full-screen Radix Dialog
- * using pdf.js's PREBUILT viewer component (`pdfjs-dist/web/pdf_viewer`),
+ * using pdf.js's PREBUILT viewer component (`pdfjs-dist/legacy/web/pdf_viewer`),
  * which gives us a text layer + annotation-editor layer for free.
  *
  * Features:
@@ -22,7 +22,7 @@
  * - Cleans up the PDF document + viewer on close.
  *
  * The full pdf.js HTML app (`web/viewer.mjs` / `viewer.html`) is NOT shipped
- * in this pdfjs build — only the component library (`web/pdf_viewer.mjs`) is.
+ * in this pdfjs build — only the component library (`legacy/web/pdf_viewer.mjs`) is.
  * So we mount the `PDFViewer` component ourselves and provide its toolbar.
  */
 
@@ -45,7 +45,7 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 // Type-only imports are erased at build time, so they do NOT trigger the
 // component module's top-level `globalThis.pdfjsLib` destructure. The runtime
 // module is loaded lazily inside `loadPdf`, AFTER `globalThis.pdfjsLib` is set.
-import type { EventBus, PDFViewer as PDFViewerType } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { EventBus, PDFViewer as PDFViewerType } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 
 import 'pdfjs-dist/legacy/web/pdf_viewer.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -90,7 +90,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 const PDFJS_FILES = import.meta.env.DEV ? '/node_modules/pdfjs-dist/' : '/pdfjs/'
 
 /**
- * The prebuilt viewer component (`web/pdf_viewer.mjs`) is the "external" build
+ * The prebuilt viewer component (`legacy/web/pdf_viewer.mjs`) is the "external" build
  * flavour: its module body destructures `globalThis.pdfjsLib` at evaluation
  * time. We must publish the core API onto that global BEFORE the component
  * module is first imported. Doing it here (module scope, before any dynamic

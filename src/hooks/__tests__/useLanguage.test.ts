@@ -12,12 +12,10 @@ import { i18n } from '@/lib/i18n'
 const KEY = 'agaric-language'
 
 beforeEach(() => {
-  localStorage.clear()
   vi.clearAllMocks()
 })
 
 afterEach(async () => {
-  localStorage.clear()
   // i18next is a singleton shared by every suite in this worker.
   await act(async () => {
     await i18n.changeLanguage('en')

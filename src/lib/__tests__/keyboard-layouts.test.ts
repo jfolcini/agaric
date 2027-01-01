@@ -46,10 +46,6 @@ function fired(event: ReturnType<typeof press>): string[] {
   return DEFAULT_SHORTCUTS.map((s) => s.id).filter((id) => matchesShortcutBinding(event, id))
 }
 
-beforeEach(() => {
-  localStorage.clear()
-})
-
 describe('a layout with other letters', () => {
   it.each([
     ['Russian', 'л', 'KeyK', 'C', ['paletteOpen', 'linkPopover']],

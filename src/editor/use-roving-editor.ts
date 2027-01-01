@@ -52,7 +52,7 @@ import {
 import { BlockRef } from '@/editor/extensions/block-ref'
 import { BlockRefPicker, blockRefPickerPluginKey } from '@/editor/extensions/block-ref-picker'
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
-import { CaretBehindChip } from '@/editor/extensions/caret-behind-chip'
+import { CaretBehindMarker } from '@/editor/extensions/caret-behind-marker'
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { ComposedWord } from '@/editor/extensions/composed-word'
@@ -702,7 +702,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     }),
     HeadingWithoutDefaultShortcuts.configure({ levels: [1, 2, 3, 4, 5, 6] }),
     HardBreakOutsideCells,
-    CaretBehindChip,
+    CaretBehindMarker,
     UndoRedoKeys,
     KeyEndsFocusReset,
     ShiftEnterInput,

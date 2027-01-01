@@ -76,7 +76,6 @@ const CTRL_ALT = { ctrlKey: true, altKey: true }
 beforeEach(() => tick())
 afterEach(() => {
   document.body.replaceChildren()
-  localStorage.clear()
 })
 
 describe('a key on ticked blocks', () => {

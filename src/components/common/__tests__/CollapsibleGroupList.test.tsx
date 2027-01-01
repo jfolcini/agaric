@@ -19,7 +19,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { GroupItem } from '@/components/common/CollapsibleGroupList'
@@ -597,10 +597,6 @@ describe('CollapsibleGroupList', () => {
   })
 
   describe('journal page titles (#6544)', () => {
-    afterEach(() => {
-      localStorage.clear()
-    })
-
     it('shows a journal page in the journal date format, unsplit', () => {
       localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
       const groups = [

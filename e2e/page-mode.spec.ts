@@ -2219,15 +2219,12 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     // Block mode's rows take their measured heights as they mount, which moves the place.
     let last = ''
     await expect
-      .poll(
-        async () => {
-          const now = JSON.stringify(await topBlock(page))
-          const still = now === last
-          last = now
-          return still
-        },
-        { intervals: [100] },
-      )
+      .poll(async () => {
+        const now = JSON.stringify(await topBlock(page))
+        const still = now === last
+        last = now
+        return still
+      })
       .toBe(true)
     const atSwitch = await topBlockOnKey(page, 'KeyM')
 

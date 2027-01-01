@@ -15,7 +15,6 @@ const STORAGE_KEY = 'agaric:recent-pages'
 
 describe('recent-pages boot hydrate', () => {
   beforeEach(() => {
-    localStorage.clear()
     vi.resetModules()
   })
 

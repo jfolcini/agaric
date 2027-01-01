@@ -9,7 +9,7 @@
  */
 
 import { fireEvent, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useSidebarKeyboard } from '@/components/ui/sidebar/use-sidebar-keyboard'
@@ -17,10 +17,6 @@ import { setCustomShortcut } from '@/lib/keyboard-config'
 import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
 
 describe('useSidebarKeyboard', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('fires toggle on Ctrl+B', () => {
     const toggle = vi.fn()
     renderHook(() => useSidebarKeyboard(toggle))

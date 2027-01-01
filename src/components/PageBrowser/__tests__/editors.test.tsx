@@ -12,7 +12,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
@@ -92,8 +92,6 @@ describe('LinkTargetForm load branches (#2245)', () => {
 })
 
 describe('LinkTargetForm journal pages', () => {
-  afterEach(() => localStorage.clear())
-
   it("shows them in the user's date format, and finds them by it and by the stored title", async () => {
     localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })

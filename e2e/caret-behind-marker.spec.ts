@@ -1,6 +1,6 @@
 /**
  * On Android the editor puts characters of no width before a chip for a moment, so that the
- * keyboard stays open with the caret right behind it (#8315, `caret-behind-chip.ts`). What comes in
+ * keyboard stays open with the caret right behind it (#8315, `caret-behind-marker.ts`). What comes in
  * that moment goes behind the chip, and the characters are never stored. That the keyboard stays
  * open shows only on a phone: `scripts/android-e2e-pick-while-composing.mjs`.
  */

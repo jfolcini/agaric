@@ -86,9 +86,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   capturedEstimateSizes.length = 0
   scrollToOffsetMock.mockClear()
-  // PageBrowser pagination UX — scroll-restoration tests
-  // round-trip values through sessionStorage; isolate each test.
-  sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   held.clear()
   // Compound-filter chips now live in a module-global per-space store that

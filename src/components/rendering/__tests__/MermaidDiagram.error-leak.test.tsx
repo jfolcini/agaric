@@ -33,7 +33,6 @@ describe('MermaidDiagram — failed renders must not leak error artifacts (findi
   })
 
   afterEach(() => {
-    localStorage.clear()
     __resetThemeStoreForTests()
     document.documentElement.classList.remove('dark')
     // Belt-and-braces: never let one test's leak bleed into the next.

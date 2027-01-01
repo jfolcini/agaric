@@ -95,7 +95,7 @@ export function SearchModeGroups({
                     (which is a `<li role="option">`) inside the
                     `<CommandItem>` (already an option) — nesting two
                     listbox options would violate ARIA. SnippetHighlight
-                    is the pure renderer extracted in . */}
+                    is the pure renderer. */}
                 {isQueryBlockText(block.content ?? '') ? (
                   <span className="text-muted-foreground">{t('search.queryBlock')}</span>
                 ) : block.snippet != null && block.snippet.length > 0 ? (
