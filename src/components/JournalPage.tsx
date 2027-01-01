@@ -232,11 +232,9 @@ export function JournalPage({
   // (daily section, weekly grid, monthly cells, agenda panels).
   const setFindContainer = useInPageFindStore((s) => s.setContainer)
   const [journalContainerEl, setJournalContainerEl] = useState<HTMLDivElement | null>(null)
-  // Stable DOM ref for usePrimaryFocus. Keeping this separate from the
-  // callback-ref above (which powers LinkPreviewTooltip) avoids a rerender
-  // loop from the registry re-running register() on every parent render.
   const journalDomRef = useRef<HTMLDivElement | null>(null)
-  useRegisterPrimaryFocus(journalDomRef)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  useRegisterPrimaryFocus(panelRef)
   useLayoutEffect(
     () => (tasksBeside ? marksSideTasks(journalDomRef.current) : undefined),
     [tasksBeside],
@@ -257,22 +255,12 @@ export function JournalPage({
   // ── Main render ─────────────────────────────────────────────────────
 
   return (
-    // `tabIndex={-1}` makes this a programmatic primary-focus / scroll target
-    // (usePrimaryFocus, Ctrl+F host). It is NOT an interactive control, so it
-    // must NOT paint a focus ring: `focus-ring-visible` drew a 3px `--ring`
-    // outline around the ENTIRE journal whenever primary focus landed here.
-    // A large panel taking keyboard focus shows no visible
-    // ring — only the block the user actually edits gets a focus treatment.
-    // `outline-none` is still needed: at app start no pointer has moved yet, so
-    // the programmatic `.focus()` App.tsx fires matches `:focus-visible` and
-    // the base-layer `:focus:not(:focus-visible)` rule does not cover it.
     // `w-full`: auto margins turn off the stretch.
     <div
       ref={journalRef}
-      tabIndex={-1}
       data-tasks-beside={tasksBeside ? '' : undefined}
       className={cn(
-        'space-y-4 outline-none',
+        'space-y-4',
         // Through the panel below too.
         fillsPane ? 'flex flex-1 flex-col' : 'w-full max-w-reading mx-auto',
         // The Agenda has no outline: its rows' edge is its filter bar's.
@@ -292,14 +280,18 @@ export function JournalPage({
           the mode tabs rendered by `JournalControls` (App header). The panel
           wrapper stays mounted during the initial fetch (it hosts the loading
           skeleton) so the selected tab's `aria-controls` reference never
-          dangles mid-load (axe aria-valid-attr-value). No `tabIndex` on the
-          panel itself: it always contains focusable content, so a panel tab
-          stop would be a redundant/confusing extra stop. */}
+          dangles mid-load (axe aria-valid-attr-value).
+          It takes the focus when the view opens, not the box around it: Android's web view hides
+          everything in a focusable box with no name of its own from TalkBack while nothing in it
+          takes the focus, as while the day loads, and can keep it hidden. A tabpanel is exempt.
+          No ring: nobody tabs here. */}
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="tabpanel"
         id={journalPanelId(mode)}
         aria-labelledby={journalTabId(mode)}
-        className={cn(fillsPane && 'flex flex-1 flex-col')}
+        className={cn('outline-none', fillsPane && 'flex flex-1 flex-col')}
       >
         {/* Loading indicator on initial fetch */}
         {!failed && dayPending && (
