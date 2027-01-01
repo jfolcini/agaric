@@ -300,7 +300,8 @@ struct Scan<'a> {
     /// Text from outside Agaric (an import or a paste): an unterminated fence
     /// ends with its list item, as CommonMark reads it.
     foreign: bool,
-    /// A file import, which reads a block's `attachments::` line ([`file_reads`]).
+    /// A file import or a copy of blocks, which reads a block's
+    /// `attachments::` line ([`file_reads`]).
     file: bool,
     blocks: Vec<ParsedBlock>,
     ends_in_code: Vec<bool>,

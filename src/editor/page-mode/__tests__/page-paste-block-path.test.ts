@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import { idMinter, posIn, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { FakeTasks } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { pageDocContent } from '@/editor/page-mode/page-document'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
@@ -25,8 +26,9 @@ import {
   pageSplice,
   pasteAsText,
 } from '@/editor/page-mode/page-paste'
+import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
 import { copiedDocumentText } from '@/editor/pasted-input'
-import type { BlockRow, PasteInput } from '@/lib/bindings'
+import type { AttachmentRow, BlockRow, PasteInput } from '@/lib/bindings'
 import { lastCopied } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -78,7 +80,10 @@ function seedPage(texts: readonly string[]): { pageId: string; ids: string[] } {
 }
 
 /** Page mode over `blocks`, its block-path pastes taken into `routed`. */
-function open(blocks: ReadonlyArray<{ id: string; depth: number; content: string | null }>) {
+function open(
+  blocks: ReadonlyArray<{ id: string; depth: number; content: string | null }>,
+  tasks?: PageTaskSource,
+) {
   const mintId = idMinter()
   editor = new Editor({
     element: document.createElement('div'),
@@ -97,6 +102,7 @@ function open(blocks: ReadonlyArray<{ id: string; depth: number; content: string
       placeholder: '',
       mintId,
       blockPath: (pasted) => routed.push(pasted),
+      ...(tasks && { tasks }),
     }),
     content: pageDocContent(blocks, mintId),
   })
@@ -472,6 +478,22 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
     ])
   })
 
+  it('selected whole take their files along, and one selected in part does not', () => {
+    const tasks = new FakeTasks()
+    const file = (id: string) => ({ id, filename: `${id}.png` }) as AttachmentRow
+    tasks.attachments.take({ A: [file('ATT1')], A1: [file('ATT2')], B: [file('ATT3')] })
+    const ed = open(PAGE, tasks)
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 2, 3) })
+    const data = new DataTransfer()
+    send(ed, 'copy', data)
+
+    expect(copiedDocumentText(data.getData('text/html'), '')).toBe(
+      'task\n  attachments:: [ATT1.png](attachment:ATT1)\n\n' +
+        '  + its child\n    attachments:: [ATT2.png](attachment:ATT2)\n\noth\n',
+    )
+    expect(data.getData('text/plain')).toBe('- task\n  - its child\n\noth\n')
+  })
+
   it('that were cut in part are text of the document pasted into', () => {
     cutThenPasteElsewhere([0, 1], [0, 3])
 
@@ -499,7 +521,7 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
 
 describe('whole blocks cut and pasted in their page (#7964)', () => {
   /** A page holding `rows` by name, which is also each block's text. */
-  function openRows(rows: ReadonlyArray<[name: string, depth: number]>) {
+  function openRows(rows: ReadonlyArray<[name: string, depth: number]>, tasks?: PageTaskSource) {
     seedBlocks()
     const pageId = dispatch('create_page_in_space', {
       parentId: null,
@@ -520,7 +542,7 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
       names.set(block.id, content)
       return { id: block.id, depth, content }
     })
-    const ed = open(blocks)
+    const ed = open(blocks, tasks)
     const idOf = (name: string) => blocks.find(({ content }) => content === name)?.id as string
     /** Each block by the name of the one it was, `new` for one it was not. */
     const shown = (): Array<[string, number]> =>
@@ -617,6 +639,78 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
       ['two', 0],
       ['last', 0],
     ])
+  })
+
+  it('the first with a file stays a block when part of a later one was cut too, and is copied when pasted again', () => {
+    const tasks = new FakeTasks()
+    const { ed, idOf, shown } = openRows(
+      [
+        ['photo', 0],
+        ['two', 0],
+        ['three', 0],
+        ['last', 0],
+      ],
+      tasks,
+    )
+    tasks.attachments.take({
+      [idOf('photo')]: [{ id: 'ATT1', filename: 'a.png' } as AttachmentRow],
+    })
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 2, 2) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    expect(shown()).toEqual([
+      ['three', 0],
+      ['last', 0],
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 'last'.length))
+
+    send(ed, 'paste', data)
+
+    expect(shown()).toEqual([
+      ['three', 0],
+      ['last', 0],
+      ['photo', 0],
+      ['two', 0],
+      ['new', 0],
+    ])
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      'ree',
+      'last',
+      'photo',
+      'two',
+      'th',
+    ])
+    expect(routed).toEqual([])
+    send(ed, 'paste', data)
+    expect(routed.map(({ input }) => input.text)).toEqual([
+      'photo\n  attachments:: [a.png](attachment:ATT1)\n\ntwo\n\nth\n',
+    ])
+  })
+
+  it('without files, cut with parts of others, paste as the same text each time', () => {
+    const { ed } = openRows([
+      ['one more', 0],
+      ['two', 0],
+      ['three four', 0],
+      ['last', 0],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 4), to: posIn(ed, 2, 5) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    ed.commands.setTextSelection(posIn(ed, 1, 'last'.length))
+
+    send(ed, 'paste', data)
+    send(ed, 'paste', data)
+
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      'one  four',
+      'lastmore',
+      'two',
+      'threemore',
+      'two',
+      'three',
+    ])
+    expect(routed).toEqual([])
   })
 
   it('come from a deeper level to that of the line', async () => {

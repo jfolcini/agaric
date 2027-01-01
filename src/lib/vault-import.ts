@@ -81,7 +81,7 @@ export function vaultRelativePath(webkitRelativePath: string | undefined): strin
 
 /**
  * A file of a picked folder: a browser `File` from a folder pick, or one the
- * desktop app reads from disk when a folder is adopted in place.
+ * app reads from the folder picked in the system's dialog.
  * `webkitRelativePath` is the folder's name then the file's path below it,
  * as a folder pick gives it; `base64`, when present, reads the bytes.
  */

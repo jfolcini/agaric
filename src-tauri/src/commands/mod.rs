@@ -52,6 +52,8 @@ pub mod desktop;
 pub mod downloads;
 pub mod drafts;
 pub mod file_save;
+#[cfg(target_os = "android")]
+pub mod folder_import;
 pub mod gtk_clipboard;
 pub mod history;
 pub mod integrations;

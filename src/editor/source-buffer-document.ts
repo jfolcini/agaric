@@ -12,6 +12,7 @@
  * `char::is_whitespace`'s, which JavaScript's `\s` is not.
  */
 
+import type { AttachmentRow } from '@/lib/bindings'
 import {
   FOLDED_RESERVED_KEYS,
   foldPropertyKey,
@@ -812,6 +813,18 @@ export function parseDocument(
   scan.readTaskFields()
   return { blocks: scan.blocks, warnings: scan.warnings }
 }
+
+/** The line that names the files of a copied block, which a paste of blocks gives its copy. */
+const FILES_LINE = /^ *attachments:: \[[^[\]]*\]\(attachment:[\w-]+\).*(?:\n|$)/gm
+
+/** That line for `files`, as the backend writes it (`scoped_attachment_links`). */
+export const filesLine = (files: readonly Pick<AttachmentRow, 'id' | 'filename'>[]): string =>
+  `attachments:: ${files
+    .map(({ id, filename }) => `[${filename.replace(/[[\]\r\n]/g, '')}](attachment:${id})`)
+    .join(', ')}`
+
+/** The Document text of a copy without its files' lines, for where it goes in as text. */
+export const withoutFiles = (documentText: string): string => documentText.replace(FILES_LINE, '')
 
 /**
  * `text` pasted from outside, read into blocks as `import::parse_pasted_text`

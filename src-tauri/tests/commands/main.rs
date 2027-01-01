@@ -24,6 +24,7 @@ mod block_cmd_tests;
 mod block_ref_link_tests;
 mod canvas_cmd_tests;
 mod compaction_cmd_tests;
+mod copied_files_tests;
 mod edge_case_tests;
 mod engine_delta_tests;
 mod engine_parity_tests;

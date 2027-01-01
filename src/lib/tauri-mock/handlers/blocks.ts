@@ -27,6 +27,7 @@ import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import type { TodoState } from '@/lib/task-states'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
+import { attachmentsOf } from '@/lib/tauri-mock/handlers/attachments'
 import {
   type TypedHandlers,
   appErrorRejection,
@@ -793,6 +794,42 @@ export function duplicateRow(
   return row
 }
 
+/** A file a copied block takes along, under its own new id. */
+interface CopiedFile {
+  id: string
+  source: Record<string, unknown>
+}
+
+/** `CopiedFiles::attached_to`: a copy's files for those attached to block `id`, in the order listed. */
+const filesToCopy = (id: string): CopiedFile[] =>
+  attachmentsOf(id).map((source) => ({ id: fakeId(), source }))
+
+/** `name_copies`: `content` naming the copies of the files it names. */
+const namingCopies = (content: string, files: readonly CopiedFile[]): string =>
+  files.reduce(
+    (text, { id, source }) =>
+      text.replaceAll(`attachment:${String(source['id'])}`, `attachment:${id}`),
+    content,
+  )
+
+/** `CopiedFiles::attach_in_tx`: an `add_attachment` for each file, sharing the source's bytes. */
+function attachCopies(blockId: string, files: readonly CopiedFile[], opRefs: OpRefs): void {
+  for (const { id, source } of files) {
+    attachments.set(id, { ...source, id, block_id: blockId, created_at: Date.now() })
+    const bytes = attachmentBytes.get(source['id'] as string)
+    if (bytes !== undefined) attachmentBytes.set(id, bytes)
+    const { device_id, seq } = pushOp('add_attachment', {
+      attachment_id: id,
+      block_id: blockId,
+      mime_type: source['mime_type'],
+      filename: source['filename'],
+      size_bytes: source['size_bytes'],
+      fs_path: source['fs_path'],
+    })
+    opRefs.push({ device_id, seq })
+  }
+}
+
 // ---------------------------------------------------------------------------
 // `paste_blocks`
 // ---------------------------------------------------------------------------
@@ -806,6 +843,26 @@ interface PlannedPaste {
   todoState?: TodoState
   /** Whether it reads as plain text, `is_paragraph`. */
   paragraph: boolean
+  /** The files of the block it was copied from. */
+  files: CopiedFile[]
+}
+
+/** The line of a copied block that names its files. */
+const FILES_LINE = /(?:^|\n) *attachments:: (.*)$/
+
+/** `take_file_lines` and `CopiedFiles::named`: take the files' lines off `planned`, and give the files they name. */
+function takeFiles(planned: readonly PlannedPaste[], warnings: string[]): void {
+  for (const block of planned) {
+    const line = FILES_LINE.exec(block.content)?.[1] ?? ''
+    block.content = block.content.replace(FILES_LINE, '')
+    for (const [, name, id] of line.matchAll(/\[([^[\]]*)\]\(attachment:([0-9A-Za-z]+)\)/g)) {
+      const source = attachments.get(id as string)
+      if (source) block.files.push({ id: fakeId(), source })
+      else warnings.push(`\`${name}\` was not pasted: it has been removed since the copy`)
+    }
+  }
+  const files = planned.flatMap((block) => block.files)
+  for (const block of planned) block.content = namingCopies(block.content, files)
 }
 
 /**
@@ -815,7 +872,10 @@ interface PlannedPaste {
  * their definitions; the mock models none of that and keeps them as text
  * lines.
  */
-function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: string[] } {
+function plannedFromText({ kind, text }: PasteInput): {
+  planned: PlannedPaste[]
+  warnings: string[]
+} {
   const read = readPastedText(text)
   const planned = read.blocks.map((block) => {
     const lines = block.properties.map(([key, value]) => `${key}:: ${value}`)
@@ -828,11 +888,13 @@ function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: str
         block.todoState === null &&
         lines.length === 0 &&
         !CONSTRUCT_RE.test(block.content),
+      files: [],
     }
     if (block.listStyle !== null) one.listStyle = block.listStyle
     if (block.todoState !== null) one.todoState = block.todoState
     return one
   })
+  if (kind === 'blocks') takeFiles(planned, read.warnings)
   return { planned, warnings: read.warnings }
 }
 
@@ -1877,16 +1939,26 @@ export const blocksHandlers = {
     const opRefs: OpRefs = []
     const copyIdOf = new Map<string, string>()
     const out: Record<string, unknown>[] = []
-    for (const source of duplicateSubtree(blockId)) {
+    const sources = duplicateSubtree(blockId)
+    const filesOf = new Map(sources.map(({ id }) => [id, filesToCopy(id as string)]))
+    const files = [...filesOf.values()].flat()
+    for (const source of sources) {
       const isRoot = source['id'] === blockId
       const copy = duplicateRow(
-        source,
+        { ...source, content: namingCopies((source['content'] as string | null) ?? '', files) },
         isRoot ? parentId : (copyIdOf.get(source['parent_id'] as string) ?? null),
         isRoot ? rootSlot : Number.MAX_SAFE_INTEGER,
         opRefs,
       )
       copyIdOf.set(source['id'] as string, copy['id'] as string)
       out.push(copy)
+    }
+    for (const source of sources) {
+      const copyId = copyIdOf.get(source['id'] as string) as string
+      const highlight = properties.get(copyId)?.get('pdf_attachment')
+      const file = files.find((one) => one.source['id'] === highlight?.['value_text'])
+      if (highlight && file) highlight['value_text'] = file.id
+      attachCopies(copyId, filesOf.get(source['id']) ?? [], opRefs)
     }
     return { blocks: out, op_refs: opRefs }
   },
@@ -1913,7 +1985,7 @@ export const blocksHandlers = {
     const input = a['input'] as PasteInput
     const splice = (a['splice'] as PasteSplice | null | undefined) ?? null
     const anchor = pasteAnchor(anchorId)
-    const { planned: parsed, warnings } = plannedFromText(input.text)
+    const { planned: parsed, warnings } = plannedFromText(input)
     if (parsed.length === 0) throw validationRejection('nothing to paste')
     const whole = input.kind === 'blocks' && (input.cut.length > 0 || parsed.length === 1)
     const landing = landingOf(parsed, splice, whole)
@@ -1943,7 +2015,11 @@ export const blocksHandlers = {
       contents = names.contents
       out.push(...names.created)
     }
-    out.push(...writePasted(anchor, planned, contents, intoAnchor, firstSlot, opRefs))
+    const written = writePasted(anchor, planned, contents, intoAnchor, firstSlot, opRefs)
+    for (const [i, row] of written.entries()) {
+      attachCopies(row['id'] as string, planned[i]?.files ?? [], opRefs)
+    }
+    out.push(...written)
     return { blocks: out, warnings, op_refs: opRefs }
   }),
 
@@ -2607,7 +2683,10 @@ export const blocksHandlers = {
     const todayIso = todayDate()
     const pageId =
       findLivePageByTitle(todayIso, spaceId) ?? createPageInSpace(null, todayIso, spaceId)
-    const { planned, warnings } = plannedFromText(bulletOpeningTasks(a['content'] as string))
+    const { planned, warnings } = plannedFromText({
+      kind: 'text',
+      text: bulletOpeningTasks(a['content'] as string),
+    })
     if (planned.length === 0) throw validationRejection('there is nothing to append')
     // The day it may have made is not among them: undoing a capture leaves it.
     const opRefs: OpRefs = []

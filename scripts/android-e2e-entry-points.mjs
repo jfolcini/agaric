@@ -27,6 +27,7 @@ import {
   fail,
   KEYCODE_BACK,
   KEYCODE_HOME,
+  labelled,
   PKG,
   pidOf,
   sleep,
@@ -62,8 +63,6 @@ const TILE_TIMEOUT_MS = 20_000
 const KEYBOARD_TIMEOUT_MS = 10_000
 /** Long enough after Home for the activity to stop, so `am kill` takes the process. */
 const BACKGROUND_MS = 3000
-
-const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 
 /** What each entry must put on screen. */
 const OPENED = {

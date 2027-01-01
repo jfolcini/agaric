@@ -1373,9 +1373,9 @@ export function createReducers({
         const merge = rootParentId !== null && openAction(rootParentId)?.takesPaste === true
         notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge })
         announceCreatedNames(resp.blocks, spaceId)
-        // A property line the paste kept as text, named.
+        // A property line the paste kept as text, or a file gone since the copy, named.
         if (resp.warnings.length > 0) {
-          notify.warning(i18n.t('blockTree.pasteKeptAsText'), {
+          notify.warning(i18n.t('blockTree.pasteDiffers'), {
             description: resp.warnings.join('\n'),
           })
         }

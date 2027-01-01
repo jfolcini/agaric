@@ -13,8 +13,10 @@ import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import { openWindowOverPage } from '@/__tests__/helpers/window-over-page'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { copiedForms } from '@/editor/block-clipboard'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { OutsideFile } from '@/lib/bindings'
+import { rememberCopy } from '@/lib/clipboard'
 import { copyInFlight } from '@/lib/copy-in-flight'
 import { installGtkClipboard } from '@/lib/gtk-clipboard'
 import { t } from '@/lib/i18n'
@@ -437,6 +439,23 @@ describe('useBlockPaste', () => {
       ['A', input, { before: '', after: '' }, expect.any(Function)],
     ])
     expect(mockReadText).not.toHaveBeenCalled()
+  })
+
+  it('a paste from a menu that can read only text finds the blocks last copied here', async () => {
+    const { pageStore } = setup([])
+    const documentText = '- one\n  attachments:: [a.png](attachment:ATT1)\n'
+    const copy = copiedForms(documentText)
+    rememberCopy(copy)
+    mockReadText.mockResolvedValue(documentText)
+    await pasteFromClipboard('A')
+    // *Copy as plain text* of the same has no HTML, and stays text.
+    rememberCopy({ documentText, html: '', text: documentText })
+    await pasteFromClipboard('A')
+
+    expect(pageStore.__pasteBlocks.mock.calls.map((call) => call[1])).toEqual([
+      { kind: 'blocks', text: documentText, cut: [] },
+      { kind: 'text', text: documentText },
+    ])
   })
 
   it('offers to undo what it pasted, while nothing was written since', async () => {

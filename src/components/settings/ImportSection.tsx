@@ -51,7 +51,6 @@ import { NOTE_EXTENSIONS } from '@/lib/import-attachments'
 import { parseJex } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { isMobilePlatform } from '@/lib/platform'
 import {
   type ImportUnit,
   enexNotesToUnits,
@@ -146,8 +145,8 @@ async function importFiles(
 }
 
 /**
- * The desktop app's folder pick: the system's folder dialog, then each file read
- * from disk as the import reaches it. Hidden files are listed, as a browser
+ * A folder pick: the system's folder dialog, then each file read from the
+ * folder as the import reaches it. Hidden files are listed, as a browser
  * folder pick gives them, for an export's `.agaric/space.json`.
  */
 async function importDiskFolder(button: FileImportSource): Promise<void> {
@@ -183,17 +182,6 @@ export function ImportSection(): React.ReactElement {
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  // A phone's folder pick: a hidden `webkitdirectory` input, whose
-  // files carry the `webkitRelativePath` the folder→namespace mapping
-  // reads. The desktop app reads the folder from disk instead, because
-  // WebKitGTK ignores `webkitdirectory` and offers only files.
-  const folderInputRef = useRef<HTMLInputElement>(null)
-  // The "Import Obsidian vault" affordance's input: the SAME folder
-  // import as `folderInputRef` (an Obsidian vault IS a folder of `.md` files);
-  // the separate, explicitly-named button just makes Obsidian support
-  // discoverable. The backend resolves Obsidian wikilinks/`^block-id` anchors
-  // unconditionally on import.
-  const obsidianVaultInputRef = useRef<HTMLInputElement>(null)
   // Hidden input for the Evernote `.enex` importer. Kept separate
   // from the `.md`/folder inputs since each `.enex` file expands into one
   // page PER note (ENML → Markdown), a different iteration unit than a file.
@@ -418,17 +406,16 @@ export function ImportSection(): React.ReactElement {
             </Button>
           </SettingRow>
           {/* #1927 — folder/vault import affordance. Same gating + import as
-              the files button. The desktop app opens the system's folder
-              dialog, since WebKitGTK ignores `webkitdirectory` (#7201); a
-              phone, and a WebDriver spec, which cannot answer a native
-              dialog, use the input. `webkitdirectory` is not in the React DOM
-              typings, so spread it as a lowercased attribute. */}
+              the files button. The button opens the system's folder
+              dialog, since WebKitGTK (#7201) and Android's webview offer only
+              files for `webkitdirectory`; a WebDriver spec, which cannot answer
+              a native dialog, uses the input. `webkitdirectory` is not in the
+              React DOM typings, so spread it as a lowercased attribute. */}
           <SettingRow label={t('data.importFolderLabel')}>
             <input
               type="file"
               {...{ webkitdirectory: '', directory: '' }}
               id={FOLDER_INPUT_ID}
-              ref={folderInputRef}
               className="hidden"
               onChange={(e) => void handleFileImport(e, 'folder')}
               data-testid="import-folder-input"
@@ -437,11 +424,7 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                isMobilePlatform()
-                  ? folderInputRef.current?.click()
-                  : void importDiskFolder('folder')
-              }
+              onClick={() => void importDiskFolder('folder')}
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-folder-button"
@@ -459,7 +442,6 @@ export function ImportSection(): React.ReactElement {
               type="file"
               {...{ webkitdirectory: '', directory: '' }}
               id={OBSIDIAN_INPUT_ID}
-              ref={obsidianVaultInputRef}
               className="hidden"
               onChange={(e) => void handleFileImport(e, 'obsidian')}
               data-testid="import-obsidian-input"
@@ -468,11 +450,7 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                isMobilePlatform()
-                  ? obsidianVaultInputRef.current?.click()
-                  : void importDiskFolder('obsidian')
-              }
+              onClick={() => void importDiskFolder('obsidian')}
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-obsidian-button"

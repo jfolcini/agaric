@@ -1,0 +1,386 @@
+{
+  "description": "A copy gets its source's files as its own, by one `add_attachment` each, after every block is written and in the order the source lists them (`created_at`, `id`: ATT2 is seeded first and listed last). `duplicate_block` copies those of the block and of the line under it; `paste_blocks` of blocks copied in Agaric those its `attachments::` line names, here into the empty S4, which takes the first block, and names the one that is gone in its warnings, which no return lists. The same line in text from elsewhere stays text. A1 to A3 are the duplicate's, A4 and A5 the paste's. That a copy's text names its own file is pinned by `copied_files_tests.rs` and the mock's tests: an id minted per stack cannot stand in a fixture's content.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Files",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "photos",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "under it",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "photos",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "photos",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "under it",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B1",
+        "parent_id": "B5",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "under it",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "words\n  attachments:: [cat.png](attachment:ATT1)",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 10,
+      "ops": [
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "create_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "duplicate_a_block_with_files",
+      "returns": [
+        "B5#block_type=content#content=photos#parent_id=B1#position=2",
+        "B6#block_type=content#content=under it#parent_id=B5#position=1"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_copied_blocks_with_files",
+      "returns": [
+        "B4#block_type=content#content=photos#parent_id=B1#position=3",
+        "B7#block_type=content#content=under it#parent_id=B1#position=4"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_the_line_from_elsewhere",
+      "returns": [
+        "B8#block_type=content#content=words\n  attachments:: [cat.png](attachment:ATT1)#parent_id=B1#position=4"
+      ]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_duplicates",
+      "rows": [
+        "A1#block_id=B5#filename=cat.png#mime_type=image/png#size_bytes=2048",
+        "A2#block_id=B5#filename=map.pdf#mime_type=application/pdf#size_bytes=12"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "of_the_line_under_the_duplicate",
+      "rows": ["A3#block_id=B6#filename=sea.png#mime_type=image/png#size_bytes=7"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_pasted",
+      "rows": ["A4#block_id=B4#filename=cat.png#mime_type=image/png#size_bytes=2048"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "of_the_line_under_the_pasted",
+      "rows": ["A5#block_id=B7#filename=sea.png#mime_type=image/png#size_bytes=7"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "none_from_elsewhere",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_sources_keep_theirs",
+      "rows": [
+        "ATT1#block_id=B2#filename=cat.png#mime_type=image/png#size_bytes=2048#fs_path=attachments/ATT1#created_at=1000#content_hash=null",
+        "ATT2#block_id=B2#filename=map.pdf#mime_type=application/pdf#size_bytes=12#fs_path=attachments/ATT2#created_at=2000#content_hash=null"
+      ],
+      "total_count": null
+    }
+  ],
+  "name": "copied_files",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "duplicate_block",
+      "name": "duplicate_a_block_with_files",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S4",
+        "input": {
+          "cut": [],
+          "kind": "blocks",
+          "text": "photos\n  attachments:: [cat.png](attachment:ATT1), [gone.png](attachment:ATT9)\n\n+ under it\n  attachments:: [sea.png](attachment:ATT3)\n"
+        },
+        "splice": {
+          "after": "",
+          "before": ""
+        }
+      },
+      "command": "paste_blocks",
+      "name": "paste_copied_blocks_with_files",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S4",
+        "input": {
+          "kind": "text",
+          "text": "words\n  attachments:: [cat.png](attachment:ATT1)"
+        }
+      },
+      "command": "paste_blocks",
+      "name": "paste_the_line_from_elsewhere",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockId": "C1"
+      },
+      "command": "list_attachments",
+      "comment": "ATT1 and ATT2 in the order listed, as A1 and A2.",
+      "name": "the_duplicates"
+    },
+    {
+      "args": {
+        "blockId": "C2"
+      },
+      "command": "list_attachments",
+      "name": "of_the_line_under_the_duplicate"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "list_attachments",
+      "name": "the_pasted"
+    },
+    {
+      "args": {
+        "blockId": "C3"
+      },
+      "command": "list_attachments",
+      "name": "of_the_line_under_the_pasted"
+    },
+    {
+      "args": {
+        "blockId": "C4"
+      },
+      "command": "list_attachments",
+      "comment": "Text from elsewhere names no file of this vault.",
+      "expect_empty": true,
+      "name": "none_from_elsewhere"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "list_attachments",
+      "name": "the_sources_keep_theirs"
+    }
+  ],
+  "seed": {
+    "attachments": [
+      {
+        "block_id": "S2",
+        "content_hash": null,
+        "created_at": 2000,
+        "filename": "map.pdf",
+        "fs_path": "attachments/ATT2",
+        "id": "ATT2",
+        "mime_type": "application/pdf",
+        "size_bytes": 12
+      },
+      {
+        "block_id": "S2",
+        "content_hash": null,
+        "created_at": 1000,
+        "filename": "cat.png",
+        "fs_path": "attachments/ATT1",
+        "id": "ATT1",
+        "mime_type": "image/png",
+        "size_bytes": 2048
+      },
+      {
+        "block_id": "S3",
+        "content_hash": null,
+        "created_at": 1000,
+        "filename": "sea.png",
+        "fs_path": "attachments/ATT3",
+        "id": "ATT3",
+        "mime_type": "image/png",
+        "size_bytes": 7
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Files",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "photos",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "under it",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 2
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

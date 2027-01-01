@@ -439,7 +439,7 @@ Search finds such a term by scanning the indexed text for it instead:
 
 On a touch device one sheet holds both searches, as two segments:
 
-- **This page**: the find bar, with the same matching and highlights. The page scrolls behind it, and a tap on the page leaves it open; a tap into a text closes it, which leaves the room for writing.
+- **This page**: the find bar, with the same matching and highlights. The page scrolls behind it, which puts the keyboard away, and a tap on the page leaves it open; a tap into a text closes it, which leaves the room for writing.
 - **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query: above the list while the box is empty, below the results of what you typed.
 
 Scrolling the results puts the keyboard away.

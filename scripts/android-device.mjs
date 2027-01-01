@@ -58,12 +58,13 @@ export function fail(message, detail) {
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * The app's on-screen nodes in a fresh `uiautomator dump`; other packages are
- * dropped, so a keyboard's suggestion strip echoing the marker cannot pass.
+ * The on-screen nodes of the app, or of the package `of`, in a fresh
+ * `uiautomator dump`; other packages are dropped, so a keyboard's suggestion
+ * strip echoing the marker cannot pass.
  * The previous dump is removed first, so a dump that fails reads as an empty
  * screen, which every caller treats as "not found", never as a stale pass.
  */
-function dumpNodes() {
+function dumpNodes(of = PKG) {
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   adb(['shell', 'uiautomator', 'dump', DUMP_PATH], { allowFail: true })
   const xml = adb(['shell', 'cat', DUMP_PATH], { allowFail: true })
@@ -74,7 +75,7 @@ function dumpNodes() {
     const b = /** @type {[string, string, string, string, string] | null} */ (
       tag.match(/bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)
     )
-    if (attr('package') !== PKG || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
+    if (attr('package') !== of || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
     nodes.push({
       label: (attr('text') || attr('content-desc')).replaceAll('&amp;', '&').trim(),
       enabled: attr('enabled') === 'true',
@@ -99,29 +100,65 @@ export function hold({ x, y }) {
   adb(['shell', 'input', 'swipe', ...[x, y, x, y, HOLD_MS].map(String)])
 }
 
-function screenText(nodes) {
+function screenText(nodes, of) {
   const labels = nodes.map((n) => n.label).filter(Boolean)
   return labels.length > 0
     ? labels.slice(0, 40).join(' | ')
-    : `(no node of ${PKG} in the accessibility dump)`
+    : `(no node of ${of} in the accessibility dump)`
 }
 
+/** Finds the node named `label`. */
+export const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
+
+/** Finds a button of Android's own, `name` in lower case: some are written in capitals. */
+export const button = (name) => (nodes) => nodes.find((n) => n.label.toLowerCase() === name)
+
 /**
- * Poll until `found(nodes)` returns a node, tapping a first-run dialog
- * away on the way. Returns the node, or fails with what was on screen.
+ * Poll until `found(nodes)` returns a node of the app, or of the package `of`,
+ * tapping a first-run dialog away on the way. Returns the node, or fails with
+ * what was on screen.
  */
-export async function waitFor(what, found) {
+export async function waitFor(what, found, of = PKG) {
   const deadline = Date.now() + READY_TIMEOUT_MS
   let nodes = []
   while (Date.now() < deadline) {
-    nodes = dumpNodes()
+    nodes = dumpNodes(of)
     const hit = found(nodes)
     if (hit) return hit
     const dismiss = nodes.find((n) => FIRST_RUN_DISMISS.has(n.label))
     if (dismiss) tap(dismiss)
     await sleep(POLL_MS)
   }
-  fail(`${what} within ${READY_TIMEOUT_MS / 1000}s`, `  on screen: ${screenText(nodes)}`)
+  fail(`${what} within ${READY_TIMEOUT_MS / 1000}s`, `  on screen: ${screenText(nodes, of)}`)
+}
+
+/** `waitFor`, scrolling the page down until the node is on screen. */
+export function scrollTo(what, found) {
+  const [, width, height] = /** @type {[string, string, string]} */ (
+    adb(['shell', 'wm', 'size']).match(/(\d+)x(\d+)/)
+  )
+  const swipe = [+width / 2, +height * 0.7, +width / 2, +height * 0.35, 600]
+  return waitFor(what, (nodes) => {
+    const hit = found(nodes)
+    // A node under the bottom bar takes no tap.
+    if (hit && hit.y < +height * 0.8) return hit
+    adb(['shell', 'input', 'swipe', ...swipe.map((n) => String(Math.round(n)))])
+  })
+}
+
+/** From the journal, open Settings on `tab`. */
+export async function openSettings(tab) {
+  const [menu, settings] = [english('sidebar.openMenu'), english('sidebar.settings')]
+  tap(await waitFor('no menu button', labelled(menu)))
+  tap(await waitFor(`the menu never showed '${settings}'`, labelled(settings)))
+  // A phone opens them on the tab they were left on.
+  const back = english('settings.backToSections')
+  const shown = await waitFor(
+    'Settings did not open',
+    (nodes) => labelled(back)(nodes) ?? labelled(english('settings.tabGeneral'))(nodes),
+  )
+  if (shown.label === back) tap(shown)
+  tap(await scrollTo(`Settings never showed '${tab}'`, labelled(tab)))
 }
 
 /** The screen's colours: `at(x, y)` is `[r, g, b]` of that pixel. */

@@ -905,15 +905,20 @@ test.describe('with a finger @pages', () => {
     ])
 
     const scroller = table.locator('[data-slot="scroll-area-viewport"]')
-    const at = () => scroller.evaluate((el) => el.scrollLeft)
-    const before = await at()
+    const before = await scroller.evaluate((el) => el.scrollLeft)
+    // It flings: until its `scrollend` a tap only stops the table.
+    const swipeEnd = await scroller.evaluateHandle((el) => ({
+      scrollLeft: new Promise<number>((resolve) => {
+        el.addEventListener('scrollend', () => resolve(el.scrollLeft), { once: true })
+      }),
+    }))
     const swipe = await centerOf(headings(table).nth(2), 'the heading')
     await withTouch(page, async (touch) => {
       await touch.start(swipe.x, swipe.y)
       for (let dx = 10; dx <= 120; dx += 10) await touch.move(swipe.x - dx, swipe.y)
       await touch.end()
     })
-    await expect.poll(at).toBeGreaterThan(before + 50)
+    expect(await swipeEnd.evaluate((end) => end.scrollLeft)).toBeGreaterThan(before + 50)
 
     await heading.tap()
     const sheet = page.getByRole('dialog', { name: 'Author' })

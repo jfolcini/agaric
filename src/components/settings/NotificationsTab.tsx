@@ -11,6 +11,7 @@
  *
  * Affordances:
  *  - "Remind me about due tasks" — the master switch; off means nothing fires.
+ *    On a phone, turning it on asks for the permission that is not granted yet.
  *    While it is on and closing the window quits, a line says so and turns
  *    *Keep running when I close the window* on.
  *  - "Reminder time" — local wall-clock `HH:MM`.
@@ -94,22 +95,24 @@ export function NotificationsTab(): React.ReactElement {
     [settings, t],
   )
 
-  const handleRequestPermission = useCallback(async () => {
+  /** Ask for the permission unless it is granted, and say so when it is not after that. */
+  const askPermission = useCallback(async (): Promise<boolean> => {
     setRequesting(true)
+    let granted = false
     try {
-      const granted = await ensureNotificationPermission()
-      if (granted) {
-        notify.success(t('notifications.permissionGranted'))
-      } else {
-        notify.error(t('notifications.permissionDenied'))
-      }
+      granted = await ensureNotificationPermission()
     } catch (err) {
       logger.warn('NotificationsTab', 'permission request failed', undefined, err)
-      notify.error(t('notifications.permissionDenied'))
     } finally {
       setRequesting(false)
     }
+    if (!granted) notify.error(t('notifications.permissionDenied'))
+    return granted
   }, [t])
+
+  const handleRequestPermission = useCallback(async () => {
+    if (await askPermission()) notify.success(t('notifications.permissionGranted'))
+  }, [askPermission, t])
 
   const handleSendTest = useCallback(async () => {
     setTesting(true)
@@ -165,7 +168,10 @@ export function NotificationsTab(): React.ReactElement {
               )}
               info={isAndroid() ? t('notifications.enableInfoAndroid') : undefined}
               checked={enabled}
-              onCheckedChange={(checked) => void save({ enabled: checked, time })}
+              onCheckedChange={(checked) => {
+                void save({ enabled: checked, time })
+                if (checked && asksPermission) void askPermission()
+              }}
               disabled={settings === null}
               data-testid="notifications-enabled-switch"
             />

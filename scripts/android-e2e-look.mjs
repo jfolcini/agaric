@@ -19,9 +19,12 @@ import {
   adb,
   fail,
   KEYCODE_HOME,
+  labelled,
+  openSettings,
   PKG,
   pidOf,
   screenshot,
+  scrollTo,
   sleep,
   tap,
   waitFor,
@@ -29,17 +32,12 @@ import {
 import { english } from './android-ui-labels.mjs'
 
 const MENU = english('sidebar.openMenu')
-const SETTINGS = english('sidebar.settings')
-const SECTIONS = english('settings.backToSections')
-const APPEARANCE = english('settings.tabAppearance')
 /** Chromium writes what the page stored a few seconds later. */
 const STORED_MS = 6000
 const START_MS = 10_000
 /** Android's start screen stands without its icon for a frame as it leaves. */
 const SEEN_FRAMES = 2
 const GRID = Array.from({ length: 21 }, (_, i) => 0.15 + (i * 0.7) / 20)
-
-const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 
 /** The colour most of the screen has between the system's bars, and whether all of it has. */
 function ground() {
@@ -61,18 +59,8 @@ const near = (a, b) => {
 }
 
 async function pickLook(name) {
-  tap(await waitFor('no menu button', labelled(MENU)))
-  tap(await waitFor(`the menu never showed '${SETTINGS}'`, labelled(SETTINGS)))
-  tap(await waitFor(`Settings never showed '${APPEARANCE}'`, labelled(APPEARANCE)))
-  const { width, height } = screenshot()
-  const swipe = [width / 2, height * 0.7, width / 2, height * 0.4, 500]
-  tap(
-    await waitFor(`no look '${name}'`, (nodes) => {
-      const card = nodes.find((n) => n.label.includes(name))
-      if (card && card.y < height * 0.8) return card
-      adb(['shell', 'input', 'swipe', ...swipe.map((n) => String(Math.round(n)))])
-    }),
-  )
+  await openSettings(english('settings.tabAppearance'))
+  tap(await scrollTo(`no look '${name}'`, (nodes) => nodes.find((n) => n.label.includes(name))))
   await sleep(STORED_MS)
 }
 
@@ -129,9 +117,6 @@ async function main() {
 
   adb(['shell', 'cmd', 'uimode', 'night', 'no'])
   await pickLook(english('settings.lookSpore'))
-  // Settings opens where it was left, and the next check looks for its list.
-  tap(await waitFor(`no '${SECTIONS}'`, labelled(SECTIONS)))
-  await sleep(STORED_MS)
 }
 
 await main()

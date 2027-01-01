@@ -28,7 +28,7 @@ import { pastedFiles, pastedInput, takePictures } from '@/editor/pasted-input'
 import { offerUndo } from '@/hooks/undo-message'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
-import { readText } from '@/lib/clipboard'
+import { lastCopied, readText } from '@/lib/clipboard'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
 import { filesOnClipboard, isReadingPaste } from '@/lib/gtk-clipboard'
 import { t } from '@/lib/i18n'
@@ -84,6 +84,11 @@ export async function readClipboard(): Promise<ClipboardContent> {
   const files = await filesOnClipboard(await text.catch(() => ''))
   if (files !== null) return { html: '', plain: '', files }
   const plain = await text
+  const copied = lastCopied()
+  // A copy of ours, its HTML with it, so that it pastes as the blocks it holds.
+  if (copied !== null && copied.html !== '' && plain === copied.documentText) {
+    return { html: copied.html, plain: copied.text, files: [] }
+  }
   // On Linux the backend has said that there is no picture.
   if (plain === '' && refused && !isWebKitGtk()) throw new Error('clipboard.read refused')
   return { html: '', plain, files: [] }
