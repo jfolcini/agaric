@@ -129,7 +129,7 @@ export function OutgoingLinks({
       queryClient,
     )
 
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, [...prefix, kind])
 
   const rows = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   const groups = useMemo(() => groupRows(rows, t('outgoingLinks.unresolved')), [rows, t])

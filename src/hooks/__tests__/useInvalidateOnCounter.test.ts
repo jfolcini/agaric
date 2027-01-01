@@ -9,7 +9,7 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { queryClient } from '@/lib/query-client'
@@ -49,6 +49,21 @@ describe('useInvalidateOnCounter', () => {
     // A re-render at the same counter is not another change.
     rerender({ counter: 1 })
     expect(invalidateSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the counter to stand still for `quietMs`, then reads once', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    const { rerender } = renderHook(({ counter }) => useInvalidateOnCounter(counter, KEY, 2000), {
+      initialProps: { counter: 0 },
+    })
+    for (const counter of [1, 2, 3]) {
+      rerender({ counter })
+      await vi.advanceTimersByTimeAsync(1999)
+    }
+    expect(invalidateSpy).toHaveBeenCalledTimes(0)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(invalidateSpy).toHaveBeenCalledExactlyOnceWith({ queryKey: KEY })
   })
 
   it('a counter bump during fetchNextPage keeps the next page and refetches every page', async () => {

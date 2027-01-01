@@ -11,6 +11,7 @@ import { useEffect, useMemo } from 'react'
 import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import { planAgendaProjection } from '@/lib/agenda-projection'
@@ -48,6 +49,7 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
   )
   const { invalidationKey } = useBlockPropertyEvents()
   useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
 
   const { data, isError, isFetching, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
@@ -101,7 +103,7 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
     void fetchNextPage()
   }, [entries.length, hasMore, isFetching, isError, fetchNextPage])
 
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
 
   return {
     entries: useRowsInPlace(entries, JSON.stringify([currentSpaceId, filters])),

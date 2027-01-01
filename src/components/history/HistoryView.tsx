@@ -8,7 +8,7 @@
  * in their own hook / sibling component.
  */
 
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,16 +28,24 @@ import { CompactionCard } from '@/components/templates/CompactionCard'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FeaturePageHeader } from '@/components/ui/feature-page-header'
+import { PAGE_HISTORY_QUERY_ROOT } from '@/hooks/derived-caches'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
 import { useHistoryKeyboardNav } from '@/hooks/useHistoryKeyboardNav'
 import { entryKey, isRevertible, useHistorySelection } from '@/hooks/useHistorySelection'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { isCancellation, unwrap } from '@/lib/app-error'
 import type { HistoryEntry, PageResponse, ResolvedBlock } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { ALL_PAGES_HISTORY_ID, changedBlockId, groupEdits } from '@/lib/history-utils'
+import {
+  ALL_PAGES_HISTORY_ID,
+  changedBlockId,
+  groupEdits,
+  readFirstPage,
+} from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -47,7 +55,11 @@ import { useSpaceStore } from '@/stores/space'
 /** The blocks the changes were made on and their pages, by id: `null` once one is gone for good. */
 type HistoryBlocks = Map<string, ResolvedBlock | null>
 
-type HistoryPage = PageResponse<HistoryEntry> & { blocks: HistoryBlocks }
+type HistoryPage = PageResponse<HistoryEntry> & {
+  blocks: HistoryBlocks
+  /** The filter and scope it was read for, which the last ones' rows outlive while the next are read. */
+  list: string
+}
 
 /**
  * An op carries only the block's id. Asked afresh, not through the resolve store,
@@ -69,6 +81,58 @@ async function loadBlocks(entries: HistoryEntry[], spaceId: string): Promise<His
     logger.warn('HistoryView', 'Failed to name what was changed', { count: entries.length }, err)
   }
   return blocks
+}
+
+/** The rows of the list, and the edits of those that stand for several, by the key of the newest. */
+function rowsOf(
+  loaded: HistoryEntry[],
+  openGroups: ReadonlySet<string>,
+  seams: ReadonlySet<string>,
+): { entries: HistoryEntry[]; groups: Map<string, EditGroup> } {
+  const entries: HistoryEntry[] = []
+  const groups = new Map<string, EditGroup>()
+  for (const parts of groupEdits(loaded, (entry) => seams.has(entryKey(entry)))) {
+    const [newest, oldest] = [parts[0], parts.at(-1)]
+    if (!newest || !oldest) continue
+    const open = parts.some((part) => openGroups.has(entryKey(part)))
+    entries.push(...(open ? parts : [newest]))
+    if (parts.length > 1) groups.set(entryKey(newest), { parts, open })
+  }
+  return { entries, groups }
+}
+
+interface ListTop {
+  list: string | undefined
+  newest: string | null
+  /** The edits that start a row whatever comes in above them. */
+  seams: ReadonlySet<string>
+}
+
+/** Whether the keyboard is on the row of `key`, or on a control in it. */
+const isFocused = (key: string): boolean =>
+  document.activeElement?.closest<HTMLElement>('[data-history-item]')?.dataset['entryKey'] === key
+
+/**
+ * A row that is ticked, focused or has its diff open stays a row when a change comes in: the next
+ * edit of its block would take it over, and the tick, the focus and the diff with it. `top` itself
+ * when nothing came in.
+ */
+function nextTop(
+  top: ListTop,
+  list: string | undefined,
+  loaded: HistoryEntry[],
+  openGroups: ReadonlySet<string>,
+  isHeld: (key: string) => boolean,
+): ListTop {
+  const newest = loaded[0] ? entryKey(loaded[0]) : null
+  if (top.list !== list) return { list, newest, seams: new Set() }
+  if (top.newest === newest) return top
+  const at = loaded.findIndex((entry) => entryKey(entry) === top.newest)
+  // The edits of an open group are rows of their own already.
+  const held = rowsOf(at < 0 ? [] : loaded.slice(at), openGroups, top.seams)
+    .entries.map(entryKey)
+    .filter((key) => !openGroups.has(key) && (isHeld(key) || isFocused(key)))
+  return { list, newest, seams: new Set([...top.seams, ...held]) }
 }
 
 export function HistoryView(): React.ReactElement {
@@ -111,12 +175,13 @@ export function HistoryView(): React.ReactElement {
   // instead of being grafted onto the new list. `listPageHistory` takes no
   // AbortSignal, so none is forwarded.
   const queryKey = useMemo(
-    () => ['pageHistory', historyPageId, opTypeFilter, currentSpaceId],
+    () => [PAGE_HISTORY_QUERY_ROOT, historyPageId, opTypeFilter, currentSpaceId],
     [historyPageId, opTypeFilter, currentSpaceId],
   )
   const {
-    data,
-    isFetching,
+    data: read,
+    isPending,
+    isPlaceholderData,
     isError,
     error: queryError,
     hasNextPage,
@@ -127,6 +192,7 @@ export function HistoryView(): React.ReactElement {
     {
       queryKey,
       queryFn: async ({ pageParam }): Promise<HistoryPage> => {
+        const list = JSON.stringify(queryKey)
         // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
           return {
@@ -135,18 +201,24 @@ export function HistoryView(): React.ReactElement {
             has_more: false,
             total_count: null,
             blocks: new Map(),
+            list,
           }
         }
-        const result = unwrap(
-          await commands.listPageHistory(
-            historyPageId,
-            opTypeFilter ?? null,
-            requireActiveScope(currentSpaceId),
-            pageParam ?? null,
-            PAGINATION_LIMIT,
-          ),
-        )
-        return { ...result, blocks: await loadBlocks(result.items, currentSpaceId) }
+        const readPage = async (cursor: string | null) =>
+          unwrap(
+            await commands.listPageHistory(
+              historyPageId,
+              opTypeFilter ?? null,
+              requireActiveScope(currentSpaceId),
+              cursor,
+              PAGINATION_LIMIT,
+            ),
+          )
+        const before = queryClient.getQueryData<InfiniteData<HistoryPage>>(queryKey)
+        const result = await (pageParam === undefined
+          ? readFirstPage(readPage, before?.pages[0])
+          : readPage(pageParam))
+        return { ...result, blocks: await loadBlocks(result.items, currentSpaceId), list }
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
@@ -165,39 +237,32 @@ export function HistoryView(): React.ReactElement {
     queryClient,
   )
 
-  const loaded = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  const blocks = useMemo<HistoryBlocks>(
-    () => new Map(data?.pages.flatMap((p) => [...p.blocks])),
-    [data],
-  )
+  const data = useRowsInPlace(read, JSON.stringify(queryKey))
+  const { loaded, blocks, list } = useMemo(() => {
+    const pages = data?.pages ?? []
+    return {
+      loaded: pages.flatMap((page) => page.items),
+      blocks: new Map(pages.flatMap((page) => [...page.blocks])) as HistoryBlocks,
+      list: pages[0]?.list,
+    }
+  }, [data])
 
   // ── Edit groups ──────────────────────────────────────────────────
   // A closed group is one row, its newest edit; an open one lists them all. By the keys of its
   // edits at the press: newer edits, and older ones from a Load more, join it, and a revert's own
   // edit can part it in two.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
-  const { entries, groups } = useMemo(() => {
-    const rows: HistoryEntry[] = []
-    const byRow = new Map<string, EditGroup>()
-    for (const parts of groupEdits(loaded)) {
-      const [newest, oldest] = [parts[0], parts.at(-1)]
-      if (!newest || !oldest) continue
-      const open = parts.some((part) => openGroups.has(entryKey(part)))
-      rows.push(...(open ? parts : [newest]))
-      if (parts.length > 1) byRow.set(entryKey(newest), { parts, open })
-    }
-    return { entries: rows, groups: byRow }
-  }, [loaded, openGroups])
-  // `loading` is true during ANY in-flight fetch (initial AND load-more),
-  // driving both the skeleton and the LoadMoreButton busy state (`isLoading`
-  // would be false during load-more).
-  const loading = isFetching
+  const [top, setTop] = useState<ListTop>({ list, newest: null, seams: new Set() })
+  const { entries, groups } = useMemo(
+    () => rowsOf(loaded, openGroups, top.seams),
+    [loaded, openGroups, top.seams],
+  )
+  // The first read and a Load more: rows read again for a change stay as they are.
+  const loading = isPending || isPlaceholderData || isFetchingNextPage
   const hasMore = hasNextPage
   // A cancelled load is expected and shows no banner.
   const error = isError && !isCancellation(queryError) ? t('history.loadFailed') : null
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data: read, fetchNextPage }, queryKey)
   // `refetch()` re-runs the query for the retry button.
   const reload = useCallback(() => {
     void refetch()
@@ -212,6 +277,9 @@ export function HistoryView(): React.ReactElement {
     handleRowClick: selectionHandleRowClick,
     getSelectedEntries,
   } = useHistorySelection(entries)
+  const isHeld = (key: string) => selectedIds.has(key) || expandedKeys.has(key)
+  const topNow = nextTop(top, list, loaded, openGroups, isHeld)
+  if (topNow !== top) setTop(topNow)
   // A ticked row that stands for several edits takes them all.
   const selectedEntries = getSelectedEntries().flatMap((entry) => {
     const group = groups.get(entryKey(entry))
@@ -232,15 +300,11 @@ export function HistoryView(): React.ReactElement {
     onClearSelection: clearSelection,
   })
 
-  // The newest change on screen as a revert went in; those it writes come above it.
-  const newestBefore = useRef<string | null>(null)
-
   // Reset the selection when the filter or the active space changes
   // (entries are replaced by the paginated query), so a stale selection from
   // the previous scope doesn't leak into the new one. `resetKey` resets focus.
   useEffect(() => {
     clearSelection()
-    newestBefore.current = null
   }, [historyPageId, opTypeFilter, currentSpaceId, clearSelection])
 
   // Glue selection+focus row click together for HistoryListView.
@@ -260,7 +324,6 @@ export function HistoryView(): React.ReactElement {
       const index = entries.indexOf(entry)
       // The tick stood for other edits than it would now.
       if (selectedIds.has(key)) toggleSelectedIndex(index)
-      newestBefore.current = null
       setFocusedIndex(index)
       setOpenGroups((open) => {
         const others = new Set([...open].filter((other) => !keys.includes(other)))
@@ -275,24 +338,12 @@ export function HistoryView(): React.ReactElement {
     setConfirmRestore(true)
   }, [])
 
-  // A ref: *Undo* on a message calls the reload of the revert it was shown for.
-  const newest = useRef<string | null>(null)
-  useEffect(() => {
-    newest.current = loaded[0] ? entryKey(loaded[0]) : null
-  }, [loaded])
-  const handleRowsAdded = useCallback(
-    (added: number) => setFocusedIndex((index) => (index < 0 ? index : index + added)),
-    [setFocusedIndex],
-  )
-
   // Post-revert / post-restore reload: every loaded page, so the list keeps its place.
   const reloadAfterMutation = useCallback(() => {
     clearSelection()
-    newestBefore.current = newest.current
-    void queryClient.invalidateQueries({ queryKey: ['pageHistory'] })
     // A revert rewrites pages behind every store's back and no event names
     // which, so reload everything held, as a sync without page ids does; that also
-    // drops every derived cache, attachments included.
+    // drops every derived cache, attachments and this list included.
     reloadChangedPageStores()
   }, [clearSelection])
 
@@ -395,8 +446,9 @@ export function HistoryView(): React.ReactElement {
         diffCache={diffCache}
         loadingDiffs={loadingDiffs}
         listRef={listRef}
-        newestBefore={newestBefore}
-        onRowsAdded={handleRowsAdded}
+        list={list}
+        rowHeld={selectedIds.size > 0 || loaded.some((entry) => expandedKeys.has(entryKey(entry)))}
+        onCursorRowMoved={setFocusedIndex}
         hasMore={hasMore}
         loading={loading}
         onLoadMore={loadMore}

@@ -27,7 +27,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makeHistoryEntry, withOps } from '@/__tests__/fixtures'
+import { deferred } from '@/__tests__/helpers/invoke'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
+import { invalidateDomains } from '@/hooks/derived-caches'
+import type { DiffSpan } from '@/lib/bindings'
 import { truncateId } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -342,6 +345,56 @@ describe('HistoryPanel', () => {
 
     expect(callCount).toBe(2)
     expect(await screen.findByText('entry 1')).toBeInTheDocument()
+    expect(screen.getByText('entry 2')).toBeInTheDocument()
+  })
+
+  it('a change that comes in leaves the open row open, and compares it again without a gap', async () => {
+    const user = userEvent.setup()
+    let items = [makeHistoryEntry(1, 'edit_block', { to_text: 'entry 1' })]
+    const compared = deferred<DiffSpan[]>()
+    let comparisons = 0
+    setupInvokeRouter({
+      get_block_history: () => ({ items, next_cursor: null, has_more: false, total_count: null }),
+      compute_edit_diff: () => [],
+      compute_block_vs_current_diff: () =>
+        comparisons++ === 0 ? [{ tag: 'Equal', value: 'before' }] : compared.promise,
+    })
+    render(<HistoryPanel blockId="BLOCK001" />)
+    await user.click(await screen.findByTestId('block-history-row-0'))
+    expect(await screen.findByText('before')).toBeInTheDocument()
+
+    items = [makeHistoryEntry(2, 'edit_block', { to_text: 'entry 2' }), ...items]
+    act(() => invalidateDomains(['structure']))
+    expect(await screen.findByText('entry 2')).toBeInTheDocument()
+    await waitFor(() => expect(comparisons).toBe(2))
+    expect(screen.getByText('before')).toBeInTheDocument()
+    expect(screen.getByTestId('block-history-row-1')).toHaveAttribute('aria-expanded', 'true')
+
+    await act(async () => compared.resolve([{ tag: 'Equal', value: 'after' }]))
+    expect(await screen.findByText('after')).toBeInTheDocument()
+  })
+
+  it('a change that comes in pushes no entry off the end of a full page', async () => {
+    const log = [2, 1].map((seq) =>
+      makeHistoryEntry(seq, 'edit_block', { to_text: `entry ${seq}` }),
+    )
+    setupInvokeRouter({
+      get_block_history: ({ cursor }) => {
+        const at = cursor === null ? 0 : log.findIndex((e) => `C${e.seq}` === cursor) + 1
+        const items = log.slice(at, at + 1)
+        return {
+          items,
+          next_cursor: `C${items[0]?.seq}`,
+          has_more: at + 1 < log.length,
+          total_count: null,
+        }
+      },
+    })
+    render(<HistoryPanel blockId="BLOCK001" />)
+    await screen.findByText('entry 2')
+    log.unshift(makeHistoryEntry(3, 'edit_block', { to_text: 'entry 3' }))
+    act(() => invalidateDomains(['structure']))
+    expect(await screen.findByText('entry 3')).toBeInTheDocument()
     expect(screen.getByText('entry 2')).toBeInTheDocument()
   })
 

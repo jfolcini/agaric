@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
@@ -10,6 +10,8 @@ import { DayTaskList } from '@/components/journal/DayTaskList'
 import { SectionCount } from '@/components/ui/section-count'
 import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { RescheduleDragSourceContext } from '@/hooks/useRescheduleDragSource'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
@@ -69,12 +71,17 @@ export function DayDone({
   const [open, setOpen] = useState(false)
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { invalidationKey } = useBlockPropertyEvents()
+  const queryKey = useMemo(() => ['dayDone', spaceId, dateStr], [spaceId, dateStr])
+  useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
   const { data } = useQuery(
     {
-      queryKey: ['dayDone', spaceId, dateStr, invalidationKey],
+      queryKey,
       queryFn: () => readDone(spaceId ?? '', dateStr),
       enabled: spaceId !== null,
       refetchOnMount: 'always',
+      // Re-keys while mounted: a day it returns to is read again.
+      staleTime: 0,
       placeholderData: keepPreviousData,
     },
     queryClient,

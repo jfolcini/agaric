@@ -108,6 +108,48 @@ describe('useRowsInPlace', () => {
     expect(result.current).toEqual(['X'])
   })
 
+  it('keeps its rows while any press is under way, and lets go once its click is heard', async () => {
+    const open = list(['A', 'B'])
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    open.rerender({ rows: ['B'], name: 'today' })
+    act(() => void document.body.dispatchEvent(new Event('pointerup', { bubbles: true })))
+    await pass(50)
+    expect(open.result.current).toEqual(['A', 'B'])
+    act(() => void document.body.dispatchEvent(new Event('click', { bubbles: true })))
+    await pass(0)
+    expect(open.result.current).toEqual(['B'])
+  })
+
+  it.each(['pointerup', 'pointercancel'])('lets go after a %s without a click', async (end) => {
+    const open = list(['A', 'B'])
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    act(() => void document.body.dispatchEvent(new Event(end, { bubbles: true })))
+    open.rerender({ rows: ['B'], name: 'today' })
+    expect(open.result.current).toEqual(['A', 'B'])
+    await pass(100)
+    expect(open.result.current).toEqual(['B'])
+  })
+
+  it('lets go of a press whose end never came', async () => {
+    const open = list(['A', 'B'])
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    open.rerender({ rows: ['B'], name: 'today' })
+    await pass(HOLD_MS - 1)
+    expect(open.result.current).toEqual(['A', 'B'])
+    await pass(1)
+    expect(open.result.current).toEqual(['B'])
+  })
+
+  it('a press elsewhere does not cut short the two seconds of a pressed row', async () => {
+    const open = list(['A', 'B'])
+    await press({ todo_state: 'DONE' })
+    open.rerender({ rows: ['B'], name: 'today' })
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    act(() => void document.body.dispatchEvent(new Event('click', { bubbles: true })))
+    await pass(HOLD_MS - 1)
+    expect(open.result.current).toEqual(['A', 'B'])
+  })
+
   it('lets go at once for a change that is meant to move a row', async () => {
     const open = list(['A', 'B'])
     await press({ todo_state: 'DONE' })

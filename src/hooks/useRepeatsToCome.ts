@@ -10,6 +10,7 @@ import { useEffect, useMemo } from 'react'
 import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -57,6 +58,7 @@ export function useRepeatsToCome(days: string[], enabled: boolean): ActiveProjec
   const end = days.at(-1) ?? ''
   const queryKey = useMemo(() => ['repeatsToCome', spaceId, start, end], [spaceId, start, end])
   useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
 
   const { data, error } = useQuery(
     {

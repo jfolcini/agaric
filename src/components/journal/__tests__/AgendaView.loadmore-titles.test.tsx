@@ -1,12 +1,9 @@
 /**
  * Tests for AgendaView page-title resolution across load-more.
  *
- * Title resolution used to live inside the initial-query effect, whose deps
- * (`agendaFilters` / `refreshKey` / `currentSpaceId`) none of which change when
- * `loadMoreAgenda` appends a page. Appended rows therefore rendered their
- * breadcrumb as "Untitled" and — since `groupBy` defaults to 'page' —
- * `groupByPage` labelled their group with the raw page ULID and sorted that
- * pseudo-title alphabetically among the real ones.
+ * A page whose titles are not read with it renders its rows' breadcrumbs as
+ * "Untitled", and, since `groupBy` defaults to 'page', `groupByPage` labels
+ * their group with the raw page ULID and sorts it among the real titles.
  *
  * These tests render the REAL `AgendaResults`, so the assertions are on the
  * breadcrumb text and the group headers the user actually sees, not on a stub's

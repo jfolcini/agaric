@@ -160,7 +160,7 @@ export function TrashView(): React.ReactElement {
   const hasItems = searching || blocks.length > 0
   // *Empty Trash* and *Restore all* take the whole bin, not what a search shows of it.
   const offersAll = hasItems && !searching
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
   // The batch-action callers below reload to reflect a just-applied write.
   const reload = useCallback(() => {
     void refetch()

@@ -1,10 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
@@ -45,6 +46,16 @@ describe('useRepeatsToCome', () => {
       [expect.objectContaining({ ...asked, cursor: null })],
       [expect.objectContaining({ ...asked, cursor: 'C' })],
     ])
+  })
+
+  it('reads them again when a text changes', async () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_TEXT' })
+    read.mockReturnValue(pageOf('2026-12-30', null))
+    const { result } = renderHook(() => useRepeatsToCome(WEEK, true))
+    await waitFor(() => expect(result.current).toHaveLength(1))
+    read.mockReturnValue(pageOf('2026-12-31', null))
+    act(() => recordGraphStructureChange())
+    await waitFor(() => expect(result.current[0]?.projected_date).toBe('2026-12-31'))
   })
 
   it('reads nothing for days gone by, or when not wanted', () => {

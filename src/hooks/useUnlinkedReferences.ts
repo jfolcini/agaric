@@ -282,7 +282,7 @@ export function useUnlinkedReferences(
   const filteredCount = lastPage?.filtered_count ?? carried?.filtered ?? 0
   const truncated = lastPage?.truncated ?? carried?.truncated ?? false
 
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
 
   const retry = useCallback(() => {
     void refetch()
