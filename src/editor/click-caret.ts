@@ -80,13 +80,24 @@ export function endOfChange(before: string, after: string): TextPoint | null {
   return { textOffset, bias: textOffset === 0 ? 'after' : 'before' }
 }
 
-/** The DOM point under `x, y`: Chromium and Firefox name it a position, WebKit a range. */
-export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+/** The browser's own answer: Chromium and Firefox name it a position, WebKit a range. */
+function browserCaretAt(x: number, y: number): { node: Node; offset: number } | null {
   const position = document.caretPositionFromPoint?.(x, y)
   if (position) return { node: position.offsetNode, offset: position.offset }
   // oxlint-disable-next-line typescript/no-deprecated -- the fallback for WebKit builds that lack caretPositionFromPoint
   const range = document.caretRangeFromPoint?.(x, y)
   return range ? { node: range.startContainer, offset: range.startOffset } : null
+}
+
+/** The DOM point under `x, y`. */
+export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+  const at = browserCaretAt(x, y)
+  const chip = document.elementFromPoint(x, y)?.closest(CHIP)
+  if (at === null || chip == null) return at
+  const range = document.createRange()
+  range.selectNode(chip)
+  // Over a chip's icon, its `::before`, WebKitGTK answers with the start of the block.
+  return range.comparePoint(at.node, at.offset) < 0 ? { node: chip, offset: 0 } : at
 }
 
 /**
@@ -349,8 +360,8 @@ export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
   return found ?? lastEnd
 }
 
-/** A page link, a block reference or a tag, as the static render draws it. */
-const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
+/** A page link, a block reference or a tag, as the static render and the editor draw it. */
+export const CHIP = '.block-link-chip, .block-ref-chip, .tag-ref-chip'
 
 /** What the page's highlight covers of `content`, whose static render is `root`; null where it covers none. */
 export function highlightIn(root: Element, content: string): TextSpan | null {

@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { stepToNextDay, treeHasLines } from '@/components/block-tree/day-edges'
 import { scrollPage } from '@/components/block-tree/page-step'
 import { consumePendingSplit } from '@/components/block-tree/use-block-flush'
-import { onLineOfText, textPointAtLine } from '@/editor/click-caret'
+import { caretAt, CHIP, onLineOfText, textPointAtLine } from '@/editor/click-caret'
 import { shouldSplitOnBlur } from '@/editor/content-delta'
 import { type HeldSelection, holdEditorSelection } from '@/editor/held-selection'
 import { parse } from '@/editor/markdown-serializer'
@@ -656,9 +656,17 @@ export function useBlockActionOrchestration({
         // The row may have been a placeholder: the caret's line is read once the editor is in it.
         flushSync(() => focusNeighbour(block, undefined, 'first'))
       }
-      const at = view.posAtCoords({ left: x, top: onLineOfText(view.dom, y) })
+      const line = onLineOfText(view.dom, y)
+      // Over a link's icon WebKitGTK gives `posAtCoords` the start of the line; `caretAt` gives the link.
+      const under = caretAt(x, line)?.node
+      const pos =
+        under instanceof Element && under.matches(CHIP)
+          ? view.posAtDOM(under, 0)
+          : view.posAtCoords({ left: x, top: line })?.pos
       // A divider or equation is selected whole, and has no line to put the caret in.
-      if (at && !('node' in editor.state.selection)) editor.commands.setTextSelection(at.pos)
+      if (pos !== undefined && !('node' in editor.state.selection)) {
+        editor.commands.setTextSelection(pos)
+      }
       // As Enter's `focusCreated`: the commit dropped the editor's focus, and the next key with it.
       view.focus()
     },

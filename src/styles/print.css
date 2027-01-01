@@ -18,7 +18,7 @@
     [data-slot='sidebar'],
     [data-slot='side-pane'],
     [data-testid='space-top-stripe'],
-    [data-slot='sidebar-inset'] > :is(header, [data-recents]),
+    [data-slot='sidebar-inset'] > :not([data-slot='view-header-outlet'], [data-slot='main-content']),
     [data-slot='scroll-area-scrollbar'],
     [data-sonner-toaster],
     [role='toolbar']:not([data-slot='breadcrumb'] > *),
@@ -53,8 +53,15 @@
     --recents-shift: 0px !important;
     --recents-foot: 0px !important;
   }
-  /* A print dialog leaves backgrounds out unless told otherwise, and these are drawn as one.
-     Not the page's own ground, which would tint the whole sheet. */
+  /* WebKitGTK prints backgrounds, and has no choice not to: the paper is the page's ground. */
+  :is(body, [data-slot='sidebar-inset']) {
+    background: white !important;
+  }
+  /* The children of a folded block print, so its bullet has no ring that says they are hidden. */
+  .list-marker::before {
+    box-shadow: none !important;
+  }
+  /* Other print dialogs leave backgrounds out unless told otherwise, and these are drawn as one. */
   :is(
     .list-marker,
     .task-checkbox,

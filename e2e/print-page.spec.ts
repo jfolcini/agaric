@@ -101,9 +101,9 @@ interface Paper {
   fills: Set<string>
 }
 
-/** What `page.pdf()` put on paper, with backgrounds off, as a print dialog starts. */
-async function printed(page: Page): Promise<Paper> {
-  const data = new Uint8Array(await page.pdf({ format: 'A4' }))
+/** What `page.pdf()` put on paper: with backgrounds off, as a print dialog starts, or on, as WebKitGTK prints. */
+async function printed(page: Page, printBackground = false): Promise<Paper> {
+  const data = new Uint8Array(await page.pdf({ format: 'A4', printBackground }))
   const pdf = await getDocument({ data, verbosity: 0 }).promise
   const paper: Paper = { sheets: pdf.numPages, text: '', pictures: [], fills: new Set() }
   for (let n = 1; n <= pdf.numPages; n++) {
@@ -424,6 +424,11 @@ test.describe('printing a page @pages @editor', () => {
       }
       const chapter = await add('Chapter', pageId)
       const words = await add('Folded away', chapter)
+      await ipc(page, 'set_property', {
+        blockId: chapter,
+        key: 'listStyle',
+        value: { value_text: 'bullet' },
+      })
       const figure = await add('Figure', pageId)
       await attachFile(page, figure, 'figure.jpg', 'image/jpeg', await paintPicture(page))
       await ipc(page, 'add_tag', { blockId: figure, tagId: SEED_IDS.TAG_WORK })
@@ -452,6 +457,10 @@ test.describe('printing a page @pages @editor', () => {
       expect(text).not.toContain('Links here')
       await page.emulateMedia({ media: 'print' })
       for (const control of toPress) await expect(control).toBeHidden()
+      // Its children are on the paper, so the bullet is not drawn as folded.
+      const bullet = page.locator('.list-marker[data-list-style="bullet"]')
+      await expect(bullet).toHaveCount(1)
+      expect(await bullet.evaluate((el) => getComputedStyle(el, '::before').boxShadow)).toBe('none')
       await page.emulateMedia({ media: 'screen' })
       await expect(child.filter({ visible: true })).toHaveCount(0)
     })
@@ -504,6 +513,26 @@ test.describe('printing a page @pages @editor', () => {
       })
     }
   }
+
+  test('with two tabs and backgrounds on, the page is alone on white paper (#8308)', async ({
+    page,
+  }) => {
+    await openSeeded(page, 'Getting Started')
+    await page
+      .locator('#main-content [data-type="block-link"]')
+      .filter({ hasText: 'Quick Notes' })
+      .first()
+      .click({ button: 'middle' })
+    const tabs = page.getByRole('tablist', { name: 'Editor tabs' })
+    await expect(tabs.getByRole('tab')).toHaveCount(2)
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+
+    const { text, fills } = await printed(page, true)
+
+    // Title and what stands under it: a tab bar would put its tabs' names first.
+    expect(text).toMatch(/^Getting Started Also known as/)
+    expect(fills).not.toContain(await lightColour(page, '--background'))
+  })
 
   test('Print… draws a diagram of a dark page in light colours', async ({ page }) => {
     await openLongPage(page, '```mermaid\ngraph TD; Spore-->Mycelium\n```')
