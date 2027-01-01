@@ -45,7 +45,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 - **No cloud.** Devices pair on one local network, or by QR code or pairing code through the relay below. After that they can sync from anywhere while both apps are open, through an off-by-default relay run by a third party (n0, iroh's maintainers); it is not a hosted service.
 - **No iOS build**, and none is planned for now.
-- **No plugins or scripting.** What you can change is the keyboard shortcuts, the theme, its look and accent colour, the typeface of your notes, a custom stylesheet, and what an agent does through MCP.
+- **No plugins or scripting.** What you can change is the keyboard shortcuts, the theme, its look and accent colour, the typefaces of your notes and code, a custom stylesheet, and what an agent does through MCP.
 - **No collaboration, sharing or publishing.** One user, their devices.
 - **Your notes are not Markdown files.** They are rows in a SQLite database. A Markdown export, an import and an optional desktop mirror folder are the routes to and from files; the mirror can keep an existing Obsidian vault in place, but the database stays the source of truth.
 - **No encryption at rest.** The database is a plain file; use your operating system's disk encryption (LUKS, FileVault, BitLocker).
@@ -84,7 +84,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Fast on a large vault.** Interactive commands are held to latency budgets on a vault of `FIXTURE_SIZE` blocks, checked weekly by [`src-tauri/benches/interactive_slo.rs`](src-tauri/benches/interactive_slo.rs): reading a block within a millisecond, saving an edit or creating a block within a few, loading a page within tens, and the heaviest reads within the product target of 200 ms. The budgets are the `BUDGET_MS` constants in that file; [docs/architecture/operations.md](docs/architecture/operations.md#product-slo) says what the gate measures and which commands it leaves out.
 
-**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes with several looks, an accent colour and a note typeface, page icons, Focus mode, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) indexes the full inventory in `docs/features/`.
+**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes with several looks, an accent colour and typefaces for notes and code, page icons, Focus mode, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) indexes the full inventory in `docs/features/`.
 
 ## Getting notes in and out
 

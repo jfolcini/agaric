@@ -57,6 +57,7 @@ import { useAppBootRecovery } from '@/hooks/useAppBootRecovery'
 import { useAppDialogs } from '@/hooks/useAppDialogs'
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { useAppSpaceLifecycle } from '@/hooks/useAppSpaceLifecycle'
+import { useCodeFont } from '@/hooks/useCodeFont'
 import { useCustomCss } from '@/hooks/useCustomCss'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
 import { useFontSize } from '@/hooks/useFontSize'
@@ -449,8 +450,9 @@ function App() {
   const { isDark } = useTheme()
   // Apply the editor font-size preference from boot, before Settings mounts.
   useFontSize()
-  // Apply the note typeface from boot.
+  // Apply the note and code typefaces from boot.
   useNoteFont()
+  useCodeFont()
   useAccent()
   // Apply the interface zoom from boot.
   useInterfaceZoom()

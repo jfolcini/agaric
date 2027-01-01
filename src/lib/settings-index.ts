@@ -96,6 +96,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     tab: 'appearance',
+    labelKey: 'settings.codeFontLabel',
+    keywordsKey: 'settings.search.codeFont',
+  },
+  {
+    tab: 'appearance',
     labelKey: 'settings.zoomLabel',
     keywordsKey: 'settings.search.zoom',
     desktopOnly: true,

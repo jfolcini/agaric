@@ -13,7 +13,7 @@
 
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { AppearanceTab } from '@/components/settings/AppearanceTab'
@@ -31,6 +31,7 @@ afterEach(async () => {
   localStorage.clear()
   document.documentElement.style.removeProperty('--agaric-font-size')
   document.documentElement.style.removeProperty('--motion-scale')
+  document.documentElement.style.removeProperty('--code-font')
   document.documentElement.removeAttribute('data-motion')
   document.documentElement.removeAttribute('data-note-font')
   document.documentElement.removeAttribute('data-look')
@@ -155,6 +156,58 @@ describe('AppearanceTab — note typeface cards (#7593)', () => {
     await user.click(card('Inter'))
     expect(localStorage.getItem(FONT_KEY)).toBe('inter')
     expect(document.documentElement).toHaveAttribute('data-note-font', 'inter')
+  })
+})
+
+describe('AppearanceTab — code typeface cards (#8310)', () => {
+  const group = t('settings.codeFontLabel')
+  const card = (name: string) => cardIn(group, name)
+  const stored = (): unknown => JSON.parse(localStorage.getItem('agaric:code-font') ?? 'null')
+  const nameField = () => screen.queryByRole('textbox', { name: t('settings.codeFontNameLabel') })
+
+  it('offers System, chosen until one is picked, JetBrains Mono and Other…', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceTab />)
+    expect(screen.getByRole('radiogroup', { name: group })).toHaveAccessibleDescription(
+      t('settings.codeFontHelp'),
+    )
+    expectCards(group, ['System', 'JetBrains Mono', 'Other…'])
+    expect(card('System')).toBeChecked()
+    expect(nameField()).toBeNull()
+
+    await user.click(card('JetBrains Mono'))
+    expect(card('JetBrains Mono')).toBeChecked()
+    expect(stored()).toEqual({ face: 'jetbrains-mono', name: '' })
+
+    // Radix reports pressing the chosen card again as no choice.
+    await user.click(card('JetBrains Mono'))
+    expect(stored()).toEqual({ face: 'jetbrains-mono', name: '' })
+  })
+
+  it('takes a typed font name, which its card shows, and keeps it under another pick', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<AppearanceTab />)
+    await user.click(card('Other…'))
+    const field = nameField() as HTMLElement
+    expect(field).toHaveAccessibleDescription(t('settings.codeFontNameHelp'))
+    expect(await axe(container)).toHaveNoViolations()
+
+    await user.type(field, 'Hack')
+    const sample = card('Other…').querySelector<HTMLElement>('[style]')
+    expect(sample?.style.fontFamily).toContain('Hack')
+    expect(stored()).toEqual({ face: 'other', name: 'Hack' })
+
+    await user.click(card('System'))
+    expect(nameField()).toBeNull()
+    await user.click(card('Other…'))
+    expect(nameField()).toHaveValue('Hack')
+  })
+
+  it('has no Other… on a phone, which has no fonts of the user’s to name', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16)')
+    onTestFinished(() => void vi.restoreAllMocks())
+    render(<AppearanceTab />)
+    expectCards(group, ['System', 'JetBrains Mono'])
   })
 })
 

@@ -1160,6 +1160,33 @@ const NOTE_FONT_PREFERENCE: PreferenceDefinition<NoteFont> = {
   serialize: identity,
 }
 
+/** Code typefaces to pick (`src/hooks/useCodeFont.ts`); `default`, the system's, until one is picked. */
+const CODE_FONT_FACES = ['default', 'jetbrains-mono', 'other'] as const
+
+export interface CodeFont {
+  face: (typeof CODE_FONT_FACES)[number]
+  /** The font typed for `other`, kept while another face is picked. */
+  name: string
+}
+
+/** `agaric:code-font` — device-scoped: a font is installed on one device, not on all. */
+const CODE_FONT_PREFERENCE: PreferenceDefinition<CodeFont> = {
+  key: 'agaric:code-font',
+  scope: 'device',
+  version: 1,
+  defaultValue: { face: 'default', name: '' },
+  parse: (raw) => {
+    const parsed: unknown = JSON.parse(raw)
+    const { face: storedFace, name } = (
+      typeof parsed === 'object' && parsed !== null ? parsed : {}
+    ) as { face?: unknown; name?: unknown }
+    const face = CODE_FONT_FACES.find((f) => f === storedFace)
+    if (face === undefined || typeof name !== 'string') throw new Error(`invalid code font: ${raw}`)
+    return { face, name }
+  },
+  serialize: jsonSerialize<CodeFont>,
+}
+
 /** Accents to pick (`src/hooks/useAccent.ts`): the theme's own, the active space's, or a colour. */
 export const ACCENTS = [
   'default',
@@ -1960,6 +1987,7 @@ export const PREFERENCES = {
   lastLightTheme: LAST_LIGHT_THEME_PREFERENCE,
   lastDarkTheme: LAST_DARK_THEME_PREFERENCE,
   noteFont: NOTE_FONT_PREFERENCE,
+  codeFont: CODE_FONT_PREFERENCE,
   accent: ACCENT_PREFERENCE,
   fontSize: FONT_SIZE_PREFERENCE,
   customCss: CUSTOM_CSS_PREFERENCE,

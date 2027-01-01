@@ -21,7 +21,7 @@ describe('searchSettings', () => {
       await setLocale(locale)
       expect(found(dark)).toEqual(['settings.themeLabel'])
       expect(new Set(found(font))).toEqual(
-        new Set(['settings.fontSizeLabel', 'settings.noteFontLabel']),
+        new Set(['settings.fontSizeLabel', 'settings.noteFontLabel', 'settings.codeFontLabel']),
       )
       expect(found(backup)).toEqual(['data.snapshotLabel'])
     },
@@ -34,6 +34,7 @@ describe('searchSettings', () => {
     ['de', 'dunkles Design', 'settings.themeLabel'],
     ['de', 'Schriftart', 'settings.fontSizeLabel'],
     ['en', 'serif', 'settings.noteFontLabel'],
+    ['en', 'monospace', 'settings.codeFontLabel'],
     ['de', 'Update', 'help.updateTitle'],
     ['de', 'Wochenbeginn', 'settings.weekStartLabel'],
   ] as const)('in %s, "%s" finds %s', async (locale, query, labelKey) => {

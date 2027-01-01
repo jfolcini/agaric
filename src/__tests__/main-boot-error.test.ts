@@ -171,12 +171,13 @@ describe('main.tsx — the integrations list loads at boot', () => {
   })
 })
 
-describe('main.tsx — theme, look and note typeface before the first render (#7594)', () => {
+describe('main.tsx — theme, look and typefaces before the first render (#7594)', () => {
   const boot = (load: (font: string) => Promise<unknown>) => {
     document.body.innerHTML = '<div id="root"></div>'
     localStorage.setItem('theme-preference', 'dark')
     localStorage.setItem('agaric:look', 'spore')
     localStorage.setItem('agaric:note-font', 'hyperlegible')
+    localStorage.setItem('agaric:code-font', '{"face":"other","name":"Hack"}')
     Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
     mockCommonDeps()
     vi.doMock('@/lib/observability', () => ({
@@ -192,20 +193,28 @@ describe('main.tsx — theme, look and note typeface before the first render (#7
     root.removeAttribute('class')
     root.removeAttribute('data-look')
     root.removeAttribute('data-note-font')
+    root.style.removeProperty('--code-font')
   })
 
   it('has them on the page, and the typeface loaded, when React first renders', async () => {
     let loaded = false
     const atRender: unknown[] = []
     renderMock.mockImplementationOnce(() => {
-      const { className, dataset } = document.documentElement
-      atRender.push(className, dataset['look'], dataset['noteFont'], loaded)
+      const { className, dataset, style } = document.documentElement
+      const code = style.getPropertyValue('--code-font')
+      atRender.push(className, dataset['look'], dataset['noteFont'], code, loaded)
     })
     await boot(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
       loaded = true
     })
-    expect(atRender).toEqual(['dark', 'spore', 'hyperlegible', true])
+    expect(atRender).toEqual([
+      'dark',
+      'spore',
+      'hyperlegible',
+      '"Hack", var(--font-system-mono)',
+      true,
+    ])
   })
 
   it('loads the typefaces of the titles and of the notes', async () => {

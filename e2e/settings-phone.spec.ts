@@ -102,18 +102,19 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await expect(page.getByTestId('mobile-sidebar-trigger')).toBeVisible()
   })
 
-  test('the search finds the text size and the typeface by "font", and lands on each row', async ({
+  test('the search finds the text size and the typefaces by "font", and lands on each row', async ({
     page,
   }) => {
     await waitForBoot(page)
     await navigateMobile(page, 'Settings')
 
-    for (const name of ['Note text size', 'Note typeface']) {
+    for (const name of ['Note text size', 'Note typeface', 'Code typeface']) {
       await page.getByRole('combobox', { name: 'Find a setting' }).fill('font')
       await expect(sectionList(page)).toHaveCount(0)
       await expect(page.getByRole('option')).toHaveText([
         'Note text sizeAppearance',
         'Note typefaceAppearance',
+        'Code typefaceAppearance',
       ])
       const result = page.getByRole('option', { name })
       expect((await result.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)

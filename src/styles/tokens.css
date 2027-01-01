@@ -195,5 +195,7 @@
   /* Page and day titles, and headings in notes. */
   --font-title: var(--font-note);
   /* No face Linux has in it, so there the desktop's own choice shows. */
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-system-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Code. `useCodeFont` sets `--code-font`. */
+  --font-mono: var(--code-font, var(--font-system-mono));
 }
