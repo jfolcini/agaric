@@ -826,6 +826,8 @@ rust	src/tray.rs	replace == with != in desktop::plugin	if _window.label() == "ma
 rust	src/tray.rs	replace desktop::watch_page_process with ()	use webkit2gtk::WebViewExt as _;
 # tray: they differ only when the real clock reads the limit to the nanosecond
 rust	src/tray.rs	replace < with <= in desktop::page_process_ended	if !listened || before.is_some_and(|at| at.elapsed() < RELOAD_LIMIT) {
+# lib: it takes the real `tauri::App`, which only a desktop session can build. Every spec in e2e-tauri/ starts the real binary through it, and none finds a vault without it
+rust	src/lib.rs	replace setup_app -> Result<(), Box<dyn std::error::Error>> with Ok(())	if let Err(e) = boot(app) {
 # mirror: a unit test would open the system's own folder dialog on the developer's screen. The real binary opens it in e2e-tauri/settings-desktop-integration.e2e.ts ('Import folder opens the system folder dialog'), and scripts/android-e2e-folder-import.mjs picks a folder on an emulator
 rust	src/commands/mirror.rs	replace pick_mirror_folder -> Result<Option<String>, AppError> with Ok(None)	#[cfg(target_os = "android")]
 rust	src/commands/mirror.rs	replace pick_mirror_folder -> Result<Option<String>, AppError> with Ok(Some("xyzzy".into()))	#[cfg(target_os = "android")]
