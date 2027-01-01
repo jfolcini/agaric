@@ -183,7 +183,7 @@ export function screenshot() {
     try {
       raw = execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
     } catch {
-      adb(['wait-for-device'])
+      execFileSync(ADB, ['wait-for-device'], { timeout: 60_000 })
       continue
     }
     // Width, height, pixel format and colour space, then RGBA.

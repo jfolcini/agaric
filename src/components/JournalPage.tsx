@@ -282,8 +282,9 @@ export function JournalPage({
           skeleton) so the selected tab's `aria-controls` reference never
           dangles mid-load (axe aria-valid-attr-value).
           It takes the focus when the view opens, not the box around it: Android's web view hides
-          everything in a focusable box from TalkBack while nothing in it takes the focus, as while
-          the day loads, and can keep it hidden. A tabpanel is exempt. No ring: nobody tabs here. */}
+          everything in a focusable box with no name of its own from TalkBack while nothing in it
+          takes the focus, as while the day loads, and can keep it hidden. A tabpanel is exempt.
+          No ring: nobody tabs here. */}
       <div
         ref={panelRef}
         tabIndex={-1}
