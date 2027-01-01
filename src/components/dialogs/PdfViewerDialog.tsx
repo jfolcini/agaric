@@ -39,7 +39,9 @@ import {
   Save,
   Search,
 } from 'lucide-react'
-import * as pdfjsLib from 'pdfjs-dist'
+// The legacy build, as for the viewer and the worker: it brings the built-ins that the
+// WebView of an older phone and the WebKit of an older macOS lack (#8334).
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 // Type-only imports are erased at build time, so they do NOT trigger the
 // component module's top-level `globalThis.pdfjsLib` destructure. The runtime
 // module is loaded lazily inside `loadPdf`, AFTER `globalThis.pdfjsLib` is set.
@@ -95,12 +97,13 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 ;(globalThis as { pdfjsLib?: typeof pdfjsLib }).pdfjsLib = pdfjsLib
 
 /** Lazily-resolved prebuilt viewer module (memoized after first load). */
-let viewerModulePromise: Promise<typeof import('pdfjs-dist/web/pdf_viewer.mjs')> | null = null
-function loadViewerModule(): Promise<typeof import('pdfjs-dist/web/pdf_viewer.mjs')> {
+let viewerModulePromise: Promise<typeof import('pdfjs-dist/legacy/web/pdf_viewer.mjs')> | null =
+  null
+function loadViewerModule(): Promise<typeof import('pdfjs-dist/legacy/web/pdf_viewer.mjs')> {
   // Re-assert the global on every call — cheap, and defends against a test
   // resetting module state between renders.
   ;(globalThis as { pdfjsLib?: typeof pdfjsLib }).pdfjsLib = pdfjsLib
-  viewerModulePromise ??= import('pdfjs-dist/web/pdf_viewer.mjs')
+  viewerModulePromise ??= import('pdfjs-dist/legacy/web/pdf_viewer.mjs')
   return viewerModulePromise
 }
 

@@ -31,7 +31,7 @@ import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn() }))
 
-vi.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
   getDocument: vi.fn(),
 }))
@@ -1323,7 +1323,7 @@ describe('StaticBlock', () => {
   // -- PDF viewer dialog gating ---------------------------------------
   //
   // The lazy PdfViewerDialog must NOT be mounted on a normal render — React.lazy
-  // triggers the dynamic import (pulling in the ~450KB pdfjs-dist chunk) the
+  // triggers the dynamic import (pulling in the pdfjs-dist chunk) the
   // moment the lazy component appears in the tree, regardless of its `open`
   // prop. StaticBlock gates it behind `pdfViewerOpen && <Dialog/>` so the chunk
   // only loads when the user actually opens a PDF attachment.

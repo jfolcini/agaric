@@ -112,7 +112,7 @@ const mockPdfDoc = {
   annotationStorage: emptyStorage(),
 }
 const mockGetDocument = vi.fn()
-vi.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
   getDocument: (...args: unknown[]) => mockGetDocument(...args),
   TouchManager: class {
@@ -161,7 +161,7 @@ class MockPDFViewer {
     lastEventBus = bus
   }
 }
-vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
+vi.mock('pdfjs-dist/legacy/web/pdf_viewer.mjs', () => ({
   EventBus: MockEventBus,
   GenericL10n: class {
     constructor(_lang: string) {}
