@@ -184,9 +184,13 @@ async function main() {
   // From an empty app: the blocks of earlier scripts push *Add block* under the bottom bar.
   adb(['shell', 'pm', 'clear', PKG])
   openFromIcon()
-  await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
-  // The welcome opened a line for writing, which hides the bottom bar.
-  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+  // The welcome opens a line for writing, which hides the bottom bar.
+  const typing = (nodes) => nodes.find((n) => n.typing)
+  await waitFor('the welcome opened no line', typing)
+  await waitFor('Escape did not close the line', (nodes) => {
+    if (typing(nodes)) adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+    else return labelled(PAGES)(nodes)
+  })
   await sleep(STORED_MS)
   onScreenKeyboard('1')
 
@@ -281,7 +285,7 @@ async function main() {
     const running = `${name}running${Date.now()}`
     startAction(shortcuts[1]?.action)
     tap(await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
-    await waitFor('the new block did not open for typing', (nodes) => nodes.find((n) => n.typing))
+    await waitFor('the new block did not open for typing', typing)
     adb(['shell', 'input', 'text', typed])
     await waitFor(`the typed '${typed}' never appeared`, (nodes) =>
       nodes.find((n) => n.label.includes(typed)),
