@@ -11,7 +11,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PropertyRow } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, makeBlock, opLog, properties, seedBlocks } from '@/lib/tauri-mock/seed'
+import {
+  attachments,
+  blocks,
+  makeBlock,
+  opLog,
+  properties,
+  seedBlocks,
+} from '@/lib/tauri-mock/seed'
 
 const id = (label: string): string => label.padStart(26, '0')
 const SPACE = 'SPACE_PERSONAL'
@@ -173,6 +180,21 @@ describe('tauri-mock duplicate_block', () => {
       repeat: '+1w',
       'repeat-until': '2026-12-31',
     })
+  })
+
+  it('gives the copy files of its own, which its text and a highlight in one name', () => {
+    attachments.clear()
+    attachments.set('ATT1', { id: 'ATT1', block_id: SRC, filename: 'a.pdf', created_at: 1 })
+    ;(blocks.get(CHILD) as Record<string, unknown>)['content'] = '[a](attachment:ATT1)'
+    setProp(CHILD, 'pdf_attachment', { value_text: 'ATT1' })
+    const { blocks: copies } = dispatch('duplicate_block', { blockId: SRC }) as { blocks: Row[] }
+    const [copy, child] = copies as [Row, Row]
+    const [file, ...more] = dispatch('list_attachments', { blockId: copy.id }) as { id: string }[]
+    expect(more).toEqual([])
+    expect(file?.id).not.toBe('ATT1')
+    expect(child.content).toBe(`[a](attachment:${file?.id})`)
+    expect(properties.get(child.id)?.get('pdf_attachment')?.['value_text']).toBe(file?.id)
+    expect(properties.get(CHILD)?.get('pdf_attachment')?.['value_text']).toBe('ATT1')
   })
 
   it('refuses an unknown id, a page and a trashed block without appending an op', () => {

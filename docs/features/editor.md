@@ -211,6 +211,9 @@ On touch, *Select* in the block menu starts a selection.
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
 Footnotes are raised numbers there, counted from 1 in what you copied, and a note starts with its own.
 Pasted into Agaric it also keeps task states, priorities, dates, list styles, properties, references and attachments.
+Each copy has attachments of its own, a duplicate too: removing a file from one block, or deleting a block for good, leaves the others' files alone.
+An attachment removed for good before the paste is named in a message, and the text still arrives; one whose file is not on this device yet shows once it is.
+Inside a list or a table in a block, and in *Edit as Markdown*, a paste brings the text alone.
 
 ## Drag and drop
 
@@ -407,7 +410,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   In a dark theme, *Dark pages* turns every PDF's pages dark on this device; marks change colour with them.
   *Save* is available as soon as there is a highlight or a comment has text.
   `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
-  A link to it copied into another block still names the original.
+  A link to it copied into another block still names the original; a copy of the whole block has a PDF of its own.
 - **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.

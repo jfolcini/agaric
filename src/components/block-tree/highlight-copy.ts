@@ -13,6 +13,10 @@ import { highlightIn, posOfSpan, type TextSpan } from '@/editor/click-caret'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
+import { extraPropertiesOf } from '@/hooks/useExtraBlockProperties'
+import { unwrap } from '@/lib/app-error'
+import { attachmentRef } from '@/lib/attachment-ref'
+import { commands } from '@/lib/bindings'
 import { writeCopy } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -122,11 +126,25 @@ export async function copyHighlight(
     await writeCopy(copiedTextForms(text, serialize(text, notifyUnknownNodeTypeToast)))
     return
   }
-  const shown = parts.map(({ block, style, doc, from, to }) => ({
-    depth: block.depth,
-    style,
-    todoState: block.todo_state,
-    doc: doc.cut(from, to).toJSON() as DocNode,
-  }))
+  const ids = parts.filter((part) => !part.attachedAfter).map(({ block }) => block.id)
+  const [attached, properties] = await Promise.all([
+    commands.listAttachmentsBatch(ids).then(unwrap),
+    commands.getBatchProperties(ids).then(unwrap),
+  ])
+  const shown = parts.map(({ block, style, doc, from, to }) => {
+    const copied = doc.cut(from, to).toJSON() as DocNode
+    const text = JSON.stringify(copied)
+    return {
+      depth: block.depth,
+      style,
+      todoState: block.todo_state,
+      doc: copied,
+      // Not one the text shows where it is not highlighted.
+      files: (attached[block.id] ?? []).filter(
+        ({ id }) => !block.content?.includes(attachmentRef(id)) || text.includes(attachmentRef(id)),
+      ),
+      properties: extraPropertiesOf(properties[block.id] ?? []),
+    }
+  })
   await writeCopy(copiedForms(documentTextOf(shown)))
 }

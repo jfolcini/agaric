@@ -1,14 +1,17 @@
 /** Which words of which blocks a highlight takes. Dragging one is `e2e/copy-blocks.spec.ts`'s. */
 
+import { invoke } from '@tauri-apps/api/core'
 import { getSchema } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { makeBlock } from '@/__tests__/fixtures'
+import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import { ownCopy, rememberCut } from '@/editor/pasted-input'
+import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 import type { CopiedForms } from '@/lib/clipboard'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
@@ -59,7 +62,18 @@ async function copied(from: string, offset: number, to: string, end: number): Pr
   return writeCopy.mock.calls[0]?.[0].text
 }
 
+/** What the backend lists as attached, by block. */
+let attached: Record<string, AttachmentRow[]> = {}
+/** And its properties. */
+let properties: Record<string, PropertyRow[]> = {}
+
 beforeEach(() => {
+  attached = {}
+  properties = {}
+  stubInvoke(vi.mocked(invoke), {
+    list_attachments_batch: () => attached,
+    get_batch_properties: () => properties,
+  })
   mounted.length = 0
   writeCopy.mockClear()
 })
@@ -79,6 +93,28 @@ describe('copyHighlight', () => {
       [['two', 0, 'ordered']],
     )
     expect(await copied('one', 2, 'two', 5)).toBe('- e text\n  - far text\n1. two t\n')
+  })
+
+  it('takes the files of the blocks it holds to their end, not of one it ends inside', async () => {
+    show([
+      ['one', 0],
+      ['two', 0],
+      ['last', 0],
+    ])
+    const file = (id: string) => [{ id, filename: `${id}.png` } as AttachmentRow]
+    attached = { one: file('ATT1'), two: file('ATT2') }
+    properties = { one: [makePropertyRow({ key: 'image_alignment', value_text: 'left' })] }
+    document
+      .querySelector('li[data-block-id="last"]')
+      ?.insertAdjacentHTML('beforeend', '<div data-testid="attachment-section">last.pdf</div>')
+    expect(await copied('one', 2, 'last', 3)).toBe('e text\n\ntwo text\n\nlas\n')
+    const [copy] = writeCopy.mock.calls[0] as unknown as [CopiedForms]
+    expect(copy.documentText).toBe(
+      'e text\n  image_alignment:: left\n  attachments:: [ATT1.png](attachment:ATT1)\n\n' +
+        'two text\n  attachments:: [ATT2.png](attachment:ATT2)\n\nlas\n',
+    )
+    const asked = vi.mocked(invoke).mock.calls.find(([cmd]) => cmd === 'list_attachments_batch')
+    expect(asked?.[1]).toEqual({ blockIds: ['one', 'two'] })
   })
 
   it('leaves out a block it only touches the edge of', async () => {

@@ -889,6 +889,16 @@ describe('the clipboard', () => {
     expect(readLines(ed.state.doc).text).toBe('- [ ] milk\n  priority:: 1\n')
   })
 
+  it('a copy of blocks leaves out the line that names their files, which the buffer does not show', () => {
+    const ed = build([['', null]])
+    const data = new DataTransfer()
+    const { html, text } = copiedForms(`- milk\n  attachments:: [a.png](attachment:${A})\n- eggs\n`)
+    data.setData('text/html', html)
+    data.setData('text/plain', text)
+    clipboard(ed, 'paste', data)
+    expect(readLines(ed.state.doc).text).toBe('- milk\n- eggs\n')
+  })
+
   it.each([
     ['HTML from elsewhere', '<ul><li><strong>x</strong></li><li>y</li></ul>'],
     [

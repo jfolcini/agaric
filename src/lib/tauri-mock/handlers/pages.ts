@@ -13,6 +13,7 @@ import {
   type DocumentBlock,
   DocumentLayout,
   type DocumentPlace,
+  filesLine,
   isUlid,
   needsBlankLineEscape,
   parseDocument,
@@ -21,7 +22,7 @@ import {
   writeSourcePropertyValue,
 } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8 } from '@/lib/base64url'
-import type { PageHeading } from '@/lib/bindings'
+import type { AttachmentRow, PageHeading } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import {
   formatDatetimeWithOffset,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/sqlite-collation'
 import { RUST_TRIM } from '@/lib/tauri-mock/coerce'
 import { withoutEvents } from '@/lib/tauri-mock/events'
+import { attachmentsOf } from '@/lib/tauri-mock/handlers/attachments'
 import { blocksHandlers, holdsSomething } from '@/lib/tauri-mock/handlers/blocks'
 import { propertiesHandlers } from '@/lib/tauri-mock/handlers/properties'
 import {
@@ -2191,7 +2193,7 @@ export const pagesHandlers = {
   // clipboard copy, in the Document dialect a paste reads, as
   // `renderPageDocument` writes a page: each root at depth 0 and, with
   // `withChildren`, its live content descendants under it, each with its list
-  // marker, checkbox and property lines. No anchors and no humanised names —
+  // marker, checkbox, property lines and the line of its files. No anchors and no humanised names —
   // the Rust tests own when a block needs one. Like the backend, the page is
   // the first live content id's, other ids are skipped, and an id under a
   // selected ancestor travels with that ancestor instead of being a root of
@@ -2224,6 +2226,8 @@ export const pagesHandlers = {
       const { indent, marker, taskMarker } = place
       pushDocumentLines(lines, indent, marker, taskMarker, task.write(content), names)
       pushPropertyLines(lines, place.childIndent, row, place.taskMarker === '' ? todo : null, task)
+      const files = attachmentsOf(id) as unknown as AttachmentRow[]
+      if (files.length > 0) lines.push(place.childIndent + filesLine(files))
       if (!withChildren) return
       for (const child of liveChildren(id)) {
         if (child['block_type'] === 'content') renderBlock(child, depth + 1)

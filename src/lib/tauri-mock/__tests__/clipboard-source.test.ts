@@ -14,7 +14,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, makeBlock, opLog, properties, seedBlocks } from '@/lib/tauri-mock/seed'
+import {
+  attachments,
+  blocks,
+  makeBlock,
+  opLog,
+  properties,
+  seedBlocks,
+} from '@/lib/tauri-mock/seed'
 
 const id = (label: string): string => label.padStart(26, '0')
 const SPACE = 'SPACE_PERSONAL'
@@ -109,6 +116,58 @@ describe('tauri-mock clipboard pair', () => {
     put(TRASHED, 'content', 'gone', PAGE, 4, PAGE)['deleted_at'] = 1
     put(OTHER_PAGE, 'page', 'Elsewhere', null, 2, OTHER_PAGE)
     put(ELSEWHERE, 'content', 'on another page', OTHER_PAGE, 1, OTHER_PAGE)
+  })
+
+  describe('the files of a copied block', () => {
+    const attach = (attId: string, blockId: string, filename: string) =>
+      attachments.set(attId, {
+        id: attId,
+        block_id: blockId,
+        filename,
+        mime_type: 'image/png',
+        size_bytes: 3,
+        fs_path: `attachments/${attId}`,
+        content_hash: null,
+        created_at: 1,
+      })
+    const filesOf = (blockId: string) =>
+      dispatch('list_attachments', { blockId }) as { id: string; filename: string }[]
+
+    it('paste as the copy’s own, its text naming them, and one gone is said', () => {
+      attachments.clear()
+      attach('ATT1', A, 'a.png')
+      attach('ATT2', A, 'b.pdf')
+      ;(blocks.get(A) as Record<string, unknown>)['content'] = 'see ![x](attachment:ATT1)'
+      const text = source([A], false)
+      expect(text).toBe(
+        'see ![x](attachment:ATT1)\n  attachments:: [a.png](attachment:ATT1), [b.pdf](attachment:ATT2)\n',
+      )
+      attachments.delete('ATT2')
+      const input = { kind: 'blocks', text, cut: [] } as const
+      const pasted = dispatch('paste_blocks', { anchorBlockId: B, input }) as {
+        blocks: Row[]
+        warnings: string[]
+      }
+      expect(pasted.warnings).toEqual([
+        '`b.pdf` was not pasted: it has been removed since the copy',
+      ])
+      const [copy] = pasted.blocks
+      const [file, ...more] = filesOf(copy?.id ?? '')
+      expect(more).toEqual([])
+      expect(file).toMatchObject({ filename: 'a.png' })
+      expect(file?.id).not.toBe('ATT1')
+      expect(copy?.content).toBe(`see ![x](attachment:${file?.id})`)
+      expect(filesOf(A).map((f) => f.id)).toEqual(['ATT1'])
+    })
+
+    it('stay text where the line comes from elsewhere', () => {
+      attachments.clear()
+      attach('ATT1', A, 'a.png')
+      const line = 'attachments:: [a.png](attachment:ATT1)'
+      const [pasted] = paste(B, { kind: 'text', text: `words\n${line}` })
+      expect(pasted?.content).toBe(`words\n${line}`)
+      expect(filesOf(pasted?.id ?? '')).toEqual([])
+    })
   })
 
   describe('get_blocks_source', () => {

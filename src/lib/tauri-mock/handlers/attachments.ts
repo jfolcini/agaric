@@ -38,6 +38,10 @@ function byCreatedAtThenId(a: Record<string, unknown>, b: Record<string, unknown
   return ia < ib ? -1 : ia > ib ? 1 : 0
 }
 
+/** Block `blockId`'s attachments, in the order the backend lists them. */
+export const attachmentsOf = (blockId: string): Record<string, unknown>[] =>
+  [...attachments.values()].filter((att) => att['block_id'] === blockId).toSorted(byCreatedAtThenId)
+
 /**
  * `validate_attachment_filename`: a filename is a NAME, not a path.
  * Trimmed first, then refused when empty, over the byte cap, carrying a path
@@ -130,10 +134,7 @@ function isUnshown(id: string, blockId: string): boolean {
 export const attachmentsHandlers = {
   list_attachments: (args) => {
     const a = args as Record<string, unknown>
-    const blockId = a['blockId'] as string
-    return [...attachments.values()]
-      .filter((att) => att['block_id'] === blockId)
-      .toSorted(byCreatedAtThenId)
+    return attachmentsOf(a['blockId'] as string)
   },
 
   // Full-list batch — single source for both

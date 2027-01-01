@@ -187,13 +187,18 @@ function blocksText(
   if ($from.depth > 0 && $from.index(0) === $to.index(0)) return null
   const blocks: ShownBlock[] = []
   const end = endsBeforeBlock(state) ? startOf(doc, $to.index(0)) : to
-  doc.cut(from, end).forEach((block) => {
+  doc.cut(from, end).forEach((block, _offset, i) => {
     const id = blockIdOf(block) ?? ''
     blocks.push({
       depth: depthOf(block),
       style: lists?.lists.styleOf(id) ?? 'none',
       todoState: tasks?.blockOf(id)?.todo_state ?? null,
       doc: { type: 'doc', content: block.content.toJSON() },
+      files:
+        block.nodeSize === doc.child($from.index(0) + i).nodeSize
+          ? (tasks?.attachmentsOf(id) ?? [])
+          : [],
+      properties: tasks?.propertiesOf(id) ?? [],
     })
   })
   return documentTextOf(blocks)
