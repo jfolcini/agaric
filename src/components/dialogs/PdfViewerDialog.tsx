@@ -47,7 +47,7 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 // module is loaded lazily inside `loadPdf`, AFTER `globalThis.pdfjsLib` is set.
 import type { EventBus, PDFViewer as PDFViewerType } from 'pdfjs-dist/web/pdf_viewer.mjs'
 
-import 'pdfjs-dist/web/pdf_viewer.css'
+import 'pdfjs-dist/legacy/web/pdf_viewer.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StoreApi } from 'zustand'
