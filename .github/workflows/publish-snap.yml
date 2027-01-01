@@ -127,7 +127,14 @@ jobs:
           SNAP: ${{ steps.build.outputs.snap }}
         run: |
           set -euo pipefail
-          sudo snap install --dangerous "$SNAP"
+          # The snaps it needs (GNOME, Mesa) come from the store, whose server
+          # timed out as 1.2.0 was released (HTTP 408).
+          for attempt in 1 2 3; do
+            sudo snap install --dangerous "$SNAP" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::snap install failed (attempt ${attempt}/3)"
+            sleep $((attempt * 20))
+          done
           # snapd starts an app in a scope of the user's systemd session, and a
           # runner step has none.
           sudo loginctl enable-linger "$USER"
