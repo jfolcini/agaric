@@ -95,9 +95,14 @@ export const ComposedWord = Extension.create({
             mousedown: pressed,
             beforeinput(view, event) {
               edited = true
-              if (event.inputType !== 'deleteContentBackward' || !deleteChip(view)) return false
-              event.preventDefault()
-              return true
+              if (event.inputType === 'deleteContentBackward' && deleteChip(view)) {
+                event.preventDefault()
+                return true
+              }
+              // A connected keyboard's letter rewrites nothing: Chromium still holds the word, and a
+              // keyboard started again would put its next one in the word's place.
+              if (composed) read()
+              return false
             },
           },
         },

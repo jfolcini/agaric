@@ -90,6 +90,23 @@ describe.each([
     expect(editor.view.dom).toHaveAttribute('inputmode', 'text')
   })
 
+  it('the keyboard goes on beside a letter of a connected one', async () => {
+    await start(open, 'go sm')
+    await compose('go smi')
+    editor.view.dom.dispatchEvent(
+      new InputEvent('beforeinput', { inputType: 'insertText', data: '!', bubbles: true }),
+    )
+    const text = document.createTreeWalker(editor.view.dom, NodeFilter.SHOW_TEXT).nextNode() as Text
+    text.data = 'go smi!'
+    getSelection()?.collapse(text, 7)
+    await settled()
+    expect(editor.state.doc.textContent).toBe('go smi!')
+    expect(editor.view.dom).toHaveAttribute('inputmode', 'text')
+
+    editor.commands.insertContentAt({ from: 4, to: 7 }, '🥰')
+    expect(editor.view.dom).not.toHaveAttribute('inputmode')
+  })
+
   it('the keyboard goes on once its word is over', async () => {
     await start(open, 'go sm')
     await compose('go smi')
