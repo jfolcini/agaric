@@ -381,4 +381,30 @@ test.describe('the outline on one left edge, a bullet parent on a desktop @edito
     await page.mouse.move(1400, 880)
     await expect(taskParent.getByTestId('collapse-toggle')).toHaveCSS('opacity', '1')
   })
+  test('a collapsed embed of a bullet keeps its chevron at rest: the dot is not its own', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const ids = await seed(page)
+    const embedded = ids[GRANDCHILD] as string
+    await ipc(page, 'set_property', {
+      blockId: embedded,
+      key: 'listStyle',
+      value: { value_text: 'bullet' },
+    })
+    await ipc(page, 'edit_block', {
+      blockId: ids[TASK_PARENT],
+      toText: `{{embed ((${embedded}))}}`,
+    })
+    await openPage(page, TITLE)
+    const host = row(page, ids[TASK_PARENT])
+    await expect(host.getByTestId('list-marker')).toHaveAttribute('data-list-style', 'bullet')
+    const chevron = host.getByTestId('collapse-toggle').first()
+    await host.hover()
+    await chevron.click()
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false')
+    await page.mouse.move(1400, 880)
+    await expect(chevron).toHaveCSS('opacity', '1')
+  })
 })

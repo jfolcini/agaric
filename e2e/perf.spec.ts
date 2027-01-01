@@ -716,26 +716,32 @@ async function timeToReady(
   page: Page,
   selector: string,
   act: () => Promise<void>,
+  painted = false,
 ): Promise<number> {
-  await page.evaluate((sel) => {
-    let t0 = 0
-    const mark = (): void => {
-      t0 = performance.now()
-    }
-    addEventListener('click', mark, true)
-    addEventListener('keydown', mark, true)
-    Object.assign(window, {
-      __ready__: new Promise<number>((resolve) => {
-        new MutationObserver((_, observer) => {
-          if (t0 === 0 || !document.querySelector(sel)) return
-          observer.disconnect()
-          removeEventListener('click', mark, true)
-          removeEventListener('keydown', mark, true)
-          resolve(performance.now() - t0)
-        }).observe(document, { childList: true, subtree: true })
-      }),
-    })
-  }, selector)
+  await page.evaluate(
+    ({ sel, frame }) => {
+      let t0 = 0
+      const mark = (): void => {
+        t0 = performance.now()
+      }
+      addEventListener('click', mark, true)
+      addEventListener('keydown', mark, true)
+      Object.assign(window, {
+        __ready__: new Promise<number>((resolve) => {
+          new MutationObserver((_, observer) => {
+            if (t0 === 0 || !document.querySelector(sel)) return
+            observer.disconnect()
+            removeEventListener('click', mark, true)
+            removeEventListener('keydown', mark, true)
+            const done = (): void => resolve(performance.now() - t0)
+            if (frame) requestAnimationFrame(() => setTimeout(done))
+            else done()
+          }).observe(document, { childList: true, subtree: true })
+        }),
+      })
+    },
+    { sel: selector, frame: painted },
+  )
   await act()
   return Math.round(
     await page.evaluate(() => (window as unknown as { __ready__: Promise<number> }).__ready__),
@@ -1911,6 +1917,56 @@ test('perf: page mode next to block mode (#5691) @editor @pages @journal @search
   console.log('page-mode saves: median [min–max]')
   console.table(saves)
   expect(samples).toHaveLength(MODE_SIZES.length * MODE_REPEATS * 2)
+})
+
+/** Each mode once the one it replaces is gone (`ModeSwap`). */
+const SWITCHED = {
+  page: `[data-testid="mode-swap"]:not(:has([data-slot="mode-swap-outgoing"])) ${PAGE_MODE_EDITOR}`,
+  blocks: `[data-testid="mode-swap"]:not(:has(${PAGE_MODE_EDITOR})) [data-testid="block-static"]`,
+}
+
+/**
+ * The Blocks | Page switch on pages of 30, 150 and 500 blocks: from the click to the frame after
+ * the mode it leaves is gone, each way, over `SWITCH_ROUNDS` rounds after an unmeasured one that
+ * loads page mode. `scripts/measure-page-mode-webkit.mjs` with `CONFIGS=switch` is the same on WebKitGTK.
+ *
+ *   AGARIC_PERF=1 AGARIC_PERF_CPU=4 npx playwright test e2e/perf.spec.ts -g 'switch to page mode'
+ */
+const SWITCH_ROUNDS = 9
+test('perf: the switch to page mode and back (#5691) @editor @pages @mock-only', async ({
+  page,
+}) => {
+  test.skip(!process.env['AGARIC_PERF'], 'opt-in: AGARIC_PERF=1')
+  test.setTimeout(10 * 60_000)
+
+  const cdp = await page.context().newCDPSession(page)
+  const table: Record<string, { toPage: string; toBlocks: string }> = {}
+  for (const size of [30, 150, 500]) {
+    await page.goto('/')
+    await page.locator('[data-testid="block-static"]').first().waitFor()
+    const title = `Perf switch ${size}`
+    await seedBigPage(page, [], size, title)
+    await openViaPalette(page, title)
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
+    if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+    const press = (name: string) => page.getByRole('radio', { name, exact: true }).click()
+    const toPage: number[] = []
+    const toBlocks: number[] = []
+    for (let round = 0; round <= SWITCH_ROUNDS; round += 1) {
+      const there = await timeToReady(page, SWITCHED.page, () => press('Page'), true)
+      await page.waitForTimeout(500)
+      const back = await timeToReady(page, SWITCHED.blocks, () => press('Blocks'), true)
+      await page.waitForTimeout(500)
+      if (round === 0) continue
+      toPage.push(there)
+      toBlocks.push(back)
+    }
+    table[`${size} blocks`] = { toPage: band(toPage), toBlocks: band(toBlocks) }
+    if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  }
+  console.log(`\nthe switch, ms (CPU ×${CPU}, ${SWITCH_ROUNDS} rounds: median [min–max])`)
+  console.table(table)
+  expect(Object.keys(table)).toHaveLength(3)
 })
 
 /** BLOCK_GS_1, the first child of "Getting Started" in the mock seed. */

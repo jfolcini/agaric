@@ -818,12 +818,15 @@
   box-shadow: 0 0 0 calc(var(--bullet-size) * 0.6)
     color-mix(in oklab, var(--muted-foreground) 30%, transparent);
 }
+/* Each place a marker stands is written out: with `>` inside an `:is()` in `:has()`,
+   WebKit pays for the page's length at every node added or removed (`measure-page-mode-webkit.mjs`). */
 :root:not([data-touch])
   :is(
     li[aria-expanded='false']
       > .sortable-block:has(
-        :is(.block-static, .ProseMirror, .ProseMirror > p:first-child)
-          > .list-marker[data-list-style='bullet']
+        .block-static > .list-marker[data-list-style='bullet'],
+        .ProseMirror > .list-marker[data-list-style='bullet'],
+        .ProseMirror > p:first-child > .list-marker[data-list-style='bullet']
       ),
     [data-page-block]:has(> .list-marker[data-list-style='bullet'])
   ):not(:hover, :focus-within, .block-active, [data-page-grip-on])

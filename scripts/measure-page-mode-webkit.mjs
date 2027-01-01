@@ -7,7 +7,7 @@
 //   VITE_E2E=1 npx vite build
 //   xvfb-run -a -s '-screen 0 1280x1024x24' node scripts/measure-page-mode-webkit.mjs
 //
-// Env: SIZES (default 250,500,1000,2000), REPEATS (3), CONFIGS (blocks,blocks-all,page), PORT
+// Env: SIZES (default 250,500,1000,2000), REPEATS (3), CONFIGS (blocks,blocks-all,page,switch), PORT
 // (5316), WD_PORT (4446), OUT (a JSON file for every sample), CSS (a stylesheet a `+css` config
 // adds, e.g. CONFIGS=page,page+css CSS='.page-mode-editor [data-page-block] { … }').
 //
@@ -22,6 +22,9 @@
 //  - key p50 / p95: 50 keys typed into the block nearest the middle, each from its event
 //    timestamp to the task after the next frame; INP: the worst Event Timing interaction;
 //  - scroll: 120 px a frame from top to bottom; long frames are rAF intervals over 50 ms.
+// `switch` opens the page in block mode and measures the Blocks | Page switch alone, both ways,
+// `SWITCHES` times after one unmeasured round: from the click to the frame after the mode it left
+// is gone. `CONFIGS=switch SIZES=30,150,500` is the quick run.
 // `blocks` is block mode as it opens: `INITIAL_MOUNT_LIMIT` rows mounted and a "Show more" row
 // (`use-block-mount-limit.ts`); `blocks-all` clicks it until every row is mounted.
 // Prints median [min–max] over the repeats. Xvfb rasterizes in software, so read frame times
@@ -35,10 +38,18 @@ import { remote } from 'webdriverio'
 
 const SIZES = (process.env['SIZES'] ?? '250,500,1000,2000').split(',').map(Number)
 const REPEATS = Number(process.env['REPEATS'] ?? 3)
-const CONFIGS = (process.env['CONFIGS'] ?? 'blocks,blocks-all,page').split(',')
+const CONFIGS = (process.env['CONFIGS'] ?? 'blocks,blocks-all,page,switch').split(',')
 const PORT = Number(process.env['PORT'] ?? 5316)
 const WD_PORT = Number(process.env['WD_PORT'] ?? 4446)
 const ORIGIN = `http://localhost:${PORT}`
+/** The measured rounds of a `switch` sample, there and back. */
+const SWITCHES = 5
+/** Each mode once the one it replaces is gone. */
+const SWITCHED = {
+  page: '[data-testid="mode-swap"]:not(:has([data-slot="mode-swap-outgoing"])) [data-testid="page-mode-editor"]',
+  blocks:
+    '[data-testid="mode-swap"]:not(:has([data-testid="page-mode-editor"])) [data-testid="block-static"]',
+}
 const TYPED = ' the quick brown fox jumps over the lazy dog again'
 const PAGE_EDITOR = '[data-testid="page-mode-editor"]'
 const MINIBROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser'
@@ -192,12 +203,12 @@ async function prepare(config) {
 }
 
 /**
- * Open `title` from the palette; resolves with the time from the last click or key to the frame after `ready` appears.
+ * Run `act`; resolves with the time from its last click or key to the frame after `ready` appears.
  *
- * @param {string} title
  * @param {string} ready
+ * @param {() => Promise<void>} act
  */
-async function open(title, ready) {
+async function timeToFrame(ready, act) {
   await browser.execute((/** @type {string} */ sel) => {
     let t0 = 0
     const mark = () => {
@@ -219,14 +230,7 @@ async function open(title, ready) {
       )
     }).observe(document, { childList: true, subtree: true })
   }, ready)
-  await browser.keys(['Escape'])
-  await browser.keys(['Control', 'k'])
-  const input = $('[cmdk-input]')
-  await input.waitForDisplayed({ timeout: 10_000 })
-  await input.setValue(title)
-  await $(`[cmdk-item]*=${title}`).waitForDisplayed({ timeout: 20_000 })
-  await pause(300)
-  await browser.keys(['Enter'])
+  await act()
   /** @type {number | null} */
   let ms = null
   await browser.waitUntil(
@@ -237,6 +241,41 @@ async function open(title, ready) {
     { timeout: 300_000, interval: 100 },
   )
   return ms
+}
+
+/**
+ * Open `title` from the palette, timed.
+ *
+ * @param {string} title
+ * @param {string} ready
+ */
+function open(title, ready) {
+  return timeToFrame(ready, async () => {
+    await browser.keys(['Escape'])
+    await browser.keys(['Control', 'k'])
+    const input = $('[cmdk-input]')
+    await input.waitForDisplayed({ timeout: 10_000 })
+    await input.setValue(title)
+    await $(`[cmdk-item]*=${title}`).waitForDisplayed({ timeout: 20_000 })
+    await pause(300)
+    await browser.keys(['Enter'])
+  })
+}
+
+/** The switch there and back, `SWITCHES` times after one that loads page mode: each way's median. */
+async function switchMeasured() {
+  const toPage = []
+  const toBlocks = []
+  for (let round = 0; round <= SWITCHES; round += 1) {
+    const there = await timeToFrame(SWITCHED.page, () => $('button=Page').click())
+    await pause(500)
+    const back = await timeToFrame(SWITCHED.blocks, () => $('button=Blocks').click())
+    await pause(500)
+    if (round === 0) continue
+    toPage.push(there)
+    toBlocks.push(back)
+  }
+  return { toPageMs: quantile(toPage, 0.5), toBlocksMs: quantile(toBlocks, 0.5) }
 }
 
 /**
@@ -398,6 +437,9 @@ async function measure(config, size, title) {
       : '[data-testid="block-static"]'
   const openMs = await open(title, ready)
   await pause(1500)
+  if (config.startsWith('switch')) {
+    return { config, size, load1: loadavg()[0], openMs, ...(await switchMeasured()) }
+  }
   const showMore = '[data-testid="block-tree-mount-boundary"] button'
   while (config === 'blocks-all' && (await $(showMore).isExisting())) {
     await $(showMore).click()
@@ -468,6 +510,7 @@ try {
 
 const band = (values) => {
   const sorted = values.toSorted((a, b) => a - b)
+  if (sorted.includes(undefined)) return ''
   const r = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10)
   return `${r(quantile(sorted, 0.5))} [${r(sorted[0])}–${r(sorted.at(-1))}]`
 }
@@ -476,6 +519,8 @@ const metrics = {
   'key p50, ms': (s) => s.keyP50,
   'key p95, ms': (s) => s.keyP95,
   'INP typing, ms': (s) => s.inp,
+  'switch to page, ms': (s) => s.toPageMs,
+  'switch to blocks, ms': (s) => s.toBlocksMs,
   'scroll long frames': (s) => s.scrollLong,
   'scroll worst frame, ms': (s) => s.scrollWorst,
   'scroll median frame, ms': (s) => s.scrollMedianFrame,
