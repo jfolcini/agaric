@@ -751,6 +751,26 @@ describe('useSlashCommandProperty — attach', () => {
     }
   })
 
+  // What WebKit frees while the dialog is open is an input nothing holds; jsdom cannot show that.
+  it.each(['change', 'cancel'])(
+    'the page holds the input until its dialog answers with %s',
+    async (answer) => {
+      const input = interceptFileInput()
+      try {
+        const { result } = renderHook(() => useSlashCommandProperty())
+        const { ctx } = makeSyntheticCtx()
+        await result.current.exact['attach']?.(ctx, { id: 'attach', label: 'ATTACH' })
+
+        expect(input.get()).toBeInTheDocument()
+        expect(input.get()).not.toBeVisible()
+        input.get().dispatchEvent(new Event(answer))
+        expect(input.get()).not.toBeInTheDocument()
+      } finally {
+        input.restore()
+      }
+    },
+  )
+
   it('surfaces toast + logger.warn when input.click() throws', async () => {
     const clickMock = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {
       throw new Error('mock click')
@@ -767,6 +787,7 @@ describe('useSlashCommandProperty — attach', () => {
         undefined,
         expect.any(Error),
       )
+      expect(document.querySelector('input[type="file"]')).toBeNull()
     } finally {
       clickMock.mockRestore()
     }
