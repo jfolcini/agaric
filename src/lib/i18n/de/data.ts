@@ -134,7 +134,6 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Diesen Bereich exportieren',
   'data.exportCurrentSpaceLabel': 'Aktueller Bereich',
   'data.exportAllSpacesLabel': 'Alle Bereiche',
-  'data.exportSuccess': 'Exportiert als {{fileName}}',
   'data.exportFailed': 'Export fehlgeschlagen',
   'data.exportNoSpace': 'Export nicht möglich: Auf diesem Gerät ist kein Speicherplatz mehr frei.',
   'data.exportPartial': 'Export abgeschlossen, einige Elemente wurden übersprungen: {{detail}}',

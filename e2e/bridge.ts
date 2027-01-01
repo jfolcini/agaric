@@ -26,6 +26,8 @@ export const BRIDGE_BINARY = process.env['AGARIC_E2E_BRIDGE']
 export interface Bridge {
   /** What the page connects to. */
   readonly url: string
+  /** The Downloads folder of the app behind it, emptied by `reset`. */
+  readonly downloads: string
   /** One request; resolves with the reply's `ok`, rejects with its `err`. */
   request(op: string, fields?: Record<string, unknown>): Promise<unknown>
   /** Date every op of `blockId` in the open vault `days` ago, which no command does. */
@@ -89,6 +91,9 @@ export async function startBridge(binary: string, backgroundDelayMs = 0): Promis
     get url() {
       return current.url
     },
+    get downloads() {
+      return current.downloads
+    },
     request: (op, fields) => current.request(op, fields),
     backdate: (blockId, days) => current.backdate(blockId, days),
     asAnotherDevices: (blockId) => current.asAnotherDevices(blockId),
@@ -100,6 +105,7 @@ export async function startBridge(binary: string, backgroundDelayMs = 0): Promis
         await current.stop()
         current = await startSeededBridge(binary, backgroundDelayMs)
       }
+      await rm(current.downloads, { recursive: true, force: true })
       await current.request('reset')
     },
     stop: () => current.stop(),
@@ -137,6 +143,9 @@ async function startSeededBridge(binary: string, backgroundDelayMs: number): Pro
     stdio: ['pipe', 'pipe', 'inherit'],
     env: {
       ...process.env,
+      // What the app saves goes to this home's Downloads, not the developer's.
+      HOME: root,
+      XDG_CONFIG_HOME: path.join(root, 'config'),
       AGARIC_E2E_BACKGROUND_DELAY_MS: String(backgroundDelayMs),
       // The app's two seconds are most of what a test of the Markdown mirror would wait for.
       AGARIC_E2E_MIRROR_TICK_MS: '200',
@@ -176,6 +185,7 @@ async function startSeededBridge(binary: string, backgroundDelayMs: number): Pro
 
   return {
     url,
+    downloads: path.join(root, 'Downloads'),
     request,
     seededOn,
     backdate: (blockId, days) =>

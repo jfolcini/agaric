@@ -221,6 +221,8 @@ ulid = "3.0.0"
 # longer uses it directly.
 blake3 = "1.8.5"
 chrono = { version = "0.4.44", features = ["serde"] }
+# The space export's ZIP, files stored uncompressed: no codec feature is needed.
+zip = { version = "9", default-features = false, features = ["chrono"] }
 # Free space on the vault's disk, read before the daily snapshot copy (#6554).
 fs4 = { version = "1.1.0", default-features = false }
 tokio = { version = "1", features = ["sync", "macros", "rt", "time", "net", "io-util", "io-std", "signal"] }
@@ -428,8 +430,7 @@ tauri-plugin-autostart = "2"
 # tauri.conf.json).  Android updates by installing a newer
 # sideloaded APK, not through Tauri's updater.  The default `zip` feature
 # only unpacks the v1 `.msi.zip` / `.exe.zip` / `.AppImage.tar.gz`
-# payloads; release.yml ships the raw bundles, so it stays off and keeps
-# the `zip` crate out of the graph.
+# payloads; release.yml ships the raw bundles, so it stays off.
 tauri-plugin-updater = { version = "2.11.0", default-features = false, features = [
     "rustls-tls",
     "system-proxy",

@@ -3,10 +3,10 @@ import JSZip from 'jszip'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
-import { commands, type PropertyRow } from '@/lib/bindings'
+import { commands, type ExportedAttachment, type PropertyRow } from '@/lib/bindings'
 import { TAG_TABLE_KEY } from '@/lib/block-utils'
 import { namesPage, readColumnFilters } from '@/lib/column-filter'
-import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { pathParts } from '@/lib/page-tree'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
@@ -199,7 +199,10 @@ export function nameToFlatSegment(name: string): string {
  * once per referencing page).
  */
 export interface ExportGraphResult {
+  /** The ZIP without its attachments, which the save adds to it. */
   blob: Blob
+  /** The attachments to add, each at its path in the ZIP. */
+  attachments: ExportedAttachment[]
   /** Pages successfully written to the ZIP. */
   exportedPages: number
   /** Pages whose `export_page_markdown` call failed and were dropped. */
@@ -253,6 +256,7 @@ function buildExportReport(
 /** Per-space accumulation returned by {@link exportSpacePagesIntoZip}. */
 interface SpaceExportAccumulation {
   exportedPages: number
+  attachments: ExportedAttachment[]
   skippedPageEntries: SkippedPageEntry[]
   skippedAttachmentEntries: SkippedAttachmentEntry[]
 }
@@ -277,7 +281,8 @@ interface SpaceExportAccumulation {
  * silently overwritten in the output ZIP.
  *
  * Inline images (`attachment:<id>` refs) are not portable, so each
- * referenced attachment's bytes are emitted under `<pathPrefix>assets/` and the
+ * referenced attachment is listed for a path under `<pathPrefix>assets/`, where
+ * the save puts its file (`save_export_zip`), and the
  * markdown link is rewritten to a relative path (`![alt](../assets/<file>)`) so
  * the exported image renders in other tools.
  *
@@ -306,6 +311,7 @@ async function exportSpacePagesIntoZip(
   const emittedAssets = new Map<string, string | null>()
   // First page (zip path) each failed attachment id was seen in — for the report.
   const skippedAttachmentSeenIn = new Map<string, string>()
+  const attachments: ExportedAttachment[] = []
 
   // Export each page to markdown. Per-page failures are logged and skipped so a
   // single broken page does not reject the whole export — partial output is more
@@ -336,12 +342,13 @@ async function exportSpacePagesIntoZip(
     if (recordable && pathTitle(`${zipPath}.md`) !== title) titles[`${zipPath}.md`] = title
 
     // Rewrite `attachment:<id>` refs (both inline image links
-    // AND block-scoped file links) to portable asset paths, emitting the
-    // bytes into `<pathPrefix>assets/`. Done per page because the relative
+    // AND block-scoped file links) to portable asset paths, listing each
+    // attachment for `<pathPrefix>assets/`. Done per page because the relative
     // `../` prefix depends on this page's namespace depth.
     const rewritten = await rewriteAttachmentRefs(
       md,
       zip,
+      attachments,
       emittedAssets,
       relativePrefixForDepth(zipPath),
       pathPrefix,
@@ -390,7 +397,7 @@ async function exportSpacePagesIntoZip(
     zip.file(`${pathPrefix}${SPACE_FILE_PATH}`, JSON.stringify(space, null, 2))
   }
 
-  return { exportedPages, skippedPageEntries, skippedAttachmentEntries }
+  return { exportedPages, attachments, skippedPageEntries, skippedAttachmentEntries }
 }
 
 /** A tag's table without the filters that name a page: its id is another in the vault that imports it. */
@@ -488,10 +495,11 @@ export async function exportGraphAsZip(spaceId: string | null): Promise<ExportGr
   // zip) instead of dispatching a Global scope the backend rejects.
   const emptyAccumulation: SpaceExportAccumulation = {
     exportedPages: 0,
+    attachments: [],
     skippedPageEntries: [],
     skippedAttachmentEntries: [],
   }
-  const { exportedPages, skippedPageEntries, skippedAttachmentEntries } =
+  const { exportedPages, attachments, skippedPageEntries, skippedAttachmentEntries } =
     spaceId == null ? emptyAccumulation : await exportSpacePagesIntoZip(zip, spaceId, '')
 
   if (skippedPageEntries.length > 0 || skippedAttachmentEntries.length > 0) {
@@ -501,6 +509,7 @@ export async function exportGraphAsZip(spaceId: string | null): Promise<ExportGr
   const blob = await zip.generateAsync({ type: 'blob' })
   return {
     blob,
+    attachments,
     exportedPages,
     skippedPages: skippedPageEntries.length,
     skippedAttachments: skippedAttachmentEntries.length,
@@ -509,7 +518,10 @@ export async function exportGraphAsZip(spaceId: string | null): Promise<ExportGr
 
 /** Result of {@link exportAllSpacesAsZip}. */
 export interface ExportAllSpacesResult {
+  /** As {@link ExportGraphResult.blob}. */
   blob: Blob
+  /** As {@link ExportGraphResult.attachments}. */
+  attachments: ExportedAttachment[]
   /** Number of spaces enumerated by `listSpaces()`. `0` means the vault has
    * no spaces at all — the caller (DataTab) surfaces a distinct "nothing to
    * export" message for this case instead of silently downloading an empty
@@ -552,6 +564,7 @@ export async function exportAllSpacesAsZip(): Promise<ExportAllSpacesResult> {
 
   const folderNamesSeen = new Set<string>()
   let exportedPages = 0
+  const attachments: ExportedAttachment[] = []
   const allSkippedPages: SkippedPageEntry[] = []
   const allSkippedAttachments: SkippedAttachmentEntry[] = []
 
@@ -559,10 +572,12 @@ export async function exportAllSpacesAsZip(): Promise<ExportAllSpacesResult> {
     const folder = disambiguate(nameToFlatSegment(space.name), space.id, folderNamesSeen)
     const {
       exportedPages: spaceExportedPages,
+      attachments: spaceAttachments,
       skippedPageEntries,
       skippedAttachmentEntries,
     } = await exportSpacePagesIntoZip(zip, space.id, `${folder}/`, space.name)
     exportedPages += spaceExportedPages
+    attachments.push(...spaceAttachments)
     allSkippedPages.push(...skippedPageEntries)
     allSkippedAttachments.push(...skippedAttachmentEntries)
   }
@@ -574,6 +589,7 @@ export async function exportAllSpacesAsZip(): Promise<ExportAllSpacesResult> {
   const blob = await zip.generateAsync({ type: 'blob' })
   return {
     blob,
+    attachments,
     spaceCount: spaces.length,
     exportedPages,
     skippedPages: allSkippedPages.length,
@@ -622,15 +638,15 @@ interface RewriteAttachmentRefsResult {
  * Rewrite every `attachment:<id>` ref in `md` — both inline image links
  * (`![alt](attachment:<id>)`) and block-scoped file links
  * (`[label](attachment:<id>)`) — to a portable relative path into the
- * ZIP's `assets/` folder, emitting the attachment's bytes there once per id.
- * An attachment whose bytes/metadata cannot be read is left as its
+ * ZIP's `assets/` folder, listing the attachment in `attachments` once per id.
+ * An attachment whose file or metadata cannot be read is left as its
  * original ref (nothing dropped) and logged, and its id is reported back via
  * `skippedAttachmentIds` so the caller can count/report it instead of
  * the failure disappearing behind an unconditional export success. `relPrefix`
  * climbs from the page's folder depth back to the ZIP root (or, for the
  * all-spaces exporter, back to the space's own top-level folder — see
  * {@link exportSpacePagesIntoZip}) so the link resolves. `assetsPathPrefix`
- * is prepended to the ZIP entry the bytes are written under
+ * is prepended to the path the attachment is listed at
  * (`<assetsPathPrefix>assets/<file>`), so a per-space folder's assets land
  * nested inside that same folder rather than at the ZIP root; it does
  * NOT affect `relPrefix`, since the relative `../` hop count between a page
@@ -639,24 +655,29 @@ interface RewriteAttachmentRefsResult {
 async function rewriteAttachmentRefs(
   md: string,
   zip: JSZip,
+  attachments: ExportedAttachment[],
   emittedAssets: Map<string, string | null>,
   relPrefix: string,
   assetsPathPrefix: string,
 ): Promise<RewriteAttachmentRefsResult> {
   const ids = collectAttachmentIds(md)
 
-  // Emit each not-yet-emitted attachment's bytes once, caching the asset's
+  // List each not-yet-listed attachment once, caching the asset's
   // ZIP-relative path (or `null` on failure) so a repeat ref reuses it.
   for (const id of ids) {
     if (emittedAssets.has(id)) continue
     try {
       const meta = unwrap(await commands.readAttachmentMeta(id))
-      const bytes = await readAttachment(id)
+      unwrap(await commands.checkAttachmentFile(id))
       // A folder per attachment id, so two attachments sharing a filename
       // (e.g. `image.png`) never collide in `assets/`, and the file keeps its
       // name, which an import attaches it under.
       const assetPath = `${id}/${assetName(meta.filename)}`
-      zip.file(`${assetsPathPrefix}${ASSETS_DIR}/${assetPath}`, bytes)
+      zip.folder(`${assetsPathPrefix}${ASSETS_DIR}/${id}`)
+      attachments.push({
+        attachment_id: id,
+        path: `${assetsPathPrefix}${ASSETS_DIR}/${assetPath}`,
+      })
       emittedAssets.set(id, `${ASSETS_DIR}/${assetPath}`)
     } catch (err) {
       logger.warn('export-graph', 'attachment export failed', { attachmentId: id }, err)

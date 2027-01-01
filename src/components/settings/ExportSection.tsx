@@ -6,7 +6,6 @@
  * run/report independently.
  */
 
-import type { TFunction } from 'i18next'
 import { Download } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useState } from 'react'
@@ -16,23 +15,15 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SettingRow } from '@/components/ui/setting-row'
 import { isAppError } from '@/lib/app-error'
-import { saveBlob } from '@/lib/attachment-utils'
+import { saveExportZip } from '@/lib/attachment-utils'
 import { exportAllSpacesAsZip, exportGraphAsZip } from '@/lib/export-graph'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { isAndroid, isMac } from '@/lib/platform'
 import { sanitizeSpaceNameForFilename } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
 
 function exportFailureKey(err: unknown): string {
   return isAppError(err) && err.kind === 'storage_full' ? 'data.exportNoSpace' : 'data.exportFailed'
-}
-
-/** Names the saved file, and its folder where the backend chose it. */
-function sayExported(fileName: string, t: TFunction): void {
-  // Android's save has already said where the file went.
-  if (isAndroid()) return
-  notify.success(t(isMac() ? 'data.savedToDownloads' : 'data.exportSuccess', { fileName }))
 }
 
 export function ExportSection(): React.ReactElement {
@@ -49,7 +40,8 @@ export function ExportSection(): React.ReactElement {
   const handleExportAll = useCallback(async () => {
     setExporting(true)
     try {
-      const { blob, skippedPages, skippedAttachments } = await exportGraphAsZip(currentSpaceId)
+      const { blob, attachments, skippedPages, skippedAttachments } =
+        await exportGraphAsZip(currentSpaceId)
       const date = new Date().toISOString().slice(0, 10)
       // Include the active space name so a ZIP downloaded weeks
       // ago can still be matched to the space it came from. Skip the
@@ -58,12 +50,16 @@ export function ExportSection(): React.ReactElement {
       const activeSpace = availableSpaces.find((s) => s.id === currentSpaceId)
       const sanitizedSpaceName = sanitizeSpaceNameForFilename(activeSpace?.name ?? '')
       const spacePart = sanitizedSpaceName.length > 0 ? `${sanitizedSpaceName}-` : ''
-      const savedAs = await saveBlob(blob, `agaric-export-${spacePart}${date}.zip`)
+      const fileName = await saveExportZip(
+        blob,
+        attachments,
+        `agaric-export-${spacePart}${date}.zip`,
+      )
+      notify.success(t('data.savedToDownloads', { fileName }))
       // `exportGraphAsZip` no longer silently swallows per-page /
       // per-attachment failures behind an unconditional success: surface a
       // warning (with a details ledger already written into the ZIP as
-      // `.agaric/export-report.txt`) whenever anything was dropped, and keep the
-      // plain success toast for the happy (0-skipped) path unchanged.
+      // `.agaric/export-report.txt`) whenever anything was dropped.
       if (skippedPages > 0 || skippedAttachments > 0) {
         const details = [
           skippedPages > 0 ? t('data.exportSkippedPages', { count: skippedPages }) : null,
@@ -74,7 +70,7 @@ export function ExportSection(): React.ReactElement {
           .filter((d) => d !== null)
           .join('; ')
         notify.warning(t('data.exportPartial', { detail: details }))
-      } else sayExported(savedAs, t)
+      }
     } catch (err) {
       logger.error('DataSettingsTab', 'export failed', undefined, err)
       notify.error(t(exportFailureKey(err)))
@@ -89,7 +85,8 @@ export function ExportSection(): React.ReactElement {
   const handleExportAllSpaces = useCallback(async () => {
     setExportingAllSpaces(true)
     try {
-      const { blob, spaceCount, skippedPages, skippedAttachments } = await exportAllSpacesAsZip()
+      const { blob, attachments, spaceCount, skippedPages, skippedAttachments } =
+        await exportAllSpacesAsZip()
       // A vault with zero spaces has nothing to export — surface that
       // explicitly rather than silently downloading an empty ZIP with no
       // signal. NOTE: this must NOT `return` early — an early
@@ -100,7 +97,12 @@ export function ExportSection(): React.ReactElement {
         notify.warning(t('data.exportAllSpacesNoSpaces'))
       } else {
         const date = new Date().toISOString().slice(0, 10)
-        const savedAs = await saveBlob(blob, `agaric-export-all-spaces-${date}.zip`)
+        const fileName = await saveExportZip(
+          blob,
+          attachments,
+          `agaric-export-all-spaces-${date}.zip`,
+        )
+        notify.success(t('data.savedToDownloads', { fileName }))
         if (skippedPages > 0 || skippedAttachments > 0) {
           const details = [
             skippedPages > 0 ? t('data.exportSkippedPages', { count: skippedPages }) : null,
@@ -111,7 +113,7 @@ export function ExportSection(): React.ReactElement {
             .filter((d) => d !== null)
             .join('; ')
           notify.warning(t('data.exportPartial', { detail: details }))
-        } else sayExported(savedAs, t)
+        }
       }
     } catch (err) {
       logger.error('DataSettingsTab', 'export all spaces failed', undefined, err)

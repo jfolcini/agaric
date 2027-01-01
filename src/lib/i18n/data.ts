@@ -249,7 +249,6 @@ export const data: Record<string, string> = {
   'data.exportButton': 'Export this space',
   'data.exportCurrentSpaceLabel': 'Current space',
   'data.exportAllSpacesLabel': 'All spaces',
-  'data.exportSuccess': 'Exported as {{fileName}}',
   'data.exportFailed': 'Export failed',
   'data.exportNoSpace': "Couldn't export: there's no space left on this device.",
 

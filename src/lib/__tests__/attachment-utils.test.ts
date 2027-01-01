@@ -3,18 +3,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const mockReadAttachmentMeta = vi.hoisted(() => vi.fn())
 const mockReadAttachment = vi.hoisted(() => vi.fn())
 const mockSaveToDownloads = vi.hoisted(() => vi.fn())
+const mockSaveExportZip = vi.hoisted(() => vi.fn())
 const mockNotifyError = vi.hoisted(() => vi.fn())
 const mockNotifySuccess = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/bindings', () => ({
-  commands: { readAttachmentMeta: mockReadAttachmentMeta, saveToDownloads: mockSaveToDownloads },
+  commands: {
+    readAttachmentMeta: mockReadAttachmentMeta,
+    saveExportZip: mockSaveExportZip,
+    saveToDownloads: mockSaveToDownloads,
+  },
 }))
 vi.mock('@/lib/ipc-helpers', () => ({ readAttachment: mockReadAttachment }))
 vi.mock('@/lib/notify', () => ({
   notify: { error: mockNotifyError, success: mockNotifySuccess },
 }))
 
-import { openAttachmentLink, saveBlob } from '@/lib/attachment-utils'
+import { openAttachmentLink, saveBlob, saveExportZip } from '@/lib/attachment-utils'
 import { t } from '@/lib/i18n'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
 
@@ -71,6 +76,30 @@ describe('attachment-utils', () => {
 
       expect(downloads).toEqual([])
       expect(mockNotifyError).toHaveBeenCalledWith(t('attachments.loadFailed'))
+    })
+  })
+
+  describe('saveExportZip', () => {
+    const attachments = [{ attachment_id: '01A', path: 'assets/01A/a.png' }]
+
+    it('hands the backend the notes and the attachments it adds, and answers the saved name', async () => {
+      mockSaveExportZip.mockResolvedValueOnce({ status: 'ok', data: 'export (1).zip' })
+
+      await expect(saveExportZip(new Blob(['PK']), attachments, 'export.zip')).resolves.toBe(
+        'export (1).zip',
+      )
+
+      expect(mockSaveExportZip).toHaveBeenCalledExactlyOnceWith(
+        'export.zip',
+        btoa('PK'),
+        attachments,
+      )
+    })
+
+    it('rejects with what the backend refused', async () => {
+      const full = { kind: 'storage_full', message: 'The disk is full' }
+      mockSaveExportZip.mockResolvedValueOnce({ status: 'error', error: full })
+      await expect(saveExportZip(new Blob(['PK']), attachments, 'export.zip')).rejects.toBe(full)
     })
   })
 

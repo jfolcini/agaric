@@ -663,6 +663,38 @@ pub async fn read_attachment_meta_inner(
     Ok(row)
 }
 
+async fn attachment_fs_path(
+    pool: &SqlitePool,
+    attachment_id: &AttachmentId,
+) -> Result<String, AppError> {
+    let attachment_id_str = attachment_id.as_str();
+    sqlx::query_scalar!(
+        "SELECT fs_path FROM attachments WHERE id = ?",
+        attachment_id_str
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("attachment '{attachment_id}'")))
+}
+
+/// Reads an attachment's file through, keeping none of it: what
+/// [`read_attachment_inner`] refuses, this refuses. The ZIP export asks before
+/// it links a page to the file, which [`super::export_zip`] copies later.
+///
+/// # Errors
+///
+/// As [`read_attachment_inner`].
+#[instrument(skip(pool, app_data_dir), err(level = "info"))]
+pub async fn check_attachment_file_inner(
+    pool: &SqlitePool,
+    app_data_dir: &Path,
+    attachment_id: AttachmentId,
+) -> Result<(), AppError> {
+    let fs_path = attachment_fs_path(pool, &attachment_id).await?;
+    agaric_sync::sync_files::read_attachment_file_metadata(app_data_dir, &fs_path).await?;
+    Ok(())
+}
+
 /// Read an attachment's raw bytes by ID.
 ///
 /// The render path calls this and wraps the bytes in a `blob:` URL (the CSP
@@ -679,14 +711,7 @@ pub async fn read_attachment_inner(
     app_data_dir: &Path,
     attachment_id: AttachmentId,
 ) -> Result<Vec<u8>, AppError> {
-    let attachment_id_str = attachment_id.as_str();
-    let fs_path = sqlx::query_scalar!(
-        "SELECT fs_path FROM attachments WHERE id = ?",
-        attachment_id_str
-    )
-    .fetch_optional(pool)
-    .await?
-    .ok_or_else(|| AppError::NotFound(format!("attachment '{attachment_id}'")))?;
+    let fs_path = attachment_fs_path(pool, &attachment_id).await?;
 
     // Synchronous std::fs read on the blocking pool (H).
     let dir = app_data_dir.to_path_buf();
@@ -1167,6 +1192,20 @@ pub async fn read_attachment_meta(
     attachment_id: AttachmentId,
 ) -> Result<AttachmentRow, AppError> {
     read_attachment_meta_inner(&pool.0, attachment_id)
+        .await
+        .map_err(sanitize_internal_error)
+}
+
+/// Tauri command: refuse an attachment whose file cannot be read. Delegates to
+/// [`check_attachment_file_inner`].
+#[tauri::command]
+pub async fn check_attachment_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    pool: State<'_, ReadPool>,
+    attachment_id: AttachmentId,
+) -> Result<(), AppError> {
+    let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
+    check_attachment_file_inner(&pool.0, &app_data_dir, attachment_id)
         .await
         .map_err(sanitize_internal_error)
 }

@@ -15,7 +15,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { type TypedInvokeHandlers, stubInvoke } from '@/__tests__/helpers/invoke'
@@ -23,12 +23,12 @@ import { DataTab } from '@/components/settings/DataTab'
 import { __resetImportRunnerForTests } from '@/components/settings/useImportRunner'
 import type { SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useSpaceStore } from '@/stores/space'
 
 const mockExportGraphAsZip = vi.fn()
 const mockExportAllSpacesAsZip = vi.fn()
-const mockDownloadBlob = vi.fn()
+const mockSaveExportZip = vi.fn()
+const ATTACHMENTS = [{ attachment_id: 'A1', path: 'assets/A1/a.png' }]
 
 vi.mock('@/lib/export-graph', () => ({
   exportGraphAsZip: (...args: unknown[]) => mockExportGraphAsZip(...args),
@@ -36,7 +36,7 @@ vi.mock('@/lib/export-graph', () => ({
 }))
 vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/attachment-utils')>()),
-  saveBlob: (...args: unknown[]) => mockDownloadBlob(...args),
+  saveExportZip: (...args: unknown[]) => mockSaveExportZip(...args),
 }))
 
 const mockImportMarkdown = vi.fn()
@@ -182,7 +182,7 @@ beforeEach(() => {
   // / `mockResolvedValueOnce` impls. A test that leaves an unconsumed `once`
   // (e.g. the cancel test, whose 2nd file is never reached) would bleed it
   // into the next test — reset the implementation queue explicitly.
-  mockDownloadBlob.mockResolvedValue('saved.zip')
+  mockSaveExportZip.mockResolvedValue('saved.zip')
   mockImportMarkdown.mockReset()
   mockImportBibliography.mockReset()
   mockResolvePageTitle.mockReset()
@@ -481,6 +481,7 @@ describe('DataTab', () => {
     const mockBlob = new Blob(['zip'], { type: 'application/zip' })
     mockExportGraphAsZip.mockResolvedValueOnce({
       blob: mockBlob,
+      attachments: ATTACHMENTS,
       exportedPages: 1,
       skippedPages: 0,
       skippedAttachments: 0,
@@ -493,11 +494,12 @@ describe('DataTab', () => {
 
     await waitFor(() => {
       expect(mockExportGraphAsZip).toHaveBeenCalled()
-      expect(mockDownloadBlob).toHaveBeenCalledWith(
+      expect(mockSaveExportZip).toHaveBeenCalledWith(
         mockBlob,
+        ATTACHMENTS,
         expect.stringMatching(/agaric-export-.+\.zip/),
       )
-      expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
+      expect(toast.success).toHaveBeenCalledWith('Saved saved.zip to Downloads')
     })
   })
 
@@ -506,6 +508,7 @@ describe('DataTab', () => {
     const mockBlob = new Blob(['zip'], { type: 'application/zip' })
     mockExportGraphAsZip.mockResolvedValueOnce({
       blob: mockBlob,
+      attachments: ATTACHMENTS,
       exportedPages: 1,
       skippedPages: 0,
       skippedAttachments: 0,
@@ -528,107 +531,14 @@ describe('DataTab', () => {
     await user.click(exportBtn)
 
     await waitFor(() => {
-      expect(mockDownloadBlob).toHaveBeenCalledWith(
+      expect(mockSaveExportZip).toHaveBeenCalledWith(
         mockBlob,
+        ATTACHMENTS,
         // Sanitized: lowercased, non-alphanumeric runs collapsed to `-`,
         // leading/trailing dashes trimmed. So "🌟 My Project" becomes
         // "my-project" in the filename.
         expect.stringMatching(/^agaric-export-my-project-\d{4}-\d{2}-\d{2}\.zip$/),
       )
-    })
-  })
-
-  it('names the folder too on a Mac, where the backend saves to Downloads', async () => {
-    const userAgent = vi
-      .spyOn(navigator, 'userAgent', 'get')
-      .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')
-    onTestFinished(() => {
-      userAgent.mockRestore()
-      __resetPlatformCacheForTests()
-    })
-    __resetPlatformCacheForTests()
-    mockExportGraphAsZip.mockResolvedValueOnce({
-      blob: new Blob(['zip']),
-      exportedPages: 1,
-      skippedPages: 0,
-      skippedAttachments: 0,
-    })
-    render(<DataTab />)
-    await userEvent.setup().click(screen.getByRole('button', { name: t('data.exportButton') }))
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        t('data.savedToDownloads', { fileName: 'saved.zip' }),
-      ),
-    )
-  })
-
-  // Android saves through the backend, so the rows work there. The save
-  // itself says where the file went, so the export adds no second toast.
-  describe('on Android (#6546)', () => {
-    let userAgent: ReturnType<typeof vi.spyOn>
-
-    beforeEach(() => {
-      userAgent = vi
-        .spyOn(navigator, 'userAgent', 'get')
-        .mockReturnValue(
-          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
-        )
-      __resetPlatformCacheForTests()
-    })
-
-    afterEach(() => {
-      userAgent.mockRestore()
-      __resetPlatformCacheForTests()
-    })
-
-    it.each([
-      [
-        t('data.exportButton'),
-        () =>
-          mockExportGraphAsZip.mockResolvedValueOnce({
-            blob: new Blob(['zip']),
-            skippedPages: 0,
-            skippedAttachments: 0,
-          }),
-      ],
-      [
-        t('data.exportAllSpacesButton'),
-        () =>
-          mockExportAllSpacesAsZip.mockResolvedValueOnce({
-            blob: new Blob(['zip']),
-            spaceCount: 2,
-            skippedPages: 0,
-            skippedAttachments: 0,
-          }),
-      ],
-    ])('%s is enabled, saves, and leaves the success toast to the save', async (name, build) => {
-      const user = userEvent.setup()
-      build()
-      render(<DataTab />)
-      const button = screen.getByRole('button', { name })
-      expect(button).toBeEnabled()
-
-      await user.click(button)
-
-      await waitFor(() => expect(mockDownloadBlob).toHaveBeenCalledTimes(1))
-      // The button is enabled again once the handler, toast and all, has run.
-      await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled())
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
-    it('still warns when an export skipped pages', async () => {
-      const user = userEvent.setup()
-      mockExportGraphAsZip.mockResolvedValueOnce({
-        blob: new Blob(['zip']),
-        skippedPages: 2,
-        skippedAttachments: 0,
-      })
-      render(<DataTab />)
-
-      await user.click(screen.getByRole('button', { name: t('data.exportButton') }))
-
-      await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1))
     })
   })
 
@@ -674,11 +584,12 @@ describe('DataTab', () => {
     const user = userEvent.setup()
     build.mockResolvedValueOnce({
       blob: new Blob(['zip']),
+      attachments: ATTACHMENTS,
       spaceCount: 1,
       skippedPages: 0,
       skippedAttachments: 0,
     })
-    mockDownloadBlob.mockRejectedValueOnce(new Error('disk full'))
+    mockSaveExportZip.mockRejectedValueOnce(new Error('disk full'))
 
     render(<DataTab />)
     await user.click(screen.getByRole('button', { name }))
@@ -691,13 +602,13 @@ describe('DataTab', () => {
 
   // `exportGraphAsZip` no longer silently reports success when it
   // dropped pages/attachments: the caller must surface a warning toast (still
-  // downloading the ZIP, which carries its own `export-report.txt`) instead
-  // of the plain success toast.
-  it('shows a warning toast (not the plain success toast) when pages/attachments were skipped (#2965)', async () => {
+  // saving the ZIP, which carries its own `export-report.txt`).
+  it('shows a warning toast beside where the ZIP went when pages/attachments were skipped (#2965)', async () => {
     const user = userEvent.setup()
     const mockBlob = new Blob(['zip'], { type: 'application/zip' })
     mockExportGraphAsZip.mockResolvedValueOnce({
       blob: mockBlob,
+      attachments: ATTACHMENTS,
       exportedPages: 2,
       skippedPages: 2,
       skippedAttachments: 1,
@@ -710,15 +621,17 @@ describe('DataTab', () => {
 
     await waitFor(() => {
       // Still downloads the (partial) ZIP.
-      expect(mockDownloadBlob).toHaveBeenCalledWith(
+      expect(mockSaveExportZip).toHaveBeenCalledWith(
         mockBlob,
+        ATTACHMENTS,
         expect.stringMatching(/agaric-export-.+\.zip/),
       )
       expect(toast.warning).toHaveBeenCalledWith(
         'Export finished with some items skipped: 2 pages skipped; 1 attachment skipped',
       )
     })
-    expect(toast.success).not.toHaveBeenCalled()
+    // Nothing else on the screen names the ZIP or its folder.
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Saved saved.zip to Downloads')
   })
 
   // The zero-skipped (happy) path must be unchanged: plain success
@@ -728,6 +641,7 @@ describe('DataTab', () => {
     const mockBlob = new Blob(['zip'], { type: 'application/zip' })
     mockExportGraphAsZip.mockResolvedValueOnce({
       blob: mockBlob,
+      attachments: ATTACHMENTS,
       exportedPages: 3,
       skippedPages: 0,
       skippedAttachments: 0,
@@ -739,7 +653,7 @@ describe('DataTab', () => {
     await user.click(exportBtn)
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
+      expect(toast.success).toHaveBeenCalledWith('Saved saved.zip to Downloads')
     })
     expect(toast.warning).not.toHaveBeenCalled()
   })
@@ -753,6 +667,7 @@ describe('DataTab', () => {
       const mockBlob = new Blob(['zip'], { type: 'application/zip' })
       mockExportAllSpacesAsZip.mockResolvedValueOnce({
         blob: mockBlob,
+        attachments: ATTACHMENTS,
         spaceCount: 2,
         exportedPages: 5,
         skippedPages: 0,
@@ -766,11 +681,12 @@ describe('DataTab', () => {
 
       await waitFor(() => {
         expect(mockExportAllSpacesAsZip).toHaveBeenCalled()
-        expect(mockDownloadBlob).toHaveBeenCalledWith(
+        expect(mockSaveExportZip).toHaveBeenCalledWith(
           mockBlob,
+          ATTACHMENTS,
           expect.stringMatching(/agaric-export-all-spaces-\d{4}-\d{2}-\d{2}\.zip/),
         )
-        expect(toast.success).toHaveBeenCalledWith('Exported as saved.zip')
+        expect(toast.success).toHaveBeenCalledWith('Saved saved.zip to Downloads')
       })
       // The single-space exporter is a fully separate action — clicking the
       // all-spaces button must never invoke it.
@@ -782,6 +698,7 @@ describe('DataTab', () => {
       const mockBlob = new Blob(['zip'], { type: 'application/zip' })
       mockExportGraphAsZip.mockResolvedValueOnce({
         blob: mockBlob,
+        attachments: ATTACHMENTS,
         exportedPages: 1,
         skippedPages: 0,
         skippedAttachments: 0,
@@ -816,7 +733,7 @@ describe('DataTab', () => {
       await waitFor(() => {
         expect(toast.warning).toHaveBeenCalledWith('No spaces to export')
       })
-      expect(mockDownloadBlob).not.toHaveBeenCalled()
+      expect(mockSaveExportZip).not.toHaveBeenCalled()
       expect(toast.success).not.toHaveBeenCalled()
       // Regression guard: the zero-spaces branch must re-enable the button
       // (not strand it disabled/loading forever) — a prior version of this
@@ -832,6 +749,7 @@ describe('DataTab', () => {
       const mockBlob = new Blob(['zip'], { type: 'application/zip' })
       mockExportAllSpacesAsZip.mockResolvedValueOnce({
         blob: mockBlob,
+        attachments: ATTACHMENTS,
         spaceCount: 2,
         exportedPages: 3,
         skippedPages: 1,
@@ -844,12 +762,13 @@ describe('DataTab', () => {
       await user.click(exportAllSpacesBtn)
 
       await waitFor(() => {
-        expect(mockDownloadBlob).toHaveBeenCalledWith(mockBlob, expect.any(String))
+        expect(mockSaveExportZip).toHaveBeenCalledWith(mockBlob, ATTACHMENTS, expect.any(String))
         expect(toast.warning).toHaveBeenCalledWith(
           'Export finished with some items skipped: 1 page skipped; 2 attachments skipped',
         )
       })
-      expect(toast.success).not.toHaveBeenCalled()
+      // Nothing else on the screen names the ZIP or its folder.
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith('Saved saved.zip to Downloads')
     })
 
     it('shows an error toast on export-all-spaces failure', async () => {
@@ -864,7 +783,7 @@ describe('DataTab', () => {
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalledWith('Export failed')
       })
-      expect(mockDownloadBlob).not.toHaveBeenCalled()
+      expect(mockSaveExportZip).not.toHaveBeenCalled()
     })
 
     it('has no a11y violations in the export card with the new button present', async () => {

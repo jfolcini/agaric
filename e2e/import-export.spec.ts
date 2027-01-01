@@ -4,13 +4,13 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { Page } from '@playwright/test'
-import JSZip from 'jszip'
 
 import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   closePageProperties,
   expect,
+  exportedZip,
   getInvokeCalls,
   importFile,
   importFolder,
@@ -38,8 +38,8 @@ import {
  *  4. Export includes tags and links — the export names them (backend only)
  *  5. Round-trip fidelity — export a page, verify content matches original blocks
  *  6. Export all pages as ZIP — trigger Settings → Data → "Export this space",
- *     capture the real browser download, and unzip it (via the same `jszip`
- *     package the app itself uses) to assert the namespace hierarchy round-trips.
+ *     and unzip what it saved (via the same `jszip` package the app itself
+ *     uses) to assert the namespace hierarchy round-trips.
  *  7. Import warning summary — the mock's `import_markdown` handler always
  *     appends one representative parse warning (handlers.ts, "dev-preview mock:
  *     attachments are not imported"); assert the result panel's warnings
@@ -151,38 +151,34 @@ test.describe('Export page as markdown @markdown @pages', () => {
 // 1b. Export all pages as ZIP
 // ===========================================================================
 //
-// `handleExportAll` (ExportSection.tsx) calls `exportGraphAsZip` (src/lib/export-graph.ts),
-// which is REAL, unmocked client-side code: it lists pages via the
-// `list_all_pages_in_space` IPC, exports each via `export_page_markdown`, zips
-// them with the real `jszip` package, and triggers a real browser download via
-// an `<a download>` click. None of that is mocked, so — unlike most of this
-// suite — the resulting ZIP is a genuine downloadable artifact Playwright can
-// intercept with `page.waitForEvent('download')` and unzip for real (using the
-// same `jszip` package, imported directly into this Node-side spec).
+// `exportGraphAsZip` (src/lib/export-graph.ts) is unmocked client-side code: it
+// lists pages via `list_all_pages_in_space`, exports each via
+// `export_page_markdown` and zips them with the real `jszip` package. The ZIP is
+// then saved by `save_export_zip`: a file on the bridge, recorded on the mock.
 
 test.describe('Export all pages as ZIP @markdown', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
 
-  test('Export this space downloads a ZIP whose entries mirror the page set', async ({ page }) => {
+  test('Export this space saves a ZIP whose entries mirror the page set', async ({
+    page,
+    bridge,
+  }) => {
     await installIpcRecorder(page)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('tab', { name: 'Data' }).click()
     await expect(page.locator('[data-testid="export-panel-title"]')).toBeVisible()
 
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Export this space', exact: true }).click(),
-    ])
+    const { fileName, zip } = await exportedZip(
+      page,
+      bridge,
+      page.getByRole('button', { name: 'Export this space', exact: true }),
+    )
 
-    // Filename: `agaric-export-<space>-<date>.zip` (DataTab.tsx handleExportAll).
+    // Filename: `agaric-export-<space>-<date>.zip` (ExportSection.tsx handleExportAll).
     // The active (only) mock space is "Personal" -> sanitized "personal".
-    expect(download.suggestedFilename()).toMatch(/^agaric-export-personal-\d{4}-\d{2}-\d{2}\.zip$/)
-
-    await expect(page.getByText(`Exported as ${download.suggestedFilename()}`)).toBeVisible({
-      timeout: 5000,
-    })
+    expect(fileName).toMatch(/^agaric-export-personal-\d{4}-\d{2}-\d{2}\.zip$/)
 
     // Real IPC calls fired: one page listing, then one export per page.
     const listCalls = await getInvokeCalls(page, 'list_all_pages_in_space')
@@ -194,18 +190,8 @@ test.describe('Export all pages as ZIP @markdown', () => {
     // row, so it is exported like any other page).
     expect(exportCalls.length).toBe(6)
 
-    // Unzip the REAL downloaded bytes (not a mock) and assert the namespace
-    // hierarchy round-trips: every page title becomes `<title>.md` at the
-    // ZIP root (none of the seed pages are namespaced with `/`).
-    const stream = await download.createReadStream()
-    expect(stream).not.toBeNull()
-    const chunks: Buffer[] = []
-    await new Promise<void>((resolve, reject) => {
-      stream?.on('data', (chunk: Buffer) => chunks.push(chunk))
-      stream?.on('end', () => resolve())
-      stream?.on('error', reject)
-    })
-    const zip = await JSZip.loadAsync(Buffer.concat(chunks))
+    // The namespace hierarchy round-trips: every page title becomes
+    // `<title>.md` at the ZIP root (none of the seed pages are namespaced with `/`).
     const todayStr = localDateStr(new Date())
     const names = Object.keys(zip.files).toSorted()
     expect(names).toEqual(
