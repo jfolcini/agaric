@@ -7,7 +7,15 @@
 
 import { devices, type Page } from '@playwright/test'
 
-import { expect, focusBlockById, openPageMobile, test, waitForBoot } from './helpers'
+import {
+  answerHeld,
+  expect,
+  focusBlockById,
+  holdAnswer,
+  openPageMobile,
+  test,
+  waitForBoot,
+} from './helpers'
 import { backendTexts, caret, PAGE_EDITOR, seedPage } from './page-mode'
 
 const { hasTouch, isMobile, userAgent, viewport } = devices['Pixel 7']
@@ -41,6 +49,84 @@ async function open(page: Page, inPageMode: boolean, line: string, offset: numbe
   }
   return pageId
 }
+
+/** Types `words` as an on-screen keyboard does: for each letter a key, and the word so far. */
+async function compose(page: Page, words: string): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  const key = { key: 'Unidentified', windowsVirtualKeyCode: 229 }
+  const press = (letter: () => Promise<unknown>) =>
+    Promise.all([
+      cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key }),
+      letter(),
+      cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
+    ])
+  for (const [i, word] of words.split(' ').entries()) {
+    if (i > 0) await press(() => cdp.send('Input.insertText', { text: ' ' }))
+    for (let end = 1; end <= word.length; end++) {
+      const text = word.slice(0, end)
+      await press(() =>
+        cdp.send('Input.imeSetComposition', { text, selectionStart: end, selectionEnd: end }),
+      )
+      // The next key comes once the page has settled.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    }
+    await cdp.send('Input.insertText', { text: word })
+  }
+}
+
+test.describe('a word composed on an on-screen keyboard @editor @mobile', () => {
+  test.beforeEach(({ page }) => waitForBoot(page))
+
+  for (const { where, typed, stored } of [
+    { where: 'an empty numbered line', typed: '1. ', stored: 'oak' },
+    { where: 'an empty bulleted line', typed: '- ', stored: 'oak' },
+    { where: 'an empty heading', typed: '# ', stored: '# oak' },
+    { where: 'an empty quote', typed: '> ', stored: '> oak' },
+    { where: 'the end of a bold word', typed: 'go **word**', stored: 'go **word**oak' },
+  ])
+    test(`goes into ${where} once`, async ({ page }) => {
+      const pageId = await open(page, false, '', 0)
+      await page.keyboard.type(typed)
+      await compose(page, 'oak')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => backendTexts(page, pageId)).toEqual([stored])
+    })
+
+  test('goes behind an equation once', async ({ page }) => {
+    const pageId = await open(page, false, 'go $x^2$', 'go '.length + 1)
+    await compose(page, 'oak')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['go $x^2$oak'])
+  })
+
+  for (const inPageMode of [false, true])
+    test(`goes behind a chip once, in ${inPageMode ? 'page mode' : 'a block'}`, async ({
+      page,
+    }) => {
+      const { pageId: errands } = await seedPage(page, 'Errands', [[0, 'Post office']])
+      const pageId = await open(page, inPageMode, `go [[${errands}]]`, 'go '.length + 1)
+      await compose(page, 'oak')
+      await expect.poll(() => backendTexts(page, pageId)).toEqual([`go [[${errands}]]oak`])
+    })
+
+  for (const marker of ['- ', '1. '])
+    test(`goes behind a list still being pasted into an empty '${marker}' line`, async ({
+      page,
+    }) => {
+      const pageId = await open(page, false, '', 0)
+      await page.keyboard.type(marker)
+      await holdAnswer(page, 'paste_blocks')
+      await page.locator(BLOCK_EDITOR).evaluate((dom) => {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', '- Apples\n- Plums')
+        dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
+      })
+      await compose(page, 'oak elm')
+      await answerHeld(page)
+      await expect(page.locator(BLOCK_EDITOR)).toContainText('Plumsoak elm')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => backendTexts(page, pageId)).toEqual(['Apples', 'Plumsoak elm'])
+    })
+})
 
 for (const inPageMode of [false, true]) {
   const where = inPageMode ? 'page mode' : 'a block'

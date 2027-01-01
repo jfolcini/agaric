@@ -31,12 +31,16 @@ function padLine(view: EditorView): (() => void) | undefined {
   // More than Chromium can count: each part of an equation can add a line break at either end.
   const characters = line.textContent.length + 2 * line.querySelectorAll('*').length
   const padding = document.createTextNode('\u200B'.repeat(characters))
+  const range = document.createRange()
+  range.setStart(line, 0)
+  range.setEnd(node, offset)
+  const before = range.toString().length
   // It would read the padding as typed.
   ;(view as Observed).domObserver.stop()
   line.prepend(padding)
-  // Chromium has lost the caret at times, and then puts none back. Without a character before the
-  // caret a Backspace is not heard.
-  getSelection()?.collapse(padding, 1)
+  // Chromium has lost the caret at times, and then puts none back. As far into the line as it was,
+  // since Chromium counts from there where the keyboard's next letter or Backspace goes.
+  getSelection()?.collapse(padding, before)
   return () => {
     padding.remove()
     // Puts the page's caret where the editor has it, and watches the page again.
@@ -78,8 +82,11 @@ function createCaretBehindChipPlugin(): Plugin {
         },
         compositionend: pad,
         keydown(view, { key }) {
-          // A key of the on-screen keyboard's. The line of a word being composed is the keyboard's.
-          if (key === 'Unidentified' && !view.composing) pad(view)
+          // Of the on-screen keyboard's keys, Enter in an empty line loses the caret.
+          const isEmptyLine = view.state.selection.$from.parent.content.size === 0
+          // What is typed while a paste is under way is in the page alone.
+          const isInText = getSelection()?.focusNode?.nodeType === Node.TEXT_NODE
+          if (key === 'Unidentified' && isEmptyLine && !isInText && !view.composing) pad(view)
         },
         // What moves the caret. The keyboard lets go of its word then, and Chromium of the caret.
         keyup(view, { key }) {
