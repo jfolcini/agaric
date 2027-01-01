@@ -1922,14 +1922,14 @@ stages = ["manual"]
 # git-fixture-isolation (#3722 meta-guard): fixing ONE script that ran git in
 # a throwaway fixture without the shared scrub does not fix the CLASS — four
 # scripts independently reinvented the same `unset GIT_DIR …` block, and a
-# fifth (#3736) shipped with NO scrub at all before being migrated. This scans every `.sh` and `.mjs` file under
-# scripts/ and fails a commit that either hand-rolls its own git-environment
-# scrub instead of using the shared helper for its language, or builds a git
-# fixture (`git init`, in a command line or an argv array) without wiring
-# itself to that helper at all. `.mjs` joined the scan in #4015:
-# the scanner was `.sh`-only, and a `.mjs` self-test added in #3962 duly
-# leaked, enumerating the real repository's 4,610 paths in place of its
-# 8-file fixture with every assertion green. `always_run`
+# fifth (#3736) shipped with NO scrub at all before being migrated. This scans
+# every `.sh` and `.mjs` file under scripts/ and fails a commit that either
+# hand-rolls its own git-environment scrub instead of using the shared helper
+# for its language, or builds a git fixture (`git init`, in a command line or an
+# argv array) without wiring itself to that helper at all. `.mjs` joined the
+# scan in #4015: the scanner was `.sh`-only, and a `.mjs` self-test added in
+# #3962 duly leaked, enumerating the real repository's 4,610 paths in place of
+# its 8-file fixture with every assertion green. `always_run`
 # because this is a whole-tree scan (pass_filenames = false) whose job is
 # partly to catch a DELETION — e.g. a script's sourcing line getting
 # stripped while its fixture code stays — and prek's changed-file set

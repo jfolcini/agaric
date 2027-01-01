@@ -624,16 +624,17 @@ describe('exportGraphAsZip', () => {
 
   it('reports a CLEAN empty result (no skips, no export-report.txt) with no active space (b1)', async () => {
     // The no-active-space short-circuit substitutes a hand-built empty
-    // accumulation for the real per-space export. Its two entry lists must be
+    // accumulation for the real per-space export. Its lists must be
     // genuinely EMPTY, not merely present: a non-empty stand-in would be
-    // reported to the caller as skipped work that never existed, and would
-    // additionally cause an `export-report.txt` to be written into an
-    // otherwise-empty ZIP.
+    // reported to the caller as skipped work that never existed or as files for
+    // the save to add, and would additionally cause an `export-report.txt` to be
+    // written into an otherwise-empty ZIP.
     stubExport({})
 
     const result = await exportGraphAsZip(null)
 
     expect(result.exportedPages).toBe(0)
+    expect(result.attachments).toEqual([])
     expect(result.skippedPages).toBe(0)
     expect(result.skippedAttachments).toBe(0)
 

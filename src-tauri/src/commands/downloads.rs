@@ -286,4 +286,14 @@ mod tests {
             save_to_downloads_inner(&dir.path().join("gone"), "a.md", holding(b"x")).unwrap_err();
         assert!(matches!(err, AppError::Io(_)), "{err:?}");
     }
+
+    /// Only a taken name is numbered: any other refusal would repeat for every number.
+    #[test]
+    fn a_name_the_disk_refuses_is_an_io_error_and_leaves_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let too_long = format!("{}.zip", "a".repeat(300));
+        let err = save_to_downloads_inner(dir.path(), &too_long, holding(b"x")).unwrap_err();
+        assert!(matches!(err, AppError::Io(_)), "{err:?}");
+        assert_eq!(names(dir.path()), Vec::<String>::new());
+    }
 }
