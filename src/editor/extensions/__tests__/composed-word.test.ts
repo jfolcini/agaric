@@ -2,7 +2,7 @@
 
 import { renderHook, waitFor } from '@testing-library/react'
 import { Editor } from '@tiptap/core'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { linesContent, sourceBufferExtensions } from '@/editor/source-buffer'
@@ -125,6 +125,46 @@ describe.each([
     editor.commands.insertContentAt({ from: 4, to: 7 }, '🥰')
 
     expect(editor.view.dom).toHaveAttribute('inputmode', 'text')
+  })
+})
+
+describe('the word the keyboard takes up', () => {
+  /** The caret at the line's end, typing there in `marks`; the text node it is behind. */
+  async function takeUp(
+    line: string,
+    marks: string[],
+    event = 'compositionstart',
+  ): Promise<Node | null | undefined> {
+    await start(blockEditor, line)
+    const { schema, doc, tr } = editor.state
+    const end = TextSelection.create(doc, doc.content.size - 1)
+    const stored = marks.map((name) => schema.mark(name))
+    editor.view.dispatch(tr.setSelection(end).setStoredMarks(stored))
+    const text = [...editor.view.dom.querySelectorAll('p, strong')].at(-1)?.firstChild
+    editor.view.dom.dispatchEvent(new CompositionEvent(event, { bubbles: true }))
+    return text
+  }
+
+  // Redrawn, it would restart the keyboard, which would take it up again, without end.
+  it.each([
+    ['go **on**', []],
+    ['go on', ['bold']],
+  ])('is not redrawn at the end of %s', async (line, marks) => {
+    const text = await takeUp(line, marks)
+    expect(editor.view.composing).toBe(true)
+    expect(text?.isConnected).toBe(true)
+    expect(editor.view.dom.querySelector('img')).toBeNull()
+  })
+
+  it('is not redrawn by its next letter after a rest', async () => {
+    const text = await takeUp('go **on**', [], 'compositionupdate')
+    expect(text?.isConnected).toBe(true)
+    expect(editor.view.dom.querySelector('img')).toBeNull()
+  })
+
+  it.each(['go ', ''])('has its formatting ready where no word is, behind “%s”', async (line) => {
+    await takeUp(line, ['bold'])
+    expect(editor.view.dom.querySelector('strong > img')).not.toBeNull()
   })
 })
 

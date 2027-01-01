@@ -837,6 +837,10 @@
 .ProseMirror .md-reveal-syntax-marker {
   @apply text-muted-foreground select-none;
 }
+/* On Android (`markerDom`). */
+.ProseMirror [data-drawn-text]::before {
+  content: attr(data-drawn-text);
+}
 
 /* #5691 — a code block's opening fence and display math's `$$`, drawn by the block's
    own element, small in the padding of its corner: opening it moves nothing. Generated content is no
