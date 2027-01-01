@@ -27,11 +27,9 @@ pub fn use_gnome_monospace<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) 
             return;
         };
         MainContext::default().spawn_local(async move {
-            let font = match bus_get_future(BusType::Session).await {
-                Ok(bus) => monospace_font_name(&bus).await,
-                Err(e) => Err(e),
-            };
-            match font {
+            let font =
+                async { monospace_font_name(&bus_get_future(BusType::Session).await?).await };
+            match font.await {
                 Ok(font) => {
                     // The setting has a style and a size too.
                     if let Some(family) = FontDescription::from_string(&font).family() {
