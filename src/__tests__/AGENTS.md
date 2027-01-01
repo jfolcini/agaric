@@ -90,7 +90,7 @@ Changing `src/lib/tauri-mock/`: [`e2e/AGENTS.md` § The mock is a contract](../.
 ## Quality standards
 
 1. **Determinism.** No random data in assertions; date-dependent assertions compute the expected value.
-2. **Isolation.** Reset stores and module-level state (counters, caches, debounce timers: the module's `_reset…ForTest()`) and `localStorage.clear()` in `beforeEach`; `vi.clearAllMocks()` on every test; pair `vi.useFakeTimers()` with `vi.useRealTimers()` in `afterEach`. A module timer or queue that can fire after a file's last test is reset in the shared `afterEach` of `src/test-setup.ts` (as `__resetAnnouncerForTests` is): firing after teardown, it fails the shard while every test passed.
+2. **Isolation.** `src/test-setup.ts` resets every store and empties both storages before each test; reset module-level state (counters, caches, debounce timers: the module's `_reset…ForTest()`) in `beforeEach`; `vi.clearAllMocks()` on every test; pair `vi.useFakeTimers()` with `vi.useRealTimers()` in `afterEach`. A module timer or queue that can fire after a file's last test is reset in the shared `afterEach` of `src/test-setup.ts` (as `__resetAnnouncerForTests` is): firing after teardown, it fails the shard while every test passed.
 3. **Debounces** use `vi.useFakeTimers()` + `vi.advanceTimersByTime()`, never a real wait.
 4. **Call assertions are exact.** Where a test asserts an `invoke`, pin the exact args, `null` vs `undefined` included.
 5. **i18n.** Assert on `t('key')`, not English strings.
