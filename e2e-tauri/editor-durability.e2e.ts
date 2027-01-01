@@ -8,6 +8,8 @@
 //   `<audio controls>` whose `src` is a `blob:` URL of `read_attachment`'s
 //   bytes. A player that decodes the WAV's length proves the bytes on disk,
 //   which the mock never holds.
+// - A pasted `.pdf` opens in the reader under the app's CSP, which no other
+//   lane applies: pdf.js requests the `blob:` URL it is handed.
 // - `useDebouncedContentCommit` sends `edit_block` 700 ms after the last
 //   keystroke while the editor keeps focus. The op is read through
 //   `get_block_history`, because opening History would blur the editor.
@@ -56,6 +58,7 @@ import {
   NAV_TIMEOUT,
   appVaultDir,
   blockStaticByMarker,
+  clickUncovered,
   confirmDialog,
   expectAbsent,
   invoke,
@@ -85,6 +88,10 @@ const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const AUDIO_PAGE = runScopedMarker('wdio-audio-page')
 const AUDIO_BLOCK = runScopedMarker('wdio-audio-holder')
 const AUDIO_FILE = 'wdio-voice.wav'
+
+const PDF_PAGE = runScopedMarker('wdio-pdf-page')
+const PDF_BLOCK = runScopedMarker('wdio-pdf-holder')
+const PDF_FILE = 'wdio-paper.pdf'
 
 const COMMIT_PAGE = runScopedMarker('wdio-idle-commit-page')
 const COMMIT_TEXT = runScopedMarker('wdio-idle-commit')
@@ -164,6 +171,10 @@ async function editorBlockId(): Promise<string> {
   return id
 }
 
+/** One 200 × 200 page reading "Hi 6.0". */
+const PDF_BASE64 =
+  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyMDAgMjAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAzNyA+PgpzdHJlYW0KQlQgL0YxIDI0IFRmIDUwIDEwMCBUZCAoSGkgNi4wKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMyOCAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjM5OAolJUVPRg=='
+
 /** What the one `<audio>` of block `id` holds: its source and the media it decoded. */
 interface Player {
   players: number
@@ -175,9 +186,8 @@ interface Player {
 
 /**
  * Wait until block `id` renders one audio player whose `blob:` source decoded
- * to `seconds` of audio. The CSP's `connect-src` keeps the blob from being
- * fetched back, so the decoded length stands in for the bytes: only the stored
- * WAV decodes to it.
+ * to `seconds` of audio. The decoded length stands in for the bytes: only the
+ * stored WAV decodes to it.
  */
 async function expectAudioPlays(id: string, seconds: number): Promise<void> {
   await $(`[data-block-id="${id}"]`).scrollIntoView()
@@ -320,6 +330,40 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
     if (id === null) throw new Error('the audio block has no data-block-id')
 
     await expectAudioPlays(id, WAV_SECONDS)
+  })
+
+  it('shows the pages of a pasted PDF (#8334)', async () => {
+    await openNewPage(PDF_PAGE)
+    await typeMarkerVerified(PDF_BLOCK)
+    await pasteFileIntoFocusedBlock(PDF_BASE64, PDF_FILE, 'application/pdf')
+    await waitForToast(`Attached "${PDF_FILE}"`)
+    const chip = $(`button[aria-label="Open file ${PDF_FILE}"]`)
+    await clickUncovered(chip, 'the PDF chip')
+
+    let seen = ''
+    await browser
+      .waitUntil(
+        async () => {
+          seen = await browser.execute(() => {
+            const reader = document.querySelector('[role="dialog"]')
+            const text = reader?.querySelector('.textLayer')?.textContent
+            const canvas = reader?.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
+            const pixels = canvas
+              ?.getContext('2d')
+              ?.getImageData(0, 0, canvas.width, canvas.height).data
+            // A canvas not drawn on yet is all black.
+            const drawn = pixels?.[0] === 255 && pixels.some((v, i) => i % 4 === 0 && v < 128)
+            return text === undefined ? (reader?.textContent ?? 'no reader') : `${text}, ${drawn}`
+          })
+          return seen === 'Hi 6.0, true'
+        },
+        { timeout: NAV_TIMEOUT },
+      )
+      .catch(() => {
+        throw new Error(`the reader shows: ${seen}`)
+      })
+    await browser.keys('Escape')
+    await $('[role="dialog"]').waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
   })
 
   it('commits typed text as an edit_block on an idle pause, with the editor still focused', async () => {
