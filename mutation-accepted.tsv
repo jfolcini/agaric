@@ -486,7 +486,6 @@ frontend	src/components/canvas/useCardEditor.ts	ConditionalExpression	5	1	if (ro
 # useNewCard: `connectTo` finds no card for no source, and adds no connector.
 frontend	src/components/canvas/useNewCard.ts	ConditionalExpression	1	1	source === null || gone.current
 # meta-chip: class names.
-frontend	src/components/ui/meta-chip.ts	StringLiteral	1	1	'inline-flex h-(--block-chip-height) shrink-0 items-center justify-center gap-1 rounded-sm px-1.5 text-block-chip leading-none font-medium tabular-nums select-none',
 frontend	src/components/ui/meta-chip.ts	ObjectLiteral	1	1	{
 frontend	src/components/ui/meta-chip.ts	ObjectLiteral	11	1	variants: {
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
