@@ -160,7 +160,7 @@ pub(super) async fn save_file<R: tauri::Runtime>(
 
 /// Tauri command: save `bytes` as `file_name` in the user's Downloads folder,
 /// and return the name the file has there, which differs when `file_name` was
-/// taken. Delegates to [`save_file`].
+/// taken.
 #[tauri::command]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn save_to_downloads<R: tauri::Runtime>(
