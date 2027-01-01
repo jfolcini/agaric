@@ -56,6 +56,8 @@ export interface PasteIntoBlockTarget {
   pageStore: StoreApi<PageBlockState>
   /** The list style a block has, for the lines pasted into an empty one. */
   listStyleOf: (blockId: string) => ListStyle
+  /** Has the tree read the blocks' properties now, and not once they scroll into view. */
+  loadProperties: (blockIds: readonly string[]) => Promise<void>
   /** The live roving editor (read at each use: its handle changes). */
   rovingEditor: () => RovingEditorHandle
 }
@@ -258,6 +260,10 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
         // Not after the reload, which waits for other writes: their entries land on the paste's.
         if (pageId !== null) pushed = latestUndoEntry(pageId)
       })
+    // The line then has its bullet or number as the caret gets there. Android's keyboard counts that
+    // as text: put in later, it leaves the keyboard out of step, and its next word goes over the
+    // pasted one.
+    if (kept) await target.loadProperties(ids)
   } finally {
     // Before the caret goes: that takes the focus from the editor for a moment.
     const typed = kept?.() ?? ''

@@ -254,6 +254,17 @@ test.describe('lines from a keyboard’s clipboard are pasted (#8277) @editor @p
     })
   }
 
+  test('Enter pressed before a long list is in goes on with the list', async ({ page }) => {
+    const list = Array.from({ length: 200 }, (_, i) => `- Item ${i + 1}`).join('\n')
+    await systemClipboard(page, list)
+    await waitForBoot(page)
+    await openLine(page, '')
+    await commit(page, list)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('more')
+    await expect(blockEditor(page)).toHaveText('•more')
+  })
+
   test('one line goes in as it is typed, the caret after it', async ({ page }) => {
     await systemClipboard(page, 'the list', '<h1>the list</h1>')
     await waitForBoot(page)
