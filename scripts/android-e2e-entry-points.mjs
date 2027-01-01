@@ -36,7 +36,7 @@ import { english } from './android-ui-labels.mjs'
 const ADD_BLOCK = english('action.addBlock')
 /** Quick capture's submit button: the floating button carries the sheet's title. */
 const CAPTURE = english('quickCapture.saveButton')
-/** The row under the results of *All pages*; *This page* has none. */
+/** The button to the full search, in *All pages*; *This page* has none. */
 const FULL_SEARCH = english('searchSheet.escalateLabel')
 const MENU = english('sidebar.openMenu')
 const PAGES = english('sidebar.pages')
