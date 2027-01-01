@@ -1,10 +1,11 @@
-import { type Editor, isAndroid } from '@tiptap/core'
+import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { TiptapEditorHTMLElement } from '@tiptap/react'
 
-import { restartKeyboard } from '@/editor/extensions/composed-word'
+import { restartKeyboard } from '@/editor/restart-keyboard'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
+import { isAndroid } from '@/lib/platform'
 
 /** Past this the page has no line that takes the caret, and the keys go back to the app. */
 const GIVE_UP_MS = 5000

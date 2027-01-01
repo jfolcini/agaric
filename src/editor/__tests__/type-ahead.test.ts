@@ -13,6 +13,7 @@ import {
   type TypeAhead,
   typeAheadOf,
 } from '@/editor/type-ahead'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 
 let field: HTMLInputElement
 let editor: Editor
@@ -261,6 +262,7 @@ describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
   let kept: () => string
   beforeEach(() => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Linux; Android 16')
+    __resetPlatformCacheForTests()
     typeAhead.drop()
     editor.commands.setContent('<p>line</p>')
     editor.commands.focus('end', { scrollIntoView: false })
@@ -270,6 +272,7 @@ describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
   afterEach(() => {
     kept()
     vi.restoreAllMocks()
+    __resetPlatformCacheForTests()
   })
 
   /** The keyboard sends `data`, and the web view writes the line as `text`, the caret at its end. */
