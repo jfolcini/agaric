@@ -8,7 +8,9 @@ One PR of open review notes that change nothing a user sees. Each was checked ag
 
 **The `SearchSheet` keyboard test (struck).** It cannot fail by the field losing focus, which is set before the keyboard is asked for, but it is the component's only error-path test: `ipc-error-path-coverage` refuses `SearchSheet.tsx` without one, since it imports from `@/lib/platform/`.
 
-**Left out.** `src/editor/type-ahead.ts` still imports `isAndroid` from `@/lib/platform`: the branch for #8337 and #8345 had the file open and had not merged. The `#7338` line about a CDP session per `compose` call is struck, since the specs open one per helper call throughout.
+**`type-ahead.ts`** takes `isAndroid` from `@tiptap/core` like the rest of `src/editor`; it waited for #8347, which had the file open.
+
+**Left out.** The `#7338` line about a CDP session per `compose` call is struck, since the specs open one per helper call throughout.
 
 **Checks.** No behaviour to pin, so no new red test. `restoreScrollPlace` lost its `mode`; one of the two `'page'` tests became a "block is not drawn" test, which is what the other arm still does. Shown red by hand:
 
