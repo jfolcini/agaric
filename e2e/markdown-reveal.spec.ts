@@ -592,6 +592,7 @@ test.describe('on a phone @editor @markdown @mobile', () => {
   for (const [what, word, line] of [
     ['a letter typed on behind a bold word is plain', 'bolds', 'Say <strong>bold</strong>s now'],
     ['Backspace behind a bold word removes the bold', 'bol', 'Say bold now'],
+    ['a suggestion for a bold word is bold', 'bald', 'Say <strong>bald</strong> now'],
   ] as const)
     test(`${what} on a keyboard that took the word up`, async ({ page }) => {
       await typeBlock(page, 'Say **bold** now')

@@ -2312,6 +2312,36 @@ describe('with an Android keyboard (#8322)', () => {
     expect(markdown(ed)).toBe(line)
   })
 
+  it.each([
+    ['**form**', '**from**'],
+    ['***form***', '***from***'],
+    ['[form](https://example.com)', '[from](https://example.com)'],
+  ])('a suggestion it puts in for the word behind %s keeps the formatting', (line, corrected) => {
+    const ed = createEditor(line)
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 5)).setStoredMarks([]),
+    )
+    // As ProseMirror reads it: the letters that differ, with the marks typing there carries.
+    ed.view.dispatch(ed.state.tr.replaceWith(2, 4, ed.schema.text('ro')).setMeta('composition', 1))
+    expect(markdown(ed)).toBe(corrected)
+
+    ed.view.dispatch(ed.state.tr.insertText('!'))
+    expect(markdown(ed)).toBe(`${corrected}!`)
+  })
+
+  it.each([
+    ['with a letter more', 'go **on**s', 6, 6, 's'],
+    ['without a letter in it', 'go **n**', 4, 5, ''],
+  ])('the word it took up, written %s, keeps what was formatted', (_, line, from, to, text) => {
+    const ed = createEditor('go **on**')
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 6)).setStoredMarks([]),
+    )
+    const tr = ed.state.tr.setMeta('composition', 1)
+    ed.view.dispatch(text ? tr.insert(from, ed.schema.text(text)) : tr.delete(from, to))
+    expect(markdown(ed)).toBe(line)
+  })
+
   it('its Backspace inside the bold deletes the letter', () => {
     const ed = createEditor('go **on** now')
     ed.commands.setTextSelection(6)
