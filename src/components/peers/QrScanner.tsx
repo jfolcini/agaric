@@ -115,6 +115,11 @@ export function QrScanner({ onScan }: QrScannerProps) {
         { facingMode: 'environment' },
         {
           fps: 10,
+          // With the flip on, html5-qrcode hands the plain picture to
+          // `BarcodeDetector` alone and the mirrored one to ZXing, which cannot
+          // read it: a webview whose `BarcodeDetector` finds nothing (Android
+          // without Google's barcode module) then never reads a code.
+          disableFlip: true,
           // Ask for a square stream so the video fills the square viewfinder.
           // No object-fit crop: html5-qrcode maps the qrbox to stream pixels
           // by the video element's rendered size.
