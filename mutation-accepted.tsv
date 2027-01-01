@@ -796,7 +796,7 @@ frontend	src/lib/search-query/tokenize.ts	EqualityOperator	20	1	for (let i = ope
 frontend	src/lib/export-graph.ts	ConditionalExpression	33	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
-# linux_session: `#[cfg(all(target_os = "linux", not(test)))]`, because a unit test would talk to the developer's own session bus, so no test build sees the mutants. The real binary runs them against a stand-in for the portal in e2e-tauri/keep-running.e2e.ts, which went red with the module left out and with a state not handled
+# linux_session: no unit test calls it, because that would talk to the developer's own session bus. The real binary runs them against a stand-in for the portal in e2e-tauri/keep-running.e2e.ts, which went red with the module left out and with a state not handled
 rust	src/linux_session.rs	replace ask_first with ()	MainContext::default().spawn_local(async move {
 rust	src/linux_session.rs	replace watch -> Result<(), Error> with Ok(())	let bus = bus_get_future(BusType::Session).await?;
 rust	src/linux_session.rs	delete ! in watch	if !save(Box::new(move || answer(&bus, &answered))) {
@@ -819,6 +819,23 @@ rust	src/windows_session.rs	replace < with == in wait_for	while !saved.load(Orde
 rust	src/windows_session.rs	replace < with > in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
 rust	src/windows_session.rs	replace < with <= in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
 rust	src/tray.rs	replace == with != in desktop::plugin	if _window.label() == "main"
+# tray: tauri's mock runtime drops what `with_webview` is given (`test/mock_runtime.rs`), so no unit test has the signal to hear. The real binary does: e2e-tauri/keep-running.e2e.ts ends the page's process, and went red before this was there
+rust	src/tray.rs	replace desktop::watch_page_process with ()	use webkit2gtk::WebViewExt as _;
+# tray: they differ only when the real clock reads the limit to the nanosecond
+rust	src/tray.rs	replace < with <= in desktop::page_process_ended	if !listened || before.is_some_and(|at| at.elapsed() < RELOAD_LIMIT) {
+# folder_import: `#[cfg(target_os = "android")]`, so no Linux build sees the mutants. scripts/android-e2e-folder-import.mjs imports a folder through it on an emulator
+rust	src/commands/folder_import.rs	replace call -> Result<T, AppError> with Ok(Default::default())	app.state::<Folders<R>>()
+rust	src/commands/folder_import.rs	replace list -> Result<Vec<FolderFile>, AppError> with Ok(vec![])	let mut files = call::<Listed, R>(app, "listFolder", ListArgs { folder })
+rust	src/commands/folder_import.rs	replace list -> Result<Vec<FolderFile>, AppError> with Ok(vec![Default::default()])	let mut files = call::<Listed, R>(app, "listFolder", ListArgs { folder })
+rust	src/commands/folder_import.rs	replace pick -> Result<Option<String>, AppError> with Ok(None)	Ok(call::<Picked, R>(app, "pickFolder", ()).await?.folder)
+rust	src/commands/folder_import.rs	replace pick -> Result<Option<String>, AppError> with Ok(Some("xyzzy".into()))	Ok(call::<Picked, R>(app, "pickFolder", ()).await?.folder)
+rust	src/commands/folder_import.rs	replace pick -> Result<Option<String>, AppError> with Ok(Some(String::new()))	Ok(call::<Picked, R>(app, "pickFolder", ()).await?.folder)
+rust	src/commands/folder_import.rs	replace plugin -> TauriPlugin<R> with TauriPlugin::from_iter([Default::default()])	tauri::plugin::Builder::new("folder-import")
+rust	src/commands/folder_import.rs	replace plugin -> TauriPlugin<R> with TauriPlugin::from(Default::default())	tauri::plugin::Builder::new("folder-import")
+rust	src/commands/folder_import.rs	replace plugin -> TauriPlugin<R> with TauriPlugin::new()	tauri::plugin::Builder::new("folder-import")
+rust	src/commands/folder_import.rs	replace plugin -> TauriPlugin<R> with TauriPlugin::new(Default::default())	tauri::plugin::Builder::new("folder-import")
+rust	src/commands/folder_import.rs	replace read -> Result<String, AppError> with Ok("xyzzy".into())	use base64::Engine;
+rust	src/commands/folder_import.rs	replace read -> Result<String, AppError> with Ok(String::new())	use base64::Engine;
 # macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, `||` in ask_first too, which stops at the first method and never adds should_terminate; but not `!` there, which matters only to the warning for a tao that has the method itself, nor `Default`, which that reply type lacks
 rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
 rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(
