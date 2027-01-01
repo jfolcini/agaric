@@ -70,6 +70,14 @@ describe('MathInlineNodeView (#1437)', () => {
     expect(update).toHaveBeenCalledWith({ latex: 'b^3' })
   })
 
+  it('is a word of its own to an Android keyboard, as the chips are', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16)')
+    render(<MathInlineNodeView {...makeProps('a^2')} />)
+    await screen.findByTestId('katex-inline')
+    expect(screen.getByTestId('math-inline-node-view').textContent).toBe('\u00A0rendered:a^2\u00A0')
+    vi.restoreAllMocks()
+  })
+
   it('shows an empty-state hint for blank LaTeX (no KaTeX render attempted)', () => {
     render(<MathInlineNodeView {...makeProps('   ')} />)
     expect(screen.queryByTestId('katex-inline')).not.toBeInTheDocument()

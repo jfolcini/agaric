@@ -84,9 +84,8 @@ describe.each([
 })
 
 describe('the keyboard’s Backspace', () => {
-  /** What Chromium asks for with the caret at `node`:`offset`; whether it was kept from doing it. */
-  function backspace(node: Node, offset: number): boolean {
-    getSelection()?.collapse(node, offset)
+  /** Whether the web view was kept from doing it. */
+  function backspace(): boolean {
     const event = new InputEvent('beforeinput', {
       inputType: 'deleteContentBackward',
       bubbles: true,
@@ -96,19 +95,36 @@ describe('the keyboard’s Backspace', () => {
     return event.defaultPrevented
   }
 
+  const chip = () => editor.view.dom.querySelector('[data-type="block-link"]')
+
   it('takes the chip the caret is behind, not a letter of its text', async () => {
     await start(blockEditor, `go [[${PAGE_ID}]]`)
     editor.commands.setTextSelection(editor.state.doc.content.size - 1)
-    const chip = editor.view.dom.querySelector('[data-type="block-link"]') as HTMLElement
 
-    expect(backspace(chip, chip.childNodes.length)).toBe(true)
+    expect(backspace()).toBe(true)
     expect(editor.state.doc.textContent).toBe('go ')
-    expect(editor.view.dom.querySelector('[data-type="block-link"]')).toBeNull()
+    expect(chip()).toBeNull()
   })
 
-  it('is the web view’s in the text', async () => {
-    await start(blockEditor, 'go')
-    const text = editor.view.dom.querySelector('p')?.firstChild as Text
-    expect(backspace(text, 2)).toBe(false)
-  })
+  it.each(['x', '🥰'])(
+    'takes %s behind a chip, and leaves the caret behind the chip',
+    async (last) => {
+      await start(blockEditor, `go [[${PAGE_ID}]]${last}`)
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+
+      expect(backspace()).toBe(true)
+      expect(editor.state.doc.textContent).toBe('go ')
+      expect(chip()).not.toBeNull()
+      expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('block_link')
+    },
+  )
+
+  it.each(['go', `[[${PAGE_ID}]]ok`, `x[[${PAGE_ID}]]`])(
+    'is the web view’s in %s',
+    async (line) => {
+      await start(blockEditor, line)
+      editor.commands.setTextSelection(line.startsWith('x') ? 2 : editor.state.doc.content.size - 1)
+      expect(backspace()).toBe(false)
+    },
+  )
 })

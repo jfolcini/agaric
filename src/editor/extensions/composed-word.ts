@@ -6,8 +6,9 @@
  * or a redraw, and the keyboard can take the caret's move for an echo of its own typing. It then
  * puts the word in again: `go :smi` became `go 🥰smi` (#8304). So a rewritten word restarts it.
  *
- * Its Backspace takes one character off the text it reads, which right behind a chip is the chip's
- * own (`chip-edges.ts`). That is a Backspace in the editor.
+ * Its Backspace is Chromium's to carry out, which right behind a chip deletes from the chip's own
+ * text, and behind the one character after a chip leaves the caret in the chip, and so the editor.
+ * Both are the editor's here.
  */
 
 import { Extension, isAndroid } from '@tiptap/core'
@@ -22,14 +23,18 @@ function restartKeyboard({ dom }: EditorView): void {
   dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
 }
 
-/** Deletes what is before the caret as the Backspace key does, which no keymap does for every chip. */
-function backspace(view: EditorView): boolean {
-  const { selection, tr } = view.state
+/** Whether the editor did the Backspace: the character, or the chip, before the caret. */
+function backspaceAtChip(view: EditorView): boolean {
+  const { selection, doc, tr } = view.state
   const before = selection.empty ? selection.$from.nodeBefore : null
-  if (!before || before.isText) return false
+  if (!before) return false
+  const from = selection.from - before.nodeSize
+  const last = Array.from(before.text ?? '').length === 1
+  const chip = last ? doc.resolve(from).nodeBefore : before
+  if (!chip || chip.isText) return false
   const key = new KeyboardEvent('keydown', { key: 'Backspace' })
   if (!view.someProp('handleKeyDown', (handle) => handle(view, key)))
-    view.dispatch(tr.delete(selection.from - before.nodeSize, selection.from))
+    view.dispatch(tr.delete(from, selection.from))
   return true
 }
 
@@ -72,13 +77,10 @@ export const ComposedWord = Extension.create({
             compositionupdate: read,
             compositionend: forget,
             beforeinput(view, event) {
+              // A field in a chip deletes its own text.
               if (event.inputType !== 'deleteContentBackward' || event.target !== view.dom)
                 return false
-              const at = getSelection()?.focusNode
-              const chip = (at instanceof Element ? at : at?.parentElement)?.closest(
-                '[contenteditable="false"]',
-              )
-              if (!chip || !view.dom.contains(chip) || !backspace(view)) return false
+              if (!backspaceAtChip(view)) return false
               event.preventDefault()
               return true
             },
