@@ -12,11 +12,19 @@ import { Extension, isAndroid } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-/** Puts the padding in, and returns what takes it out again. */
-function padBeforeChip(view: EditorView): (() => void) | undefined {
+/** What can come before the timeout. Its handlers ask the page where the caret is. */
+const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart']
+
+function padBeforeChip(view: EditorView): void {
+  // ProseMirror's own, untyped.
+  const { domObserver } = view as unknown as {
+    domObserver: { flush: () => void; stop: () => void }
+  }
+  // What ProseMirror has yet to read it would read later, with the caret in the padding.
+  domObserver.flush()
   const { selection } = view.state
   const before = selection.empty ? selection.$from.nodeBefore : null
-  if (!before || before.isText || !view.hasFocus()) return undefined
+  if (!before || before.isText || !view.hasFocus()) return
   let first = view.nodeDOM(selection.from - before.nodeSize) as Node
   // Other chips before it, and the brackets shown around one, take no typing either.
   while (first.previousSibling && first.previousSibling.nodeType !== Node.TEXT_NODE)
@@ -25,16 +33,20 @@ function padBeforeChip(view: EditorView): (() => void) | undefined {
   // More than Chromium can count: each part of an equation can add a line break at either end.
   const characters = line.textContent.length + 2 * line.querySelectorAll('*').length
   const padding = document.createTextNode('\u200B'.repeat(characters))
-  // ProseMirror's own, untyped. It would read the padding as typed.
-  ;(view as unknown as { domObserver: { stop: () => void } }).domObserver.stop()
+  // It would read the padding as typed.
+  domObserver.stop()
   line.insertBefore(padding, first)
   // Chromium has lost the caret at times, and then puts none back.
   getSelection()?.collapse(padding, 0)
-  return () => {
+  const clear = () => {
+    clearTimeout(timeout)
+    for (const type of NEXT_INPUT) window.removeEventListener(type, clear, true)
     padding.remove()
     // Puts the page's caret where the editor has it, and watches the page again.
     if (!view.isDestroyed && view.hasFocus()) view.focus()
   }
+  const timeout = setTimeout(clear)
+  for (const type of NEXT_INPUT) window.addEventListener(type, clear, true)
 }
 
 export const CaretBehindChip = Extension.create({
@@ -43,27 +55,14 @@ export const CaretBehindChip = Extension.create({
   priority: 1,
   addProseMirrorPlugins() {
     if (!isAndroid()) return []
-    let removePadding: (() => void) | undefined
-    const clear = () => {
-      removePadding?.()
-      removePadding = undefined
-      return false
-    }
-    const pad = (view: EditorView) => {
-      clear()
-      removePadding = padBeforeChip(view)
-      setTimeout(clear)
-      return false
-    }
     return [
       new Plugin({
         props: {
           handleDOMEvents: {
-            input: (view, event) =>
-              (event as InputEvent).inputType === 'deleteContentBackward' && pad(view),
-            compositionend: pad,
-            // The next letter can come before the timeout, and would go into the padding.
-            keydown: clear,
+            input(view, event) {
+              if ((event as InputEvent).inputType === 'deleteContentBackward') padBeforeChip(view)
+            },
+            compositionend: padBeforeChip,
           },
         },
       }),

@@ -96,8 +96,8 @@ export const sync: Record<string, string> = {
   // is localisable instead of being English from Rust. Renaming this key
   // reddens `useOsNetworkBlock.test.ts`, which pins the same literal.
   // It names the only action the user can take.
-  // Translators: Android only: an alert in the dialog while the system blocks the app's network
-  // access.
+  // Translators: Android only: an alert in the dialog, from when the system blocks the app's network
+  // access until the dialog closes.
   'pairing.osNetworkBlocked':
     'This device paused the app\u2019s network access. Keep the screen on and this app open while pairing.',
 
