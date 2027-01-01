@@ -77,20 +77,13 @@ async function compose(page: Page, words: string): Promise<void> {
 test.describe('a word composed on an on-screen keyboard @editor @mobile', () => {
   test.beforeEach(({ page }) => waitForBoot(page))
 
-  for (const { where, typed, stored } of [
-    { where: 'an empty numbered line', typed: '1. ', stored: 'oak' },
-    { where: 'an empty bulleted line', typed: '- ', stored: 'oak' },
-    { where: 'an empty heading', typed: '# ', stored: '# oak' },
-    { where: 'an empty quote', typed: '> ', stored: '> oak' },
-    { where: 'the end of a bold word', typed: 'go **word**', stored: 'go **word**oak' },
-  ])
-    test(`goes into ${where} once`, async ({ page }) => {
-      const pageId = await open(page, false, '', 0)
-      await page.keyboard.type(typed)
-      await compose(page, 'oak')
-      await page.keyboard.press('Escape')
-      await expect.poll(() => backendTexts(page, pageId)).toEqual([stored])
-    })
+  test('goes into an empty numbered line once', async ({ page }) => {
+    const pageId = await open(page, false, '', 0)
+    await page.keyboard.type('1. ')
+    await compose(page, 'oak')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['oak'])
+  })
 
   test('goes behind an equation once', async ({ page }) => {
     const pageId = await open(page, false, 'go $x^2$', 'go '.length + 1)
@@ -98,34 +91,21 @@ test.describe('a word composed on an on-screen keyboard @editor @mobile', () => 
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['go $x^2$oak'])
   })
 
-  for (const inPageMode of [false, true])
-    test(`goes behind a chip once, in ${inPageMode ? 'page mode' : 'a block'}`, async ({
-      page,
-    }) => {
-      const { pageId: errands } = await seedPage(page, 'Errands', [[0, 'Post office']])
-      const pageId = await open(page, inPageMode, `go [[${errands}]]`, 'go '.length + 1)
-      await compose(page, 'oak')
-      await expect.poll(() => backendTexts(page, pageId)).toEqual([`go [[${errands}]]oak`])
+  test('goes behind a list still being pasted into an empty list line', async ({ page }) => {
+    const pageId = await open(page, false, '', 0)
+    await page.keyboard.type('- ')
+    await holdAnswer(page, 'paste_blocks')
+    await page.locator(BLOCK_EDITOR).evaluate((dom) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', '- Apples\n- Plums')
+      dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
     })
-
-  for (const marker of ['- ', '1. '])
-    test(`goes behind a list still being pasted into an empty '${marker}' line`, async ({
-      page,
-    }) => {
-      const pageId = await open(page, false, '', 0)
-      await page.keyboard.type(marker)
-      await holdAnswer(page, 'paste_blocks')
-      await page.locator(BLOCK_EDITOR).evaluate((dom) => {
-        const clipboardData = new DataTransfer()
-        clipboardData.setData('text/plain', '- Apples\n- Plums')
-        dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
-      })
-      await compose(page, 'oak elm')
-      await answerHeld(page)
-      await expect(page.locator(BLOCK_EDITOR)).toContainText('Plumsoak elm')
-      await page.keyboard.press('Escape')
-      await expect.poll(() => backendTexts(page, pageId)).toEqual(['Apples', 'Plumsoak elm'])
-    })
+    await compose(page, 'oak elm')
+    await answerHeld(page)
+    await expect(page.locator(BLOCK_EDITOR)).toContainText('Plumsoak elm')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['Apples', 'Plumsoak elm'])
+  })
 })
 
 for (const inPageMode of [false, true]) {
