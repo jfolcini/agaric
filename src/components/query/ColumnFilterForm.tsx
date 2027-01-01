@@ -214,7 +214,7 @@ function Values({
   }
   const field = (value: string, name: string, onValue: (next: string) => void, focus = autoFocus) =>
     kind === 'date' ? (
-      <DateField inSheet value={value} onPick={onValue} ariaLabel={name} />
+      <DateField value={value} onPick={onValue} ariaLabel={name} />
     ) : (
       <Input
         size="sm"

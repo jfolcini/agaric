@@ -396,6 +396,11 @@ class MainActivity : TauriActivity() {
     fun readClipboard(): String? =
       getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
 
+    /** The HTML beside that text, null where it was copied without. */
+    @JavascriptInterface
+    fun readClipboardHtml(): String? =
+      getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.htmlText
+
     /** Offers [text] to the other apps; a mail takes [title] as its subject. */
     @JavascriptInterface
     fun shareText(title: String, text: String) {

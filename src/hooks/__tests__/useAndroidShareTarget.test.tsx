@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
   window.AgaricShareBridge = {
     readClipboard: () => '',
+    readClipboardHtml: () => undefined,
     takePendingText: () => {
       const text = pending
       pending = null
@@ -138,6 +139,7 @@ describe('useAndroidShareTarget', () => {
     const failure = new Error('bridge gone')
     window.AgaricShareBridge = {
       readClipboard: () => '',
+      readClipboardHtml: () => undefined,
       takePendingText: () => {
         throw failure
       },

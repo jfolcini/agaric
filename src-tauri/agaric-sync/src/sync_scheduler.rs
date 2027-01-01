@@ -97,6 +97,10 @@ pub struct SyncScheduler {
     /// Backoff state per peer.
     backoff: std::sync::Mutex<HashMap<String, BackoffState>>,
 
+    /// Since when each paired peer has left every dial unanswered. Apart from
+    /// `backoff`, which a press on Sync drops: a press ends no silence.
+    silent_since: std::sync::Mutex<HashMap<String, tokio::time::Instant>>,
+
     /// Each peer's offers this device refused, under the peer's lock key.
     refused_offers: std::sync::Mutex<HashMap<String, Arc<RefusedOffers>>>,
 
@@ -614,6 +618,7 @@ impl SyncScheduler {
         Self {
             peer_locks: std::sync::Mutex::new(HashMap::new()),
             backoff: std::sync::Mutex::new(HashMap::new()),
+            silent_since: std::sync::Mutex::new(HashMap::new()),
             refused_offers: std::sync::Mutex::new(HashMap::new()),
             channels: std::sync::Mutex::new(HashMap::new()),
             active_sessions: AtomicUsize::new(0),
@@ -1089,6 +1094,47 @@ impl SyncScheduler {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|_, state| state.held);
+        self.silent_since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
+    /// Note a dial `peer_id` left unanswered, and say how long it has answered
+    /// none: zero for the first. `present` is whether anything else says that
+    /// the peer is there. While nothing does it is away, and its silence counts
+    /// again from its last dial before it came back.
+    pub(crate) fn note_unanswered_dial(&self, peer_id: &str, present: bool) -> Duration {
+        let mut silent_since = self
+            .silent_since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let now = tokio::time::Instant::now();
+        let since = silent_since.entry(peer_id.to_string()).or_insert(now);
+        if !present {
+            *since = now;
+        }
+        now - *since
+    }
+
+    /// `peer_id` answered a dial.
+    pub(crate) fn end_silence(&self, peer_id: &str) {
+        self.silent_since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(peer_id);
+    }
+
+    /// Put `peer_id` where it has left every dial unanswered for `silent_for`.
+    #[cfg(test)]
+    pub(crate) fn begin_silence(&self, peer_id: &str, silent_for: Duration) {
+        self.silent_since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                peer_id.to_string(),
+                tokio::time::Instant::now() - silent_for,
+            );
     }
 
     /// Forget `peer_id`'s backoff and what was reported in its streak. A
@@ -3078,5 +3124,29 @@ mod tests {
             None,
             "a device with no bound endpoint must answer, not block the caller"
         );
+    }
+
+    /// A press on Sync drops the peer's backoff and leaves its silence, or each
+    /// press would read a firewalled device as one that has left. Another network
+    /// and a spell with no sign of the peer start it over.
+    #[test]
+    fn a_silence_outlives_a_press_and_not_a_new_network_or_an_absence_8281() {
+        let silent = Duration::from_secs(180);
+        let scheduler = SyncScheduler::new();
+        let silent_peer = || {
+            scheduler.record_failure("P");
+            scheduler.begin_silence("P", silent);
+        };
+
+        silent_peer();
+        scheduler.clear_peer_backoff("P");
+        assert!(scheduler.note_unanswered_dial("P", true) >= silent);
+
+        scheduler.clear_backoff_for_new_network();
+        assert_eq!(scheduler.note_unanswered_dial("P", true), Duration::ZERO);
+
+        silent_peer();
+        assert_eq!(scheduler.note_unanswered_dial("P", false), Duration::ZERO);
+        assert!(scheduler.note_unanswered_dial("P", true) < silent);
     }
 }

@@ -141,7 +141,6 @@ export function SearchDateFilterForm({
             </SelectContent>
           </Select>
           <DateField
-            inSheet
             value={date}
             onPick={setDate}
             className="flex-1"

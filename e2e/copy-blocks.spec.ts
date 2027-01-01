@@ -117,6 +117,16 @@ async function pointAt(root: Locator, offset: number): Promise<{ x: number; y: n
   }, offset)
 }
 
+/** The bytes of a 160 by 80 PNG. */
+async function pngOf(page: Page): Promise<number[]> {
+  const drawn = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80 })
+    canvas.getContext('2d')?.fillRect(0, 0, 160, 80)
+    return canvas.toDataURL('image/png').split(',')[1] as string
+  })
+  return [...Buffer.from(drawn, 'base64')]
+}
+
 /** Press the mouse at `from`, move to `to`, and leave the button down. */
 async function pressAndDrag(
   page: Page,
@@ -571,6 +581,108 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await page.keyboard.press('Control+c')
     await expect.poll(() => readClipboard(page)).toBe('line typed\n\nThird\n')
     await expect.poll(() => contentOf(page, second)).toBe('Second line typed')
+  })
+
+  test('that drag highlights too where its first move is already on the next block', async ({
+    page,
+  }) => {
+    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
+    // From the words, and from past the end of the line.
+    for (const [fromTheEnd, taken] of [
+      [false, 'line Third'],
+      [true, 'Third'],
+    ] as const) {
+      const editor = await focusBlockById(page, second)
+      const from = await pointAt(editor, 7)
+      const line = await editor.boundingBox()
+      if (line === null) throw new Error('the editor is not on screen')
+      if (fromTheEnd) from.x = line.x + line.width - 10
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      // One move, as a browser gives it after a slow moment, and then on.
+      const first = await pointAt(text(page, third), 2)
+      await page.mouse.move(first.x, first.y)
+      await dragTo(page, await pointAt(text(page, third), 5))
+      await expect.poll(() => highlighted(page)).toBe(taken)
+      await page.mouse.up()
+      await expect(page.locator(EDITOR)).toHaveCount(0)
+      expect(await highlighted(page)).toBe(taken)
+      await page.keyboard.press('Escape')
+    }
+  })
+
+  test('text highlighted in the editor before the press is dragged, however far the first move goes', async ({
+    page,
+  }) => {
+    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
+    const editor = await focusBlockById(page, second)
+    await page.keyboard.press('End')
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+    await expect.poll(() => highlighted(page)).toBe('line')
+
+    // Just past the last letter, where the browser still drags the highlight.
+    const last = await pointAt(editor, 10)
+    const start = await pointAt(editor, 0)
+    await pressAndDrag(page, { x: last.x + 12, y: last.y }, start)
+    await page.mouse.up()
+    await expect(editor).toHaveText('lineSecond ')
+    await expect.poll(() => highlighted(page)).toBe('line')
+
+    // Back to the end, by way of another block in one move.
+    const again = await pointAt(editor, 1)
+    const box = await editor.boundingBox()
+    if (box === null) throw new Error('the editor is not on screen')
+    await page.mouse.move(again.x, again.y)
+    await page.mouse.down()
+    const first = await pointAt(text(page, third), 2)
+    await page.mouse.move(first.x, first.y)
+    await dragTo(page, { x: box.x + box.width - 10, y: again.y })
+    await page.mouse.up()
+    await expect(editor).toHaveText('Second line')
+
+    // After a second click nothing is dragged, and the drag goes on out of the block.
+    const word = await pointAt(editor, 9)
+    await page.mouse.dblclick(word.x, word.y, { delay: 60 })
+    await expect.poll(() => highlighted(page)).toBe('line')
+    await page.mouse.down({ clickCount: 3 })
+    await dragTo(page, await pointAt(text(page, third), 5))
+    await page.mouse.up({ clickCount: 3 })
+    await expect.poll(() => highlighted(page)).toBe('ne Third')
+  })
+
+  test('a linked picture is still dragged while another block is edited', async ({ page }) => {
+    const [first, , , , second, third] = seeded.ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    const picture = await attachFile(page, second, 'shot.png', 'image/png', await pngOf(page))
+    await ipc(page, 'edit_block', {
+      blockId: second,
+      toText: `[![shot](attachment:${picture.id})](https://a.example/) and more`,
+    })
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    const drawn = row(page, second).locator('img').first()
+    await expect.poll(async () => (await drawn.boundingBox())?.height).toBe(80)
+    await focusBlockById(page, third)
+    await page.evaluate(() => {
+      window.addEventListener('dragstart', (event) => {
+        const of = (event.target as Element).nodeName
+        document.body.dataset['dragged'] = event.defaultPrevented ? `not ${of}` : of
+      })
+    })
+    const on = await centerOf(drawn, 'the picture')
+    await page.mouse.move(on.x, on.y)
+    await page.mouse.down()
+    // One move to another block: the app has its highlight drawn when the browser asks.
+    const over = await pointIn(page, first)
+    await page.mouse.move(over.x, over.y)
+    await page.mouse.up()
+    await expect(page.locator('body')).toHaveAttribute('data-dragged', 'IMG')
   })
 
   test('a drag over blocks works while another block is edited', async ({ page }) => {
@@ -1224,12 +1336,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       string,
       string,
     ]
-    const drawn = await page.evaluate(() => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80 })
-      canvas.getContext('2d')?.fillRect(0, 0, 160, 80)
-      return canvas.toDataURL('image/png').split(',')[1] as string
-    })
-    const png = [...Buffer.from(drawn, 'base64')]
+    const png = await pngOf(page)
     const shot = await attachFile(page, inText, 'shot.png', 'image/png', png)
     const picture = `![shot](attachment:${shot.id})`
     await ipc(page, 'edit_block', { blockId: inText, toText: picture })
