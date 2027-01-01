@@ -6,13 +6,13 @@
  * or a redraw, and the keyboard can take the caret's move for an echo of its own typing. It then
  * puts the word in again: `go :smi` became `go 🥰smi` (#8304). So a rewritten word restarts it.
  *
- * Its Backspace is Chromium's to carry out, which right behind a chip deletes from the chip's own
- * text, and behind the one character after a chip leaves the caret in the chip, and so the editor.
- * Both are the editor's here.
+ * Chromium also counts a chip's text (`chip-edges.ts`) as the line's. Its Backspace behind a chip
+ * deletes from that text, so the editor takes the chip. And after an edit it can put the caret in
+ * that text, which selected the chip for the next letter to replace; the caret stays beside it.
  */
 
 import { Extension, isAndroid } from '@tiptap/core'
-import { Plugin } from '@tiptap/pm/state'
+import { Plugin, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 /** Chromium restarts a keyboard whose field changes its `inputmode`; none is a text keyboard too. */
@@ -23,18 +23,14 @@ function restartKeyboard({ dom }: EditorView): void {
   dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
 }
 
-/** Whether the editor did the Backspace: the character, or the chip, before the caret. */
-function backspaceAtChip(view: EditorView): boolean {
-  const { selection, doc, tr } = view.state
-  const before = selection.empty ? selection.$from.nodeBefore : null
-  if (!before) return false
-  const from = selection.from - before.nodeSize
-  const last = Array.from(before.text ?? '').length === 1
-  const chip = last ? doc.resolve(from).nodeBefore : before
+/** Deletes the chip before the caret as the Backspace key does; whether there is one. */
+function deleteChip(view: EditorView): boolean {
+  const { selection, tr } = view.state
+  const chip = selection.empty ? selection.$from.nodeBefore : null
   if (!chip || chip.isText) return false
   const key = new KeyboardEvent('keydown', { key: 'Backspace' })
   if (!view.someProp('handleKeyDown', (handle) => handle(view, key)))
-    view.dispatch(tr.delete(from, selection.from))
+    view.dispatch(tr.delete(selection.from - chip.nodeSize, selection.from))
   return true
 }
 
@@ -45,6 +41,12 @@ export const ComposedWord = Extension.create({
     /** The text node being composed in, as the keyboard last left it. */
     let composed: { node: Text; text: string } | null = null
     let reading: ReturnType<typeof setTimeout> | undefined
+    /** From an edit to the next key or press: only those select a chip on purpose. */
+    let edited = false
+    const pressed = () => {
+      edited = false
+      return false
+    }
     const forget = () => {
       clearTimeout(reading)
       composed = null
@@ -71,16 +73,27 @@ export const ComposedWord = Extension.create({
           },
           destroy: forget,
         }),
+        appendTransaction(_trs, old, { doc, selection, tr }) {
+          const caret = old.selection.empty ? old.selection.from : -1
+          const beside = caret === selection.from || caret === selection.to
+          if (!edited || old.doc !== doc || !beside || !('node' in selection)) return null
+          // Once: the keyboard's own way of moving the caret, sent after, is no edit's.
+          edited = false
+          return tr.setSelection(TextSelection.create(tr.doc, caret))
+        },
         props: {
           handleDOMEvents: {
             compositionstart: read,
             compositionupdate: read,
             compositionend: forget,
+            keydown: pressed,
+            mousedown: pressed,
             beforeinput(view, event) {
+              edited = true
               // A field in a chip deletes its own text.
               if (event.inputType !== 'deleteContentBackward' || event.target !== view.dom)
                 return false
-              if (!backspaceAtChip(view)) return false
+              if (!deleteChip(view)) return false
               event.preventDefault()
               return true
             },

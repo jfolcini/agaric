@@ -2,6 +2,7 @@
 
 import { renderHook, waitFor } from '@testing-library/react'
 import { Editor } from '@tiptap/core'
+import { NodeSelection } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { linesContent, sourceBufferExtensions } from '@/editor/source-buffer'
@@ -106,19 +107,6 @@ describe('the keyboard’s Backspace', () => {
     expect(chip()).toBeNull()
   })
 
-  it.each(['x', '🥰'])(
-    'takes %s behind a chip, and leaves the caret behind the chip',
-    async (last) => {
-      await start(blockEditor, `go [[${PAGE_ID}]]${last}`)
-      editor.commands.setTextSelection(editor.state.doc.content.size - 1)
-
-      expect(backspace()).toBe(true)
-      expect(editor.state.doc.textContent).toBe('go ')
-      expect(chip()).not.toBeNull()
-      expect(editor.state.selection.$from.nodeBefore?.type.name).toBe('block_link')
-    },
-  )
-
   it.each(['go', `[[${PAGE_ID}]]ok`, `x[[${PAGE_ID}]]`])(
     'is the web view’s in %s',
     async (line) => {
@@ -127,4 +115,42 @@ describe('the keyboard’s Backspace', () => {
       expect(backspace()).toBe(false)
     },
   )
+})
+
+describe('the caret Chromium puts in a chip', () => {
+  /** What ProseMirror makes of it, with the caret at `caret` before. */
+  const selectChip = (caret: number) => {
+    editor.commands.setTextSelection(caret)
+    const { state } = editor.view
+    editor.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, 4)))
+    return editor.state.selection.toJSON()
+  }
+  const chip = { type: 'node', anchor: 4 }
+
+  beforeEach(async () => {
+    await start(blockEditor, `go [[${PAGE_ID}]]`)
+    editor.view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText' }))
+  })
+
+  it.each([4, 5])('goes back beside the chip, to %s, after an edit, once', (caret) => {
+    expect(selectChip(caret)).toEqual({ type: 'text', anchor: caret, head: caret })
+    expect(selectChip(caret)).toEqual(chip)
+  })
+
+  it('selects a chip it was not beside', () => {
+    expect(selectChip(2)).toEqual(chip)
+  })
+
+  it('selects a chip put in and selected at once', () => {
+    editor.commands.setTextSelection(4)
+    const { tr, schema } = editor.state
+    tr.insert(4, schema.node('block_link', { id: PAGE_ID }))
+    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 4)))
+    expect(editor.state.selection.toJSON()).toEqual(chip)
+  })
+
+  it.each(['keydown', 'mousedown'])('selects the chip after a %s', (type) => {
+    editor.view.dom.dispatchEvent(new Event(type))
+    expect(selectChip(5)).toEqual(chip)
+  })
 })
