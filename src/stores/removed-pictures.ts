@@ -6,13 +6,15 @@
 
 import type { StoreApi } from 'zustand'
 
+import { parse } from '@/editor/markdown-serializer'
 import { unwrap } from '@/lib/app-error'
 import { recordAttachmentInvalidation } from '@/lib/attachment-invalidation'
-import { attachmentRef } from '@/lib/attachment-ref'
+import { attachmentRef, inlineImageIds } from '@/lib/attachment-ref'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { lastCopied } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
+import type { FlatBlock } from '@/lib/tree-utils'
 import { forEachPageStore } from '@/stores/page-blocks'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useUndoStore } from '@/stores/undo'
@@ -66,6 +68,23 @@ export function picturesLeft(blockId: string, shown: readonly string[]): void {
       )
     })().finally(recorded)
   })
+}
+
+/**
+ * The page was saved whole, as *Edit as Markdown* does: delete the pictures its blocks' text had
+ * in `before` and shows no more in `after`. A block that went takes its own along.
+ */
+export async function deletePicturesEditedOut(
+  pageId: string,
+  before: readonly FlatBlock[],
+  after: PageBlockState['blocksById'],
+): Promise<void> {
+  for (const { id, content } of before) {
+    const now = after.get(id)?.content
+    if (content == null || now == null || now === content) continue
+    // One the text still shows stays (`delete_removed_pictures`).
+    await deleteRemovedPictures(pageId, id, inlineImageIds(parse(content)))
+  }
 }
 
 /** Delete those of `removed`, once in the block's text, that nothing shows, in its undo step. */

@@ -14,12 +14,17 @@
  */
 
 import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
-import { Plugin } from '@tiptap/pm/state'
+import { NodeSelection, Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { inUnclosedCode } from '@/editor/extensions/code-context'
 import { MathBlockNodeView, MathInlineNodeView } from '@/editor/extensions/MathNodeView'
-import { openMathSource, selectedMath, writtenMath } from '@/editor/selected-math'
+import {
+  onWrittenMathBlock,
+  openMathSource,
+  selectedMath,
+  writtenMath,
+} from '@/editor/selected-math'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -169,7 +174,10 @@ export const MathBlock = Node.create({
           const blockEnd = $from.after($from.depth)
           const node = type.create({ latex })
           writtenMath.add(node)
-          state.tr.replaceWith(blockStart, blockEnd, node)
+          const { tr } = state
+          tr.replaceWith(blockStart, blockEnd, node)
+          // In page mode the caret would land in the block after it.
+          tr.setSelection(NodeSelection.create(tr.doc, blockStart))
         },
       }),
     ]
@@ -187,7 +195,8 @@ export const MathBlock = Node.create({
 
 /**
  * The keys on a selected equation: Enter or F2 opens its LaTeX, and text typed there goes
- * nowhere, where ProseMirror would put it in the equation's place.
+ * nowhere, where ProseMirror would put it in the equation's place. The Enter after a display
+ * equation just written is page mode's, which starts a line under it (`underSelected`).
  */
 export const MathKeys = Extension.create({
   name: 'mathKeys',
@@ -201,6 +210,8 @@ export const MathKeys = Extension.create({
             if (event.key !== 'Enter' && event.key !== 'F2') return false
             if (event.ctrlKey || event.metaKey || event.altKey) return false
             if (selectedMath(view.state) === null) return false
+            const startsLine = event.key === 'Enter' && !event.shiftKey
+            if (startsLine && onWrittenMathBlock(view.state)) return false
             openMathSource(view, view.state.selection.from)
             return true
           },

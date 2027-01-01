@@ -28,14 +28,16 @@ export function useScrollIntoViewOnFocus(
   focused: boolean,
 ): void {
   useEffect(() => {
-    if (!focused) return
-    const raf = requestAnimationFrame(() => {
-      if (ref.current) reveal(ref.current)
-    })
+    const row = ref.current
+    if (!focused || !row) return
+    const raf = requestAnimationFrame(() => reveal(row))
     const revealCaret = () => getActiveEditor()?.commands.scrollIntoView()
     window.addEventListener('resize', revealCaret)
     return () => {
       cancelAnimationFrame(raf)
+      // A later jump to the row centres it with its margins counted in.
+      row.style.scrollMarginTop = ''
+      row.style.scrollMarginBottom = ''
       window.removeEventListener('resize', revealCaret)
     }
   }, [ref, focused])

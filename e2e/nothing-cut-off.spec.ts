@@ -469,6 +469,43 @@ test.describe('A task at the largest text size of Android @mobile @editor', () =
     await openDate()
     expect(await room(field)).toBeGreaterThan(1.2)
   })
+
+  test('its checkbox and fold arrow stand on the middle of its first line', async ({ page }) => {
+    // The web view multiplies the font sizes alone, by 2, in the line that measures it too.
+    await page.addInitScript(() => {
+      const text = new CSSStyleSheet()
+      text.replaceSync(`[data-text-zoom] { font-size: 200px !important }
+        .block-static { font-size: 32px !important }
+        .block-static h1 { font-size: calc(2 * var(--heading-1-size)) !important }`)
+      document.adoptedStyleSheets = [text]
+    })
+    await waitForBoot(page)
+    const pageId = await seedPage(page, 'Harbour survey')
+    const ids: string[] = []
+    for (const line of ['Paint the buoys in the two outer channels', '# Tides']) {
+      const id = await seedLine(page, pageId, line)
+      await ipc(page, 'set_todo_state', { blockId: id, state: 'TODO' })
+      await seedLine(page, id, 'Ask the pilots')
+      ids.push(id)
+    }
+    await settleBackend(page)
+    await openPageMobile(page, 'Harbour survey')
+    for (const id of ids) {
+      const row = page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)
+      const line = await row.getByTestId('block-static').evaluate((el) => {
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text
+        const letter = document.createRange()
+        letter.setStart(text, 0)
+        letter.setEnd(text, 1)
+        const { top, bottom } = letter.getBoundingClientRect()
+        return (top + bottom) / 2
+      })
+      for (const mark of ['.task-checkbox', '[data-testid="collapse-toggle"] svg']) {
+        const { y, height } = await boxOf(row.locator(mark))
+        expect(Math.abs(y + height / 2 - line), `${mark} beside the line`).toBeLessThan(3)
+      }
+    }
+  })
 })
 
 /** A message with two buttons has them below its words, which no language leaves room beside. */

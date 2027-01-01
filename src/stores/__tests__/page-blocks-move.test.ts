@@ -186,7 +186,7 @@ describe('mergedTree (#6531)', () => {
     expect(merged?.blocks.map((b) => b.content)).toEqual(['AB', 'A1', 'B1', 'B2', 'B2a', 'C'])
   })
 
-  it('lands a first child’s children after its parent’s other children', () => {
+  it('gives a first child’s children its own place under its parent', () => {
     const state = stateOf([
       row('P', 'PAGE', 1, 0),
       row('F', 'P', 1, 1),
@@ -198,8 +198,8 @@ describe('mergedTree (#6531)', () => {
 
     expect(shape(merged?.blocks ?? [])).toEqual([
       ['P', 'PAGE', 0],
-      ['S', 'P', 1],
       ['F1', 'P', 1],
+      ['S', 'P', 1],
     ])
   })
 
