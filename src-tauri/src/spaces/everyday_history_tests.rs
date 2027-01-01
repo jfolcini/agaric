@@ -1467,8 +1467,9 @@ agaric_store::in_parts! {
         part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7
 }
 
-/// The histories write the rows a sync owed before a step, to know whether the
-/// step is refused. In the app the command does it, as here.
+/// The histories write the rows a sync owed before each step, to know whether
+/// it is refused and what it changes. So only this test shows that in the app
+/// the command does it.
 #[test]
 fn a_command_writes_the_rows_a_sync_owed_before_its_own() {
     let start = started(2);
