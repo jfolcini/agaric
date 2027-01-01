@@ -26,6 +26,7 @@ import {
   appOnTop,
   fail,
   KEYCODE_BACK,
+  KEYCODE_ESCAPE,
   KEYCODE_HOME,
   labelled,
   PKG,
@@ -152,7 +153,7 @@ async function expectKeyboard(label, when) {
 
 /** Close the sheet or line open for typing and leave the journal for the Pages view, by the bottom bar. */
 async function leaveForPages() {
-  for (let backs = 0; backs < 5; backs++) {
+  for (let presses = 0; presses < 5; presses++) {
     const shown = await waitFor(
       `neither '${PAGES}' nor a sheet or an open line showed`,
       (nodes) =>
@@ -168,10 +169,11 @@ async function leaveForPages() {
       )
       return
     }
-    adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+    // Not Back: with the line closed and the dump a moment behind, it would leave the app.
+    adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
     await sleep(500)
   }
-  fail('Back did not close what was open')
+  fail('Escape did not close what was open')
 }
 
 async function main() {
