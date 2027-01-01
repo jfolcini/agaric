@@ -88,7 +88,7 @@
     "d3-selection": "^3.0.0",
     "d3-zoom": "^3.0.1",
     "date-fns": "^4.4.0",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "highlight.js": "^11.13.0",
     "html5-qrcode": "^2.3.9",
     "i18next": "^27.2.16",
