@@ -111,8 +111,9 @@ test.describe('Touch block menus (iPhone viewport, #1171) @editor @mobile', () =
     page,
   }) => {
     for (const id of (await blockIds(page)).slice(0, 2)) {
-      const line = page.locator(`[data-testid="block-static"][data-block-id="${id}"]`)
-      await touchLongPress(page, `[data-testid="block-static"][data-block-id="${id}"]`)
+      const selector = `[data-testid="block-static"][data-block-id="${id}"]`
+      const line = page.locator(selector)
+      await touchLongPress(page, selector)
       await activeMenu(page)
         .getByRole('menuitem', { name: /^(Set priority|Priority)/ })
         .click()
