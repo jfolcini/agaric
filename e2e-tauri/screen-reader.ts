@@ -60,7 +60,21 @@ export const readRows = (): Row[] => read(LIST_ITEM)
 /** The text fields and editors on the page, as a screen reader reads them. */
 export const readEditors = (): Row[] => read(ENTRY)
 
+/**
+ * The page drops objects while it is read, so a walk that met a gone one starts over: skipping it
+ * could leave out the very editor a test asks about.
+ */
 function read(role: number): Row[] {
+  for (let retries = 5; ; retries--) {
+    try {
+      return walkPage(role)
+    } catch (error) {
+      if (retries === 0 || !String(error).includes('DBus.Error.UnknownMethod')) throw error
+    }
+  }
+}
+
+function walkPage(role: number): Row[] {
   const bus = accessibilityBus()
   const rows: Row[] = []
   const walk = (object: Accessible): void => {
