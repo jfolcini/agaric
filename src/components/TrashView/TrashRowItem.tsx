@@ -21,6 +21,7 @@ import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { shownText } from '@/hooks/useUndoShortcuts'
@@ -235,7 +236,7 @@ export function TrashRowItem({
         role="gridcell"
         className="trash-item-actions flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={stopRowKeys}
       >
         <Tooltip>
           <TooltipTrigger asChild>

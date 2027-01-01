@@ -41,6 +41,7 @@ import {
   tableCaret,
 } from '@/editor/table-edit'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { stopContextMenu } from '@/lib/browser-menu'
 import { cn } from '@/lib/utils'
@@ -186,7 +187,7 @@ const STOPPED = {
   onTouchMove: stop,
   onTouchEnd: stop,
   onContextMenu: stopContextMenu,
-  onKeyDown: stop,
+  onKeyDown: stopRowKeys,
   onClick: stop,
 }
 

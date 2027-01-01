@@ -376,6 +376,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
     const handler = (e: KeyboardEvent) => {
       const { focusedBlockId: fid, selectedBlockIds: sel } = useBlockStore.getState()
       if (fid || !matchesShortcutBinding(e, 'copyBlocks') || isPageCovered()) return
+      // A field in a row, as an image's caption, copies its own text.
+      if (isEditableTarget(e.target)) return
       if (!storeOwnsBlock(pageStore, sel.at(-1) ?? null)) return
       e.preventDefault()
       const roots = selectionByPage(pageStore, sel).map((p) => p.roots)

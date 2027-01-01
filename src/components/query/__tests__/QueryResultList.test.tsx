@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { toast } from '@/__tests__/mocks/sonner'
 import { QueryResultList } from '@/components/query/QueryResultList'
@@ -465,6 +466,26 @@ describe('QueryResultList', () => {
         value: null,
       }),
     )
+  })
+
+  it('keeps the keys of a date picked from the menu from the list, and leaves the app its own', async () => {
+    stubInvoke(vi.mocked(invoke), {})
+    render(
+      <QueryResultList
+        results={['A', 'B'].map((id) =>
+          makeBlock({ id, content: id, todo_state: 'TODO', page_id: 'P' }),
+        )}
+        pageTitles={new Map()}
+      />,
+    )
+    const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    fireEvent.contextMenu(first)
+    fireEvent.click(await screen.findByRole('menuitem', { name: t('taskRow.menuPickDate') }))
+    const field = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+    expect(keyReachesWindow(field, CTRL_Q)).toBe(true)
+    // Ctrl+End is the field's too: it moves the caret.
+    expect(keyReachesWindow(field, { key: 'End', ctrlKey: true })).toBe(false)
+    expect(second).toHaveAttribute('tabindex', '-1')
   })
 
   it('goes on from the row whose date was clicked, not from the cursor', async () => {

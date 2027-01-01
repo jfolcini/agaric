@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -192,6 +193,7 @@ describe('the state menu', () => {
       marker.focus()
       await user.keyboard(keys)
       expect(await menu()).toContainElement(document.activeElement as HTMLElement)
+      expect(keyReachesWindow(document.activeElement as Element, CTRL_Q)).toBe(true)
       row.onKeyDown.mockClear()
 
       await user.keyboard('{Escape}')

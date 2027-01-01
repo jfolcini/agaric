@@ -16,6 +16,7 @@ import { RescheduleEditor, RowMenu } from '@/components/editor/BlockListItem'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { setRowTaskDates } from '@/hooks/block-value-write'
 import { clearsDates, movedFields, type TaskDates } from '@/hooks/task-dates'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { modifiedClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import type { BlockRow } from '@/lib/bindings'
@@ -85,7 +86,7 @@ export function QueryResultTarget({
               aria-label={t('block.reschedule')}
               // They reach the list the result is in through React's tree.
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={stopRowKeys}
               onCloseAutoFocus={(e) => {
                 e.preventDefault()
                 ref.current?.focus()

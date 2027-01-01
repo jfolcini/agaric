@@ -13,6 +13,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { atRest } from './helpers/gestures'
 
 /** The x at which `locator`'s first words start. */
 function textLeft(locator: Locator): Promise<number> {
@@ -114,9 +115,9 @@ test("an outlined button among quiet words keeps the text's colour @pages", asyn
 })
 
 /** How light `button`'s fill is, 0 to 765, once it has stopped changing; 'none' without one. */
-function fillLightness(button: Locator): Promise<number | 'none'> {
-  return button.evaluate(async (el) => {
-    await Promise.all(el.getAnimations().map((a) => a.finished))
+async function fillLightness(button: Locator): Promise<number | 'none'> {
+  await atRest(button)
+  return button.evaluate((el) => {
     const context = document.createElement('canvas').getContext('2d')
     if (!context) throw new Error('no canvas')
     context.fillStyle = getComputedStyle(el).backgroundColor

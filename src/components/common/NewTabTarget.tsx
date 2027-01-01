@@ -28,6 +28,7 @@ import { MenuSheet } from '@/components/ui/menu-sheet'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { delegatedMiddleClickProps, useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
@@ -70,9 +71,6 @@ export interface NewTabTargetProps {
 const NO_ITEMS: readonly TargetMenuItem[] = []
 
 const toneOf = (row: TargetMenuItem) => (row.destructive ? 'destructive' : 'default')
-
-/** The keys pressed in a menu reach the list the element is in through the React tree, and are not the list's. */
-const stopKeys = (e: React.KeyboardEvent) => e.stopPropagation()
 
 /** The item picked in a menu, run when the menu has closed. */
 function usePickedItem(): [pick: (item: TargetMenuItem) => void, run: () => void] {
@@ -210,7 +208,7 @@ export function MenuTarget({
       <ContextMenuTrigger asChild {...trigger} onTouchEnd={claimRelease}>
         {target}
       </ContextMenuTrigger>
-      <ContextMenuContent onKeyDown={stopKeys} onCloseAutoFocus={runPicked}>
+      <ContextMenuContent onKeyDown={stopRowKeys} onCloseAutoFocus={runPicked}>
         {rows.map((row) => (
           <Fragment key={row.id ?? row.label}>
             {row.destructive && <Separator className="my-1" />}
@@ -265,7 +263,7 @@ function SheetTarget({
         onOpenChange={setOpen}
         title={heading ?? t('contextMenu.blockActions')}
         subject={subject}
-        onKeyDown={stopKeys}
+        onKeyDown={stopRowKeys}
         onCloseAutoFocus={(e) => {
           keepFocusThatMovedOn(e)
           runPicked()

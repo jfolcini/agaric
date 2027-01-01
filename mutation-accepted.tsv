@@ -118,8 +118,6 @@ frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	5	1	if (caret < s
 frontend	src/lib/search-query/autocomplete.ts	EqualityOperator	22	1	if (caret < start || caret >= end) continue
 # usePageBrowserAutoLoad: `true` arm: `undefined >= n` is false, so the null check only satisfies the type
 frontend	src/hooks/usePageBrowserAutoLoad.ts	ConditionalExpression	17	1	const nearEnd = lastVisibleIndex != null && lastVisibleIndex >= virtualItemCount - 5
-# held-caret: both texts compared are built by this function, so a constant prefix leaves their equality as it was
-frontend	src/editor/held-caret.ts	ArrayDeclaration	25	1	const parts: string[] = []
 # #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
 frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
 # enex-import: Turndown's `addRule` never reads its key (`Rules.add` unshifts the rule alone), so the name changes nothing
@@ -190,8 +188,6 @@ frontend	src/lib/gesture-coachmark.ts	StringLiteral	35	1	export const LINE_WRITT
 # in-page find: a link always has its `attrs`; the `?.` is for the type the nodes share. Any mode but `full` labels a page by its last part
 frontend	src/lib/in-page-find/block-text.ts	OptionalChaining	6	1	push(node.attrs?.label ?? linkText(id), null)
 frontend	src/lib/in-page-find/block-text.ts	StringLiteral	65	1	linkText = (id: string) => getPageDisplayName(resolveTitle(id), 'leaf').label,
-# query-result-columns: `titleOf` gives back what is no block's id, so a number too; the test is for its type
-frontend	src/lib/query-result-columns.ts	ConditionalExpression	8	1	return typeof value === 'string' ? titleOf(value) : value
 # logseq-query: no `(…)` of a Logseq query becomes an `edited` token; the case is for the exhaustive switch
 frontend	src/lib/logseq-query.ts	StringLiteral	6	1	case 'edited':
 # overlay-events: the event's name is this constant for the palette that sends it and for `App`, which listens
@@ -220,8 +216,6 @@ frontend	src/editor/page-mode/page-paste.ts	ConditionalExpression	8	1	return rea
 frontend	src/editor/page-mode/page-paste.ts	MethodExpression	26	1	if (lines.length < 2 && !lines.some(isBlock)) return null
 # page-paste: `undefined` where nothing made room yet: `landNodes` and `applyRemote` only ask whether there is a room, and until a paste makes one `apply` gives one or the other
 frontend	src/editor/page-mode/page-paste.ts	ArrowFunction	7	1	init: () => null,
-# page-mode-switch: each row matched has one of the two ids.
-frontend	src/editor/page-mode/page-mode-switch.ts	ConditionalExpression	48	1	if (row.getBoundingClientRect().bottom > at && blockId !== null)
 # page-drag: class names.
 frontend	src/editor/page-mode/page-drag.ts	StringLiteral	22	1	this.bar.className = `${DROP_LINE_CLASS} fixed z-50 pointer-events-none`
 # page-drag: tracking again from the same document finds the same drop, and with no drag there is no bar to place.
@@ -258,8 +252,6 @@ frontend	src/stores/undo.ts	StringLiteral	29	1	export const NOTHING_LEFT = 'noth
 frontend	src/stores/undo.ts	ConditionalExpression	8	1	return visitStart === undefined ? empty : { ...empty, visitStart }
 # undo: `clears` is only compared with the count at the press, which counting down changes too
 frontend	src/stores/undo.ts	AssignmentOperator	12	1	if (queue) queue.clears += 1
-# undo: read only once an undo went through, when the refs have replaced it
-frontend	src/stores/undo.ts	ArrayDeclaration	28	1	let newestFirst: OpRef[] = []
 # tabs: `closedTabs` is mapped from `state.closedTabs`, so both hold the index; the `?.` is for the indexed type
 frontend	src/stores/tabs.ts	OptionalChaining	41	1	closedTabs.some(({ tab }, i) => tab !== state.closedTabs[i]?.tab)
 # useCommandPaletteStore: `open$` sets it before the palette shows
@@ -335,7 +327,6 @@ frontend	src/hooks/derived-caches.ts	StringLiteral	48	1	export const SUGGESTED_P
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	52	1	ask({ request, losses, changed: ack !== null, ask: ++asks })
 frontend	src/hooks/useSpaceMove.ts	UpdateOperator	57	1	setConfirmation({ request, losses, changed: false, ask: ++asks })
 # useLandOnSetting: every `SettingRow` draws its label as a label or a p, and `SettingsView` draws the title and the open section's panel before it hands over a landing; the `?.` and the null check are for the DOM types; `data-landed:` matches the attribute's presence, not its value
-frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	10	1	(row) => row.querySelector('label, p')?.textContent === label,
 frontend	src/hooks/useLandOnSetting.ts	OptionalChaining	1	1	document.getElementById('settings-section-title')?.focus()
 frontend	src/hooks/useLandOnSetting.ts	ConditionalExpression	5	1	if (panel === null) return
 frontend	src/hooks/useLandOnSetting.ts	StringLiteral	25	1	row.dataset['landed'] = ''
@@ -365,14 +356,8 @@ frontend	src/hooks/useJournalNavRows.ts	StringLiteral	5	1	id: 'agenda',
 frontend	src/hooks/useTyping.ts	OptionalChaining	32	1	return isEditableTarget(el) && el?.closest(selector) != null
 # useTyping: each caller passes the same selector for as long as it is mounted.
 frontend	src/hooks/useTyping.ts	ArrayDeclaration	4	1	}, [selector])
-# useGraphSimulation: a layout settles only while the graph is mounted, with its svg; the test is for the type.
-frontend	src/hooks/useGraphSimulation.ts	ConditionalExpression	39	1	const unmoved = earlyFit === null || (svg !== null && zoomTransform(svg) === earlyFit)
-# useGraphSimulation: all three are the same for as long as the graph is mounted.
-frontend	src/hooks/useGraphSimulation.ts	ArrayDeclaration	1	1	[svgRef, fitNodesToView, placeLabels],
 # useStarredPages: `{}` reads every query again, this one included: more reads, the same list.
 frontend	src/hooks/useStarredPages.ts	ObjectLiteral	36	1	void queryClient.invalidateQueries({ queryKey: key })
-# useQuerySorting: the list is read only once a column is sorted by, which makes another.
-frontend	src/hooks/useQuerySorting.ts	ArrayDeclaration	47	1	const NO_VALUES: (string | number | null)[] = []
 # useFirstBlocks: a block with no text links to nothing, whatever stands in for its text.
 frontend	src/hooks/useFirstBlocks.ts	StringLiteral	82	1	const refs = Object.values(rows).flatMap((row) => extractUlidRefs(row.content ?? ''))
 # useEditorBlur: a handle without an editor has no text, so nothing is written whichever way this goes.
@@ -402,15 +387,10 @@ frontend	src/hooks/useAutoScrollOnDrag.ts	ConditionalExpression	5	1	if (speed !=
 frontend	src/hooks/useAutoScrollOnDrag.ts	ConditionalExpression	5	1	if (speed !== 0) container.scrollTop += speed
 # useAutoScrollOnDrag: each caller passes one container and one axis for good.
 frontend	src/hooks/useAutoScrollOnDrag.ts	ArrayDeclaration	1	1	[axis, containerRef],
-# useAutoScrollOnDrag: at the zone's own edge the speed is 0.
-frontend	src/hooks/useAutoScrollOnDrag.ts	EqualityOperator	5	1	if (distFromStart < SCROLL_ZONE && distFromStart >= 0) {
-frontend	src/hooks/useAutoScrollOnDrag.ts	EqualityOperator	5	1	if (distFromEnd < SCROLL_ZONE && distFromEnd >= 0) {
 # useAppDialogs: nothing reads what the New page dialog was asked for before it is first asked.
 frontend	src/hooks/useAppDialogs.ts	ObjectLiteral	56	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
 frontend	src/hooks/useAppDialogs.ts	StringLiteral	65	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
 frontend	src/hooks/useAppDialogs.ts	BooleanLiteral	77	1	const [newPage, setNewPage] = useState<NewPageRequest>({ title: '', newTab: false })
-# useStarredPages: reads more than changed, with the same answer.
-frontend	src/hooks/useStarredPages.ts	ObjectLiteral	37	1	() => queryClient.invalidateQueries({ queryKey: key }),
 # block-value-write: the answer `false` reads the pressed row again, and it holds what it draws: `state` was just read.
 frontend	src/hooks/block-value-write.ts	BooleanLiteral	66	1	if (now.status === 'ok' && now.data.todo_state === state) return true
 # useDropDay: any name no date and no other event has.
@@ -452,34 +432,10 @@ frontend	src/hooks/useListKeyboardNavigation.ts	ArrayDeclaration	4	1	}, [listRef
 frontend	src/components/pages/SpaceMoveConfirmDialog.tsx	StringLiteral	12	1	queryKey: ['spaceMoveLossValues', ask, targetSpaceId, propertyKey, ids],
 # PageHeader: an element's textContent is never null; the `??` only satisfies its type
 frontend	src/components/pages/PageHeader.tsx	StringLiteral	42	1	typeTitle(e.currentTarget.textContent ?? '')
-# use-tagged-rows: one read more, of properties only the table looks at.
-frontend	src/components/pages/use-tagged-rows.ts	LogicalOperator	1	1	part.kind === 'table' && response.rows.length > 0
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	1	1	part.kind === 'table' && response.rows.length > 0
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	26	1	part.kind === 'table' && response.rows.length > 0
-frontend	src/components/pages/use-tagged-rows.ts	EqualityOperator	26	1	part.kind === 'table' && response.rows.length > 0
-# use-tagged-rows: `Object.assign` takes nothing from `undefined`.
-frontend	src/components/pages/use-tagged-rows.ts	ArrayDeclaration	38	1	() => Object.assign({}, ...(pages ?? []).map((p) => p.properties)),
-# use-tagged-rows: Load more is not there without a next page, and disabled while one loads.
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	5	1	if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-frontend	src/components/pages/use-tagged-rows.ts	LogicalOperator	5	1	if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-# use-tagged-rows: a read listing has its first page.
-frontend	src/components/pages/use-tagged-rows.ts	OptionalChaining	45	1	return { ...query, rows, properties, total: pages?.[0]?.totalCount ?? null, loadMore }
-# use-tagged-rows: without a space or a page there are no rows, and asking for no titles answers none.
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	5	1	if (currentSpaceId == null) return
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	5	1	if (pageIds.length === 0) return
-frontend	src/components/pages/use-tagged-rows.ts	ArrayDeclaration	76	1	const pageIds = [...new Set(rows.flatMap((b) => (b.page_id ? [b.page_id] : [])))]
-# use-tagged-rows: titles are added by id, so a late answer gives the ones the next gives too.
-frontend	src/components/pages/use-tagged-rows.ts	ConditionalExpression	5	1	if (!cancelled) setPageTitles((prev) => new Map([...prev, ...titles]))
-frontend	src/components/pages/use-tagged-rows.ts	BlockStatement	14	1	return () => {
-frontend	src/components/pages/use-tagged-rows.ts	BooleanLiteral	13	1	cancelled = true
-# use-tagged-rows: a failed read is only logged.
-frontend	src/components/pages/use-tagged-rows.ts	BlockStatement	26	1	.catch((err: unknown) => {
 # use-tag-fields: the list is a list of texts.
 frontend	src/components/pages/use-tag-fields.ts	MethodExpression	8	1	return list.filter((item): item is string => typeof item === 'string')
 frontend	src/components/pages/use-tag-fields.ts	ConditionalExpression	46	1	return list.filter((item): item is string => typeof item === 'string')
 # use-tag-fields: log texts.
-frontend	src/components/pages/use-tag-fields.ts	StringLiteral	16	1	reportIpcError('useTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
-frontend	src/components/pages/use-tag-fields.ts	ObjectLiteral	66	1	reportIpcError('useTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
 frontend	src/components/pages/use-tag-fields.ts	StringLiteral	16	1	reportIpcError('useParentTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
 frontend	src/components/pages/use-tag-fields.ts	ObjectLiteral	72	1	reportIpcError('useParentTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
 frontend	src/components/pages/use-tag-fields.ts	StringLiteral	26	1	reportIpcErrorWithReason('useTagKeysWrite', 'tagProperties.saveFailed', err, t, { tagId })
@@ -490,8 +446,6 @@ frontend	src/components/pages/use-tag-fields.ts	StringLiteral	38	1	queryKey: [..
 frontend	src/components/pages/use-tag-fields.ts	ConditionalExpression	5	1	if (parents.length === 0) return []
 # use-tag-fields: reads more than changed, with the same answer.
 frontend	src/components/pages/use-tag-fields.ts	ObjectLiteral	58	1	const refresh = () => void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
-# use-tagged-rows: with no next cursor there is no next page, whatever `hasMore` says.
-frontend	src/components/pages/use-tagged-rows.ts	BooleanLiteral	10	1	hasMore: false,
 # BlockPropertyEditor: a layout effect fills the ref before any save can read its first value
 frontend	src/components/editor/BlockPropertyEditor.tsx	ObjectLiteral	24	1	const openRef = useRef({ editingProp, editingKey })
 # attachment GC: the pass summary is a log line and nothing else reads these counters; no test here captures log output. Tried: every GC test in materializer_app_tests::attachments_gc, the engine and the agaric-sync attachment tests.
@@ -525,17 +479,12 @@ frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (le
 frontend	src/components/rendering/mermaid-theme.ts	StringLiteral	49	1	const tint = mix(c[SERIES[i % SERIES.length] ?? 'blue'], share, c.background)
 # useCardEditor: a canvas is a page's, so its store has a root.
 frontend	src/components/canvas/useCardEditor.ts	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
-# useCardEditor: with no card open the editor has no change to save.
-frontend	src/components/canvas/useCardEditor.ts	ConditionalExpression	5	1	if (id !== null) persistUnmount(handle.current, id, edit, edit, rootParentId, pageStore)
 # useNewCard: `connectTo` finds no card for no source, and adds no connector.
 frontend	src/components/canvas/useNewCard.ts	ConditionalExpression	1	1	source === null || gone.current
 # meta-chip: class names.
-frontend	src/components/ui/meta-chip.ts	StringLiteral	29	1	export const NEUTRAL_CHIP = 'bg-chip text-chip-foreground'
 frontend	src/components/ui/meta-chip.ts	StringLiteral	1	1	'inline-flex h-(--block-chip-height) shrink-0 items-center justify-center gap-1 rounded-sm px-1.5 text-block-chip leading-none font-medium tabular-nums select-none',
 frontend	src/components/ui/meta-chip.ts	ObjectLiteral	1	1	{
 frontend	src/components/ui/meta-chip.ts	ObjectLiteral	11	1	variants: {
-# pinned-toolbar: only a frame that is not shown has no selection object.
-frontend	src/components/FormattingToolbar/pinned-toolbar.ts	OptionalChaining	16	1	const cursor = window.getSelection()?.focusNode
 # unsaved-edits: a listener left subscribed only re-reads a snapshot for a component that is gone; nothing observes it
 frontend	src/lib/unsaved-edits.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 # derivations: every rule is at version 1 today, so a constant 1 is the same function; the first bump to 2 makes the golden test kill it
@@ -631,14 +580,8 @@ frontend	src/components/editor/BlockTree.tsx	OptionalChaining	1	1	rovingEditorRe
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	12	1	const id = re?.activeBlockId ?? null
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	17	1	const content = pageStore.getState().blocksById.get(blockId)?.content ?? ''
 frontend	src/components/editor/BlockTree.tsx	OptionalChaining	5	1	if (rovingEditorRef.current?.activeBlockId !== blockId) {
-# BlockTree: a mounted tree has its page's id; the check is for the type
-frontend	src/components/editor/BlockTree.tsx	ConditionalExpression	5	1	if (rootParentId !== null) saveUnsavedEdits(rootParentId, pageStore)
 # use-block-dnd: with no drag the roots are `[null]`, whose folded siblings are none, so the list is one long and answers empty; the `true` arm shares this key and is killed
 frontend	src/components/block-tree/use-block-dnd.ts	ConditionalExpression	5	1	if (!activeId) return []
-# BlockBatchActionMenu: the calendar hands on a real day; the check is for the type
-frontend	src/components/block-tree/BlockBatchActionMenu.tsx	ConditionalExpression	5	1	if (day) void onBatchSetDate(formatDate(day))
-# use-block-auto-create-first-block: the layout effect clears it before any answer
-frontend	src/components/block-tree/use-block-auto-create-first-block.ts	BooleanLiteral	32	1	const titlePressedRef = useRef(false)
 # block-link: watching the same page anew shows the same icon; the `false` arm shares this key and is killed
 frontend	src/editor/extensions/block-link.ts	ConditionalExpression	5	1	if (blockId !== currentId) {
 # held-caret: both are null only for equal documents, which the line above has answered; the check is for the type
@@ -653,8 +596,6 @@ frontend	src/components/canvas/engine/useCanvasGestures.ts	StringLiteral	69	1	co
 # useCheckboxSyntax: a block with the caret is on a page, so the page is never null here; the check is for the type
 frontend	src/hooks/useCheckboxSyntax.ts	ConditionalExpression	5	1	if (rootParentId) {
 # PageModeEditor: a block drawn on the page is in its store with its content; a document always has a last block; 0 is the depth's default
-frontend	src/editor/page-mode/PageModeEditor.tsx	ObjectLiteral	8	1	attrs: { depth: 0 },
-frontend	src/editor/page-mode/PageModeEditor.tsx	OptionalChaining	5	1	if (doc.lastChild?.content.eq(blank.content) !== true) {
 frontend	src/editor/page-mode/PageModeEditor.tsx	StringLiteral	53	1	pageStore.getState().blocksById.get(id)?.content ?? '',
 # page-slash-commands: the text is for block mode's editor, read only while a block is active, and here none is
 frontend	src/editor/page-mode/page-slash-commands.tsx	StringLiteral	78	1	rovingEditor: { editor, mount: noBlock, activeBlockId: null, storedMarkdown: '' },
@@ -672,7 +613,6 @@ frontend	src/hooks/useOpenTasks.ts	StringLiteral	62	1	return items.filter((task)
 frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	12	1	} else if (folder) {
 frontend	src/hooks/usePageBrowserGrouping.ts	ConditionalExpression	14	1	const page = node.pageId === undefined ? undefined : byId.get(node.pageId)
 # usePageIcons: with no space known no read runs and no page is on screen to be given an icon, so the key and the id are never used
-frontend	src/hooks/usePageIcons.ts	StringLiteral	39	1	return await loadPageIcons(spaceId ?? '')
 frontend	src/hooks/usePageIcons.ts	StringLiteral	40	1	queryKey: pageIconsQueryKey(spaceId ?? ''),
 frontend	src/hooks/usePageIcons.ts	StringLiteral	79	1	const queryKey = pageIconsQueryKey(useSpaceStore.getState().currentSpaceId ?? '')
 # filter: both the keys and the typed text go through it, so either case compares the same
@@ -691,18 +631,12 @@ frontend	src/lib/query-text.ts	ConditionalExpression	5	1	if (conditionWords === 
 frontend	src/components/editor/useBlockDialogs.ts	StringLiteral	50	1	const held = blocksById.get(blockId)?.content ?? ''
 # tag-filter useAutocompleteSources: the key only tells this failure from the hook's others, and no other key is empty
 frontend	src/hooks/useAutocompleteSources.ts	StringLiteral	20	1	surfaceFailureOnce('autocomplete:tags', () => notify.error(t('search.failed')))
-# tag-filter useSpaceTags: the text only names the cache entry, and no other key starts empty
-frontend	src/hooks/useSpaceTags.ts	StringLiteral	12	1	queryKey: ['tagSearch', spaceId],
-# tag-filter useSpaceTags: the query is off while spaceId is null; the fallback is for the type
-frontend	src/hooks/useSpaceTags.ts	StringLiteral	79	1	return unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId ?? '')))
 # tag-filter QueryResultTable: a class name: it changes the table's size, which no unit test can see
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	37	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	55	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
 frontend	src/components/query/QueryResultTable.tsx	StringLiteral	67	1	<table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
 # #7824 DayPageEditor: `?.()` on `writeAtEnd`: only a canvas's handle lacks it, and a day never shows a canvas; the `?.` on `current` shares this key and is killed by 'writes at the end of the document, and nothing while it loads'
 frontend	src/components/journal/DayPageEditor.tsx	OptionalChaining	28	1	<WriteBelow onWrite={() => pageMode.editorRef.current?.writeAtEnd?.()} />
-# #7828 PageModeEditor: the null check for `true`: `cursorInto` then looks for a block with no id, which the document of a page just read has only on an empty page, whose start takes the cursor anyway; the arms that share this key are killed by 'takes a block focused once it is open'
-frontend	src/editor/page-mode/PageModeEditor.tsx	ConditionalExpression	5	1	if (focusedBlockId !== null && cursorInto(editor, focusedBlockId)) setFocused(null)
 # #7824 DayPageEditor: `changeMode` compares its argument with 'page' only, and sets 'blocks' itself for anything else
 frontend	src/components/journal/DayPageEditor.tsx	StringLiteral	21	1	pageMode.changeMode('blocks')
 # #7828 page-mode-switch: `box === null` for `false`: the rows are looked for inside the scroller, so without it `row` is undefined too; the check is for the type. The arms that share this key are killed
@@ -744,22 +678,14 @@ frontend	src/components/agenda/AgendaResults.tsx	StringLiteral	41	1	pageId={row.
 frontend	src/components/agenda/DuePanel.tsx	StringLiteral	29	1	<PageIcon pageId={pageId ?? ''} className="me-1 align-[-1px]" />
 # CreateAgentDialog: the extra id has no mode, so the filter drops it.
 frontend	src/components/agent-access/CreateAgentDialog.tsx	ArrayDeclaration	34	1	const readOnlyIds = (spaceIds ?? []).filter((id) => spaceModes.get(id) === 'read_only')
-# DateEditor: for the type: neither text is a date, so both give no day.
-frontend	src/components/common/DateEditor.tsx	StringLiteral	40	1	const selected = parseISODate(value ?? '') ?? undefined
-# DateEditor: for the type: the calendar takes an undefined month as none. Only the `true` arm: the other mutants that share its key are killed.
-frontend	src/components/common/DateEditor.tsx	ConditionalExpression	6	1	{...(selected !== undefined && { defaultMonth: selected })}
 # LazyOverlay: only a number that is new each time and never 0 is needed, and counting down gives one too.
 frontend	src/components/common/LazyOverlay.tsx	ArithmeticOperator	23	1	if (open) setOpenings(openings + 1)
 # NewTabTarget: for the type: a hold starts with the touch that sets the element.
 frontend	src/components/common/NewTabTarget.tsx	OptionalChaining	1	1	el.current?.dispatchEvent(
 # PdfViewerDialog: opening the document sets it, and Save is not there before.
 frontend	src/components/dialogs/PdfViewerDialog.tsx	BooleanLiteral	50	1	const [typedComment, setTypedComment] = useState(false)
-# QueryBuilderModal: the title is read only when there is a target.
-frontend	src/components/dialogs/QueryBuilderModal.tsx	StringLiteral	69	1	backlinkTarget ? displayPageTitle(s.resolveTitle(backlinkTarget)) : '',
 # PropertyForm: an input of no type is a text input.
 frontend	src/components/filters/forms/PropertyForm.tsx	StringLiteral	35	1	type={kind === 'Num' ? 'number' : 'text'}
-# HistoryListView: for the type: no name is held for `null`, so the look-up answers the same. Only the `false` arm: the other mutants that share its key are killed.
-frontend	src/components/history/HistoryListView.tsx	ConditionalExpression	14	1	deletedName={deletedId === null ? undefined : deletedNames.get(deletedId)}
 # RescheduleDragSourceProvider: for the type: the drag starts only from a mouse or a touch, whose events have coordinates. Only the `false` arm: the other mutants that share its key are killed.
 frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ConditionalExpression	5	1	if (!press) return
 # PageBar: for the type: the browser calls with at least one entry.
@@ -776,21 +702,12 @@ frontend	src/components/layout/PageBar.tsx	BooleanLiteral	28	1	const options = {
 frontend	src/components/layout/PageBar.tsx	ArrowFunction	8	1	return () => gone.abort()
 # PageBar: any other mode but `full` has the same label.
 frontend	src/components/layout/PageBar.tsx	StringLiteral	64	1	<PageTitleText text={onPhone ? name : getPageDisplayName(name, 'leaf').label} />
-# PageBrowser: for the type: the list calls back only with an index below `itemCount`, which has a row.
-frontend	src/components/PageBrowser.tsx	UnaryOperator	53	1	const row = groupedRows[pageIndexToRowIndex[idx] ?? -1]
-# PageBrowser: for the type: the list calls back only with an index below `itemCount`, which has a row.
-frontend	src/components/PageBrowser.tsx	OptionalChaining	5	1	if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
-# PageBrowser: for the type: a focusable row is a page or a folder, and the branch above took the page. Only the `true` arm: the other mutants that share its key are killed.
-frontend	src/components/PageBrowser.tsx	ConditionalExpression	10	1	else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
-frontend	src/components/PageBrowser.tsx	OptionalChaining	10	1	else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
 # MoveToSpaceDialog: the first render with a page sets the title before anything is painted.
 frontend	src/components/PageBrowser/MoveToSpaceDialog.tsx	StringLiteral	46	1	const [shownTitle, setShownTitle] = useState('')
 # SavedViewsDropdown: for the type: only the ⋯, which needs `renderViewActions`, sets a view.
 frontend	src/components/PageBrowser/SavedViewsDropdown.tsx	ConditionalExpression	44	1	const actionsMenu = actionsView != null && renderViewActions != null && (
 # SavedViewsDropdown: an absent id matches no view, as `null` does.
 frontend	src/components/PageBrowser/SavedViewsDropdown.tsx	ObjectLiteral	14	1	const LIST = { view: null, from: null }
-# usePageRowMenu: for the type: the dialog confirms only while it is open, which is while there is a page. Only the `true` arm: the other mutants that share its key are killed.
-frontend	src/components/PageBrowser/usePageRowMenu.tsx	ConditionalExpression	5	1	if (renaming) void rename(renaming, name)
 # usePageRowMenu: for the type: the dialog picks only while it is open, which is while there is a page. Only the `true` arm: the other mutants that share its key are killed.
 frontend	src/components/PageBrowser/usePageRowMenu.tsx	ConditionalExpression	5	1	if (moving) move(moving, space)
 # usePageRowMenu: the dialog takes the name it starts from as it opens, and it opens only with a page.
@@ -834,16 +751,10 @@ frontend	src/components/query/QueryTableCell.tsx	BooleanLiteral	9	2	onClose(true
 frontend	src/components/query/QueryTableCell.tsx	BooleanLiteral	9	3	onClose(true)
 # AgentAccessTab: for the type: the switch is there once the status is. Only the `false` arm: the other mutants that share its key are killed.
 frontend	src/components/settings/AgentAccessTab.tsx	ConditionalExpression	19	1	setStatus((s) => (s === null ? s : { ...s, enabled, listening: enabled }))
-# TagList: for the type: the rows found all hold a tag.
-frontend	src/components/TagList.tsx	OptionalChaining	39	1	const uses = (row: TagRow): number => row.tag?.usage_count ?? 0
 # TagList: a text typed in no space reads as empty, as this one is.
 frontend	src/components/TagList.tsx	ObjectLiteral	36	1	const [typed, setTyped] = useState({ spaceId: currentSpaceId, text: '' })
 # TagList: for the type: the field is there as long as the list.
 frontend	src/components/TagList.tsx	OptionalChaining	1	1	fieldRef.current?.focus()
-# TagRowMenu: for the type: the menu always has rows.
-frontend	src/components/TagList/TagRowMenu.tsx	OptionalChaining	1	1	rows.at(e.key === 'ArrowDown' ? (at + 1) % rows.length : Math.max(at, 0) - 1)?.focus()
-# TagRowMenu: only `'colors'` and `null` are told apart from the menu.
-frontend	src/components/TagList/TagRowMenu.tsx	StringLiteral	41	1	onOpenChange={(open) => setShown(open ? 'menu' : null)}
 # filter-pill: for the type: the button is there by the effect. Only the `true` arm: the other mutants that share its key are killed.
 frontend	src/components/ui/filter-pill.tsx	ConditionalExpression	5	1	if (button) passFocusOn(button)
 # sidebar: the stylesheet reads only that the attribute is there.
