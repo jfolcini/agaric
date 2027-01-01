@@ -697,6 +697,29 @@ describe('readFirstPage', () => {
     expect(asked).toEqual([null, 'C8', 'C6'])
   })
 
+  it('shows what came in below the end of a history read whole', async () => {
+    const { read } = log()
+    const page = await readFirstPage(read, { ...before, next_cursor: null, has_more: false })
+    expect(seqs(page)).toEqual([9, 8, 7, 6, 5, 4])
+    expect(page).toMatchObject({ next_cursor: 'C4', has_more: true })
+  })
+
+  it('reads no more than ten pages down', async () => {
+    const read = vi.fn(async (cursor: string | null) => {
+      const seq = Number(cursor ?? 100)
+      return {
+        items: [entry(seq)],
+        next_cursor: String(seq - 1),
+        has_more: true,
+        total_count: null,
+      }
+    })
+    const page = await readFirstPage(read, before)
+    expect(page).toMatchObject({ next_cursor: '90', has_more: true })
+    expect(page.items).toHaveLength(10)
+    expect(read).toHaveBeenCalledTimes(10)
+  })
+
   it('reads one page when none was read before', async () => {
     const { asked, read } = log()
     expect(seqs(await readFirstPage(read, undefined))).toEqual([9, 8])

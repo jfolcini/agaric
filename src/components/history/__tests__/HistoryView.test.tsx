@@ -616,6 +616,47 @@ describe('HistoryView', () => {
       expect(diff).toHaveFocus()
     })
 
+    it('keeps the edits that follow a ticked one in one row over it', async () => {
+      const user = userEvent.setup()
+      let items = [edit(1)]
+      stubHistory({
+        list_page_history: () => ({ items, next_cursor: null, has_more: false, total_count: null }),
+      })
+      render(<HistoryView />)
+      await user.click(await screen.findByRole('checkbox'))
+      for (const seq of [2, 3, 4]) {
+        items = [edit(seq), ...items]
+        act(() => invalidateDomains(['structure']))
+        await screen.findByText(`edit ${seq}`)
+      }
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+      expect(screen.getAllByRole('checkbox')[1]).toBeChecked()
+    })
+
+    it('keeps a ticked row whose five minutes a later edit shifts', async () => {
+      const user = userEvent.setup()
+      const at = (seq: number, minute: number) =>
+        makeHistoryEntry(
+          seq,
+          'edit_block',
+          { block_id: 'B', to_text: `edit ${seq}` },
+          1736942400000 + minute * 60_000,
+        )
+      // 3 and 2 are one row and 1 its own; 4 takes 3 alone, and 2 would take 1.
+      let items = [at(3, 6), at(2, 2), at(1, 0)]
+      stubHistory({
+        list_page_history: () => ({ items, next_cursor: null, has_more: false, total_count: null }),
+      })
+      render(<HistoryView />)
+      await screen.findByText('edit 1')
+      await user.click(screen.getAllByRole('checkbox')[1] as HTMLElement)
+      items = [at(4, 8), ...items]
+      act(() => invalidateDomains(['structure']))
+      await screen.findByText('edit 4')
+      expect(screen.getByText('edit 1')).toBeInTheDocument()
+      expect(screen.getAllByRole('checkbox').at(-1)).toBeChecked()
+    })
+
     it('splits no edits of another block than the ticked row’s', async () => {
       const user = userEvent.setup()
       const other = (seq: number) =>

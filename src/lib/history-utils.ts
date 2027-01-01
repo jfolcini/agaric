@@ -58,6 +58,9 @@ export function changedBlockId(entry: HistoryEntry): string | null {
   return typeof id === 'string' ? id : null
 }
 
+/** How many pages a history reads down to where its first page ended: a sync can bring thousands. */
+const MAX_READ_DOWN = 10
+
 /**
  * The first page of a history, whose pages were read before with `before` as the first: read again
  * down to where that one ended, or what came in since would push as many entries off the last page.
@@ -72,11 +75,13 @@ export async function readFirstPage(
   const items = [...page.items]
   const end = () => items.findIndex((e) => e.seq === last.seq && e.device_id === last.device_id)
   // Newest first, so one older than `last` says that `last` is gone.
-  while (end() < 0 && page.has_more && (items.at(-1)?.created_at ?? 0) >= last.created_at) {
+  for (let pages = 1; pages < MAX_READ_DOWN && end() < 0 && page.has_more; pages++) {
+    if ((items.at(-1)?.created_at ?? 0) < last.created_at) break
     page = await read(page.next_cursor)
     items.push(...page.items)
   }
-  if (end() < 0) return { ...page, items }
+  // Nothing was left to read below it then, so what is there now came in since.
+  if (end() < 0 || !before.has_more) return { ...page, items }
   const { next_cursor, has_more } = before
   return { ...page, items: items.slice(0, end() + 1), next_cursor, has_more }
 }

@@ -113,30 +113,26 @@ const isFocused = (key: string): boolean =>
   document.activeElement?.closest<HTMLElement>('[data-history-item]')?.dataset['entryKey'] === key
 
 /**
- * While a row is ticked, focused or its diff is open, the next edit of its block starts a row of its
- * own: it would take the row over, and the tick, the focus and the diff with it. `top` itself when
- * nothing came in.
+ * A row that is ticked, focused or has its diff open stays a row when a change comes in: the next
+ * edit of its block would take it over, and the tick, the focus and the diff with it. `top` itself
+ * when nothing came in.
  */
 function nextTop(
   top: ListTop,
   list: string | undefined,
   loaded: HistoryEntry[],
+  openGroups: ReadonlySet<string>,
   isHeld: (key: string) => boolean,
 ): ListTop {
   const newest = loaded[0] ? entryKey(loaded[0]) : null
   if (top.list !== list) return { list, newest, seams: new Set() }
   if (top.newest === newest) return top
   const at = loaded.findIndex((entry) => entryKey(entry) === top.newest)
-  const was = loaded[at]
-  if (!was) return { list, newest, seams: top.seams }
-  // The rows it could change are those of one block's edits in a row.
-  const before = loaded.slice(at)
-  const other = before.findIndex((entry) => changedBlockId(entry) !== changedBlockId(was))
-  const held = before
-    .slice(0, other < 0 ? undefined : other)
-    .map(entryKey)
-    .some((key) => isHeld(key) || isFocused(key))
-  return { list, newest, seams: held ? new Set([...top.seams, entryKey(was)]) : top.seams }
+  // The edits of an open group are rows of their own already.
+  const held = rowsOf(at < 0 ? [] : loaded.slice(at), openGroups, top.seams)
+    .entries.map(entryKey)
+    .filter((key) => !openGroups.has(key) && (isHeld(key) || isFocused(key)))
+  return { list, newest, seams: new Set([...top.seams, ...held]) }
 }
 
 export function HistoryView(): React.ReactElement {
@@ -282,7 +278,7 @@ export function HistoryView(): React.ReactElement {
     getSelectedEntries,
   } = useHistorySelection(entries)
   const isHeld = (key: string) => selectedIds.has(key) || expandedKeys.has(key)
-  const topNow = nextTop(top, list, loaded, isHeld)
+  const topNow = nextTop(top, list, loaded, openGroups, isHeld)
   if (topNow !== top) setTop(topNow)
   // A ticked row that stands for several edits takes them all.
   const selectedEntries = getSelectedEntries().flatMap((entry) => {
