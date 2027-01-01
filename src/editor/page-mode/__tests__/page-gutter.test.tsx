@@ -340,6 +340,16 @@ describe('the grip', () => {
     expect(frame(container).style.left).toBe('30px')
   })
 
+  it('makes room for the chevron of a block that has one, and for none beside the others', async () => {
+    const { container } = mount(TREE)
+
+    await point(textOf(container, A))
+    expect(frame(container)).toHaveAttribute('data-beside-chevron')
+
+    await point(textOf(container, C))
+    expect(frame(container)).not.toHaveAttribute('data-beside-chevron')
+  })
+
   it('a press and release on it, with no drag, opens its block’s menu and leaves it shown', async () => {
     const { container, editor } = mount(TREE)
     const menus: string[] = []

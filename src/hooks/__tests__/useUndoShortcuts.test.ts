@@ -340,11 +340,12 @@ describe('useUndoShortcuts', () => {
       }
 
       runBlockPageHistory('undo', editor)
-      runBlockPageHistory('undo', editor)
-      runBlockPageHistory('redo', editor)
+      const taken = [runBlockPageHistory('undo', editor), runBlockPageHistory('redo', editor)]
       first.resolve()
       await new Promise((resolve) => setTimeout(resolve))
 
+      // Both are kept from the browser, which would undo on its own.
+      expect(taken).toEqual([true, true])
       expect(ran).toEqual(['undo', 'redo'])
     })
 

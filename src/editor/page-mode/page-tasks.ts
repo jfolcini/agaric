@@ -446,7 +446,6 @@ function guidesAt(depth: number): HTMLElement[] {
     guide.className = 'indent-guide'
     guide.contentEditable = 'false'
     guide.setAttribute('aria-hidden', 'true')
-    guide.setAttribute('data-testid', 'indent-guide')
     guide.setAttribute('data-cell', String(depth - level))
     guide.style.left = `calc(var(--indent-width) * ${level - depth} + var(--block-mark-center) - 0.5px)`
     return guide

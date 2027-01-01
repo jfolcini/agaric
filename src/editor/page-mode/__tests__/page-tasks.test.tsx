@@ -931,6 +931,27 @@ describe('the outline lines', () => {
     expect(pressIn(editor, 'Tab')).toBe(true)
     expect(cells()).toEqual([[], ['1'], ['2', '1']])
   })
+
+  it('run straight down from the blocks above, and are not read out', () => {
+    const { container } = mount([
+      [A, 0, 'one'],
+      [B, 1, 'two'],
+      [C, 2, 'three'],
+    ])
+    const indents = (length: string) => Number(/--indent-width\) \* (-?\d+)/.exec(length)?.[1])
+    const lines = (id: string) => {
+      const block = blockEl(container, id)
+      return [...block.querySelectorAll<HTMLElement>('.indent-guide')].map((line) => ({
+        fromPageEdge: indents(block.style.marginLeft) + indents(line.style.left),
+        hidden: line.getAttribute('aria-hidden'),
+      }))
+    }
+
+    const underA = { fromPageEdge: 0, hidden: 'true' }
+    const underB = { fromPageEdge: 1, hidden: 'true' }
+    expect(lines(B)).toEqual([underA])
+    expect(lines(C)).toEqual([underA, underB])
+  })
 })
 
 describe('the list marker', () => {
