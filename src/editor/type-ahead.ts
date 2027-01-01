@@ -1,6 +1,9 @@
+import { type Editor, isAndroid } from '@tiptap/core'
+import type { Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import type { TiptapEditorHTMLElement } from '@tiptap/react'
 
+import { restartKeyboard } from '@/editor/extensions/composed-word'
 import { focusIsFree } from '@/hooks/useFocusOnClose'
 
 /** Past this the page has no line that takes the caret, and the keys go back to the app. */
@@ -141,16 +144,133 @@ export function onOneLine(text: string): string {
 /** A Delete in what `keepTypedDuringPaste` kept. */
 export const DELETE = '\x7F'
 
+/** The text of `line` but for its chips', which are drawn later than it is. */
+function typedText(line: Node): string {
+  const walker = document.createTreeWalker(
+    line,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    (node) =>
+      (node as Element).getAttribute?.('contenteditable') === 'false'
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  )
+  let text = ''
+  while (walker.nextNode()) text += walker.currentNode.nodeValue ?? ''
+  return text
+}
+
+/** The parts of a view that ProseMirror has no types for. */
+interface ViewInside {
+  domObserver: { stop: () => void; start: () => void }
+  docView: { markDirty: (from: number, to: number) => void }
+}
+
+/**
+ * Lets Android's on-screen keyboard type on in the line of `view` without the editor knowing. It
+ * names no key and cannot be refused a word it composes, and it misses taps whenever its word is
+ * taken off the page. `take` gives what it typed since, read off the line, and puts that back.
+ */
+function typeUnheard(view: EditorView): { take: () => string; end: () => void } {
+  const inside = view as unknown as ViewInside
+  const { editor } = view.dom as unknown as { editor: Editor }
+  const events = ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input']
+  let typed = ''
+  let before = ''
+  /** The word being composed, and that word once it was taken. */
+  let word = ''
+  let taken = ''
+  const line = (): { from: number; to: number; dom: Node } => {
+    const { $from } = view.state.selection
+    if ($from.depth === 0) return { from: 0, to: view.state.doc.content.size, dom: view.dom }
+    return { from: $from.before(), to: $from.after(), dom: view.nodeDOM($from.before()) as Node }
+  }
+  const look = (): void => {
+    before = typedText(line().dom)
+  }
+  const read = (): void => {
+    const { from, to, dom } = line()
+    const now = typedText(dom)
+    if (now === before) return
+    let start = 0
+    while (start < before.length && now[start] === before[start]) start += 1
+    let tail = 0
+    while (tail < before.length - start && now.at(-1 - tail) === before.at(-1 - tail)) tail += 1
+    typed += now.slice(start, now.length - tail)
+    taken = word
+    inside.docView.markDirty(from, to)
+    view.updateState(view.state)
+    restartKeyboard(view)
+    look()
+  }
+  const unheard = (e: Event): void => {
+    // Lines are another paste.
+    const isPaste = e.type === 'beforeinput' && /[\r\n]/.test((e as InputEvent).data ?? '')
+    if (e.target !== view.dom || isPaste) return
+    e.stopImmediatePropagation()
+    // Each time, as a focus starts it again.
+    inside.domObserver.stop()
+    const { type, inputType, data } = e as InputEvent
+    if (type !== 'beforeinput') return
+    if (inputType === 'insertCompositionText' && data) {
+      // A new word starts with one letter: a tap under way as the word was taken sends it all again.
+      if (data.length > 1 && data.startsWith(taken) && typed.endsWith(taken))
+        typed = typed.slice(0, typed.length - taken.length)
+      word = data
+      taken = ''
+    } else if (typedText(line().dom) === before) {
+      // No word is in the line, and a letter that can be refused is better kept off it.
+      if (inputType === 'insertText' && data) typed += data
+      else if (inputType === 'deleteContentBackward') typed = typed.slice(0, -1)
+      else return
+      e.preventDefault()
+    }
+  }
+  /** Whether the line is written again for it. */
+  const isChange = (tr: Transaction): boolean => tr.docChanged || tr.selectionSet
+  const beforeChange = ({ transaction }: { transaction: Transaction }): void => {
+    if (isChange(transaction)) read()
+  }
+  const afterChange = ({ transaction }: { transaction: Transaction }): void => {
+    if (isChange(transaction)) look()
+  }
+  for (const type of events) window.addEventListener(type, unheard, true)
+  editor.on('beforeTransaction', beforeChange)
+  editor.on('transaction', afterChange)
+  look()
+  return {
+    take: () => {
+      read()
+      const all = typed
+      typed = ''
+      return all
+    },
+    end: () => {
+      for (const type of events) window.removeEventListener(type, unheard, true)
+      editor.off('beforeTransaction', beforeChange)
+      editor.off('transaction', afterChange)
+      if (!view.isDestroyed) inside.domObserver.start()
+    },
+  }
+}
+
 /**
  * Keeps what is typed in `view` until the paste just made there has landed, as only then it can go
  * at the end of that. A key that leaves the text, a press and the focus going end the keeping. A
  * chord, such as an undo, and a letter being composed act on the text, so what was kept is typed
  * where the caret is first. The function returned ends the keeping too, with what was kept.
+ * Android's on-screen keyboard types on in the line (`typeUnheard`), which the paste replaces.
  * With `deletes` a Delete pressed before anything was typed is kept too, and one after is not made.
  */
 export function keepTypedDuringPaste(view: EditorView, { deletes = false } = {}): () => string {
   let text = ''
+  let unheard = isAndroid() ? typeUnheard(view) : null
+  const takeUnheard = (): void => {
+    if (unheard && !view.isDestroyed) text += unheard.take()
+  }
   const stop = (): void => {
+    takeUnheard()
+    unheard?.end()
+    unheard = null
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('pointerdown', stop, true)
     window.removeEventListener('blur', onBlur, true)
@@ -168,10 +288,13 @@ export function keepTypedDuringPaste(view: EditorView, { deletes = false } = {})
     )
       return
     const chord = (e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph')
-    if (chord || e.isComposing || /^(Dead|Process|Unidentified)$/.test(e.key)) {
+    const isUnnamed = e.isComposing || /^(Dead|Process|Unidentified)$/.test(e.key)
+    if (isUnnamed && !chord && unheard) return
+    if (chord || isUnnamed) {
       typeInto(view, end())
       return
     }
+    takeUnheard()
     if (e.key.length === 1) text += e.key
     else if (e.key === 'Enter') text += e.shiftKey ? '\v' : '\n'
     else if (e.key === 'Backspace') text = text.slice(0, -1)
