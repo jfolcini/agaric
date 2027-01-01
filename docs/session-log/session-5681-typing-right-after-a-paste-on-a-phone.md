@@ -9,7 +9,7 @@ Letters, words being composed and Android's own *Paste* went the same way, so so
 
 A composed word cannot be refused, and taking each letter off the page resets the keyboard, which then misses taps: *okay* came as *OY*.
 So on Android the keyboard now types on in the line, with ProseMirror's observer stopped, and the text is read off the line when the paste lands or the document changes.
-Letters that come one by one can be refused, and are kept off the line.
+Letters that come one by one and Enter can be refused, and are kept off the line.
 
 With the fix, on the emulator at about four letters a second: page mode got all 21 words right, after 3 lines and after 200.
 Block mode got 9 of 12 words right behind 3 lines and 3 of 10 behind 200; each of the others was short of one letter, and one had another letter twice.

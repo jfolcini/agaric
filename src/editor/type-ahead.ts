@@ -176,6 +176,8 @@ function typeUnheard(view: EditorView): { take: () => string; end: () => void } 
   const events = ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input']
   let typed = ''
   let before = ''
+  /** Where the caret is in `before`. */
+  let caret = 0
   /** The word being composed, and that word once it was taken. */
   let word = ''
   let taken = ''
@@ -185,14 +187,16 @@ function typeUnheard(view: EditorView): { take: () => string; end: () => void } 
     return { from: $from.before(), to: $from.after(), dom: view.nodeDOM($from.before()) as Node }
   }
   const look = (): void => {
+    const { $from } = view.state.selection
     before = typedText(line().dom)
+    caret = view.state.doc.textBetween($from.start(), $from.pos).length
   }
   const read = (): void => {
     const { from, to, dom } = line()
     const now = typedText(dom)
     if (now === before) return
     let start = 0
-    while (start < before.length && now[start] === before[start]) start += 1
+    while (start < caret && now[start] === before[start]) start += 1
     let tail = 0
     while (tail < before.length - start && now.at(-1 - tail) === before.at(-1 - tail)) tail += 1
     typed += now.slice(start, now.length - tail)
@@ -217,6 +221,10 @@ function typeUnheard(view: EditorView): { take: () => string; end: () => void } 
         typed = typed.slice(0, typed.length - taken.length)
       word = data
       taken = ''
+    } else if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+      read()
+      typed += inputType === 'insertParagraph' ? '\n' : '\v'
+      e.preventDefault()
     } else if (typedText(line().dom) === before) {
       // No word is in the line, and a letter that can be refused is better kept off it.
       if (inputType === 'insertText' && data) typed += data

@@ -355,6 +355,22 @@ describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
     expect(kept()).toBe('ok')
   })
 
+  it('keeps an Enter that has no name, behind the word that is in the line', async () => {
+    expect(send(editor.view.dom, 'insertLineBreak')).toBe(false)
+    await type('lineok', 'ok')
+    expect(send(editor.view.dom, 'insertParagraph')).toBe(false)
+    await type('linemm', 'mm')
+    expect(kept()).toBe('\vok\nmm')
+    expect(shown()).toEqual(['line', 'line'])
+  })
+
+  it('reads a word inside a line that starts as the text behind it does', async () => {
+    editor.commands.setContent('<p>an and</p>')
+    editor.commands.setTextSelection(4)
+    await type('an atand', 'at')
+    expect(kept()).toBe('at')
+  })
+
   it('takes one letter for the Backspace that empties the word', async () => {
     send(editor.view.dom, 'insertText', 'a')
     await type('lineo', 'o')
