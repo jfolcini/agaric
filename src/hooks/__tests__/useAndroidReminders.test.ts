@@ -5,6 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -13,6 +14,7 @@ import type { ScheduledReminder } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 
 const h = vi.hoisted(() => ({ android: true, handOver: vi.fn(), invoke: vi.fn() }))
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }))
 vi.mock('@/lib/platform', () => ({ isAndroid: () => h.android }))
 vi.mock('@/lib/bindings', () => ({ commands: { handOverReminders: h.handOver } }))
 
@@ -39,6 +41,14 @@ const reminder = (id: number): ScheduledReminder => ({
 function setVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
   document.dispatchEvent(new Event('visibilitychange'))
+}
+
+/** The recent apps come over the page, or go: the page itself hears nothing. */
+function setFocus(focused: boolean): void {
+  const name = focused ? 'tauri://focus' : 'tauri://blur'
+  const event = { event: name, id: 0, payload: null }
+  for (const [listened, handler] of vi.mocked(listen).mock.calls)
+    if (listened === name) handler(event)
 }
 
 /**
@@ -107,6 +117,29 @@ describe('useAndroidReminders', () => {
     setVisibility('visible')
     await waitFor(() => expect(alarmIds()).toEqual([2]))
     expect(h.handOver).toHaveBeenLastCalledWith([1, 2], true)
+  })
+
+  it('sets every alarm in the recent apps, where the page stays visible', async () => {
+    renderHook(() => useAndroidReminders())
+    await waitFor(() => expect(alarmIds()).toEqual([2]))
+
+    setFocus(false)
+    await waitFor(() => expect(alarmIds()).toEqual([1, 2]))
+
+    setFocus(true)
+    await waitFor(() => expect(alarmIds()).toEqual([2]))
+  })
+
+  it('leaves the alarms alone when a swipe hides the page, as the app may end there', async () => {
+    renderHook(() => useAndroidReminders())
+    await waitFor(() => expect(alarmIds()).toEqual([2]))
+    setFocus(false)
+    await waitFor(() => expect(alarmIds()).toEqual([1, 2]))
+
+    steps = []
+    setVisibility('hidden')
+    await act(async () => {})
+    expect(steps).toEqual([])
   })
 
   it('asks for an alarm that wakes the phone and outlives a restart', async () => {

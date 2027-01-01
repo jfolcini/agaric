@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Android on-device check of the reminders while Agaric is not on screen
 // (#7613): AlarmManager announces them, set by `useAndroidReminders` each time
-// the app leaves the screen.
+// the app leaves the screen or the recent apps lie over it.
 //
 // It dates a task tomorrow and fails unless leaving the app sets one alarm for
 // it, the alarm is there again after a restart of the phone, finishing the task
-// takes it away, and, with the app closed and the clock moved past the reminder
-// time, the task is announced, once, with Agaric's own icon, and not again when
-// the app is opened. Turning the reminders on has to ask for the permission.
+// takes it away, swiping the app away from the recent apps sets it too (#8318),
+// and, with the app closed and the clock moved past the reminder time, the task
+// is announced, once, with Agaric's own icon, and not again when the app is
+// opened. Turning the reminders on has to ask for the permission.
 //
 // It moves the device's clock a day ahead and leaves it there, so it runs last.
 // Needs one booted emulator whose image allows `adb root`, without a lock, on
@@ -44,6 +45,7 @@ const TOMORROW = english('dateChip.tomorrow')
 const TODO = english('block.taskState.todo')
 const DONE = english('block.taskState.done')
 const KEYCODE_MOVE_END = '123'
+const KEYCODE_APP_SWITCH = '187'
 const ALARM_TIMEOUT_MS = 20_000
 const BOOT_TIMEOUT_MS = 240_000
 /** Longer than the backend's minute tick, which would announce the task again. */
@@ -90,6 +92,25 @@ async function leave() {
   key(KEYCODE_HOME)
   for (let t = 0; t < 10 && appOnTop(); t++) await sleep(500)
   if (appOnTop()) fail('the app was still on screen after Home')
+}
+
+/** Ends the app from the recent apps, where it is the one in the middle. */
+async function swipeAway() {
+  const [, width, height] = /** @type {[string, string, string]} */ (
+    adb(['shell', 'wm', 'size']).match(/(\d+)x(\d+)/)
+  )
+  const [x, from, to] = [+width / 2, +height / 2, +height / 20].map((n) => String(Math.round(n)))
+  key(KEYCODE_APP_SWITCH)
+  // The app stays resumed under them; only the focus goes.
+  const focused = () => adb(['shell', 'dumpsys', 'window']).match(/mCurrentFocus=.*/)?.[0]
+  for (let t = 0; t < 10 && focused()?.includes(PKG); t++) await sleep(500)
+  if (focused()?.includes(PKG)) fail('the recent apps did not open')
+  // As long as a quick hand takes to swipe.
+  await sleep(1000)
+  adb(['shell', 'input', 'swipe', x, from, x, to, '200'])
+  for (let t = 0; t < 10 && pidOf(); t++) await sleep(1000)
+  if (pidOf())
+    fail('a swipe in the recent apps left the app running, so a closed app was not checked')
 }
 
 /** The notifications on the device that carry the task's title. */
@@ -185,14 +206,8 @@ async function main() {
   open('today')
   tap(await waitFor('the finished task had no checkbox', box(DONE)))
   await waitFor('the task was not opened again', box(TODO))
-  await leave()
-  await expectAlarms(1, 'with the task open again')
-
-  for (let t = 0; t < 10 && pidOf(); t++) {
-    adb(['shell', 'am', 'kill', PKG])
-    await sleep(1000)
-  }
-  if (pidOf()) fail('am kill left the process running, so a closed app was not checked')
+  await swipeAway()
+  await expectAlarms(1, 'with the task open again and the app swiped away')
   if (announced() !== 0) fail('the task was announced before its date')
   adb(['root'])
   // `adb root` answers before the connection drops.
