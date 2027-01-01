@@ -1,5 +1,5 @@
-//! Android's half of `save_to_downloads`: the shared Downloads
-//! collection, reached through `MediaStore`.
+//! Android's half of `save_to_downloads` and `save_export_zip`: the shared
+//! Downloads collection, reached through `MediaStore`.
 //!
 //! The Android WebView handles no `blob:` download, and an app cannot write
 //! into the shared Downloads folder by path as [`super::downloads`] does on
@@ -58,8 +58,9 @@ impl FileSaveState {
 }
 
 /// Registers the saver and manages [`FileSaveState`] on every build, so
-/// `save_to_downloads` always finds its state. A plugin that fails to load is
-/// logged and leaves the saver unset; it never fails app start.
+/// `save_to_downloads` and `save_export_zip` always find their state. A plugin
+/// that fails to load is logged and leaves the saver unset; it never fails app
+/// start.
 pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("file-save")
         .setup(|app, api| {
@@ -126,7 +127,8 @@ fn os_refusal(SaveError(message): SaveError) -> AppError {
 }
 
 /// Removes the staged copies of saves the app was closed in the middle of:
-/// each is as large as what was being saved.
+/// each is as large as what was being saved. What `MediaStore` holds of one is
+/// hidden from the user and left to Android, which removes it after a week.
 #[cfg(any(test, target_os = "android"))]
 fn remove_leftovers(staging_dir: &Path) -> std::io::Result<()> {
     for entry in std::fs::read_dir(staging_dir)? {

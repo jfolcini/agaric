@@ -1,9 +1,7 @@
 /**
  * ZIP composition for the bug-report export.
  *
- * Mirrors `src/lib/export-graph.ts`: JSZip-based, no new Rust dep, no new
- * Tauri plugin. The returned `Blob` is handed to `saveBlob`
- * (`src/lib/attachment-utils.ts`).
+ * The returned `Blob` is handed to `saveBlob` (`src/lib/attachment-utils.ts`).
  */
 
 import JSZip from 'jszip'
