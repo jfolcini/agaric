@@ -55,8 +55,13 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     selection.collapse(box, 0)
   }
   // Korean ends a syllable and starts the next with one key, so the word waits for that.
-  const onEnd = (): void => {
+  const onEnd = (e?: CompositionEvent): void => {
     clearTimeout(ending)
+    if (box === null) {
+      stop()
+      if (e?.data) typed(e.data)
+      return
+    }
     ending = setTimeout(() => {
       const word = box?.textContent?.replaceAll('\u00A0', ' ') ?? ''
       if (word !== '') {
@@ -72,6 +77,12 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   // The blocks are React's: nothing else is written in them. An emoji panel sends no key.
   const onBeforeInput = (e: InputEvent): void => {
     if (box !== null) return
+    // WebKitGTK shows nothing of a word until it is whole, then deletes the highlight with no
+    // `compositionstart`. Nothing stops that but text it may not edit; the word comes at the end.
+    if (!e.cancelable) {
+      host.contentEditable = 'false'
+      return
+    }
     e.preventDefault()
     if (e.inputType !== 'insertText' || !e.data) return
     stop()
@@ -83,6 +94,8 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   // A word being composed is kept, as the browser keeps one in a text that is left.
   const onLeave = (): void => (box === null ? stop() : onEnd())
   const ends = ['pointerdown', 'copy', 'cut', 'paste'] as const
+  // No `blur()`: in WebKitGTK it ends the Korean syllable the last key has begun. No spec shows that,
+  // as it takes a real input method.
   const stop = (): void => {
     clearTimeout(ending)
     host.removeEventListener('compositionstart', onStart)
@@ -94,7 +107,6 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     for (const name of ['contenteditable', 'inputmode', 'spellcheck']) host.removeAttribute(name)
     host.style.outline = ''
     box?.remove()
-    host.blur()
     highlight()
   }
 
