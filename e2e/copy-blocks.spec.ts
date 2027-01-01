@@ -956,7 +956,8 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
 
   /**
    * Put `word` in as WebKitGTK does, which shows nothing of it until it is whole: with no
-   * `compositionstart`, and after a delete no handler can cancel.
+   * `compositionstart`, and after a delete no handler can cancel. It sends nothing for a word given
+   * up; '' is here because an empty word must not remove the highlight.
    */
   async function composeUnseen(page: Page, word: string): Promise<void> {
     await page.evaluate((data) => {

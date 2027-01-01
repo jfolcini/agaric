@@ -58,7 +58,7 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   const onEnd = (e?: CompositionEvent): void => {
     clearTimeout(ending)
     if (box === null) {
-      stop(!e?.data)
+      stop()
       if (e?.data) typed(e.data)
       return
     }
@@ -94,9 +94,9 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   // A word being composed is kept, as the browser keeps one in a text that is left.
   const onLeave = (): void => (box === null ? stop() : onEnd())
   const ends = ['pointerdown', 'copy', 'cut', 'paste'] as const
-  // Without `blurs` the editor takes the focus from it: in WebKitGTK a blur between the two loses the
-  // syllable a Korean key has started. No spec shows that, as it takes a real input method.
-  const stop = (blurs = true): void => {
+  // It loses the focus by itself. In WebKitGTK `host.blur()` would end the syllable a Korean key has
+  // started, which no spec shows, as it takes a real input method.
+  const stop = (): void => {
     clearTimeout(ending)
     host.removeEventListener('compositionstart', onStart)
     host.removeEventListener('compositionend', onEnd)
@@ -107,7 +107,6 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
     for (const name of ['contenteditable', 'inputmode', 'spellcheck']) host.removeAttribute(name)
     host.style.outline = ''
     box?.remove()
-    if (blurs) host.blur()
     highlight()
   }
 
@@ -123,5 +122,5 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   host.addEventListener('beforeinput', onBeforeInput)
   window.addEventListener('keydown', onKeyDown, true)
   for (const type of ends) window.addEventListener(type, onLeave, true)
-  return () => stop()
+  return stop
 }

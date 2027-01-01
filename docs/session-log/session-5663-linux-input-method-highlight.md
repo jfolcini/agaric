@@ -6,11 +6,11 @@ wry turns WebKitGTK's inline text for input methods off, so a word comes whole, 
 
 What holds WebKit back is text it may not edit. On a `beforeinput` that cannot be canceled the host stops being editable, before WebKit deletes; WebKit then writes nothing, sends no `insertFromComposition`, and still sends `compositionend` with the word, which replaces the highlight.
 
-Korean needed a second change. One key ends a syllable and starts the next, so 한글 is half typed when 한 arrives. Blurring the host ended the input method's syllable, and the block read `한ㅡㄹ`. The host now keeps the focus until the editor takes it; WebKit tells the input method nothing when one editable element hands the focus to another.
+Korean needed a second change. One key ends a syllable and starts the next, so 한글 is half typed when 한 arrives. The `host.blur()` in `stop` ended the input method's syllable, and the block read `한ㅡㄹ`. It is gone: the host loses the focus by itself once it is not editable, and that does not reset the input method, however late the editor takes the focus.
 
 Traps:
 
-- No spec can show the Korean half: Chromium drops the focus by itself when the selection goes to text it may not edit, and CI has no input method.
+- No spec can show the Korean half, as CI has no input method.
 - In the container the engine has to be set before the app starts, and the first key goes to the welcome dialog.
 - `/usr/bin/python3` is 3.11 there and `gi` is built for 3.12, for anyone logging events in a bare `WebKit2.WebView` (`get_input_method_context().set_enable_preedit(False)` is wry's setting).
 
