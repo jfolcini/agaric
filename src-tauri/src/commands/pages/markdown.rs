@@ -1316,6 +1316,36 @@ mod tests {
         ));
     }
 
+    /// Listed files whose sizes the frontend was not told still keep to the
+    /// limit of an import (#8331): the one that goes over it is left out, and a
+    /// smaller one after it is not. The large files are sparse.
+    #[tokio::test]
+    async fn read_listed_leaves_out_what_goes_over_the_limit_8331() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cap = crate::commands::MAX_TOTAL_ATTACHMENT_BYTES as u64;
+        let mut files = Vec::new();
+        for (name, size) in [("most.pdf", cap - 1), ("over.pdf", 2), ("last.pdf", 1)] {
+            let file = std::fs::File::create(dir.path().join(name)).unwrap();
+            file.set_len(size).unwrap();
+            files.push(VaultFile {
+                path: name.into(),
+                bytes: VaultBytes::Listed {
+                    folder: dir.path().to_str().unwrap().into(),
+                    file: name.into(),
+                },
+            });
+        }
+
+        read_listed(tauri::test::mock_app().handle(), &mut files).await;
+
+        assert_eq!(files[0].bytes.held().len() as u64, cap - 1);
+        let VaultBytes::LeftOut { left_out } = &files[1].bytes else {
+            panic!("over.pdf was taken");
+        };
+        assert_eq!(left_out, "the files of its note are over 512 MB");
+        assert_eq!(files[2].bytes.held().len(), 1);
+    }
+
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct ReferenceTokenVectors {

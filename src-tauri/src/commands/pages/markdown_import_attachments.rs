@@ -5,16 +5,26 @@
 use super::*;
 
 /// Read each of a note's `files` that is [`VaultBytes::Listed`]. One that cannot
-/// be read is left out, for its reason.
+/// be read, or takes them over the limit of an import, is left out, for its
+/// reason.
 pub(super) async fn read_listed<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     files: &mut [VaultFile],
 ) {
+    let cap = crate::commands::MAX_TOTAL_ATTACHMENT_BYTES as u64;
+    let mut total = 0;
     for file in files {
         if let VaultBytes::Listed { folder, file: path } = &file.bytes {
             let read = crate::commands::mirror::listed_file_bytes(app, folder, path.clone()).await;
             file.bytes = match read {
-                Ok(bytes) => bytes.into(),
+                // The frontend counts too, but by sizes Android may not list.
+                Ok(bytes) if total + bytes.len() as u64 > cap => VaultBytes::LeftOut {
+                    left_out: format!("the files of its note are over {} MB", cap / 1024 / 1024),
+                },
+                Ok(bytes) => {
+                    total += bytes.len() as u64;
+                    bytes.into()
+                }
                 Err(err) => VaultBytes::LeftOut {
                     left_out: match crate::commands::sanitize_internal_error(err) {
                         AppError::Validation { message, .. } => message,
