@@ -63,6 +63,8 @@ const TILE_TIMEOUT_MS = 20_000
 const KEYBOARD_TIMEOUT_MS = 10_000
 /** Long enough after Home for the activity to stop, so `am kill` takes the process. */
 const BACKGROUND_MS = 3000
+/** Chromium writes what the page stored, here that it was welcomed, a few seconds later. */
+const STORED_MS = 6000
 
 /** What each entry must put on screen. */
 const OPENED = {
@@ -175,9 +177,11 @@ async function main() {
   adb(['install', '-r', apk])
   // The emulator types through a hardware keyboard, which hides the on-screen one.
   adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'])
-  await stop()
+  // From an empty app: the blocks of earlier scripts push *Add block* under the bottom bar.
+  adb(['shell', 'pm', 'clear', PKG])
   openFromIcon()
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+  await sleep(STORED_MS)
 
   const { dump, shortcuts } = publishedShortcuts()
   const labels = shortcuts.map((s) => s.label)
