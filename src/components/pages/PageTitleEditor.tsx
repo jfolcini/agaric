@@ -89,6 +89,12 @@ export function PageTitleEditor({
               e.preventDefault()
               pasteIntoTitle(e.clipboardData.getData('text/plain'))
             }}
+            // An on-screen keyboard sends the lines its own clipboard holds as typed text.
+            onBeforeInput={(e) => {
+              if (!/[\r\n]/.test(e.data)) return
+              e.preventDefault()
+              pasteIntoTitle(e.data)
+            }}
             // Words dragged within the title are the webview's to move.
             onDragStart={() => {
               draggedFromHere.current = true

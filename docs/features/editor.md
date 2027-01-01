@@ -553,6 +553,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Code copied from VS Code, a JetBrains editor or Slack pastes as one code block with its line breaks and indentation, one line of it from either editor as words, a single spreadsheet cell as its text, an emoji from Gmail or Slack as the character, and a Windows path with its backslashes.
   A line break at the end of a copied line is left out.
   A long paste shows *Pasting…* until its blocks are in.
+  On Android, lines tapped in the keyboard's own clipboard paste as *Paste* in the system's menu does; the keyboard keeps only the text of what was copied before the last copy, so a web page's list from there is its lines.
 - **Text, a link or a part of a web page dragged into a page** from another program or window is pasted where you let go, in the line you are writing in or any other.
   Words dragged from the line you are writing in move there, as one undo step; hold `Ctrl` (`Option` on a Mac) to copy them.
 - **A middle click on Linux** pastes the text selected last, in any program, where you click, in the line you are writing in or any other.

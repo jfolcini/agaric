@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { formatCompactDate } from '@/lib/date-utils'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
@@ -26,8 +28,6 @@ export interface DateFieldProps {
   onPick: (date: string) => void
   /** Offers *Clear*. A property's row leaves it out: its own button removes the property. */
   onClear?: (() => void) | undefined
-  /** The field is in a form that is a sheet on a phone: its editor opens over it, not in a second sheet. */
-  inSheet?: boolean
   /** The shown date is not saved yet (`unsaved-field.ts`). */
   unsaved?: boolean | undefined
   id?: string
@@ -40,7 +40,6 @@ export function DateField({
   ariaLabel,
   onPick,
   onClear,
-  inSheet = false,
   unsaved,
   id,
   testId,
@@ -49,9 +48,11 @@ export function DateField({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const valueId = useId()
+  const isTouch = useIsTouch()
+  const isPhone = usePhoneLayout() && isTouch
 
   return (
-    <Popover open={open} onOpenChange={setOpen} {...(!inSheet && { sheetTitle: ariaLabel })}>
+    <Popover open={open} onOpenChange={setOpen} sheetTitle={ariaLabel}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -79,7 +80,17 @@ export function DateField({
       </PopoverTrigger>
       {/* Outside the content so the popover's shell and the editor appear together. */}
       <Suspense fallback={null}>
-        <PopoverContent align="start" className="w-auto" aria-label={ariaLabel}>
+        <PopoverContent
+          align="start"
+          className="w-auto"
+          aria-label={ariaLabel}
+          // The form it is in, a sheet too, takes the focus back from `DateEditor` until this one has it.
+          onOpenAutoFocus={(e) => {
+            if (!isPhone) return
+            e.preventDefault()
+            ;(e.currentTarget as HTMLElement).focus()
+          }}
+        >
           <DateEditor
             value={value}
             onPick={(date) => {

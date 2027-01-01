@@ -2728,6 +2728,7 @@ describe('BlockContextMenu — clipboard rows', () => {
     const shareText = vi.fn()
     window.AgaricShareBridge = {
       readClipboard: () => '',
+      readClipboardHtml: () => undefined,
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},

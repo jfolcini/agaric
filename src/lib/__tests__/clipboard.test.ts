@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { keyboardPaste } from '@/lib/clipboard'
+
 describe('writeText', () => {
   const mockPluginWriteText = vi.fn()
 
@@ -253,5 +255,51 @@ describe('writeCopy, and readText of what it wrote', () => {
     await writeCopy(COPY)
     await writeText(COPY.text)
     expect(await readText()).toBe('- one')
+  })
+})
+
+describe('keyboardPaste', () => {
+  const LINES = 'Apples\nPlums'
+  const HTML = '<ul><li>Apples</li><li>Plums</li></ul>'
+  const typed = (data: string | null, init: InputEventInit = {}) =>
+    new InputEvent('beforeinput', { inputType: 'insertText', data, ...init })
+  const held = (text?: string, html?: string) =>
+    vi.stubGlobal('AgaricShareBridge', {
+      readClipboard: () => text,
+      readClipboardHtml: () => html,
+    })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads lines the system’s clipboard holds too with the HTML they were copied with', () => {
+    held('Apples\r\nPlums\n', HTML)
+    const pasted = keyboardPaste(typed(LINES))
+    expect(pasted?.getData('text/plain')).toBe(LINES)
+    expect(pasted?.getData('text/html')).toBe(HTML)
+  })
+
+  it.each([
+    ['something else was copied since', 'other', '<b>other</b>'],
+    ['they were copied without any', LINES, undefined],
+    ['the clipboard holds a picture', undefined, undefined],
+  ])('reads lines as plain text where %s', (_, text, html) => {
+    held(text, html)
+    const pasted = keyboardPaste(typed(LINES))
+    expect(pasted?.getData('text/plain')).toBe(LINES)
+    expect(pasted?.getData('text/html')).toBe('')
+  })
+
+  it.each([
+    ['a letter', typed('a')],
+    ['a swiped word', typed(' apples')],
+    ['Enter', typed('\n')],
+    ['words being composed', typed(LINES, { isComposing: true })],
+    ['dictation', typed(LINES, { inputType: 'insertCompositionText', isComposing: true })],
+    ['a correction', typed(LINES, { inputType: 'insertReplacementText' })],
+    ['a deletion', typed(null, { inputType: 'deleteContentBackward' })],
+  ])('leaves %s to the editor', (_, event) => {
+    held(LINES, HTML)
+    expect(keyboardPaste(event)).toBeNull()
   })
 })
