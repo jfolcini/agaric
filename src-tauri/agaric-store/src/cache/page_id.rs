@@ -1211,6 +1211,49 @@ mod tests {
         assert_eq!(again, 0, "second rebuild must be a no-op (#2668)");
     }
 
+    /// A parent and a child were moved off a page that is purged now: they name the page
+    /// they are on, and what goes with the purge keeps its own.
+    #[tokio::test]
+    async fn take_page_ids_off_gives_moved_blocks_the_page_they_are_on() {
+        let (pool, _dir) = test_pool().await;
+        seed_correct_tree(&pool).await;
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) VALUES \
+             ('PURGED', 'page',    'q', NULL,     2, 'PURGED'), \
+             ('UNDER1', 'content', 'd', 'PURGED', 1, 'PURGED')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE blocks SET page_id = 'PURGED' WHERE id IN ('PARENT', 'CHILD1')")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        super::take_page_ids_off(&mut conn, &["PURGED", "UNDER1"])
+            .await
+            .unwrap();
+        drop(conn);
+
+        let on: Vec<(String, String)> = sqlx::query_as(
+            "SELECT id, page_id FROM blocks WHERE block_type = 'content' ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let on: Vec<_> = on.iter().map(|(id, page)| (&**id, &**page)).collect();
+        assert_eq!(
+            on,
+            [
+                ("CHILD1", "PG0001"),
+                ("CHILD2", "PG0001"),
+                ("PARENT", "PG0001"),
+                ("UNDER1", "PURGED"),
+            ]
+        );
+    }
+
     async fn last_edited(pool: &SqlitePool, page: &str) -> i64 {
         sqlx::query_scalar("SELECT last_edited_ms FROM pages_cache WHERE page_id = ?")
             .bind(page)

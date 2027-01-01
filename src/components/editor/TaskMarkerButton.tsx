@@ -14,6 +14,7 @@ import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { useLongPress } from '@/hooks/useLongPress'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { stopContextMenu } from '@/lib/browser-menu'
@@ -181,7 +182,7 @@ function menuEvents(onClose: () => void) {
       e.stopPropagation()
       onClose()
     },
-    onKeyDown: stop,
+    onKeyDown: stopRowKeys,
     onContextMenu: stopContextMenu,
     // A prevented press starts no hold in a list row (`NewTabTarget`).
     onPointerDown: (e: React.PointerEvent) => e.preventDefault(),

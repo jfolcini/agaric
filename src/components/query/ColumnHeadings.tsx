@@ -40,6 +40,7 @@ import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { announce } from '@/lib/announcer'
 import type { SortKey } from '@/lib/bindings'
 import { stopContextMenu } from '@/lib/browser-menu'
@@ -427,7 +428,7 @@ function HeadingMenu({
       className={cn(filtering && 'w-72 p-3')}
       aria-label={t('queryResult.heading.menu', { column: col.label })}
       // The keys and presses of a menu are not the note's it stands in.
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={stopRowKeys}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}

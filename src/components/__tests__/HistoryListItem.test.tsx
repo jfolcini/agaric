@@ -42,6 +42,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import type { BlockHistoryItemProps, HistoryListItemProps } from '@/components/HistoryListItem'
 import { BlockHistoryItem, HistoryListItem, opIcon } from '@/components/HistoryListItem'
 import { formatTimestamp } from '@/lib/format'
@@ -426,7 +427,10 @@ describe('HistoryListItem', () => {
     )
 
     // Diff container should be present
-    expect(document.querySelector('.diff-container')).toBeInTheDocument()
+    const diff = document.querySelector('.diff-container') as Element
+    expect(diff).toBeInTheDocument()
+    expect(keyReachesWindow(diff, { key: 'Enter' })).toBe(false)
+    expect(keyReachesWindow(diff, CTRL_Q)).toBe(true)
     // Check diff content is displayed
     expect(screen.getByText('old')).toBeInTheDocument()
     expect(screen.getByText('new')).toBeInTheDocument()

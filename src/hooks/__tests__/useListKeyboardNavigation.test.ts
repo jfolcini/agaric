@@ -16,7 +16,7 @@
  *  - resolveNavOptions applies defaults and preserves explicit values
  */
 
-import { act, fireEvent, renderHook } from '@testing-library/react'
+import { act, createEvent, fireEvent, renderHook } from '@testing-library/react'
 import { flushSync } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -24,6 +24,7 @@ import { listenersLeftBy } from '@/__tests__/helpers/listeners'
 import {
   isListCursorShown,
   resolveNavOptions,
+  stopRowKeys,
   useKeepListFocus,
   useListKeyboardNavigation,
   useRovingRowFocus,
@@ -1322,5 +1323,43 @@ describe('useKeepListFocus', () => {
         renderHook(() => useKeepListFocus({ current: null })).unmount(),
       ),
     ).toEqual([])
+  })
+})
+
+describe('stopRowKeys', () => {
+  const isStopped = (init: KeyboardEventInit): boolean => {
+    const e = createEvent.keyDown(document.body, init)
+    const stopped = vi.spyOn(e, 'stopPropagation')
+    stopRowKeys(e as unknown as React.KeyboardEvent)
+    return stopped.mock.calls.length > 0
+  }
+
+  it.each(['a', '?', 'Enter', ' ', 'ArrowDown', 'Home', 'PageUp', 'Escape', 'Tab', 'Delete'])(
+    'stops a plain %j',
+    (key) => {
+      expect(isStopped({ key })).toBe(true)
+      expect(isStopped({ key, shiftKey: true })).toBe(true)
+    },
+  )
+
+  it.each(['Enter', ' ', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])(
+    'stops %j with a modifier, which a row or a list hears too',
+    (key) => {
+      expect(isStopped({ key, ctrlKey: true })).toBe(true)
+      expect(isStopped({ key, metaKey: true })).toBe(true)
+      expect(isStopped({ key, altKey: true })).toBe(true)
+    },
+  )
+
+  it.each([
+    { key: 'q', ctrlKey: true },
+    { key: 'o', metaKey: true },
+    { key: '2', altKey: true },
+    { key: 'Tab', ctrlKey: true },
+    { key: 'ArrowLeft', ctrlKey: true, altKey: true },
+    { key: 'F6' },
+    { key: 'F11' },
+  ])('lets %o through to the app', (init) => {
+    expect(isStopped(init)).toBe(false)
   })
 })
