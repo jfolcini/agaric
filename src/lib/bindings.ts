@@ -1078,7 +1078,7 @@ export const commands = {
 	/**
 	 * Tauri command: save `bytes` as `file_name` in the user's Downloads folder,
 	 * and return the name the file has there, which differs when `file_name` was
-	 * taken. Delegates to [`save_file`].
+	 * taken.
 	 */
 	saveToDownloads: (fileName: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("save_to_downloads", { fileName, bytes }, options)),
 	/**
