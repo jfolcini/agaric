@@ -28,6 +28,8 @@ runs:
       #     `block-clipboard.e2e.ts`.
       #   - dbus-bin — `dbus-monitor`, the reminder spec's notification sink
       #     (#5741); dbus-daemon depends on it, named because a spec calls it.
+      #   - at-spi2-core — the accessibility bus, on which `screen-reader.ts`
+      #     asks WebKit what Orca does (#8272).
       uses: ./.github/actions/apt-install
       with:
         cache: 'true'
@@ -40,3 +42,4 @@ runs:
           xdotool
           xclip
           dbus-bin
+          at-spi2-core

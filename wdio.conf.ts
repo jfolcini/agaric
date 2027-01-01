@@ -794,7 +794,8 @@ function createSandboxEnv(): NodeJS.ProcessEnv {
     AGARIC_STDERR_LOG:
       process.env['AGARIC_STDERR_LOG'] ??
       'warn,agaric_store::db=error,agaric_engine::materializer::coordinator=error',
-    // No accessibility bus under the driver; without this GTK warns of it at every boot.
+    // GTK's own widgets stay off the accessibility bus, and it does not warn where there is none;
+    // WebKit's page is on it all the same (`e2e-tauri/screen-reader.ts`).
     NO_AT_BRIDGE: '1',
     // Layer 2. `HOME` itself is left alone on purpose: `tauri-driver` and
     // WebKitWebDriver are resolved out of the real home (`~/.cargo/bin`) and

@@ -111,6 +111,14 @@ describe('SortableBlockWrapper', () => {
     expect(li?.classList.contains('block-placeholder')).toBe(false)
   })
 
+  // What they stop is WebKitGTK's alone to show: `e2e-tauri/smoke.e2e.ts`.
+  it('starts and ends with a place for a caret (#8272)', () => {
+    const { container } = renderInList(makeProps())
+    const row = container.querySelector('li')
+    expect(row?.firstElementChild).toHaveAttribute('data-slot', 'caret-stop')
+    expect(row?.lastElementChild).toHaveAttribute('data-slot', 'caret-stop')
+  })
+
   it('renders virtualized placeholder when offscreen and not focused', () => {
     const viewport = staticViewport({
       isOffscreen: (id: string) => id === 'BLK001',

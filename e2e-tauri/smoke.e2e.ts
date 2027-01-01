@@ -27,6 +27,7 @@ import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
   blockStaticByMarker,
+  caretToEnd,
   dismissWelcomeModalIfPresent,
   expectAbsent,
   importMarkdownPage,
@@ -38,6 +39,8 @@ import {
   typeMarkerVerified,
   typeVerified,
 } from './helpers'
+import { PAGE_MODE, chooseEditMode, pageModeBlocks, pageModeCaret } from './page-mode'
+import { readEditors, readRows } from './screen-reader'
 
 describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', () => {
   it('boots the app, renders the Journal, and round-trips a block through the live backend', async () => {
@@ -385,6 +388,91 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
     await browser.keys(['Escape'])
     await expectAbsent(open, 'the open table')
     await barHasRoom('.markdown-table')
+  })
+
+  // A line outside the row it asked about ended the page's process: above the first row while that
+  // is written, below any row at its end.
+  it('tells a screen reader of lines within the row it asks about (#8272)', async () => {
+    const marker = runScopedMarker('spoken')
+    await importMarkdownPage(marker, `- ab\n- ${marker}\n- last\n`)
+    await openPageTitled(marker)
+    await blockStaticByMarker(marker).waitForClickable({ timeout: ACTION_TIMEOUT })
+    await $('[data-testid="block-static"]').click()
+    await $('[data-testid="block-editor"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+
+    // The row being written ends with its editor's spare line (`spare-text.ts`), an image here.
+    const rows = () => readRows().filter(({ text }) => /(ab|last)\n(\uFFFC\n)?$/.test(text))
+    // WebKit draws its accessibility tree up after the first question.
+    await browser.waitUntil(() => Promise.resolve(rows().length === 2), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the rows never reached the accessibility tree',
+    })
+    for (const row of rows()) {
+      const { length } = row.text
+      expect(row.lineAt(0)).toEqual({ start: expect.any(Number), end: length })
+      expect(row.lineAt(length)).toEqual({ start: length, end: length })
+    }
+    await browser.keys(['Escape'])
+  })
+
+  // To WebKit the caret's place counts the editor's buttons and pictures as characters, which its
+  // text has none for: with a character outside Latin-1 in it, a place past the text's end ended
+  // the page's process.
+  it('keeps the page for a screen reader as the caret passes pictures and controls (#8272)', async () => {
+    const write = async (read: () => Promise<string | undefined>) => {
+      await browser.keys(['!'])
+      await browser.waitUntil(async () => (await read())?.includes('!'), {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'the line took no text',
+      })
+      // The last place a reader can ask about: outside the editor, it ended the process as well.
+      for (const editor of readEditors()) editor.lineAt(editor.text.length)
+    }
+    const pictures = runScopedMarker('pictures')
+    await importMarkdownPage(pictures, '- рис ![a](a.png) ![b](b.png)\n')
+    await openPageTitled(pictures)
+    await $('[data-testid="block-static"]').waitForClickable({ timeout: ACTION_TIMEOUT })
+    await browser.waitUntil(() => Promise.resolve(readRows().length > 0), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the rows never reached the accessibility tree',
+    })
+    await $('[data-testid="block-static"]').click()
+    await $('[data-testid="block-editor"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    await caretToEnd()
+    await write(() => $('[data-testid="block-editor"]').getText())
+
+    const tasks = runScopedMarker('tasks')
+    await importMarkdownPage(tasks, '- [ ] дело\n'.repeat(8))
+    await openPageTitled(tasks)
+    await chooseEditMode('Page')
+    await $(`${PAGE_MODE} [data-testid="task-marker"]`).waitForDisplayed({
+      timeout: ACTION_TIMEOUT,
+    })
+    await pageModeCaret(7, 'end')
+    await write(async () => (await pageModeBlocks())[7]?.text)
+    await chooseEditMode('Blocks')
+
+    // What keeps the page must move neither the words nor the text's end.
+    const plain = runScopedMarker('plain')
+    await importMarkdownPage(plain, 'раз\n\nдва\n\nтри\n')
+    await openPageTitled(plain)
+    await chooseEditMode('Page')
+    await pageModeCaret(0, 1)
+    await browser.keys(['Control', 'End'])
+    await browser.waitUntil(
+      () =>
+        Promise.resolve(
+          readEditors().some((editor) => {
+            if (editor.caret < 0) return false
+            const { start, end } = editor.lineAt(editor.caret)
+            return editor.text.slice(start, end).trim() === 'три'
+          }),
+        ),
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the last line was not read at the caret' },
+    )
+    await write(async () => (await pageModeBlocks())[2]?.text)
+    expect((await pageModeBlocks()).map(({ text }) => text)).toEqual(['раз', 'два', 'три!'])
+    await chooseEditMode('Blocks')
   })
 
   it('closes a tooltip as the pointer leaves the window sideways from its trigger', async () => {

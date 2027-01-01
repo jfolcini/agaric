@@ -49,6 +49,7 @@ import { ListMarker } from '@/components/editor/ListMarker'
 import { ListMarkerProvider, type ListMarkerValue } from '@/components/editor/ListMarkerContext'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { useRichContent } from '@/components/editor/useRichContent'
+import { CaretStop } from '@/components/ui/caret-stop'
 import { isRowClick } from '@/components/ui/list-item'
 import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
@@ -173,6 +174,7 @@ function EmbeddedRowList({
               className="list-none m-0 p-0"
               style={{ paddingLeft: `calc(var(--indent-width) * ${row.depth})` }}
             >
+              <CaretStop />
               <EmbeddedRow
                 row={row}
                 baseAriaLevel={baseAriaLevel + 1 + row.depth}
@@ -183,6 +185,7 @@ function EmbeddedRowList({
                 listOrdinal={ordinals.get(row.id)}
                 onSetTodo={handleSetTodo}
               />
+              <CaretStop />
             </li>
           )
         })}

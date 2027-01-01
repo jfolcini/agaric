@@ -1520,7 +1520,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
           throw new Error(`the open day never showed both devices' blocks: ${seen}`)
         })
       await browser.keys(['-', 'e', 'n', 'd'])
-      const typed = await textOf(`${day} ${EDITOR}`)
+      const typed = await $(`${day} ${EDITOR}`).getText()
       await browser.keys(['Escape'])
       await blockStaticByMarker(APP_HALF).waitForDisplayed({ timeout: ACTION_TIMEOUT })
 

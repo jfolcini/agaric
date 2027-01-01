@@ -438,9 +438,10 @@
   all: revert-layer;
   word-break: normal;
 }
-/* The placeholder shows where the cursor is, and on an empty page without it. */
+/* The placeholder shows where the cursor is, and on an empty page without it. Of its type:
+   WebKitGTK's spare line (`spare-text.ts`) is a child too. */
 .page-mode-editor:not(.ProseMirror-focused)
-  > [data-page-block]:not(:only-child)
+  > [data-page-block]:not(:only-of-type)
   p.is-editor-empty::before {
   content: none;
 }
