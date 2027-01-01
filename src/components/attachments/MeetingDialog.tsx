@@ -286,7 +286,6 @@ export function MeetingDialog({
                 <Label htmlFor={field('date')}>{t('meeting.dateLabel')}</Label>
                 <DateField
                   id={field('date')}
-                  inSheet
                   className="h-9 text-sm"
                   value={date}
                   onPick={(day) => {

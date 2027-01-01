@@ -659,3 +659,71 @@ async fn a_taken_port_falls_back_and_the_new_one_is_kept_6526() {
 
     device.flush_and_shutdown().await;
 }
+
+/// The old network's announcements go with it: nothing will expire them, and a
+/// peer left behind would read as one that is there and does not answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_peer_announced_on_the_old_network_is_waited_for_on_the_new_one_8281() {
+    const PEER: &str = "DEV6526PEER";
+    let (device, bind, scheduler, lifecycle) = lone_device().await;
+    let peer = unreachable_peer(PEER);
+    let key = peer.endpoint_id.expect("the peer announces a key");
+    peer_refs::bind_endpoint_id(&device.pool, PEER, &key.to_string())
+        .await
+        .unwrap();
+    peer_refs::update_last_address(&device.pool, PEER, "127.77.2.9:9")
+        .await
+        .unwrap();
+    let a_minute = Duration::from_secs(60);
+    let discovered = [(
+        PEER.to_string(),
+        (peer, tokio::time::Instant::now() - a_minute),
+    )]
+    .into();
+    let sink = Arc::new(RecordingEventSink::new());
+    let daemon = SyncDaemon::start_seeded(
+        SyncDaemonContext {
+            pool: device.pool.clone(),
+            device_id: device.id.clone(),
+            materializer: Arc::new(device.mat.clone()),
+            scheduler: Arc::clone(&scheduler),
+            endpoint_secret: SecretKey::generate(),
+            event_sink: sink.clone(),
+            cancel: Arc::new(AtomicBool::new(false)),
+            lifecycle: lifecycle.clone(),
+            internet_relay: false,
+        },
+        discovered,
+        bind.clone(),
+    )
+    .await
+    .expect("the daemon starts");
+    scheduler
+        .await_local_endpoint(BRANCH_DISPATCH_DEADLINE)
+        .await
+        .expect("the daemon binds on the old network");
+
+    bind.move_to(bind_on(NEW_NETWORK));
+    tick_until(
+        &lifecycle,
+        async || bind.endpoints().len() == 2,
+        "the daemon binds on the new network",
+    )
+    .await;
+    scheduler.begin_silence(PEER, a_minute);
+    let booked = scheduler.failure_count(PEER);
+    tick_until(
+        &lifecycle,
+        async || {
+            scheduler.expire_backoff(PEER);
+            scheduler.failure_count(PEER) > booked + 1
+        },
+        "two dials from the new network go unanswered",
+    )
+    .await;
+    stop(&[&daemon]).await;
+
+    let away = (Some(crate::sync_events::SyncErrorCode::PeerAway), None);
+    let reported = reported_errors(&sink.events());
+    assert_eq!(reported, vec![away; reported.len()]);
+}

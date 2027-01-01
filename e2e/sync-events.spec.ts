@@ -107,14 +107,14 @@ test.describe('sync says why it waits or stops (#6523) @sync @journal', () => {
     await emitMockEvent(page, 'sync:error', {
       type: 'error',
       remote_device_id: peerId,
-      message:
-        'Waiting for the peer: it did not answer, and it is not announcing itself on the network',
+      message: 'Waiting for the peer: it did not answer',
       code: 'peer_away',
     })
 
     await expect(page.getByTestId('sync-panel-waiting')).toHaveText('Waiting for Paired Device')
     const panel = page.getByTestId('settings-panel-sync')
     await expect(panel.getByText('Waiting', { exact: true })).toBeVisible()
+    await expect(page.locator('.device-peer-item')).toContainText('Waiting for this device')
     await expect(page.getByTestId('sync-state')).toHaveText('Waiting')
     await expect(
       page.getByRole('button', { name: 'Sync', exact: true }),

@@ -70,7 +70,7 @@ export function PropertyValueField({
   const kind = propertyValueKindForType(def?.value_type)
   const choices = picks && def ? valueChoices(def, value, t) : []
   if (kind === 'Ref') return <PageRefInput value={value} onChange={onChange} />
-  if (kind === 'Date') return <DateField inSheet value={value} onPick={onChange} ariaLabel={name} />
+  if (kind === 'Date') return <DateField value={value} onPick={onChange} ariaLabel={name} />
   if (choices.length > 0) {
     return (
       <Select value={value} onValueChange={onChange}>

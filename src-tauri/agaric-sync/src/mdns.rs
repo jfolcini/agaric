@@ -160,9 +160,9 @@ pub struct DiscoveredPeer {
 /// Parsed mDNS event surface.
 ///
 /// Discovery (`Resolved`) and removal (`Removed`) are kept apart: dropping removals
-/// would leave stale entries in the daemon's `discovered` map for up to 5 min after
-/// a peer went offline. The enum lets `process_discovery_event` evict them
-/// the moment mDNS announces the expiry.
+/// would leave stale entries in the daemon's `discovered` map after a peer went
+/// offline. The enum lets `process_discovery_event` evict them the moment mDNS
+/// announces the expiry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServiceEventKind {
     /// A peer was resolved — initiate (or refresh) sync.
@@ -339,7 +339,7 @@ mod tests {
     }
 
     /// An expiry carries the key and nothing else, and must surface as `Removed` so the
-    /// daemon evicts the row holding that key instead of waiting out the 5-minute sweep.
+    /// daemon evicts the row holding that key.
     #[test]
     fn an_expired_event_surfaces_as_removed_with_the_endpoint_id() {
         let key = test_endpoint_id("gone");

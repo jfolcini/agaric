@@ -318,65 +318,6 @@ async fn peer_ref_lookup_returns_none_for_unknown_device() {
     );
 }
 
-// ── stale mDNS peer eviction ─────────────────────────────────
-
-/// The periodic round forgets a discovered peer last seen `MDNS_STALE_AFTER` ago or
-/// earlier, and keeps every peer seen since.
-///
-/// The clock stands still across the round's first poll, which is where the round
-/// reads it, so the edge is exact. It runs again before the round waits on the
-/// database.
-#[tokio::test]
-async fn the_resync_round_evicts_the_peers_mdns_stopped_announcing() {
-    use discovery::MDNS_STALE_AFTER;
-
-    let (pool, _dir) = test_pool().await;
-    let apply_host: Arc<dyn crate::apply_host::ApplyHost> =
-        Arc::new(crate::apply_host::test_support::RecordingApplyHost::new());
-    let scheduler = SyncScheduler::new();
-    let sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let cancel = AtomicBool::new(false);
-    let harness = ServiceHarness::new().await;
-    let ctx = SyncSessionContext {
-        pool: &pool,
-        device_id: "DEV_EVICTION",
-        materializer: &apply_host,
-        scheduler: &scheduler,
-        event_sink: &sink,
-        cancel: &cancel,
-        endpoint: &harness.client_endpoint,
-        bind_prefix_len: None,
-        relay_url: None,
-    };
-
-    tokio::time::pause();
-    let now = tokio::time::Instant::now();
-    let edge = now - MDNS_STALE_AFTER;
-    let mut discovered: DiscoveredPeers = [
-        ("SEEN_NOW", now),
-        ("JUST_INSIDE", edge + std::time::Duration::from_nanos(1)),
-        ("ON_THE_EDGE", edge),
-        ("LONG_GONE", edge - MDNS_STALE_AFTER),
-    ]
-    .into_iter()
-    .map(|(id, last_seen)| (id.to_string(), (discovered_peer(id), last_seen)))
-    .collect();
-    let mut ticks = 0;
-    tokio::join!(
-        biased;
-        session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks),
-        async { tokio::time::resume() },
-    );
-
-    let mut kept: Vec<&str> = discovered.keys().map(String::as_str).collect();
-    kept.sort_unstable();
-    assert_eq!(
-        kept,
-        ["JUST_INSIDE", "SEEN_NOW"],
-        "a peer is evicted from exactly MDNS_STALE_AFTER since its last announcement"
-    );
-}
-
 // ── identity ───────────────────────────────────────────────────────────
 //
 // "Is this claimed identity really the peer's" is answered by the QUIC
@@ -694,7 +635,6 @@ async fn try_sync_with_peer_emits_error_event_on_connection_failure() {
 
     // Peer with unreachable address (connection will be refused)
     let peer = unreachable_peer("PEER_UNREACHABLE");
-    let refs = vec![make_peer_ref("PEER_UNREACHABLE")];
 
     let apply_host_ctx_896: std::sync::Arc<dyn crate::apply_host::ApplyHost> =
         std::sync::Arc::new(materializer.clone());
@@ -710,11 +650,11 @@ async fn try_sync_with_peer_emits_error_event_on_connection_failure() {
         relay_url: None,
     };
     // Wrap in a timeout to prevent the test from hanging if the dial blocks.
-    // mDNS announces the peer, so its timeout is a failure, not a peer that is
+    // The peer is not paired, so its timeout is a failure, not a peer that is
     // away.
     let was_cancelled = tokio::time::timeout(
         std::time::Duration::from_secs(60),
-        try_sync_with_peer(&ctx, &peer, &refs, Some(tokio::time::Instant::now())),
+        try_sync_with_peer(&ctx, &peer, &[], None),
     )
     .await
     .expect("try_sync_with_peer must complete within timeout");
@@ -839,6 +779,11 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
             "the booking arms the backoff gate"
         );
         scheduler.expire_backoff(PEER);
+        // mDNS has announced the peer all through its silence, so the timeout is a
+        // failure the suppression governs, not a peer to wait for.
+        let a_minute = std::time::Duration::from_secs(60);
+        scheduler.begin_silence(PEER, a_minute);
+        let announced_at = tokio::time::Instant::now() - a_minute;
 
         let peer = unreachable_peer(PEER);
         let mut peer_ref = make_peer_ref(PEER);
@@ -857,11 +802,9 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
             bind_prefix_len: None,
             relay_url: None,
         };
-        // mDNS announces the peer, so the timeout is a failure the suppression
-        // governs, not a peer that is away.
         tokio::time::timeout(
             std::time::Duration::from_secs(60),
-            try_sync_with_peer(&ctx, &peer, &refs, Some(tokio::time::Instant::now())),
+            try_sync_with_peer(&ctx, &peer, &refs, Some(announced_at)),
         )
         .await
         .expect("the dial must exhaust its own budget well inside the test timeout");
@@ -2857,17 +2800,16 @@ async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
     );
 }
 
-/// A dial that times out against a paired peer mDNS is not announcing,
-/// and that has not pulled from us lately, is a device that is simply away: coded
+/// A dial that times out against a paired peer is a device to wait for: coded
 /// `PeerAway` on every attempt, since the frontend shows it as a state rather
-/// than a toast. Announced, still pulling from us, or never paired (the host a
-/// pairing window scanned), the same timeout stays an uncoded failure, reported
-/// once per streak.
+/// than a toast. Once the peer has stayed announced, or gone on pulling from us,
+/// through its silence, or when it was never paired (the host a pairing window
+/// scanned), the same timeout is an uncoded failure, reported once per streak.
 ///
 /// Only the failure warns in the log: an away peer is retried every backoff cycle
 /// for as long as it is away, and a warning per retry buried every other warning.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_dial_timeout_is_away_only_for_a_silent_peer_not_pulling_from_us_6523() {
+async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281() {
     const PEER: &str = "PEER_AWAY_6523";
 
     /// Mirrors `snapshot::tests::WarnCapture` (test helper duplication is intentional).
@@ -2896,11 +2838,13 @@ async fn a_dial_timeout_is_away_only_for_a_silent_peer_not_pulling_from_us_6523(
         vec![peer_ref]
     }
 
-    /// Two dial cycles against an unreachable peer; the errors they reported, and
-    /// how many of their timeouts were logged as warnings.
+    /// Two dial cycles against an unreachable peer that has answered no dial for
+    /// `silent_for` (`None`: it answered the last one); the errors they reported,
+    /// and how many of their timeouts were logged as warnings.
     async fn two_cycles(
         mdns_seen_at: Option<tokio::time::Instant>,
         refs: Vec<PeerRef>,
+        silent_for: Option<std::time::Duration>,
     ) -> (
         Vec<(Option<crate::sync_events::SyncErrorCode>, Option<bool>)>,
         usize,
@@ -2908,6 +2852,9 @@ async fn a_dial_timeout_is_away_only_for_a_silent_peer_not_pulling_from_us_6523(
         let (pool, _dir) = test_pool().await;
         let materializer = Materializer::new(pool.clone());
         let scheduler = SyncScheduler::new().with_connect_timeout(UNANSWERED_DIAL_BUDGET);
+        if let Some(silent_for) = silent_for {
+            scheduler.begin_silence(PEER, silent_for);
+        }
         let sink = Arc::new(RecordingEventSink::new());
         let event_sink: Arc<dyn SyncEventSink> = sink.clone();
         let cancel = AtomicBool::new(false);
@@ -2952,30 +2899,90 @@ async fn a_dial_timeout_is_away_only_for_a_silent_peer_not_pulling_from_us_6523(
     }
 
     let away = (Some(crate::sync_events::SyncErrorCode::PeerAway), None);
-    assert_eq!(
-        two_cycles(None, paired(None)).await,
-        (vec![away, away], 0),
-        "a silent peer that is not pulling from us is away, on every attempt, and \
-         waiting for it is no warning"
-    );
-    assert_eq!(
-        two_cycles(Some(tokio::time::Instant::now()), paired(None)).await,
-        (vec![(None, None)], 2),
-        "a peer mDNS announces is on the network: its timeout is a failure, told once \
-         and warned on every attempt"
-    );
-    assert_eq!(
-        two_cycles(None, paired(Some(agaric_store::db::now_ms()))).await,
-        (vec![(None, None)], 2),
-        "a peer still pulling from us is not away: its timeout is a failure, told once \
-         and warned on every attempt"
-    );
-    assert_eq!(
-        two_cycles(None, vec![]).await,
-        (vec![(None, None)], 2),
-        "a peer this device never paired with is no device to wait for: its timeout \
-         is a failure, told once and warned on every attempt"
-    );
+    let waited_for = (vec![away, away], 0);
+    let failure = (vec![(None, None)], 2);
+    let secs = std::time::Duration::from_secs;
+    let pulled = |ago: i64| paired(Some(agaric_store::db::now_ms() - ago * 1000));
+    let announced = |ago: u64| Some(tokio::time::Instant::now() - secs(ago));
+
+    for (mdns_seen_at, refs, silent_for, expected, why) in [
+        (
+            None,
+            paired(None),
+            Some(secs(600)),
+            &waited_for,
+            "nothing says that the peer is there",
+        ),
+        (
+            None,
+            pulled(0),
+            None,
+            &waited_for,
+            "it pulled from us just before it fell silent, and may have left since",
+        ),
+        (
+            announced(200),
+            paired(None),
+            None,
+            &waited_for,
+            "its announcement may not have expired yet",
+        ),
+        (
+            announced(0),
+            paired(None),
+            Some(secs(60)),
+            &waited_for,
+            "it has only just come back",
+        ),
+        (
+            None,
+            pulled(0),
+            Some(secs(60)),
+            &waited_for,
+            "one pull into the silence is a phone that was opened for a moment",
+        ),
+        (
+            announced(200),
+            paired(None),
+            Some(secs(60)),
+            &failure,
+            "it is still announced, a minute into its silence",
+        ),
+        (
+            announced(3600),
+            paired(None),
+            Some(secs(600)),
+            &failure,
+            "its one announcement is old, and never expired",
+        ),
+        (
+            None,
+            pulled(30),
+            Some(secs(180)),
+            &failure,
+            "it still pulls from us, minutes into its silence",
+        ),
+        (
+            None,
+            pulled(90),
+            Some(secs(180)),
+            &waited_for,
+            "its last pull was early in its silence",
+        ),
+        (
+            None,
+            vec![],
+            None,
+            &failure,
+            "a peer this device never paired with is no device to wait for",
+        ),
+    ] {
+        assert_eq!(
+            &two_cycles(mdns_seen_at, refs, silent_for).await,
+            expected,
+            "{why}"
+        );
+    }
 }
 
 /// Per-peer lock: a second concurrent session with the same peer is refused.
@@ -3055,6 +3062,7 @@ async fn a_busy_refusal_is_booked_and_ends_quietly_6051() {
     let event_sink: Arc<dyn SyncEventSink> = typed_sink.clone();
     let scheduler = SyncScheduler::new();
     let cancel = AtomicBool::new(false);
+    scheduler.begin_silence(RESP_DEV, std::time::Duration::from_secs(180));
     let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(init_mat.clone());
     let ctx = SyncSessionContext {
         pool: &init_pool,
@@ -3084,6 +3092,11 @@ async fn a_busy_refusal_is_booked_and_ends_quietly_6051() {
         scheduler.failure_count(RESP_DEV),
         1,
         "the refusal is booked, so the backoff de-syncs the next pair of dials"
+    );
+    assert_eq!(
+        scheduler.note_unanswered_dial(RESP_DEV, true),
+        std::time::Duration::ZERO,
+        "a peer that answers, if only to refuse, ends its silence (#8281)"
     );
     let events = typed_sink.events();
     let errors = events
@@ -4453,8 +4466,7 @@ fn resolve_peer_address_prefers_discovered_over_fallback() {
 /// An expiry names a key, and the map is keyed by device id, so eviction has to find
 /// the row holding that key. Two rows, one expiry: exactly the right one goes and the
 /// call returns `None` (no peer to sync with — eviction is the side effect). A
-/// key-by-device-id removal would evict nothing and leave the 5-minute stale-entry
-/// window the enum exists to close.
+/// key-by-device-id removal would evict nothing, and nothing else evicts.
 #[test]
 fn an_expired_event_evicts_the_row_holding_that_endpoint_id() {
     let mut discovered = HashMap::new();
@@ -15020,7 +15032,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
         bind_prefix_len: None,
         relay_url: None,
     };
-    let mut discovered: DiscoveredPeers = [(
+    let discovered: DiscoveredPeers = [(
         JOINER.to_string(),
         (
             mdns::DiscoveredPeer {
@@ -15037,7 +15049,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     let mut ticks = 0;
 
     // The joiner has not confirmed yet: nothing answers.
-    session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks).await;
+    session_supervisor::run_resync_round(&ctx, &discovered, &mut ticks).await;
     assert_eq!(
         host_sched.failure_count(JOINER),
         1,
@@ -15082,7 +15094,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     );
 
     host_sched.expire_backoff(JOINER);
-    session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks).await;
+    session_supervisor::run_resync_round(&ctx, &discovered, &mut ticks).await;
 
     tokio::time::timeout(std::time::Duration::from_secs(40), joiner_task)
         .await

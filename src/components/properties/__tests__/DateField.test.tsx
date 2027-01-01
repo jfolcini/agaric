@@ -67,21 +67,16 @@ describe('DateField', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
-  it('opens as a sheet with its name on a phone, and over the sheet it is in', async () => {
+  it('opens as a sheet with its name on a phone', async () => {
     const width = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     onTestFinished(() => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
     })
     const user = userEvent.setup()
-    const { unmount } = render(<DateField value="" ariaLabel="Launch value" onPick={onPick} />)
+    render(<DateField value="" ariaLabel="Launch value" onPick={onPick} />)
     await user.click(button())
     expect(await screen.findByRole('heading', { name: 'Launch value' })).toBeInTheDocument()
-    unmount()
-    render(<DateField value="" ariaLabel="Launch value" onPick={onPick} inSheet />)
-    await user.click(button())
-    expect(await screen.findByRole('textbox')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Launch value' })).toBeNull()
   })
 
   it('closes on Clear, where a caller takes it', async () => {

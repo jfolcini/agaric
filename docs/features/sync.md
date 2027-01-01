@@ -60,7 +60,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
     A toast says so only when you pressed Sync.
   - *Waiting*, grey dot: the other device is away (off, asleep or on another network); the tooltip names it: *Waiting for Pixel 8, last synced 2h ago*.
     This is not a failure.
-    For a few minutes after a device leaves, it may still show as *Failed*.
+    It turns to *Failed* when the device goes on not answering although it is there: it is still found on the network, or still fetches from this device for minutes.
   - No word: no device is paired; the tooltip says *No devices paired*.
   - *Offline*, strikethrough WiFi, grey dot: offline.
 - **"Last synced N ago"** survives a restart: it is the last sync stored with the paired devices, not *Never synced*.
@@ -70,7 +70,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   The two run on their own, so a device can keep sending while it receives nothing: *Received 21d ago · Sent just now*, or *Nothing received yet*.
 - **A failed sync stays with its device**: its row says *Last sync failed* until this device receives from that one, you cancel a sync with it, or you unpair it.
   A sync with another device, or one where this device only sent, does not clear it.
-  A device that is merely away shows as *Waiting* instead; a failure it still has shows again once it is back.
+  A device that is merely away says *Waiting for this device* there instead; a failure it still has shows again once it is back.
 - **Warnings in Sync & devices**: one when automatic discovery is unavailable (pair by QR code instead), and one when sync listens on a public internet address.
   A public address is expected on some home routers; on a server, block inbound UDP or turn sync off.
   *Got it* hides that warning until the address changes.

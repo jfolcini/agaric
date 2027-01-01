@@ -62,6 +62,32 @@ describe('a paste in the title', () => {
   })
 })
 
+describe('what an on-screen keyboard commits in the title', () => {
+  const execCommand = vi.fn()
+
+  function commit(data: string): boolean {
+    Object.assign(document, { execCommand })
+    render(<PageTitleEditor {...defaultProps} />)
+    // React's `beforeInput` is the web view's `textInput`.
+    const event = new Event('textInput', { bubbles: true, cancelable: true })
+    return fireEvent(screen.getByRole('textbox'), Object.assign(event, { data }))
+  }
+
+  it('is one line of plain text where it is the lines of its clipboard', () => {
+    expect(commit('Meeting notes\nNovember')).toBe(false)
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith(
+      'insertText',
+      false,
+      'Meeting notes November',
+    )
+  })
+
+  it('is left to the web view where it is a word', () => {
+    expect(commit('November')).toBe(true)
+    expect(execCommand).not.toHaveBeenCalled()
+  })
+})
+
 describe('PageTitleEditor rendering', () => {
   it('renders the title in a textbox', () => {
     render(<PageTitleEditor {...defaultProps} />)

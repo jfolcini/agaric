@@ -97,7 +97,6 @@ export function DatePredicateForm({
       {op === 'Within' && <DateWordSelect value={date} onChange={setDate} />}
       {op !== 'IsNull' && op !== 'Within' && (
         <DateField
-          inSheet
           value={date}
           onPick={setDate}
           ariaLabel={t(
@@ -106,12 +105,7 @@ export function DatePredicateForm({
         />
       )}
       {op === 'Between' && (
-        <DateField
-          inSheet
-          value={to}
-          onPick={setTo}
-          ariaLabel={t('pageBrowser.filter.dateToLabel')}
-        />
+        <DateField value={to} onPick={setTo} ariaLabel={t('pageBrowser.filter.dateToLabel')} />
       )}
     </FilterForm>
   )

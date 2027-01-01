@@ -31,7 +31,7 @@ This fallback does not exist for a *first-ever* pair: `endpoint_id` is bound by 
 
 This is why the v2 payload carries `device_id` as well as `endpoint_id`. `DiscoveredPeers` is keyed by device id, and `try_sync_with_peer` uses it as both the orchestrator's `expected_remote_id` and the `peer_refs.peer_id` the TOFU pin binds — and `bind_endpoint_id` refuses to re-point a key afterwards, so a synthesised id would be permanent and would lock the real one out. An mDNS-discovered peer supplies its id in the TXT record; a QR-dialled peer has no announcement to read one from, so the QR must carry it. It is normalised on arrival by `accept_stated_device_id`, the same rejecting (never truncating) gate the wire's `sender_device_id` takes, for the same reason: it is untrusted text that becomes a `peer_refs.peer_id`.
 
-The daemon's `discovered` map itself is still written by exactly one thing — a real mDNS event (`daemon_loop` Branch A; `start_with_lifecycle_seeded` is `cfg(test-util)`-gated). The scanned candidate is deliberately kept *out* of it: an entry in that map means "mDNS resolved this peer at this instant", which `mdns_last_seen` / `mdns_is_reaching_us` read to decide whether a dial timeout is a captured LAN (#4299). A QR candidate is evidence of no such thing, so it joins the round without joining the map, and its `seen_at` is the honest `None`.
+The daemon's `discovered` map itself is still written by exactly one thing — a real mDNS event (`daemon_loop` Branch A; `start_with_lifecycle_seeded` is `cfg(test-util)`-gated). The scanned candidate is deliberately kept *out* of it: an entry in that map means that the peer announced itself and its announcement has not expired, which `mdns_last_seen` reads to decide whether a dial timeout is a captured LAN (#4299). A QR candidate is evidence of no such thing, so it joins the round without joining the map, and its `seen_at` is the honest `None`.
 
 **Android mDNS requires a WifiManager `MulticastLock`** — Android disables multicast by default to save battery. `sync_daemon/android_multicast.rs` holds the lock (JNI bridge) while the daemon runs and the app is not suspended: the app's `Suspended` / `Resumed` handler in `wiring.rs` releases and retakes it, because Android drops a backgrounded app's packets and a lock held then only costs battery (#6526). Without it, Android peers can broadcast but not receive mDNS replies; symptom is "phones don't find each other on the same network".
 
@@ -139,7 +139,7 @@ The endpoint is not bound for the daemon's life (#6526). `daemon_loop` is an out
 - **The bind policy picks another LAN address.** The periodic resync tick asks `lan_interface::select_bind_target` again, backgrounded or not, and compares its address with the bound one: Wi-Fi that came up after a launch on the loopback fallback, or a better interface. A decision with no LAN moves nothing, so an interface that reads as down for a moment does not take a working endpoint to loopback. A live endpoint is closed only when no session is active (`SyncScheduler::has_active_session`); otherwise the next tick asks again.
 - **The bring-up failed.** It is retried from a fresh interface sweep, doubling from `MIN_BACKOFF` to `MAX_BACKOFF`.
 
-Each new endpoint has the same identity (`endpoint_secret`) and, with the internet fallback on, the same relay; the old one is closed first, so two never run side by side. A rebind clears every peer's backoff but a held one's (`clear_backoff_for_new_network`), since failures booked on the old network say nothing about the new one and a history fork is not the network's, and the new loop's first tick dials the peers that are due.
+Each new endpoint has the same identity (`endpoint_secret`) and, with the internet fallback on, the same relay; the old one is closed first, so two never run side by side. A rebind clears every peer's backoff but a held one's (`clear_backoff_for_new_network`), since failures booked on the old network say nothing about the new one and a history fork is not the network's, and the new loop's first tick dials the peers that are due. It also empties the `discovered` map, whose entries the closed endpoint's lookup will never expire, and starts each peer's silence over ([A peer that does not answer](#a-peer-that-does-not-answer)).
 
 ### Lifecycle-aware
 
@@ -153,6 +153,10 @@ Two independent schedules, **intentionally not coordinated**:
 - **Frontend** (`useSyncTrigger.ts`): coarse 60 s → 600 s cadence for the UI's "wake the scheduler" hint. Backend is authoritative: a scheduled `startSync()` for a peer in backoff dials nothing and resolves with state `backoff`, while a press on Sync clears that peer's backoff and dials at once, so the press reports the dial's own result (#6523).
 
 The dual layer is deliberate: backend handles failure recovery; frontend handles "the user clicked Sync".
+
+### A peer that does not answer
+
+A paired peer that does not answer is away, `SyncErrorCode::PeerAway`, which the app shows as waiting and not as a failure, from its first unanswered dial on (#6523, #8281). The timeout is a failure once the peer is known to be there all the same (`silent_but_there`): still announced more than a `RESYNC_TICK` into its silence, or still pulling from us more than two resync intervals into it. The silence (`SyncScheduler::note_unanswered_dial`) ends with an answered dial, and outlives a press on Sync. A peer with no row, as in a pairing window, fails at once.
 
 ## `peer_refs` table
 

@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger'
-import { readAndroidClipboard } from '@/lib/platform/android-share-bridge'
+import { readAndroidClipboard, readAndroidClipboardHtml } from '@/lib/platform/android-share-bridge'
 
 /** A copy as the clipboard holds it (`src/editor/block-clipboard.ts`). */
 export interface CopiedForms {
@@ -114,4 +114,22 @@ export async function readPlainText(): Promise<string> {
 export async function readText(): Promise<string> {
   const text = await readPlainText()
   return lastCopy !== null && sameText(lastCopy.text, text) ? lastCopy.documentText : text
+}
+
+/**
+ * What an on-screen keyboard pastes from its own clipboard; null for anything else it puts in the
+ * text. It sends all of it as typed text, without the HTML it may have been copied with, which the
+ * system's clipboard still has unless something was copied since. Only a line break beside other
+ * text tells a paste: a typed or swiped word and a correction have none, Enter sends a break alone,
+ * and what is dictated is a composition.
+ */
+export function keyboardPaste({ inputType, data, isComposing }: InputEvent): DataTransfer | null {
+  if (inputType !== 'insertText' || isComposing || data === null) return null
+  if (!/[\r\n]/.test(data) || data.trim() === '') return null
+  const pasted = new DataTransfer()
+  pasted.setData('text/plain', data)
+  const copied = readAndroidClipboard()
+  const html = copied !== null && sameText(copied, data) ? readAndroidClipboardHtml() : null
+  if (html !== null) pasted.setData('text/html', html)
+  return pasted
 }
