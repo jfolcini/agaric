@@ -263,7 +263,8 @@ async function main() {
     await waitFor(`${name} text with the app closed did not open Quick capture`, holding(closed))
     await goHome()
     openFromIcon()
-    await waitFor(`the icon did not go back to the app ${name} text started`, holding(closed))
+    // Not by the text: with the keyboard gone, Android 16's dump can leave out a field on screen.
+    await waitFor(`the icon did not go back to the app ${name} text started`, OPENED.capture)
 
     const typed = `${name}typed${Date.now()}`
     const running = `${name}running${Date.now()}`
