@@ -13,3 +13,5 @@ Set out to give code the choice of typeface that notes have (#8310): *Settings â
 ## Checks
 
 Red first: the vitest cases in `AppearanceTab`, `settings-index` and `main-boot-error`, and the three new Playwright tests (two in `settings-appearance.spec.ts`, one in `custom-css.spec.ts`), failed for want of the setting. With `CSS.escape` taken out (`just falsify`), the typed-name spec goes red on the name with quotes. The bundle budget passes unchanged.
+
+The review found two reds `just check-fe` cannot show: a `JSON.parse(â€¦) as` the manual-stage `json-parse-cast` hook refuses, and `settings-phone.spec.ts`, which lists what a search for "font" finds. Both are fixed, and the README and the two comparison pages name the code typeface.

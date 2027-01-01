@@ -105,7 +105,7 @@ Import on one device and let sync carry the result; two devices that each import
 - **Task habits change.** `LATER`, `NOW` and `WAITING` become `TODO` and `DOING`, there are no keywords of your own (#1431), and clock entries are dropped (#6745).
 - **Links and tags are picked, not typed as text you can edit later.** In a block they are chips; *Edit as Markdown* is where a page reads as `[[Title]]` again.
 - **Folding is per device** (#6756), and the side pane that shows one page beside the first cannot be written in, and a phone has none (#6550).
-- **No plugins, themes from a marketplace, flashcards or drawing.** Past the built-in themes, looks and note typefaces, styling is a stylesheet of your own.
+- **No plugins, themes from a marketplace, flashcards or drawing.** Past the built-in themes, looks, and note and code typefaces, styling is a stylesheet of your own.
 - **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network, pairing by QR code or pairing code, and syncing, go through an opt-in relay a third party runs (#6519, #7414). There is no iPhone app (#6739).
 
 ## Sources

@@ -1176,9 +1176,11 @@ const CODE_FONT_PREFERENCE: PreferenceDefinition<CodeFont> = {
   version: 1,
   defaultValue: { face: 'default', name: '' },
   parse: (raw) => {
-    const stored = JSON.parse(raw) as { face?: unknown; name?: unknown } | null
-    const face = CODE_FONT_FACES.find((f) => f === stored?.face)
-    const name = stored?.name
+    const parsed: unknown = JSON.parse(raw)
+    const { face: storedFace, name } = (
+      typeof parsed === 'object' && parsed !== null ? parsed : {}
+    ) as { face?: unknown; name?: unknown }
+    const face = CODE_FONT_FACES.find((f) => f === storedFace)
     if (face === undefined || typeof name !== 'string') throw new Error(`invalid code font: ${raw}`)
     return { face, name }
   },
