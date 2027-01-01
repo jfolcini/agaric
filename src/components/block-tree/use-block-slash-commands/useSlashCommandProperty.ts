@@ -294,10 +294,16 @@ export function handleAttach(ctx: SlashCommandContext): void {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
+  // WebKit frees an input that nothing holds, and its `change` with it, while
+  // the dialog is still open, so the document holds it until the pick is over.
+  input.hidden = true
+  document.body.append(input)
+  input.addEventListener('cancel', () => input.remove())
   input.addEventListener(
     'change',
     () =>
       void (async () => {
+        input.remove()
         const files = [...(input.files ?? [])]
         if (ctx.attachFiles) {
           if (files.length > 0) ctx.attachFiles(files)
@@ -313,6 +319,7 @@ export function handleAttach(ctx: SlashCommandContext): void {
   try {
     input.click()
   } catch (err) {
+    input.remove()
     notify.error(ctx.t('attachments.openFileDialogFailed'))
     logger.warn('useBlockSlashCommands', 'input.click failed', undefined, err)
   }
