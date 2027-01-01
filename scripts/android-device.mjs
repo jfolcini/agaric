@@ -72,7 +72,7 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * The previous dump is removed first, so a dump that fails reads as an empty
  * screen, which every caller treats as "not found", never as a stale pass.
  */
-function dumpNodes(of = PKG) {
+export function dumpNodes(of = PKG) {
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   // The keyboard is a window beside the app's, which alone is dumped otherwise.
   const windows = of === KEYBOARD ? ['--windows'] : []
