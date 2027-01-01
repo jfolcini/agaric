@@ -22,6 +22,7 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
 import { hasTaskMarks, TaskRowMarks } from '@/components/editor/TaskRowMarks'
 import { renderRichContent } from '@/components/RichContentRenderer'
@@ -132,6 +133,7 @@ function SearchResultBlockRowImpl({
           <span className="sr-only">{row.todo_state}</span>
         </span>
       )}
+      <PageIcon pageId={row.id} />
       <div className={ROW_BODY_CLASS}>
         <span className={cn(ROW_TEXT_CLASS, 'text-block-sm line-clamp-2 bidi-plaintext')}>
           {isQueryBlockText(row.content ?? '') ? (

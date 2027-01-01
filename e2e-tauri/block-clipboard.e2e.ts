@@ -594,6 +594,20 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     expect(pasted).toContain(`>${chosen}<`)
   })
 
+  it('keeps what was copied when Ctrl+C is pressed with nothing selected', async () => {
+    await waitForAppReady()
+    await browser.keys(['Escape'])
+    await $(EDITOR).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await browser.keys(['Escape'])
+    await browser.execute(() => getSelection()?.removeAllRanges())
+    await invoke('plugin:clipboard-manager|write_text', { text: 'kept' })
+
+    await browser.keys(['Control', 'c'])
+
+    // A clipboard without text refuses the read.
+    expect(await clipboardText().catch(() => 'no text')).toBe('kept')
+  })
+
   it('pastes a web page’s list below a selected block, with its formatting and nesting (#7964)', async () => {
     const line = runScopedMarker('wdio-html-line')
     const item = runScopedMarker('wdio-html-item')

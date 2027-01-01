@@ -47,7 +47,7 @@ import {
   type RescheduleField,
   type TaskDates,
 } from '@/hooks/task-dates'
-import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
+import { stopRowKeys, useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
 import {
   delegatedLinkClickProps,
   type LinkClickProps,
@@ -598,7 +598,7 @@ function BlockListItemInner({
               className="w-auto"
               aria-label={t('block.reschedule')}
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={stopRowKeys}
               onCloseAutoFocus={(e) => {
                 if (!focusRowOnClose.current) return
                 focusRowOnClose.current = false

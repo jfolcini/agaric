@@ -872,6 +872,43 @@ describe('the view follows its block', () => {
     expect(chevron).toHaveClass('group-hover:opacity-100', 'group-focus-within:opacity-100')
     expect(chevron.closest('.group')).toBe(block)
   })
+
+  it('its chevron folds the block and shows it folded, then unfolds it', () => {
+    const { container } = mount([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+    ])
+    const chevron = blockEl(container, A).querySelector(
+      '[data-testid="collapse-toggle"]',
+    ) as HTMLElement
+
+    for (const folded of [true, false]) {
+      act(() => {
+        fireEvent.click(chevron)
+      })
+      expect(blockEl(container, B).classList.contains('page-block-hidden')).toBe(folded)
+      expect(chevron).toHaveAttribute('aria-expanded', String(!folded))
+    }
+  })
+
+  it('draws an attached picture under the text only until the text holds it', async () => {
+    mockedInvoke.mockImplementation(readsAttachmentBytes)
+    const picture = { ...attachmentOf(A), mime_type: 'image/png', filename: 'photo.png' }
+    const tasks = new FakeTasks()
+    tasks.attachments.take({ [A]: [picture] })
+    const { container, editor } = mount([[A, 0, 'x']], tasks)
+    await findIn(blockEl(container, A), '[data-testid="attachment-section"]')
+
+    act(() => {
+      editor.commands.insertContentAt(2, {
+        type: 'image',
+        attrs: { src: `attachment:${picture.id}` },
+      })
+    })
+    await settle()
+
+    expect(blockEl(container, A).querySelector('[data-testid="attachment-section"]')).toBeNull()
+  })
 })
 
 describe('the outline lines', () => {
@@ -1911,6 +1948,20 @@ describe('Enter in a task', () => {
     pressIn(editor, 'Enter')
     expect(rowsOf(editor.state.doc)).toHaveLength(6)
     expect(tasks.setTask).toHaveBeenCalledTimes(3)
+  })
+
+  it('the block it makes shows an unchecked marker as text where its save is refused', async () => {
+    const { tasks, editor } = taskPage('DONE', 'buy milk')
+    let settleWrite = (): void => {}
+    tasks.setTask.mockImplementation(() => new Promise<void>((done) => (settleWrite = done)))
+    act(() => caret(editor, 0, 'buy milk'.length))
+    pressIn(editor, 'Enter')
+    act(() => typeText(editor, 'eggs'))
+
+    await act(async () => settleWrite())
+
+    expect(editor.state.doc.child(0).textContent).toBe('buy milk')
+    expect(editor.state.doc.child(1).textContent).toBe('[ ] eggs')
   })
 
   it('after a task marker typed in the block, before it is the block’s state, the block it makes is a task', () => {

@@ -342,11 +342,10 @@ export const MODULES = {
   'page-tasks': {
     setup: true,
     src: 'src/editor/page-mode/page-tasks.ts',
+    // No other file: each adds minutes to a run the PR lane cuts off at its time limit.
     tests: [
       'src/editor/page-mode/__tests__/page-tasks.test.tsx',
       'src/editor/page-mode/__tests__/page-tasks.gate.test.tsx',
-      'src/editor/page-mode/__tests__/page-attachments.test.tsx',
-      'src/editor/page-mode/__tests__/page-gutter.test.tsx',
     ],
   },
   // Page mode's gutter (#5691): a survivor is a block hidden that should show,

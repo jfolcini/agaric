@@ -2497,14 +2497,7 @@ describe('BlockTree priority slash commands', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'set_property',
-        expect.objectContaining({
-          blockId: 'A',
-          key: 'priority',
-          value: expect.objectContaining({ value_text: '1' }),
-        }),
-      )
+      expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'A', level: '1' })
     })
   })
 
@@ -2528,14 +2521,7 @@ describe('BlockTree priority slash commands', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'set_property',
-        expect.objectContaining({
-          blockId: 'A',
-          key: 'priority',
-          value: expect.objectContaining({ value_text: '2' }),
-        }),
-      )
+      expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'A', level: '2' })
     })
   })
 
@@ -2559,14 +2545,7 @@ describe('BlockTree priority slash commands', () => {
     })
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'set_property',
-        expect.objectContaining({
-          blockId: 'A',
-          key: 'priority',
-          value: expect.objectContaining({ value_text: '3' }),
-        }),
-      )
+      expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'A', level: '3' })
     })
   })
 

@@ -266,6 +266,7 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
   isTouchDevice: boolean
   /** A parent's chevron stands before its text; on a phone it ends the row (`BlockCollapseControl`'s `atRowEnd`). */
   chevronBeside: boolean
+  frameCells: number
   swipeTranslateX: number
   /** Its menu is open: the row keeps the hover's tint while the pointer is on the menu. */
   menuOpen: boolean
@@ -308,9 +309,9 @@ interface SortableBlockBodyProps extends ResolverProps, PropertyEditorProps {
  * a parent's chevron or beside a leaf's text; with a finger, which has no grip, the chevron's on a
  * tablet. Any other row's starts at the text box.
  */
-function frameEdgeClass(isTouch: boolean, chevronBeside: boolean): string {
-  if (!isTouch) return cn('pl-(--block-frame-pad)', !chevronBeside && 'ml-(--block-cell)')
-  return chevronBeside
+function frameEdgeClass(isTouch: boolean, frameCells: number): string {
+  if (!isTouch) return cn('pl-(--block-frame-pad)', frameCells === 1 && 'ml-(--block-cell)')
+  return frameCells === 1
     ? 'pl-[calc(var(--block-hang)-var(--block-inset))]'
     : 'ml-[calc(var(--block-hang)-var(--block-inset))]'
 }
@@ -332,6 +333,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     isFocused,
     isTouchDevice,
     chevronBeside,
+    frameCells,
     swipeTranslateX,
     menuOpen,
     hasChildren,
@@ -446,7 +448,7 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           'block-frame relative flex flex-1 min-w-0 items-start rounded-md transition-colors ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
           // The hover mark is the editing box's shape, the grip and the chevron inside it.
           isFocused ? 'block-editing' : menuOpen ? 'bg-accent/50' : 'hover:bg-accent/50',
-          frameEdgeClass(isTouchDevice, chevronBeside),
+          frameEdgeClass(isTouchDevice, frameCells),
           isDragOver && FILE_DROP_RING,
         )}
         data-testid="block-frame"
@@ -876,6 +878,8 @@ function SortableBlockInner({
   const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
   const chevronBeside = hasChildren && !isPhone
+  // The grip's and the chevron's.
+  const frameCells = (isTouchDevice ? 0 : 1) + (chevronBeside ? 1 : 0)
   const isBeingRead = useIsBlockBeingRead(blockId)
 
   // On touch, while blocks are being picked, a tap anywhere on the row ticks it: its text,
@@ -1007,7 +1011,7 @@ function SortableBlockInner({
         />
       )}
 
-      <IndentGuides depth={depth} frameCells={(isTouchDevice ? 0 : 1) + (chevronBeside ? 1 : 0)} />
+      <IndentGuides depth={depth} frameCells={frameCells} />
 
       {/* Sliding content wrapper (gutter + inline controls + editor body +
           attachment list). Extracted to a pure subcomponent so its branchy
@@ -1018,6 +1022,7 @@ function SortableBlockInner({
         isFocused={isFocused}
         isTouchDevice={isTouchDevice}
         chevronBeside={chevronBeside}
+        frameCells={frameCells}
         swipeTranslateX={swipeTranslateX}
         menuOpen={contextMenu !== null}
         hasChildren={hasChildren}

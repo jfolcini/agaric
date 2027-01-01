@@ -10,6 +10,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { hasTaskMarks, TaskRowMarks, useTaskMarkNames } from '@/components/editor/TaskRowMarks'
 import { formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
@@ -137,6 +138,10 @@ describe('TaskRowMarks', () => {
       fireEvent.click(field)
       fireEvent.keyDown(field, { key: 'ArrowDown' })
       expect(onRow).not.toHaveBeenCalled()
+    })
+
+    it('leaves the app its own keys', async () => {
+      expect(keyReachesWindow(await openEditor(), CTRL_Q)).toBe(true)
     })
 
     it.each([

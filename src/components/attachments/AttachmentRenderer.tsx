@@ -16,6 +16,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { useSaveImageProperty } from '@/hooks/useSaveImageProperty'
 import { bytesToBlob, MARKDOWN_PREVIEW_CHAR_CAP, triggerDownload } from '@/lib/attachment-utils'
 import { escapeGivesUp } from '@/lib/drag-escape'
@@ -501,6 +502,7 @@ function AttachmentImage({
           ALIGNMENT_TEXT[imageAlignment],
         )}
         data-testid="image-caption-input"
+        data-unsaved={captionDraft !== imageCaption || undefined}
         onClick={(e) => e.stopPropagation()}
         onFocus={() => {
           captionFocusedRef.current = true
@@ -510,10 +512,9 @@ function AttachmentImage({
           setCaptionDraft(e.target.value)
         }}
         onKeyDown={(e) => {
-          // Don't let Enter/Space bubble to the group's toolbar toggle; Enter
-          // commits the caption by blurring the input, and Escape gives it up:
+          // Enter commits the caption by blurring the input, and Escape gives it up:
           // a field that was not edited goes back to the stored caption.
-          e.stopPropagation()
+          stopRowKeys(e)
           if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return
           e.preventDefault()
           if (e.key === 'Escape') captionDirtyRef.current = false

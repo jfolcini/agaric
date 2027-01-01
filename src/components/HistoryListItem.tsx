@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
 import { formatTimestamp } from '@/lib/format'
 import { opTypeLabel } from '@/lib/history-utils'
@@ -256,7 +257,7 @@ function HistoryListItemInner({
           role="gridcell"
           className="diff-container mt-2 w-full"
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={stopRowKeys}
         >
           <DiffDisplay spans={diffSpans} />
         </div>

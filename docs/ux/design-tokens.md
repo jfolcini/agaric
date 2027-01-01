@@ -40,7 +40,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 - **One left edge.**
   A page's title, its blocks' first glyph (text or a task's checkbox), Add block and its section headings start one x. What leads a block (the grip, the chevron) hangs left of that edge (`--block-hang`), except a chevron on a phone, which ends its row: the cell there is too narrow for a 44 px target.
   A column that holds an outline takes `outline-column` so the pane keeps room for it.
-  The sections under it (*Tasks*, *Completed*, the references) keep two edges: what leads a line (a chevron, the first tab, a group's name, a checkbox) starts the column's edge, and what it leads (a section's name, a task's text) starts where a task's text does in the notes (`--block-task-shift`).
+  The sections under it (*Tasks*, *Completed*, the references) keep two edges: what leads a line (a chevron, the first tab, a group's name, a checkbox) starts the column's edge, and what it leads (a section's name, a task's text) starts where a task's text does in the notes (`--block-cell`).
   A row's tint and a scroll area hang 12 px past both sides of the column (`-mx-3`), so text, hairlines and page names keep to it (`OUTLINE_ROW_CLASS`).
 - **Block content follows its direction; the chrome stays left to right.**
   A block's content root carries `dir="auto"`, so its content mirrors in an Arabic or Hebrew block: CSS for block content uses logical properties (`ps-`, `me-`, `border-s`, `rounded-e`, `text-start`, `inset-inline-start`), never `left` / `right`, and a control placed in JS beside block content (the table handles) reads its element's computed `direction`.
