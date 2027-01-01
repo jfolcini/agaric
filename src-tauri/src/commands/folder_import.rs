@@ -9,6 +9,8 @@
 //! No Rust test runs this, since the suite does not build for Android:
 //! `scripts/android-e2e-folder-import.mjs` imports a folder on an emulator.
 
+use std::path::PathBuf;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tauri::plugin::{PluginHandle, TauriPlugin};
@@ -40,8 +42,8 @@ struct Listed {
 }
 
 #[derive(Deserialize)]
-struct FileBytes {
-    base64: String,
+struct Copied {
+    copy: PathBuf,
 }
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
@@ -86,7 +88,11 @@ pub async fn list<R: Runtime>(
 
 /// The bytes of the file at `path` in the folder [`list`] listed last, as base64.
 pub async fn read<R: Runtime>(app: &AppHandle<R>, path: String) -> Result<String, AppError> {
-    Ok(call::<FileBytes, R>(app, "readFile", ReadArgs { path })
-        .await?
-        .base64)
+    use base64::Engine;
+    let Copied { copy } = call(app, "copyFile", ReadArgs { path }).await?;
+    let bytes = tokio::fs::read(&copy).await;
+    if let Err(err) = tokio::fs::remove_file(&copy).await {
+        tracing::warn!(error = %err, "a copied file was left in the cache directory");
+    }
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes?))
 }

@@ -1,7 +1,6 @@
 /**
  * What a folder of notes imports as: the folder import's units for a picked
- * folder, from the browser's folder pick or from a folder the desktop app
- * reads to adopt in place.
+ * folder, from the browser's folder pick or from the system's dialog.
  */
 
 import type { RunGroup } from '@/components/settings/useImportRunner'
