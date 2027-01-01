@@ -36,7 +36,7 @@ const MENU = english('sidebar.openMenu')
 const SETTINGS = english('sidebar.settings')
 const REMINDERS_TAB = english('settings.tabNotifications')
 const REMIND_ME = english('notifications.enableLabel')
-/** Mirrors `ReminderSettings::default()`. */
+/** Mirrors `DEFAULT_TIME` in `src-tauri/src/reminders.rs`. */
 const DEFAULT_TIME = '09:00'
 const DUE = english('block.dueDate').split('{{')[0]
 const TOMORROW = english('dateChip.tomorrow')
