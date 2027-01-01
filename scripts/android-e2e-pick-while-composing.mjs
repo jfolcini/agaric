@@ -2,8 +2,9 @@
 // Android on-device check: an entry picked from an editor list while the
 // keyboard is composing the typed word takes that word with it, and what is
 // typed next goes in once (#8304); behind a link, a letter and Backspace are
-// the line's, not the link's, and the keyboard stays open (#8315); and a letter in
-// front of a heading's or a bold word goes in (#8332).
+// the line's, not the link's, and the keyboard stays open (#8315); a letter in
+// front of a heading's or a bold word goes in (#8332); and the keyboard stays
+// open as Enter leaves a list (#8345).
 //
 // The keyboard keeps the word in a copy of its own and writes it again when the
 // two disagree, so only its own keys show it: `input text` composes nothing.
@@ -31,12 +32,14 @@ import { english } from './android-ui-labels.mjs'
 
 const ADD_BLOCK = english('action.addBlock')
 const DELETE = '\b'
+const ENTER = '\n'
 /** The keyboard's keys, and how many of them each row is moved in by. */
 const ROWS = [
   { keys: 'qwertyuiop', indent: 0 },
   { keys: 'asdfghjkl', indent: 0.5 },
   { keys: `zxcvbnm${DELETE}`, indent: 1.5 },
-  { keys: ' ', indent: 4.5 },
+  // Three keys' widths of space bar and full stop are between the two.
+  { keys: ` ...${ENTER}`, indent: 4.5 },
 ]
 /**
  * The keyboard writes its word again a moment after the pick, and reads text it did not type a
@@ -138,6 +141,19 @@ async function main() {
     await waitFor(`'by' did not go in front of '${line}'`, (nodes) => nodes.find(written))
     console.log(`OK: a letter goes in front of '${line}'`)
   }
+
+  tap(await scrollTo(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
+  await sleep(SETTLE_MS)
+  adb(['shell', 'input', 'text', "'- mint'"])
+  await sleep(SETTLE_MS)
+  await press(ENTER)
+  await press(ENTER)
+  await press('so')
+  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+  await waitFor("'so' typed after Enter left a list did not read 'so'", (nodes) =>
+    nodes.find((n) => n.label.toLowerCase() === 'so'),
+  )
+  console.log('OK: the keyboard stays open as Enter leaves a list')
 }
 
 await main()
