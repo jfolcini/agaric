@@ -256,3 +256,158 @@ describe('keepTypedDuringPaste', () => {
     expect(kept()).toBe('')
   })
 })
+
+describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
+  let kept: () => string
+  beforeEach(() => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Linux; Android 16')
+    typeAhead.drop()
+    editor.commands.setContent('<p>line</p>')
+    editor.commands.focus('end', { scrollIntoView: false })
+    editor.view.focus()
+    kept = keepTypedDuringPaste(editor.view)
+  })
+  afterEach(() => {
+    kept()
+    vi.restoreAllMocks()
+  })
+
+  /** The keyboard sends `data`, and the web view writes the line as `text`, the caret at its end. */
+  async function type(text: string, data: string): Promise<void> {
+    const { dom } = editor.view
+    const init = { data, bubbles: true }
+    press('Unidentified')
+    if (data) dom.dispatchEvent(new CompositionEvent('compositionstart', init))
+    dom.dispatchEvent(
+      new InputEvent('beforeinput', { ...init, inputType: 'insertCompositionText' }),
+    )
+    const line = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT).nextNode() as Text
+    line.data = text
+    getSelection()?.collapse(line, text.length)
+    dom.dispatchEvent(new InputEvent('input', init))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  const send = (to: HTMLElement, inputType: string, data: string | null = null) =>
+    to.dispatchEvent(
+      new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }),
+    )
+  const shown = () => [editor.view.dom.textContent, editor.getText()]
+
+  it('leaves the word in the line, unread, until it is wanted', async () => {
+    await type('lineo', 'o')
+    await type('lineok', 'ok')
+    expect(shown()).toEqual(['lineok', 'line'])
+    expect(kept()).toBe('ok')
+    expect(shown()).toEqual(['line', 'line'])
+    expect(editor.view.dom.getAttribute('inputmode')).toBe('text')
+    await type('line!', '!')
+    expect(shown()).toEqual(['line!', 'line!'])
+    expect(editor.view.dom.getAttribute('inputmode')).toBe('text')
+  })
+
+  it('leaves the word in the line for an update that changes nothing in it', async () => {
+    await type('lineok', 'ok')
+    editor.view.dispatch(editor.state.tr)
+    expect(shown()).toEqual(['lineok', 'line'])
+    await type('lineoka', 'oka')
+    expect(kept()).toBe('oka')
+  })
+
+  it('keeps a word once that a tap under way sends again', async () => {
+    await type('lineok', 'ok')
+    editor.commands.setContent('<p>pasted</p>')
+    await type('pastedoka', 'oka')
+    expect(kept()).toBe('oka')
+  })
+
+  it('keeps a word twice that is typed twice', async () => {
+    await type('lineok', 'ok')
+    editor.commands.setContent('<p>pasted</p>')
+    await type('pastedo', 'o')
+    await type('pastedok', 'ok')
+    editor.commands.setContent('<p>pasted</p>')
+    await type('pastedah', 'ah')
+    expect(kept()).toBe('okokah')
+  })
+
+  it('keeps a letter twice that is typed twice, and a word behind one that is finished', async () => {
+    await type('lineo', 'o')
+    editor.commands.setContent('<p>pasted</p>')
+    await type('pastedo', 'o')
+    editor.commands.setContent('<p>pasted</p>')
+    send(editor.view.dom, 'insertText', ' ')
+    await type('pastedoh', 'oh')
+    expect(kept()).toBe('oo oh')
+  })
+
+  it('keeps letters that come one by one off the line, with Backspace', () => {
+    for (const letter of ['a', 'b', 'c'])
+      expect(send(editor.view.dom, 'insertText', letter)).toBe(false)
+    expect(send(editor.view.dom, 'deleteContentBackward')).toBe(false)
+    expect(shown()).toEqual(['line', 'line'])
+    expect(kept()).toBe('ab')
+  })
+
+  it('lets a letter and Backspace go behind the word that is in the line', async () => {
+    await type('lineok', 'ok')
+    expect(send(editor.view.dom, 'insertText', ' ')).toBe(true)
+    expect(send(editor.view.dom, 'deleteContentBackward')).toBe(true)
+    expect(kept()).toBe('ok')
+  })
+
+  it('takes one letter for the Backspace that empties the word', async () => {
+    send(editor.view.dom, 'insertText', 'a')
+    await type('lineo', 'o')
+    expect(send(editor.view.dom, 'deleteContentBackward')).toBe(true)
+    const line = editor.view.dom.querySelector('p')?.firstChild as Text
+    line.data = 'line'
+    const init = { inputType: 'deleteContentBackward', bubbles: true }
+    editor.view.dom.dispatchEvent(new InputEvent('input', init))
+    expect(kept()).toBe('a')
+  })
+
+  it('takes the word before the caret goes to another line', async () => {
+    editor.commands.setContent('<p>line</p><p>two</p>')
+    editor.commands.setTextSelection(5)
+    await type('lineok', 'ok')
+    editor.commands.setTextSelection(10)
+    expect(shown()).toEqual(['linetwo', 'line\n\ntwo'])
+    expect(kept()).toBe('ok')
+  })
+
+  it('keeps on where the page then has no line for the caret', () => {
+    press('a')
+    editor.commands.selectAll()
+    press('b')
+    expect(kept()).toBe('ab')
+  })
+
+  it('has what was typed once the page is closed', () => {
+    press('a')
+    editor.destroy()
+    const listen = vi.spyOn(document, 'addEventListener')
+    expect(kept()).toBe('a')
+    expect(listen).not.toHaveBeenCalled()
+  })
+
+  it('keeps the word in front of a key that has a name, and across a change of the page', async () => {
+    await type('lineok', 'ok')
+    press('Enter')
+    await type('linea', 'a')
+    editor.commands.setContent('<p>pasted</p>')
+    expect(shown()).toEqual(['pasted', 'pasted'])
+    await type('pastedb', 'b')
+    expect(kept()).toBe('ok\nab')
+    expect(shown()).toEqual(['pasted', 'pasted'])
+  })
+
+  it('leaves a field’s letters, and lines from the keyboard’s clipboard to be pasted', () => {
+    const heard = vi.fn()
+    for (const el of [field, editor.view.dom]) el.addEventListener('beforeinput', heard)
+    send(editor.view.dom, 'insertText', 'a')
+    expect(heard).not.toHaveBeenCalled()
+    send(field, 'insertText', 'a')
+    send(editor.view.dom, 'insertText', 'a\nb')
+    expect(heard).toHaveBeenCalledTimes(2)
+  })
+})

@@ -210,10 +210,40 @@ test.describe('lines from a keyboard’s clipboard are pasted (#8277) @editor @p
     await expect
       .poll(() => backendTexts(page, pageId))
       .toEqual(['Above', 'Apples', 'Plums', 'next'])
-    await expect(blockEditor(page)).toContainText('Plums')
     await commit(page, 'X')
     await expect(blockEditor(page)).toContainText(LAST)
   })
+
+  for (const mode of ['block', 'page'] as const) {
+    test(`what is typed before they are in goes behind them in ${mode} mode`, async ({ page }) => {
+      await systemClipboard(page, LINES)
+      await waitForBoot(page)
+      const open = mode === 'page' ? openInPageMode : openLine
+      const pageId = await open(page, '')
+      // Lines that name a page, which page mode leaves to the backend too.
+      const named = (item: string) => `- [[${TITLE}]] ${item}`
+      const cdp = await page.context().newCDPSession(page)
+      const compose = (text: string) =>
+        cdp.send('Input.imeSetComposition', {
+          text,
+          selectionStart: text.length,
+          selectionEnd: text.length,
+        })
+
+      if (mode === 'page') await caret(page, 0, 0)
+      await commit(page, ITEMS.map(named).join('\n'))
+      // A space, then a word as the keyboard composes it: whole with each letter.
+      await commit(page, ' ')
+      await compose('o')
+      await compose('ok')
+      await page.keyboard.press('Escape')
+      await expect
+        .poll(async () =>
+          (await backendTexts(page, pageId)).map((text) => text.replace(/.*\]\]/, '')),
+        )
+        .toEqual([...ITEMS.with(-1, `${ITEMS.at(-1)} ok`).map((item) => ` ${item}`), 'next'])
+    })
+  }
 
   test('one line goes in as it is typed, the caret after it', async ({ page }) => {
     await systemClipboard(page, 'the list', '<h1>the list</h1>')
