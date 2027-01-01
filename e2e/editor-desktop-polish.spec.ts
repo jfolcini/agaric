@@ -292,17 +292,17 @@ test.describe('editor on a desktop window (#7040 D3) @editor @journal @markdown 
     // Scroll block 2 up to just under the sticky toolbar, which would cover a bubble above it.
     await page.setViewportSize({ width: 1440, height: 400 })
     await blocks.nth(2).evaluate((block) => {
-      const bar = document.querySelector('.formatting-toolbar')?.getBoundingClientRect()
-      if (!bar) throw new Error('page mode shows no toolbar')
       let scroller = block.parentElement
       while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
         scroller = scroller.parentElement
       }
       if (!scroller) throw new Error('nothing scrolls the page')
-      scroller.scrollTop += block.getBoundingClientRect().top - bar.bottom - 2
-      // The toolbar sticks only once the page scrolls: measure it again where it stuck.
-      const stuck = document.querySelector('.formatting-toolbar')?.getBoundingClientRect()
-      scroller.scrollTop += block.getBoundingClientRect().top - (stuck?.bottom ?? 0) - 2
+      // The toolbar goes up with the page until it sticks: measure it again at each step.
+      for (let step = 0; step < 3; step += 1) {
+        const bar = document.querySelector('.formatting-toolbar')?.getBoundingClientRect()
+        if (!bar) throw new Error('page mode shows no toolbar')
+        scroller.scrollTop += block.getBoundingClientRect().top - bar.bottom - 2
+      }
     })
     const toolbar = await box(page.locator('.formatting-toolbar'))
     expect((await box(blocks.nth(2))).top - toolbar.bottom).toBeLessThan(8)

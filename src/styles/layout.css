@@ -177,7 +177,7 @@
   );
 }
 .page-mode-editor [data-page-block] {
-  --mark-y: calc(var(--block-first-line) / 2 + var(--marker-drop));
+  --mark-y: calc(var(--block-pad) + var(--block-first-line) / 2 + var(--marker-drop));
 }
 
 /* No line runs through a glyph: it breaks around the chevron or the grip its cell

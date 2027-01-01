@@ -601,7 +601,7 @@ test.describe('where a press puts page mode’s caret @editor @pages', () => {
   }
 })
 
-test.describe('paragraphs and tasks in page mode @editor @pages', () => {
+test.describe('paragraphs in page mode @editor @pages', () => {
   for (const [name, content] of [
     ['a block', 'One said.\n\nTwo said.'],
     ['a quote', '> One said.\n>\n> Two said.'],
@@ -632,29 +632,6 @@ test.describe('paragraphs and tasks in page mode @editor @pages', () => {
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-  })
-
-  test('tasks stand as close as list items, but for one with a date under it', async ({ page }) => {
-    const { ids } = await seedPage(page, 'Checklist', [
-      [0, 'one'],
-      [0, 'two'],
-      [0, 'three'],
-      [0, 'plain'],
-      [0, 'end'],
-    ])
-    for (const id of ids.slice(0, 3)) {
-      await ipc(page, 'set_todo_state', { blockId: id, state: 'TODO' })
-    }
-    await ipc(page, 'set_due_date', { blockId: ids[1], date: '2027-01-15' })
-    await openInPageMode(page, 'Checklist', 5)
-    await expect(page.locator(`${PAGE_EDITOR} .due-date-chip`)).toHaveCount(1)
-    const gaps = await page.locator(`${PAGE_EDITOR} [data-page-block]`).evaluateAll((els) =>
-      els.map((el) => {
-        const { marginTop, fontSize } = getComputedStyle(el)
-        return Number.parseFloat(marginTop) / Number.parseFloat(fontSize)
-      }),
-    )
-    expect(gaps).toEqual([0, 0.25, 0.75, 0.75, 0.75])
   })
 })
 

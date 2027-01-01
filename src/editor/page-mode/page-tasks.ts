@@ -532,7 +532,6 @@ class PageBlockView implements NodeView {
     if (text === '') {
       this.marker?.remove()
       this.marker = null
-      this.spaceAsItem()
       return
     }
     if (this.marker === null) {
@@ -545,12 +544,6 @@ class PageBlockView implements NodeView {
     }
     this.marker.textContent = text
     this.marker.setAttribute('data-list-style', text === BULLET_GLYPH ? 'bullet' : 'ordered')
-    this.spaceAsItem()
-  }
-
-  /** Space a list item or a task closer to the next than a paragraph (`editor.css`). */
-  private spaceAsItem(): void {
-    this.dom.toggleAttribute('data-list-item', this.marker !== null || this.shownState !== null)
   }
 
   /** Mount the controls, and from now on every control the block gains. */
@@ -589,7 +582,6 @@ class PageBlockView implements NodeView {
   private showState(id: string, state: string | null): void {
     if (state === this.shownState) return
     this.shownState = state
-    this.spaceAsItem()
     if (state === null) {
       this.checkbox?.destroy()
       this.checkbox = null

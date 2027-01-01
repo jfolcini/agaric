@@ -16,6 +16,9 @@ const LazyPageModeEditor = lazyPart(() =>
   import('@/editor/page-mode/PageModeEditor').then((m) => ({ default: m.PageModeEditor })),
 )
 
+/** Load page mode's code: `usePageMode` does at idle, and before it switches to it. */
+export const loadPageMode = LazyPageModeEditor.preload
+
 export interface PageModeSlotProps {
   pageId: string
   /** False until the page is known to be editable (not a tag's page). */

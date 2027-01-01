@@ -1,24 +1,28 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { deferred } from '@/__tests__/helpers/invoke'
+import { loadPageMode } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
 
-describe('usePageMode, while it waits for a save and a read', () => {
+vi.mock('@/editor/page-mode/PageModeSlot', () => ({ loadPageMode: vi.fn(async () => {}) }))
+
+describe('usePageMode, while it waits for the code, a save and a read', () => {
   beforeEach(() => {
+    vi.mocked(loadPageMode).mockClear()
     useBlockStore.setState({ focusedBlockId: null })
   })
 
-  /** Page mode on PAGE with its caret in block B; `answer` answers the read `changeMode` and `afterFlush` wait for. */
-  function pageMode() {
+  /** Page mode on `pageId` with its caret in block B; `answer` answers the read `changeMode` and `afterFlush` wait for. */
+  function pageMode(pageId = 'PAGE') {
     const read = deferred<void>()
-    const store = createPageBlockStore('PAGE')
+    const store = createPageBlockStore(pageId)
     store.setState({ load: vi.fn(() => read.promise) })
-    const view = renderHook(({ pageId }) => usePageMode(pageId), {
-      initialProps: { pageId: 'PAGE' },
+    const view = renderHook((props) => usePageMode(props.pageId), {
+      initialProps: { pageId },
       wrapper: ({ children }: { children: ReactNode }) =>
         createElement(PageBlockContext.Provider, { value: store }, children),
     })
@@ -29,6 +33,30 @@ describe('usePageMode, while it waits for a save and a read', () => {
     return { ...view, answer: () => act(async () => read.resolve()) }
   }
   const focused = () => useBlockStore.getState().focusedBlockId
+
+  it('loads page mode once the page is open, before it is asked for', async () => {
+    pageMode()
+    await waitFor(() => expect(loadPageMode).toHaveBeenCalledOnce())
+  })
+
+  it.each(['resolve', 'reject'] as const)(
+    'stays in block mode, its caret in place, until the load of page mode ends (%s)',
+    async (ends) => {
+      // Its own page: the mode chosen for one is remembered.
+      const { result } = pageMode(`PAGE_${ends}`)
+      const code = deferred<void>()
+      vi.mocked(loadPageMode).mockReturnValueOnce(code.promise as never)
+      useBlockStore.setState({ focusedBlockId: 'B' })
+      await act(async () => result.current.changeMode('page'))
+      expect(result.current.mode).toBe('blocks')
+      expect(focused()).toBe('B')
+
+      await act(async () => code[ends](undefined as never))
+      expect(result.current.mode).toBe('page')
+      expect(result.current.opening?.cursor?.blockId).toBe('B')
+      expect(focused()).toBeNull()
+    },
+  )
 
   it('puts the caret where it was once Blocks shows', async () => {
     const { answer, result } = pageMode()
