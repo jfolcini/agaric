@@ -41,6 +41,8 @@ Each was one `just falsify` on the file named, running that test.
 
 Three findings, none blocking, and it saw every changed test go red for itself. The comment in `useEnteredViewport.ts` still told of the lazy attribute: fixed. The reds were not in this log: added above. A picture from the web still costs a print two seconds: a deliberate trade, said in the comment in `GatedImage.tsx` and in the pull request.
 
+The bot approved with two notes on comments, both fixed: a figure in `GatedImage.tsx`, and a half of `impatient_scheduler`'s doc comment that only explained who had stopped using it.
+
 ## Checks
 
 `npm run typecheck`, lint, the 229 related vitest files, clippy, the three Rust files' tests, and the related Playwright specs on the mock and on the bridge. The times are in the pull request.

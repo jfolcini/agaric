@@ -97,8 +97,8 @@ export function GatedImage({
         data-testid="image-rendered"
         // Defer offscreen fetches + decode off the main thread to cut layout
         // shift on image-heavy trees. An attachment's bytes are here already, and
-        // Chromium holds a print for two seconds once `fillPageForPrint` has made
-        // a deferred picture load.
+        // Chromium holds a print up once `fillPageForPrint` has made a deferred
+        // picture load.
         loading={isAttachment ? 'eager' : 'lazy'}
         decoding="async"
         // Broken-image fallback (alt/URL placeholder) on load error.
