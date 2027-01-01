@@ -32,11 +32,15 @@ let flushScheduled = false
  */
 const FLUSH_GAP_MS = 150
 
-/**
- * A sheet or dialog playing its exit. The focus goes back to the page once it is
- * gone, and a screen reader drops for that what it has not finished reading.
- */
+/** A sheet or dialog playing its exit. */
 const CLOSING_SELECTOR = '[role$="dialog"][data-state="closed"]'
+
+/**
+ * Delay (ms) from a sheet playing its exit to the focus being back on the page.
+ * TalkBack drops for that focus what it has not finished reading, and follows
+ * it well after the sheet is gone; only a short text is exempt.
+ */
+const FOCUS_BACK_MS = 1500
 
 function getOrCreate(): HTMLElement {
   if (el && document.body.contains(el)) return el
@@ -89,7 +93,7 @@ function flushQueue(): void {
   schedulePaint(() => {
     // Asked only now: a menu row closes its sheet just after the action that announces.
     if (document.querySelector(CLOSING_SELECTOR) !== null) {
-      setTimeout(flushQueue, FLUSH_GAP_MS)
+      setTimeout(flushQueue, FOCUS_BACK_MS)
       return
     }
     node.textContent = queue.shift() ?? ''
