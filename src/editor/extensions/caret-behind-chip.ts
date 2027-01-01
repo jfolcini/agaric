@@ -1,27 +1,27 @@
 /**
  * Keeps an Android keyboard open while the caret is right behind text that takes no typing: a chip's
- * (#8315), or what is drawn beside the line's own, as a heading's `# ` or a bullet (#8332).
+ * (#8315), or what is drawn beside the line's own, as a heading's `# ` or a bullet (#8332, #8345).
  *
- * After a deletion, and after a word the keyboard composed, Chromium puts the caret back by
- * counting the characters before it, those included, and lands in them, so it closes the keyboard,
- * before the page hears of it. It counts once the event has been heard, so characters of no width,
- * put at the line's start there, take the caret instead.
+ * After a deletion, after a word the keyboard composed, and with Enter in an empty line, Chromium
+ * puts the caret back by counting the characters before it, those included, and lands in them. So it
+ * closes the keyboard, before the page hears of it. It counts once the event has been heard, so
+ * characters of no width, put at the line's start there, take the caret instead.
  */
 
 import { Extension, isAndroid } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-/** What can come before the timeout. Its handlers ask the page where the caret is. */
-const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart', 'compositionend']
+/** ProseMirror's own, untyped. */
+type Observed = EditorView & { domObserver: { flush: () => void; stop: () => void } }
 
-function padLine(view: EditorView): void {
-  // ProseMirror's own, untyped.
-  const { domObserver } = view as unknown as {
-    domObserver: { flush: () => void; stop: () => void }
-  }
+/** Has ProseMirror read the page now. Its own `selectionchange` can come after `compositionend`. */
+const readPage = (view: EditorView): void => (view as Observed).domObserver.flush()
+
+/** Puts the padding in, and gives what takes it out. */
+function padLine(view: EditorView): (() => void) | undefined {
   // What ProseMirror has yet to read it would read later, with the caret in the padding.
-  domObserver.flush()
+  readPage(view)
   const { empty, $from } = view.state.selection
   if (!empty || !view.hasFocus()) return
   // In text of the line's own there is no node before the caret.
@@ -32,38 +32,68 @@ function padLine(view: EditorView): void {
   const characters = line.textContent.length + 2 * line.querySelectorAll('*').length
   const padding = document.createTextNode('\u200B'.repeat(characters))
   // It would read the padding as typed.
-  domObserver.stop()
+  ;(view as Observed).domObserver.stop()
   line.prepend(padding)
-  // Chromium has lost the caret at times, and then puts none back.
-  getSelection()?.collapse(padding, 0)
-  const clear = () => {
-    clearTimeout(timeout)
-    for (const type of NEXT_INPUT) window.removeEventListener(type, clear, true)
+  // Chromium has lost the caret at times, and then puts none back. Without a character before the
+  // caret a Backspace is not heard.
+  getSelection()?.collapse(padding, 1)
+  return () => {
     padding.remove()
     // Puts the page's caret where the editor has it, and watches the page again.
     if (!view.isDestroyed && view.hasFocus()) view.focus()
   }
-  const timeout = setTimeout(clear)
-  for (const type of NEXT_INPUT) window.addEventListener(type, clear, true)
+}
+
+/** What can come before the timeout. Its handlers ask the page where the caret is. */
+const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart', 'compositionend']
+
+function createCaretBehindChipPlugin(): Plugin {
+  let clear: (() => void) | undefined
+  let timeout: ReturnType<typeof setTimeout>
+  const unpad = (): void => {
+    clearTimeout(timeout)
+    clear?.()
+    clear = undefined
+  }
+  const pad = (view: EditorView): void => {
+    unpad()
+    clear = padLine(view)
+    timeout = setTimeout(unpad)
+  }
+  return new Plugin({
+    view() {
+      // From the start, so before `keepTypedDuringPaste`, which reads the line.
+      for (const type of NEXT_INPUT) window.addEventListener(type, unpad, true)
+      return {
+        destroy() {
+          unpad()
+          for (const type of NEXT_INPUT) window.removeEventListener(type, unpad, true)
+        },
+      }
+    },
+    props: {
+      handleDOMEvents: {
+        input(view, { inputType }) {
+          if (inputType === 'deleteContentBackward') pad(view)
+        },
+        compositionend: pad,
+        keydown(view, { key }) {
+          // A key of the on-screen keyboard's. The line of a word being composed is the keyboard's.
+          if (key === 'Unidentified' && !view.composing) pad(view)
+        },
+        // What moves the caret. The keyboard lets go of its word then, and Chromium of the caret.
+        keyup(view, { key }) {
+          if (/^(Arrow|Home|End|Page)/.test(key)) readPage(view)
+        },
+        click: readPage,
+      },
+    },
+  })
 }
 
 export const CaretBehindChip = Extension.create({
   name: 'caretBehindChip',
   // After TipTap's own `input` handler, by which ProseMirror reads the deletion.
   priority: 1,
-  addProseMirrorPlugins() {
-    if (!isAndroid()) return []
-    return [
-      new Plugin({
-        props: {
-          handleDOMEvents: {
-            input(view, event) {
-              if ((event as InputEvent).inputType === 'deleteContentBackward') padLine(view)
-            },
-            compositionend: padLine,
-          },
-        },
-      }),
-    ]
-  },
+  addProseMirrorPlugins: () => (isAndroid() ? [createCaretBehindChipPlugin()] : []),
 })

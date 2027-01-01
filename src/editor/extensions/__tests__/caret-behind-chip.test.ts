@@ -214,6 +214,69 @@ describe('the end of a composed word with the caret right behind a marker', () =
   })
 })
 
+describe('a caret moved just before the keyboard lets go of its word', () => {
+  // A phone can tell the page of the move only after that.
+  const late = (e: Event): void => e.stopImmediatePropagation()
+  afterEach(() => window.removeEventListener('selectionchange', late, true))
+
+  it.each([
+    ['Home', new KeyboardEvent('keyup', { key: 'Home', bubbles: true })],
+    ['an arrow', new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true })],
+    ['a tap', new MouseEvent('click', { bubbles: true })],
+  ])('stays where %s put it', async (_, moved) => {
+    await open('go **word**')
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    window.addEventListener('selectionchange', late, true)
+    getSelection()?.collapse(line().firstChild, 1)
+    editor.view.dom.dispatchEvent(moved)
+    getSelection()?.removeAllRanges()
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+
+    await settled()
+    expect(editor.state.selection.from).toBe(2)
+  })
+})
+
+describe("a key of the on-screen keyboard's in an empty list item", () => {
+  const press = (key: string) =>
+    editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+
+  async function openItem(text: string): Promise<void> {
+    await open(text)
+    const bullet = { style: 'bullet', ordinal: undefined } as const
+    editor.view.dispatch(setListMarkerMeta(editor.state.tr, bullet))
+    editor.view.focus()
+  }
+
+  it('leaves the caret out of the bullet, with a character before it to delete', async () => {
+    await openItem('')
+    const before = placeOf(caretInPage())
+    expect(before).toBeGreaterThan(0)
+    press('Unidentified')
+    expect(takesTyping(placeAt(before))).toBe(true)
+    expect(takesTyping(caretInPage())).toBe(true)
+    expect(caretInPage()[1]).toBeGreaterThan(0)
+
+    await settled()
+    expect(editor.isEmpty).toBe(true)
+    expect(line().textContent).not.toContain('\u200B')
+    expect(caretInPage()).toEqual(caretInEditor())
+  })
+
+  it('leaves the line alone for a key that has a code', async () => {
+    await openItem('')
+    press('Enter')
+    expect(line().textContent).not.toContain('\u200B')
+  })
+
+  it('leaves the line alone while a word is being composed', async () => {
+    await openItem('')
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    press('Unidentified')
+    expect(line().textContent).not.toContain('\u200B')
+  })
+})
+
 /** How many characters of the line come before a place in it, a marker's counted, as Chromium has it. */
 function placeOf([node, offset]: [Node, number]): number {
   const range = document.createRange()
