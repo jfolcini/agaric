@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Voice notes (#5364): wry's RustWebChromeClient requests both of these for the
@@ -102,6 +103,15 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- The notification plugin's receiver sets the reminders again after a restart. Direct
+             boot aware, it starts the process during the unlock, where Android can leave out the
+             provider `ProcessLifecycleOwner` starts from, and the app then opens on an empty page.
+             It does nothing before the unlock, and BOOT_COMPLETED starts it after. -->
+        <receiver
+            android:name="app.tauri.notification.LocalNotificationRestoreReceiver"
+            android:directBootAware="false"
+            tools:replace="android:directBootAware" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

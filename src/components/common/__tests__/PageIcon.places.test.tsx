@@ -21,6 +21,7 @@ import { TabSwitcherList } from '@/components/layout/TabSwitcherList'
 import { PageRow } from '@/components/PageBrowser/PageRow'
 import { PageTreeItem } from '@/components/pages/PageTreeItem'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
+import { SearchResultBlockRow } from '@/components/search/SearchResultBlockRow'
 import { Command, CommandList } from '@/components/ui/command'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { t } from '@/lib/i18n'
@@ -173,6 +174,20 @@ const PLACES: Array<[string, () => React.ReactElement, boolean]> = [
         block={makeBlock({ id: 'P1', block_type: 'page', content: TITLE })}
         onClick={noop}
       />
+    ),
+    false,
+  ],
+  [
+    'a page Search found by its name',
+    () => (
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-element-to-interactive-role -- as in the Search view
+      <ul role="listbox" aria-label="Results">
+        <SearchResultBlockRow
+          row={{ ...makeBlock({ id: 'P1', block_type: 'page', content: TITLE }), snippet: null }}
+          isFocused={false}
+          onClick={noop}
+        />
+      </ul>
     ),
     false,
   ],

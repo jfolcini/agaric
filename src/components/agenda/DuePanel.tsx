@@ -488,7 +488,7 @@ export function DuePanel({
                     <SectionGroupHeader
                       asChild
                       // Under its tab's heading a page's starts where its tasks' text does.
-                      className={cn(group.nested && 'pl-[calc(0.75rem+var(--block-task-shift))]')}
+                      className={cn(group.nested && 'pl-[calc(0.75rem+var(--block-cell))]')}
                     >
                       {group.nested ? (
                         <h3>{pageHeading(group.pageId)}</h3>

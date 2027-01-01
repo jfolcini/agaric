@@ -49,11 +49,13 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { AttachmentRenderer } from '@/components/attachments/AttachmentRenderer'
 import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
+import { leaveUnsavedField } from '@/lib/unsaved-field'
 
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
@@ -1278,6 +1280,25 @@ describe('AttachmentRenderer', () => {
     expect(caption).not.toHaveFocus()
     expect(caption).toHaveValue('Sunset')
     expect(mockedSetProperty).not.toHaveBeenCalled()
+  })
+
+  it('leaves the app its own keys in the caption, and is saved when one leaves the page', async () => {
+    render(<AttachmentRenderer {...baseProps} imageCaption="" attachments={[makeAttachment()]} />)
+    await screen.findByRole('img')
+    const caption = screen.getByTestId('image-caption-input')
+    await userEvent.setup().type(caption, 'Sunset')
+    expect(keyReachesWindow(caption, { key: 'q' })).toBe(false)
+    expect(keyReachesWindow(caption, CTRL_Q)).toBe(true)
+    expect(mockedSetProperty).not.toHaveBeenCalled()
+
+    act(leaveUnsavedField)
+    await waitFor(() =>
+      expect(mockedSetProperty).toHaveBeenCalledWith(
+        'B1',
+        'image_caption',
+        expect.objectContaining({ value_text: 'Sunset' }),
+      ),
+    )
   })
 
   it('does not persist the caption when it is unchanged on blur', async () => {

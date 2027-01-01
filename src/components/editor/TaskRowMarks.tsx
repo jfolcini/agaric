@@ -16,6 +16,7 @@ import { DateChip, dateChipName, type DateKind } from '@/components/common/DateC
 import { PriorityBadge, priorityLabel } from '@/components/editor/PriorityBadge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { type RowTask, setRowTaskPriority } from '@/hooks/block-value-write'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import { useToday } from '@/hooks/useToday'
 import type { BlockRow } from '@/lib/bindings'
 import { lazyPart } from '@/lib/lazy-with-preload'
@@ -91,7 +92,7 @@ function RowDateChipInner({
           aria-label={t('dateChip.editDate')}
           data-testid={`${kind}-date-popover`}
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={stopRowKeys}
           // Runs a task after the editor has gone, when the chip may have gone too.
           onCloseAutoFocus={() => {
             if (document.activeElement === document.body) rowOfRemovedChip.current?.focus()

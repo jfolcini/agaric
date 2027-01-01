@@ -209,6 +209,24 @@ test.describe('inline image attachment-ref (#1434) @attachments @editor', () => 
     expect({ reads: reads.length, placeholderShown }).toEqual({ reads: 0, placeholderShown: false })
   })
 
+  test('the keys of the app work in a caption, and one that leaves the page saves it', async ({
+    page,
+  }) => {
+    const blockId = SEED_IDS.BLOCK_GS_1
+    await attachFile(page, blockId, 'pasted.gif', 'image/gif', GIF_1X1)
+    await openPage(page, 'Getting Started')
+    const caption = page
+      .locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
+      .getByTestId('image-caption-input')
+    await caption.click()
+    await page.keyboard.type('Our cat')
+    await page.keyboard.press('Control+,')
+    await expect(page.getByTestId('image-caption-input')).toHaveCount(0)
+
+    await openPage(page, 'Getting Started')
+    await expect(caption).toHaveValue('Our cat')
+  })
+
   test('emptying the caption stores none, and the picture is drawn once again', async ({
     page,
   }) => {

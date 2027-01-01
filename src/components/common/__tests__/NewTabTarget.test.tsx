@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { useBlockTouchLongPress } from '@/components/block-tree/use-block-touch-long-press'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { droppedPageId } from '@/lib/page-drag'
@@ -306,6 +307,10 @@ describe('NewTabTarget', () => {
 
       await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1))
       expect(onListKey).not.toHaveBeenCalled()
+
+      fireEvent.contextMenu(button)
+      await screen.findByRole('menu')
+      expect(keyReachesWindow(document.activeElement as Element, CTRL_Q)).toBe(true)
     })
 
     it.each([

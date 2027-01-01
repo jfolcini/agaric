@@ -14,6 +14,7 @@ import Document from '@tiptap/extension-document'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { TableHandles } from '@/components/editor-toolbar/TableHandles'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
@@ -166,6 +167,15 @@ describe('TableHandles', () => {
     document.body.removeEventListener('keydown', heard)
     expect(screen.queryByRole('menu')).toBeNull()
     expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('keeps Enter on a handle from the block, and leaves the app its own keys', () => {
+    const ed = setup()
+    render(<TableHandles editor={ed} />)
+    caretIn(ed, 'a')
+    const handle = screen.getByRole('button', { name: 'Row actions' })
+    expect(keyReachesWindow(handle, { key: 'Enter' })).toBe(false)
+    expect(keyReachesWindow(handle, CTRL_Q)).toBe(true)
   })
 
   it('a menu the caret left stays closed when the caret comes back', async () => {

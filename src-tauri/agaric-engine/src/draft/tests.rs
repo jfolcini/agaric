@@ -1123,6 +1123,41 @@ async fn a_draft_the_rebase_carries_over_the_content_limit_is_kept() {
     assert_eq!(written_and_left(&pool).await, (Vec::new(), true));
 }
 
+/// An edit of a block the engine lacks waits for the sync that brings the block. A replayed one
+/// does not: a peer may have had it already, and the sync would then make it twice.
+#[tokio::test]
+async fn only_an_edit_that_is_no_replay_is_kept_for_the_block_to_arrive() {
+    let (pool, _dir) = test_pool().await;
+    sqlx::query("INSERT INTO peer_refs (peer_id) VALUES ('a-peer')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let state = crate::loro::shared::LoroState::new();
+    let mut conn = pool.acquire().await.unwrap();
+
+    for (block_id, replay) in [(BLOCK_A, true), (BLOCK_B, false)] {
+        let edit = EditBlockPayload {
+            block_id: BlockId::from_trusted(block_id),
+            to_text: "one two".into(),
+            prev_edit: None,
+            prior_text: None,
+        };
+        crate::apply::loro_apply::apply_edit_block_via_loro(
+            &mut conn, &state, DEVICE, &edit, replay,
+        )
+        .await
+        .unwrap();
+    }
+    drop(conn);
+
+    let drafts = get_all_drafts(&pool).await.unwrap();
+    let kept: Vec<_> = drafts
+        .iter()
+        .map(|d| (d.block_id.as_str(), &*d.content))
+        .collect();
+    assert_eq!(kept, [(BLOCK_B, "one two")]);
+}
+
 // ── insta snapshot tests — the durable draft shape ──────────────
 //
 // WHY: `Draft` is two things at once. It is an IPC payload (`Serialize +

@@ -75,18 +75,7 @@ async function handlePriority(ctx: SlashCommandContext, priority: string): Promi
   try {
     await saveTyping(ctx)
     const release = ctx.pageStore.getState().holdLoads()
-    // Not `setPriority`, which names no op: the undo would then take the typing before it too.
-    const { op_refs } = unwrap(
-      await commands
-        .setProperty(ctx.blockId, 'priority', {
-          value_text: priority,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .finally(release),
-    )
+    const { op_refs } = unwrap(await commands.setPriority(ctx.blockId, priority).finally(release))
     notifyUndo(ctx.rootParentId, op_refs, true)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, priority } : b)),
@@ -294,10 +283,16 @@ export function handleAttach(ctx: SlashCommandContext): void {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
+  // WebKit frees an input that nothing holds, and its `change` with it, while
+  // the dialog is still open, so the document holds it until the pick is over.
+  input.hidden = true
+  document.body.append(input)
+  input.addEventListener('cancel', () => input.remove())
   input.addEventListener(
     'change',
     () =>
       void (async () => {
+        input.remove()
         const files = [...(input.files ?? [])]
         if (ctx.attachFiles) {
           if (files.length > 0) ctx.attachFiles(files)
@@ -313,6 +308,7 @@ export function handleAttach(ctx: SlashCommandContext): void {
   try {
     input.click()
   } catch (err) {
+    input.remove()
     notify.error(ctx.t('attachments.openFileDialogFailed'))
     logger.warn('useBlockSlashCommands', 'input.click failed', undefined, err)
   }

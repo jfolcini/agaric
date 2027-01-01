@@ -267,7 +267,7 @@
   @apply absolute -top-(--block-pad) -left-(--block-inset) select-none;
 }
 .page-mode-editor [data-page-block][data-todo-state] {
-  padding-left: var(--block-task-shift);
+  padding-left: var(--block-cell);
 }
 /* A block's chevron (`page-gutter.ts`) stands in the cell beside its edge, on the first line,
    its centre where the outline line through that cell runs. */

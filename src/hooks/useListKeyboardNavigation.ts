@@ -127,6 +127,20 @@ type Modifiers = Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKe
 export const hasModifier = (e: Modifiers): boolean =>
   e.ctrlKey || e.metaKey || e.altKey || e.shiftKey
 
+const isRowKey = (key: string): boolean =>
+  /^(Enter| |ArrowUp|ArrowDown|Home|End|PageUp|PageDown)$/.test(key)
+
+/**
+ * Keeps a key pressed in a popover, a menu or a field from the row or list it is in, which hears it
+ * through the React tree. The app's own keys go on to the window: the chords, as Ctrl+Q, and the
+ * function keys.
+ */
+export function stopRowKeys(e: React.KeyboardEvent): void {
+  const isChord = e.ctrlKey || e.metaKey || e.altKey
+  const isAppKey = (isChord && !isRowKey(e.key)) || /^F\d+$/.test(e.key)
+  if (!isAppKey) e.stopPropagation()
+}
+
 interface KeyLike extends ChordEvent {
   defaultPrevented: boolean
   preventDefault: () => void

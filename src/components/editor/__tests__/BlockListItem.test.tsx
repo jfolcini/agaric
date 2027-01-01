@@ -90,13 +90,19 @@ vi.mock('@/components/ui/popover', () => ({
     cloneElement(children as React.ReactElement<{ onClick: () => void }>, { onClick: () => {} }),
   PopoverContent: ({
     children,
+    onKeyDown,
   }: {
     children: React.ReactNode
     align?: string
     className?: string
     onClick?: (e: React.MouseEvent) => void
     onKeyDown?: (e: React.KeyboardEvent) => void
-  }) => <div data-testid="popover-content">{children}</div>,
+  }) => (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- stands for the popover
+    <div data-testid="popover-content" onKeyDown={onKeyDown}>
+      {children}
+    </div>
+  ),
 }))
 
 vi.mock('@/components/RichContentRenderer', () => ({
@@ -137,6 +143,7 @@ import { toast } from 'sonner'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
 import type { PageLinkProps } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
@@ -738,7 +745,9 @@ describe('BlockListItem — reschedule button', () => {
     )
 
     // The mocked Popover always renders children inline; the Calendar is lazy
-    expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
+    const calendar = await screen.findByTestId('mock-calendar')
+    expect(keyReachesWindow(calendar, { key: 'Enter' })).toBe(false)
+    expect(keyReachesWindow(calendar, CTRL_Q)).toBe(true)
   })
 })
 
