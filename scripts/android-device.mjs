@@ -75,7 +75,7 @@ function dumpNodes() {
     if (attr('package') !== PKG || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
     nodes.push({
       label: (attr('text') || attr('content-desc')).replaceAll('&amp;', '&').trim(),
-      checked: attr('checked') === 'true',
+      enabled: attr('enabled') === 'true',
       /** The field a key goes to. */
       typing: attr('class') === 'android.widget.EditText' && attr('focused') === 'true',
       left: +b[1],

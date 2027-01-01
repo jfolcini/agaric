@@ -36,6 +36,8 @@ const MENU = english('sidebar.openMenu')
 const SETTINGS = english('sidebar.settings')
 const REMINDERS_TAB = english('settings.tabNotifications')
 const REMIND_ME = english('notifications.enableLabel')
+/** Mirrors `ReminderSettings::default()`. */
+const DEFAULT_TIME = '09:00'
 const DUE = english('block.dueDate').split('{{')[0]
 const TOMORROW = english('dateChip.tomorrow')
 const TODO = english('block.taskState.todo')
@@ -124,8 +126,9 @@ async function main() {
   tap(await waitFor(`the menu never showed '${SETTINGS}'`, labelled(SETTINGS)))
   tap(await waitFor(`Settings never showed '${REMINDERS_TAB}'`, labelled(REMINDERS_TAB)))
   tap(await waitFor(`no switch '${REMIND_ME}'`, labelled(REMIND_ME)))
+  // Android 16's dump does not tell a switch that is on; the time is off limits until this one is.
   await waitFor(`'${REMIND_ME}' did not turn on`, (nodes) =>
-    nodes.find((n) => n.label === REMIND_ME && n.checked),
+    nodes.find((n) => n.label === DEFAULT_TIME && n.enabled),
   )
 
   open('capture')
