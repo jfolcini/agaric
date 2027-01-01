@@ -43,8 +43,6 @@ const TOMORROW = english('dateChip.tomorrow')
 const TODO = english('block.taskState.todo')
 const DONE = english('block.taskState.done')
 const KEYCODE_MOVE_END = '123'
-const KEYCODE_CTRL_LEFT = '113'
-const KEYCODE_A = '29'
 const ALARM_TIMEOUT_MS = 20_000
 const BOOT_TIMEOUT_MS = 240_000
 /** Longer than the backend's minute tick, which would announce the task again. */
@@ -116,9 +114,9 @@ async function restartPhone() {
 
 async function main() {
   adb(['wait-for-device'])
+  // From an empty app: the blocks of earlier scripts push what this one waits for off the screen.
+  adb(['shell', 'pm', 'clear', PKG])
   adb(['shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'])
-  // From a closed app, whatever an earlier script left open.
-  adb(['shell', 'am', 'force-stop', PKG])
 
   open('today')
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
@@ -135,8 +133,6 @@ async function main() {
   await waitFor('Quick capture did not open with the cursor in its field', (nodes) =>
     labelled(CAPTURE)(nodes) ? nodes.find((n) => n.typing) : undefined,
   )
-  // It opens on the text an earlier script left in it, which this one replaces.
-  adb(['shell', 'input', 'keycombination', KEYCODE_CTRL_LEFT, KEYCODE_A])
   type(`[ ] ${TASK}`)
   await waitFor('Quick capture did not hold the task alone', labelled(`[ ] ${TASK}`))
   tap(await waitFor('no capture button', labelled(CAPTURE)))
