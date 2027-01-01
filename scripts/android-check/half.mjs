@@ -161,7 +161,7 @@ for (let i = 0; i < 40; i++) {
     const ok = text === `see importants${back ? 'k' : 'h'}${['more', 'half'].includes(kind) ? ' more' : ''}`
     const key = `${kind}${back ? ' with Backspace' : ''}`; tally[key] ??= [0, 0]; tally[key][ok ? 0 : 1]++
     log(`${ok ? 'ok ' : 'BAD'} ${i} ${key} keyboard=${up} '${text}' ${html}`)
-    if (i < 8) for (const e of ev) log(`    ${e}`)
+    if (i < 8 || !ok) for (const e of ev) log(`    ${e}`)
     await js('document.activeElement.blur();return 1'); await sleep(1200)
   } catch (e) { log(`ERROR ${i} ${kind} ${String(e).slice(0, 200)}`); if (i < 3) shot(`error${i}`); await attach().catch(() => {}); await js(RECORD).catch(() => {}) }
 }

@@ -56,7 +56,7 @@ function sharesMark(node: Node): boolean {
  * ProseMirror keeps the text being composed out of a redraw by taking the texts beside it out of the
  * mark's element they share, to draw them anew. Of a word in several texts, as a half-bold one in a
  * link is, Chromium then no longer counts them to the word, and it came twice (#8346). Such a word is
- * left to the redraw, which leaves it in its element. One whose end has an element of its own is kept.
+ * left to the redraw, which leaves it in its element. One with an element for each text is kept.
  */
 function keepWordWhole(view: EditorView, word: () => StaticRange | undefined): void {
   // ProseMirror's own, untyped: the text it keeps, set before each redraw.
@@ -66,8 +66,8 @@ function keepWordWhole(view: EditorView, word: () => StaticRange | undefined): v
     get: () => kept,
     set: (node: Node | null) => {
       const { startContainer: start, endContainer: end } = word() ?? {}
-      // At the end of a link the letter comes behind the word's last text, in one of its own.
-      const cut = end && start !== end && sharesMark(end)
+      // Either end: at the end of a link Chromium can put a letter, and so the word's end, behind it.
+      const cut = start && end && start !== end && (sharesMark(start) || sharesMark(end))
       kept = cut ? null : node
     },
   })
