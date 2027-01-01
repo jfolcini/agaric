@@ -322,13 +322,15 @@ export const sync: Record<string, string> = {
   // this device got the other one's changes; sent = the other one got this one's.
   // receivedAndSentAt says it once when both times read the same.
   // {{time}} = how long ago. lastSyncFailed is a line above them, when the last sync with that
-  // device failed. Keep them short.
+  // device failed; waiting takes its place when that device is away, which is no failure. Keep
+  // them short.
   'device.receivedAt': 'Received {{time}}',
   'device.receivedNever': 'Nothing received yet',
   'device.sentAt': 'Sent {{time}}',
   'device.sentNever': 'Nothing sent yet',
   'device.receivedAndSentAt': 'Received and sent {{time}}',
   'device.lastSyncFailed': 'Last sync failed',
+  'device.waiting': 'Waiting for this device',
 
   // Translators: Shown on a device's row when that device unpaired from this one: chip (short),
   // explanation, and since when; {{time}} = how long ago, e.g. "3 days ago".

@@ -111,6 +111,7 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     peers: [],
     lastSyncedAt: null,
     peerErrors: {},
+    awaySince: {},
     peerProgress: {},
     setState: vi.fn(),
     setPeers: vi.fn(),

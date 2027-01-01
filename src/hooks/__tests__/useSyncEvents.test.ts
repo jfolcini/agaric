@@ -1507,14 +1507,13 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // A paired device that neither answers nor announces itself is
-    // away. The status says so; nothing failed, so nothing is toasted.
+    // A paired device that does not answer is away. The status says so;
+    // nothing failed, so nothing is toasted.
     describe('#6523 an away peer reads as waiting, not as a failure', () => {
       const away = (code?: 'peer_away') => ({
         payload: {
           type: 'error',
-          message:
-            'Waiting for the peer: it did not answer, and it is not announcing itself on the network',
+          message: 'Waiting for the peer: it did not answer',
           remote_device_id: 'device-42',
           ...(code === undefined ? {} : { code }),
         },

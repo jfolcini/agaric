@@ -101,6 +101,32 @@ describe('PeerListItem', () => {
     expect(screen.getAllByText('Last sync failed')).toHaveLength(2)
   })
 
+  it('says that it waits for a device that is away, until the two sync again', async () => {
+    const phone = makePeer({ peer_id: 'PHONE', synced_at: Date.now() - 60_000 })
+    const { setState, setWaiting } = useSyncStore.getState()
+    setState('error', 'the database is full', 'PHONE')
+    setWaiting('PHONE')
+    const { container, rerender } = render(<PeerListItem peer={phone} {...defaultProps} />)
+
+    const row = container.querySelector('.device-peer-item')
+    expect(row).toHaveTextContent('Waiting for this deviceReceived 1m ago')
+    expect(row).not.toHaveTextContent('Last sync failed')
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Another device syncs, and another one goes away.
+    act(() => setState('idle'))
+    act(() => setWaiting('LAPTOP'))
+    expect(row).toHaveTextContent('Waiting for this device')
+
+    act(() => setState('error', 'the database is full', 'PHONE'))
+    expect(row).toHaveTextContent('Last sync failed')
+    expect(row).not.toHaveTextContent('Waiting for this device')
+    act(() => setWaiting('PHONE'))
+
+    rerender(<PeerListItem peer={{ ...phone, streamed_at: Date.now() + 1 }} {...defaultProps} />)
+    expect(row).not.toHaveTextContent('Waiting for this device')
+  })
+
   it('offers to pair again in place of a sync that cannot work', async () => {
     const onPairAgain = vi.fn()
     const { container } = render(

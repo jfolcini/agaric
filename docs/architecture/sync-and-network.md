@@ -139,7 +139,7 @@ The endpoint is not bound for the daemon's life (#6526). `daemon_loop` is an out
 - **The bind policy picks another LAN address.** The periodic resync tick asks `lan_interface::select_bind_target` again, backgrounded or not, and compares its address with the bound one: Wi-Fi that came up after a launch on the loopback fallback, or a better interface. A decision with no LAN moves nothing, so an interface that reads as down for a moment does not take a working endpoint to loopback. A live endpoint is closed only when no session is active (`SyncScheduler::has_active_session`); otherwise the next tick asks again.
 - **The bring-up failed.** It is retried from a fresh interface sweep, doubling from `MIN_BACKOFF` to `MAX_BACKOFF`.
 
-Each new endpoint has the same identity (`endpoint_secret`) and, with the internet fallback on, the same relay; the old one is closed first, so two never run side by side. A rebind clears every peer's backoff but a held one's (`clear_backoff_for_new_network`), since failures booked on the old network say nothing about the new one and a history fork is not the network's, and the new loop's first tick dials the peers that are due.
+Each new endpoint has the same identity (`endpoint_secret`) and, with the internet fallback on, the same relay; the old one is closed first, so two never run side by side. A rebind clears every peer's backoff but a held one's (`clear_backoff_for_new_network`), since failures booked on the old network say nothing about the new one and a history fork is not the network's, and the new loop's first tick dials the peers that are due. It also empties the `discovered` map, whose entries the closed endpoint's lookup will never expire, and starts each peer's silence over ([A peer that does not answer](#a-peer-that-does-not-answer)).
 
 ### Lifecycle-aware
 
@@ -153,6 +153,10 @@ Two independent schedules, **intentionally not coordinated**:
 - **Frontend** (`useSyncTrigger.ts`): coarse 60 s → 600 s cadence for the UI's "wake the scheduler" hint. Backend is authoritative: a scheduled `startSync()` for a peer in backoff dials nothing and resolves with state `backoff`, while a press on Sync clears that peer's backoff and dials at once, so the press reports the dial's own result (#6523).
 
 The dual layer is deliberate: backend handles failure recovery; frontend handles "the user clicked Sync".
+
+### A peer that does not answer
+
+A paired peer that does not answer is away, `SyncErrorCode::PeerAway`, which the app shows as waiting and not as a failure, from its first unanswered dial on (#6523, #8281). The timeout is a failure once the peer is known to be there all the same (`silent_but_there`): still announced more than a `RESYNC_TICK` into its silence, or still pulling from us more than two resync intervals into it. The silence (`SyncScheduler::note_unanswered_dial`) ends with an answered dial, and outlives a press on Sync. A peer with no row, as in a pairing window, fails at once.
 
 ## `peer_refs` table
 

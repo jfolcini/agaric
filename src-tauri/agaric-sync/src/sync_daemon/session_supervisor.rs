@@ -942,6 +942,9 @@ pub(crate) async fn daemon_loop(
             Ok(LoopExit::Rebind) => {
                 tracing::info!("binding the sync endpoint again");
                 ctx.scheduler.clear_backoff_for_new_network();
+                // The old endpoint's lookup went with it and will expire none of
+                // these; the new one announces who is on this network.
+                discovered.clear();
                 retry_in = MIN_BACKOFF;
                 MIN_BACKOFF
             }
@@ -1525,15 +1528,14 @@ const IDENTITY_MISMATCH_MESSAGE: &str =
 const ROUTED_ELSEWHERE_MESSAGE: &str = "Connection failed: discovered on the network, but traffic to this device is being \
      routed elsewhere - a VPN or firewall may be capturing your LAN";
 
-/// The log text of a dial that timed out against a peer that is away: mDNS is
-/// not announcing it and it has not pulled from us lately. The frontend
-/// words it from [`SyncErrorCode::PeerAway`].
+/// The log text of a dial that timed out against a peer that is waited for
+/// ([`dial_timeout_report`]). The frontend words it from
+/// [`SyncErrorCode::PeerAway`].
 ///
 /// A text of its own, not [`connect_timeout_message`]'s, because the text is the
 /// suppression key: sharing it would let the away reports withhold the first
 /// report of a real timeout once the peer is back on the network.
-const PEER_AWAY_MESSAGE: &str =
-    "Waiting for the peer: it did not answer, and it is not announcing itself on the network";
+const PEER_AWAY_MESSAGE: &str = "Waiting for the peer: it did not answer";
 
 /// Did this dial time out because the LAN is captured, rather than because the
 /// peer is asleep?
@@ -1871,13 +1873,23 @@ fn peer_pulled_from_us_recently(
     peer_refs: &[PeerRef],
     peer_id: &str,
 ) -> bool {
-    let Some(streamed_ms) = peer_refs
+    since_pull_from_us(peer_refs, peer_id).is_some_and(|ago| ago <= pull_window(scheduler))
+}
+
+/// How long ago this peer last pulled from us, if it ever did.
+fn since_pull_from_us(peer_refs: &[PeerRef], peer_id: &str) -> Option<std::time::Duration> {
+    let streamed_ms = peer_refs
         .iter()
-        .find(|p| p.peer_id == peer_id)
-        .and_then(|p| p.streamed_at)
-    else {
-        return false;
-    };
+        .find(|p| p.peer_id == peer_id)?
+        .streamed_at?;
+    let ago_ms = agaric_store::db::now_ms() - streamed_ms;
+    Some(std::time::Duration::from_millis(
+        u64::try_from(ago_ms).unwrap_or(0),
+    ))
+}
+
+/// [`peer_pulled_from_us_recently`]'s window.
+fn pull_window(scheduler: &SyncScheduler) -> std::time::Duration {
     let window = scheduler.resync_interval.saturating_mul(2);
     // The doc above derives the multiple `2` from the daemon's own cadence;
     // this is that derivation made executable. Both operands are constants,
@@ -1889,8 +1901,7 @@ fn peer_pulled_from_us_recently(
          raise the multiple or the interval",
         scheduler.resync_interval,
     );
-    let window_ms = i64::try_from(window.as_millis()).unwrap_or(i64::MAX);
-    agaric_store::db::now_ms() - streamed_ms <= window_ms
+    window
 }
 
 // ---------------------------------------------------------------------------
@@ -1962,12 +1973,40 @@ pub(super) fn dial_addr(
     addr
 }
 
+/// Whether a paired peer whose dial just timed out is known to be on the
+/// network, so that its silence is a fault.
+///
+/// A peer that has just left was announced and pulling a moment ago, so neither
+/// says anything unless it outlasts the silence:
+///
+/// * An announcement does by standing for more than a [`RESYNC_TICK`] of it.
+///   The expiry of a peer that left takes seconds to arrive.
+/// * Pulls do by going on for more than [`pull_window`] into it. One pull is not
+///   enough: a phone opened for a moment pulls once, and may be gone again when
+///   the backoff lets us dial it.
+fn silent_but_there(
+    scheduler: &SyncScheduler,
+    peer_refs: &[PeerRef],
+    peer_id: &str,
+    mdns_seen_at: Option<tokio::time::Instant>,
+) -> bool {
+    let window = pull_window(scheduler);
+    let announced_for = mdns_seen_at
+        .filter(|at| mdns_is_reaching_us(Some(*at)))
+        .map(|at| at.elapsed());
+    let pulled_ago = since_pull_from_us(peer_refs, peer_id).filter(|ago| *ago <= window);
+    let silent_for =
+        scheduler.note_unanswered_dial(peer_id, announced_for.is_some() || pulled_ago.is_some());
+    announced_for.is_some_and(|announced| announced.min(silent_for) > RESYNC_TICK)
+        || pulled_ago.is_some_and(|ago| silent_for > window + ago)
+}
+
 /// What a dial that ran out of its budget reports, and how loudly it logs.
 ///
 /// A timeout is ambiguous by construction — a sleeping peer and a LAN
 /// swallowed by a tunnel produce the same silence, and `dial_timeout_message`
-/// is the one thing that tells them apart. A paired peer that is neither
-/// announcing itself nor pulling from us is simply away, which is no failure. A
+/// is the one thing that tells them apart. A paired peer is waited for, which is
+/// no failure, until it is known to be there ([`silent_but_there`]). A
 /// peer with no row, such as the host a pairing window scanned, is no device to
 /// wait for: its timeout is the failure the user standing at the dialog needs.
 fn dial_timeout_report(
@@ -1978,8 +2017,7 @@ fn dial_timeout_report(
 ) -> (String, Option<ReportAs>) {
     let peer_id = peer.device_id.as_str();
     let away = PeerMembership::of(peer_refs, peer_id) == PeerMembership::Known
-        && !mdns_is_reaching_us(mdns_seen_at)
-        && !peer_pulled_from_us_recently(ctx.scheduler, peer_refs, peer_id);
+        && !silent_but_there(ctx.scheduler, peer_refs, peer_id, mdns_seen_at);
     if away {
         // Retried every backoff cycle for as long as the peer is away: a warning
         // per retry buried every other warning in the log.
@@ -2047,7 +2085,10 @@ async fn connect_to_peer(
             );
             return None;
         }
-        Ok(Ok(conn)) => conn,
+        Ok(Ok(conn)) => {
+            ctx.scheduler.end_silence(peer_id);
+            conn
+        }
         Ok(Err(e)) => {
             tracing::warn!(
                 peer_id,
@@ -2471,9 +2512,9 @@ fn lock_peer_for_dial(
 /// resolved from a stored `peer_refs.last_address` rather than from the network,
 /// and every direct caller in the tests.
 ///
-/// It is used for exactly one thing: gating the egress probe on the dial-
-/// timeout path, where a peer that is *still announcing itself* while every
-/// unicast dial dies is the distinctive shape of a captured LAN. It is a
+/// It is used on the dial-timeout path alone: a peer that is *still announcing
+/// itself* while every unicast dial dies is there (`silent_but_there`), and is
+/// the distinctive shape of a captured LAN that the egress probe looks for. It is a
 /// parameter rather than state read off `ctx` because it is per-peer and
 /// per-cycle, like `peer` and `peer_refs`, and because a `None` at a call site
 /// should read as "this path knows nothing about mDNS" rather than silently

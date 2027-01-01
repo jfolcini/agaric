@@ -5589,8 +5589,8 @@ export type SyncErrorCode =
  */
 "peer_history_fork" | 
 /**
- *  The dial to a paired peer timed out, mDNS is not announcing it, and it
- *  has not pulled from us lately (#6523): the device is away, and the frontend
+ *  The dial to a paired peer timed out, and nothing shows that the peer is
+ *  there all the same (#6523, #8281): the device is away, and the frontend
  *  shows a neutral waiting state rather than a failure.
  */
 "peer_away" | 
