@@ -9,7 +9,7 @@
 //! The real binary sees it work against a stand-in for the portal:
 //! `e2e-tauri/keep-running.e2e.ts`.
 
-use gtk::gio::{BusType, DBusCallFlags, bus_get_future};
+use gtk::gio::{BusType, DBusCallFlags, DBusConnection, bus_get_future};
 use gtk::glib::{Error, MainContext, VariantTy};
 use gtk::pango::FontDescription;
 use gtk::pango::prelude::*;
@@ -27,7 +27,11 @@ pub fn use_gnome_monospace<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) 
             return;
         };
         MainContext::default().spawn_local(async move {
-            match monospace_font_name().await {
+            let font = match bus_get_future(BusType::Session).await {
+                Ok(bus) => monospace_font_name(&bus).await,
+                Err(e) => Err(e),
+            };
+            match font {
                 Ok(font) => {
                     // The setting has a style and a size too.
                     if let Some(family) = FontDescription::from_string(&font).family() {
@@ -51,8 +55,7 @@ fn is_gnome(desktop: &str) -> bool {
 }
 
 /// The setting, a family with its style and size, as in `FreeMono Bold 11`.
-async fn monospace_font_name() -> Result<String, Error> {
-    let bus = bus_get_future(BusType::Session).await?;
+async fn monospace_font_name(bus: &DBusConnection) -> Result<String, Error> {
     let setting = ("org.gnome.desktop.interface", "monospace-font-name").to_variant();
     let reply = bus
         .call_future(
@@ -76,7 +79,24 @@ async fn monospace_font_name() -> Result<String, Error> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::time::Duration;
+
+    use gtk::gio::prelude::*;
+    use gtk::gio::{
+        Cancellable, DBusConnectionFlags, DBusNodeInfo, DBusServer, DBusServerFlags, IOErrorEnum,
+        dbus_generate_guid,
+    };
+    use gtk::glib::Variant;
+
     use super::*;
+
+    const SETTINGS: &str = r#"<node><interface name="org.freedesktop.portal.Settings">
+        <method name="Read">
+            <arg type="s" direction="in"/><arg type="s" direction="in"/>
+            <arg type="v" direction="out"/>
+        </method>
+    </interface></node>"#;
 
     #[test]
     fn gnome_is_one_of_the_desktops_listed() {
@@ -85,5 +105,58 @@ mod tests {
         assert!(!is_gnome("KDE"));
         assert!(!is_gnome("X-Cinnamon"));
         assert!(!is_gnome(""));
+    }
+
+    #[test]
+    fn the_font_is_the_one_a_slow_portal_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let address = format!("unix:path={}", dir.path().join("portal").display());
+        let settings = DBusNodeInfo::for_xml(SETTINGS)
+            .unwrap()
+            .lookup_interface("org.freedesktop.portal.Settings")
+            .unwrap();
+
+        let font = MainContext::new().block_on(async {
+            let portal = DBusServer::new_sync(
+                &address,
+                DBusServerFlags::NONE,
+                &dbus_generate_guid(),
+                None,
+                Cancellable::NONE,
+            )
+            .unwrap();
+            // The server drops a connection that nothing holds.
+            let held = RefCell::new(None);
+            portal.connect_new_connection(move |_, app| {
+                app.register_object(PATH, &settings)
+                    .method_call(|_, _, _, _, _, asked, call| {
+                        if asked
+                            != ("org.gnome.desktop.interface", "monospace-font-name").to_variant()
+                        {
+                            return call.return_error(IOErrorEnum::NotFound, "no such setting");
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                        // The reply's own variant, and the one `Read` puts around the value.
+                        let value = "FreeMono Bold 11".to_variant().to_variant().to_variant();
+                        call.return_value(Some(&Variant::tuple_from_iter([value])));
+                    })
+                    .build()
+                    .unwrap();
+                held.replace(Some(app.clone()));
+                true
+            });
+            portal.start();
+
+            let app = DBusConnection::for_address_future(
+                &address,
+                DBusConnectionFlags::AUTHENTICATION_CLIENT,
+                None,
+            )
+            .await
+            .unwrap();
+            monospace_font_name(&app).await
+        });
+
+        assert_eq!(font.unwrap(), "FreeMono Bold 11");
     }
 }
