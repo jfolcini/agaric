@@ -1116,7 +1116,8 @@ describe('StaticBlock', () => {
       const img = await screen.findByRole('img')
       expect(img).toBeInTheDocument()
       expect(img.getAttribute('alt')).toBe('photo.png')
-      expect(img.getAttribute('loading')).toBe('lazy')
+      // A deferred picture holds a print up (`GatedImage`).
+      expect(img.getAttribute('loading')).not.toBe('lazy')
       expect(img.getAttribute('src')).toMatch(/^blob:/)
       // Responsive cap — min(400px, 60vh) with auto width.
       // jsdom CSSOM drops the CSS min() function, so assert the inline style attr.
