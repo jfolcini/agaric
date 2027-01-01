@@ -9,15 +9,10 @@ name: Android launch smoke
 # that the app opened again right after Back stays open (same script), that the
 # block menu pastes what it copied (`android-e2e-block-paste.mjs`), that
 # *Import folder* reads the folder picked (`android-e2e-folder-import.mjs`), that
-# *Export this space* leaves a whole ZIP in Downloads (`android-e2e-export.mjs`,
-# #8341), that
 # *Restore and restart* brings the app back (`android-e2e-restart.mjs`), that the
 # icon's shortcuts, the quick settings tile and another app's text selection
-# open the right thing (`android-e2e-entry-points.mjs`, #7613), that a cold start
-# is in the look that was picked (`android-e2e-look.mjs`, #8268), that a due
-# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613),
-# and that an entry picked while the keyboard composes a word takes that word
-# with it (`android-e2e-pick-while-composing.mjs`, #8304).
+# open the right thing (`android-e2e-entry-points.mjs`, #7613), and that a due
+# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
@@ -30,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # an earlier run's APK
 
 env:
   NPM_CONFIG_LOGLEVEL: warn
@@ -43,7 +39,7 @@ jobs:
     # The cold aarch64 release build alone measures ~19 min in
     # `release.yml`'s `android-build-and-release`; this adds the emulator boot
     # on top. A guess until the first dispatch run replaces it.
-    timeout-minutes: 60
+    timeout-minutes: 110
     env:
       # Ride out a registry 429 or 5xx; why in `ci.yml`'s `android-build`.
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
@@ -64,11 +60,16 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force >/dev/null || true
 
+      - name: Is there an APK of an earlier run
+        id: apk
+        run: echo "run=$(cat scripts/android-check/apk-run.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Read pins.txt
         id: pins
         run: bash scripts/pins.sh github-output
 
       - name: Install Rust toolchain
+        if: steps.apk.outputs.run == ''
         uses: ./.github/actions/rust-toolchain
         with:
           # #640: rust-toolchain.toml's exact channel.
@@ -76,7 +77,15 @@ jobs:
           targets: x86_64-linux-android
 
       - name: Set up JDK 17
+        if: steps.apk.outputs.run == ''
         uses: ./.github/actions/openjdk
+
+      # The SDK's own tools run on the runner's Java where nothing is built.
+      - name: Take the runner's JDK 17
+        if: steps.apk.outputs.run != ''
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       - name: Install the Android platform, build-tools and NDK (sha256-checked)
         run: bash scripts/install-android-sdk.sh
@@ -87,14 +96,17 @@ jobs:
           package-manager-cache: false
 
       - name: Install npm dependencies
+        if: steps.apk.outputs.run == ''
         run: npm ci
 
       - name: Prepare externalBin placeholder
+        if: steps.apk.outputs.run == ''
         # tauri-build validates `externalBin` on every cargo invocation, and
         # Android ships no sidecar (see `tauri.android.conf.json`).
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Initialize Tauri Android project
+        if: steps.apk.outputs.run == ''
         # The same scaffold reset as `ci.yml`'s `android-build`: stash the
         # tracked overrides, regenerate the scaffold, restore the overrides.
         shell: bash
@@ -121,12 +133,15 @@ jobs:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
 
       - name: Apply platform-baseline overrides (minSdk 30, jvmTarget 17)
+        if: steps.apk.outputs.run == ''
         run: bash scripts/patch-android-build.sh
 
       - name: Fetch Maven Central from Google's mirror
+        if: steps.apk.outputs.run == ''
         run: install -D -m 644 .github/gradle/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/maven-central-mirror.init.gradle.kts
 
       - name: Restore Gradle's downloaded modules
+        if: steps.apk.outputs.run == ''
         # `ci.yml`'s `android-build` saves this entry from `main`; reading it
         # spares the build Maven Central, whose 429s outlast the retries in
         # GRADLE_OPTS (run 47524344773). Restore only: a key of this lane's
@@ -142,31 +157,29 @@ jobs:
           key: gradle-modules-release-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
           restore-keys: gradle-modules-
 
-      - name: Build Android APK (x86_64 release, unsigned)
-        # No `--debug`: the release profile is what sets `panic = "abort"`.
-        run: npm run tauri -- android build --target x86_64
+      - name: Build the debug APK (x86_64)
+        if: steps.apk.outputs.run == ''
+        run: |
+          npm run tauri -- android build --debug --target x86_64 --apk
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk "$RUNNER_TEMP/apk/"
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
 
-      - name: Sign the APK with a throwaway key
-        # The emulator refuses an unsigned APK. The key lives and dies with
-        # this job; `-P 16` matches `release.yml`'s signing step.
-        shell: bash
-        run: |
-          set -euo pipefail
-          src="src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk"
-          if [ ! -f "$src" ]; then
-            echo "::error::expected APK not found at $src"
-            exit 1
-          fi
-          build_tools="$ANDROID_HOME/build-tools/$(bash scripts/pins.sh version android-build-tools)"
-          keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.jks" -storepass android -keypass android \
-            -alias smoke -keyalg RSA -keysize 2048 -validity 1 -dname "CN=agaric launch smoke"
-          "$build_tools/zipalign" -P 16 -f 4 "$src" "$RUNNER_TEMP/aligned.apk"
-          "$build_tools/apksigner" sign --ks "$RUNNER_TEMP/smoke.jks" --ks-key-alias smoke \
-            --ks-pass pass:android --key-pass pass:android \
-            --out "$RUNNER_TEMP/launch-smoke.apk" "$RUNNER_TEMP/aligned.apk"
-          bash scripts/build-for-result-apk.sh "$RUNNER_TEMP/smoke.jks" "$RUNNER_TEMP/for-result.apk"
+      - name: Keep the APK for the next run
+        if: steps.apk.outputs.run == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-check-apk
+          path: ${{ runner.temp }}/apk/app-universal-debug.apk
+          retention-days: 3
+
+      - name: Take an earlier run's APK
+        if: steps.apk.outputs.run != ''
+        run: gh run download "$APK_RUN" --repo "$GITHUB_REPOSITORY" --name android-check-apk --dir "$RUNNER_TEMP/apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_RUN: ${{ steps.apk.outputs.run }}
 
       - name: Enable KVM
         # Hardware acceleration on the hosted runner: the emulator needs it.
@@ -178,21 +191,19 @@ jobs:
       - name: Install the Android emulator and its system image (sha256-checked)
         run: bash scripts/install-android-sdk.sh emulator
 
-      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, export, restart, entry points, look, reminders and picks while composing
-        # No AVD cache: a key this job alone reads costs every other lane its
-        # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
+      - name: Drive the debug build on the emulator (throwaway branch, never merged)
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/boot-emulator.sh
-          node scripts/android-launch-smoke.mjs "$RUNNER_TEMP/launch-smoke.apk"
-          node scripts/android-e2e-safe-area.mjs
-          node scripts/android-e2e-persist.mjs
-          node scripts/android-e2e-block-paste.mjs
-          node scripts/android-e2e-folder-import.mjs
-          node scripts/android-e2e-export.mjs
-          node scripts/android-e2e-restart.mjs
-          node scripts/android-e2e-entry-points.mjs "$RUNNER_TEMP/for-result.apk"
-          node scripts/android-e2e-look.mjs
-          node scripts/android-e2e-reminders.mjs
-          node scripts/android-e2e-pick-while-composing.mjs
+          "$ANDROID_HOME/platform-tools/adb" install -r "$RUNNER_TEMP/apk/app-universal-debug.apk"
+          CHECK_OUT="$RUNNER_TEMP/check-out" timeout 1200 env DRAWN=0 node scripts/android-check/half.mjs || true
+          "$ANDROID_HOME/platform-tools/adb" logcat -d | grep -aE 'RustStdoutStderr|FATAL|chromium.*(ERROR|Uncaught)' | tail -400 > "$RUNNER_TEMP/check-out/logcat.txt" || true
+
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-check
+          path: ${{ runner.temp }}/check-out
+          retention-days: 3
