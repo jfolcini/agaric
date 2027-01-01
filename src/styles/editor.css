@@ -404,6 +404,7 @@
 /* Until the row mounts (`page-tasks.ts`), its empty box keeps its height, so
    nothing moves as it mounts: the row's top margin, and a chip's height. */
 .page-mode-editor .page-block-metadata:empty {
+  @apply text-block-chip;
   margin-top: 0.125rem;
   min-height: var(--block-chip-height);
 }

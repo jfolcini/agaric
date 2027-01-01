@@ -12,12 +12,6 @@ import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils
 import { isLinkablePropertyUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
 
-/**
- * Cuts a text to its box sideways only: at the chip's line height of 1, the
- * `overflow: hidden` of `truncate` would cut the descenders too.
- */
-const CUT_CLASS = 'block overflow-x-clip overflow-y-visible'
-
 const ICON_CLASS =
   'size-[calc(var(--agaric-font-size,1rem)*0.625)] shrink-0 coarse:size-[calc(var(--agaric-font-size,1rem)*0.75)]'
 
@@ -102,12 +96,12 @@ export function PropertyChip({
     : chipLabel
 
   const icon = Icon && <Icon className={ICON_CLASS} />
-  const keyText = <TruncatedText className={CUT_CLASS}>{`${displayName}:`}</TruncatedText>
+  const keyText = <TruncatedText className="block">{`${displayName}:`}</TruncatedText>
   const Box = checked ? SquareCheck : Square
   const valueText = (
     <>
       {checked !== undefined && <Box aria-hidden="true" className={ICON_CLASS} />}
-      <TruncatedText className={CUT_CLASS} text={fullValue ?? value}>
+      <TruncatedText className="block" text={fullValue ?? value}>
         {value}
       </TruncatedText>
     </>
@@ -208,7 +202,7 @@ export function PropertyChip({
       aria-label={groupLabel}
       className={cn(
         badgeVariants({ tone: 'property' }),
-        'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 text-block-chip leading-none select-none',
+        'property-chip min-w-0 max-w-[min(100%,28rem)] h-(--block-chip-height) py-0 text-block-chip select-none',
         unfit && 'border-alert-warning-border bg-alert-warning text-alert-warning-foreground',
         onClick &&
           (unfit

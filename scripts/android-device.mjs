@@ -25,6 +25,8 @@ export const KEYCODE_HOME = '3'
 export const KEYCODE_BACK = '4'
 export const KEYCODE_TAB = '61'
 export const KEYCODE_ENTER = '66'
+export const KEYCODE_SLEEP = '223'
+export const KEYCODE_WAKEUP = '224'
 /** Longer than the hold that opens a block's menu (`LONG_PRESS_DELAY` in `src/lib/touch-press.ts`). */
 const HOLD_MS = 900
 

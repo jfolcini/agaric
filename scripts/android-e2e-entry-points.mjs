@@ -8,15 +8,16 @@
 // the app `build-for-result-apk.sh` makes, `ACTION_PROCESS_TEXT` and
 // `ACTION_SEND` for a result (#8267).
 // It fails unless each one opens the right thing with the app closed, behind
-// another app and in front, a running app keeps its process and the text being
-// typed, and an activity Android rebuilds does not repeat the entry it was
-// started with.
+// another app and in front, the tile from a locked phone too, a running app keeps
+// its process and the text being typed, and an activity Android rebuilds does not
+// repeat the entry it was started with.
 //
 // The strings it drives on are read from the English catalogs; see
 // `android-e2e-persist.mjs`.
 //
 // Run by `.github/workflows/android-launch-smoke.yml` after the launch smoke,
-// which installs the APK. Needs one booted, unlocked device or emulator on adb.
+// which installs the APK. Needs one booted, unlocked device or emulator on adb,
+// with no screen lock: it sets a PIN and takes it away again.
 //
 // Usage: node scripts/android-e2e-entry-points.mjs <for-result.apk>
 
@@ -26,8 +27,11 @@ import {
   appOnTop,
   fail,
   KEYCODE_BACK,
+  KEYCODE_ENTER,
   KEYCODE_ESCAPE,
   KEYCODE_HOME,
+  KEYCODE_SLEEP,
+  KEYCODE_WAKEUP,
   labelled,
   PKG,
   pidOf,
@@ -50,6 +54,8 @@ const SHORTCUTS = [
   { label: english('journal.today'), opens: 'today' },
   { label: english('sidebar.search'), opens: 'search' },
 ]
+/** The tile's name, in the phone's language: `quick_capture_tile.xml`. */
+const TILE_NAME = 'Quick capture'
 /** What another app hands over: the name here, the action and where it puts the text. */
 const TEXT_ENTRIES = [
   ['selected', 'android.intent.action.PROCESS_TEXT', 'android.intent.extra.PROCESS_TEXT'],
@@ -62,6 +68,10 @@ const FLAG_ACTIVITY_CLEAR_TASK = 0x8000
 /** The first bind starts the app's process. */
 const TILE_TIMEOUT_MS = 20_000
 const KEYBOARD_TIMEOUT_MS = 10_000
+const PIN = '1234'
+const LOCK_TIMEOUT_MS = 20_000
+/** The phone opens no panel while it wakes. */
+const WAKE_MS = 2000
 /** Long enough after Home for the activity to stop, so `am kill` takes the process. */
 const BACKGROUND_MS = 3000
 /** Chromium writes what the page stored, here that it was welcomed, a few seconds later. */
@@ -131,6 +141,37 @@ async function openTilePanel() {
     if (Date.now() > deadline) fail('Android did not start the tile with the panel open')
     await sleep(500)
   }
+}
+
+async function waitForKeyguard(showing, otherwise) {
+  const deadline = Date.now() + LOCK_TIMEOUT_MS
+  while (
+    !adb(['shell', 'dumpsys', 'activity', 'activities']).includes(`mKeyguardShowing=${showing}`)
+  ) {
+    if (Date.now() > deadline) fail(otherwise)
+    await sleep(500)
+  }
+}
+
+/** Lock the phone, and wake it on its lock screen. */
+async function lock() {
+  adb(['shell', 'input', 'keyevent', KEYCODE_SLEEP])
+  await waitForKeyguard(true, 'the phone did not lock')
+  adb(['shell', 'input', 'keyevent', KEYCODE_WAKEUP])
+  await sleep(WAKE_MS)
+}
+
+/** Without the unlock, a tile that opens nothing would be this script's fault. */
+async function enterPin() {
+  // The PIN screen says it shows before its keys are there, and drops what is typed until then.
+  await waitFor(
+    'the tile on a locked phone did not ask for the PIN',
+    labelled(PIN[0]),
+    'com.android.systemui',
+  )
+  adb(['shell', 'input', 'text', PIN])
+  adb(['shell', 'input', 'keyevent', KEYCODE_ENTER])
+  await waitForKeyguard(false, 'the PIN did not unlock the phone')
 }
 
 /** What `dumpsys` says of the keyboard when it does not open, and nothing when it does. */
@@ -246,10 +287,39 @@ async function main() {
       await expectKeyboard('the tile', `with the app ${where}`)
     }
   }
-  adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
   console.log(
     'OK: the quick settings tile opens Quick capture with the app closed, behind another and in front',
   )
+
+  adb(['shell', 'locksettings', 'set-pin', PIN])
+  const clearPin = () => adb(['shell', 'locksettings', 'clear', '--old', PIN])
+  // `fail` ends the process, where a `finally` does not run.
+  process.once('exit', clearPin)
+  for (const where of ['behind another app', 'closed']) {
+    await leaveForPages()
+    if (where === 'closed') await stop()
+    else await goHome()
+    await lock()
+    await openTilePanel()
+    // By touch: the tile's service can still run from before, and the panel drops a click sent
+    // before it shows.
+    tap(
+      await waitFor(
+        'the locked phone did not show the tile',
+        labelled(TILE_NAME),
+        'com.android.systemui',
+      ),
+    )
+    await enterPin()
+    await waitFor(
+      `the tile on a locked phone, with the app ${where}, did not open Quick capture`,
+      OPENED.capture,
+    )
+  }
+  process.off('exit', clearPin)
+  clearPin()
+  adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
+  console.log('OK: the tile opens Quick capture from the lock screen, after the PIN')
 
   // The activity Android rebuilds is handed the intent that first started it.
   const captureAction = shortcuts[0]?.action

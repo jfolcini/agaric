@@ -540,8 +540,6 @@ test.describe('Property chips on a phone @editor @mobile', () => {
     await openPageMobile(page, PAGE)
     const chip = blockRow(page, BLOCK).getByTestId('property-chip')
     await expect(chip.getByRole('button', { name: `Open ${url}` })).toBeInViewport({ ratio: 1 })
-    // Cut sideways only, or the line height of 1 takes the descenders.
-    await expect(chip.getByText(url)).toHaveCSS('overflow-y', 'visible')
     const box = await chip.boundingBox()
     expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
   })

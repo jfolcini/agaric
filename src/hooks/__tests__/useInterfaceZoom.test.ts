@@ -119,7 +119,7 @@ describe('useInterfaceZoom', () => {
     expect(toast).toHaveBeenLastCalledWith('Zoom 100%', { id: 'interface-zoom' })
   })
 
-  it('leaves the keys alone on a phone, which has no interface zoom', () => {
+  it('zooms nothing on a phone, where the keys do not reach the web view either', () => {
     const phone = vi
       .spyOn(navigator, 'userAgent', 'get')
       .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36')
@@ -131,10 +131,11 @@ describe('useInterfaceZoom', () => {
     localStorage.setItem(KEY, '1.25')
     mountShell()
     vi.mocked(toast).mockClear()
-    for (const key of ['=', '-', '0']) {
-      // `true`: nobody prevented it.
-      expect(fireEvent.keyDown(window, { key, ctrlKey: true })).toBe(true)
+    for (const key of ['=', '-']) {
+      expect(fireEvent.keyDown(window, { key, ctrlKey: true })).toBe(false)
     }
+    // The web view has no use for this one.
+    expect(fireEvent.keyDown(window, { key: '0', ctrlKey: true })).toBe(true)
     expect(localStorage.getItem(KEY)).toBe('1.25')
     expect(toast).not.toHaveBeenCalled()
   })
