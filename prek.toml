@@ -1922,8 +1922,7 @@ stages = ["manual"]
 # git-fixture-isolation (#3722 meta-guard): fixing ONE script that ran git in
 # a throwaway fixture without the shared scrub does not fix the CLASS — four
 # scripts independently reinvented the same `unset GIT_DIR …` block, and a
-# fifth (pr-overlap-diverged.sh, #3736) shipped with NO scrub at all before
-# being migrated. This scans every `.sh` and `.mjs` file under
+# fifth (#3736) shipped with NO scrub at all before being migrated. This scans every `.sh` and `.mjs` file under
 # scripts/ and fails a commit that either hand-rolls its own git-environment
 # scrub instead of using the shared helper for its language, or builds a git
 # fixture (`git init`, in a command line or an argv array) without wiring

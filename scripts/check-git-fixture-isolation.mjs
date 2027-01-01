@@ -4,10 +4,10 @@
 // same scrub for the same reason (#3690, then this script's own history in
 // check-migrations-immutable.sh / test-related-rust.sh / check-sqlx-cache-drift.sh
 // / check-session-log-numbering.sh, then #3736 for a FIFTH, unprotected
-// script — pr-overlap-diverged.sh — before it was migrated to the shared
-// helper). Each private copy protected only the one script that carried it;
-// the next self-test author had no way to know the pattern existed, wrote
-// their own throwaway `git -C <dir> init`, and reproduced the incident.
+// script before it was migrated to the shared helper). Each private copy
+// protected only the one script that carried it; the next self-test author
+// had no way to know the pattern existed, wrote their own throwaway
+// `git -C <dir> init`, and reproduced the incident.
 //
 // scripts/lib/git-scratch-guard.sh is the shared fix (`git_scratch_guard` +
 // `git_scratch_init`), with `scripts/lib/git-scratch-guard.mjs` as its Node
@@ -20,7 +20,7 @@
 //   2. it runs `git init` / `git -C <dir> init` — the fixture-creating
 //      command that is unsafe under an inherited GIT_DIR — without sourcing
 //      the shared helper AT ALL (the "never learned about the danger"
-//      shape: pr-overlap-diverged.sh before #3724).
+//      shape, #3736).
 //
 // scripts/lib/git-scratch-guard.sh and its Node sibling
 // scripts/lib/git-scratch-guard.mjs are exempt from both checks — they ARE

@@ -308,13 +308,10 @@ function isBotAuthor(entry) {
  *
  * #3728: "any bot" is too wide on the comment path. This repo's own
  * `mutation-pr.yml` posted a sticky `github-actions[bot]` comment on every PR
- * touching `src/**` (`pr-overlap.yml` still posts one), and that comment was
- * being read as review findings. It does not flip the verdict today only by
- * coincidence: the comment's body is a table, a fenced block and prose, with
- * no top-level list item and no matching cardinal. One `- ` bullet added to
- * that template (a survivor summary, a caveat list) turns every
- * mutation-touching PR's review check yellow for a reason invisible from the
- * check output — a false finding count is the same defect as a missing one.
+ * touching `src/**`, and that comment was being read as review findings. One
+ * `- ` bullet in such a template turns every PR's review check yellow for a
+ * reason invisible from the check output — a false finding count is the same
+ * defect as a missing one.
  *
  * Falls back to "any bot" when no reviewer identity is available, which is the
  * pre-#3728 behaviour and still the loud direction.

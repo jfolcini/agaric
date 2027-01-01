@@ -220,12 +220,16 @@ for (const name of ['validate / validate-all', 'e2e-tauri-gate', 'dco']) {
 void test('other checks: a run cancelled by a newer run of the same name does not fail', () => {
   const runs = (status, conclusion) => (routes) => {
     const list = routes[ROUTE.checks].check_runs
-    list.push({ id: 2, name: 'pr-overlap', status, conclusion })
-    list.push({ id: 1, name: 'pr-overlap', status: 'completed', conclusion: 'cancelled' })
+    list.push({ id: 2, name: 'diff-scoped-mutation', status, conclusion })
+    list.push({ id: 1, name: 'diff-scoped-mutation', status: 'completed', conclusion: 'cancelled' })
   }
   const superseded = run(runs('completed', 'success'))
   assert.equal(superseded.status, 0, superseded.out)
-  assertFailsOnly(run(runs('in_progress', null)), 'other checks', 'pr-overlap in_progress')
+  assertFailsOnly(
+    run(runs('in_progress', null)),
+    'other checks',
+    'diff-scoped-mutation in_progress',
+  )
 })
 
 void test('other checks: a required check under a workflow prefix is reported once', () => {
