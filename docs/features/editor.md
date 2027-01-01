@@ -279,6 +279,7 @@ It opens at the block you were at, the one with the caret or else the one at the
 
 Settings › Editor › *Edit pages as* picks how pages open on this device: **Blocks** (the default, one block at a time) or **Page**, the whole page as one document you move through freely.
 The page header's *Blocks | Page* switch, or `Ctrl+E` / `Ctrl+Shift+M`, changes it for the page on screen; on a phone it is *Edit as page* / *Edit as blocks* in the header's *Page actions* menu.
+Switching moves no text: every line stands at the same place in both.
 The journal's Daily view has the same switch; the Weekly and Stream views always show blocks.
 
 While you edit, the footer's *Supports Markdown* and *Type / for commands* each open a reference sheet you can filter, and *Edit as Markdown* opens the [Markdown buffer](#edit-as-markdown) (not on a journal day).

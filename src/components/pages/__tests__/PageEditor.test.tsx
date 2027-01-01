@@ -124,6 +124,7 @@ vi.mock('@/editor/page-mode/PageModeSlot', async () => {
     count: number
   }
   return {
+    loadPageMode: async () => {},
     PageModeSlot: (props: {
       pageId: string
       ready: boolean
@@ -1838,7 +1839,7 @@ describe('PageEditor page mode (#5691)', () => {
     const { rerender } = render(<PageEditor pageId="PAGE_1" title="My Page" />)
     const switchMode = await modeSwitch()
 
-    act(() => switchMode('page'))
+    await act(async () => switchMode('page'))
 
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
     expect(screen.getByTestId('page-mode')).toHaveAttribute('data-cursor', 'BLOCK_1')
@@ -1947,7 +1948,7 @@ describe('PageEditor page mode (#5691)', () => {
     const switchMode = await modeSwitch()
     page = { blocks: page.blocks.slice(0, 2), truncated: false, total: 2 }
     await loadPage()
-    act(() => switchMode('page'))
+    await act(async () => switchMode('page'))
     expect(screen.getByTestId('page-mode')).toHaveAttribute('data-cursor', 'B0')
 
     // The page grows past the cap: block mode, where B0 and others are deleted, B1 being edited.

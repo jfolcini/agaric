@@ -1647,13 +1647,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect(inBlock(ids[2], '[data-testid="embed-container"]')).toContainText(welcome)
     await expect(inBlock(ids[1], '.page-block-content')).toBeHidden()
     await expect(inBlock(ids[2], '.page-block-content')).toBeHidden()
-    // Lined up with the text, as tall as block mode draws them.
-    const textLeft = Math.round(
-      (await inBlock(ids[0], '.page-block-content').boundingBox())?.x ?? 0,
-    )
-    expect((await boxes()).map(([x, , , height]) => [x, height])).toEqual(
-      inBlockMode.map(([, , , height]) => [textLeft, height]),
-    )
+    // Where block mode draws them, as large.
+    expect(await boxes()).toEqual(inBlockMode)
     expect(await axeViolations(page, '.page-editor')).toEqual([])
 
     // The arrows step into the text, which shows in place of the results while the caret is in it.

@@ -51,6 +51,7 @@ let pageModeLoaded = true
 vi.mock('@/editor/page-mode/PageModeSlot', async () => {
   const { useImperativeHandle } = await import('react')
   return {
+    loadPageMode: async () => {},
     PageModeSlot: (props: {
       pageId: string
       editorRef: Ref<EditorHandle | null>
@@ -655,7 +656,7 @@ describe('DayPageEditor', () => {
 
     pressCtrlE()
 
-    expect(screen.getByTestId('page-mode')).toHaveAttribute('data-cursor', 'B0')
+    expect(await screen.findByTestId('page-mode')).toHaveAttribute('data-cursor', 'B0')
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
     pageModeCursor.mockReturnValue({ blockId: 'B1', pos: 2 })
 

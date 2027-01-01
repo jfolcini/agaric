@@ -7,7 +7,7 @@
 //   VITE_E2E=1 npx vite build
 //   xvfb-run -a -s '-screen 0 1280x1024x24' node scripts/measure-page-mode-webkit.mjs
 //
-// Env: SIZES (default 250,500,1000,2000), REPEATS (3), CONFIGS (blocks,blocks-all,page,switch), PORT
+// Env: SIZES (default 250,500,1000,2000), REPEATS (3), CONFIGS (blocks,blocks-all,page,switch,first), PORT
 // (5316), WD_PORT (4446), OUT (a JSON file for every sample), CSS (a stylesheet a `+css` config
 // adds, e.g. CONFIGS=page,page+css CSS='.page-mode-editor [data-page-block] { … }').
 //
@@ -25,6 +25,10 @@
 // `switch` opens the page in block mode and measures the Blocks | Page switch alone, both ways,
 // `SWITCHES` times after one unmeasured round: from the click to the frame after the mode it left
 // is gone. `CONFIGS=switch SIZES=30,150,500` is the quick run.
+// `first` is the first switch after a start, once per repeat and whatever SIZES says: it starts the
+// app on the seed's "Getting Started" and presses Page as soon as the page is drawn; it starts again,
+// waits `SETTLE_MS` and presses; then goes back and presses once more, for a later switch to compare.
+// `CONFIGS=first REPEATS=9` is the quick run.
 // `blocks` is block mode as it opens: `INITIAL_MOUNT_LIMIT` rows mounted and a "Show more" row
 // (`use-block-mount-limit.ts`); `blocks-all` clicks it until every row is mounted.
 // Prints median [min–max] over the repeats. Xvfb rasterizes in software, so read frame times
@@ -38,12 +42,16 @@ import { remote } from 'webdriverio'
 
 const SIZES = (process.env['SIZES'] ?? '250,500,1000,2000').split(',').map(Number)
 const REPEATS = Number(process.env['REPEATS'] ?? 3)
-const CONFIGS = (process.env['CONFIGS'] ?? 'blocks,blocks-all,page,switch').split(',')
+const CONFIGS = (process.env['CONFIGS'] ?? 'blocks,blocks-all,page,switch,first').split(',')
 const PORT = Number(process.env['PORT'] ?? 5316)
 const WD_PORT = Number(process.env['WD_PORT'] ?? 4446)
 const ORIGIN = `http://localhost:${PORT}`
+/** The configs measured on a page of each size. */
+const SIZED = CONFIGS.filter((config) => config !== 'first')
 /** The measured rounds of a `switch` sample, there and back. */
 const SWITCHES = 5
+/** How long a `first` sample leaves a started app before the switch pressed late. */
+const SETTLE_MS = 4000
 /** Each mode once the one it replaces is gone. */
 const SWITCHED = {
   page: '[data-testid="mode-swap"]:not(:has([data-slot="mode-swap-outgoing"])) [data-testid="page-mode-editor"]',
@@ -279,6 +287,44 @@ async function switchMeasured() {
 }
 
 /**
+ * Start the app on the page it was left on, and press Page `wait` ms after its first block is drawn.
+ *
+ * @param {number} wait
+ */
+async function firstSwitch(wait) {
+  await browser.url(ORIGIN)
+  return timeToFrame(SWITCHED.page, () =>
+    browser.execute((/** @type {number} */ ms) => {
+      const press = () => {
+        const modes = [
+          .../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[role="radio"]')),
+        ]
+        const page = modes.find((mode) => mode.textContent === 'Page')
+        if (!page || !document.querySelector('[data-testid="block-static"]')) return false
+        setTimeout(() => page.click(), ms)
+        return true
+      }
+      if (press()) return
+      new MutationObserver((_, observer) => {
+        if (press()) observer.disconnect()
+      }).observe(document, { childList: true, subtree: true })
+    }, wait),
+  )
+}
+
+/** The first switch after a start, pressed at once and late, and a later one. */
+async function firstMeasured() {
+  const atOnceMs = await firstSwitch(0)
+  const settledMs = await firstSwitch(SETTLE_MS)
+  await pause(500)
+  await $('button=Blocks').click()
+  await $(SWITCHED.blocks).waitForExist({ timeout: 10_000 })
+  await pause(500)
+  const laterMs = await timeToFrame(SWITCHED.page, () => $('button=Page').click())
+  return { config: 'first', load1: loadavg()[0], atOnceMs, settledMs, laterMs }
+}
+
+/**
  * Tag the page's scroll container, so the scripts after this find it.
  *
  * @param {string} mode
@@ -481,7 +527,18 @@ try {
     localStorage.setItem('agaric-onboarding-done', 'true')
     localStorage.setItem('agaric-gesture-coachmark-seen', 'true')
   })
-  for (const size of SIZES) {
+  if (CONFIGS.includes('first')) {
+    await browser.url(ORIGIN)
+    await $('[data-testid="block-static"]').waitForExist({ timeout: 30_000 })
+    await open('Getting Started', '[aria-label="Page title"]')
+    await pause(1000)
+    for (let repeat = 0; repeat < REPEATS; repeat += 1) {
+      const sample = await firstMeasured()
+      samples.push(sample)
+      console.log(JSON.stringify(sample))
+    }
+  }
+  for (const size of SIZED.length > 0 ? SIZES : []) {
     for (let repeat = 0; repeat < REPEATS; repeat += 1) {
       // A config may have left page mode on, in which the journal's day would open.
       await browser.execute(() => localStorage.setItem('agaric-edit-mode', 'blocks'))
@@ -495,8 +552,8 @@ try {
       const title = `Cap probe ${size} r${repeat}`
       const seeded = await seed(size, title)
       if (seeded !== size) throw new Error(`seeded ${seeded} of ${size} blocks`)
-      const k = repeat % CONFIGS.length
-      for (const config of [...CONFIGS.slice(k), ...CONFIGS.slice(0, k)]) {
+      const k = repeat % SIZED.length
+      for (const config of [...SIZED.slice(k), ...SIZED.slice(0, k)]) {
         const sample = await measure(config, size, title)
         samples.push(sample)
         console.log(JSON.stringify(sample))
@@ -527,15 +584,35 @@ const metrics = {
   'load average': (s) => s.load1,
 }
 console.log(`\nWebKitGTK, ${REPEATS} repeats: median [min–max]`)
-console.table(
-  Object.fromEntries(
-    SIZES.flatMap((size) =>
-      CONFIGS.map((config) => {
-        const runs = samples.filter((s) => s.size === size && s.config === config)
-        const row = Object.entries(metrics).map(([name, pick]) => [name, band(runs.map(pick))])
-        return [`${config} ${size}`, Object.fromEntries(row)]
-      }),
+/**
+ * @param {Record<string, (sample: any) => number | undefined>} picks
+ * @param {(sample: any) => boolean} of
+ */
+const row = (picks, of) => {
+  const runs = samples.filter(of)
+  return Object.fromEntries(
+    Object.entries(picks).map(([name, pick]) => [name, band(runs.map(pick))]),
+  )
+}
+if (CONFIGS.includes('first')) {
+  const picks = {
+    'pressed at once, ms': (s) => s.atOnceMs,
+    [`pressed ${SETTLE_MS} ms later, ms`]: (s) => s.settledMs,
+    'a later switch, ms': (s) => s.laterMs,
+    'load average': (s) => s.load1,
+  }
+  console.table({ 'first switch after a start': row(picks, (s) => s.config === 'first') })
+}
+if (SIZED.length > 0) {
+  console.table(
+    Object.fromEntries(
+      SIZES.flatMap((size) =>
+        SIZED.map((config) => [
+          `${config} ${size}`,
+          row(metrics, (s) => s.size === size && s.config === config),
+        ]),
+      ),
     ),
-  ),
-)
+  )
+}
 process.exit(0)

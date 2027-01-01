@@ -1969,6 +1969,43 @@ test('perf: the switch to page mode and back (#5691) @editor @pages @mock-only',
   expect(Object.keys(table)).toHaveLength(3)
 })
 
+/**
+ * The first switch to page mode after a start, on the seed's "Getting Started": pressed as soon as
+ * the page is drawn, and once the app has settled, over `SWITCH_ROUNDS` starts each.
+ * `scripts/measure-page-mode-webkit.mjs` with `CONFIGS=first` is the same on WebKitGTK.
+ *
+ *   AGARIC_PERF=1 AGARIC_PERF_CPU=4 npx playwright test e2e/perf.spec.ts -g 'first switch'
+ */
+test('perf: the first switch to page mode after a start (#5691) @editor @pages @mock-only', async ({
+  page,
+}) => {
+  test.skip(!process.env['AGARIC_PERF'], 'opt-in: AGARIC_PERF=1')
+  test.setTimeout(10 * 60_000)
+
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  const cdp = await page.context().newCDPSession(page)
+  if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+  const table: Record<string, { toPage: string }> = {}
+  for (const [name, wait] of [
+    ['pressed at once', 0],
+    ['pressed 4 s later', 4000],
+  ] as const) {
+    const toPage: number[] = []
+    for (let round = 0; round < SWITCH_ROUNDS; round += 1) {
+      await page.reload({ waitUntil: 'commit' })
+      await page.locator('[data-testid="block-static"]').first().waitFor()
+      await page.waitForTimeout(wait)
+      const press = () => page.getByRole('radio', { name: 'Page', exact: true }).click()
+      toPage.push(await timeToReady(page, SWITCHED.page, press, true))
+    }
+    table[name] = { toPage: band(toPage) }
+  }
+  console.log(`\nthe first switch, ms (CPU ×${CPU}, ${SWITCH_ROUNDS} starts: median [min–max])`)
+  console.table(table)
+  expect(Object.keys(table)).toHaveLength(2)
+})
+
 /** BLOCK_GS_1, the first child of "Getting Started" in the mock seed. */
 const TRANSCRIPT_BLOCK = SEED_IDS.BLOCK_GS_1
 const TRANSCRIPT_SEGMENTS = Number(process.env['AGARIC_PERF_SEGMENTS'] ?? 1500)
