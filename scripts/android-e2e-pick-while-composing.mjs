@@ -2,7 +2,7 @@
 // Android on-device check: an entry picked from an editor list while the
 // keyboard is composing the typed word takes that word with it, and what is
 // typed next goes in once (#8304); behind a link, a letter and Backspace are
-// the line's, not the link's.
+// the line's, not the link's, and the keyboard stays open (#8315).
 //
 // The keyboard keeps the word in a copy of its own and writes it again when the
 // two disagree, so only its own keys show it: `input text` composes nothing.
@@ -34,6 +34,7 @@ const ROWS = [
   { keys: 'qwertyuiop', indent: 0 },
   { keys: 'asdfghjkl', indent: 0.5 },
   { keys: `zxcvbnm${DELETE}`, indent: 1.5 },
+  { keys: ' ', indent: 4.5 },
 ]
 /**
  * The keyboard writes its word again a moment after the pick, and reads text it did not type a
@@ -101,6 +102,13 @@ async function main() {
   await write('up [[', 'rose', page('rose'), `${DELETE}ok`)
   await waitFor('Backspace behind a link did not delete the link', labelled('up ok'))
   console.log("OK: the keyboard's Backspace behind a link deletes the link")
+
+  await write('at [[', 'moss', page('moss'), ` ${DELETE}by`)
+  await waitFor(
+    "'by' typed after Backspace on a space behind a link did not read 'by'",
+    labelled('by'),
+  )
+  console.log('OK: Backspace on a space behind a link keeps the keyboard open')
 }
 
 await main()
