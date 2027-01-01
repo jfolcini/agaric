@@ -21,7 +21,7 @@ import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { undoDepth } from '@tiptap/pm/history'
-import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state'
 import { EditorContent } from '@tiptap/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -2273,6 +2273,8 @@ describe('with an Android keyboard (#8322)', () => {
 
       expect(drawn(ed)).toEqual(signs)
       expect(ed.view.dom.textContent).toMatch(/on$/)
+      // Beside an element with no content Chromium loses the word being composed.
+      expect(ed.view.dom.querySelector('[data-drawn-text]')?.innerHTML).toBe('<!---->')
     },
   )
 
@@ -2352,6 +2354,35 @@ describe('with an Android keyboard (#8322)', () => {
     expect(markdown(ed)).toBe(line)
   })
 
+  it('the word it took up, written as it was, changes nothing', () => {
+    const ed = createEditor('go **on**')
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 6)).setStoredMarks([]),
+    )
+    const same = ed.state.doc.slice(4, 6)
+    ed.view.dispatch(ed.state.tr.replace(4, 6, same).setMeta('composition', 1))
+    expect(markdown(ed)).toBe('go **on**')
+  })
+
+  it('a suggestion keeps the formatting when another extension answers the same change', () => {
+    const Answers = Extension.create({
+      name: 'answers',
+      priority: 1002,
+      addProseMirrorPlugins: () => [
+        new Plugin({
+          appendTransaction: (trs, _old, state) =>
+            trs.some((tr) => tr.docChanged) ? state.tr.setMeta('answered', true) : null,
+        }),
+      ],
+    })
+    const ed = createEditor('**form**', [Answers])
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 5)).setStoredMarks([]),
+    )
+    ed.view.dispatch(ed.state.tr.replaceWith(2, 4, ed.schema.text('ro')).setMeta('composition', 1))
+    expect(markdown(ed)).toBe('**from**')
+  })
+
   it('its Backspace inside the bold deletes the letter', () => {
     const ed = createEditor('go **on** now')
     ed.commands.setTextSelection(6)
@@ -2359,18 +2390,67 @@ describe('with an Android keyboard (#8322)', () => {
     expect(markdown(ed)).toBe('go **o** now')
   })
 
-  it('keeps the caret where the marker was when Chromium counts a letter as deleted', async () => {
+  /** An editor after the keyboard's Backspace behind `**on**` took the marker, before the caret is put back. */
+  const afterBackspace = () => {
     const ed = createEditor('go **on** now')
-    document.body.append(ed.view.dom)
     ed.view.dispatch(
       ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 6)).setStoredMarks([]),
     )
     const backspace = { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }
     ed.view.dom.dispatchEvent(new InputEvent('beforeinput', backspace))
+    expect(markdown(ed)).toBe('go on now')
+    return ed
+  }
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve))
+
+  it('keeps the caret where the marker was when Chromium counts a letter as deleted', async () => {
+    const ed = afterBackspace()
     ed.commands.setTextSelection(5)
-    await new Promise((resolve) => setTimeout(resolve))
+    await nextTask()
 
     expect(markdown(ed)).toBe('go on now')
     expect(ed.state.selection.from).toBe(6)
+  })
+
+  it('puts the page’s caret back where the editor has not read it move', async () => {
+    const ed = afterBackspace()
+    const unread = (event: Event) => event.stopImmediatePropagation()
+    window.addEventListener('selectionchange', unread, { capture: true })
+    onTestFinished(() => window.removeEventListener('selectionchange', unread, { capture: true }))
+    const moved = ed.view.domAtPos(5)
+    document.getSelection()?.collapse(moved.node, moved.offset)
+    expect(ed.state.selection.from).toBe(6)
+    await nextTask()
+
+    const { anchorNode, anchorOffset } = document.getSelection() as globalThis.Selection
+    expect(ed.view.posAtDOM(anchorNode as Node, anchorOffset)).toBe(6)
+  })
+
+  it('changes nothing where the caret is still there', async () => {
+    const ed = afterBackspace()
+    const before = ed.state
+    await nextTask()
+    expect(ed.state).toBe(before)
+  })
+
+  it('leaves the caret to what is typed right after the Backspace', async () => {
+    const ed = afterBackspace()
+    type(ed, 'ly')
+    await nextTask()
+
+    expect(markdown(ed)).toBe('go only now')
+    expect(ed.state.selection.from).toBe(8)
+  })
+
+  it('leaves an editor closed right after the Backspace alone', async () => {
+    const ed = afterBackspace()
+    const failed = vi.fn()
+    const view = ed.view
+    const focus = vi.spyOn(view, 'focus').mockImplementation(failed)
+    ed.destroy()
+    await nextTask()
+
+    expect(failed).not.toHaveBeenCalled()
+    focus.mockRestore()
   })
 })
