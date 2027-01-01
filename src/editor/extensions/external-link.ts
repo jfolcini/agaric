@@ -252,11 +252,13 @@ function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
  * Chromium puts what is typed at the end of a link behind it, in a text of its own, and then takes
  * that text alone for the word being composed: an Android keyboard, which sends the whole word with
  * each letter, wrote the label again (#8333). An `<a>` with no address is no link to Chromium.
+ * Further in, where Chromium types into the link, taking it off changes nothing.
  */
 function keepTextInLink(view: EditorView, event: InputEvent): void {
+  if (event.inputType !== 'insertCompositionText') return
   const link = getSelection()?.focusNode?.parentElement?.closest('a[href]')
   const href = link?.getAttribute('href')
-  if (event.inputType !== 'insertCompositionText' || !link || !href) return
+  if (!link || !href) return
   // For a word in several texts, half of it bold, Chromium makes the `<a>` anew, as it is now.
   const [word] = event.getTargetRanges()
   if (word?.startContainer !== word?.endContainer) return
