@@ -34,8 +34,10 @@ function open(): HTMLAnchorElement {
   return link
 }
 
+/** happy-dom's event has no `getTargetRanges`, the text it is to replace. */
 function beforeInput(inputType: string): void {
-  editor.view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType, bubbles: true }))
+  const event = new InputEvent('beforeinput', { inputType, bubbles: true })
+  editor.view.dom.dispatchEvent(Object.assign(event, { getTargetRanges: () => [] }))
 }
 
 afterEach(() => editor.destroy())

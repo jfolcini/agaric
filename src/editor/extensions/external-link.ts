@@ -253,10 +253,13 @@ function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
  * that text alone for the word being composed: an Android keyboard, which sends the whole word with
  * each letter, wrote the label again (#8333). An `<a>` with no address is no link to Chromium.
  */
-function keepTextInLink(view: EditorView, { inputType }: InputEvent): void {
+function keepTextInLink(view: EditorView, event: InputEvent): void {
   const link = getSelection()?.focusNode?.parentElement?.closest('a[href]')
   const href = link?.getAttribute('href')
-  if (inputType !== 'insertCompositionText' || !link || !href) return
+  if (event.inputType !== 'insertCompositionText' || !link || !href) return
+  // For a word in several texts, half of it bold, Chromium makes the `<a>` anew, as it is now.
+  const [word] = event.getTargetRanges()
+  if (word?.startContainer !== word?.endContainer) return
   // The caret is behind the link's `](url)`, where typing leaves the link.
   if (view.state.storedMarks?.every(({ type }) => type.name !== 'link')) return
   // ProseMirror's own, untyped. It would read the change as an edit of the link.

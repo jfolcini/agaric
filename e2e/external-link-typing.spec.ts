@@ -28,29 +28,45 @@ async function compose(page: Page, text: string, over?: [number, number]): Promi
   })
 }
 
+const HREF = 'https://example.org'
+
+/** A page of one `line`, being edited with the caret at `at` in its text. */
+async function edit(page: Page, line: string, at: number) {
+  await waitForBoot(page)
+  const { pageId, ids } = await seedPage(page, 'Shopping', [[0, line]])
+  await openPageMobile(page, 'Shopping')
+  await focusBlockById(page, ids[0] as string)
+  const editor = page.locator(EDITOR)
+  await editor.evaluate((dom, position) => {
+    const { commands, view } = (dom as EditorDom).editor
+    commands.setTextSelection(position)
+    view.focus()
+  }, 1 + at)
+  return { editor, saved: () => backendTexts(page, pageId) }
+}
+
 test.describe('typing on at the end of a link label on a phone @editor @mobile', () => {
   for (const after of ['', ' more'])
     test(`puts the letters in the label, in front of '${after}'`, async ({ page }) => {
-      await waitForBoot(page)
-      const href = 'https://example.org'
-      const line = `See [word](${href})${after}`
-      const { pageId, ids } = await seedPage(page, 'Shopping', [[0, line]])
-      await openPageMobile(page, 'Shopping')
-      await focusBlockById(page, ids[0] as string)
-      const editor = page.locator(EDITOR)
-      await editor.evaluate((dom, at) => {
-        const { commands, view } = (dom as EditorDom).editor
-        commands.setTextSelection(at)
-        view.focus()
-      }, 1 + 'See word'.length)
+      const line = `See [word](${HREF})${after}`
+      const { editor, saved } = await edit(page, line, 'See word'.length)
 
       await compose(page, 'words', ['See ['.length, 'See [word'.length])
       await expect(editor).toContainText('words')
       await compose(page, 'wordsh')
       await expect(editor).toContainText('wordsh')
-      await expect(editor.locator('a')).toHaveAttribute('href', href)
+      await expect(editor.locator('a')).toHaveAttribute('href', HREF)
       await page.keyboard.insertText('wordsh')
       await editor.blur()
-      await expect.poll(() => backendTexts(page, pageId)).toEqual([`See [wordsh](${href})${after}`])
+      await expect.poll(saved).toEqual([`See [wordsh](${HREF})${after}`])
     })
+
+  test('Backspace in a word that is half bold keeps the link', async ({ page }) => {
+    const { editor, saved } = await edit(page, `[**wo**rd](${HREF}) more`, 'word'.length)
+
+    await compose(page, 'wor', ['['.length, '[word'.length])
+    await expect(editor).not.toContainText('word')
+    await editor.blur()
+    await expect.poll(saved).toEqual([`[**wo**r](${HREF}) more`])
+  })
 })
