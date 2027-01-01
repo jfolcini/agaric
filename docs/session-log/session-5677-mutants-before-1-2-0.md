@@ -14,12 +14,13 @@ Set out to leave no surviving mutant before release 1.2.0: the seven the weekly 
 ## Traps
 
 - `cargo mutants` runs only what compiles on the host, so a mutant in Android-only code is always missed on Linux.
-- A whole-workspace run needs hours on a small machine. A first pass with `--fail-fast` and a nextest filter is enough to prove a kill; a survivor of it counts only once the whole suite has missed it too.
-- A compile the kernel kills for lack of memory is filed as `unviable`, like a mutant that does not compile. Grep the run's logs for `signal: 9` before believing that list.
+- A first pass with `--fail-fast` and a nextest filter is enough to prove a kill. Its survivor counts only once the tests that run that code were in the filter.
+- A compile the kernel kills for lack of memory is filed as `unviable`, like a mutant that does not compile. Grep the run's logs for `signal: 9` before believing that list. One run at a time fits in 16 GB, two do not.
+- `page-mode-gutter.spec.ts` runs on the real backend only. Given to `npx playwright test` beside other specs it adds no test, and the run is green.
 
 ## Checks
 
 - StrykerJS on `undo-shortcuts`, `page-tasks` and `page-gutter`: no survivor outside the accepted list.
-- `just mutants-diff` over `8b773468..HEAD`: nothing left in `agaric-engine`, `agaric-store` and `agaric-sync`.
-- Each new or changed test was red with its mutant in place (`just falsify`).
-- `page-mode-look`, `page-mode-touch` and `reading-room` pass on the mock.
+- `cargo mutants` over `8b773468..HEAD`, for `agaric-engine`, `agaric-store`, `agaric-sync` and `agaric`: no survivor outside the accepted list.
+- Each new or changed test was red with its mutant in place.
+- `just clippy` and the Rust and frontend tests related to the change; `page-mode-look`, `page-mode-touch` and `reading-room` on the mock, `page-mode-gutter` on the real commands.

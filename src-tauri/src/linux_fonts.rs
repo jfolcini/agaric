@@ -82,7 +82,6 @@ mod tests {
     use std::cell::RefCell;
     use std::time::Duration;
 
-    use gtk::gio::prelude::*;
     use gtk::gio::{
         Cancellable, DBusConnectionFlags, DBusNodeInfo, DBusServer, DBusServerFlags, IOErrorEnum,
         dbus_generate_guid,
