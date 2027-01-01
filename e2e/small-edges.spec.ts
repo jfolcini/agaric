@@ -5,6 +5,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import {
+  atRest,
   activeSuggestionList,
   expect,
   focusBlock,
@@ -13,7 +14,6 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { atRest } from './helpers/gestures'
 
 /** The x at which `locator`'s first words start. */
 function textLeft(locator: Locator): Promise<number> {

@@ -4,6 +4,8 @@ Two open lines of #7338, the surviving Rust mutant of #7986, the mutants in the 
 
 **The app's keys in a caption, a popover or a menu of a row.** The handlers that keep Enter and Space from the row stopped every key, so `Ctrl+Q` typed in an image's caption did nothing. `stopRowKeys`, next to the list navigation whose keys it stops, lets the chords and the function keys through. It still stops Enter, Space, the arrows, Home, End and the page keys with a modifier: a row takes `Ctrl+Space`, and a query's list takes `Ctrl+End`. Eleven places stopped every key and use it now: the six #7338 names, and `NewTabTarget`, `TaskMarkerButton`, `TableHandles`, `TrashRowItem` and `HistoryListItem`, which had the same handler.
 
+Two stops stay whole: a formula's source field (`MathNodeView.tsx`) stops keys in the capture phase, ahead of the keys of the block it is in, which would take the chords; and an image's resize handle (`ImageResizeHandle.tsx`) keeps its keys from the page's undo on purpose.
+
 Two things came into reach with it:
 
 - A caption is saved on blur, and the keys that leave the page take the field away before a blur. The caption has `data-unsaved` while it differs, as the other fields have, so `leaveUnsavedField` saves it first.
