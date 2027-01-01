@@ -26,6 +26,7 @@ import { ReactRenderer } from '@tiptap/react'
 import type { ComponentProps } from 'react'
 
 import { BrokenBlockLink } from '@/components/RichContentRenderer/marks/blockLink'
+import { withChipEdges } from '@/editor/chip-edges'
 import { storableLinkLabel } from '@/editor/markdown-common'
 import { watchPageIcon } from '@/hooks/usePageIcons'
 import { t } from '@/lib/i18n'
@@ -170,9 +171,8 @@ export const BlockLink = Node.create<BlockLinkOptions>({
         }
         for (const attr of ['class', 'data-type', 'data-id', 'data-testid', 'data-label', 'title'])
           dom.removeAttribute(attr)
-        dom.textContent = ''
         brokenChip = new ReactRenderer(BrokenBlockLink, { editor, props, as: 'span' })
-        dom.append(brokenChip.element)
+        dom.replaceChildren(...withChipEdges(brokenChip.element))
       }
 
       function render(blockId: string, label: string | null) {
@@ -192,7 +192,7 @@ export const BlockLink = Node.create<BlockLinkOptions>({
         // A label stands in for the title, which the tooltip
         // then keeps reachable: shortened text, the native title's second
         // sanctioned case; a chip showing its full title carries none.
-        dom.textContent = label ?? currentTitle
+        dom.replaceChildren(...withChipEdges(label ?? currentTitle))
         dom.className = 'block-link-chip cursor-pointer'
         dom.setAttribute('data-type', 'block-link')
         dom.setAttribute('data-id', blockId)

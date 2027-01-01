@@ -17,6 +17,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import type { Node as PMNode, NodeType, ResolvedPos } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
 
+import { withChipEdges } from '@/editor/chip-edges'
 import {
   blockFootnotes,
   type BlockFootnotes,
@@ -172,7 +173,7 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
       function render() {
         const numbering = options.footnotes(editor.state.doc)
         definition = numbering.definitions.get(label)
-        dom.textContent = String(numbering.numbers.get(label) ?? label)
+        const shown: (string | HTMLElement)[] = [String(numbering.numbers.get(label) ?? label)]
         dom.setAttribute('data-type', 'footnote-ref')
         dom.setAttribute('data-label', label)
         dom.className =
@@ -184,8 +185,9 @@ export const FootnoteRef = Node.create<FootnoteRefOptions, FootnoteRefStorage>({
           const missing = document.createElement('span')
           missing.className = 'sr-only'
           missing.textContent = ` ${t('editor.footnoteMissing')}`
-          dom.append(missing)
+          shown.push(missing)
         }
+        dom.replaceChildren(...withChipEdges(...shown))
       }
 
       render()

@@ -21,6 +21,7 @@
 
 import { mergeAttributes, Node } from '@tiptap/core'
 
+import { withChipEdges } from '@/editor/chip-edges'
 import { unresolvedBlockRefLabel } from '@/lib/block-title'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -119,7 +120,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
         currentLook = look()
         const deleted = options.resolveStatus?.(blockId) === 'deleted'
 
-        label.textContent = options.resolveContent(blockId)
+        label.replaceChildren(...withChipEdges(options.resolveContent(blockId)))
         dom.className = 'block-ref-chip cursor-pointer'
         dom.classList.toggle('block-ref-deleted', deleted)
         if (deleted) dom.append(gone)

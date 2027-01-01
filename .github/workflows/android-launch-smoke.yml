@@ -11,8 +11,10 @@ name: Android launch smoke
 # *Import folder* reads the folder picked (`android-e2e-folder-import.mjs`), that
 # *Restore and restart* brings the app back (`android-e2e-restart.mjs`), that the
 # icon's shortcuts, the quick settings tile and another app's text selection
-# open the right thing (`android-e2e-entry-points.mjs`, #7613), and that a due
-# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613).
+# open the right thing (`android-e2e-entry-points.mjs`, #7613), that a due
+# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613),
+# and that an entry picked while the keyboard composes a word takes that word
+# with it (`android-e2e-pick-while-composing.mjs`, #8304).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
@@ -187,3 +189,4 @@ jobs:
           node scripts/android-e2e-restart.mjs
           node scripts/android-e2e-entry-points.mjs
           node scripts/android-e2e-reminders.mjs
+          node scripts/android-e2e-pick-while-composing.mjs

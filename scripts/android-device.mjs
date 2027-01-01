@@ -9,6 +9,8 @@ import { english } from './android-ui-labels.mjs'
 
 export const PKG = 'com.agaric.app'
 export const ACTIVITY = `${PKG}/${PKG}.MainActivity`
+/** Android's own keyboard, whose every key is a node. */
+export const KEYBOARD = 'com.android.inputmethod.latin'
 /**
  * `t('welcome.getStarted')` and `t('gestures.coachmark.dismiss')`: a fresh install
  * opens on the modal welcome dialog, and the first line written brings the gestures.
@@ -64,7 +66,9 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 function dumpNodes(of = PKG) {
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
-  adb(['shell', 'uiautomator', 'dump', DUMP_PATH], { allowFail: true })
+  // The keyboard is a window beside the app's, which alone is dumped otherwise.
+  const windows = of === KEYBOARD ? ['--windows'] : []
+  adb(['shell', 'uiautomator', 'dump', ...windows, DUMP_PATH], { allowFail: true })
   const xml = adb(['shell', 'cat', DUMP_PATH], { allowFail: true })
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   const nodes = []

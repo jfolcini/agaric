@@ -54,6 +54,7 @@ import { BlockRefPicker, blockRefPickerPluginKey } from '@/editor/extensions/blo
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
+import { ComposedWord } from '@/editor/extensions/composed-word'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
 import { DropMark } from '@/editor/extensions/drop-mark'
@@ -705,6 +706,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     ShiftEnterInput,
     SpareText,
     KeyboardPaste,
+    ComposedWord,
   ]
   const inline: Extensions = [
     ExternalLink,
