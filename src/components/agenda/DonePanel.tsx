@@ -95,7 +95,7 @@ export function DonePanel({
     isPending,
     isPlaceholderData,
     isError,
-    error: queryError,
+    isFetchNextPageError,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
@@ -152,12 +152,9 @@ export function DonePanel({
   const blocks = useMemo<BlockRow[]>(() => shown?.pages.flatMap((p) => p.items) ?? [], [shown])
   const pageTitles = useMemo(() => new Map(shown?.pages.flatMap((p) => [...p.titles])), [shown])
   const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
-  // Surface the error/retry panel only on an INITIAL-load failure. In TanStack
-  // v5 a fetch error flips `status` to `error` (→ `isError`) even when `data` is
-  // retained (a failed load-more, or a failed refetch under keepPreviousData), so
-  // `isError` alone is NOT an initial-vs-load-more discriminator. The render
-  // gates the panel on `error != null && blocks.length === 0`.
-  const error = isError ? queryError : null
+  // A failed load-more leaves the rows right as they are. Any other failed read
+  // does not: what they say may be old, and nothing else would tell.
+  const failed = isError && !isFetchNextPageError
 
   // Re-expand the panel for a new day / space / filter. A block-property change
   // keeps the user's choice.
@@ -231,9 +228,8 @@ export function DonePanel({
 
   // A *failed* load gets an explicit error + retry affordance, distinct from
   // the empty `null` below — otherwise a thrown load is indistinguishable from
-  // "no completed items today". Only surfaced when there's nothing to show
-  // (an error on a load-more keeps the already-rendered items visible).
-  if (error != null && blocks.length === 0) {
+  // "no completed items today".
+  if (failed) {
     return (
       <section className="done-panel" aria-label={t('donePanel.completedItems')}>
         <div

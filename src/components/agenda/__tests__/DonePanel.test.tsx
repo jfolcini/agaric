@@ -532,6 +532,27 @@ describe('DonePanel', () => {
     expect(screen.getByText('first block')).toBeInTheDocument()
   })
 
+  it('says so when reading again fails, and Retry brings the rows back', async () => {
+    const user = userEvent.setup()
+    mockedQueryByProperty.mockResolvedValue({
+      items: [makeBlock({ id: 'B1', content: 'first block' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    render(<DonePanel date="2025-06-15" />)
+    expect(await screen.findByText('first block')).toBeInTheDocument()
+
+    mockedQueryByProperty.mockRejectedValueOnce(new Error('disk I/O error'))
+    act(() => recordGraphStructureChange())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load completed items.')
+    expect(screen.queryByText('first block')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Retry loading completed items' }))
+    expect(await screen.findByText('first block')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('loads more, and opens no task, on Enter on the button (#8049)', async () => {
     const user = userEvent.setup()
     const onNavigateToPage = vi.fn()

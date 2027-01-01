@@ -118,7 +118,10 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // backend, so entries arrive pre-filtered. The client is passed EXPLICITLY as
   // the 2nd arg so no `QueryClientProvider` ancestor is required.
   // `getBlockHistory` takes no AbortSignal, so none is forwarded.
-  const queryKey = [BLOCK_HISTORY_QUERY_ROOT, blockId, opTypeFilter]
+  const queryKey = useMemo(
+    () => [BLOCK_HISTORY_QUERY_ROOT, blockId, opTypeFilter],
+    [blockId, opTypeFilter],
+  )
   const {
     data: read,
     isLoading,
