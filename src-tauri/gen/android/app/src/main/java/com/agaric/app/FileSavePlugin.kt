@@ -20,11 +20,12 @@ import java.io.IOException
  * attachment leaves the app.
  *
  * The Rust side is `src-tauri/src/commands/file_save.rs`, behind the
- * `save_to_downloads` and `save_export_zip` commands. It stages the bytes in the app's cache directory
- * and calls `saveToDownloads` with `{ path, fileName }`; this copies the staged
- * file into `MediaStore.Downloads` and resolves `{ fileName }`, the name the
- * file has there (MediaStore renames a file whose name is taken, and reads the
- * MIME type from the name's extension). Rust deletes the staged file afterwards.
+ * `save_to_downloads` and `save_export_zip` commands. It stages the bytes in
+ * the app's cache directory and calls `saveToDownloads` with
+ * `{ path, fileName }`; this copies the staged file into `MediaStore.Downloads`
+ * and resolves `{ fileName }`, the name the file has there (MediaStore renames a
+ * file whose name is taken, and reads the MIME type from the name's extension).
+ * Rust deletes the staged file afterwards.
  *
  * `MediaStore.Downloads` needs no permission for a file the app adds itself
  * (API 29+; the app's minimum is 30).
