@@ -54,7 +54,7 @@ impl MergeVault<'_> {
         let (index, _) = import::match_vault_file(reference, self.dir, self.files)?;
         let file = &self.files[index];
         let name = file.path.rsplit(['/', '\\']).next().unwrap_or(&file.path);
-        let hash = blake3::hash(&file.bytes).to_hex().to_string();
+        let hash = blake3::hash(file.bytes.held()).to_hex().to_string();
         held.iter()
             .find(|held| held.filename == name && held.hash.as_deref() == Some(hash.as_str()))
     }

@@ -311,6 +311,36 @@ test.describe(
       await expectImageRendered(rowOf(page, 'folder-caption'))
     })
 
+    test('the large files of one note all come in, and one over the limit is named (#8331)', async ({
+      page,
+    }) => {
+      // Bytes after a PNG's end are ignored: two images the note's own call cannot carry together.
+      const large = (png: Buffer) => Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)])
+      await importFolder(
+        page,
+        'import-folder-input',
+        'large-dir',
+        {
+          'large-note.md':
+            '- large-atlas Café ![[atlas.pdf]]\n- large-one ![[one.png]]\n- large-two ![[two.png]]\n',
+          'later-note.md': '- large-later\n',
+          'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
+          'one.png': large(PNG),
+          'two.png': large(WIDE_PNG),
+        },
+        'Imported 2 pages',
+      )
+      await expect(page.getByTestId('import-warning-item')).toHaveText([
+        /^large-note\.md: attachment 'atlas\.pdf' was left out: File is 50\.0 MB/,
+      ])
+      await reopenTitled(page, 'large-note')
+      expect(await expectImageRendered(rowOf(page, 'large-one'))).toBe(1)
+      expect(await expectImageRendered(rowOf(page, 'large-two'))).toBe(2)
+      await expect(rowOf(page, 'large-atlas')).toContainText('atlas.pdf')
+      await reopenTitled(page, 'later-note')
+      await expect(rowOf(page, 'large-later')).toBeVisible()
+    })
+
     test('#6032 — the image beside the note is attached, of two sharing a name with a space', async ({
       page,
     }) => {

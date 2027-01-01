@@ -102,6 +102,7 @@ export const data: Record<string, string> = {
     '{{name}} no es UTF-8. Se ha leído como un archivo de texto antiguo de Windows: comprueba sus acentos.',
   'data.importBrokenLetters':
     'Algunas letras de {{name}} no se han podido leer y aparecen como \uFFFD.',
+  'data.importNoteFilesTooLarge': 'Los archivos de una nota no pueden superar {{limit}} en total.',
   'data.importPropertyDefFailed': 'No se ha podido restaurar la propiedad “{{key}}”: {{reason}}',
   'data.importTagFailed': 'No se ha podido restaurar la etiqueta “{{name}}”: {{reason}}',
   'data.importResultUpdated_one': '{{count}} página existente actualizada',

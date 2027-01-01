@@ -121,7 +121,7 @@ describe("a Notion page's own name", () => {
 
     // The backend reads `![a](<ref>)` from the folder of the page's title.
     const shipped = notes.get('Trip 2027: Oslo & Bergen/Packing.md')
-    expect(shipped?.vaultFiles?.map((file) => [file.path, atob(file.bytes)])).toEqual([
+    expect(shipped?.vaultFiles?.map((file) => [file.path, atob(file.bytes as string)])).toEqual([
       [`Trip 2027: Oslo & Bergen/${PACK}/image.png`, 'pack'],
       ['Trip 2027: Oslo & Bergen/Other/image.png', 'other'],
     ])

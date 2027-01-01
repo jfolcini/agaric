@@ -27,8 +27,37 @@ use super::*;
 pub struct VaultFile {
     /// Vault-root-relative path, `/`-separated (e.g. `assets/img.png`).
     pub path: String,
-    /// Raw file bytes.
-    pub bytes: Base64Bytes,
+    pub bytes: VaultBytes,
+}
+
+/// How a [`VaultFile`]'s bytes come. A file left out is sent all the same, so
+/// a ref to it is matched and warned of rather than taken for a file of its
+/// name elsewhere.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(untagged)]
+pub enum VaultBytes {
+    /// In the call itself.
+    Sent(Base64Bytes),
+    /// In the `staged`th `stage_vault_bytes` call before it.
+    Staged { staged: u32 },
+    /// Not at all, for the reason `left_out` tells the user.
+    LeftOut { left_out: String },
+}
+
+impl VaultBytes {
+    /// The bytes here, none for a file whose bytes are not.
+    pub fn held(&self) -> &[u8] {
+        match self {
+            Self::Sent(bytes) => bytes,
+            Self::Staged { .. } | Self::LeftOut { .. } => &[],
+        }
+    }
+}
+
+impl From<Vec<u8>> for VaultBytes {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self::Sent(bytes.into())
+    }
 }
 
 /// `%XX` escapes decoded to their bytes, read as UTF-8; anything else, and a

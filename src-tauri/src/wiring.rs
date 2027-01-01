@@ -59,6 +59,7 @@ pub(crate) fn register_managed_state<R: tauri::Runtime>(
     app.manage(agaric_store::cancellation::CancellationRegistry::new());
     app.manage(device_id);
     app.manage(materializer);
+    app.manage(commands::pages::StagedVaultBytes::default());
 
     // Sync state
     app.manage(commands::PairingState(std::sync::Mutex::new(None)));

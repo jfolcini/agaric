@@ -1,8 +1,59 @@
-//! Ingesting an import's attachments: [`check_attachment_budget`],
+//! Taking and ingesting an import's attachments: [`stage_vault_bytes`], [`check_attachment_budget`],
 //! [`ingest_read_counts`], [`ingest_attachments`] and
 //! [`rewrite_block_attachment_refs`].
 
+use std::sync::{Mutex, PoisonError};
+
+use agaric_core::base64_bytes::Base64Bytes;
+
 use super::*;
+
+/// Managed state: the files [`stage_vault_bytes`] took, by their place among
+/// those of the note whose [`import_markdown`] is to claim them.
+#[derive(Default)]
+pub struct StagedVaultBytes(Mutex<HashMap<u32, Base64Bytes>>);
+
+impl StagedVaultBytes {
+    /// Hold `bytes` as the note's `index`th file.
+    pub fn stage(&self, index: u32, bytes: Base64Bytes) {
+        let mut staged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        staged.insert(index, bytes);
+    }
+
+    /// Give each of a note's `files` sent ahead its bytes, and hold none after.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Validation`] when the bytes of one are not here.
+    pub fn claim(&self, files: &mut [VaultFile]) -> Result<(), AppError> {
+        let mut staged =
+            std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        for file in files {
+            if let VaultBytes::Staged { staged: index } = file.bytes {
+                let bytes = staged.remove(&index).ok_or_else(|| {
+                    AppError::validation(format!("the bytes of '{}' did not arrive", file.path))
+                })?;
+                file.bytes = VaultBytes::Sent(bytes);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Tauri command: take the bytes of one file of the note the next
+/// [`import_markdown`] imports, which names it by `index`
+/// ([`VaultBytes::Staged`]). On Android a call is one Java string, and the
+/// files of a note together can be more than one holds.
+#[tauri::command]
+#[tracing::instrument(skip(bytes, staged), err(level = "info"))]
+pub async fn stage_vault_bytes(
+    index: u32,
+    bytes: Base64Bytes,
+    staged: State<'_, StagedVaultBytes>,
+) -> Result<(), AppError> {
+    staged.stage(index, bytes);
+    Ok(())
+}
 
 /// Aggregate attachment-budget check for one import.
 ///
@@ -84,7 +135,7 @@ fn vault_file_ingest_fields(vf: &VaultFile) -> (String, String, i64) {
     let mime_type = import::guess_attachment_mime(&vf.path);
     // `i64::try_from` avoids the `usize as i64` wrap; a length
     // that doesn't fit i64 is by definition over the limit.
-    let size_bytes = i64::try_from(vf.bytes.len()).unwrap_or(i64::MAX);
+    let size_bytes = i64::try_from(vf.bytes.held().len()).unwrap_or(i64::MAX);
     (filename, mime_type, size_bytes)
 }
 
@@ -108,12 +159,16 @@ fn take_or_clone_bytes(
     if ingest_counts.get(&idx).copied() == Some(1) {
         ingest_counts.remove(&idx);
         moved_out.insert(idx);
-        return Some(std::mem::take(&mut vault_files[idx].bytes.0));
+        let taken = std::mem::replace(&mut vault_files[idx].bytes, Vec::new().into());
+        return match taken {
+            VaultBytes::Sent(bytes) => Some(bytes.0),
+            VaultBytes::Staged { .. } | VaultBytes::LeftOut { .. } => None,
+        };
     }
     if moved_out.contains(&idx) {
         return None;
     }
-    Some(vault_files[idx].bytes.0.clone())
+    Some(vault_files[idx].bytes.held().to_vec())
 }
 
 /// The vault-file index one attachment ref resolves to. A ref matching nothing
@@ -185,7 +240,7 @@ pub(super) fn attachment_token(
 /// reusing one row across blocks would dangle peers when the owner block is
 /// deleted, and cross-space peers would never receive the `AddAttachment` op).
 ///
-/// Warnings (not-found, oversized, disallowed mime, ingest failure) leave the
+/// Warnings (not-found, left out, oversized, disallowed mime, ingest failure) leave the
 /// original ref in place and never abort the already-durable import.
 async fn ingest_block_attachments(
     ctx: &mut ImportCtx<'_>,
@@ -212,6 +267,13 @@ async fn ingest_block_attachments(
         else {
             continue;
         };
+        if let VaultBytes::LeftOut { left_out } = &vault_files[idx].bytes {
+            ctx.warnings.push(format!(
+                "attachment '{}' was left out: {left_out}",
+                att.original_ref
+            ));
+            continue;
+        }
         let (filename, mime_type, size_bytes) = vault_file_ingest_fields(&vault_files[idx]);
 
         // Size guard (mirrors the attachment ingest's 50 MB limit). On

@@ -2247,6 +2247,9 @@ export const pagesHandlers = {
   // Markdown import
   // ---------------------------------------------------------------------------
 
+  // A file of the note the next import brings in: attachments are not modelled.
+  stage_vault_bytes: () => null,
+
   // DELIBERATE APPROXIMATION of the Rust importer. The real import
   // contract lives in `agaric-engine/src/import/outline.rs` (`parse_markdown_file`)
   // and `src-tauri/src/commands/pages/markdown.rs` (`import_markdown_with_progress`)
@@ -2486,6 +2489,7 @@ export const pagesHandlers = {
   | 'apply_page_source'
   | 'edit_blocks_batch'
   | 'get_blocks_source'
+  | 'stage_vault_bytes'
   | 'import_markdown'
   | 'list_import_merges'
   | 'link_import_anchors'

@@ -11,6 +11,8 @@ import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
 import { enexNoteToMarkdown, type EnexNote } from '@/lib/enex-import'
+import { MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
+import { formatBytes } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { jexNoteToMarkdown, type JexNote } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
@@ -237,16 +239,97 @@ describe('collectVaultFiles', () => {
     expect(collected).toEqual([{ path: 'assets/diagram.png', bytes: 'AQIDBA==' }])
   })
 
-  it('refuses a sibling it has no way to read', async () => {
-    const png = {
-      name: 'diagram.png',
-      webkitRelativePath: 'MyVault/assets/diagram.png',
+  it('leaves out a sibling that cannot be read, and says why', async () => {
+    const entry = (name: string): VaultEntry => ({
+      name,
+      webkitRelativePath: `V/${name}`,
       size: 4,
       text: async () => '',
+    })
+    const broken = { ...entry('b.png'), base64: () => Promise.reject(new Error('gone')) }
+    const index = indexVaultFiles([entry('a.png'), broken])
+    expect(await collectVaultFiles('![](a.png) ![](b.png)', '', index)).toEqual([
+      { path: 'a.png', bytes: { left_out: 'a.png has no reader' } },
+      { path: 'b.png', bytes: { left_out: 'gone' } },
+    ])
+  })
+
+  describe('large files (#8331)', () => {
+    const MB = 1024 * 1024
+    /** A file of the folder picked on a phone, `read` counting its reads and naming its bytes. */
+    const large = (name: string, size: number) => {
+      const read = vi.fn(async () => btoa(name))
+      return {
+        read,
+        entry: {
+          name,
+          webkitRelativePath: `V/${name}`,
+          size,
+          text: async () => '',
+          base64: read,
+        } satisfies VaultEntry,
+      }
     }
-    await expect(
-      collectVaultFiles('![](assets/diagram.png)', '', indexVaultFiles([png])),
-    ).rejects.toThrow('diagram.png has no reader')
+    const collect = (files: VaultEntry[]) =>
+      collectVaultFiles(files.map((f) => `![[${f.name}]]`).join('\n'), '', indexVaultFiles(files))
+    const stagings = () =>
+      vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'stage_vault_bytes')
+
+    it('does not read a file over the limit, and says its size', async () => {
+      const over = large('atlas.pdf', MAX_ATTACHMENT_BYTES + 1)
+      const at = large('map.pdf', MAX_ATTACHMENT_BYTES)
+      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
+      const [left, kept] = (await collect([over.entry, at.entry])) ?? []
+      expect(left).toEqual({
+        path: 'atlas.pdf',
+        bytes: { left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }) },
+      })
+      expect(over.read).not.toHaveBeenCalled()
+      expect(kept).toEqual({ path: 'map.pdf', bytes: { staged: 0 } })
+      expect(at.read).toHaveBeenCalledOnce()
+    })
+
+    it('sends what the call of the note cannot carry ahead of it, a file a call', async () => {
+      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
+      const files = [large('a', 10 * MB), large('b', 45 * MB), large('c', 6 * MB), large('d', 1)]
+      expect(await collect(files.map((f) => f.entry))).toEqual([
+        { path: 'a', bytes: btoa('a') },
+        { path: 'b', bytes: { staged: 0 } },
+        { path: 'c', bytes: btoa('c') },
+        { path: 'd', bytes: { staged: 1 } },
+      ])
+      expect(stagings().map(([, args]) => args)).toEqual([
+        { index: 0, bytes: btoa('b') },
+        { index: 1, bytes: btoa('d') },
+      ])
+    })
+
+    it('reads a file only once the one before it is sent', async () => {
+      const [a, b] = [large('a', 20 * MB), large('b', 20 * MB)]
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          stage_vault_bytes: (args) => {
+            if ((args as { index: number }).index === 0) expect(b.read).not.toHaveBeenCalled()
+            return null
+          },
+        }),
+      )
+      await collect([a.entry, b.entry])
+      expect(stagings()).toHaveLength(2)
+    })
+
+    it('leaves out what goes over the limit of a note, and takes a smaller file after it', async () => {
+      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
+      const files = Array.from({ length: 11 }, (_, i) => large(`f${i}`, 50 * MB))
+      const last = large('small', 12 * MB)
+      const collected = (await collect([...files, last].map((f) => f.entry))) ?? []
+      expect(collected[9]?.bytes).toEqual({ staged: 9 })
+      expect(collected[10]?.bytes).toEqual({
+        left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(512 * MB) }),
+      })
+      expect(files[10]?.read).not.toHaveBeenCalled()
+      expect(collected[11]?.bytes).toBe(btoa('small'))
+    })
   })
 
   it('returns null when there are no refs or none resolve', async () => {

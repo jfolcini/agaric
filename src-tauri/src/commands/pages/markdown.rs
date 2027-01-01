@@ -20,8 +20,8 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::{BlockId, PageId};
 use agaric_engine::import;
 use agaric_engine::import::{
-    ImportAnchor, ImportDialect, ImportProgressUpdate, ImportResult, VaultFile, is_escaped,
-    percent_decode,
+    ImportAnchor, ImportDialect, ImportProgressUpdate, ImportResult, VaultBytes, VaultFile,
+    is_escaped, percent_decode,
 };
 use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_store::pagination::{BlockRow, Cursor, NULL_POSITION_SENTINEL, PageRequest};
@@ -1121,7 +1121,7 @@ pub async fn paste_blocks(
 /// [`link_import_anchors`], which the pick calls once every note is imported.
 #[derive(Debug, Deserialize, Type)]
 pub struct VaultImport {
-    /// The bytes of the sibling files the note references (#1925).
+    /// The sibling files the note references (#1925).
     #[serde(default)]
     pub files: Vec<VaultFile>,
     /// The pick's `.md` paths, as `filename` gives them, a `[[Name]]` in the
@@ -1158,6 +1158,7 @@ pub async fn import_markdown<R: tauri::Runtime>(
     // The pages earlier files of this run created or merged into.
     run_pages: Vec<PageId>,
     progress: tauri::ipc::Channel<ImportProgressUpdate>,
+    staged: State<'_, StagedVaultBytes>,
     ctx: State<'_, WriteCtx>,
 ) -> Result<ImportResult, AppError> {
     // b2: required-target-space commands take the `SpaceId` newtype at
@@ -1168,6 +1169,8 @@ pub async fn import_markdown<R: tauri::Runtime>(
     // The `app_paths` seam: imported vault files' bytes must land in
     // the same directory this process opened `notes.db` in.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
+    let mut vault = vault;
+    staged.claim(vault.as_mut().map_or(&mut [], |vault| &mut vault.files))?;
     let (vault_files, vault_notes) =
         vault.map_or((None, None), |vault| (Some(vault.files), Some(vault.notes)));
     let run_pages: Vec<String> = run_pages.into_iter().map(PageId::into_string).collect();

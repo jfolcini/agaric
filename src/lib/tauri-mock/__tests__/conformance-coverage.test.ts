@@ -236,6 +236,9 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'derived tables the mock keeps no copy of',
 
   // ── Import ──
+  stage_vault_bytes:
+    'no persistent state: it holds the bytes in memory for the import after it, whose ' +
+    'attachments the mock does not model',
   link_import_anchors:
     'decided in #5071: it links the references only the real import leaves, so its fixture ' +
     'pins the backend alone',
@@ -586,6 +589,8 @@ const NO_DOMAIN_STATE_MUTATING: ReadonlySet<string> = new Set([
   'mcp_disconnect_all',
   // An OS folder dialog.
   'pick_mirror_folder',
+  // Bytes held in memory for the import after it.
+  'stage_vault_bytes',
   // A file in the OS Downloads folder.
   'save_to_downloads',
   // The OS file manager.

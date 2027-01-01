@@ -859,6 +859,13 @@ export const commands = {
 	 */
 	importMarkdown: (content: string, filename: string | null, spaceId: SpaceId, dialect: ImportDialect, vault: VaultImport | null, runPages: PageId[], progress: Channel<ImportProgressUpdate>, options?: InvokeOptions) => typedError<ImportResult, AppError>(__TAURI_INVOKE("import_markdown", { content, filename, spaceId, dialect, vault, runPages, progress }, options)),
 	/**
+	 * Tauri command: take the bytes of one file of the note the next
+	 * [`import_markdown`] imports, which names it by `index`
+	 * ([`VaultBytes::Staged`]). On Android a call is one Java string, and the
+	 * files of a note together can be more than one holds.
+	 */
+	stageVaultBytes: (index: number, bytes: Base64Bytes, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stage_vault_bytes", { index, bytes }, options)),
+	/**
 	 * Tauri command: the pages an import of `filenames` merges into. Delegates to
 	 * [`list_import_merges_inner`].
 	 */
@@ -6203,6 +6210,19 @@ export type ValidationCode =
 "BatchTooLarge";
 
 /**
+ *  How a [`VaultFile`]'s bytes come. A file left out is sent all the same, so
+ *  a ref to it is matched and warned of rather than taken for a file of its
+ *  name elsewhere.
+ */
+export type VaultBytes = 
+/**  In the call itself. */
+Base64Bytes | 
+/**  In the `staged`th `stage_vault_bytes` call before it. */
+({ staged: number }) & { left_out?: never } | 
+/**  Not at all, for the reason `left_out` tells the user. */
+({ left_out: string }) & { staged?: never };
+
+/**
  *  A single referenced sibling file carried over IPC for an attachment-aware
  *  import (#1925).
  * 
@@ -6227,8 +6247,7 @@ export type ValidationCode =
 export type VaultFile = {
 	/**  Vault-root-relative path, `/`-separated (e.g. `assets/img.png`). */
 	path: string,
-	/**  Raw file bytes. */
-	bytes: Base64Bytes,
+	bytes: VaultBytes,
 };
 
 /**
@@ -6237,7 +6256,7 @@ export type VaultFile = {
  *  [`link_import_anchors`], which the pick calls once every note is imported.
  */
 export type VaultImport = {
-	/**  The bytes of the sibling files the note references (#1925). */
+	/**  The sibling files the note references (#1925). */
 	files?: VaultFile[],
 	/**
 	 *  The pick's `.md` paths, as `filename` gives them, a `[[Name]]` in the

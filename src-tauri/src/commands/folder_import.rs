@@ -9,13 +9,14 @@
 //! No Rust test runs this, since the suite does not build for Android:
 //! `scripts/android-e2e-folder-import.mjs` imports a folder on an emulator.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tauri::plugin::{PluginHandle, TauriPlugin};
 use tauri::{AppHandle, Manager, Runtime};
 
+use crate::commands::MAX_ATTACHMENT_SIZE;
 use crate::mirror::adopt::FolderFile;
 use agaric_core::error::AppError;
 
@@ -86,13 +87,25 @@ pub async fn list<R: Runtime>(
     Ok(files)
 }
 
-/// The bytes of the file at `path` in the folder [`list`] listed last, as base64.
+/// The bytes of the file at `path` in the folder [`list`] listed last, as base64,
+/// which the JVM holds as one string: a file over the attachment limit is
+/// refused, since a provider may list no size for it.
 pub async fn read<R: Runtime>(app: &AppHandle<R>, path: String) -> Result<String, AppError> {
     use base64::Engine;
     let Copied { copy } = call(app, "copyFile", ReadArgs { path }).await?;
-    let bytes = tokio::fs::read(&copy).await;
+    let bytes = read_copy(&copy).await;
     if let Err(err) = tokio::fs::remove_file(&copy).await {
         tracing::warn!(error = %err, "a copied file was left in the cache directory");
     }
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes?))
+}
+
+async fn read_copy(copy: &Path) -> Result<Vec<u8>, AppError> {
+    let size = tokio::fs::metadata(copy).await?.len();
+    if size > MAX_ATTACHMENT_SIZE.unsigned_abs() {
+        return Err(AppError::validation(format!(
+            "{size} bytes are over the limit for a file"
+        )));
+    }
+    Ok(tokio::fs::read(copy).await?)
 }
