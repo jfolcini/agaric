@@ -610,10 +610,12 @@ mod tests {
                     .unwrap();
                 assert!(owned, "{first} left the bus, and GNOME its notifications");
 
-                let (_, _, _, summary, body, _, hints, _) = notification;
+                let (_, _, _, summary, body, _, hints, expires) = notification;
                 assert_eq!((summary.as_str(), body.as_str()), ("Pay rent", "Due today"));
                 let desktop_file: &str = hints["desktop-entry"].downcast_ref().unwrap();
                 assert_eq!(desktop_file, "Agaric");
+                // -1: for as long as the desktop keeps one.
+                assert_eq!(expires, -1);
             });
         }
 

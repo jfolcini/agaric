@@ -13,8 +13,8 @@ use super::super::{Mirror, MirrorState, Pause};
 use super::*;
 use crate::commands::edit_block_inner;
 use crate::commands::mirror::{
-    adopt_mirror_folder_inner, get_mirror_status_inner, preview_mirror_adoption_inner,
-    set_mirror_folder_inner,
+    adopt_mirror_folder_inner, get_mirror_status_inner, list_adoption_folder,
+    preview_mirror_adoption_inner, read_adoption_file, set_mirror_folder_inner,
 };
 use crate::commands::pages::import_markdown_inner;
 use crate::commands::tests::common::{
@@ -1120,12 +1120,14 @@ async fn a_folder_offered_for_adoption_is_listed_and_read_file_by_file() {
         path: "diagram.png".into(),
         size_bytes: 3,
     };
+    let app = tauri::test::mock_app();
+    let list = |hidden| list_adoption_folder(app.handle().clone(), fx.folder(), hidden);
     assert_eq!(
-        list_folder(&fx.vault, false).unwrap(),
+        list(false).await.unwrap(),
         [inbox.clone(), plan.clone(), diagram.clone()]
     );
     assert_eq!(
-        list_folder(&fx.vault, true).unwrap(),
+        list(true).await.unwrap(),
         [
             FolderFile {
                 path: ".agaric/space.json".into(),
@@ -1141,19 +1143,19 @@ async fn a_folder_offered_for_adoption_is_listed_and_read_file_by_file() {
         ]
     );
     use base64::Engine;
-    let read = |path: &str| {
-        base64::engine::general_purpose::STANDARD
-            .decode(read_folder_file(&fx.vault, path).unwrap())
-            .unwrap()
-    };
-    assert_eq!(read("Projects/Plan.md"), PLAN.as_bytes());
-    assert_eq!(read(".agaric/space.json"), b"{\"name\":\"Work\"}");
+    let read = |path: &str| read_adoption_file(app.handle().clone(), fx.folder(), path.to_owned());
+    for (path, text) in [
+        ("Projects/Plan.md", PLAN),
+        (".agaric/space.json", "{\"name\":\"Work\"}"),
+    ] {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(read(path).await.unwrap())
+            .unwrap();
+        assert_eq!(bytes, text.as_bytes());
+    }
     for refused in ["../outside.md", "/etc/passwd", "Projects", "Gone.md"] {
         assert!(
-            matches!(
-                read_folder_file(&fx.vault, refused),
-                Err(AppError::Validation { .. })
-            ),
+            matches!(read(refused).await, Err(AppError::Validation { .. })),
             "{refused}"
         );
     }
