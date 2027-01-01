@@ -8,7 +8,9 @@ There were two causes, and a third fault beside them.
 
 **The chip's text.** Chromium gives the keyboard a chip's text as if it were typed, so behind the link `Pictures` an `o` went in as `Pictureso`, with nothing picked at all. `chip-edges.ts` puts a no-break space of no width at each end. U+200B worked on the emulator too, but lets the line break beside the chip. The tag chip had to stop being a flex box: its text read as a line of its own, and the next word got a capital.
 
-**The caret in a chip.** After an edit Chromium puts the caret back by counting characters, a chip's text included. ProseMirror read a caret in a chip as the chip selected, so Backspace on a letter or a space behind a chip closed the editor, or the next letter replaced the chip. The caret goes back beside the chip.
+**The caret in a chip.** After an edit Chromium puts the caret back by counting characters, a chip's text included. ProseMirror read a caret in a chip as the chip selected, so after Backspace on a letter behind a chip the next letter replaced the chip. The caret goes back beside the chip. The review caught the first form of this, which asked only whether the line had been edited: a tap on an equation in another block then no longer opened it. It now asks where the page's caret is.
+
+Left as it was: Backspace on a space right behind a chip closes the editor, on `main` too. Chromium tells the keyboard of the caret in read-only text before the page hears of it, the keyboard goes, and the app takes that for Back. Putting the caret back in a timeout came too late.
 
 Only a real keyboard shows the first two, so the red is `scripts/android-e2e-pick-while-composing.mjs`, in the lane that ran already. On `main`'s app the first line reads `go 🥰smiok`. Three traps in writing it: `uiautomator dump --windows` names the keys only at times, and can leave the whole letter block out, so the keys are worked out from the keyboard's frame, read once; text from `input text` reaches the keyboard late, and a key pressed right behind it lands in the wrong place; the dump writes an emoji by its number.
 
