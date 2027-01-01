@@ -119,21 +119,26 @@ describe('announce', () => {
   })
 
   // TalkBack drops what it has not finished reading when the focus goes back to the page (#8316).
-  it.each(['dialog', 'alertdialog'])('waits until a closing %s is gone', (role) => {
-    const sheet = document.createElement('div')
-    sheet.setAttribute('role', role)
-    sheet.setAttribute('data-state', 'open')
-    document.body.append(sheet)
+  it.each(['dialog', 'alertdialog'])(
+    'waits until a closing %s is gone and the focus is back',
+    (role) => {
+      const sheet = document.createElement('div')
+      sheet.setAttribute('role', role)
+      sheet.setAttribute('data-state', 'open')
+      document.body.append(sheet)
 
-    announce('Due date set')
-    sheet.setAttribute('data-state', 'closed')
-    vi.advanceTimersByTime(2000)
-    expect(getAnnouncer().textContent).toBe('')
+      announce('Due date set')
+      sheet.setAttribute('data-state', 'closed')
+      vi.advanceTimersByTime(300)
+      sheet.remove()
+      // The longest TalkBack took on the emulator to follow the focus.
+      vi.advanceTimersByTime(700)
+      expect(getAnnouncer().textContent).toBe('')
 
-    sheet.remove()
-    vi.advanceTimersByTime(1000)
-    expect(getAnnouncer().textContent).toBe('Due date set')
-  })
+      vi.advanceTimersByTime(1000)
+      expect(getAnnouncer().textContent).toBe('Due date set')
+    },
+  )
 
   it('does not wait for a dialog that stays open', () => {
     const dialog = document.createElement('div')
