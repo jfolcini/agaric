@@ -1,7 +1,7 @@
 /**
  * Highlighter — paints {@link FindMatch} ranges onto the page via the
  * CSS Custom Highlight Registry (`CSS.highlights`). Non-destructive:
- * no DOM mutation, no React tree changes, no `dangerouslySetInnerHTML`.
+ * no DOM mutation but for the room under the find bar, no React tree changes, no `dangerouslySetInnerHTML`.
  *
  * The registry exposes two named highlights:
  *
@@ -242,9 +242,10 @@ export function scrollIntoViewMatch(
   if (!parent) return
   const behavior = shouldReduceMotion() ? 'auto' : 'smooth'
   const range = rangeFor(match)
-  const scroller = scrollParentY(parent)
-  if (range !== null && scroller !== null) {
-    if (bar !== null && container !== null) makeRoomUnder(bar, range, container, scroller)
+  // Not the match's own, which in a table is the table's box.
+  const scroller = container && scrollParentY(container)
+  if (range !== null && container !== null && scroller !== null) {
+    if (bar !== null) makeRoomUnder(bar, range, container, scroller)
     const view = scroller.getBoundingClientRect()
     if (parent.getBoundingClientRect().height > view.height) {
       const { top, bottom } = range.getBoundingClientRect()

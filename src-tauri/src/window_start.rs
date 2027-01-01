@@ -30,7 +30,8 @@ const BACKGROUND_EVENT: &str = "window-background";
 struct Start {
     background: Option<[u8; 3]>,
     size: Option<(f64, f64)>,
-    /// Of the screen the window had that size on. None in a file from before it was kept.
+    /// Of the screen the window had that size on, which `tauri-plugin-window-state`'s size is for
+    /// until the window closes with a size of its own. None in a file from before it was kept.
     scale: Option<f64>,
 }
 
@@ -133,7 +134,7 @@ fn page_shows<R: Runtime>(app: &AppHandle<R>, background: [u8; 3]) {
         let sized = if has_own_size(&window) {
             set_size(&window, size)
         } else {
-            size_under_maximized(app, &window, size, kept.scale)
+            size_under_maximized(&window, size, kept.scale)
         };
         if let Err(e) = sized {
             tracing::warn!(error = %e, "could not size the window for this screen");
@@ -145,22 +146,22 @@ fn page_shows<R: Runtime>(app: &AppHandle<R>, background: [u8; 3]) {
 /// A maximized window goes back to the size `tauri-plugin-window-state` gave it, in the screen's
 /// pixels. On a screen of another scale it leaves that state for a moment to get its kept size.
 fn size_under_maximized<R: Runtime>(
-    app: &AppHandle<R>,
     window: &WebviewWindow<R>,
     size: (f64, f64),
     kept_scale: Option<f64>,
 ) -> tauri::Result<()> {
-    let scale = window.scale_factor()?;
-    // On Linux it has the size from the start (`on_webview_ready`).
-    if cfg!(target_os = "linux") || !other_scale(kept_scale, scale) || !window.is_maximized()? {
+    // Linux has the size from the start (`on_webview_ready`), and macOS zooms only after this has
+    // returned, so there the window would end up not maximized.
+    if !cfg!(windows)
+        || !other_scale(kept_scale, window.scale_factor()?)
+        || !window.is_maximized()?
+    {
         return Ok(());
     }
     window.unmaximize()?;
     let sized = set_size(window, size);
     window.maximize()?;
-    sized?;
-    keep(app, |start| start.scale = Some(scale));
-    Ok(())
+    sized
 }
 
 /// Not where the file says no scale: the window then opens as it did before one was kept.

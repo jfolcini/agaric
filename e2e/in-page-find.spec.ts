@@ -687,14 +687,18 @@ test.describe('In-page find starts and ends where you are @pages @editor @search
 
 test.describe('The current match and the find bar @pages @search', () => {
   /** A page whose first line and whose one block higher than the view hold the word. */
-  async function seedHarbourLog(page: import('@playwright/test').Page) {
+  const LONG = [
+    'lantern first',
+    `lantern start ${'the tide turns '.repeat(400)} lantern end`,
+    'last',
+  ]
+  async function seedHarbourLog(page: import('@playwright/test').Page, lines: readonly string[]) {
     const pageId = await ipc<string>(page, 'create_page_in_space', {
       parentId: null,
       content: 'Harbour log',
       spaceId: SEED_IDS.SPACE_PERSONAL,
     })
-    const filler = 'the tide turns '.repeat(400)
-    for (const content of ['lantern first', `lantern start ${filler} lantern end`, 'last']) {
+    for (const content of lines) {
       await ipc(page, 'create_block', {
         blockType: 'content',
         content,
@@ -715,7 +719,7 @@ test.describe('The current match and the find bar @pages @search', () => {
 
       test('shows each match clear of the bar', async ({ page }) => {
         await waitForBoot(page)
-        await seedHarbourLog(page)
+        await seedHarbourLog(page, LONG)
         await ('isMobile' in device ? openPageMobile : openPage)(page, 'Harbour log')
         const first = page.getByTestId('sortable-block').first()
         const before = await first.evaluate((el) => el.getBoundingClientRect().top)
@@ -737,6 +741,24 @@ test.describe('The current match and the find bar @pages @search', () => {
             return el.getBoundingClientRect().top
           })
         await expect.poll(top).toBeCloseTo(before, 0)
+      })
+
+      test('shows a match in a table at the top clear of the bar, from further down', async ({
+        page,
+      }) => {
+        await waitForBoot(page)
+        const table = '| lantern | oil |\n| --- | --- |\n| wick | brass |'
+        const lines = Array.from({ length: 12 }, (_, i) => `line ${i}`)
+        await seedHarbourLog(page, [table, ...lines, 'lantern last'])
+        await ('isMobile' in device ? openPageMobile : openPage)(page, 'Harbour log')
+        await openFind(page)
+        const input = page.getByTestId('in-page-find-input')
+        await input.fill('lantern last')
+        await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 1')
+        await expect.poll(() => inSight(page)).toBe(true)
+        await input.fill('lantern')
+        await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 2')
+        await expect.poll(() => inSight(page)).toBe(true)
       })
     })
   }

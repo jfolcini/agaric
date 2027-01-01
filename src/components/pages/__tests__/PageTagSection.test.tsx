@@ -234,7 +234,7 @@ describe('PageTagSection inherited chips (#1423)', () => {
     // Distinct styling + the data hook for the derived state.
     const chip = container.querySelector('[data-inherited="true"]')
     expect(chip).not.toBeNull()
-    expect(chip).toHaveClass('opacity-70')
+    expect(chip).toHaveClass('*:opacity-70')
     expect(chip).toHaveClass('border-dashed')
 
     // Perceivable beyond color: the propagation icon + screen-reader text

@@ -51,7 +51,7 @@ function InheritedTag({ tag }: { tag: TagEntry }) {
       asChild
       tone="outline"
       data-inherited="true"
-      className="gap-1 border-dashed italic opacity-70 cursor-pointer hover:bg-accent touch-hit-area"
+      className="gap-1 border-dashed italic *:opacity-70 cursor-pointer hover:bg-accent touch-hit-area"
     >
       <button type="button" {...useOpenTagProps(tag)}>
         <CornerDownRight aria-hidden="true" className="h-3 w-3" />
