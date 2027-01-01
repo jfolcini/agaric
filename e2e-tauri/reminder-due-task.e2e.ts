@@ -8,9 +8,9 @@
 // that never fires.
 //
 // The sink is the session bus: `dbus-monitor` sees the app's
-// `org.freedesktop.Notifications.Notify` call (notify-rust, `notifier.rs`)
-// whether or not a notification daemon answers it, and the summary is the
-// task's first line.
+// `org.freedesktop.Notifications.Notify` call (`notifier.rs`) whether or not a
+// notification daemon answers it, and the summary is the task's first line.
+// The sender has to stay on the bus: GNOME removes the notification with it.
 //
 // No wall-clock window: the reminder minute is the current one, so the next
 // run is already past it, and the task is due on that minute's date. Near
@@ -62,6 +62,7 @@ import {
   hhmm,
   notifications,
   reminderMinute,
+  senderIsOnTheBus,
   startNotifyMonitor,
   stopNotifyMonitor,
   waitForNotification,
@@ -192,6 +193,7 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
     expect(notifications().filter((n) => n.summary === TASK_A)).toEqual([
       { summary: TASK_A, body: 'Due today' },
     ])
+    expect(senderIsOnTheBus(TASK_A)).toBe(true)
   })
 
   it('speaks the UI language: a task due after a switch to Español is reminded in Spanish', async () => {

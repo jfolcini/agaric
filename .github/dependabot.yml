@@ -483,11 +483,11 @@ updates:
           - minor
           - patch
     ignore:
-      # 4.19 needs zbus 6, and `tauri-plugin-notification`, `-opener` and
-      # `-single-instance` need zbus 5, so two copies would ship. Drop this
-      # once those three are on zbus 6.
-      - dependency-name: 'notify-rust'
-        versions: ['>=4.19']
+      # `tauri-plugin-notification`, `-opener` and `-single-instance` need
+      # zbus 5, so a newer one beside it would ship two copies. Drop this once
+      # those three are on zbus 6.
+      - dependency-name: 'zbus'
+        versions: ['>=6']
       # Tauri, wry and tao need 0.62, and a newer one beside it ships two copies
       # and needs our window handle converted in `tray.rs`. Drop this once Tauri
       # moves, and move ours with it.

@@ -2,7 +2,7 @@
 //!
 //! Provides the minimal backend path for surfacing a due / scheduled task
 //! as a native OS notification through the platform notification backend
-//! (`notify-rust` directly on Linux, `tauri-plugin-notification` elsewhere).
+//! (D-Bus directly on Linux, `tauri-plugin-notification` elsewhere).
 //! [`notify_task`] fires one notification right now; it is the dispatch
 //! path for both the Settings "send test notification" button and the
 //! desktop reminder job in [`crate::reminders`], which owns the
@@ -31,8 +31,7 @@
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-// Used by the plugin dispatch path on macOS/Windows; Linux dispatches via
-// notify-rust directly (see `dispatch_linux_notification`).
+// Linux calls the notification daemon itself (see `dispatch_linux_notification`).
 #[cfg(not(target_os = "linux"))]
 use tauri_plugin_notification::NotificationExt;
 
@@ -118,24 +117,6 @@ pub(crate) async fn notify_task_inner<R: tauri::Runtime>(
 ) -> Result<(), AppError> {
     let (title, body) = prepare_notification(notification)?;
 
-    // Linux: dispatch via notify-rust directly on a dedicated OS thread.
-    //
-    // Observed (0.3.5, GNOME 46 / Wayland): the app's notifications never
-    // reach the FDO daemon — none appear in the notification center and a
-    // D-Bus monitor captures no `Notify` from the app, yet standalone
-    // notify-rust calls (same zbus/async-io backend) do appear. The plugin
-    // fires notify-rust's blocking `show()` via `tauri::async_runtime::spawn`
-    // and discards the `Result` (`let _ = …`), so the failure is swallowed and
-    // the IPC command still returns `Ok` (the user only sees the in-app
-    // "sent" toast). The most likely cause is notify-rust's async-io blocking
-    // call not driving to completion inside Tauri's async runtime.
-    //
-    // Running the blocking call on a plain `std::thread` makes dispatch
-    // independent of the surrounding runtime (verified to emit the `Notify`
-    // and land in the center). #702 keeps that thread detached so the native
-    // call cannot pin shutdown. #3266 delivers its result through a Tokio
-    // oneshot awaited under `tokio::time::timeout`, so waiting yields the
-    // runtime worker; a real failure still surfaces to the caller / logs.
     #[cfg(target_os = "linux")]
     {
         let _ = app; // plugin handle unused on this path
@@ -271,110 +252,97 @@ pub async fn hand_over_reminders<R: tauri::Runtime>(
     .map_err(sanitize_internal_error)
 }
 
-/// Upper bound on how long we wait for the dedicated notification thread to
-/// finish before giving up. #702: a hung D-Bus / FDO daemon can leave
-/// `notify-rust`'s blocking `show()` parked forever. The async receiver wait
-/// yields its Tokio worker and expires after this duration. Expiry stops only
-/// the caller's wait: the detached OS thread is not cancellable and can remain
-/// parked indefinitely if the daemon never recovers. 5s is generously above a
-/// healthy daemon's sub-millisecond `Notify` round-trip.
+/// How long the notification daemon may take to answer. #702: a hung one must
+/// not hold up the reminder job or the Settings button.
 #[cfg(target_os = "linux")]
 const LINUX_NOTIFY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Dispatch an OS notification on Linux via `notify-rust`, with its blocking
-/// call off the Tokio runtime. See [`notify_task_inner`] for why the plugin
-/// path is bypassed.
+/// The session-bus connection every notification is sent on, kept until Agaric
+/// exits. GNOME removes an app's notifications as soon as the connection that
+/// sent them is gone, so one opened per notification showed it for a few
+/// milliseconds. Quitting Agaric takes them away for the same reason; hiding
+/// the window does not.
+#[cfg(target_os = "linux")]
+static SESSION_BUS: tokio::sync::Mutex<Option<zbus::Connection>> =
+    tokio::sync::Mutex::const_new(None);
+
+/// [`SESSION_BUS`], opened on first use and again once the bus has closed it.
+#[cfg(target_os = "linux")]
+async fn session_bus() -> zbus::Result<zbus::Connection> {
+    let mut kept = SESSION_BUS.lock().await;
+    if let Some(bus) = kept.as_ref().filter(|bus| !bus.is_closed()) {
+        return Ok(bus.clone());
+    }
+    Ok(kept.insert(zbus::Connection::session().await?).clone())
+}
+
+/// Send a notification to the Linux desktop's daemon.
 ///
-/// The dedicated-thread workaround is kept (it's what makes the
-/// blocking `show()` independent of the surrounding async runtime), but the
-/// thread is **detached** and its result delivered over a Tokio oneshot. The
-/// receiver is awaited under [`tokio::time::timeout`], so a hung notification
-/// daemon cannot park the calling Tokio worker. Timeout returns an error but
-/// cannot cancel the native call; its detached OS thread may remain parked.
+/// Not through the plugin: it keeps a connection too, but it drops the daemon's
+/// error, never reconnects, and names no desktop file.
 #[cfg(target_os = "linux")]
 async fn dispatch_linux_notification(title: String, body: Option<String>) -> Result<(), AppError> {
-    spawn_and_wait_notification(LINUX_NOTIFY_TIMEOUT, move || {
-        let mut n = notify_rust::Notification::new();
-        n.summary(&title);
-        if let Some(body) = &body {
-            n.body(body);
-        }
-        // Associate with the installed `agaric.desktop` so GNOME shows the
-        // app icon, lists it under per-app notification settings, and
-        // retains it in the notification center.
-        n.hint(notify_rust::Hint::DesktopEntry("agaric".to_string()));
-        n.show().map(|_| ()).map_err(|e| e.to_string())
+    let desktop_file = desktop_file_id(
+        std::env::var_os("SNAP_NAME").as_deref(),
+        std::env::var_os("APPIMAGE").as_deref(),
+    );
+    let hints = std::collections::HashMap::from([(
+        "desktop-entry",
+        zbus::zvariant::Value::from(desktop_file),
+    )]);
+    // app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout
+    let notification = (
+        "Agaric",
+        0_u32,
+        "",
+        title,
+        body.unwrap_or_default(),
+        Vec::<&str>::new(),
+        hints,
+        -1_i32,
+    );
+    let sent = tokio::time::timeout(LINUX_NOTIFY_TIMEOUT, async {
+        session_bus()
+            .await?
+            .call_method(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "Notify",
+                &notification,
+            )
+            .await
     })
-    .await
-}
-
-/// Run `work` on a dedicated, **detached** OS thread and wait at most
-/// `timeout` for its result over an async oneshot.
-///
-/// Split from [`dispatch_linux_notification`] so the timeout / hang-guard
-/// behaviour is unit-testable without a live D-Bus daemon: a test can
-/// pass controlled work and assert the async caller stays schedulable while it
-/// waits, without depending on a live D-Bus daemon.
-///
-/// On timeout the worker thread is left running (detached). If the underlying
-/// call eventually unblocks, sending fails harmlessly because the receiver has
-/// gone; if it never unblocks, that OS thread remains parked.
-#[cfg(target_os = "linux")]
-async fn spawn_and_wait_notification<F>(
-    timeout: std::time::Duration,
-    work: F,
-) -> Result<(), AppError>
-where
-    F: FnOnce() -> Result<(), String> + Send + 'static,
-{
-    let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
-    std::thread::Builder::new()
-        .name("os-notify".into())
-        .spawn(move || {
-            send_notification_result(tx, work);
-        })
-        .map_err(|e| {
-            AppError::InvalidOperation(format!("failed to spawn notification thread: {e}"))
-        })?;
-
-    wait_for_notification_result(timeout, rx).await
-}
-
-#[cfg(target_os = "linux")]
-fn send_notification_result<F>(tx: tokio::sync::oneshot::Sender<Result<(), String>>, work: F)
-where
-    F: FnOnce() -> Result<(), String>,
-{
-    // If the receiver has already given up (timeout or cancellation), log and
-    // drop the result. The detached thread then exits cleanly.
-    if tx.send(work()).is_err() {
-        tracing::debug!("OS notification result receiver dropped before the worker completed");
+    .await;
+    match sent {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(e)) => Err(AppError::InvalidOperation(format!(
+            "failed to dispatch OS notification: {e}"
+        ))),
+        Err(_) => Err(AppError::InvalidOperation(
+            "notification dispatch timed out".into(),
+        )),
     }
 }
 
+/// The name, without `.desktop`, of the desktop file this copy of Agaric is
+/// installed with. While the window is hidden GNOME finds the app by this, for
+/// the notification's name, icon and what a click on it opens; the app name it
+/// tries next fits only the `.deb` and the `.rpm`.
 #[cfg(target_os = "linux")]
-async fn wait_for_notification_result(
-    timeout: std::time::Duration,
-    rx: tokio::sync::oneshot::Receiver<Result<(), String>>,
-) -> Result<(), AppError> {
-    match tokio::time::timeout(timeout, rx).await {
-        Ok(Ok(Ok(()))) => Ok(()),
-        Ok(Ok(Err(e))) => Err(AppError::InvalidOperation(format!(
-            "failed to dispatch OS notification: {e}"
-        ))),
-        Err(_) => {
-            tracing::warn!(
-                timeout_secs = timeout.as_secs(),
-                "OS notification dispatch timed out (notification daemon unresponsive); \
-                 giving up the async wait; the detached OS thread may remain parked"
-            );
-            Err(AppError::InvalidOperation(
-                "notification dispatch timed out".into(),
-            ))
-        }
-        Ok(Err(_)) => Err(AppError::InvalidOperation(
-            "notification dispatch thread exited without a result".into(),
-        )),
+fn desktop_file_id(
+    snap_name: Option<&std::ffi::OsStr>,
+    appimage: Option<&std::ffi::OsStr>,
+) -> &'static str {
+    if crate::is_agaric_snap(snap_name) {
+        // snapd puts the snap's name before that of `packaging/snap/agaric.desktop`.
+        "agaric_agaric"
+    } else if appimage.is_some_and(|path| !path.is_empty()) {
+        // `appimage_integration` writes it.
+        "agaric"
+    } else {
+        // The `.deb` and the `.rpm` name it after `productName`.
+        "Agaric"
     }
 }
 
@@ -488,167 +456,228 @@ mod tests {
         assert_eq!(parsed.block_id, None);
     }
 
-    // -- #702/#3266: detached-thread async wait --------------------------
+    // -- Linux: the session bus ------------------------------------------
 
+    /// The bus is `dbus-daemon`, and the test is the notification daemon on it.
     #[cfg(target_os = "linux")]
-    #[tokio::test]
-    async fn notify_dispatch_returns_worker_result_when_fast() {
-        let timeout = std::time::Duration::from_secs(5);
-        let ok = spawn_and_wait_notification(timeout, || Ok(())).await;
-        assert!(ok.is_ok(), "fast success must propagate, got {ok:?}");
+    mod on_a_session_bus {
+        use super::*;
+        use futures_util::StreamExt as _;
+        use std::collections::HashMap;
+        use std::io::BufRead as _;
+        use std::process::{Child, Command, Stdio};
+        use zbus::zvariant::OwnedValue;
+        use zbus::{Connection, Message, MessageStream};
 
-        let err = spawn_and_wait_notification(timeout, || Err("daemon said no".to_string())).await;
-        match err {
-            Err(AppError::InvalidOperation(msg)) => {
-                assert!(
-                    msg.contains("daemon said no"),
-                    "error text propagated: {msg}"
-                );
-            }
-            other => panic!("fast failure must propagate as InvalidOperation, got {other:?}"),
-        }
-    }
-
-    /// Awaiting a parked native worker must yield a single-threaded
-    /// Tokio runtime. The sibling future releases the OS worker only after one
-    /// runtime turn; a synchronous receive would prevent that release, hit the
-    /// five-second error path, and make this assertion fail. No elapsed-time
-    /// threshold is involved.
-    #[cfg(target_os = "linux")]
-    #[tokio::test(flavor = "current_thread")]
-    async fn notify_dispatch_wait_keeps_current_thread_runtime_responsive() {
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel::<()>();
-        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
-        let waiting = spawn_and_wait_notification(std::time::Duration::from_secs(5), move || {
-            started_tx
-                .send(())
-                .expect("signal that notification worker started");
-            release_rx
-                .recv()
-                .map_err(|error| format!("release worker: {error}"))?;
-            Ok(())
-        });
-        let release = async move {
-            started_rx
-                .await
-                .expect("notification worker must signal startup");
-            tokio::task::yield_now().await;
-            release_tx.send(()).expect("release notification worker");
-        };
-
-        let (result, ()) = tokio::join!(waiting, release);
-        assert!(
-            result.is_ok(),
-            "async wait must let the sibling release future run: {result:?}"
+        /// `Notify`'s arguments.
+        type Notify = (
+            String,
+            u32,
+            String,
+            String,
+            String,
+            Vec<String>,
+            HashMap<String, OwnedValue>,
+            i32,
         );
-    }
 
-    #[cfg(target_os = "linux")]
-    #[tokio::test(start_paused = true)]
-    async fn notify_dispatch_timeout_is_reported_with_virtual_time() {
-        let timeout = std::time::Duration::from_secs(5);
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel::<()>();
-        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
-        let (finished_tx, finished_rx) = tokio::sync::oneshot::channel::<()>();
-        let waiting = tokio::spawn(spawn_and_wait_notification(timeout, move || {
-            started_tx
-                .send(())
-                .expect("signal that notification worker started");
-            release_rx
-                .recv()
-                .map_err(|error| format!("release worker: {error}"))?;
-            finished_tx
-                .send(())
-                .expect("signal that notification worker finished");
-            Ok(())
-        }));
-
-        started_rx
-            .await
-            .expect("notification worker must signal startup");
-        tokio::time::advance(timeout).await;
-        let result = waiting.await.expect("notification wait task must join");
-        match result {
-            Err(AppError::InvalidOperation(message)) => {
-                assert!(message.contains("timed out"), "timeout error: {message}");
+        /// Run `scenario`, the body of `test`, in a process of its own: the bus
+        /// address comes from the environment, which the other tests share.
+        fn in_its_own_process(test: &str, scenario: impl Future<Output = ()>) {
+            const CHILD: &str = "AGARIC_TEST_NOTIFIER_CHILD";
+            const PASSED: i32 = 7;
+            if std::env::var_os(CHILD).is_some() {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(scenario);
+                std::process::exit(PASSED);
             }
-            other => panic!("pending sender must time out, got {other:?}"),
+            let dir = tempfile::tempdir().unwrap();
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "--nocapture"])
+                .arg(format!(
+                    "commands::notifier::tests::on_a_session_bus::{test}"
+                ))
+                .env(CHILD, "1")
+                .env(
+                    "DBUS_SESSION_BUS_ADDRESS",
+                    format!("unix:path={}", dir.path().join("bus").display()),
+                )
+                .env_remove("SNAP_NAME")
+                .env_remove("APPIMAGE")
+                .status()
+                .unwrap();
+            assert_eq!(child.code(), Some(PASSED), "{test}: {child}");
         }
 
-        release_tx.send(()).expect("release timed-out worker");
-        finished_rx
-            .await
-            .expect("timed-out notification worker must exit");
-    }
+        /// Stops when dropped.
+        struct Bus(Child);
 
-    #[cfg(target_os = "linux")]
-    #[tokio::test]
-    async fn notify_dispatch_disconnected_sender_is_reported() {
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        drop(tx);
-        let result = wait_for_notification_result(std::time::Duration::from_secs(5), rx).await;
-        match result {
-            Err(AppError::InvalidOperation(message)) => assert!(
-                message.contains("exited without a result"),
-                "disconnect error: {message}"
-            ),
-            other => panic!("dropped sender must report disconnect, got {other:?}"),
+        impl Drop for Bus {
+            fn drop(&mut self) {
+                self.0.kill().unwrap();
+                self.0.wait().unwrap();
+            }
+        }
+
+        impl Bus {
+            fn start() -> Self {
+                let address = std::env::var("DBUS_SESSION_BUS_ADDRESS").unwrap();
+                let mut daemon = Command::new("dbus-daemon")
+                    .args(["--session", "--nofork", "--print-address"])
+                    .arg(format!("--address={address}"))
+                    .stdout(Stdio::piped())
+                    .spawn()
+                    .expect("dbus-daemon, from the Debian package of that name");
+                // It says its address once it listens.
+                let mut said = String::new();
+                std::io::BufReader::new(daemon.stdout.take().unwrap())
+                    .read_line(&mut said)
+                    .unwrap();
+                assert!(said.starts_with("unix:path="), "dbus-daemon said {said:?}");
+                Self(daemon)
+            }
+        }
+
+        /// The connection that is the notification daemon, and what it receives.
+        async fn notification_daemon() -> (Connection, MessageStream) {
+            let daemon = Connection::session().await.unwrap();
+            let received = MessageStream::from(&daemon);
+            daemon
+                .request_name("org.freedesktop.Notifications")
+                .await
+                .unwrap();
+            (daemon, received)
+        }
+
+        async fn next_notify(received: &mut MessageStream) -> Message {
+            loop {
+                let message = received.next().await.unwrap().unwrap();
+                if message.header().member().is_some_and(|m| m == "Notify") {
+                    return message;
+                }
+            }
+        }
+
+        async fn notify(title: &str) -> Result<(), AppError> {
+            let app = tauri::test::mock_app();
+            notify_task_inner(app.handle(), &n(title, Some("Due today"))).await
+        }
+
+        /// Notify `title`, have the daemon answer, and say who sent it.
+        async fn notify_answered(
+            title: &str,
+            daemon: &Connection,
+            received: &mut MessageStream,
+        ) -> (String, Notify) {
+            let ((), message) = tokio::try_join!(notify(title), async {
+                let message = next_notify(received).await;
+                daemon.reply(&message.header(), &1_u32).await.unwrap();
+                Ok(message)
+            })
+            .unwrap();
+            let sender = message.header().sender().unwrap().to_string();
+            (sender, message.body().deserialize().unwrap())
+        }
+
+        #[test]
+        fn a_notification_keeps_its_sender_on_the_bus() {
+            in_its_own_process("a_notification_keeps_its_sender_on_the_bus", async {
+                let _bus = Bus::start();
+                let (daemon, mut received) = notification_daemon().await;
+
+                let (first, notification) =
+                    notify_answered("Pay rent", &daemon, &mut received).await;
+                let (second, _) = notify_answered("Water plants", &daemon, &mut received).await;
+
+                // The bus gives no name out twice, so this is one connection.
+                assert_eq!(first, second);
+                let owned = zbus::fdo::DBusProxy::new(&daemon)
+                    .await
+                    .unwrap()
+                    .name_has_owner(first.as_str().try_into().unwrap())
+                    .await
+                    .unwrap();
+                assert!(owned, "{first} left the bus, and GNOME its notifications");
+
+                let (_, _, _, summary, body, _, hints, _) = notification;
+                assert_eq!((summary.as_str(), body.as_str()), ("Pay rent", "Due today"));
+                let desktop_file: &str = hints["desktop-entry"].downcast_ref().unwrap();
+                assert_eq!(desktop_file, "Agaric");
+            });
+        }
+
+        #[test]
+        fn notifications_go_on_after_the_bus_or_the_daemon_restarts() {
+            in_its_own_process(
+                "notifications_go_on_after_the_bus_or_the_daemon_restarts",
+                async {
+                    let bus = Bus::start();
+                    let (daemon, mut received) = notification_daemon().await;
+                    notify_answered("Pay rent", &daemon, &mut received).await;
+                    let kept = SESSION_BUS.lock().await.clone().unwrap();
+                    drop(bus);
+                    kept.closed().await;
+
+                    let _bus = Bus::start();
+                    let (daemon, mut received) = notification_daemon().await;
+                    notify_answered("Water plants", &daemon, &mut received).await;
+
+                    daemon
+                        .release_name("org.freedesktop.Notifications")
+                        .await
+                        .unwrap();
+                    let (daemon, mut received) = notification_daemon().await;
+                    let (sent, ()) = tokio::join!(notify("Refused"), async {
+                        let message = next_notify(&mut received).await;
+                        daemon
+                            .reply_error(
+                                &message.header(),
+                                "org.freedesktop.DBus.Error.Failed",
+                                &"no screen",
+                            )
+                            .await
+                            .unwrap();
+                    });
+                    let error = sent.unwrap_err();
+                    assert!(
+                        matches!(&error, AppError::InvalidOperation(m) if m.contains("no screen")),
+                        "got {error:?}"
+                    );
+                },
+            );
+        }
+
+        #[test]
+        fn a_daemon_that_hangs_is_given_up_on() {
+            in_its_own_process("a_daemon_that_hangs_is_given_up_on", async {
+                let _bus = Bus::start();
+                let (_daemon, mut received) = notification_daemon().await;
+                let (sent, ()) = tokio::join!(notify("Pay rent"), async {
+                    next_notify(&mut received).await;
+                    tokio::time::pause();
+                });
+                let error = sent.unwrap_err();
+                assert!(
+                    matches!(&error, AppError::InvalidOperation(m) if m.contains("timed out")),
+                    "got {error:?}"
+                );
+            });
         }
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn notification_worker_tolerates_disconnected_receiver() {
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        drop(rx);
-        let work_ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let work_ran_in_worker = std::sync::Arc::clone(&work_ran);
-
-        send_notification_result(tx, move || {
-            work_ran_in_worker.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok(())
-        });
-
-        assert!(
-            work_ran.load(std::sync::atomic::Ordering::SeqCst),
-            "worker must complete even when its receiver was cancelled"
-        );
-    }
-
-    #[cfg(target_os = "linux")]
-    #[tokio::test]
-    async fn cancelling_notification_wait_drops_receiver_and_worker_can_exit() {
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel::<()>();
-        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
-        let (finished_tx, finished_rx) = tokio::sync::oneshot::channel::<()>();
-        let waiting = tokio::spawn(spawn_and_wait_notification(
-            std::time::Duration::from_secs(5),
-            move || {
-                started_tx
-                    .send(())
-                    .expect("signal that notification worker started");
-                release_rx
-                    .recv()
-                    .map_err(|error| format!("release worker: {error}"))?;
-                finished_tx
-                    .send(())
-                    .expect("signal that notification worker finished");
-                Ok(())
-            },
-        ));
-
-        started_rx
-            .await
-            .expect("notification worker must signal startup");
-        waiting.abort();
-        let join_error = waiting
-            .await
-            .expect_err("aborted notification wait must be cancelled");
-        assert!(join_error.is_cancelled(), "join error: {join_error}");
-
-        release_tx.send(()).expect("release cancelled worker");
-        finished_rx
-            .await
-            .expect("cancelled notification worker must exit");
+    fn each_linux_package_names_its_own_desktop_file() {
+        let id = |snap: Option<&str>, appimage: Option<&str>| {
+            desktop_file_id(snap.map(AsRef::as_ref), appimage.map(AsRef::as_ref))
+        };
+        assert_eq!(id(None, None), "Agaric");
+        assert_eq!(id(None, Some("/home/u/Agaric.AppImage")), "agaric");
+        assert_eq!(id(Some("agaric"), None), "agaric_agaric");
+        // Started from a terminal in another snap.
+        assert_eq!(id(Some("code"), None), "Agaric");
     }
 }
