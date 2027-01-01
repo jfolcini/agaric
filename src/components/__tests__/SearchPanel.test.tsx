@@ -41,6 +41,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSearchHistoryStore } from '@/stores/search-history'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 // The per-group result listbox is now virtualized
@@ -2926,5 +2927,60 @@ describe('SearchPanel', () => {
       expect(resultIds()).toEqual(['B_NOTES', 'B_PROJECTS'])
       expect(screen.queryByTestId('search-typing-indicator')).not.toBeInTheDocument()
     })
+  })
+})
+
+// A caret stored for a query that did not change has no commit to consume it, and must not be left
+// for the next letter.
+describe('SearchPanel: a query set to what the field already holds (#8320)', () => {
+  const input = () => screen.getByPlaceholderText(t('search.searchPlaceholder'))
+
+  afterEach(() => {
+    useCommandPaletteStore.setState({ pendingViewQuery: null })
+  })
+
+  it('keeps the letters in order after an empty handoff into an empty field', async () => {
+    useCommandPaletteStore.setState({ pendingViewQuery: '' })
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+
+    await user.type(input(), 'garden')
+
+    expect(input()).toHaveValue('garden')
+  })
+
+  it('keeps the letters in order after ArrowDown on the empty field', async () => {
+    useSearchHistoryStore.setState({ bySpace: { SPACE_TEST: ['alpha'] } })
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+
+    await user.type(input(), '{ArrowDown}garden')
+
+    expect(input()).toHaveValue('garden')
+  })
+
+  it('leaves the caret to the typing after the recalled entry is picked from the list', async () => {
+    useSearchHistoryStore.setState({ bySpace: { SPACE_TEST: ['alpha'] } })
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+    await user.type(input(), '{ArrowUp}')
+    await user.click(screen.getByTestId('search-history-entry-0'))
+
+    await user.type(input(), 'xy', { initialSelectionStart: 0, initialSelectionEnd: 0 })
+
+    expect(input()).toHaveValue('xyalpha')
+  })
+
+  it('leaves the caret to the typing after a completion equal to the word', async () => {
+    const user = userEvent.setup()
+    render(<SearchPanel />)
+    await user.type(input(), 'state:TODO x')
+    await user.type(input(), '{ArrowLeft}', { initialSelectionStart: 11 })
+    await screen.findByTestId('autocomplete-item-TODO')
+    await user.keyboard('{Enter}')
+
+    await user.keyboard('ab')
+
+    expect(input()).toHaveValue('state:TODOab x')
   })
 })
