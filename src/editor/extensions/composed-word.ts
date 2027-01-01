@@ -34,6 +34,11 @@ function deleteChip(view: EditorView): boolean {
   return true
 }
 
+/** Whether the page's caret is in a chip's own text. */
+const isCaretInChip = () =>
+  getSelection()?.focusNode?.parentElement?.closest('.ProseMirror [contenteditable="false"]') !=
+  null
+
 export const ComposedWord = Extension.create({
   name: 'composedWord',
   addProseMirrorPlugins() {
@@ -73,10 +78,10 @@ export const ComposedWord = Extension.create({
           },
           destroy: forget,
         }),
-        appendTransaction(_trs, old, { doc, selection, tr }) {
+        appendTransaction(_trs, old, { selection, tr }) {
           const caret = old.selection.empty ? old.selection.from : -1
           const beside = caret === selection.from || caret === selection.to
-          if (!edited || old.doc !== doc || !beside || !('node' in selection)) return null
+          if (!edited || !beside || !('node' in selection) || !isCaretInChip()) return null
           // Once: the keyboard's own way of moving the caret, sent after, is no edit's.
           edited = false
           return tr.setSelection(TextSelection.create(tr.doc, caret))
@@ -90,10 +95,7 @@ export const ComposedWord = Extension.create({
             mousedown: pressed,
             beforeinput(view, event) {
               edited = true
-              // A field in a chip deletes its own text.
-              if (event.inputType !== 'deleteContentBackward' || event.target !== view.dom)
-                return false
-              if (!deleteChip(view)) return false
+              if (event.inputType !== 'deleteContentBackward' || !deleteChip(view)) return false
               event.preventDefault()
               return true
             },

@@ -92,12 +92,13 @@ async function main() {
   await waitFor("an emoji picked for ':smi' did not read 'go 🥰ok'", labelled('go 🥰ok'))
   console.log('OK: a picked emoji takes the word being composed, and typing goes on behind it')
 
-  const page = (n) => n.label.includes('pict') && !n.label.includes('[[')
-  await write('go [[', 'pict', page, 'ok')
+  const page = (word) => (n) => n.label.includes(word) && !n.label.includes('[[')
+  await write('go [[', 'pict', page('pict'), 'ok')
   await waitFor("'ok' typed behind a picked link did not read 'ok'", labelled('ok'))
   console.log('OK: a picked link takes the word being composed, and typing goes on behind it')
 
-  await write('up [[', 'pict', page, `${DELETE}ok`)
+  // A word of its own: the line above shows the first link.
+  await write('up [[', 'rose', page('rose'), `${DELETE}ok`)
   await waitFor('Backspace behind a link did not delete the link', labelled('up ok'))
   console.log("OK: the keyboard's Backspace behind a link deletes the link")
 }

@@ -23,10 +23,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+let mount: (content: string) => void
+
 async function blockEditor(content: string): Promise<Editor> {
   const hook = renderHook(() => useRovingEditor({}))
   await waitFor(() => expect(hook.result.current.editor).not.toBeNull())
-  hook.result.current.mount('01BLOCK0000000000000000001', content)
+  mount = (text) => hook.result.current.mount('01BLOCK0000000000000000001', text)
+  mount(content)
   return hook.result.current.editor as Editor
 }
 
@@ -81,6 +84,19 @@ describe.each([
 
     expect(editor.view.dom).not.toHaveAttribute('inputmode')
     expect(editor.view.composing).toBe(false)
+
+    await compose('go smil')
+    editor.commands.insertContentAt({ from: 4, to: 8 }, '🥰')
+    expect(editor.view.dom).toHaveAttribute('inputmode', 'text')
+  })
+
+  it('the keyboard goes on once its word is over', async () => {
+    await start(open, 'go sm')
+    await compose('go smi')
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    editor.commands.insertContentAt({ from: 4, to: 7 }, '🥰')
+
+    expect(editor.view.dom).toHaveAttribute('inputmode', 'text')
   })
 })
 
@@ -121,6 +137,8 @@ describe('the caret Chromium puts in a chip', () => {
   /** What ProseMirror makes of it, with the caret at `caret` before. */
   const selectChip = (caret: number) => {
     editor.commands.setTextSelection(caret)
+    const title = editor.view.dom.querySelector('[data-type="block-link"]')?.lastChild
+    getSelection()?.collapse(title?.firstChild ?? null, 1)
     const { state } = editor.view
     editor.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, 4)))
     return editor.state.selection.toJSON()
@@ -141,12 +159,11 @@ describe('the caret Chromium puts in a chip', () => {
     expect(selectChip(2)).toEqual(chip)
   })
 
-  it('selects a chip put in and selected at once', () => {
-    editor.commands.setTextSelection(4)
-    const { tr, schema } = editor.state
-    tr.insert(4, schema.node('block_link', { id: PAGE_ID }))
-    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 4)))
-    expect(editor.state.selection.toJSON()).toEqual(chip)
+  // As a tap on an equation in another block does: the editor moves there, and the field opens.
+  it('selects the equation of the block the editor moved to', () => {
+    mount('$x$')
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)))
+    expect(editor.state.selection.toJSON()).toEqual({ type: 'node', anchor: 1 })
   })
 
   it.each(['keydown', 'mousedown'])('selects the chip after a %s', (type) => {

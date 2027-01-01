@@ -10,6 +10,6 @@ There were two causes, and a third fault beside them.
 
 **The caret in a chip.** After an edit Chromium puts the caret back by counting characters, a chip's text included. ProseMirror read a caret in a chip as the chip selected, so Backspace on a letter or a space behind a chip closed the editor, or the next letter replaced the chip. The caret goes back beside the chip.
 
-Only a real keyboard shows the first two, so the red is `scripts/android-e2e-pick-while-composing.mjs`, in the lane that ran already. On `main`'s app it stops at `go 🥰smi`. Three traps in writing it: `uiautomator dump --windows` names the keys only at times, and can leave the whole letter block out, so the keys are worked out from the keyboard's frame, read once; text from `input text` reaches the keyboard late, and a key pressed right behind it lands in the wrong place; the dump writes an emoji by its number.
+Only a real keyboard shows the first two, so the red is `scripts/android-e2e-pick-while-composing.mjs`, in the lane that ran already. On `main`'s app the first line reads `go 🥰smiok`. Three traps in writing it: `uiautomator dump --windows` names the keys only at times, and can leave the whole letter block out, so the keys are worked out from the keyboard's frame, read once; text from `input text` reaches the keyboard late, and a key pressed right behind it lands in the wrong place; the dump writes an emoji by its number.
 
 Each part of `composed-word.ts` was broken with `just falsify` and seen red in `composed-word.test.ts`.
