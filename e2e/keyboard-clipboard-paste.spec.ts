@@ -210,6 +210,7 @@ test.describe('lines from a keyboard’s clipboard are pasted (#8277) @editor @p
     await expect
       .poll(() => backendTexts(page, pageId))
       .toEqual(['Above', 'Apples', 'Plums', 'next'])
+    await expect(blockEditor(page)).toContainText('Plums')
     await commit(page, 'X')
     await expect(blockEditor(page)).toContainText(LAST)
   })
