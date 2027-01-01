@@ -9,14 +9,14 @@ const log = (s) => { console.log(s); appendFileSync(`${OUT}/report.txt`, `${s}\n
 const ADD = english('action.addBlock')
 const ROWS = [{ k: 'qwertyuiop', i: 0 }, { k: 'asdfghjkl', i: 0.5 }, { k: 'zxcvbnm', i: 1.5 }]
 let kb
-async function press(keys) {
+async function press(keys, rest = 1500) {
   kb ??= await waitFor('no keyboard', (n) => n.filter((x) => x.id === `${KEYBOARD}:id/keyboard_view`)[1], KEYBOARD)
   for (const key of keys) {
     const row = ROWS.findIndex(({ k }) => k.includes(key))
     const w = (2 * (kb.x - kb.left)) / 10, h = (kb.bottom - kb.top) / 4
     tap({ x: Math.round(kb.left + (ROWS[row].k.indexOf(key) + ROWS[row].i + 0.5) * w), y: Math.round(kb.top + (row + 0.5) * h) })
   }
-  await sleep(1500)
+  await sleep(rest)
 }
 const RECORD = `
 if(window.__rec)return 1;window.__rec=1;window.__ev=[];
@@ -148,18 +148,19 @@ const LINES = {
 const ED = 'document.activeElement.editor'
 const HTML = "return document.activeElement.querySelector('p').innerHTML.replace(/<span class=\"md-reveal[^]*?<\\/span>/g,'').replace(/ (class|target|rel|data-testid)=\"[^\"]*\"/g,'')"
 const tally = {}
-for (let i = 0; i < 40; i++) {
-  const kind = Object.keys(LINES)[i % 4], back = i % 8 > 3
+for (let i = 0; i < 56; i++) {
+  const kind = Object.keys(LINES)[i % 4], back = i % 8 > 3, quick = i >= 24, rest = quick ? 250 : 1500
   try {
     await newLine()
     await js(`${ED}.commands.setContent({type:'doc',content:[{type:'paragraph',content:${JSON.stringify(LINES[kind])}}]},{emitUpdate:true});${ED}.commands.setTextSelection(14);${ED}.view.focus();return 1`)
     await sleep(1500)
     await js('__ev.length=0;return 1')
-    await press('s'); await press('h')
-    if (back) { const h = (kb.bottom - kb.top) / 4, w = (2 * (kb.x - kb.left)) / 10; tap({ x: Math.round(2 * kb.x - kb.left - 0.6 * w), y: Math.round(kb.top + 2.5 * h) }); await sleep(1500); await press('k') }
+    await press('s', rest); await press('h', rest)
+    if (back) { const h = (kb.bottom - kb.top) / 4, w = (2 * (kb.x - kb.left)) / 10; tap({ x: Math.round(2 * kb.x - kb.left - 0.6 * w), y: Math.round(kb.top + 2.5 * h) }); await sleep(rest); await press('k', rest) }
+    if (quick) await sleep(1500)
     const text = await js(`return ${ED}.getText()`), html = await js(HTML), up = shown(), ev = await js('return __ev.slice()')
     const ok = text === `see importants${back ? 'k' : 'h'}${['more', 'half'].includes(kind) ? ' more' : ''}`
-    const key = `${kind}${back ? ' with Backspace' : ''}`; tally[key] ??= [0, 0]; tally[key][ok ? 0 : 1]++
+    const key = `${kind}${back ? ' with Backspace' : ''}${quick ? ', quick' : ''}`; tally[key] ??= [0, 0]; tally[key][ok ? 0 : 1]++
     log(`${ok ? 'ok ' : 'BAD'} ${i} ${key} keyboard=${up} '${text}' ${html}`)
     if (i < 8 || !ok) for (const e of ev) log(`    ${e}`)
     await js('document.activeElement.blur();return 1'); await sleep(1200)
