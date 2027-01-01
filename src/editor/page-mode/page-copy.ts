@@ -30,7 +30,7 @@ import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 
-/** The last cut made in a page's editor, `copy` on the clipboard: the blocks it took whole, and it as ProseMirror's HTML. */
+/** The last cut made in a page's editor, `copy` on the clipboard: the blocks its first paste moves, and it as ProseMirror's HTML. */
 let lastPageCut: {
   view: EditorView
   copy: CopiedForms | null
@@ -41,17 +41,17 @@ let lastPageCut: {
 
 /**
  * `ids`, none where it was parts of blocks, were cut as `slice`, `documentText` on the clipboard.
- * `whole` are the blocks a cut of parts took whole.
+ * `moved` are the blocks that only its first paste moves: a later one copies them, files and all.
  */
 function rememberPageCut(
   view: EditorView,
   documentText: string,
   ids: string[],
   slice: Slice,
-  whole = ids,
+  moved = ids,
 ) {
   const html = view.serializeForClipboard(slice).dom.innerHTML
-  lastPageCut = { view, copy: lastCopied(), documentText, ids: whole, html }
+  lastPageCut = { view, copy: lastCopied(), documentText, ids: moved, html }
   rememberCut(ids, documentText)
 }
 
@@ -252,11 +252,13 @@ export function pageCopy(
         const range = wholeBlocks(state)
         const slice = state.selection.content()
         if (range !== null) return rememberPageCut(view, text, rootsIn(state, range), slice)
-        const whole = selectedBlocks(state).flatMap(({ id, whole: all }) => (all ? [id] : []))
+        const withFiles = selectedBlocks(state).flatMap(({ id, whole }) =>
+          whole && tasks?.attachmentsOf(id).length ? [id] : [],
+        )
         const first = blockIdOf(state.doc.child(state.selection.$from.index(0))) ?? ''
         // Closed, so that a block with files stays one where it lands: in another's text they have no place.
-        const closed = whole.includes(first) && tasks?.attachmentsOf(first).length
-        rememberPageCut(view, text, [], closed ? new Slice(slice.content, 0, 0) : slice, whole)
+        const closed = withFiles.includes(first)
+        rememberPageCut(view, text, [], closed ? new Slice(slice.content, 0, 0) : slice, withFiles)
       },
       ownHtml,
     }),

@@ -687,6 +687,32 @@ describe('whole blocks cut and pasted in their page (#7964)', () => {
     ])
   })
 
+  it('without files, cut with parts of others, paste as the same text each time', () => {
+    const { ed } = openRows([
+      ['one more', 0],
+      ['two', 0],
+      ['three four', 0],
+      ['last', 0],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 4), to: posIn(ed, 2, 5) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    ed.commands.setTextSelection(posIn(ed, 1, 'last'.length))
+
+    send(ed, 'paste', data)
+    send(ed, 'paste', data)
+
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      'one  four',
+      'lastmore',
+      'two',
+      'threemore',
+      'two',
+      'three',
+    ])
+    expect(routed).toEqual([])
+  })
+
   it('come from a deeper level to that of the line', async () => {
     const page = openRows([
       ['top', 0],
