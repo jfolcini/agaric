@@ -65,6 +65,16 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Takes the text other apps hand over, and gives it to MainActivity. It has a task of
+             its own where no other app's is there for it, never Agaric's. -->
+        <activity
+            android:name=".TextEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <!-- #6555: Agaric in the share sheet for plain text. MainActivity keeps the
                  text for the web layer, which opens Quick Capture holding it. -->
             <intent-filter>

@@ -101,7 +101,8 @@ import java.util.concurrent.atomic.AtomicReference
  * WHAT ANOTHER APP OR A SHORTCUT ASKS FOR: THE `ShareBridge` (#6555, #7613)
  * --------------------------------------------------------------------------
  * The manifest puts Agaric in the share sheet for `text/plain` (`ACTION_SEND`)
- * and in the menu over selected text (`ACTION_PROCESS_TEXT`); the shortcuts
+ * and in the menu over selected text (`ACTION_PROCESS_TEXT`), both through
+ * [TextEntryActivity], which passes the intent on; the shortcuts
  * behind the app's icon and [QuickCaptureTileService] start the activity with
  * an action of our own. The intent arrives in [onCreate] when it starts the app, in [onNewIntent] when
  * the app is running (`launchMode="singleTask"`). Both keep what it brought in
