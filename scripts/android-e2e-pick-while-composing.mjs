@@ -28,32 +28,39 @@ import {
 import { english } from './android-ui-labels.mjs'
 
 const ADD_BLOCK = english('action.addBlock')
+/** Every key pressed below. */
+const KEYS = 's m i p c t o k delete'.split(' ')
 /** The keyboard writes its word again a moment after the pick, with nothing on screen to wait for. */
 const SETTLE_MS = 1500
 
-/** Presses the keyboard's own keys. */
-async function press(...names) {
-  const keys = await waitFor(
-    `the keyboard does not show the keys ${names.join(' ')}`,
+/** Where the keyboard's keys are. Read on an empty line: once text is in it, the keys have no node. */
+let keys = new Map()
+async function findKeys() {
+  await waitFor(
+    'the keyboard did not show its keys',
     (nodes) => {
-      const found = names.map((name) => nodes.find((n) => n.label.toLowerCase() === name))
-      return found.every(Boolean) ? found : undefined
+      keys = new Map(nodes.map((n) => [n.label.toLowerCase().replace('capital ', ''), n]))
+      return KEYS.every((key) => keys.has(key)) ? nodes[0] : undefined
     },
     KEYBOARD,
   )
-  for (const key of keys) tap(key)
+}
+
+async function press(...names) {
+  for (const name of names) tap(keys.get(name))
   await sleep(SETTLE_MS)
 }
 
-/** Writes a new line: `start`, a word on the keyboard, the entry for it, then `keys`. */
-async function write(start, word, entry, keys) {
+/** Writes a new line: `start`, a word on the keyboard, the entry for it, then `after`. */
+async function write(start, word, entry, after) {
   tap(await scrollTo(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
   await sleep(SETTLE_MS)
+  if (keys.size === 0) await findKeys()
   adb(['shell', 'input', 'text', `'${start}'`])
   await press(...word)
   tap(await waitFor(`'${start}${word}' offered no entry`, (nodes) => nodes.find(entry)))
   await sleep(SETTLE_MS)
-  await press(...keys)
+  await press(...after)
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
 }
 
