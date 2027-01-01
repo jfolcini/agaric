@@ -2,7 +2,8 @@
 // Android on-device check: an entry picked from an editor list while the
 // keyboard is composing the typed word takes that word with it, and what is
 // typed next goes in once (#8304); behind a link, a letter and Backspace are
-// the line's, not the link's, and the keyboard stays open (#8315).
+// the line's, not the link's, and the keyboard stays open (#8315); and a letter in
+// front of a heading's or a bold word goes in (#8332).
 //
 // The keyboard keeps the word in a copy of its own and writes it again when the
 // two disagree, so only its own keys show it: `input text` composes nothing.
@@ -18,6 +19,7 @@ import {
   adb,
   KEYBOARD,
   KEYCODE_ESCAPE,
+  KEYCODE_MOVE_HOME,
   labelled,
   PKG,
   scrollTo,
@@ -80,6 +82,22 @@ async function write(start, word, entry, after) {
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
 }
 
+/** Writes a new line, opens it again and types `before` in front of it, behind its marker. */
+async function writeInFront(line, word, before) {
+  tap(await scrollTo(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
+  await sleep(SETTLE_MS)
+  adb(['shell', 'input', 'text', `'${line}'`])
+  await sleep(SETTLE_MS)
+  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+  await sleep(SETTLE_MS)
+  tap(await scrollTo(`'${line}' was not shown`, labelled(word)))
+  await sleep(SETTLE_MS)
+  adb(['shell', 'input', 'keyevent', KEYCODE_MOVE_HOME])
+  await sleep(SETTLE_MS)
+  await press(before)
+  adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+}
+
 async function main() {
   adb(['wait-for-device'])
   // The emulator has a hardware keyboard, beside which Android shows none of its own.
@@ -109,6 +127,17 @@ async function main() {
     labelled('by'),
   )
   console.log('OK: Backspace on a space behind a link keeps the keyboard open')
+
+  for (const { word, line } of [
+    { word: 'fern', line: '# fern' },
+    { word: 'reed', line: '**reed**' },
+  ]) {
+    await writeInFront(line, word, 'by')
+    // The keyboard starts a line with a capital.
+    const written = (n) => n.label.toLowerCase() === `by${word}`
+    await waitFor(`'by' did not go in front of '${line}'`, (nodes) => nodes.find(written))
+    console.log(`OK: a letter goes in front of '${line}'`)
+  }
 }
 
 await main()
