@@ -5,6 +5,8 @@
  * composition without a word to it when the editor rewrites the text, for a picked entry, an undo
  * or a redraw, and the keyboard can take the caret's move for an echo of its own typing. It then
  * puts the word in again: `go :smi` became `go 🥰smi` (#8304). So a rewritten word restarts it.
+ * It then takes up the word the caret touches, which must not rewrite that word, or it restarts
+ * without end.
  *
  * Chromium also counts a chip's text (`chip-edges.ts`) as the line's. Its Backspace behind a chip
  * deletes from that text, so the editor takes the chip. And after an edit it can put the caret in
@@ -26,6 +28,20 @@ function deleteChip(view: EditorView): boolean {
   if (!view.someProp('handleKeyDown', (handle) => handle(view, key)))
     view.dispatch(tr.delete(selection.from - chip.nodeSize, selection.from))
   return true
+}
+
+/**
+ * Keeps ProseMirror from redrawing the word before the caret as a composition takes it up. It does
+ * so where typing carries other marks than that word, as behind a bold one, to put the caret in
+ * those marks; the next letter gets them as it is read.
+ */
+function takeUpWord(view: EditorView): void {
+  const { selection, storedMarks } = view.state
+  const before = selection.empty ? selection.$from.nodeBefore?.text : null
+  if (!storedMarks || !before || /\s$/.test(before)) return
+  // ProseMirror's own, untyped: it redraws only where no composition runs yet.
+  const { input } = view as unknown as { input: { composing: boolean } }
+  input.composing = true
 }
 
 /** Whether the page's caret is in a chip's own text. */
@@ -61,6 +77,11 @@ export const ComposedWord = Extension.create({
       })
       return false
     }
+    // ProseMirror takes a composition at rest for over, and the next letter for a new one.
+    const compose = (view: EditorView) => {
+      takeUpWord(view)
+      return read()
+    }
     return [
       new Plugin({
         view: () => ({
@@ -82,8 +103,8 @@ export const ComposedWord = Extension.create({
         },
         props: {
           handleDOMEvents: {
-            compositionstart: read,
-            compositionupdate: read,
+            compositionstart: compose,
+            compositionupdate: compose,
             compositionend: forget,
             keydown: pressed,
             mousedown: pressed,

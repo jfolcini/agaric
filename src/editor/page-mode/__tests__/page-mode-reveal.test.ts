@@ -11,7 +11,7 @@
 
 import { Editor } from '@tiptap/core'
 import { AllSelection, TextSelection } from '@tiptap/pm/state'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   blockId,
@@ -488,4 +488,17 @@ describe('MarkdownReveal for quotes and code blocks in page mode (#5691)', () =>
     expect(syntax(ed)).toEqual([])
     expect(rowsOf(ed.state.doc)).toEqual(ROWS)
   })
+})
+
+it('keeps the closing sign from an Android keyboard in page mode (#8322)', () => {
+  const spy = vi
+    .spyOn(navigator, 'userAgent', 'get')
+    .mockReturnValue('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/133 Mobile')
+  onTestFinished(() => spy.mockRestore())
+  const ed = page([BOLD])
+  caret(ed, 0, 8)
+
+  const drawn = [...ed.view.dom.querySelectorAll('.md-reveal-marker')]
+  expect(drawn.map((el) => el.getAttribute('data-drawn-text'))).toEqual([null, '**'])
+  expect(ed.view.dom.textContent).toBe('plain **bold end')
 })

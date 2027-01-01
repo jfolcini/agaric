@@ -21,7 +21,7 @@ import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { undoDepth } from '@tiptap/pm/history'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { EditorContent } from '@tiptap/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -2240,5 +2240,97 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     layOutLine(ed)
     expect(press(ed, 3, 2)).toBe(true)
     expect(range(ed)).toEqual([7, 12])
+  })
+})
+
+describe('with an Android keyboard (#8322)', () => {
+  beforeEach(() => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, true)
+    const spy = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/133 Mobile')
+    onTestFinished(() => spy.mockRestore())
+  })
+
+  const drawn = (ed: Editor) =>
+    [...ed.view.dom.querySelectorAll('[data-testid^="md-reveal"]')].map(
+      (el) => el.getAttribute('data-drawn-text') ?? `text ${el.textContent}`,
+    )
+
+  it.each([
+    ['bold', 'go **on**', ['text **', '**']],
+    ['italic', 'go *on*', ['text *', '*']],
+    ['code', 'go `on`', ['text `', '`']],
+    ['strikethrough', 'go ~~on~~', ['text ~~', '~~']],
+    ['a highlight', 'go ==on==', ['text ==', '==']],
+    ['a link', 'go [on](https://example.com)', ['text [', '](https://example.com)']],
+    ['two marks', 'go ***on***', ['text **', 'text *', '*', '**']],
+  ])(
+    'draws the end of %s without text, so the word before it is what is read',
+    (_, line, signs) => {
+      const ed = createEditor(line, [Highlight])
+      ed.commands.setTextSelection(6)
+
+      expect(drawn(ed)).toEqual(signs)
+      expect(ed.view.dom.textContent).toMatch(/on$/)
+    },
+  )
+
+  it.each([
+    ['a heading', '## go on', 1, ['text ## ']],
+    ['a quote', '> go on', 2, ['text > ']],
+    ['bold', '**go** on', 1, ['text **', '**']],
+  ])(
+    'has text before the caret to send a Backspace for at the start of %s',
+    (_, line, at, signs) => {
+      const ed = createEditor(line, [CalloutBlockquote])
+      ed.commands.setTextSelection(at)
+      expect(drawn(ed)).toEqual(signs)
+    },
+  )
+
+  /** What the keyboard makes of the line when it writes the word before the caret a letter shorter. */
+  const shorten = (ed: Editor, letter: number) => {
+    const { from } = ed.state.selection
+    ed.view.dispatch(ed.state.tr.delete(from - letter, from).setMeta('composition', 1))
+  }
+
+  it.each([
+    ['go **on** now', 'go on now', 1],
+    ['go **o🥰** now', 'go o🥰 now', 2],
+  ])('its Backspace on the word it took up behind %s deletes the marker', (line, plain, letter) => {
+    const ed = createEditor(line)
+    const caret = 5 + letter
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, caret)).setStoredMarks([]),
+    )
+    shorten(ed, letter)
+
+    expect(markdown(ed)).toBe(plain)
+    expect(ed.state.selection.toJSON()).toEqual({ type: 'text', anchor: caret, head: caret })
+    ed.commands.undo()
+    expect(markdown(ed)).toBe(line)
+  })
+
+  it('its Backspace inside the bold deletes the letter', () => {
+    const ed = createEditor('go **on** now')
+    ed.commands.setTextSelection(6)
+    shorten(ed, 1)
+    expect(markdown(ed)).toBe('go **o** now')
+  })
+
+  it('keeps the caret where the marker was when Chromium counts a letter as deleted', async () => {
+    const ed = createEditor('go **on** now')
+    document.body.append(ed.view.dom)
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 6)).setStoredMarks([]),
+    )
+    const backspace = { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }
+    ed.view.dom.dispatchEvent(new InputEvent('beforeinput', backspace))
+    ed.commands.setTextSelection(5)
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(markdown(ed)).toBe('go on now')
+    expect(ed.state.selection.from).toBe(6)
   })
 })

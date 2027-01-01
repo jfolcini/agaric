@@ -50,10 +50,17 @@
  * first click opened the block.
  */
 
-import { Extension } from '@tiptap/core'
+import { Extension, isAndroid } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
 import { DOMSerializer, Mark, type Node as PMNode, type ResolvedPos } from '@tiptap/pm/model'
-import { type EditorState, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state'
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import type { Mappable } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
@@ -111,7 +118,7 @@ class OutsideHeadingMarkerBookmark {
   }
 }
 
-function markerDom(text: string, kind = 'marker'): HTMLElement {
+function markerDom(text: string, kind = 'marker', closing = false): HTMLElement {
   const span = document.createElement('span')
   span.className = `md-reveal-${kind}`
   span.setAttribute('data-testid', `md-reveal-${kind}`)
@@ -121,7 +128,15 @@ function markerDom(text: string, kind = 'marker'): HTMLElement {
   span.setAttribute('aria-hidden', 'true')
   // In-page find matches what the user reads in the note, not these markers.
   span.setAttribute('data-find-skip', '')
-  span.textContent = text
+  // An Android keyboard reads what is before the caret through Chromium, which counts any text in
+  // the page: behind `**` it put no space before a dictated word (#8322). There CSS draws the
+  // marker. The comment is its content: beside an element with none Chromium loses the word being
+  // composed, and the keyboard's next letter puts it in again. An opening marker stays text: with
+  // nothing before the caret, a keyboard sends no Backspace to delete it by.
+  if (closing && isAndroid()) {
+    span.setAttribute('data-drawn-text', text)
+    span.append(document.createComment(''))
+  } else span.textContent = text
   // A callout's `[!NOTE]` reads left to right and does not decide the block's direction.
   if (kind === 'syntax-marker') span.dir = 'ltr'
   return span
@@ -170,7 +185,7 @@ function revealDecorations(state: EditorState, statusOf: ChipStatus): Decoration
     ...constructs,
     ...blocks,
     ...revealedMarkers(state).map((m) =>
-      Decoration.widget(m.pos, () => markerDom(m.text), {
+      Decoration.widget(m.pos, () => markerDom(m.text, 'marker', m.role === 'close'), {
         side: m.side,
         marks: m.marks,
         // PM redraws a widget only when its key changes, so the key carries
@@ -440,6 +455,35 @@ function pressAt(view: EditorView, event: MouseEvent): FirstPress | null {
   return { char, doc, drawn: drawnAt(view.state) }
 }
 
+/**
+ * Chromium, asked by an Android keyboard to delete the character before the caret, puts the caret
+ * back by counting, as if it had deleted one: after the handlers, so this waits for it.
+ */
+function keepCaret(view: EditorView): void {
+  const { doc, selection } = view.state
+  setTimeout(() => {
+    if (view.isDestroyed || view.state.doc !== doc) return
+    if (!view.state.selection.eq(selection)) view.dispatch(view.state.tr.setSelection(selection))
+    // The page's caret too, where the editor has not read the move yet.
+    view.focus()
+  })
+}
+
+/**
+ * Behind a closing marker an Android keyboard takes up the word it reads before the caret, and its
+ * Backspace writes that word a letter shorter. That letter goes back, and the marker goes.
+ */
+function deleteMarkerNotLetter(old: EditorState, state: EditorState): Transaction | null {
+  const marker = markerBesideCaret(old, 'before')
+  if (marker?.kind !== 'mark') return null
+  const { pos } = marker
+  const letter = pos - graphemeAt(old.doc.resolve(pos).nodeBefore?.text ?? '', -1)
+  if (!state.doc.eq(old.tr.delete(letter, pos).doc)) return null
+  const { from, to, mark } = marker.run
+  const tr = state.tr.replace(letter, letter, old.doc.slice(letter, pos)).removeMark(from, to, mark)
+  return tr.setSelection(TextSelection.create(tr.doc, pos))
+}
+
 /** The side of the caret a delete key deletes. */
 const DELETE_KEY_SIDE: Partial<Record<string, 'before' | 'after'>> = {
   Backspace: 'before',
@@ -520,6 +564,10 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
         },
       }
     },
+    appendTransaction(trs, old, state) {
+      const composed = isAndroid() && trs.some((tr) => tr.docChanged && tr.getMeta('composition'))
+      return composed ? deleteMarkerNotLetter(old, state) : null
+    },
     props: {
       decorations: drawnIn,
       handleKeyDown(view, event) {
@@ -554,7 +602,9 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
         // Android keyboards send Backspace as an input event, not a usable keydown.
         beforeinput(view, event) {
           const side = DELETE_INPUT_SIDE[event.inputType]
-          if (side && deleteMarkerBeside(view, side)) event.preventDefault()
+          if (!side || !deleteMarkerBeside(view, side)) return
+          event.preventDefault()
+          keepCaret(view)
         },
         // Judge the click against the markers the user saw, before the caret moves.
         mousedown(view, event) {

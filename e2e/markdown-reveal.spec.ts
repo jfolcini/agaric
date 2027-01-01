@@ -547,12 +547,67 @@ test.describe('on a phone @editor @markdown @mobile', () => {
     await typeBlock(page, `see [label](${href}) end`)
     await setCaret(page, 7)
     const close = page.getByTestId('md-reveal-marker').last()
-    await expect(close).toHaveText(`](${href})`)
+    await expect(close).toHaveAttribute('data-drawn-text', `](${href})`)
     const lines = await close.evaluate((el) => el.getClientRects().length)
     expect(lines).toBeGreaterThan(1)
     await expectNoHorizontalOverflow(page, page.locator(EDITOR), 'block editor')
     await expectNoHorizontalOverflow(page)
   })
+
+  /** What an Android keyboard sends while it composes: the word so far, in place of the text `over` covers. */
+  async function compose(
+    page: Page,
+    text: string,
+    over: { replacementStart?: number; replacementEnd?: number } = {},
+  ): Promise<void> {
+    const cdp = await page.context().newCDPSession(page)
+    const end = text.length
+    await cdp.send('Input.imeSetComposition', {
+      text,
+      selectionStart: end,
+      selectionEnd: end,
+      ...over,
+    })
+  }
+
+  test('words dictated behind bold text go in once, and the keyboard reads no marker between', async ({
+    page,
+  }) => {
+    await typeBlock(page, 'Say **bold**')
+    const markers = page.getByTestId('md-reveal-marker')
+    await expect(markers).toHaveCount(2)
+    for (const marker of await markers.all()) await expect(marker).toBeVisible()
+
+    // Dictation sends all it has heard so far each time.
+    for (const text of [' call', ' call the', ' call the dentist']) await compose(page, text)
+    await expect(markers).toHaveCount(2)
+    // The text Chromium gives the keyboard is the page's.
+    expect(await page.locator(EDITOR).evaluate((el) => el.textContent)).toBe(
+      'Say **bold call the dentist',
+    )
+    await expect(page.locator(EDITOR).locator('strong')).toHaveText('bold')
+  })
+
+  // The keyboard takes up the word it reads before the caret, and sends it whole with each letter.
+  for (const [what, word, line] of [
+    ['a letter typed on behind a bold word is plain', 'bolds', 'Say <strong>bold</strong>s now'],
+    ['Backspace behind a bold word removes the bold', 'bol', 'Say bold now'],
+  ] as const)
+    test(`${what} on a keyboard that took the word up`, async ({ page }) => {
+      await typeBlock(page, 'Say **bold** now')
+      await setCaret(page, 9)
+      await page.keyboard.press('ArrowRight')
+      const over = { replacementStart: 'Say **'.length, replacementEnd: 'Say **bold'.length }
+      await compose(page, word, over)
+
+      const html = () =>
+        page
+          .locator(EDITOR)
+          .evaluate((el) =>
+            (el as HTMLElement & { editor: { getHTML: () => string } }).editor.getHTML(),
+          )
+      await expect.poll(html).toBe(`<p>${line}</p>`)
+    })
 })
 
 test('a bare URL reveals nothing @editor @markdown @mobile', async ({ page }) => {
