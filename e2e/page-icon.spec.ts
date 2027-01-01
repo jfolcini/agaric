@@ -53,16 +53,20 @@ async function reopen(page: Page): Promise<void> {
   await expect(pageTitle(page)).toHaveText(TITLE)
 }
 
-test('an icon set from the page menu stands before the name everywhere, until it is removed @pages @search', async ({
-  page,
-}) => {
+/** The page open, bookmarked and in a second tab, so that the tab bar shows. */
+async function openInTwoTabs(page: Page): Promise<void> {
   await waitForBoot(page)
   await openPage(page, TITLE)
   await page.getByRole('button', { name: 'Bookmark this page', exact: true }).click()
-  const properties = await page.getByRole('button', { name: /^Properties \d+$/ }).allTextContents()
-  // A second tab, so the tab bar shows.
   await pageAction(page, 'Open in new tab')
   await expect(tab(page).first()).toBeVisible()
+}
+
+test('an icon set from the page menu stands before the name everywhere @pages @search', async ({
+  page,
+}) => {
+  await openInTwoTabs(page)
+  const properties = await page.getByRole('button', { name: /^Properties \d+$/ }).allTextContents()
 
   await pageAction(page, 'Set icon…')
   await pickEmoji(page, 'rocket')
@@ -95,6 +99,14 @@ test('an icon set from the page menu stands before the name everywhere, until it
   await expect(icon(recentPage(page))).toHaveText('🌱')
   await page.getByPlaceholder('Search blocks...').fill(TITLE)
   await expect(icon(page.getByRole('option', { name: TITLE }))).toHaveText('🌱')
+})
+
+test('an icon removed from the page menu is gone everywhere @pages', async ({ page }) => {
+  await openInTwoTabs(page)
+  await pageAction(page, 'Set icon…')
+  await pickEmoji(page, 'rocket')
+  for (const scope of [bookmark(page), tab(page).first()])
+    await expect(icon(scope)).toHaveText('🚀')
 
   await reopen(page)
   await pageAction(page, 'Remove icon')

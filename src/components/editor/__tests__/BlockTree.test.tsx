@@ -6704,6 +6704,8 @@ describe('BlockTree zoom-in', () => {
       ),
       makeBlock({ id: 'OUTSIDE', content: 'Outside zoom', depth: 0, position: 1 }),
     ]
+    // Folded, so that only the zoom mounts the rows.
+    localStorage.setItem('collapsed_ids:PAGE_1', JSON.stringify(['ZOOM_ROOT']))
     pageStore.setState({ blocks: tree, loading: false })
 
     renderBlockTree()
