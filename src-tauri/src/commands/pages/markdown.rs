@@ -20,8 +20,8 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::{BlockId, PageId};
 use agaric_engine::import;
 use agaric_engine::import::{
-    ImportAnchor, ImportDialect, ImportProgressUpdate, ImportResult, VaultFile, is_escaped,
-    percent_decode,
+    ImportAnchor, ImportDialect, ImportProgressUpdate, ImportResult, VaultBytes, VaultFile,
+    is_escaped, percent_decode,
 };
 use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_store::pagination::{BlockRow, Cursor, NULL_POSITION_SENTINEL, PageRequest};
@@ -1121,7 +1121,7 @@ pub async fn paste_blocks(
 /// [`link_import_anchors`], which the pick calls once every note is imported.
 #[derive(Debug, Deserialize, Type)]
 pub struct VaultImport {
-    /// The bytes of the sibling files the note references (#1925).
+    /// The sibling files the note references (#1925).
     #[serde(default)]
     pub files: Vec<VaultFile>,
     /// The pick's `.md` paths, as `filename` gives them, a `[[Name]]` in the
@@ -1168,6 +1168,10 @@ pub async fn import_markdown<R: tauri::Runtime>(
     // The `app_paths` seam: imported vault files' bytes must land in
     // the same directory this process opened `notes.db` in.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
+    let mut vault = vault;
+    if let Some(vault) = &mut vault {
+        read_listed(&app, &mut vault.files).await;
+    }
     let (vault_files, vault_notes) =
         vault.map_or((None, None), |vault| (Some(vault.files), Some(vault.notes)));
     let run_pages: Vec<String> = run_pages.into_iter().map(PageId::into_string).collect();
@@ -1310,6 +1314,36 @@ mod tests {
             check_attachment_budget(1, byte_cap + 1),
             Err(AppError::Validation { .. })
         ));
+    }
+
+    /// Listed files whose sizes the frontend was not told still keep to the
+    /// limit of an import (#8331): the one that goes over it is left out, and a
+    /// smaller one after it is not. The large files are sparse.
+    #[tokio::test]
+    async fn read_listed_leaves_out_what_goes_over_the_limit_8331() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cap = crate::commands::MAX_TOTAL_ATTACHMENT_BYTES as u64;
+        let mut files = Vec::new();
+        for (name, size) in [("most.pdf", cap - 1), ("over.pdf", 2), ("last.pdf", 1)] {
+            let file = std::fs::File::create(dir.path().join(name)).unwrap();
+            file.set_len(size).unwrap();
+            files.push(VaultFile {
+                path: name.into(),
+                bytes: VaultBytes::Listed {
+                    folder: dir.path().to_str().unwrap().into(),
+                    file: name.into(),
+                },
+            });
+        }
+
+        read_listed(tauri::test::mock_app().handle(), &mut files).await;
+
+        assert_eq!(files[0].bytes.held().len() as u64, cap - 1);
+        let VaultBytes::LeftOut { left_out } = &files[1].bytes else {
+            panic!("over.pdf was taken");
+        };
+        assert_eq!(left_out, "the files of its note are over 512 MB");
+        assert_eq!(files[2].bytes.held().len(), 1);
     }
 
     #[derive(serde::Deserialize)]

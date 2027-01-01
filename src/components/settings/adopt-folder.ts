@@ -48,6 +48,7 @@ export function diskEntry(folder: string, name: string, file: FolderFile): Vault
     webkitRelativePath: `${name}/${file.path}`,
     size: file.size_bytes,
     base64,
+    listed: { folder, file: file.path },
     text: async () => new TextDecoder().decode(base64ToBytes(await base64())),
   }
 }

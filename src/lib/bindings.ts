@@ -6203,13 +6203,29 @@ export type ValidationCode =
 "BatchTooLarge";
 
 /**
+ *  How a [`VaultFile`]'s bytes come. A file left out is sent all the same, so
+ *  a ref to it is matched and warned of rather than taken for a file of its
+ *  name elsewhere.
+ */
+export type VaultBytes = 
+/**  In the call itself. */
+Base64Bytes | 
+/**
+ *  On disk, as the `file` of the picked `folder` the app listed. They never
+ *  pass the webview, which on a phone runs out of memory on a few of them.
+ */
+({ folder: string; file: string }) & { left_out?: never } | 
+/**  Not at all, for the reason `left_out` tells the user. */
+({ left_out: string }) & { file?: never; folder?: never };
+
+/**
  *  A single referenced sibling file carried over IPC for an attachment-aware
  *  import (#1925).
  * 
  *  The frontend (PR 2) pre-scans the picked Logseq/Obsidian vault, collects ONLY
  *  the files actually referenced by the markdown being imported (image embeds,
- *  `assets/...` refs, etc.), reads each into a browser `ArrayBuffer`, and sends
- *  the `{ path, bytes }` pairs alongside the markdown `content`. The backend
+ *  `assets/...` refs, etc.), and sends the `{ path, bytes }` pairs alongside the
+ *  markdown `content`, the bytes as [`VaultBytes`] gives them. The backend
  *  matches each in-content attachment ref against this list, ingests the matched
  *  bytes as a fresh attachment owned by the referencing block (a repeated ref
  *  within one block ingests once; cross-block/cross-page asset dedup is deferred
@@ -6227,8 +6243,7 @@ export type ValidationCode =
 export type VaultFile = {
 	/**  Vault-root-relative path, `/`-separated (e.g. `assets/img.png`). */
 	path: string,
-	/**  Raw file bytes. */
-	bytes: Base64Bytes,
+	bytes: VaultBytes,
 };
 
 /**
@@ -6237,7 +6252,7 @@ export type VaultFile = {
  *  [`link_import_anchors`], which the pick calls once every note is imported.
  */
 export type VaultImport = {
-	/**  The bytes of the sibling files the note references (#1925). */
+	/**  The sibling files the note references (#1925). */
 	files?: VaultFile[],
 	/**
 	 *  The pick's `.md` paths, as `filename` gives them, a `[[Name]]` in the

@@ -16,7 +16,7 @@
  */
 
 import { unwrap } from '@/lib/app-error'
-import { type ImportDialect, type VaultFile, commands } from '@/lib/bindings'
+import { type ImportDialect, type VaultBytes, type VaultFile, commands } from '@/lib/bindings'
 import { TAG_TABLE_KEY } from '@/lib/block-utils'
 import {
   type EnexNote,
@@ -25,7 +25,8 @@ import {
   sanitizeNoteTitleToFilename,
 } from '@/lib/enex-import'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import { base64ToBytes, blobToBase64 } from '@/lib/file-utils'
+import { base64ToBytes, blobToBase64, MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
+import { formatBytes } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { NOTE_EXTENSIONS, scanAttachmentRefs } from '@/lib/import-attachments'
 import { type JexNote, jexNoteToMarkdown } from '@/lib/jex-import'
@@ -53,6 +54,7 @@ import {
 } from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
 import { cleanPath } from '@/lib/page-tree'
+import { isAndroid } from '@/lib/platform'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 
@@ -83,7 +85,8 @@ export function vaultRelativePath(webkitRelativePath: string | undefined): strin
  * A file of a picked folder: a browser `File` from a folder pick, or one the
  * app reads from the folder picked in the system's dialog.
  * `webkitRelativePath` is the folder's name then the file's path below it,
- * as a folder pick gives it; `base64`, when present, reads the bytes.
+ * as a folder pick gives it; `base64`, when present, reads the bytes. `size`
+ * is 0 for a file whose size Android's documents provider does not list.
  */
 export interface VaultEntry {
   readonly name: string
@@ -91,6 +94,8 @@ export interface VaultEntry {
   readonly size: number
   text(): Promise<string>
   base64?: (() => Promise<string>) | undefined
+  /** Where the backend reads the bytes itself: the file of a folder the app listed. */
+  listed?: { folder: string; file: string } | undefined
 }
 
 /** `entry`'s path below the picked folder, or its name in a pick of files. */
@@ -498,16 +503,60 @@ export function resolveVaultRef(
   return (index.byBase.get(basename(want)) ?? []).slice(0, 2)
 }
 
+/** The most one note's files may hold together, the backend's `MAX_TOTAL_ATTACHMENT_BYTES`. */
+const MAX_NOTE_FILE_BYTES = 512 * 1024 * 1024
+
+/** A file to send with a note, its bytes read on demand. */
+interface FileToSend {
+  path: string
+  size: number
+  base64: () => Promise<string>
+  listed?: VaultEntry['listed']
+}
+
+/**
+ * A note's `files` as its import takes them: one the backend reads itself is
+ * only named, and the others are read here, in turn. One over a limit, which
+ * is not read, and one that cannot be read are left out: the import names them.
+ */
+async function sendFiles(files: readonly FileToSend[]): Promise<VaultFile[]> {
+  // What is read here goes in the note's own call. On Android that is one Java
+  // string, of two bytes a letter once the note has one outside ASCII, and a
+  // string past the heap closes the app.
+  const maxRead = isAndroid() ? MAX_ATTACHMENT_BYTES : MAX_NOTE_FILE_BYTES
+  let total = 0
+  const bytesOf = async ({ size, base64, listed }: FileToSend): Promise<VaultBytes> => {
+    if (size > MAX_ATTACHMENT_BYTES) {
+      return { left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(size) }) }
+    }
+    const max = listed === undefined ? maxRead : MAX_NOTE_FILE_BYTES
+    if (total + size > max) {
+      return { left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(max) }) }
+    }
+    total += size
+    return listed ?? base64()
+  }
+  const sent: VaultFile[] = []
+  for (const file of files) {
+    try {
+      sent.push({ path: file.path, bytes: await bytesOf(file) })
+    } catch (err) {
+      logger.warn('vault-import', 'an attachment could not be read', { path: file.path }, err)
+      sent.push({ path: file.path, bytes: { left_out: formatErrorForDisplay(err) } })
+    }
+  }
+  return sent
+}
+
 /**
  * Collect the referenced sibling files for one markdown document into the
  * `VaultFile[]` IPC payload. Pre-scans `content` for attachment refs,
  * resolves each against the picked-folder index from the note's folder
- * `noteDir`, and reads ONLY the matched files' bytes (a ref with no matching
- * file is omitted — the backend warns).
+ * `noteDir`, and reads ONLY the matched files' bytes, by {@link sendFiles} (a
+ * ref with no matching file is omitted — the backend warns).
  *
  * Returns `null` when there is nothing to ship (no refs, or none resolved) so
- * the wrapper sends `null` (no vault files). Reading is async (
- * `blobToBase64`), so matched files are read in parallel.
+ * the wrapper sends `null` (no vault files).
  */
 export async function collectVaultFiles(
   content: string,
@@ -526,12 +575,14 @@ export async function collectVaultFiles(
   }
   if (matched.size === 0) return null
 
-  const vaultFiles = await Promise.all(
-    [...matched].map(
-      async ([path, file]) => ({ path, bytes: await entryBase64(file) }) satisfies VaultFile,
-    ),
+  return sendFiles(
+    [...matched].map(([path, file]) => ({
+      path,
+      size: file.size,
+      base64: () => entryBase64(file),
+      listed: file.listed,
+    })),
   )
-  return vaultFiles
 }
 
 /**
@@ -1035,11 +1086,12 @@ async function attachmentsToVaultFiles(
   attachments: readonly { path: string; bytes: Uint8Array }[],
 ): Promise<VaultFile[] | null> {
   if (attachments.length === 0) return null
-  return Promise.all(
-    attachments.map(async (a) => ({
-      path: a.path,
+  return sendFiles(
+    attachments.map(({ path, bytes }) => ({
+      path,
+      size: bytes.length,
       // The parsers allocate these themselves, so none is on a SharedArrayBuffer.
-      bytes: await blobToBase64(new Blob([a.bytes as Uint8Array<ArrayBuffer>])),
+      base64: () => blobToBase64(new Blob([bytes as Uint8Array<ArrayBuffer>])),
     })),
   )
 }

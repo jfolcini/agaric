@@ -1,8 +1,40 @@
-//! Ingesting an import's attachments: [`check_attachment_budget`],
+//! Taking and ingesting an import's attachments: [`read_listed`], [`check_attachment_budget`],
 //! [`ingest_read_counts`], [`ingest_attachments`] and
 //! [`rewrite_block_attachment_refs`].
 
 use super::*;
+
+/// Read each of a note's `files` that is [`VaultBytes::Listed`]. One that cannot
+/// be read, or takes them over the limit of an import, is left out, for its
+/// reason.
+pub(super) async fn read_listed<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    files: &mut [VaultFile],
+) {
+    let cap = crate::commands::MAX_TOTAL_ATTACHMENT_BYTES as u64;
+    let mut total = 0;
+    for file in files {
+        if let VaultBytes::Listed { folder, file: path } = &file.bytes {
+            let read = crate::commands::mirror::listed_file_bytes(app, folder, path.clone()).await;
+            file.bytes = match read {
+                // The frontend counts too, but by sizes Android may not list.
+                Ok(bytes) if total + bytes.len() as u64 > cap => VaultBytes::LeftOut {
+                    left_out: format!("the files of its note are over {} MB", cap / 1024 / 1024),
+                },
+                Ok(bytes) => {
+                    total += bytes.len() as u64;
+                    bytes.into()
+                }
+                Err(err) => VaultBytes::LeftOut {
+                    left_out: match crate::commands::sanitize_internal_error(err) {
+                        AppError::Validation { message, .. } => message,
+                        err => err.to_string(),
+                    },
+                },
+            };
+        }
+    }
+}
 
 /// Aggregate attachment-budget check for one import.
 ///
@@ -84,7 +116,7 @@ fn vault_file_ingest_fields(vf: &VaultFile) -> (String, String, i64) {
     let mime_type = import::guess_attachment_mime(&vf.path);
     // `i64::try_from` avoids the `usize as i64` wrap; a length
     // that doesn't fit i64 is by definition over the limit.
-    let size_bytes = i64::try_from(vf.bytes.len()).unwrap_or(i64::MAX);
+    let size_bytes = i64::try_from(vf.bytes.held().len()).unwrap_or(i64::MAX);
     (filename, mime_type, size_bytes)
 }
 
@@ -108,12 +140,15 @@ fn take_or_clone_bytes(
     if ingest_counts.get(&idx).copied() == Some(1) {
         ingest_counts.remove(&idx);
         moved_out.insert(idx);
-        return Some(std::mem::take(&mut vault_files[idx].bytes.0));
+        return match &mut vault_files[idx].bytes {
+            VaultBytes::Sent(bytes) => Some(std::mem::take(&mut bytes.0)),
+            _ => None,
+        };
     }
     if moved_out.contains(&idx) {
         return None;
     }
-    Some(vault_files[idx].bytes.0.clone())
+    Some(vault_files[idx].bytes.held().to_vec())
 }
 
 /// The vault-file index one attachment ref resolves to. A ref matching nothing
@@ -185,7 +220,7 @@ pub(super) fn attachment_token(
 /// reusing one row across blocks would dangle peers when the owner block is
 /// deleted, and cross-space peers would never receive the `AddAttachment` op).
 ///
-/// Warnings (not-found, oversized, disallowed mime, ingest failure) leave the
+/// Warnings (not-found, left out, oversized, disallowed mime, ingest failure) leave the
 /// original ref in place and never abort the already-durable import.
 async fn ingest_block_attachments(
     ctx: &mut ImportCtx<'_>,
@@ -212,6 +247,13 @@ async fn ingest_block_attachments(
         else {
             continue;
         };
+        if let VaultBytes::LeftOut { left_out } = &vault_files[idx].bytes {
+            ctx.warnings.push(format!(
+                "attachment '{}' was left out: {left_out}",
+                att.original_ref
+            ));
+            continue;
+        }
         let (filename, mime_type, size_bytes) = vault_file_ingest_fields(&vault_files[idx]);
 
         // Size guard (mirrors the attachment ingest's 50 MB limit). On

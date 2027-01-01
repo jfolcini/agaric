@@ -87,7 +87,7 @@ pub(super) fn parse_import_payload(
 ) -> Result<(import::ParseOutput, String), AppError> {
     if let Some(files) = vault_files {
         // Sum as u64 to avoid any `usize as i64` wrap on a pathological length.
-        let total_bytes: u64 = files.iter().map(|f| f.bytes.len() as u64).sum();
+        let total_bytes: u64 = files.iter().map(|f| f.bytes.held().len() as u64).sum();
         check_attachment_budget(files.len(), total_bytes)?;
     }
     let page_title = import_title(filename);

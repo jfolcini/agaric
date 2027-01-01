@@ -264,6 +264,7 @@ describe('diskEntry', () => {
     expect(entry.webkitRelativePath).toBe('Vault/Projects/Plan.md')
     expect(await entry.text()).toBe('* First\n')
     expect(await entry.base64?.()).toBe(toBase64('* First\n'))
+    expect(entry.listed).toEqual({ folder: FOLDER, file: 'Projects/Plan.md' })
   })
 
   it('names a folder by its last segment, with either separator', () => {

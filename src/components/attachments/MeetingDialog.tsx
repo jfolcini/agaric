@@ -45,8 +45,10 @@ import type {
   WithOps,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { blobToBase64 } from '@/lib/file-utils'
+import { blobToBase64, MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
+import { formatBytes } from '@/lib/format'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -188,6 +190,14 @@ export function MeetingDialog({
 
   const create = async () => {
     if (spaceId === null) return
+    const attachedSummary = summaryMode === 'file' ? summaryFile : null
+    // Not read: as one call it can be more than Android's heap holds, which closes the app.
+    for (const file of [audio, transcript, attachedSummary]) {
+      if (file !== null && file.size > MAX_ATTACHMENT_BYTES) {
+        notify.error(t('blockTree.attachmentTooLarge', { size: formatBytes(file.size) }))
+        return
+      }
+    }
     setSaving(true)
     const name = title.trim() || t('meeting.defaultTitle')
     try {
@@ -200,7 +210,7 @@ export function MeetingDialog({
         audio: await fileInput(audio),
         transcript: await fileInput(transcript),
         summary_text: summaryMode === 'text' && summaryText.trim() !== '' ? summaryText : null,
-        summary_file: summaryMode === 'file' ? await fileInput(summaryFile) : null,
+        summary_file: await fileInput(attachedSummary),
       }
       const created = unwrap(await commands.addMeeting(input))
       // Closed, the dialog gives the caret back to the block, which is to open with its link in it.

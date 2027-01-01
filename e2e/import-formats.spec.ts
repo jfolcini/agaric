@@ -1,6 +1,6 @@
 // @real-backend
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -738,11 +738,11 @@ test.describe('Logseq tag pages @markdown @pages', { tag: '@real-only' }, () => 
 })
 
 /** A folder named `name` in a fresh temp directory, holding `files` keyed by their paths in it. */
-function folderOnDisk(name: string, files: Record<string, string>): string {
+function folderOnDisk(name: string, files: Record<string, string | Buffer>): string {
   const root = path.join(mkdtempSync(path.join(os.tmpdir(), 'pw-7201-')), name)
-  for (const [rel, text] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
-    writeFileSync(path.join(root, rel), text)
+    writeFileSync(path.join(root, rel), content)
   }
   return root
 }
@@ -944,6 +944,35 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
 
     await reopenTitled(page, 'pw7201-notes')
     await expect(rowOf(page, 'pw7201-first')).toBeVisible()
+  })
+
+  test('the files a note embeds come in from disk, and those left out are named (#8331)', async ({
+    page,
+  }) => {
+    const folder = folderOnDisk('pw8331-vault', {
+      'pw8331-note.md':
+        '- pw8331-atlas Café ![[atlas.pdf]]\n- pw8331-gone ![[gone.png]]\n- pw8331-photo ![[photo.png]]\n',
+      'pw8331-later.md': '- pw8331-later-body\n',
+      'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
+      'photo.png': WIDE_PNG,
+    })
+    // A link to a file outside the folder is listed, and refused when it is read.
+    const outside = folderOnDisk('pw8331-outside', { 'gone.png': PNG })
+    symlinkSync(path.join(outside, 'gone.png'), path.join(folder, 'gone.png'))
+    await stubFolderPick(page, folder)
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-folder-button').click()
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
+    await expect(page.getByTestId('import-warning-item')).toHaveText([
+      /^pw8331-note\.md: attachment 'atlas\.pdf' was left out: File is 50\.0 MB/,
+      "pw8331-note.md: attachment 'gone.png' was left out: gone.png is no file of the folder",
+    ])
+
+    await reopenTitled(page, 'pw8331-note')
+    expect(await expectImageRendered(rowOf(page, 'pw8331-photo'))).toBe(2)
+    await expect(rowOf(page, 'pw8331-atlas')).toContainText('atlas.pdf')
+    await reopenTitled(page, 'pw8331-later')
+    await expect(rowOf(page, 'pw8331-later-body')).toBeVisible()
   })
 
   test('an unzipped all-spaces export restores each space from its hidden space file', async ({

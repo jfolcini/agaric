@@ -8,8 +8,8 @@ use super::*;
 ///
 /// The frontend (PR 2) pre-scans the picked Logseq/Obsidian vault, collects ONLY
 /// the files actually referenced by the markdown being imported (image embeds,
-/// `assets/...` refs, etc.), reads each into a browser `ArrayBuffer`, and sends
-/// the `{ path, bytes }` pairs alongside the markdown `content`. The backend
+/// `assets/...` refs, etc.), and sends the `{ path, bytes }` pairs alongside the
+/// markdown `content`, the bytes as [`VaultBytes`] gives them. The backend
 /// matches each in-content attachment ref against this list, ingests the matched
 /// bytes as a fresh attachment owned by the referencing block (a repeated ref
 /// within one block ingests once; cross-block/cross-page asset dedup is deferred
@@ -27,8 +27,38 @@ use super::*;
 pub struct VaultFile {
     /// Vault-root-relative path, `/`-separated (e.g. `assets/img.png`).
     pub path: String,
-    /// Raw file bytes.
-    pub bytes: Base64Bytes,
+    pub bytes: VaultBytes,
+}
+
+/// How a [`VaultFile`]'s bytes come. A file left out is sent all the same, so
+/// a ref to it is matched and warned of rather than taken for a file of its
+/// name elsewhere.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(untagged)]
+pub enum VaultBytes {
+    /// In the call itself.
+    Sent(Base64Bytes),
+    /// On disk, as the `file` of the picked `folder` the app listed. They never
+    /// pass the webview, which on a phone runs out of memory on a few of them.
+    Listed { folder: String, file: String },
+    /// Not at all, for the reason `left_out` tells the user.
+    LeftOut { left_out: String },
+}
+
+impl VaultBytes {
+    /// The bytes here, none for a file whose bytes are not.
+    pub fn held(&self) -> &[u8] {
+        match self {
+            Self::Sent(bytes) => bytes,
+            Self::Listed { .. } | Self::LeftOut { .. } => &[],
+        }
+    }
+}
+
+impl From<Vec<u8>> for VaultBytes {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self::Sent(bytes.into())
+    }
 }
 
 /// `%XX` escapes decoded to their bytes, read as UTF-8; anything else, and a

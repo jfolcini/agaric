@@ -35,6 +35,7 @@ const constructedIds: string[] = []
 const DENIED = 'Error getting userMedia, error = NotAllowedError: Permission denied'
 vi.mock('html5-qrcode', () => ({
   Html5QrcodeScannerState: { UNKNOWN: 0, NOT_STARTED: 1, SCANNING: 2, PAUSED: 3 },
+  Html5QrcodeSupportedFormats: { QR_CODE: 0 },
   Html5Qrcode: class MockHtml5Qrcode {
     private state = 1
     private readonly elementId: string
