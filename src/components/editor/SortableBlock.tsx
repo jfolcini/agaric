@@ -663,6 +663,7 @@ function focusHeldLine(row: HTMLElement | null): void {
   const focused = document.activeElement
   if (!line || !(focused?.contains(line) || focused?.matches('[data-testid="block-static"]')))
     return
+  // For good: what gives the focus back does so after the line has lost it.
   line.tabIndex = -1
   line.focus({ preventScroll: true })
 }
