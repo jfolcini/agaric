@@ -36,9 +36,11 @@ function resolveAdb() {
 
 const ADB = resolveAdb()
 
+const OUTPUT = { maxBuffer: 64 * 1024 * 1024 }
+
 export function adb(args, { allowFail = false } = {}) {
   try {
-    return execFileSync(ADB, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    return execFileSync(ADB, args, { ...OUTPUT, encoding: 'utf8' })
   } catch (err) {
     if (allowFail) return ''
     const { stderr, message } = /** @type {Error & { stderr?: string }} */ (err)
@@ -120,6 +122,15 @@ export async function waitFor(what, found) {
     await sleep(POLL_MS)
   }
   fail(`${what} within ${READY_TIMEOUT_MS / 1000}s`, `  on screen: ${screenText(nodes)}`)
+}
+
+/** The screen's colours: `at(x, y)` is `[r, g, b]` of that pixel. */
+export function screenshot() {
+  const raw = execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
+  const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)]
+  // Width, height, pixel format and colour space, then RGBA.
+  const at = (x, y) => [...raw.subarray(16 + (y * width + x) * 4).subarray(0, 3)]
+  return { width, height, at }
 }
 
 export function pidOf() {
