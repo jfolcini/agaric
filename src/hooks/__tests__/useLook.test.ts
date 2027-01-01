@@ -8,7 +8,6 @@ import { useLook } from '@/hooks/useLook'
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  localStorage.clear()
 })
 
 it('is Spore until one is picked', () => {

@@ -634,10 +634,6 @@ describe('ALL_PAGES_HISTORY_ID', () => {
 })
 
 describe('getPayloadDisplayContent (#6544)', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('shows a created journal page in the journal date format', () => {
     localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
     const entry = makeEntry(

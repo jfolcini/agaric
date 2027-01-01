@@ -845,6 +845,14 @@ where
     output.recv_timeout(limit).ok()
 }
 
+/// This test binary again, running only `test`, with `marker` set for the test to know it by.
+#[cfg(test)]
+pub(crate) fn test_in_a_child(test: &str, marker: &str) -> std::process::Command {
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child.args(["--exact", test]).env(marker, "1");
+    child
+}
+
 #[cfg(test)]
 mod block_on_at_most_tests {
     use super::block_on_at_most;

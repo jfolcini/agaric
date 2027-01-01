@@ -175,7 +175,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  localStorage.clear()
 })
 
 describe('StreamView', () => {

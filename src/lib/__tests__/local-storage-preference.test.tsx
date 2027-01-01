@@ -18,7 +18,7 @@
  */
 
 import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
 import { logger } from '@/lib/logger'
@@ -84,13 +84,8 @@ function Harness<T>({ storageKey, defaultValue, options, onState }: HarnessProps
 }
 
 beforeEach(() => {
-  localStorage.clear()
   vi.restoreAllMocks()
   failedWriteSetterSpies.clear()
-})
-
-afterEach(() => {
-  localStorage.clear()
 })
 
 describe('useLocalStoragePreference', () => {

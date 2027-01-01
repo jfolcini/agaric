@@ -107,20 +107,15 @@ export function scrollRowTo(box: HTMLElement, row: Element, top: number): void {
 }
 
 /**
- * Scroll the page so `place`'s block, as `mode` draws it, starts where it did; nothing if it is
- * not drawn. Without a switch between them the one mode on screen needs no naming.
+ * Scroll the page so `place`'s block starts where it did; nothing if it is not drawn.
  *
  * Block mode draws a row it has not shown yet as a bare box, a few frames before its block, which
  * tells the room a heading keeps above itself: the place is restored again once it is there,
  * whole, as rows above it drawn in the same frames can have grown too. `again` runs after that.
  */
-export function restoreScrollPlace(
-  place: ScrollPlace,
-  mode?: keyof typeof ROWS,
-  again?: () => void,
-): void {
+export function restoreScrollPlace(place: ScrollPlace, again?: () => void): void {
   const box = scroller()
-  const row = findRow(place.blockId, mode)
+  const row = findRow(place.blockId)
   if (box === null || row === undefined) return
   const restore = (): void => scrollRowTo(box, row, place.top)
   restore()

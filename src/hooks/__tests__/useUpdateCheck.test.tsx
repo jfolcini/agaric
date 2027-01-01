@@ -158,7 +158,6 @@ async function flushSelfUpdateGate(): Promise<void> {
 beforeEach(() => {
   originalUA = navigator.userAgent
   setUserAgent(DESKTOP_UA)
-  localStorage.clear()
   mockFlushAllDrafts.mockReset()
   mockFlushAllDrafts.mockResolvedValue({ status: 'ok', data: { flushed: 0 } })
   mockCheck.mockReset()

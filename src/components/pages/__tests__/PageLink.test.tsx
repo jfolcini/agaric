@@ -60,10 +60,6 @@ beforeEach(() => {
 })
 
 describe('PageLink', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('renders the title as button text', () => {
     render(<PageLink pageId="P1" title="My Page" />)
     expect(screen.getByRole('link', { name: 'My Page' })).toBeInTheDocument()

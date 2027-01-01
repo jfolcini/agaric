@@ -41,12 +41,7 @@ mod tests {
             super::skip_library_teardown();
             std::process::exit(STATUS);
         }
-        let child = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "skip_library_teardown::tests::exit_keeps_its_status_and_does_not_reach_a_destructor_that_crashes",
-            ])
-            .env(CHILD, "1")
+        let child = crate::test_in_a_child("skip_library_teardown::tests::exit_keeps_its_status_and_does_not_reach_a_destructor_that_crashes", CHILD)
             .status()
             .unwrap();
         assert_eq!(child.code(), Some(STATUS), "{child}");

@@ -1058,9 +1058,9 @@ export function BlockContextMenu({
 
   // Subscribe to the global multi-selection HERE (the menu is the only
   // consumer and only mounts while open) instead of in every `SortableBlock`
-  // row. This is a LIVE reactive read, so it preserves the Fix 6 correctness:
-  // when the menu is open, growing the selection (e.g. the 2nd selected block)
-  // re-renders the menu and bulk mode engages — no stale `getState()` snapshot.
+  // row. This is a LIVE reactive read: when the menu is open, growing the
+  // selection (e.g. the 2nd selected block) re-renders the menu and bulk mode
+  // engages — no stale `getState()` snapshot.
   // `selectedBlockIds` stays a STATE prop (not an action in the bag); an
   // explicit prop (tests) overrides the store read.
   const selectedBlockIdsFromStore = useBlockStore((s) => s.selectedBlockIds)

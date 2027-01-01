@@ -11,7 +11,6 @@ const applied = () => root.style.getPropertyValue('--code-font')
 const stored = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null')
 
 afterEach(() => {
-  localStorage.clear()
   root.style.removeProperty('--code-font')
   vi.restoreAllMocks()
 })

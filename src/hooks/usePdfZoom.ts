@@ -5,7 +5,7 @@
  */
 
 import { TouchManager } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 import { wheelZoomFactor } from '@/hooks/useZoomPan'

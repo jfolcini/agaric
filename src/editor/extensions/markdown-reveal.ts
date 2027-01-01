@@ -470,7 +470,7 @@ function keepCaret(view: EditorView): void {
 }
 
 /**
- * Behind a closing marker an Android keyboard takes up the word it reads before the caret, and
+ * Behind a marker an Android keyboard takes up the word it reads before the caret, and
  * writes it anew. Its Backspace makes it a letter shorter: that letter goes back, and the marker
  * goes. A suggestion that only drops the last letter reads the same. Any other puts letters in the
  * word's place, which keep its marks; only what follows the word has those typing there carries.

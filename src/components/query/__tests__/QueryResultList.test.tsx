@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
@@ -68,10 +68,6 @@ beforeEach(() => {
 })
 
 describe('QueryResultList', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('renders a list of results', () => {
     const results = [
       makeBlock({ id: 'B1', content: 'First task' }),

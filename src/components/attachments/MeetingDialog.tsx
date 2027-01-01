@@ -35,7 +35,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
-import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap, validationCode } from '@/lib/app-error'
 import type {
   AddMeetingInput,
@@ -55,7 +54,7 @@ import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { requireActiveScope } from '@/lib/space-scope'
 import { loadTemplatePages } from '@/lib/template-utils'
 import { buildFlatTree } from '@/lib/tree-utils'
-import { writesSettled } from '@/lib/unanswered-writes'
+import { saveTyped } from '@/lib/unanswered-writes'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
@@ -78,8 +77,7 @@ async function defaultMeetingDate(blockId: string | undefined): Promise<string> 
 
 /** Take the meeting back and close its page, once what was typed there is saved: a save after it finds no line. */
 async function undoMeeting(created: WithOps<MeetingResult>, pages: string[]): Promise<void> {
-  await flushActiveDraft()
-  await writesSettled()
+  await saveTyped()
   if (await takeBack(pages, created.op_refs)) {
     useTabsStore.getState().removePages([created.page_id])
   }

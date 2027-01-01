@@ -59,7 +59,6 @@ const ok = (data: unknown) => ({ status: 'ok', data })
 beforeEach(() => {
   vi.clearAllMocks()
   queryClient.clear()
-  localStorage.clear()
   vi.mocked(isMobilePlatform).mockReturnValue(false)
   stored = false
   menu = undefined

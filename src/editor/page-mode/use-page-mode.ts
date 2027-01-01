@@ -246,7 +246,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     if (loading) pending.read = true
     else if (pending.read) {
       placeInBlocks.current = null
-      restoreScrollPlace(pending.place, 'blocks')
+      restoreScrollPlace(pending.place)
     }
   }, [wanted, loading])
 

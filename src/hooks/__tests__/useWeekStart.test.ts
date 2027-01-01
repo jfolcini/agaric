@@ -1,16 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useWeekStart } from '@/hooks/useWeekStart'
 import { getWeekStartDay } from '@/lib/preferences'
 
 beforeEach(() => {
-  localStorage.clear()
   vi.clearAllMocks()
-})
-
-afterEach(() => {
-  localStorage.clear()
 })
 
 describe('useWeekStart', () => {

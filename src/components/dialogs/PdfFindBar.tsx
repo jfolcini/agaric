@@ -4,7 +4,7 @@
  */
 
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
-import type { EventBus } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { EventBus } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 import type React from 'react'
 import { type RefObject, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'

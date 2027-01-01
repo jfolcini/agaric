@@ -10,7 +10,7 @@
 
 import { fireEvent, render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { renderImage } from '@/components/RichContentRenderer/marks/image'
@@ -20,10 +20,6 @@ import { t } from '@/lib/i18n'
 function imageNode(alt: string, src: string): ImageNode {
   return { type: 'image', attrs: { alt, src } }
 }
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 const INTERACTIVE = { interactive: true } as RenderContext
 const INERT = { interactive: false } as RenderContext

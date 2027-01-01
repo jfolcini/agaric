@@ -2181,9 +2181,9 @@ describe('BlockContextMenu Select', () => {
   })
 })
 
-/* ── Fix 6: bulk ops apply to the whole multi-selection ──────────────── */
+/* ── Bulk ops apply to the whole multi-selection ─────────────────────── */
 
-describe('BlockContextMenu bulk mode (Fix 6)', () => {
+describe('BlockContextMenu bulk mode', () => {
   const SELECTION = ['BLOCK_01', 'B2', 'B3']
   const onPage = () => onPageHolding(SELECTION)
 

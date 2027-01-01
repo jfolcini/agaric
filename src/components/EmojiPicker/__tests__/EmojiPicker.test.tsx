@@ -23,14 +23,11 @@ vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: mockUseIsTouch }))
 
 beforeEach(() => {
   mockUseIsTouch.mockReturnValue(false)
-  localStorage.clear()
   clearEmojiRecents()
-  localStorage.clear()
 })
 
 afterEach(() => {
   clearEmojiRecents()
-  localStorage.clear()
 })
 
 describe('<EmojiPicker>', () => {

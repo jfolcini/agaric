@@ -88,7 +88,6 @@ function selectCheckbox(id: string): HTMLElement {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  sessionStorage.clear()
   // An empty slice, not an absent one: absent is the default journal chip.
   usePageBrowserFiltersStore.setState({ filtersBySpace: { SPACE_TEST: [] }, nextAddId: 0 })
   useSpaceStore.setState({

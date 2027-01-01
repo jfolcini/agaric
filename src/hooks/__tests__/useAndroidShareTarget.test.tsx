@@ -84,7 +84,6 @@ beforeEach(() => {
 afterEach(() => {
   window.removeEventListener(OPEN_QUICK_CAPTURE_EVENT, recordOpen)
   delete window.AgaricShareBridge
-  localStorage.clear()
   vi.restoreAllMocks()
 })
 

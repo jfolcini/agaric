@@ -182,7 +182,7 @@ function idsBefore(
   return ids
 }
 
-/** Whether `node` is anything but a single empty textblock. */
+/** Whether `node`'s content is larger than an empty textblock, which a lone divider is not. */
 function hasContent(node: PMNode): boolean {
   return node.content.size > 2
 }

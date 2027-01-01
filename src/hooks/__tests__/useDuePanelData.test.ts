@@ -92,7 +92,6 @@ const emptyResponse = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.clear()
   clearProjectedCache()
   mockInvalidationKey = 0
   // The agenda fetch requires an active space (`listBlocksForAgenda`
@@ -118,7 +117,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  localStorage.clear()
   vi.useRealTimers()
 })
 
@@ -1017,7 +1015,6 @@ describe('projected cache invalidation (#738 sub-3)', () => {
   })
 
   afterEach(() => {
-    localStorage.clear()
     vi.useRealTimers()
   })
 

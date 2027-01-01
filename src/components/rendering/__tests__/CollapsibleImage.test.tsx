@@ -14,15 +14,11 @@
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { CollapsibleImage } from '@/components/rendering/CollapsibleImage'
 import { t } from '@/lib/i18n'
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('CollapsibleImage', () => {
   it('renders the image expanded by default', () => {

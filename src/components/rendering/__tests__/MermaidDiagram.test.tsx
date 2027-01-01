@@ -47,7 +47,6 @@ describe('MermaidDiagram', () => {
   })
 
   afterEach(() => {
-    localStorage.clear()
     __resetThemeStoreForTests()
     document.documentElement.classList.remove('dark')
   })

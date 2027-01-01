@@ -190,7 +190,6 @@ describe('useBootStore', () => {
     const LAST_SESSION_DATE = new Date(2026, 0, 5)
 
     beforeEach(() => {
-      localStorage.clear()
       useNavigationStore.getState().setView('pages')
       useJournalStore.getState().navigateToDate(LAST_SESSION_DATE, 'weekly')
     })

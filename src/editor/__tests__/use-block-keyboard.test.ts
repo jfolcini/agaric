@@ -2257,10 +2257,6 @@ describe('structural atStart/atEnd — nested first/last nodes (blockquote / lis
 })
 
 describe('#5689 — a revealed Markdown marker beside the caret keeps its keys in the block', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   /** `**bold** rest`, or `rest **bold**` with `boldLast`; the preference on unless `off`. */
   function setup(opts: { boldLast?: boolean; off?: boolean } = {}) {
     writePreference(PREFERENCES.revealMarkdownSyntax, !opts.off)
@@ -2413,10 +2409,6 @@ describe('#5689 — a revealed Markdown marker beside the caret keeps its keys i
 })
 
 describe('#5689 — a revealed heading or link marker beside the caret keeps its keys in the block', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   function setup(content: Record<string, unknown>, opts: { off?: boolean } = {}) {
     writePreference(PREFERENCES.revealMarkdownSyntax, !opts.off)
     const element = document.createElement('div')

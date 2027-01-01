@@ -289,7 +289,6 @@ afterEach(() => {
   // #82 — the active-editor registry is a module singleton; clear it so
   // a registered mock can't leak into an unrelated test.
   setActiveEditor(null)
-  localStorage.clear()
 })
 
 function openPalette(): void {

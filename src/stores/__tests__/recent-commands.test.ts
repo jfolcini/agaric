@@ -19,7 +19,6 @@ const LEGACY_STORAGE_KEY = `recent_commands:${LEGACY_SPACE_KEY}`
 const MAX = 5
 
 beforeEach(() => {
-  localStorage.clear()
   // Tests default to the legacy-space slot (no space selected).
   useSpaceStore.setState({
     currentSpaceId: null,

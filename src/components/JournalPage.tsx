@@ -232,17 +232,12 @@ export function JournalPage({
   // (daily section, weekly grid, monthly cells, agenda panels).
   const setFindContainer = useInPageFindStore((s) => s.setContainer)
   const [journalContainerEl, setJournalContainerEl] = useState<HTMLDivElement | null>(null)
-  const journalDomRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   useRegisterPrimaryFocus(panelRef)
-  useLayoutEffect(
-    () => (tasksBeside ? marksSideTasks(journalDomRef.current) : undefined),
-    [tasksBeside],
-  )
+  useLayoutEffect(() => (tasksBeside ? marksSideTasks(panelRef.current) : undefined), [tasksBeside])
   const journalRef = useCallback(
     (node: HTMLDivElement | null) => {
       setJournalContainerEl(node)
-      journalDomRef.current = node
       setFindContainer(node)
     },
     [setFindContainer],

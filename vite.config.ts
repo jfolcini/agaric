@@ -16,8 +16,8 @@ import { VENDOR_CHUNK_GROUPS } from './scripts/vendor-chunk-groups.ts'
 // production build (not the HMR dev server, which stalled under shard load and
 // cascaded a random shard to the CI job cap). One spec — `pdfjs-v6-smoke` —
 // imports the pdfjs *API* module straight from `/node_modules/pdfjs-dist/
-// build/pdf.min.mjs`, a URL only the DEV server serves; `vite preview` serves
-// `dist/` alone, so that import 404s under preview. Rather than ship a 447 kB
+// legacy/build/pdf.min.mjs`, a URL only the DEV server serves; `vite preview`
+// serves `dist/` alone, so that import 404s under preview. Rather than ship a
 // dev-only artifact into every release `public/` (the worker is genuinely
 // needed at runtime; this API module is not — the app bundles `pdfjs-dist`),
 // this preview-only middleware maps that exact URL to the real node_modules
@@ -29,10 +29,10 @@ import { VENDOR_CHUNK_GROUPS } from './scripts/vendor-chunk-groups.ts'
 // It also serves every file uncompressed: a test starts the app on an empty
 // cache, and the server would compress every file again for each test.
 function e2ePreview(): Plugin {
-  const URL_PATH = '/node_modules/pdfjs-dist/build/pdf.min.mjs'
+  const URL_PATH = '/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs'
   const realFile = path.resolve(
     realpathSync(path.resolve(import.meta.dirname, 'node_modules')),
-    'pdfjs-dist/build/pdf.min.mjs',
+    'pdfjs-dist/legacy/build/pdf.min.mjs',
   )
   return {
     name: 'e2e-preview',

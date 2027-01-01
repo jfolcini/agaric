@@ -259,17 +259,15 @@ mod tests {
         }
         let dir = tempfile::tempdir().unwrap();
         for (snap, status) in [("agaric", 7), ("another", 8)] {
-            let child = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "snap_single_instance::tests::only_a_launch_of_the_snap_claims_the_instance",
-                ])
-                .env(CHILD, "1")
-                .env("SNAP_NAME", snap)
-                .env("SNAP_USER_COMMON", dir.path())
-                .env("XDG_RUNTIME_DIR", dir.path())
-                .status()
-                .unwrap();
+            let child = crate::test_in_a_child(
+                "snap_single_instance::tests::only_a_launch_of_the_snap_claims_the_instance",
+                CHILD,
+            )
+            .env("SNAP_NAME", snap)
+            .env("SNAP_USER_COMMON", dir.path())
+            .env("XDG_RUNTIME_DIR", dir.path())
+            .status()
+            .unwrap();
             assert_eq!(child.code(), Some(status), "{snap}: {child}");
         }
     }

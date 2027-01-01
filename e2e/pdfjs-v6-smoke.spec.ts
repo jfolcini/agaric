@@ -42,7 +42,7 @@ test('pdfjs v6 worker + API render the vendored worker without version mismatch 
   const result = await page.evaluate(async (b64) => {
     // Import the same package the app imports; vite serves it in dev.
     // Non-literal specifier so tsc doesn't try to resolve the runtime URL.
-    const pdfPath = '/node_modules/pdfjs-dist/build/pdf.min.mjs'
+    const pdfPath = '/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs'
     const pdfjs = (await import(/* @vite-ignore */ pdfPath)) as typeof import('pdfjs-dist')
     // Same worker the app wires up — the hand-vendored file under public/.
     pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'

@@ -5,7 +5,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
@@ -28,12 +28,10 @@ beforeEach(() => {
   vi.mocked(useIsTouch).mockReturnValue(true)
   vi.mocked(usePhoneLayout).mockReturnValue(true)
   vi.mocked(useIsShortScreen).mockReturnValue(false)
-  localStorage.clear()
   useNavigationStore.setState({ currentView: 'journal' })
   useJournalStore.getState().navigateToDate(new Date(2020, 0, 15), 'daily')
   useSearchSheetStore.setState({ open: false, mode: 'in-page', query: '' })
 })
-afterEach(() => localStorage.clear())
 
 /** The bar over a view whose scroller, and a list inside it, are scrolled down. */
 function renderOverScrolledView() {

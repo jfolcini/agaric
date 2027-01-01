@@ -5,7 +5,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { EventBus } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { EventBus } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'

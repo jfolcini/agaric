@@ -17,7 +17,7 @@
  */
 
 import { Schema } from '@tiptap/pm/model'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { EMOJI_PICKER_ENABLED_KEY } from '@/lib/editor-preferences'
 
@@ -54,15 +54,10 @@ function stateReturning(text: string) {
   return { doc: { resolve: (pos: number) => doc.resolve(pos), textBetween: () => text } }
 }
 
-beforeEach(() => {
-  localStorage.clear()
-})
-
 afterEach(() => {
   vi.doUnmock('@tiptap/suggestion')
   vi.resetModules()
   vi.clearAllMocks()
-  localStorage.clear()
 })
 
 describe('EmojiPicker — identity', () => {

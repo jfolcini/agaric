@@ -10,7 +10,6 @@ import { DEFAULT_AGENDA_FILTERS, useAgendaPreferences } from '@/hooks/useAgendaP
 import { logger } from '@/lib/logger'
 
 beforeEach(() => {
-  localStorage.clear()
   vi.clearAllMocks()
 })
 

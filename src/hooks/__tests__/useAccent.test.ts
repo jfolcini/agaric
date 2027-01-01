@@ -16,7 +16,6 @@ const NONE = { accent: null, seed: '' }
 const space = (id: string, accent_color: string | null) => ({ id, name: id, accent_color })
 
 afterEach(() => {
-  localStorage.clear()
   document.documentElement.removeAttribute('data-accent')
   document.documentElement.style.removeProperty('--accent-seed')
   useSpaceStore.setState({ currentSpaceId: null, availableSpaces: [] })

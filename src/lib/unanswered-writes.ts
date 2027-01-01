@@ -22,6 +22,12 @@ export async function writesSettled(): Promise<void> {
   while (unanswered.size > 0) await Promise.allSettled(unanswered)
 }
 
+/** Save what is being typed, and wait for every save. */
+export async function saveTyped(): Promise<void> {
+  await flushActiveDraft()
+  await writesSettled()
+}
+
 /**
  * Save what is being typed and wait for every save. What only leaving the block
  * can save, such as a tag still written as text, is kept as a draft, last: until
@@ -29,8 +35,7 @@ export async function writesSettled(): Promise<void> {
  */
 export async function saveBeforeExit(): Promise<void> {
   leaveUnsavedField()
-  await flushActiveDraft()
-  await writesSettled()
+  await saveTyped()
   window.dispatchEvent(new Event('pagehide'))
   await writesSettled()
 }
