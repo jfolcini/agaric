@@ -8,7 +8,9 @@ import { Suspense, use } from 'react'
 
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ShownContext } from '@/editor/page-mode/ModeSwap'
-import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import type { PageModeBlocker } from '@/editor/page-mode/page-mode-fit'
+import type { PageModeOpening } from '@/editor/page-mode/page-mode-switch'
+import type { PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { lazyPart } from '@/lib/lazy-with-preload'
 
@@ -23,9 +25,9 @@ export interface PageModeSlotProps {
   pageId: string
   /** False until the page is known to be editable (not a tag's page). */
   ready: boolean
-  onBlocked: PageModeState['onBlocked']
-  editorRef: PageModeState['editorRef']
-  opening: PageModeState['opening']
+  onBlocked: (blocker: PageModeBlocker) => void
+  editorRef: React.RefObject<PageModeEditorHandle | null>
+  opening: PageModeOpening | null
   onNavigateToPage?: NavigateToPageFn | undefined
   /** Edit as Markdown, from page mode's footer; none where the page has no Markdown mode. */
   onEditSource?: (() => void) | undefined
