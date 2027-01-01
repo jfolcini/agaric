@@ -150,12 +150,16 @@ async function expectKeyboard(label, when) {
   if (missing !== undefined) fail(`'${label}' opened without the keyboard ${when}`, missing)
 }
 
-/** Close the sheet an entry opened and leave the journal for the Pages view, by the bottom bar. */
+/** Close the sheet or line open for typing and leave the journal for the Pages view, by the bottom bar. */
 async function leaveForPages() {
-  for (let n = 0; n < 5; n++) {
+  for (let backs = 0; backs < 5; backs++) {
     const shown = await waitFor(
-      `neither '${PAGES}' nor a sheet showed`,
-      (nodes) => labelled(PAGES)(nodes) ?? OPENED.capture(nodes) ?? OPENED.search(nodes),
+      `neither '${PAGES}' nor a sheet or an open line showed`,
+      (nodes) =>
+        labelled(PAGES)(nodes) ??
+        OPENED.capture(nodes) ??
+        OPENED.search(nodes) ??
+        nodes.find((n) => n.typing),
     )
     if (shown.label === PAGES) {
       tap(shown)
@@ -167,7 +171,7 @@ async function leaveForPages() {
     adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
     await sleep(500)
   }
-  fail('Back did not close the open sheet')
+  fail('Back did not close what was open')
 }
 
 async function main() {
