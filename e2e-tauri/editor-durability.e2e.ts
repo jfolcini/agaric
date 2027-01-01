@@ -9,7 +9,8 @@
 //   bytes. A player that decodes the WAV's length proves the bytes on disk,
 //   which the mock never holds.
 // - A pasted `.pdf` opens in the reader under the app's CSP, which no other
-//   lane applies: pdf.js requests the `blob:` URL it is handed.
+//   lane applies: pdf.js requests the `blob:` URL it is handed, and its worker
+//   imports the image decoders from the app's own scheme.
 // - `useDebouncedContentCommit` sends `edit_block` 700 ms after the last
 //   keystroke while the editor keeps focus. The op is read through
 //   `get_block_history`, because opening History would blur the editor.
@@ -53,6 +54,7 @@
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
+import { SCANNED_PDF } from '../e2e/helpers/scanned-pdf'
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
@@ -170,10 +172,6 @@ async function editorBlockId(): Promise<string> {
   if (id === null) throw new Error('no block editor is open')
   return id
 }
-
-/** One 200 × 200 page reading "Hi 6.0". */
-const PDF_BASE64 =
-  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyMDAgMjAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAzNyA+PgpzdHJlYW0KQlQgL0YxIDI0IFRmIDUwIDEwMCBUZCAoSGkgNi4wKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMyOCAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjM5OAolJUVPRg=='
 
 /** What the one `<audio>` of block `id` holds: its source and the media it decoded. */
 interface Player {
@@ -335,7 +333,7 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
   it('shows the pages of a pasted PDF (#8334)', async () => {
     await openNewPage(PDF_PAGE)
     await typeMarkerVerified(PDF_BLOCK)
-    await pasteFileIntoFocusedBlock(PDF_BASE64, PDF_FILE, 'application/pdf')
+    await pasteFileIntoFocusedBlock(btoa(SCANNED_PDF), PDF_FILE, 'application/pdf')
     await waitForToast(`Attached "${PDF_FILE}"`)
     const chip = $(`button[aria-label="Open file ${PDF_FILE}"]`)
     await clickUncovered(chip, 'the PDF chip')
@@ -348,14 +346,18 @@ describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @at
             const reader = document.querySelector('[role="dialog"]')
             const text = reader?.querySelector('.textLayer')?.textContent
             const canvas = reader?.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
-            const pixels = canvas
-              ?.getContext('2d')
-              ?.getImageData(0, 0, canvas.width, canvas.height).data
-            // A canvas not drawn on yet is all black.
-            const drawn = pixels?.[0] === 255 && pixels.some((v, i) => i % 4 === 0 && v < 128)
-            return text === undefined ? (reader?.textContent ?? 'no reader') : `${text}, ${drawn}`
+            const context = canvas?.getContext('2d')
+            // The middle of the fax scan and of the JPEG 2000 picture.
+            const colours = [50, 150].map((x) =>
+              context
+                ?.getImageData((x / 200) * context.canvas.width, context.canvas.height / 4, 1, 1)
+                .data.join(),
+            )
+            return text === undefined
+              ? (reader?.textContent ?? 'no reader')
+              : `${text} ${colours.join(' ')}`
           })
-          return seen === 'Hi 6.0, true'
+          return seen === '日本語 0,0,0,255 200,0,0,255'
         },
         { timeout: NAV_TIMEOUT },
       )

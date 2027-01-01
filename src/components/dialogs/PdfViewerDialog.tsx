@@ -86,6 +86,9 @@ import { withoutStep } from '@/stores/undo'
 // Set worker path — served from public/
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 
+// The build copies these there (`pdfjsFiles` in `vite.config.ts`).
+const PDFJS_FILES = import.meta.env.DEV ? '/node_modules/pdfjs-dist/' : '/pdfjs/'
+
 /**
  * The prebuilt viewer component (`web/pdf_viewer.mjs`) is the "external" build
  * flavour: its module body destructures `globalThis.pdfjsLib` at evaluation
@@ -416,7 +419,13 @@ export function PdfViewerDialog({
           else setActiveTool(null)
         })
 
-        const loadingTask = pdfjsLib.getDocument({ url: fileUrl })
+        const loadingTask = pdfjsLib.getDocument({
+          url: fileUrl,
+          cMapUrl: `${PDFJS_FILES}cmaps/`,
+          wasmUrl: `${PDFJS_FILES}wasm/`,
+          // The app's security rule refuses WebAssembly; `wasm/` has each decoder in JavaScript too.
+          useWasm: false,
+        })
         loadingTaskRef.current = loadingTask
         const pdfDoc = await loadingTask.promise
         if (cancelled) {

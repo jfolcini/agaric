@@ -1,7 +1,7 @@
 # GitHub Linguist overrides.
 #
 # Linguist's default "skip minified files" matcher is `\.min\.(js|css)$` — it
-# does NOT match `.min.mjs`, so the vendored pdf.js worker (~1.2 MB) is
+# does NOT match `.min.mjs`, so the vendored pdf.js worker is
 # otherwise counted as authored JavaScript and skews the language stats away
 # from "this is a TypeScript + Rust project".
 public/pdf.worker.min.mjs linguist-vendored
