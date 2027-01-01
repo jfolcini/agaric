@@ -17,7 +17,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Alert** (`src/components/ui/`) — a message that stays in the page: `tone="info" | "warning" | "error" | "note"` fixes its tint, its icon and its live role (`error` interrupts, the others wait their turn), then an optional `title`, the body and an `action` at the end (`<Button variant="alert" size="sm">`).
   `size="sm"` is one line above a list; `live={false}` is for a box inside another live region, or one that holds a list to work through.
   A list that failed to load uses `ListErrorState`, which is an Alert with a Retry. An event that is over is a toast, not an Alert.
-- **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons.
+- **Input** (`src/components/ui/`) — 36 px, or `size="sm"` (28 px with a mouse, 36 px on touch) beside `sm` selects and `xs` buttons; higher only where Android's text size makes its line higher.
   A call site sets a width, never a height, padding or text size.
 - **FieldError** (`src/components/ui/`) — the red line under a field, or what a dialog's action failed on: 12 px (14 px on touch), 4 px below the field, announced when it appears.
   Give it an `id`, point the field's `aria-describedby` at it and set `aria-invalid`, which paints the border; never paint one by hand.

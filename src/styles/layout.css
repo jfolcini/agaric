@@ -86,7 +86,8 @@
   --block-hang: calc(var(--block-frame-pad) + 2 * var(--block-cell));
   --block-room: calc(var(--block-hang) + var(--block-cell));
   --block-mark-center: calc(var(--block-box) / 2);
-  --block-chip-height: calc(1.25 * var(--block-box));
+  /* Android's text size enlarges the letters alone: then a chip is as high as its line. */
+  --block-chip-height: max(1.25 * var(--block-box), 1lh);
   /* A bullet's dot (`.list-marker`), centred where a checkbox would be. */
   --bullet-size: calc(0.375 * var(--block-box));
   --bullet-lead: calc(var(--block-mark-center) - var(--bullet-size) / 2);

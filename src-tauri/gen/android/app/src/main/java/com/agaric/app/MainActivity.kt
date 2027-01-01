@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Process
@@ -80,6 +81,10 @@ import java.util.concurrent.atomic.AtomicReference
  * stay legible against whichever colour just landed) on every call, not only
  * once at activity creation.
  *
+ * Before the page has painted, the window, the web view and the strip have the ground the
+ * web layer kept for this start with `keepGrounds` (#8268), one for the phone in
+ * light and one for it in dark; the first start of all has `R.color.page`.
+ *
  * This is a WEB -> NATIVE call, the opposite direction from the mechanism
  * that failed in #4301 (see below), and does not share its failure mode:
  * `addJavascriptInterface` binds an object to the WEBVIEW INSTANCE, not to
@@ -102,7 +107,8 @@ import java.util.concurrent.atomic.AtomicReference
  * WHAT ANOTHER APP OR A SHORTCUT ASKS FOR: THE `ShareBridge` (#6555, #7613)
  * --------------------------------------------------------------------------
  * The manifest puts Agaric in the share sheet for `text/plain` (`ACTION_SEND`)
- * and in the menu over selected text (`ACTION_PROCESS_TEXT`); the shortcuts
+ * and in the menu over selected text (`ACTION_PROCESS_TEXT`), both through
+ * [TextEntryActivity], which passes the intent on; the shortcuts
  * behind the app's icon and [QuickCaptureTileService] start the activity with
  * an action of our own. The intent arrives in [onCreate] when it starts the app, in [onNewIntent] when
  * the app is running (`launchMode="singleTask"`). Both keep what it brought in
@@ -138,6 +144,11 @@ class MainActivity : TauriActivity() {
 
     /** An intent action of ours is this and the name the web layer knows it by. */
     const val ACTION_PREFIX = "com.agaric.app.action."
+
+    /** The preferences file of [ThemeBridge.keepGrounds], and its two keys. */
+    private const val GROUNDS = "grounds"
+    private const val LIGHT = "light"
+    private const val DARK = "dark"
   }
 
   /**
@@ -153,10 +164,8 @@ class MainActivity : TauriActivity() {
   private var attachedWebView: WebView? = null
 
   /**
-   * The last colour [ThemeBridge.applyBackground] received, re-applied to
-   * [contentHost] if it is (re)assigned afterwards — guards the startup race
-   * where the web layer's first push could in principle arrive before the
-   * webview's first inset dispatch has resolved [contentHost].
+   * The last colour [paintStrip] received, applied to [contentHost] once the
+   * webview's first inset dispatch has resolved it.
    */
   private var pendingBackgroundColor: Int? = null
 
@@ -172,6 +181,8 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // On screen from the end of Android's start screen until there is a webview.
+    window.setBackgroundDrawable(ColorDrawable(keptGround()))
     // An activity Android recreates is handed the intent that first started
     // it: without this check an old share or shortcut would open again.
     if (savedInstanceState == null) keepRequest(intent)
@@ -201,7 +212,9 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     attachedWebView = webView
     // A webview is white until its page paints, over the window's own ground.
-    webView.setBackgroundColor(getColor(R.color.page))
+    val ground = keptGround()
+    webView.setBackgroundColor(ground)
+    paintStrip(ground, Color.luminance(ground) < 0.5f)
     // By default no font goes under 8 px before Android's text size multiplies it, so at the
     // largest one `PhoneNavBar` could not keep its names small enough for their cells.
     webView.settings.minimumFontSize = 1
@@ -249,8 +262,6 @@ class MainActivity : TauriActivity() {
         return@setOnApplyWindowInsetsListener insets
       }
       contentHost = host
-      // A background push that raced ahead of this listener's first run is
-      // applied now rather than lost — see [pendingBackgroundColor]'s doc.
       pendingBackgroundColor?.let { host.setBackgroundColor(it) }
       // `host` is the activity's content frame, and it is SHARED: anything else
       // added to it is inset by the same padding. That includes a
@@ -288,6 +299,24 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  /** The ground this start opens on, in the phone's mode. */
+  private fun keptGround(): Int {
+    val mode = if (resources.configuration.isNightModeActive) DARK else LIGHT
+    return getSharedPreferences(GROUNDS, MODE_PRIVATE).getInt(mode, getColor(R.color.page))
+  }
+
+  private fun paintStrip(color: Int, isDark: Boolean) {
+    pendingBackgroundColor = color
+    contentHost?.setBackgroundColor(color)
+    // Mirrors the colour into bar-icon contrast: `enableEdgeToEdge()`
+    // tints icons from the OS `uiMode` alone, which is exactly wrong once
+    // the strip itself stops following the OS — a dark strip must not
+    // get dark icons just because the OS happens to be in light mode.
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller.isAppearanceLightStatusBars = !isDark
+    controller.isAppearanceLightNavigationBars = !isDark
+  }
+
   /**
    * JS-callable bridge letting the web layer push its resolved theme
    * background colour to native (#4433) — see the class doc's "KEEPING THE
@@ -307,17 +336,16 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun applyBackground(r: Int, g: Int, b: Int, isDark: Boolean) {
       val color = Color.rgb(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
-      runOnUiThread {
-        pendingBackgroundColor = color
-        contentHost?.setBackgroundColor(color)
-        // Mirrors the colour into bar-icon contrast: `enableEdgeToEdge()`
-        // tints icons from the OS `uiMode` alone, which is exactly wrong once
-        // the strip itself stops following the OS — a dark strip must not
-        // get dark icons just because the OS happens to be in light mode.
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !isDark
-        controller.isAppearanceLightNavigationBars = !isDark
-      }
+      runOnUiThread { paintStrip(color, isDark) }
+    }
+
+    /** Keeps the colours, as Android's `Color` ints, that the next start opens on. */
+    @JavascriptInterface
+    fun keepGrounds(light: Int, dark: Int) {
+      getSharedPreferences(GROUNDS, MODE_PRIVATE).edit()
+        .putInt(LIGHT, light)
+        .putInt(DARK, dark)
+        .apply()
     }
   }
 

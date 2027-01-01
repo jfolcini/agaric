@@ -1,22 +1,25 @@
 #!/usr/bin/env node
 // Android on-device check of the ways into the app besides its icon (#7613):
 // the three shortcuts behind a long press on the icon, the quick settings tile,
-// and *Agaric* in another app's text selection menu.
+// and *Agaric* in another app's text selection menu and share sheet.
 //
-// The launcher and the selection menu are other apps' UI, so this starts what
-// they start: the intents `dumpsys shortcut` lists, and `ACTION_PROCESS_TEXT`.
+// The launcher, the selection menu and the share sheet are other apps' UI, so
+// this starts what they start: the intents `dumpsys shortcut` lists, and, from
+// the app `build-for-result-apk.sh` makes, `ACTION_PROCESS_TEXT` and
+// `ACTION_SEND` for a result (#8267).
 // It fails unless each one opens the right thing with the app closed, behind
-// another app and in front, a running app keeps its process and the text being
-// typed, and an activity Android rebuilds does not repeat the entry it was
-// started with.
+// another app and in front, the tile from a locked phone too, a running app keeps
+// its process and the text being typed, and an activity Android rebuilds does not
+// repeat the entry it was started with.
 //
 // The strings it drives on are read from the English catalogs; see
 // `android-e2e-persist.mjs`.
 //
 // Run by `.github/workflows/android-launch-smoke.yml` after the launch smoke,
-// which installs the APK. Needs one booted, unlocked device or emulator on adb.
+// which installs the APK. Needs one booted, unlocked device or emulator on adb,
+// with no screen lock: it sets a PIN and takes it away again.
 //
-// Usage: node scripts/android-e2e-entry-points.mjs
+// Usage: node scripts/android-e2e-entry-points.mjs <for-result.apk>
 
 import {
   ACTIVITY,
@@ -24,7 +27,12 @@ import {
   appOnTop,
   fail,
   KEYCODE_BACK,
+  KEYCODE_ENTER,
+  KEYCODE_ESCAPE,
   KEYCODE_HOME,
+  KEYCODE_SLEEP,
+  KEYCODE_WAKEUP,
+  labelled,
   PKG,
   pidOf,
   sleep,
@@ -46,16 +54,28 @@ const SHORTCUTS = [
   { label: english('journal.today'), opens: 'today' },
   { label: english('sidebar.search'), opens: 'search' },
 ]
+/** The tile's name, in the phone's language: `quick_capture_tile.xml`. */
+const TILE_NAME = 'Quick capture'
+/** What another app hands over: the name here, the action and where it puts the text. */
+const TEXT_ENTRIES = [
+  ['selected', 'android.intent.action.PROCESS_TEXT', 'android.intent.extra.PROCESS_TEXT'],
+  ['shared', 'android.intent.action.SEND', 'android.intent.extra.TEXT'],
+]
+const FOR_RESULT = 'com.agaric.forresult/.ForResultActivity'
 const TILE = `${PKG}/.QuickCaptureTileService`
 /** `Intent.FLAG_ACTIVITY_CLEAR_TASK`: it would destroy the running app and the text in it. */
 const FLAG_ACTIVITY_CLEAR_TASK = 0x8000
 /** The first bind starts the app's process. */
 const TILE_TIMEOUT_MS = 20_000
 const KEYBOARD_TIMEOUT_MS = 10_000
+const PIN = '1234'
+const LOCK_TIMEOUT_MS = 20_000
+/** The phone opens no panel while it wakes. */
+const WAKE_MS = 2000
 /** Long enough after Home for the activity to stop, so `am kill` takes the process. */
 const BACKGROUND_MS = 3000
-
-const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
+/** Chromium writes what the page stored, here that it was welcomed, a few seconds later. */
+const STORED_MS = 6000
 
 /** What each entry must put on screen. */
 const OPENED = {
@@ -86,6 +106,8 @@ function start(...args) {
   if (/^Error/m.test(out)) fail(`am start ${args.join(' ')} failed`, out)
 }
 
+/** Started again each time: an activity already there would not start Agaric again. */
+const startForResult = (...args) => adb(['shell', 'am', 'start', '-S', '-n', FOR_RESULT, ...args])
 const startAction = (action) => start('-n', ACTIVITY, '-a', action)
 const openFromIcon = () =>
   start(
@@ -119,6 +141,37 @@ async function openTilePanel() {
     if (Date.now() > deadline) fail('Android did not start the tile with the panel open')
     await sleep(500)
   }
+}
+
+async function waitForKeyguard(showing, otherwise) {
+  const deadline = Date.now() + LOCK_TIMEOUT_MS
+  while (
+    !adb(['shell', 'dumpsys', 'activity', 'activities']).includes(`mKeyguardShowing=${showing}`)
+  ) {
+    if (Date.now() > deadline) fail(otherwise)
+    await sleep(500)
+  }
+}
+
+/** Lock the phone, and wake it on its lock screen. */
+async function lock() {
+  adb(['shell', 'input', 'keyevent', KEYCODE_SLEEP])
+  await waitForKeyguard(true, 'the phone did not lock')
+  adb(['shell', 'input', 'keyevent', KEYCODE_WAKEUP])
+  await sleep(WAKE_MS)
+}
+
+/** Without the unlock, a tile that opens nothing would be this script's fault. */
+async function enterPin() {
+  // The PIN screen says it shows before its keys are there, and drops what is typed until then.
+  await waitFor(
+    'the tile on a locked phone did not ask for the PIN',
+    labelled(PIN[0]),
+    'com.android.systemui',
+  )
+  adb(['shell', 'input', 'text', PIN])
+  adb(['shell', 'input', 'keyevent', KEYCODE_ENTER])
+  await waitForKeyguard(false, 'the PIN did not unlock the phone')
 }
 
 /** What `dumpsys` says of the keyboard when it does not open, and nothing when it does. */
@@ -160,12 +213,27 @@ async function leaveForPages() {
 }
 
 async function main() {
+  const apk = process.argv[2]
+  if (!apk) fail('usage: android-e2e-entry-points.mjs <for-result.apk>')
   adb(['wait-for-device'])
-  // The emulator types through a hardware keyboard, which hides the on-screen one.
-  adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'])
-  await stop()
+  adb(['install', '-r', apk])
+  // The emulator types through a hardware keyboard, which hides the on-screen one. That one is for
+  // later: with it, the dump still has the first line open after Escape.
+  const onScreenKeyboard = (on) =>
+    adb(['shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', on])
+  onScreenKeyboard('0')
+  // From an empty app: the blocks of earlier scripts push *Add block* under the bottom bar.
+  adb(['shell', 'pm', 'clear', PKG])
   openFromIcon()
-  await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
+  // The welcome opens a line for writing, which hides the bottom bar.
+  const typing = (nodes) => nodes.find((n) => n.typing)
+  await waitFor('the welcome opened no line', typing)
+  await waitFor('Escape did not close the line', (nodes) => {
+    if (typing(nodes)) adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
+    else return labelled(PAGES)(nodes)
+  })
+  await sleep(STORED_MS)
+  onScreenKeyboard('1')
 
   const { dump, shortcuts } = publishedShortcuts()
   const labels = shortcuts.map((s) => s.label)
@@ -219,10 +287,39 @@ async function main() {
       await expectKeyboard('the tile', `with the app ${where}`)
     }
   }
-  adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
   console.log(
     'OK: the quick settings tile opens Quick capture with the app closed, behind another and in front',
   )
+
+  adb(['shell', 'locksettings', 'set-pin', PIN])
+  const clearPin = () => adb(['shell', 'locksettings', 'clear', '--old', PIN])
+  // `fail` ends the process, where a `finally` does not run.
+  process.once('exit', clearPin)
+  for (const where of ['behind another app', 'closed']) {
+    await leaveForPages()
+    if (where === 'closed') await stop()
+    else await goHome()
+    await lock()
+    await openTilePanel()
+    // By touch: the tile's service can still run from before, and the panel drops a click sent
+    // before it shows.
+    tap(
+      await waitFor(
+        'the locked phone did not show the tile',
+        labelled(TILE_NAME),
+        'com.android.systemui',
+      ),
+    )
+    await enterPin()
+    await waitFor(
+      `the tile on a locked phone, with the app ${where}, did not open Quick capture`,
+      OPENED.capture,
+    )
+  }
+  process.off('exit', clearPin)
+  clearPin()
+  adb(['shell', 'cmd', 'statusbar', 'remove-tile', TILE])
+  console.log('OK: the tile opens Quick capture from the lock screen, after the PIN')
 
   // The activity Android rebuilds is handed the intent that first started it.
   const captureAction = shortcuts[0]?.action
@@ -242,31 +339,40 @@ async function main() {
   await waitFor('the rebuilt activity opened Quick capture again', labelled(MENU))
   console.log('OK: an activity Android rebuilt does not repeat its shortcut')
 
-  const typed = `agaricentry${Date.now()}`
-  const selected = `agaricselected${Date.now()}`
-  startAction(shortcuts[1]?.action)
-  tap(await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
-  adb(['shell', 'input', 'text', typed])
-  await waitFor(`the typed '${typed}' never appeared`, (nodes) =>
-    nodes.find((n) => n.label.includes(typed)),
-  )
-  const pid = pidOf()
-  await goHome()
-  const PROCESS_TEXT = 'android.intent.action.PROCESS_TEXT'
-  const EXTRA = 'android.intent.extra.PROCESS_TEXT'
-  // By package, not by activity: the intent filter is part of what is checked.
-  start('-a', PROCESS_TEXT, '-t', 'text/plain', '-p', PKG, '--es', EXTRA, selected)
-  await waitFor(`Quick capture did not open holding '${selected}'`, (nodes) =>
-    OPENED.capture(nodes) ? nodes.find((n) => n.label.includes(selected)) : undefined,
-  )
-  if (pidOf() !== pid) fail(`selected text restarted the app: pid ${pid} became ${pidOf()}`)
-  // The first Back can be spent on the keyboard.
-  await waitFor(`'${typed}' was gone from the page under the sheet`, (nodes) => {
-    const block = nodes.find((n) => n.label.includes(typed))
-    if (!block) adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
-    return block
-  })
-  console.log('OK: selected text opens Quick capture over the page, with its text kept')
+  const holding = (text) => (nodes) =>
+    OPENED.capture(nodes) ? nodes.find((n) => n.label.includes(text)) : undefined
+  for (const [name, action, extra] of TEXT_ENTRIES) {
+    const closed = `${name}closed${Date.now()}`
+    await stop()
+    startForResult('-a', action, '-t', 'text/plain', '--es', extra, closed)
+    await waitFor(`${name} text with the app closed did not open Quick capture`, holding(closed))
+    await goHome()
+    openFromIcon()
+    // Not by the text: with the keyboard gone, Android 16's dump can leave out a field on screen.
+    await waitFor(`the icon did not go back to the app ${name} text started`, OPENED.capture)
+
+    const typed = `${name}typed${Date.now()}`
+    const running = `${name}running${Date.now()}`
+    startAction(shortcuts[1]?.action)
+    tap(await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
+    await waitFor('the new block did not open for typing', typing)
+    adb(['shell', 'input', 'text', typed])
+    await waitFor(`the typed '${typed}' never appeared`, (nodes) =>
+      nodes.find((n) => n.label.includes(typed)),
+    )
+    const pid = pidOf()
+    await goHome()
+    startForResult('-a', action, '-t', 'text/plain', '--es', extra, running)
+    await waitFor(`${name} text did not open Quick capture in the running app`, holding(running))
+    if (pidOf() !== pid) fail(`${name} text restarted the app: pid ${pid} became ${pidOf()}`)
+    // The first Back can be spent on the keyboard.
+    await waitFor(`'${typed}' was gone from the page under the sheet`, (nodes) => {
+      const block = nodes.find((n) => n.label.includes(typed))
+      if (!block) adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+      return block
+    })
+    console.log(`OK: ${name} text opens Quick capture, with the app closed and over an open page`)
+  }
 }
 
 await main()

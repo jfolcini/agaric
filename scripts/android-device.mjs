@@ -27,6 +27,8 @@ export const KEYCODE_HOME = '3'
 export const KEYCODE_BACK = '4'
 export const KEYCODE_TAB = '61'
 export const KEYCODE_ENTER = '66'
+export const KEYCODE_SLEEP = '223'
+export const KEYCODE_WAKEUP = '224'
 /** Longer than the hold that opens a block's menu (`LONG_PRESS_DELAY` in `src/lib/touch-press.ts`). */
 const HOLD_MS = 900
 
@@ -38,9 +40,11 @@ function resolveAdb() {
 
 const ADB = resolveAdb()
 
+const OUTPUT = { maxBuffer: 64 * 1024 * 1024 }
+
 export function adb(args, { allowFail = false } = {}) {
   try {
-    return execFileSync(ADB, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    return execFileSync(ADB, args, { ...OUTPUT, encoding: 'utf8' })
   } catch (err) {
     if (allowFail) return ''
     const { stderr, message } = /** @type {Error & { stderr?: string }} */ (err)
@@ -166,6 +170,19 @@ export async function openSettings(tab) {
   )
   if (shown.label === back) tap(shown)
   tap(await scrollTo(`Settings never showed '${tab}'`, labelled(tab)))
+}
+
+/** The screen's colours: `at(x, y)` is `[r, g, b]` of that pixel. */
+export function screenshot() {
+  const take = () => execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
+  let raw = take()
+  // Now and then it succeeds with no picture.
+  for (let t = 0; t < 10 && raw.length === 0; t++) raw = take()
+  if (raw.length === 0) fail('screencap gave no picture')
+  const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)]
+  // Width, height, pixel format and colour space, then RGBA.
+  const at = (x, y) => [...raw.subarray(16 + (y * width + x) * 4).subarray(0, 3)]
+  return { width, height, at }
 }
 
 export function pidOf() {

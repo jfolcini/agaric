@@ -39,7 +39,7 @@ describe('Input', () => {
     render(<Input aria-label="Field" />)
 
     const el = screen.getByRole('textbox', { name: 'Field' })
-    expect(el.className).toContain('h-9')
+    expect(el.className).toContain(' h-[max(2.25rem,1lh+0.625rem)]')
     expect(el.className).toContain('rounded-md')
     expect(el.className).toContain('border')
     expect(el.className).toContain('px-3')
@@ -192,7 +192,7 @@ describe('Input', () => {
     render(<Input aria-label="Field" />)
 
     const el = screen.getByRole('textbox', { name: 'Field' })
-    expect(el.className).toContain('h-9')
+    expect(el.className).toContain(' h-[max(2.25rem,1lh+0.625rem)]')
     expect(el.className).not.toContain('coarse:h-')
   })
 
@@ -212,8 +212,14 @@ describe('Input', () => {
     const { container } = render(<Input size="sm" aria-label="Field" />)
 
     const el = screen.getByRole('textbox', { name: 'Field' })
-    expect(el).toHaveClass('h-7', 'px-2', 'text-xs', 'coarse:h-9', 'coarse:text-base')
-    expect(el).not.toHaveClass('h-9')
+    expect(el).toHaveClass(
+      'h-[max(1.75rem,1lh+0.625rem)]',
+      'px-2',
+      'text-xs',
+      'coarse:h-[max(2.25rem,1lh+0.625rem)]',
+      'coarse:text-base',
+    )
+    expect(el).not.toHaveClass('h-[max(2.25rem,1lh+0.625rem)]')
     expect(el).not.toHaveClass('text-sm')
     expect(el).not.toHaveAttribute('size')
     expect(await axe(container)).toHaveNoViolations()

@@ -722,7 +722,7 @@ describe('useTheme', () => {
 
     beforeEach(() => {
       applyBackground = vi.fn<AndroidThemeBridge['applyBackground']>()
-      window.AgaricThemeBridge = { applyBackground }
+      window.AgaricThemeBridge = { applyBackground, keepGrounds: vi.fn() }
       originalGetComputedStyle = window.getComputedStyle
     })
 

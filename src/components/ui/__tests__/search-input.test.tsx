@@ -238,7 +238,11 @@ describe('SearchInput', () => {
   // The small field is 28 px with a mouse, so its clear button is smaller too.
   it('size="sm" makes the field and its clear button small', () => {
     render(<SearchInput size="sm" value="hello" onChange={() => {}} placeholder="Search" />)
-    expect(screen.getByPlaceholderText('Search')).toHaveClass('h-7', 'pr-7', 'coarse:pr-10')
+    expect(screen.getByPlaceholderText('Search')).toHaveClass(
+      'h-[max(1.75rem,1lh+0.625rem)]',
+      'pr-7',
+      'coarse:pr-10',
+    )
     expect(screen.getByTestId('search-input-clear')).toHaveClass('size-5', 'coarse:size-7')
   })
 })

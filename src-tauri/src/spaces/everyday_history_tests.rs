@@ -351,6 +351,13 @@ impl World {
         out
     }
 
+    /// The rows a command of device `i` starts from: it writes what a sync
+    /// owed before its own, as [`Self::run`] does before a step.
+    async fn rows_for_a_command(&self, i: usize) -> BTreeMap<String, Row> {
+        agaric_sync::recovery::owed_rows::write_before_a_command(&self.devs[i].pool).await;
+        self.rows(i).await
+    }
+
     fn wrote(&mut self, i: usize, block: &str, slot: &'static str, value: String) {
         let over = self.seen[i]
             .iter()
@@ -705,7 +712,7 @@ impl World {
 
     /// Restore the `nth` latest of what the Trash lists: the root of each deletion.
     async fn restore(&mut self, d: usize, nth: usize) -> bool {
-        let rows = self.rows(d).await;
+        let rows = self.rows_for_a_command(d).await;
         let mut listed: Vec<(i64, &String)> = rows
             .iter()
             .filter_map(|(b, r)| {
@@ -737,10 +744,11 @@ impl World {
             .unwrap()
     }
 
-    /// Delete for good what is in the Trash since last. What the device shows
-    /// of it goes knowingly; what another device wrote on it unseen does not.
+    /// Delete for good what is in the Trash since last. What the device holds
+    /// of it goes knowingly, also what a sync brought and could not write; what
+    /// another device wrote on it unseen does not.
     async fn purge(&mut self, d: usize) -> bool {
-        let before = self.rows(d).await;
+        let before = self.rows_for_a_command(d).await;
         let root = before
             .iter()
             .filter(|(_, r)| {
@@ -789,7 +797,7 @@ impl World {
         let Some((from, to)) = self.undoable[d].pop() else {
             return false;
         };
-        let before = self.rows(d).await;
+        let before = self.rows_for_a_command(d).await;
         let me = self.devs[d].id;
         let ops = (from..=to)
             .map(|seq| agaric_store::op::OpRef {
@@ -1459,8 +1467,9 @@ agaric_store::in_parts! {
         part_0 part_1 part_2 part_3 part_4 part_5 part_6 part_7
 }
 
-/// The histories write the rows a sync owed before a step, to know whether the
-/// step is refused. In the app the command does it, as here.
+/// The histories write the rows a sync owed before each step, to know whether
+/// it is refused and what it changes. So only this test shows that in the app
+/// the command does it.
 #[test]
 fn a_command_writes_the_rows_a_sync_owed_before_its_own() {
     let start = started(2);
@@ -1550,6 +1559,62 @@ fn a_sync_whose_rows_were_not_written_costs_nothing() {
     ];
     assert_eq!(
         caught(replay(&start, &refused_on_a_stale_page)),
+        Faults::new()
+    );
+
+    // What B wrote keeps what A deleted for good in the Trash, and the undo of
+    // its delete takes it from there, as after a sync that wrote its rows.
+    let b_types_in_block0 = Step::Insert {
+        d: 1,
+        b: 0,
+        at: 1,
+        tok: nth_char(90),
+    };
+    for what in [Target::Page(0), Target::Block(0)] {
+        let undone_out_of_the_trash = [
+            Step::Trash { d: 0, what },
+            Step::Purge { d: 0 },
+            b_types_in_block0.clone(),
+            Step::Unwritten { to: 0, from: 1 },
+            Step::Undo { d: 0 },
+        ];
+        assert_eq!(
+            caught(replay(&start, &undone_out_of_the_trash)),
+            Faults::new(),
+            "{what}"
+        );
+    }
+
+    let purged_with_what_came = [
+        Step::Trash {
+            d: 0,
+            what: Target::Page(0),
+        },
+        b_types_in_block0,
+        Step::Unwritten { to: 0, from: 1 },
+        Step::Purge { d: 0 },
+    ];
+    assert_eq!(
+        caught(replay(&start, &purged_with_what_came)),
+        Faults::new()
+    );
+
+    let restored_after_it_was_deleted_again = [
+        Step::Trash {
+            d: 0,
+            what: Target::Block(2),
+        },
+        whole_pull(1, 0),
+        Step::Restore { d: 1, nth: 0 },
+        Step::Trash {
+            d: 1,
+            what: Target::Block(2),
+        },
+        Step::Unwritten { to: 0, from: 1 },
+        Step::Restore { d: 0, nth: 0 },
+    ];
+    assert_eq!(
+        caught(replay(&start, &restored_after_it_was_deleted_again)),
         Faults::new()
     );
 }

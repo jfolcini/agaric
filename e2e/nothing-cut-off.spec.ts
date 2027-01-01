@@ -427,6 +427,50 @@ test.describe('The bottom bar at the largest text size of Android @mobile @journ
   }
 })
 
+test.describe('A task at the largest text size of Android @mobile @editor', () => {
+  test.use(pixel)
+
+  test('its chips and the field of its date are as high as their letters (#8301)', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const id = await seedLine(page, await seedPage(page, 'Harbour survey'), 'Paint the buoys')
+    await ipc(page, 'set_due_date', { blockId: id, date: new Date().toLocaleDateString('sv') })
+    await ipc(page, 'set_priority', { blockId: id, level: '1' })
+    await ipc(page, 'set_property', { blockId: id, key: 'effort', value: { value_text: '2h' } })
+    await settleBackend(page)
+    await openPageMobile(page, 'Harbour survey')
+    const row = page.locator(`[data-block-id="${id}"]`).getByTestId('block-metadata-row')
+    const chips = [
+      row.locator('.due-date-chip'),
+      row.locator('.priority-badge > span'),
+      row.locator('.property-chip'),
+    ]
+    const field = page.getByTestId('date-editor').getByRole('textbox')
+    const openDate = async () => {
+      await chips[0]?.click()
+      await expect(field).toBeVisible()
+    }
+    for (const chip of chips) expect((await boxOf(chip)).height).toBe(20)
+    await openDate()
+    expect((await boxOf(field)).height).toBe(36)
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+
+    // The web view multiplies the font sizes alone, by 2: `rem` lengths stay.
+    await page.addStyleTag({
+      content: `:root { --text-xs: 1.5rem; --text-sm: 1.75rem; --text-base: 2rem }
+        .text-block-chip { font-size: 1.5rem }`,
+    })
+    const room = (el: Locator) =>
+      el.evaluate((node) => node.clientHeight / parseFloat(getComputedStyle(node).fontSize))
+    // A letter with its tail is up to 1.2 times its font size high.
+    for (const chip of chips) expect(await room(chip)).toBeGreaterThan(1.2)
+    await openDate()
+    expect(await room(field)).toBeGreaterThan(1.2)
+  })
+})
+
 /** A message with two buttons has them below its words, which no language leaves room beside. */
 test.describe('A message with two buttons @journal @mobile', () => {
   const phone = (width: number) => ({ ...pixel, viewport: { width, height: 700 } })

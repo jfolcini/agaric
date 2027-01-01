@@ -11,7 +11,8 @@ name: Android launch smoke
 # *Import folder* reads the folder picked (`android-e2e-folder-import.mjs`), that
 # *Restore and restart* brings the app back (`android-e2e-restart.mjs`), that the
 # icon's shortcuts, the quick settings tile and another app's text selection
-# open the right thing (`android-e2e-entry-points.mjs`, #7613), that a due
+# open the right thing (`android-e2e-entry-points.mjs`, #7613), that a cold start
+# is in the look that was picked (`android-e2e-look.mjs`, #8268), that a due
 # task is announced with the app closed (`android-e2e-reminders.mjs`, #7613),
 # and that an entry picked while the keyboard composes a word takes that word
 # with it (`android-e2e-pick-while-composing.mjs`, #8304).
@@ -163,6 +164,7 @@ jobs:
           "$build_tools/apksigner" sign --ks "$RUNNER_TEMP/smoke.jks" --ks-key-alias smoke \
             --ks-pass pass:android --key-pass pass:android \
             --out "$RUNNER_TEMP/launch-smoke.apk" "$RUNNER_TEMP/aligned.apk"
+          bash scripts/build-for-result-apk.sh "$RUNNER_TEMP/smoke.jks" "$RUNNER_TEMP/for-result.apk"
 
       - name: Enable KVM
         # Hardware acceleration on the hosted runner: the emulator needs it.
@@ -174,7 +176,7 @@ jobs:
       - name: Install the Android emulator and its system image (sha256-checked)
         run: bash scripts/install-android-sdk.sh emulator
 
-      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, restart, entry points and reminders
+      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, restart, entry points, look, reminders and picks while composing
         # No AVD cache: a key this job alone reads costs every other lane its
         # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
         shell: bash
@@ -187,6 +189,7 @@ jobs:
           node scripts/android-e2e-block-paste.mjs
           node scripts/android-e2e-folder-import.mjs
           node scripts/android-e2e-restart.mjs
-          node scripts/android-e2e-entry-points.mjs
+          node scripts/android-e2e-entry-points.mjs "$RUNNER_TEMP/for-result.apk"
+          node scripts/android-e2e-look.mjs
           node scripts/android-e2e-reminders.mjs
           node scripts/android-e2e-pick-while-composing.mjs
