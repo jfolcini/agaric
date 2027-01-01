@@ -79,7 +79,11 @@ function dumpNodes(of = PKG) {
     )
     if (attr('package') !== of || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
     nodes.push({
-      label: (attr('text') || attr('content-desc')).replaceAll('&amp;', '&').trim(),
+      label: (attr('text') || attr('content-desc'))
+        // The dump writes an emoji by its number.
+        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+        .replaceAll('&amp;', '&')
+        .trim(),
       id: attr('resource-id'),
       enabled: attr('enabled') === 'true',
       /** The field a key goes to. */
