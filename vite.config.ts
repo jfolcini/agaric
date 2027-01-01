@@ -1,4 +1,4 @@
-import { createReadStream, realpathSync } from 'node:fs'
+import { createReadStream, globSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import babel from '@rolldown/plugin-babel'
@@ -71,6 +71,28 @@ function katexWoff2Only(): Plugin {
   }
 }
 
+// What pdf.js fetches by name while it draws: the decoders of scanned images and the encodings
+// of Chinese, Japanese and Korean text. Without them such a page stays blank. The decoders are the
+// plain JavaScript ones: the app's security rule refuses WebAssembly. The dev server serves these
+// files from `node_modules` itself.
+function pdfjsFiles(): Plugin {
+  const cwd = path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist')
+  const wanted = ['cmaps/*', 'wasm/{*_nowasm_fallback.js,LICENSE_*{JBIG2,OPENJPEG}}']
+  return {
+    name: 'pdfjs-files',
+    apply: 'build',
+    generateBundle() {
+      for (const file of globSync(wanted, { cwd })) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `pdfjs/${file.replaceAll(path.sep, '/')}`,
+          source: readFileSync(path.join(cwd, file)),
+        })
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 // Set `ANALYZE=1` (e.g. `ANALYZE=1 npm run build`) to emit a
 // `dist/stats.html` bundle treemap from rollup-plugin-visualizer.
@@ -123,6 +145,7 @@ export default defineConfig({
       : []),
     tailwindcss(),
     katexWoff2Only(),
+    pdfjsFiles(),
     ...(e2e ? [e2ePreview()] : []),
     ...(analyze
       ? [
