@@ -162,8 +162,10 @@ export function HistoryListView({
       return entry && rowOf.get(entryKey(entry))
     }
     const viewport = listRef.current
+    const focused =
+      document.activeElement !== viewport && viewport?.contains(document.activeElement)
     const cursorInUse = focusedIndex > 0 || (focusedIndex === 0 && isListCursorShown())
-    if (viewport && (viewport.scrollTop > 0 || rowHeld || cursorInUse)) {
+    if (viewport && (viewport.scrollTop > 0 || rowHeld || focused || cursorInUse)) {
       const inView = seen.rows.find(
         (row) => row.end > viewport.scrollTop && indexNow(row.index) !== undefined,
       )

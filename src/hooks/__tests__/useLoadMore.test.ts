@@ -192,6 +192,27 @@ it('keeps a press when the read under way fails', async () => {
   await waitFor(() => expect(result.current.rows).toHaveLength(2))
 })
 
+it('asks no more of another question asked since', async () => {
+  const waiting: (() => void)[] = []
+  run.mockImplementation(async ({ cursor }: { cursor?: string }) => {
+    if (cursor) await new Promise<void>((resolve) => waiting.push(resolve))
+    const row = { id: cursor ?? 'FIRST', content: '', page_id: null }
+    return { rows: [row], nextCursor: 'SECOND', hasMore: true }
+  })
+  const { result, rerender } = renderHook(
+    ({ pageId }) => useQueryExecution({ expression: TASKS, pageId }),
+    { initialProps: { pageId: 'ONE' } },
+  )
+  await waitFor(() => expect(result.current.results).toHaveLength(1))
+  act(() => result.current.handleLoadMore())
+  await waitFor(() => expect(waiting).toHaveLength(1))
+  rerender({ pageId: 'TWO' })
+  await waitFor(() => expect(pagesRead()).toEqual(['FIRST', 'SECOND', 'FIRST']))
+  await act(async () => waiting.pop()?.())
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  expect(pagesRead()).toEqual(['FIRST', 'SECOND', 'FIRST'])
+})
+
 it.each([
   ['the next page fails', { failed: true }, 'SECOND'],
   ['the read under way finds the last page', { last: true }, 'FIRST'],

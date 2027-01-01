@@ -8,7 +8,7 @@
  * in their own hook / sibling component.
  */
 
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -40,7 +40,12 @@ import { isCancellation, unwrap } from '@/lib/app-error'
 import type { HistoryEntry, PageResponse, ResolvedBlock } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
-import { ALL_PAGES_HISTORY_ID, changedBlockId, groupEdits } from '@/lib/history-utils'
+import {
+  ALL_PAGES_HISTORY_ID,
+  changedBlockId,
+  groupEdits,
+  readFirstPage,
+} from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -103,21 +108,35 @@ interface ListTop {
   seams: ReadonlySet<string>
 }
 
+/** Whether the keyboard is on the row of `key`, or on a control in it. */
+const isFocused = (key: string): boolean =>
+  document.activeElement?.closest<HTMLElement>('[data-history-item]')?.dataset['entryKey'] === key
+
 /**
- * While a row is ticked or its diff is open, the next edit of its block starts a row of its own: it
- * would take the row over, and the tick and the diff with it. `top` itself when nothing came in.
+ * While a row is ticked, focused or its diff is open, the next edit of its block starts a row of its
+ * own: it would take the row over, and the tick, the focus and the diff with it. `top` itself when
+ * nothing came in.
  */
 function nextTop(
   top: ListTop,
   list: string | undefined,
   loaded: HistoryEntry[],
-  rowHeld: boolean,
+  isHeld: (key: string) => boolean,
 ): ListTop {
   const newest = loaded[0] ? entryKey(loaded[0]) : null
   if (top.list !== list) return { list, newest, seams: new Set() }
   if (top.newest === newest) return top
-  const seams = rowHeld && top.newest !== null ? new Set([...top.seams, top.newest]) : top.seams
-  return { list, newest, seams }
+  const at = loaded.findIndex((entry) => entryKey(entry) === top.newest)
+  const was = loaded[at]
+  if (!was) return { list, newest, seams: top.seams }
+  // The rows it could change are those of one block's edits in a row.
+  const before = loaded.slice(at)
+  const other = before.findIndex((entry) => changedBlockId(entry) !== changedBlockId(was))
+  const held = before
+    .slice(0, other < 0 ? undefined : other)
+    .map(entryKey)
+    .some((key) => isHeld(key) || isFocused(key))
+  return { list, newest, seams: held ? new Set([...top.seams, entryKey(was)]) : top.seams }
 }
 
 export function HistoryView(): React.ReactElement {
@@ -189,15 +208,20 @@ export function HistoryView(): React.ReactElement {
             list,
           }
         }
-        const result = unwrap(
-          await commands.listPageHistory(
-            historyPageId,
-            opTypeFilter ?? null,
-            requireActiveScope(currentSpaceId),
-            pageParam ?? null,
-            PAGINATION_LIMIT,
-          ),
-        )
+        const readPage = async (cursor: string | null) =>
+          unwrap(
+            await commands.listPageHistory(
+              historyPageId,
+              opTypeFilter ?? null,
+              requireActiveScope(currentSpaceId),
+              cursor,
+              PAGINATION_LIMIT,
+            ),
+          )
+        const before = queryClient.getQueryData<InfiniteData<HistoryPage>>(queryKey)
+        const result = await (pageParam === undefined
+          ? readFirstPage(readPage, before?.pages[0])
+          : readPage(pageParam))
         return { ...result, blocks: await loadBlocks(result.items, currentSpaceId), list }
       },
       initialPageParam: undefined as string | undefined,
@@ -242,7 +266,7 @@ export function HistoryView(): React.ReactElement {
   const hasMore = hasNextPage
   // A cancelled load is expected and shows no banner.
   const error = isError && !isCancellation(queryError) ? t('history.loadFailed') : null
-  const loadMore = useLoadMore({ data: read, fetchNextPage })
+  const loadMore = useLoadMore({ data: read, fetchNextPage }, queryKey)
   // `refetch()` re-runs the query for the retry button.
   const reload = useCallback(() => {
     void refetch()
@@ -257,8 +281,8 @@ export function HistoryView(): React.ReactElement {
     handleRowClick: selectionHandleRowClick,
     getSelectedEntries,
   } = useHistorySelection(entries)
-  const rowHeld = selectedIds.size > 0 || loaded.some((entry) => expandedKeys.has(entryKey(entry)))
-  const topNow = nextTop(top, list, loaded, rowHeld)
+  const isHeld = (key: string) => selectedIds.has(key) || expandedKeys.has(key)
+  const topNow = nextTop(top, list, loaded, isHeld)
   if (topNow !== top) setTop(topNow)
   // A ticked row that stands for several edits takes them all.
   const selectedEntries = getSelectedEntries().flatMap((entry) => {
@@ -427,7 +451,7 @@ export function HistoryView(): React.ReactElement {
         loadingDiffs={loadingDiffs}
         listRef={listRef}
         list={list}
-        rowHeld={rowHeld}
+        rowHeld={selectedIds.size > 0 || loaded.some((entry) => expandedKeys.has(entryKey(entry)))}
         onCursorRowMoved={setFocusedIndex}
         hasMore={hasMore}
         loading={loading}

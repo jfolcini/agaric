@@ -12,7 +12,7 @@
  *     own dialogs; they don't route through this component.
  */
 
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -36,7 +36,7 @@ import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { editBlock } from '@/lib/edit-block'
-import { getRestorableText } from '@/lib/history-utils'
+import { getRestorableText, readFirstPage } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
@@ -137,14 +137,13 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         // only a type-narrowing safety net — the query never runs when
         // disabled. Returning an empty page keeps the signature total.
         if (!blockId) return { items: [], next_cursor: null, has_more: false, total_count: null }
-        return unwrap(
-          await commands.getBlockHistory(
-            blockId,
-            opTypeFilter ?? null,
-            pageParam ?? null,
-            PAGINATION_LIMIT,
-          ),
-        )
+        const readPage = async (cursor: string | null) =>
+          unwrap(
+            await commands.getBlockHistory(blockId, opTypeFilter ?? null, cursor, PAGINATION_LIMIT),
+          )
+        if (pageParam !== undefined) return readPage(pageParam)
+        const before = queryClient.getQueryData<InfiniteData<PageResponse<HistoryEntry>>>(queryKey)
+        return readFirstPage(readPage, before?.pages[0])
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
@@ -164,7 +163,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // The first read and a Load more: rows read again for a change stay as they are.
   const loading = isLoading || isPlaceholderData || isFetchingNextPage
   const hasMore = hasNextPage
-  const loadMore = useLoadMore({ data: read, fetchNextPage })
+  const loadMore = useLoadMore({ data: read, fetchNextPage }, queryKey)
 
   // An entry that comes in on top leaves the open row, and a list scrolled down, where they are.
   const placedRef = useRef<{ entries: HistoryEntry[]; row: HTMLElement; top: number } | null>(null)

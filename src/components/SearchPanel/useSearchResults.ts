@@ -264,6 +264,7 @@ export function useSearchResults({
     data: read,
     isFetching,
     isPlaceholderData,
+    isSuccess,
     isError,
     error: rawError,
     hasNextPage,
@@ -332,8 +333,8 @@ export function useSearchResults({
   const [answered, setAnswered] = useState<string | null>(null)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- notes that the query settled, which only the query knows
-    if (queryEnabled && !isFetching && !isPlaceholderData) setAnswered(asked)
-  }, [queryEnabled, isFetching, isPlaceholderData, asked])
+    if (queryEnabled && isSuccess && !isFetching && !isPlaceholderData) setAnswered(asked)
+  }, [queryEnabled, isSuccess, isFetching, isPlaceholderData, asked])
 
   // Flatten the accumulated pages. `keepPreviousData` would otherwise retain the
   // last query's pages as a placeholder after the input empties, so derive `[]`
@@ -391,7 +392,7 @@ export function useSearchResults({
         : (errorDetail?.message ?? 'Request failed')
       : null
 
-  const loadNextPage = useLoadMore({ data: read, fetchNextPage })
+  const loadNextPage = useLoadMore({ data: read, fetchNextPage }, queryKey)
   const loadMore = useCallback(() => {
     // Match the cap: never fetch once the flattened set has reached MAX_ITEMS.
     if (hasNextPage && !isFetchingNextPage && candidates.length < MAX_ITEMS) loadNextPage()

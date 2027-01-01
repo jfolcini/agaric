@@ -103,7 +103,7 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
     void fetchNextPage()
   }, [entries.length, hasMore, isFetching, isError, fetchNextPage])
 
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
 
   return {
     entries: useRowsInPlace(entries, JSON.stringify([currentSpaceId, filters])),

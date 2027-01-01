@@ -156,6 +156,20 @@ test('History lists a new change on top, and keeps the selection and the open di
   expect((await first.boundingBox())?.y).toBe(top)
 })
 
+test('History keeps the keyboard on its control when an edit of that block comes in @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await write(page, SEED_IDS.BLOCK_QN_1, 'the first change')
+  await navigateToView(page, 'History')
+  const items = page.locator('[data-history-item]')
+  const diff = items.filter({ hasText: 'the first change' }).getByRole('button', { name: 'Diff' })
+  await diff.focus()
+  await write(page, SEED_IDS.BLOCK_QN_1, 'the second change')
+  await expect(items.filter({ hasText: 'the second change' })).toHaveCount(1)
+  await expect(diff).toBeFocused()
+})
+
 test("a block's History sheet lists a change that comes in, under the open one @editor @pages", async ({
   page,
 }) => {

@@ -374,6 +374,30 @@ describe('HistoryPanel', () => {
     expect(await screen.findByText('after')).toBeInTheDocument()
   })
 
+  it('a change that comes in pushes no entry off the end of a full page', async () => {
+    const log = [2, 1].map((seq) =>
+      makeHistoryEntry(seq, 'edit_block', { to_text: `entry ${seq}` }),
+    )
+    setupInvokeRouter({
+      get_block_history: ({ cursor }) => {
+        const at = cursor === null ? 0 : log.findIndex((e) => `C${e.seq}` === cursor) + 1
+        const items = log.slice(at, at + 1)
+        return {
+          items,
+          next_cursor: `C${items[0]?.seq}`,
+          has_more: at + 1 < log.length,
+          total_count: null,
+        }
+      },
+    })
+    render(<HistoryPanel blockId="BLOCK001" />)
+    await screen.findByText('entry 2')
+    log.unshift(makeHistoryEntry(3, 'edit_block', { to_text: 'entry 3' }))
+    act(() => invalidateDomains(['structure']))
+    expect(await screen.findByText('entry 3')).toBeInTheDocument()
+    expect(screen.getByText('entry 2')).toBeInTheDocument()
+  })
+
   it('reloads when blockId changes', async () => {
     setupInvokeRouter({ get_block_history: () => emptyPage })
 

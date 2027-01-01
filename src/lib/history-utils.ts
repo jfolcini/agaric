@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 
-import type { HistoryEntry } from '@/lib/bindings'
+import type { HistoryEntry, PageResponse } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
@@ -56,6 +56,29 @@ export function parsePayloadObject(payload: string): Record<string, unknown> | n
 export function changedBlockId(entry: HistoryEntry): string | null {
   const id = parsePayloadObject(entry.payload)?.['block_id']
   return typeof id === 'string' ? id : null
+}
+
+/**
+ * The first page of a history, whose pages were read before with `before` as the first: read again
+ * down to where that one ended, or what came in since would push as many entries off the last page.
+ */
+export async function readFirstPage(
+  read: (cursor: string | null) => Promise<PageResponse<HistoryEntry>>,
+  before: PageResponse<HistoryEntry> | undefined,
+): Promise<PageResponse<HistoryEntry>> {
+  const last = before?.items.at(-1)
+  let page = await read(null)
+  if (!before || !last) return page
+  const items = [...page.items]
+  const end = () => items.findIndex((e) => e.seq === last.seq && e.device_id === last.device_id)
+  // Newest first, so one older than `last` says that `last` is gone.
+  while (end() < 0 && page.has_more && (items.at(-1)?.created_at ?? 0) >= last.created_at) {
+    page = await read(page.next_cursor)
+    items.push(...page.items)
+  }
+  if (end() < 0) return { ...page, items }
+  const { next_cursor, has_more } = before
+  return { ...page, items: items.slice(0, end() + 1), next_cursor, has_more }
 }
 
 /** Edits of one block no further than this from the newest of them are one row of the History list. */

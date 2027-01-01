@@ -14,6 +14,7 @@ Opened from the Trash's *Edit history* button.
   *Add tag* and *Remove tag* show the tag.
   A deletion names the page or shows the text it deleted, or says *(deleted for good)* once that is gone from the Trash too.
 - **Edits in a row**: edits of one block within five minutes, with no other change between them, are one row that says how many; its button lists them.
+  While such a row is ticked or its diff is open, the next edit gets a row of its own.
   Ticked while closed, the row stands for all of them.
 - **Filter bar**: filter by kind of change. A kind with no changes says so and offers *Clear filter*.
   There is no user-vs-agent or date-range filter.

@@ -6,7 +6,13 @@ Search results, *Completed* (day panel and week), the agenda lists and History d
 
 **Search waits for two seconds of quiet.** Every page of a search is a full-text scan of its own, and a deep one is no cheaper than the first, so reading again at each pause in typing would run as many scans as pages loaded, each time. A ticked task is still read at once. The measurement is in the PR.
 
-**History groups edits, which made a new one on top a trap.** The next edit of a block joins the row of the ones before it, and the row's key is its newest edit: a ticked row lost its tick and an open diff closed. While a row is ticked or its diff is open, what comes in starts a row of its own. Without that, they join as before.
+**History groups edits, which made a new one on top a trap.** The next edit of a block joins the row of the ones before it, and the row's key is its newest edit: a ticked row lost its tick and an open diff closed. While a row of that run is ticked, holds the keyboard or has its diff open, what comes in starts a row of its own. Otherwise they join as before, other blocks' edits included.
+
+**Reading the same number of pages again is not enough in a log that grows at the top:** each new entry pushed the oldest loaded one off the end, with its tick. The first page is now read down to where it ended before (`readFirstPage`).
+
+**`useLoadMore` asked again after the list had moved on to another question** (a filter, a day), and brought that one a page nobody asked for. It now takes the query key; every caller passes it.
+
+**The virtualizer mock keyed rows by index**, so jsdom could not show a row that remounts. It uses `getItemKey` now, as the real one does.
 
 **A press holds every list that uses `useRowsInPlace`**, no longer only a press on a task: a re-read between pointer down and click would hand the click to another row. It ends with the click. A fixed wait after pointer up alone delayed every *Load more*.
 
@@ -14,4 +20,8 @@ Search results, *Completed* (day panel and week), the agenda lists and History d
 
 **Traps for the next spec here:** an open task of today already follows through `useOpenTasks`, so the Due panel shows the fault only on another day; the week lists finished tasks only in its columns, which need a wide window.
 
-Shipped: `e2e/open-views-follow-text.spec.ts`, seven tests on the real backend with the materializer a second late, each shown red on the old code; unit tests for each view, each shown red by a mutation. Suites run: the vitest files of the views and hooks touched, that spec, and the specs `just e2e-related` picked.
+Left as it is: *Load more* pressed during a re-read shows no spinner until the re-read has landed. The press is kept, and every list on `useLoadMore` already did so.
+
+Shipped: `e2e/open-views-follow-text.spec.ts`, eight tests on the real backend with the materializer a second late. Seven were red on `3a207fa`, the one on keyboard focus on this branch before its fix: `AGARIC_E2E_BRIDGE=<bridge bin> npx playwright test e2e/open-views-follow-text.spec.ts` in a worktree of the old commit holding the spec. Unit tests for each view and rule, each red under a `just falsify` mutation.
+
+Suites run: the vitest files of the views and hooks touched, and the Playwright specs that open Search, the agenda, the journal's week or History, on the mock (60) and the bridge (254). `just e2e-related` picks nearly both whole lanes for this diff, which is CI's.

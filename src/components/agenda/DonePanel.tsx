@@ -151,7 +151,7 @@ export function DonePanel({
   const shown = useRowsInPlace(data, `${currentSpaceId}|${date}|${excludePageId}`)
   const blocks = useMemo<BlockRow[]>(() => shown?.pages.flatMap((p) => p.items) ?? [], [shown])
   const pageTitles = useMemo(() => new Map(shown?.pages.flatMap((p) => [...p.titles])), [shown])
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
   // Surface the error/retry panel only on an INITIAL-load failure. In TanStack
   // v5 a fetch error flips `status` to `error` (→ `isError`) even when `data` is
   // retained (a failed load-more, or a failed refetch under keepPreviousData), so

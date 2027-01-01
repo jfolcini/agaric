@@ -506,7 +506,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     }
   }
 
-  const handleLoadMore = useLoadMore({ data: read, fetchNextPage })
+  const handleLoadMore = useLoadMore({ data: read, fetchNextPage }, queryKey)
 
   const fetchResults = useCallback(() => {
     void refetch()

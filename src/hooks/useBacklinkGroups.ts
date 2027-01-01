@@ -170,7 +170,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // zeroes BOTH counts on non-first pages.
   const filteredCount = data?.pages[0]?.filtered_count ?? 0
 
-  const loadMore = useLoadMore({ data: read, fetchNextPage })
+  const loadMore = useLoadMore({ data: read, fetchNextPage }, queryKey)
 
   const retry = useCallback(() => {
     void refetch()

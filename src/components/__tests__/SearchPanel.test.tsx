@@ -1405,6 +1405,29 @@ describe('SearchPanel', () => {
     expect(screen.getByText(textContent('two edited'))).toBeInTheDocument()
   })
 
+  it('a failed search read again is searching, not a search without results', async () => {
+    let fail = true
+    let done = () => {}
+    stubInvoke({
+      search_blocks: async () => {
+        if (fail) throw new Error('busy')
+        await new Promise<void>((resolve) => {
+          done = resolve
+        })
+        return searchPage([makeSearchResult({ id: 'B1', content: 'result one' })])
+      },
+    })
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'result')
+    await screen.findByRole('button', { name: /Try again|Retry/i })
+    fail = false
+    act(() => recordBlockPropertyChange())
+    await waitFor(() => expect(screen.queryByText(/Search failed/)).not.toBeInTheDocument())
+    expect(screen.queryByText(/No matches/)).not.toBeInTheDocument()
+    await act(async () => done())
+    expect(await screen.findByText(textContent('result one'))).toBeInTheDocument()
+  })
+
   it('a re-read under way keeps the rows, shows no skeleton and leaves Load more alone', async () => {
     let answer: SearchPage | Promise<SearchPage> = searchPage(
       [makeSearchResult({ id: 'B1', content: 'one' })],

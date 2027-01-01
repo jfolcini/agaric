@@ -190,7 +190,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     filteredBlocks,
     JSON.stringify([currentSpaceId, agendaFilters]),
   )
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
   useEffect(() => {
     if (!isFetchNextPageError) return
     notify.retry(t('agenda.loadMoreFailed'), loadMore)

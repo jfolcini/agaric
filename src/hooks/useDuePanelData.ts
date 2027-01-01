@@ -204,7 +204,7 @@ export function useDuePanelData({
     queryClient,
   )
   const blocks = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
-  const loadMore = useLoadMore({ data, fetchNextPage })
+  const loadMore = useLoadMore({ data, fetchNextPage }, queryKey)
 
   // Fetch projected agenda entries with caching.
   // Cache key includes the active space so two
