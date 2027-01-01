@@ -174,7 +174,7 @@ vi.mock('pdfjs-dist/legacy/web/pdf_viewer.mjs', () => ({
   },
   PDFViewer: MockPDFViewer,
 }))
-vi.mock('pdfjs-dist/web/pdf_viewer.css', () => ({}))
+vi.mock('pdfjs-dist/legacy/web/pdf_viewer.css', () => ({}))
 
 // Import AFTER mocks so the component picks them up.
 const { PdfViewerDialog } = await import('@/components/dialogs/PdfViewerDialog')
