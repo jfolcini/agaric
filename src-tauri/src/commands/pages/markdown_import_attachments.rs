@@ -16,7 +16,10 @@ pub(super) async fn read_listed<R: tauri::Runtime>(
             file.bytes = match read {
                 Ok(bytes) => bytes.into(),
                 Err(err) => VaultBytes::LeftOut {
-                    left_out: crate::commands::sanitize_internal_error(err).to_string(),
+                    left_out: match crate::commands::sanitize_internal_error(err) {
+                        AppError::Validation { message, .. } => message,
+                        err => err.to_string(),
+                    },
                 },
             };
         }

@@ -1,6 +1,6 @@
 // @real-backend
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -946,23 +946,26 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
     await expect(rowOf(page, 'pw7201-first')).toBeVisible()
   })
 
-  test('the files a note embeds come in from disk, and one over the limit is named (#8331)', async ({
+  test('the files a note embeds come in from disk, and those left out are named (#8331)', async ({
     page,
   }) => {
-    await stubFolderPick(
-      page,
-      folderOnDisk('pw8331-vault', {
-        'pw8331-note.md': '- pw8331-atlas Café ![[atlas.pdf]]\n- pw8331-photo ![[photo.png]]\n',
-        'pw8331-later.md': '- pw8331-later-body\n',
-        'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
-        'photo.png': WIDE_PNG,
-      }),
-    )
+    const folder = folderOnDisk('pw8331-vault', {
+      'pw8331-note.md':
+        '- pw8331-atlas Café ![[atlas.pdf]]\n- pw8331-gone ![[gone.png]]\n- pw8331-photo ![[photo.png]]\n',
+      'pw8331-later.md': '- pw8331-later-body\n',
+      'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
+      'photo.png': WIDE_PNG,
+    })
+    // A link to a file outside the folder is listed, and refused when it is read.
+    const outside = folderOnDisk('pw8331-outside', { 'gone.png': PNG })
+    symlinkSync(path.join(outside, 'gone.png'), path.join(folder, 'gone.png'))
+    await stubFolderPick(page, folder)
     await navigateToDataSettings(page)
     await page.getByTestId('import-folder-button').click()
     await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
     await expect(page.getByTestId('import-warning-item')).toHaveText([
       /^pw8331-note\.md: attachment 'atlas\.pdf' was left out: File is 50\.0 MB/,
+      "pw8331-note.md: attachment 'gone.png' was left out: gone.png is no file of the folder",
     ])
 
     await reopenTitled(page, 'pw8331-note')

@@ -26,6 +26,6 @@ Shown red:
 
 - `scripts/android-e2e-folder-import.mjs` from this branch on an emulator running `main`'s code: "the import did not say 'Imported 3 pages'", and the log has the app's process dead.
 - `npx vitest run src/lib/__tests__/vault-import.test.ts` before the change: 5 failed, on the files read and the payload.
-- `just falsify`, each with the test it should fail: the size check, the 512 MB limit, Android's 50 MB, the handing over of a listed file and its own limit, the `/meeting` check, the left-out branch of the ingest, and the merge's match by id, by name, and by a name two files have. On the real backend, an import that reads no listed file.
+- `just falsify`, each with the test it should fail: the size check, the 512 MB limit, Android's 50 MB, the handing over of a listed file and its own limit, the `/meeting` check, the left-out branch of the ingest, and the merge's match by id, by name, and by a name two files have. On the real backend, an import that reads no listed file, and one that takes a file it cannot read as empty.
 
 Suites run: every vitest file on the first build, and the related ones, the nextest tests on imports, attachments, adoption and bindings, and the import and adoption specs on the real backend on the last. The full end-to-end lanes are CI's.
