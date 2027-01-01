@@ -114,13 +114,21 @@ describe('the end of a composed word with the caret right behind a chip', () => 
     expect(caretIsInChip()).toBe(false)
   })
 
-  it('has the caret behind the chip for a letter that comes at once', async () => {
-    await endComposition()
-    editor.view.dom.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }),
-    )
+  it.each(['keydown', 'beforeinput', 'compositionstart'])(
+    'has the caret behind the chip for a %s that comes at once',
+    async (type) => {
+      await endComposition()
+      editor.view.dom.dispatchEvent(new Event(type, { bubbles: true }))
+      expect(line().textContent).not.toContain('\u200B')
+      expect(caretInPage()).toEqual(caretInEditor())
+    },
+  )
+
+  it('leaves a word still being composed alone', async () => {
+    await open(`go #[${ID}]`)
+    const inputType = 'insertCompositionText'
+    editor.view.dom.dispatchEvent(new InputEvent('input', { inputType, bubbles: true }))
     expect(line().textContent).not.toContain('\u200B')
-    expect(caretInPage()).toEqual(caretInEditor())
   })
 
   it('leaves the line alone when the composition ends by leaving the editor', async () => {

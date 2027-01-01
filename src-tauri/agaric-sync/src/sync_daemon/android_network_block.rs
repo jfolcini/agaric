@@ -411,7 +411,7 @@ mod tests {
         );
     }
 
-    /// Recovery has to be reported, or the pairing UI's warning never clears.
+    /// Recovery has to be reported, or the pairing sheet, opened again, still warns.
     #[test]
     fn a_recovery_after_a_block_is_reported() {
         let event =
