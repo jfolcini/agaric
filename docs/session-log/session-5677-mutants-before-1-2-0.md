@@ -1,0 +1,24 @@
+# Session 5677 — No surviving mutant before 1.2.0
+
+Set out to leave no surviving mutant before release 1.2.0: the seven the weekly lanes had filed for the frontend (#5964, #6108, #7834), and whatever the Rust changed since `8b773468` left alive.
+
+## Decisions
+
+- Each kill asserts what a person gets: both undo presses are kept from the browser, a grip makes room for the chevron of a block that has one, an outline line runs straight down from the blocks above it and is not read out.
+- The outline line's `data-testid` in Page mode is gone instead of tested. Nothing reads it: the specs that look for `indent-guide` are scoped to Block mode's rows.
+- A silent sync peer's grace is checked with tokio's clock paused, at the limit itself.
+- The mirror's two adoption commands are checked through the commands and not their inner functions, since a command that returned nothing survived.
+- Accepted instead of killed, each with its reason in `mutation-accepted.tsv`: what only a real web view, a desktop portal, a native dialog or Android runs.
+
+## Traps
+
+- `cargo mutants` runs only what compiles on the host, so a mutant in Android-only code is always missed on Linux.
+- A whole-workspace run needs hours on a small machine. A first pass with `--fail-fast` and a nextest filter is enough to prove a kill; a survivor of it counts only once the whole suite has missed it too.
+- A compile the kernel kills for lack of memory is filed as `unviable`, like a mutant that does not compile. Grep the run's logs for `signal: 9` before believing that list.
+
+## Checks
+
+- StrykerJS on `undo-shortcuts`, `page-tasks` and `page-gutter`: no survivor outside the accepted list.
+- `just mutants-diff` over `8b773468..HEAD`: nothing left in `agaric-engine`, `agaric-store` and `agaric-sync`.
+- Each new or changed test was red with its mutant in place (`just falsify`).
+- `page-mode-gutter`, `page-mode-look`, `page-mode-touch` and `reading-room` pass on the mock.
