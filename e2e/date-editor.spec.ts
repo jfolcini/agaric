@@ -445,9 +445,7 @@ test.describe('on a phone @mobile @search @pages', () => {
     await expect(date).toHaveText('Mar 31')
   })
 
-  test('nor does Pick a date… in a block’s menu bring the keyboard up', async ({ page }) => {
-    const id = await seedBlock(page, '2026-03-10')
-    await openPageMobile(page, PAGE)
+  const openBlockMenu = async (page: Page, id: string) => {
     const menu = page.getByRole('menu', { name: 'Block actions' })
     const row = page.getByTestId('sortable-block').and(page.locator(`[data-block-id="${id}"]`))
     const { x, y } = await centerOf(row.getByTestId('block-static'), 'the block')
@@ -456,6 +454,33 @@ test.describe('on a phone @mobile @search @pages', () => {
       await page.clock.runFor(1000)
       await touch.end()
     })
+    return menu
+  }
+
+  // TalkBack stops reading when the focus goes back to the page (#8316).
+  test('a date set from a block’s menu is announced once the menu is gone', async ({ page }) => {
+    const id = await seedBlock(page, '2026-03-10')
+    await openPageMobile(page, PAGE)
+    const menu = await openBlockMenu(page, id)
+    await menu.getByRole('menuitem', { name: 'Due date' }).tap()
+    const said = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          new MutationObserver(() => {
+            const text = document.getElementById('sr-announcer')?.textContent
+            if (!text?.startsWith('Due date set')) return
+            resolve({ text, sheets: document.querySelectorAll('[role="dialog"]').length })
+          }).observe(document, { subtree: true, childList: true })
+        }),
+    )
+    await menu.getByRole('menuitem', { name: 'Tomorrow' }).tap()
+    expect(await said).toEqual({ text: 'Due date set to Thursday, March 12, 2026', sheets: 0 })
+  })
+
+  test('nor does Pick a date… in a block’s menu bring the keyboard up', async ({ page }) => {
+    const id = await seedBlock(page, '2026-03-10')
+    await openPageMobile(page, PAGE)
+    const menu = await openBlockMenu(page, id)
     await menu.getByRole('menuitem', { name: 'Due date' }).tap()
     await menu.getByRole('menuitem', { name: 'Pick a date…' }).tap()
     await expect(menu).toHaveCount(0)
