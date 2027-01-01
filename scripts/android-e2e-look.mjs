@@ -35,7 +35,7 @@ const MENU = english('sidebar.openMenu')
 /** Chromium writes what the page stored a few seconds later. */
 const STORED_MS = 6000
 const START_MS = 10_000
-/** Android's start screen stands without its icon for a frame as it leaves. */
+/** One screenshot can catch Android's start screen without its icon. */
 const SEEN_FRAMES = 2
 const GRID = Array.from({ length: 21 }, (_, i) => 0.15 + (i * 0.7) / 20)
 
