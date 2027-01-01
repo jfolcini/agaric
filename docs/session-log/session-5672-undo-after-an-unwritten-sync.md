@@ -9,7 +9,7 @@ After a sync that failed, the next command writes the rows owed before its own (
 A throwaway test ran thirteen histories each with the failed write, with a whole sync and with one gone on from at once. Undo of a page, of a block, of an older step, Undo after a restart, and the restart alone leave device A with the same rows in all three.
 
 - A purge right after the failed sync takes what came with it for good, though no screen showed it. That is `apply_purge_block`'s rule, which counts all the document holds as seen, and the same as after a sync that worked; the search reported it as text lost, and now does not.
-- Ctrl+Z does not reach this history: every purge in `TrashView` goes through `withoutStep` (`src/stores/undo.ts`), after which no older step is undone. *Revert* on the delete in the History view (`revertOps`) does, and gives back the page with B's text.
+- Ctrl+Z does not reach this history: every purge in `TrashView` goes through `withoutStep` (`src/stores/undo.ts`), after which no older step is undone. *Revert* on the delete in the History view (`revertOps`) does, and gives back the page with B's text. So may *Undo* in the message about the delete while that is still shown (`takeBack`, read and not run).
 
 ## Checks
 
