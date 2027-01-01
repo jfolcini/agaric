@@ -9,11 +9,7 @@ import { isAndroid } from '@tiptap/core'
 
 /** What a chip shows for `content`: in place of the chip's own text, for `replaceChildren`. */
 export function withChipEdges(...content: (string | Node)[]): (string | Node)[] {
-  if (!isAndroid()) return content
-  // In one element, or a flex chip lays out each on its own and hangs below its line.
-  const word = document.createElement('span')
-  word.append(chipEdge(), ...content, chipEdge())
-  return [word]
+  return isAndroid() ? [chipEdge(), ...content, chipEdge()] : content
 }
 
 function chipEdge(): HTMLElement {

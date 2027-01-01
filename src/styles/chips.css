@@ -103,7 +103,9 @@
    `Badge`'s `tag` tone, sized to the text around it (#7040): a muted tint, not
    a strong fill, so a tagged line still reads as prose (#5332). */
 .tag-ref-chip {
-  @apply inline-flex items-center rounded-sm bg-muted font-medium text-muted-foreground;
+  /* Not flex: an Android keyboard reads its text as a line of its own, and starts the next word
+     with a capital. */
+  @apply inline-block rounded-sm bg-muted font-medium text-muted-foreground;
   font-size: 0.85em;
   padding: 0.1em 0.5em;
   /* More than the padding: a chip must not make its line taller, in Literata too. */
