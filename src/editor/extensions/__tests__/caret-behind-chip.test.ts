@@ -67,6 +67,12 @@ function backspace(): void {
 const caretIsInChip = () =>
   getSelection()?.focusNode?.parentElement?.closest('[contenteditable="false"]') != null
 
+const caretInEditor = () => {
+  const { node, offset } = editor.view.domAtPos(editor.state.selection.from)
+  return [node, offset]
+}
+const caretInPage = () => [getSelection()?.focusNode, getSelection()?.focusOffset]
+
 describe('Backspace on a space right behind a chip', () => {
   it.each([
     ['a link', `go [[${ID}]]`],
@@ -85,10 +91,57 @@ describe('Backspace on a space right behind a chip', () => {
     expect(editor.state.doc.nodeSize).toBe(nodeSize - 1)
     expect(editor.state.selection.$from.nodeAfter?.text).toBe('more')
     expect(line().textContent).not.toContain('\u200B')
-    const { node, offset } = editor.view.domAtPos(editor.state.selection.from)
-    expect([getSelection()?.focusNode, getSelection()?.focusOffset]).toEqual([node, offset])
+    expect(caretInPage()).toEqual(caretInEditor())
 
     editor.view.dispatch(editor.state.tr.insertText('ok'))
     expect(editor.state.doc.textContent).toBe('go okmore')
   })
 })
+
+describe('the end of a composed word with the caret right behind a chip', () => {
+  /** The keyboard lets go of `more`, and Chromium of the caret. */
+  async function endComposition(): Promise<void> {
+    await open(`go #[${ID}]more`)
+    const caret = editor.state.doc.content.size - 1 - 'more'.length
+    editor.commands.setTextSelection(caret)
+    getSelection()?.removeAllRanges()
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+  }
+
+  it('leaves the page a caret that takes typing', async () => {
+    await endComposition()
+    expect(line().contains(getSelection()?.focusNode ?? null)).toBe(true)
+    expect(caretIsInChip()).toBe(false)
+  })
+
+  it('has the caret behind the chip for a letter that comes at once', async () => {
+    await endComposition()
+    editor.view.dom.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }),
+    )
+    expect(line().textContent).not.toContain('\u200B')
+    expect(caretInPage()).toEqual(caretInEditor())
+  })
+
+  it('leaves the line alone when the composition ends by leaving the editor', async () => {
+    await open(`go #[${ID}]`)
+    otherField().focus()
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    expect(line().textContent).not.toContain('\u200B')
+  })
+
+  it('takes no focus back from a field that got it meanwhile', async () => {
+    await endComposition()
+    const field = otherField()
+    field.focus()
+    await settled()
+    expect(document.activeElement).toBe(field)
+    expect(line().textContent).not.toContain('\u200B')
+  })
+})
+
+function otherField(): HTMLInputElement {
+  const field = document.createElement('input')
+  document.body.append(field)
+  return field
+}
