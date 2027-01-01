@@ -299,12 +299,12 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
     return overBlocks
   }
   /**
-   * Where the first move is already out of the block, the highlight is under the press when the
-   * browser asks, and it would drag that text. A picture or a link is still dragged.
+   * Where the first move is already out of the block, the highlight drawn here is under the press
+   * when the browser asks, and it would drag that text. A picture or a link is still dragged.
    */
   const keepHighlighting = (event: DragEvent): void => {
     const own = event.target instanceof HTMLElement && event.target.draggable
-    if (!onHighlight && !own) event.preventDefault()
+    if (drawn && !own) event.preventDefault()
   }
   window.addEventListener('dragstart', keepHighlighting, true)
   const end = (within: boolean): void => {

@@ -620,9 +620,10 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
     await expect.poll(() => highlighted(page)).toBe('line')
 
-    const on = await pointAt(editor, 9)
+    // Just past the last letter, where the browser still drags the highlight.
+    const last = await pointAt(editor, 10)
     const start = await pointAt(editor, 0)
-    await pressAndDrag(page, on, start)
+    await pressAndDrag(page, { x: last.x + 12, y: last.y }, start)
     await page.mouse.up()
     await expect(editor).toHaveText('lineSecond ')
     await expect.poll(() => highlighted(page)).toBe('line')
@@ -649,17 +650,25 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect.poll(() => highlighted(page)).toBe('ne Third')
   })
 
-  test('a picture in a block at rest is still dragged', async ({ page }) => {
-    const second = seeded.ids[4] as string
+  test('a linked picture is still dragged while another block is edited', async ({ page }) => {
+    const [first, , , , second, third] = seeded.ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
     const picture = await attachFile(page, second, 'shot.png', 'image/png', await pngOf(page))
     await ipc(page, 'edit_block', {
       blockId: second,
-      toText: `![shot](attachment:${picture.id}) and more`,
+      toText: `[![shot](attachment:${picture.id})](https://a.example/) and more`,
     })
     await openPageByTitle(page, 'Quick Notes')
     await openPageByTitle(page, TITLE)
     const drawn = row(page, second).locator('img').first()
     await expect.poll(async () => (await drawn.boundingBox())?.height).toBe(80)
+    await focusBlockById(page, third)
     await page.evaluate(() => {
       window.addEventListener('dragstart', (event) => {
         const of = (event.target as Element).nodeName
@@ -667,7 +676,11 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       })
     })
     const on = await centerOf(drawn, 'the picture')
-    await pressAndDrag(page, on, { x: on.x, y: on.y + 60 })
+    await page.mouse.move(on.x, on.y)
+    await page.mouse.down()
+    // One move to another block: the app has its highlight drawn when the browser asks.
+    const over = await pointIn(page, first)
+    await page.mouse.move(over.x, over.y)
     await page.mouse.up()
     await expect(page.locator('body')).toHaveAttribute('data-dragged', 'IMG')
   })
