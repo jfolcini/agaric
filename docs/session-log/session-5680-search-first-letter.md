@@ -25,3 +25,6 @@ Red before the fix, green after:
   leaving a caret behind.
 - `just e2e-bridge e2e/search-happy-paths.spec.ts e2e/search-view-mobile.spec.ts -g 'stay in order'`:
   the palette route on a desktop and the sheet route at an iPhone's size.
+
+The independent review found no product defect; its two test-code findings (the palette command is
+run through `runPaletteCommand`, two comments repeating the source's are gone) are fixed here.

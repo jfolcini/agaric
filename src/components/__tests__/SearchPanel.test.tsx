@@ -2930,8 +2930,6 @@ describe('SearchPanel', () => {
   })
 })
 
-// A caret stored for a query that did not change has no commit to consume it, and must not be left
-// for the next letter.
 describe('SearchPanel: a query set to what the field already holds (#8320)', () => {
   const input = () => screen.getByPlaceholderText(t('search.searchPlaceholder'))
 
