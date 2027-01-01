@@ -174,11 +174,13 @@ function typeOverWordSentAgain(taken: string): void {
   const onBeforeInput = ({ inputType, data, target }: InputEvent): void => {
     // A new word starts with one letter.
     if (inputType !== 'insertCompositionText' || !data || data.length < 2) return
+    // A word the keyboard goes on with is selected, and goes over itself.
+    if (!getSelection()?.isCollapsed) return
     const { editor } = target as Partial<TiptapEditorHTMLElement>
     if (!editor || !data.startsWith(taken)) return
-    const { from, $from } = editor.state.selection
+    const { from } = editor.state.selection
     const start = from - taken.length
-    if (start >= $from.start() && editor.state.doc.textBetween(start, from) === taken)
+    if (editor.state.doc.textBetween(start, from) === taken)
       editor.commands.setTextSelection({ from: start, to: from })
   }
   window.addEventListener('beforeinput', onBeforeInput, { capture: true, once: true })

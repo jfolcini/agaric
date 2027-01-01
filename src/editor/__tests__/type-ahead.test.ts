@@ -367,6 +367,24 @@ describe('keepTypedDuringPaste with Android’s on-screen keyboard', () => {
     expect(over()).toBe('')
   })
 
+  it('has a pasted text that starts like what was kept go behind it', async () => {
+    await type('lineok', 'ok')
+    typeInto(editor.view, kept())
+    send(editor.view.dom, 'insertText', 'oka')
+    expect(over()).toBe('')
+  })
+
+  it('leaves a word alone that the keyboard has selected to type on in it', async () => {
+    await type('linet', 't')
+    typeInto(editor.view, kept())
+    editor.commands.setContent('<p>test</p>')
+    editor.commands.setTextSelection(5)
+    // As on a phone: the word is selected in the page, and the editor has the caret behind it.
+    vi.spyOn(window, 'getSelection').mockReturnValue({ isCollapsed: false } as Selection)
+    send(editor.view.dom, 'insertCompositionText', 'tests')
+    expect(over()).toBe('')
+  })
+
   it('has a word sent again go in where the caret has left what was kept of it', async () => {
     await type('lineok', 'ok')
     typeInto(editor.view, `${kept()} `)
