@@ -33,7 +33,7 @@ Reds, each seen first:
 Traps:
 
 - The accessibility tree is built after the first question, and the second fault is silent until then: a test asks for the rows once before it moves the caret.
-- The unit tests' DOM passes for WebKitGTK by its user agent, so their editors got the spare line too, and a test that read a canvas card while it was being edited failed by timing, once in CI. `src/test-setup.ts` takes it out. A real-app spec that wants an editor's text reads its paragraphs; the mock lane is Chromium, which has no spare line and cannot show what it does.
+- The unit tests' DOM passes for WebKitGTK by its user agent, so their editors got the spare line too, and a test that read a canvas card while it was being edited failed by timing, once in CI. `src/test-setup.ts` takes it out. A real-app spec that wants an editor's text takes `getText()` or its paragraphs, never the editor's `textContent`: the two-device spec did, and failed in CI; the mock lane is Chromium, which has no spare line and cannot show what it does.
 - A page that lives while the caret moves can still die of a question, so a change here is asked about every offset of an editor and heard in Orca, and its keys are compared with `main`'s.
 - Orca's speech is only worth comparing with two Orcas at once at most: five starve each other.
 - Orca 46 takes single letters for its own commands in a WebKitGTK window, a plain text field included, so its keys do not type; the run above pasted. That is Orca's, on `main` too.
