@@ -89,6 +89,7 @@ import { QueryPicker, queryPickerPluginKey } from '@/editor/extensions/query-pic
 import { RefPaste } from '@/editor/extensions/ref-paste'
 import { ShiftEnterInput } from '@/editor/extensions/shift-enter-input'
 import { SlashCommand, slashCommandPluginKey } from '@/editor/extensions/slash-command'
+import { SpareText } from '@/editor/extensions/spare-text'
 import { TagRef } from '@/editor/extensions/tag-ref'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { TaskPaste } from '@/editor/extensions/task-paste'
@@ -701,6 +702,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     UndoRedoKeys,
     KeyEndsFocusReset,
     ShiftEnterInput,
+    SpareText,
   ]
   const inline: Extensions = [
     ExternalLink,

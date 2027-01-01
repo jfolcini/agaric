@@ -621,9 +621,10 @@ export async function enterBlankSibling(): Promise<string> {
   const readEditor = () =>
     browser.execute((sel: string) => {
       const el = document.querySelector(sel)
+      const lines = [...(el?.children ?? [])].filter((line) => !line.matches('.sr-only'))
       return {
         id: el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? null,
-        text: el?.textContent ?? null,
+        text: el && lines.map((line) => line.textContent).join('\n'),
       }
     }, editor)
   const source = (await readEditor()).id

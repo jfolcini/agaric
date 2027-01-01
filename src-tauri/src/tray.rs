@@ -18,7 +18,8 @@
 //! (`save_and_go_on`): `windows_session` holds the answer back meanwhile, and
 //! `linux_session` gives it once the page has saved. The session then ends the
 //! app itself: Windows through `tao`, at `WM_ENDSESSION`, and a Linux desktop
-//! with `SIGTERM` or by ending the page's process.
+//! with `SIGTERM`, which the page's process gets too. When that process ends and
+//! the app does not, the page is loaded again (`page_process_ended`).
 //!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
@@ -101,6 +102,8 @@ mod desktop {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
+    #[cfg(any(target_os = "linux", test))]
+    use std::time::Instant;
 
     use tauri::menu::MenuBuilder;
     #[cfg(target_os = "macos")]
@@ -140,6 +143,20 @@ mod desktop {
 
     /// The [`QUIT_LIMIT`] of this app, shorter in a test that waits it out.
     struct QuitLimit(Duration);
+
+    /// When the page's process last ended.
+    #[cfg(any(target_os = "linux", test))]
+    #[derive(Default)]
+    struct PageEnded(Mutex<Option<Instant>>);
+
+    /// A page that ends again this soon would only end once more.
+    #[cfg(any(target_os = "linux", test))]
+    const RELOAD_LIMIT: Duration = Duration::from_secs(10);
+
+    /// The end of a session sends `SIGTERM` to the page's process and to the app:
+    /// how long the app's may come after the page's.
+    #[cfg(any(target_os = "linux", test))]
+    const SESSION_END: Duration = Duration::from_secs(1);
 
     /// Lets macOS end the app, once, while it waits for that.
     #[cfg(any(target_os = "macos", test))]
@@ -332,6 +349,8 @@ mod desktop {
         });
         #[cfg(any(not(target_os = "macos"), test))]
         app.manage(Saved::default());
+        #[cfg(any(target_os = "linux", test))]
+        app.manage(PageEnded::default());
         #[cfg(unix)]
         tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
         #[cfg(any(target_os = "macos", test))]
@@ -371,23 +390,45 @@ mod desktop {
         }
     }
 
-    /// At the end of a Linux session WebKit's processes get the `SIGTERM` too, and
-    /// the page that was asked is gone: end at once, or the logout waits for
-    /// [`QUIT_LIMIT`]. A page that crashes before it listens ends the app too.
     #[cfg(target_os = "linux")]
     fn watch_page_process<R: Runtime>(webview: &Webview<R>) {
         use webkit2gtk::WebViewExt as _;
         let app = webview.app_handle().clone();
         if let Err(e) = webview.with_webview(move |page| {
-            page.inner().connect_web_process_terminated(move |_, _| {
-                if !app.state::<PageListens>().0.swap(false, Ordering::Relaxed) {
-                    tracing::warn!("the page's process ended while nobody listens; ending the app");
-                    end(&app);
-                }
-            });
+            page.inner()
+                .connect_web_process_terminated(move |_, reason| {
+                    tracing::warn!(?reason, "the page's process ended");
+                    page_process_ended(&app);
+                });
         }) {
             tracing::warn!(error = %e, "could not watch the page's process");
         }
+    }
+
+    /// Load the page again, unless nobody listens: the page was asked to save and
+    /// is gone, so the logout would wait for [`QUIT_LIMIT`], or it ends before it
+    /// is up. One that ends again within [`RELOAD_LIMIT`] ends the app too.
+    #[cfg(any(target_os = "linux", test))]
+    pub(super) fn page_process_ended<R: Runtime>(app: &AppHandle<R>) {
+        let listened = app.state::<PageListens>().0.swap(false, Ordering::Relaxed);
+        let before = app
+            .state::<PageEnded>()
+            .0
+            .lock()
+            .unwrap()
+            .replace(Instant::now());
+        if !listened || before.is_some_and(|at| at.elapsed() < RELOAD_LIMIT) {
+            return end(app);
+        }
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(SESSION_END).await;
+            if let Some(window) = app.get_webview_window("main")
+                && let Err(e) = window.reload()
+            {
+                tracing::warn!(error = %e, "could not load the page again");
+            }
+        });
     }
 
     #[cfg(unix)]
@@ -632,6 +673,35 @@ mod tests {
         assert_eq!(
             happens(&[("tray-listening", true)], twice),
             ["\"quit\"", "ended"]
+        );
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_page_whose_process_ends_keeps_the_app_unless_it_ends_again_at_once() {
+        use desktop::page_process_ended;
+        assert_eq!(
+            happens(&[("tray-listening", true)], page_process_ended),
+            ["over"]
+        );
+        fn twice(app: &tauri::AppHandle<tauri::test::MockRuntime>) {
+            page_process_ended(app);
+            crate::main_thread::emit(app, "tray-listening", true);
+            page_process_ended(app);
+        }
+        assert_eq!(happens(&[("tray-listening", true)], twice), ["ended"]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_page_whose_process_ends_while_the_app_quits_is_not_loaded_again() {
+        fn quits(app: &tauri::AppHandle<tauri::test::MockRuntime>) {
+            desktop::quit(app);
+            desktop::page_process_ended(app);
+        }
+        assert_eq!(
+            happens(&[("tray-listening", true)], quits),
+            [r#""quit""#, "ended"]
         );
     }
 

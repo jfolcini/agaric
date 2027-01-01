@@ -19,6 +19,7 @@ import { estimatedRowHeight } from '@/components/editor/estimated-lines'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { useRowDragState } from '@/components/editor/use-row-drag-state'
+import { CaretStop } from '@/components/ui/caret-stop'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
@@ -247,6 +248,7 @@ function SortableBlockWrapperInner({
         showDropIndicator && DROP_ROW_CLASS,
       )}
     >
+      <CaretStop />
       {/* #923 — drop indicator ABOVE the row when the drop lands before it. */}
       {!dropAfter && dropIndicator}
       {/* #4550 — publish THIS row's `aria-level` (the same `block.depth + 1`
@@ -275,6 +277,7 @@ function SortableBlockWrapperInner({
       </HostRowAriaContext.Provider>
       {/* #923 — drop indicator BELOW the row when the drop lands after it. */}
       {dropAfter && dropIndicator}
+      <CaretStop />
     </li>
   )
 }

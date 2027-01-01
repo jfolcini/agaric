@@ -62,6 +62,7 @@ import {
   stopNotifyMonitor,
   waitForNotification,
 } from './notify-monitor'
+import { readRows } from './screen-reader'
 
 const PAGE = runScopedMarker('wdio-tray-page')
 const LAST_PAGE = runScopedMarker('wdio-tray-later')
@@ -531,6 +532,41 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
       process.kill(each, 'SIGTERM')
 
     await waitForNoApp(BEFORE_QUIT_LIMIT)
+    await browser.reloadSession()
+    await waitForAppReady()
+  })
+
+  it('loads the page again when its process ends, and ends the app when it goes on ending (#8272)', async () => {
+    const page = runScopedMarker('wdio-page-ends-page')
+    const line = runScopedMarker('wdio-page-ends')
+    await openNewPage(page)
+    await typeMarkerVerified(line)
+    await reopenPageHolding(page, line)
+    const pid = theApp()
+    const endPage = () => spawnSync('pkill', ['-KILL', '-P', String(pid), 'WebKitWebProc']).status
+
+    expect(endPage()).toBe(0)
+    // Read off the accessibility bus: the WebDriver session ended with the process.
+    await browser.waitUntil(
+      () => {
+        try {
+          return Promise.resolve(readRows().some(({ text }) => text.includes(line)))
+        } catch {
+          return Promise.resolve(false)
+        }
+      },
+      { timeout: NAV_TIMEOUT, timeoutMsg: 'the page was not loaded again' },
+    )
+    expect(theApp()).toBe(pid)
+
+    // Ended before it listens or within ten seconds: `tray.rs`'s own tests tell the two apart.
+    await browser.waitUntil(
+      () => {
+        endPage()
+        return Promise.resolve(appPids().length === 0)
+      },
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the page is loaded again without end' },
+    )
     await browser.reloadSession()
     await waitForAppReady()
   })

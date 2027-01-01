@@ -346,6 +346,13 @@ describe('the per-embed unlock', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('B1C')
   })
 
+  it('starts and ends its rows with a place for a caret, as the page does (#8272)', async () => {
+    renderEmbed(makeHandle())
+    const row = (await embedRow('Target block')).closest('li')
+    expect(row?.firstElementChild).toHaveAttribute('data-slot', 'caret-stop')
+    expect(row?.lastElementChild).toHaveAttribute('data-slot', 'caret-stop')
+  })
+
   it('gives the editor the list marker of the row it opens', async () => {
     bulleted = true
     const handle = makeHandle()
