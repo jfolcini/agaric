@@ -16,6 +16,7 @@
 import {
   ACTIVITY,
   adb,
+  button,
   labelled,
   openSettings,
   PKG,
@@ -33,9 +34,6 @@ const VIEW = english('data.importViewAction')
 const FILES_APP = 'com.android.documentsui'
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
-
-/** The Files app's buttons are written in capitals on some versions. */
-const button = (name) => (nodes) => nodes.find((n) => n.label.toLowerCase() === name)
 
 async function main() {
   const stamp = Date.now()

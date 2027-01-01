@@ -19,6 +19,7 @@ import {
   ACTIVITY,
   adb,
   appOnTop,
+  button,
   fail,
   KEYCODE_ESCAPE,
   KEYCODE_HOME,
@@ -127,7 +128,7 @@ async function main() {
   tap(
     await waitFor(
       `'${REMIND_ME}' did not ask for the permission`,
-      labelled('Allow'),
+      button('allow'),
       'com.android.permissioncontroller',
     ),
   )

@@ -108,6 +108,9 @@ function screenText(nodes, of) {
 /** Finds the node named `label`. */
 export const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 
+/** Finds a button of Android's own, `name` in lower case: some are written in capitals. */
+export const button = (name) => (nodes) => nodes.find((n) => n.label.toLowerCase() === name)
+
 /**
  * Poll until `found(nodes)` returns a node of the app, or of the package `of`,
  * tapping a first-run dialog away on the way. Returns the node, or fails with
