@@ -8,7 +8,7 @@ One PR of open review notes that change nothing a user sees. Each was checked ag
 
 **The `SearchSheet` keyboard test (struck).** It cannot fail by the field losing focus, which is set before the keyboard is asked for, but it is the component's only error-path test: `ipc-error-path-coverage` refuses `SearchSheet.tsx` without one, since it imports from `@/lib/platform/`.
 
-**`type-ahead.ts`** takes `isAndroid` from `@tiptap/core` like the rest of `src/editor`; it waited for #8347, which had the file open.
+**`isAndroid` in `type-ahead.ts` (struck).** It keeps the one from `@/lib/platform`: the file is on `BlockTree`'s static import graph, and a runtime import from `@tiptap/core` there brings the editor into the first load (`BlockTree.lazy-editor-import-graph.test.ts`).
 
 **Left out.** The `#7338` line about a CDP session per `compose` call is struck, since the specs open one per helper call throughout.
 
