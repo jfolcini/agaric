@@ -11,4 +11,5 @@ Three faults the maintainer's test session found, in one PR.
 Red before the fix, green after:
 
 - `android-launch-smoke.yml` on the commit with the checks alone, run 53068388999: `the icon did not go back to the app selected text started`, an empty screen, as in the issue.
+- The same workflow on the code before the look's fix, run 53075447365: `Foxfire started in another look's 250,245,235 in light, not in 242,249,245`.
 - `just e2e-real e2e-tauri/keep-running.e2e.ts`, with `set_monospace_font_family` taken out: `code is not in Caladea`. The whole file passes with it.
