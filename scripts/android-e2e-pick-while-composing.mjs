@@ -35,7 +35,10 @@ const ROWS = [
   { keys: 'asdfghjkl', indent: 0.5 },
   { keys: `zxcvbnm${DELETE}`, indent: 1.5 },
 ]
-/** The keyboard writes its word again a moment after the pick, with nothing on screen to wait for. */
+/**
+ * The keyboard writes its word again a moment after the pick, and reads text it did not type a
+ * moment late, with nothing on screen to wait for.
+ */
 const SETTLE_MS = 1500
 
 /** Where `key` is on the keyboard, whose keys have a node of their own only at times. */
@@ -68,6 +71,7 @@ async function write(start, word, entry, after) {
   tap(await scrollTo(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
   await sleep(SETTLE_MS)
   adb(['shell', 'input', 'text', `'${start}'`])
+  await sleep(SETTLE_MS)
   await press(word)
   tap(await waitFor(`'${start}${word}' offered no entry`, (nodes) => nodes.find(entry)))
   await sleep(SETTLE_MS)
