@@ -3,12 +3,8 @@ import JSZip from 'jszip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makePageHeading } from '@/__tests__/fixtures'
-import {
-  mockInvokeCommands,
-  strictInvokeFallback,
-  type TypedInvokeHandlers,
-} from '@/__tests__/helpers/invoke'
-import type { PropertyRow } from '@/lib/bindings'
+import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 import {
   exportAllSpacesAsZip,
   exportGraphAsZip,
@@ -50,29 +46,29 @@ const SPACE_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
 /** A space with no property definitions of its own. */
 const NO_DEFS = { items: [], next_cursor: null, has_more: false, total_count: null }
 
-/**
- * Install the commands an export fires.
- *
- * `read_attachment` is the one that cannot be a handler key: it answers a
- * raw-byte `tauri::ipc::Response`, which carries no `specta::Type`, so it has
- * no generated binding and is not part of `CommandReturns`. It is modelled in
- * the FALLBACK instead — the same place `pageRowInvokeFallback` models
- * `load_page_subtree` — and only when a test passes the bytes it expects back;
- * `invoke` resolves that command as an ArrayBuffer, never a JSON
- * `number[]`. Every other unstubbed command still fails by name.
- */
-function stubExport(handlers: TypedInvokeHandlers, attachmentBytes?: Uint8Array): void {
+/** Install the commands an export fires. Every other unstubbed command fails by name. */
+function stubExport(handlers: TypedInvokeHandlers): void {
   mockedInvoke.mockImplementation(
-    mockInvokeCommands(
-      { list_property_defs: () => NO_DEFS, list_all_tags_in_space: () => [], ...handlers },
-      {
-        fallback: (command) =>
-          command === 'read_attachment' && attachmentBytes
-            ? Promise.resolve(attachmentBytes.buffer)
-            : strictInvokeFallback(command),
-      },
-    ),
+    mockInvokeCommands({
+      list_property_defs: () => NO_DEFS,
+      list_all_tags_in_space: () => [],
+      check_attachment_file: () => null,
+      ...handlers,
+    }),
   )
+}
+
+function attachmentRow(id: string, filename: string): AttachmentRow {
+  return {
+    id,
+    block_id: 'B1',
+    filename,
+    mime_type: 'image/png',
+    size_bytes: 3,
+    fs_path: 'x',
+    created_at: 0,
+    content_hash: null,
+  }
 }
 
 beforeEach(() => {
@@ -314,37 +310,34 @@ describe('exportGraphAsZip', () => {
     ])
   })
 
-  it('emits inline-image attachment bytes and rewrites to a portable path (#1490)', async () => {
+  it('lists an inline image for the save and rewrites to a portable path (#1490)', async () => {
     const attId = '01HZX9P3QABCDEF0123456789'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
-        export_page_markdown: () => `![shot](attachment:${attId})`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          filename: 'shot.png',
-          mime_type: 'image/png',
-          size_bytes: 3,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([1, 2, 3]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
+      export_page_markdown: () => `![shot](attachment:${attId})`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        filename: 'shot.png',
+        mime_type: 'image/png',
+        size_bytes: 3,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
-    const filenames = Object.keys(unzipped.files)
 
-    // The attachment bytes land under assets/<id>/, so they never collide.
+    // The file lands under assets/<id>/, so two never collide; the ZIP holds its
+    // folders, and the save adds the bytes.
     const assetName = `assets/${attId}/shot.png`
-    expect(filenames).toContain(assetName)
-    const assetFile = unzipped.file(assetName)
-    expect(assetFile).not.toBeNull()
-    const assetBytes = await assetFile?.async('uint8array')
-    expect(assetBytes && Array.from(assetBytes)).toEqual([1, 2, 3])
+    expect(attachments).toEqual([{ attachment_id: attId, path: assetName }])
+    expect(Object.keys(unzipped.files).filter((name) => name.startsWith('assets'))).toEqual([
+      'assets/',
+      `assets/${attId}/`,
+    ])
 
     // The page (one folder deep) rewrites the ref to a relative portable path.
     const md = await unzipped.file('Project/Notes.md')?.async('string')
@@ -375,37 +368,58 @@ describe('exportGraphAsZip', () => {
     )
   })
 
+  it('leaves the ref of an attachment whose file cannot be read and reports it', async () => {
+    const attId = 'ATT_UNSYNCED'
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Notes' })],
+      export_page_markdown: () => `![x](attachment:${attId})`,
+      read_attachment_meta: () => attachmentRow(attId, 'x.png'),
+      check_attachment_file: () => {
+        throw new Error('no such file')
+      },
+    })
+
+    const { blob, attachments, skippedAttachments } = await exportGraphAsZip(SPACE_ID)
+
+    expect(attachments).toEqual([])
+    expect(skippedAttachments).toBe(1)
+    const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
+    expect(Object.keys(unzipped.files).toSorted()).toEqual([
+      '.agaric/',
+      '.agaric/export-report.txt',
+      'Notes.md',
+    ])
+    expect(await unzipped.file('Notes.md')?.async('string')).toBe(`![x](attachment:${attId})`)
+  })
+
   it('emits a block-scoped (non-inline) file attachment link and rewrites it, keeping it a plain link (#2961)', async () => {
     const attId = 'ATT_9'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
-        export_page_markdown: () => `[report.pdf](attachment:${attId})`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          filename: 'report.pdf',
-          mime_type: 'application/pdf',
-          size_bytes: 3,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([9, 8, 7]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
+      export_page_markdown: () => `[report.pdf](attachment:${attId})`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        filename: 'report.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 3,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
-    const filenames = Object.keys(unzipped.files)
 
-    // The attachment bytes land under assets/<id>/, so they never collide.
+    // The file lands under assets/<id>/, so two never collide; the ZIP holds its
+    // folders, and the save adds the bytes.
     const assetName = `assets/${attId}/report.pdf`
-    expect(filenames).toContain(assetName)
-    const assetFile = unzipped.file(assetName)
-    expect(assetFile).not.toBeNull()
-    const assetBytes = await assetFile?.async('uint8array')
-    expect(assetBytes && Array.from(assetBytes)).toEqual([9, 8, 7])
+    expect(attachments).toEqual([{ attachment_id: attId, path: assetName }])
+    expect(Object.keys(unzipped.files).filter((name) => name.startsWith('assets'))).toEqual([
+      'assets/',
+      `assets/${attId}/`,
+    ])
 
     // The page (one folder deep) rewrites the ref to a relative portable path,
     // preserving it as a PLAIN link (no leading `!`) — not an image.
@@ -417,29 +431,26 @@ describe('exportGraphAsZip', () => {
 
   it('writes each file at assets/<id>/<name> and points an attachments value at it (#6277 G3)', async () => {
     const attId = 'ATT_G3'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
-        export_page_markdown: () =>
-          `---\nattachments: ["[report.pdf](attachment:${attId})"]\n---\n\n` +
-          `See it\n  attachments:: [report.pdf](attachment:${attId})\n`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          filename: 'report.pdf',
-          mime_type: 'application/pdf',
-          size_bytes: 3,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([9, 8, 7]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
+      export_page_markdown: () =>
+        `---\nattachments: ["[report.pdf](attachment:${attId})"]\n---\n\n` +
+        `See it\n  attachments:: [report.pdf](attachment:${attId})\n`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        filename: 'report.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 3,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
-    expect(Object.keys(unzipped.files)).toContain(`assets/${attId}/report.pdf`)
+    expect(attachments).toEqual([{ attachment_id: attId, path: `assets/${attId}/report.pdf` }])
     const md = await unzipped.file('Project/Notes.md')?.async('string')
     expect(md).toBe(
       `---\nattachments: ["[report.pdf](../assets/${attId}/report.pdf)"]\n---\n\n` +
@@ -449,56 +460,50 @@ describe('exportGraphAsZip', () => {
 
   it('writes a file link whose name holds a parenthesis so a folder import reads it (#6032)', async () => {
     const attId = 'ATT_SP'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
-        export_page_markdown: () => `[paper](attachment:${attId})`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          filename: 'paper(v2.pdf',
-          mime_type: 'application/pdf',
-          size_bytes: 3,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([9, 8, 7]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Project/Notes' })],
+      export_page_markdown: () => `[paper](attachment:${attId})`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        filename: 'paper(v2.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 3,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
     const assetName = `assets/${attId}/paper(v2.pdf`
-    expect(Object.keys(unzipped.files)).toContain(assetName)
+    expect(attachments).toEqual([{ attachment_id: attId, path: assetName }])
     const md = (await unzipped.file('Project/Notes.md')?.async('string')) ?? ''
     expect(scanAttachmentRefs(md)).toEqual([`../${assetName}`])
   })
 
   it('collapses path separators in an attachment filename so the asset name cannot escape assets/ (#2961 Zip-Slip)', async () => {
     const attId = 'ATT_EVIL'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Notes' })],
-        export_page_markdown: () => `[doc](attachment:${attId})`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          // A traversal-shaped filename (settable via rename_attachment).
-          filename: '../../evil.sh',
-          mime_type: 'text/x-sh',
-          size_bytes: 1,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([1]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Notes' })],
+      export_page_markdown: () => `[doc](attachment:${attId})`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        // A traversal-shaped filename (settable via rename_attachment).
+        filename: '../../evil.sh',
+        mime_type: 'text/x-sh',
+        size_bytes: 1,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
-    const filenames = Object.keys(unzipped.files)
+    const filenames = [...Object.keys(unzipped.files), ...attachments.map(({ path }) => path)]
 
     // Every emitted entry stays inside assets/ (or is a page .md) — no entry
     // contains a `/../` traversal or starts with `..`.
@@ -536,27 +541,24 @@ describe('exportGraphAsZip', () => {
   it('resolves both an inline image ref and a block-file link on the same page, keeping each form distinct (#2961)', async () => {
     const imgId = 'ATT_IMG'
     const fileId = 'ATT_FILE'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Mixed' })],
-        export_page_markdown: () =>
-          `![shot](attachment:${imgId})\n\n- [report.pdf](attachment:${fileId})`,
-        read_attachment_meta: (args) => {
-          const id = args['attachmentId'] as string
-          return {
-            id,
-            block_id: 'B1',
-            filename: id === imgId ? 'shot.png' : 'report.pdf',
-            mime_type: id === imgId ? 'image/png' : 'application/pdf',
-            size_bytes: 1,
-            fs_path: 'x',
-            created_at: 0,
-            content_hash: null,
-          }
-        },
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Mixed' })],
+      export_page_markdown: () =>
+        `![shot](attachment:${imgId})\n\n- [report.pdf](attachment:${fileId})`,
+      read_attachment_meta: (args) => {
+        const id = args['attachmentId'] as string
+        return {
+          id,
+          block_id: 'B1',
+          filename: id === imgId ? 'shot.png' : 'report.pdf',
+          mime_type: id === imgId ? 'image/png' : 'application/pdf',
+          size_bytes: 1,
+          fs_path: 'x',
+          created_at: 0,
+          content_hash: null,
+        }
       },
-      new Uint8Array([1]),
-    )
+    })
 
     const { blob } = await exportGraphAsZip(SPACE_ID)
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
@@ -658,39 +660,36 @@ describe('exportGraphAsZip', () => {
     // are re-fetched (and the same ZIP entry re-written) once per referencing
     // page.
     const attId = '01HZX9P3QABCDEF0123456789'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [
-          makePageHeading({ id: 'P1', content: 'One' }),
-          makePageHeading({ id: 'P2', content: 'Two' }),
-          makePageHeading({ id: 'P3', content: 'Three' }),
-        ],
-        export_page_markdown: () => `![logo](attachment:${attId})`,
-        read_attachment_meta: () => ({
-          id: attId,
-          block_id: 'B1',
-          filename: 'logo.png',
-          mime_type: 'image/png',
-          size_bytes: 3,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([1, 2, 3]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [
+        makePageHeading({ id: 'P1', content: 'One' }),
+        makePageHeading({ id: 'P2', content: 'Two' }),
+        makePageHeading({ id: 'P3', content: 'Three' }),
+      ],
+      export_page_markdown: () => `![logo](attachment:${attId})`,
+      read_attachment_meta: () => ({
+        id: attId,
+        block_id: 'B1',
+        filename: 'logo.png',
+        mime_type: 'image/png',
+        size_bytes: 3,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
-    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const { blob, attachments } = await exportGraphAsZip(SPACE_ID)
 
     const metaCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'read_attachment_meta')
-    const byteCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'read_attachment')
+    const fileChecks = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'check_attachment_file')
     expect(metaCalls).toHaveLength(1)
-    expect(byteCalls).toHaveLength(1)
+    expect(fileChecks).toHaveLength(1)
 
     // …and all three pages still link to the one shared asset.
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
     const assetName = `assets/${attId}/logo.png`
-    expect(Object.keys(unzipped.files)).toContain(assetName)
+    expect(attachments).toEqual([{ attachment_id: attId, path: assetName }])
     for (const page of ['One.md', 'Two.md', 'Three.md']) {
       expect(await unzipped.file(page)?.async('string')).toBe(`![logo](${assetName})`)
     }
@@ -708,23 +707,20 @@ describe('exportGraphAsZip', () => {
     // whole rewrite pass is short-circuited before the per-ref callback ever
     // sees the malformed one.
     const goodId = '01HZX9P3QABCDEF0123456789'
-    stubExport(
-      {
-        list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Mixed' })],
-        export_page_markdown: () => `![ok](attachment:${goodId})\n\n![bad](attachment:../../etc)`,
-        read_attachment_meta: () => ({
-          id: goodId,
-          block_id: 'B1',
-          filename: 'ok.png',
-          mime_type: 'image/png',
-          size_bytes: 1,
-          fs_path: 'x',
-          created_at: 0,
-          content_hash: null,
-        }),
-      },
-      new Uint8Array([7]),
-    )
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Mixed' })],
+      export_page_markdown: () => `![ok](attachment:${goodId})\n\n![bad](attachment:../../etc)`,
+      read_attachment_meta: () => ({
+        id: goodId,
+        block_id: 'B1',
+        filename: 'ok.png',
+        mime_type: 'image/png',
+        size_bytes: 1,
+        fs_path: 'x',
+        created_at: 0,
+        content_hash: null,
+      }),
+    })
 
     const result = await exportGraphAsZip(SPACE_ID)
 
@@ -824,30 +820,27 @@ describe('exportGraphAsZip skip accounting (#2965)', () => {
     // page reports the attachment as missing while another links to its bytes.
     const attId = '01HZX9P3QABCDEF0123456789'
     let metaCalls = 0
-    stubExport(
-      {
-        list_all_pages_in_space: () => [
-          makePageHeading({ id: 'P1', content: 'Page One' }),
-          makePageHeading({ id: 'P2', content: 'Page Two' }),
-        ],
-        export_page_markdown: () => `[missing](attachment:${attId})`,
-        read_attachment_meta: () => {
-          metaCalls += 1
-          if (metaCalls === 1) throw new Error('transient')
-          return {
-            id: attId,
-            block_id: 'B1',
-            filename: 'logo.png',
-            mime_type: 'image/png',
-            size_bytes: 1,
-            fs_path: 'x',
-            created_at: 0,
-            content_hash: null,
-          }
-        },
+    stubExport({
+      list_all_pages_in_space: () => [
+        makePageHeading({ id: 'P1', content: 'Page One' }),
+        makePageHeading({ id: 'P2', content: 'Page Two' }),
+      ],
+      export_page_markdown: () => `[missing](attachment:${attId})`,
+      read_attachment_meta: () => {
+        metaCalls += 1
+        if (metaCalls === 1) throw new Error('transient')
+        return {
+          id: attId,
+          block_id: 'B1',
+          filename: 'logo.png',
+          mime_type: 'image/png',
+          size_bytes: 1,
+          fs_path: 'x',
+          created_at: 0,
+          content_hash: null,
+        }
       },
-      new Uint8Array([1]),
-    )
+    })
 
     const result = await exportGraphAsZip(SPACE_ID)
 
@@ -855,7 +848,7 @@ describe('exportGraphAsZip skip accounting (#2965)', () => {
     expect(result.skippedAttachments).toBe(1)
 
     const unzipped = await JSZip.loadAsync(await result.blob.arrayBuffer())
-    expect(Object.keys(unzipped.files)).not.toContain(`assets/${attId}/logo.png`)
+    expect(result.attachments).toEqual([])
     // Both pages keep the original ref — neither links to bytes the other
     // was told were unreadable.
     for (const page of ['Page One.md', 'Page Two.md']) {
@@ -961,6 +954,31 @@ describe('export-report.txt exact format (#2965)', () => {
 })
 
 describe('exportAllSpacesAsZip (#2964)', () => {
+  it('lists each space’s attachments under that space’s folder', async () => {
+    const pages: Record<string, string> = { SPACE_A: 'PA', SPACE_B: 'PB' }
+    stubExport({
+      list_spaces: () => [
+        { id: 'SPACE_A', name: 'Personal', accent_color: null },
+        { id: 'SPACE_B', name: 'Work', accent_color: null },
+      ],
+      list_all_pages_in_space: (args) => {
+        const { scope } = args as { scope: { space_id: string } }
+        return [makePageHeading({ id: String(pages[scope.space_id]), content: 'Notes' })]
+      },
+      export_page_markdown: (args) =>
+        `![x](attachment:ATT_${String((args as { pageId: string }).pageId)})`,
+      read_attachment_meta: (args) =>
+        attachmentRow((args as { attachmentId: string }).attachmentId, 'x.png'),
+    })
+
+    const { attachments } = await exportAllSpacesAsZip()
+
+    expect(attachments).toEqual([
+      { attachment_id: 'ATT_PA', path: 'Personal/assets/ATT_PA/x.png' },
+      { attachment_id: 'ATT_PB', path: 'Work/assets/ATT_PB/x.png' },
+    ])
+  })
+
   it('iterates every space and nests each one under its own top-level folder', async () => {
     stubExport({
       list_spaces: () => [

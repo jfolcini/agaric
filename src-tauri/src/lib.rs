@@ -340,7 +340,7 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
         // the state the speech commands read on every build.
         .plugin(commands::speech::plugin())
         // Android's file save: the `MediaStore` plugin, and the state
-        // `save_to_downloads` reads on every build.
+        // `save_to_downloads` and `save_export_zip` read on every build.
         .plugin(commands::file_save::plugin())
         // Android's check for a newer release: the HTTPS plugin, and
         // the state the check command reads on every build.

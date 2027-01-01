@@ -898,6 +898,11 @@ export const commands = {
 	 */
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
 	/**
+	 * Tauri command: refuse an attachment whose file cannot be read. Delegates to
+	 * [`check_attachment_file_inner`].
+	 */
+	checkAttachmentFile: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("check_attachment_file", { attachmentId }, options)),
+	/**
 	 * Tauri command: delete an attachment, answering the op it appended. Delegates to
 	 * [`delete_attachment_inner`].
 	 */
@@ -1073,11 +1078,16 @@ export const commands = {
 	/**
 	 * Tauri command: save `bytes` as `file_name` in the user's Downloads folder,
 	 * and return the name the file has there, which differs when `file_name` was
-	 * taken. Delegates to [`save_to_downloads_inner`], or on Android, where the
-	 * folder is reached only through `MediaStore`, to
-	 * [`save_through`] (#6546).
+	 * taken. Delegates to [`save_file`].
 	 */
 	saveToDownloads: (fileName: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("save_to_downloads", { fileName, bytes }, options)),
+	/**
+	 * Tauri command: save the ZIP `notes`, with the files of `attachments` added
+	 * to it, as `file_name` in the user's Downloads folder, and return the name
+	 * the file has there. A file that cannot be read fails the save, which then
+	 * leaves nothing in the folder.
+	 */
+	saveExportZip: (fileName: string, notes: Base64Bytes, attachments: ExportedAttachment[], options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("save_export_zip", { fileName, notes, attachments }, options)),
 	/**
 	 * Tauri command: let the materializer settle, rebuild every derived artefact
 	 * from base tables, compare `blocks` with the Loro engine, and report where
@@ -2489,6 +2499,12 @@ export type EditBlocksBatchResponse = {
 	 *  longer holding the `expected` content.
 	 */
 	skipped: BlockId[],
+};
+
+/**  An attachment and the path its file takes in the ZIP. */
+export type ExportedAttachment = {
+	attachment_id: BlockId,
+	path: string,
 };
 
 /**  Why a file could not be written or read. */

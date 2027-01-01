@@ -1,5 +1,5 @@
 import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { commands, type ExportedAttachment } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { readAttachment } from '@/lib/ipc-helpers'
@@ -27,11 +27,11 @@ export function bytesToBlob(bytes: Uint8Array, mimeType: string): Blob {
 }
 
 /**
- * Save `blob` as `filename` in the user's Downloads folder: the one path every
- * file save takes. Resolves once the save is handed over, with the name the
- * file has there where the backend wrote it (it differs when `filename` was
- * taken) and `filename` where the webview did; rejects when the save failed,
- * so a caller claims success only after it.
+ * Save `blob` as `filename` in the user's Downloads folder: the path every
+ * file save takes but an export's ({@link saveExportZip}). Resolves once the
+ * save is handed over, with the name the file has there where the backend wrote
+ * it (it differs when `filename` was taken) and `filename` where the webview
+ * did; rejects when the save failed, so a caller claims success only after it.
  *
  * - Android and macOS write through the backend. The Android WebView handles
  *   no `blob:` download, and WKWebView cancels a download no handler
@@ -57,6 +57,19 @@ export async function saveBlob(blob: Blob, filename: string): Promise<string> {
   // revoke on the next line races the fetch and can abort it.
   setTimeout(() => URL.revokeObjectURL(url), 0)
   return filename
+}
+
+/**
+ * Save an export's ZIP as `filename` in the user's Downloads folder, and
+ * resolve with the name it has there. The backend adds `attachments` to `notes`
+ * from disk: a space's files together are more than the webview holds (#8341).
+ */
+export async function saveExportZip(
+  notes: Blob,
+  attachments: ExportedAttachment[],
+  filename: string,
+): Promise<string> {
+  return unwrap(await commands.saveExportZip(filename, await blobToBase64(notes), attachments))
 }
 
 /** {@link saveBlob} for raw bytes. */

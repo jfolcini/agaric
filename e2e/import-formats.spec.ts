@@ -5,16 +5,17 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { Locator, Page } from '@playwright/test'
-import JSZip from 'jszip'
 
 import type { TodoState } from '../src/lib/task-states'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import type { Bridge } from './bridge'
 import {
   attachFile,
   clearConsoleErrors,
   closePageProperties,
   confirmEach,
   expect,
+  exportedZip,
   focusBlockById,
   getConsoleErrors,
   importFile,
@@ -179,13 +180,14 @@ async function expectTaskState(page: Page, text: string, state: TodoState) {
   )
 }
 
-/** Press the Data tab's export button `button` and read the ZIP it downloads, path → bytes. */
-async function exportZip(page: Page, button: Locator): Promise<Record<string, Buffer>> {
+/** Press the Data tab's export button `button` and read the ZIP it saves, path → bytes. */
+async function exportZip(
+  page: Page,
+  bridge: Bridge | null,
+  button: Locator,
+): Promise<Record<string, Buffer>> {
   await navigateToDataSettings(page)
-  const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer)
-  const zip = await JSZip.loadAsync(Buffer.concat(chunks))
+  const { zip } = await exportedZip(page, bridge, button)
   const files: Record<string, Buffer> = {}
   for (const [name, entry] of Object.entries(zip.files)) {
     if (!entry.dir) files[name] = await entry.async('nodebuffer')
@@ -193,8 +195,12 @@ async function exportZip(page: Page, button: Locator): Promise<Record<string, Bu
   return files
 }
 
-function exportSpaceZip(page: Page) {
-  return exportZip(page, page.getByRole('button', { name: 'Export this space', exact: true }))
+function exportSpaceZip(page: Page, bridge: Bridge | null) {
+  return exportZip(
+    page,
+    bridge,
+    page.getByRole('button', { name: 'Export this space', exact: true }),
+  )
 }
 
 /** A page `title` in `spaceId` holding one block `block`; the page's and the block's ids. */
@@ -1137,11 +1143,12 @@ test.describe(
 
     test('the space’s export folder updates each page in place, keeping its blocks, files and template flag', async ({
       page,
+      bridge,
     }) => {
       const { pageId, blockId } = await createPage(page, PERSONAL, 'g5-review', 'g5-holder')
       await attachFile(page, blockId, 'g5 report.pdf', 'application/pdf', '%PDF-1')
       await setValue(page, pageId, 'template', { value_text: 'true' })
-      const files = await exportSpaceZip(page)
+      const files = await exportSpaceZip(page, bridge)
 
       await importFolder(page, 'import-folder-input', 'g5-export', files, 'existing page', [
         'Update and import',
@@ -1339,6 +1346,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
 
   test('the space exports as a ZIP with a folder per namespace and the image under assets/, linked relatively', async ({
     page,
+    bridge,
   }) => {
     const { blockId } = await createPage(page, PERSONAL, 'zip-ns/zip-leaf', 'zip-marker')
     const { id } = await attachFile(page, blockId, 'zip-image.png', 'image/png', PNG)
@@ -1346,7 +1354,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
       blockId,
       toText: `zip-marker![zip-image.png](attachment:${id})`,
     })
-    const files = await exportSpaceZip(page)
+    const files = await exportSpaceZip(page, bridge)
     const assets = Object.keys(files).filter((name) => name.startsWith('assets/'))
     expect(assets).toEqual([`assets/${id}/zip-image.png`])
     expect(files[`assets/${id}/zip-image.png`]?.toString('base64')).toBe(PNG.toString('base64'))
@@ -1457,6 +1465,7 @@ test.describe(
   () => {
     test('an export restores its titles, namespaced link, journal day and typed property', async ({
       page,
+      bridge,
     }) => {
       const day = '2019-03-14'
       const key = 'restorelevel'
@@ -1471,7 +1480,7 @@ test.describe(
       })
       const colon = await createPage(page, PERSONAL, 'rs-a:b', 'rs-colon-body')
       await setValue(page, colon.pageId, key, { value_num: 42 })
-      const files = await exportSpaceZip(page)
+      const files = await exportSpaceZip(page, bridge)
       for (const name of ['rs-ns/rs-leaf.md', 'rs-home.md', `${day}.md`, 'rs-a_b.md']) {
         expect(Object.keys(files)).toContain(name)
       }
@@ -1515,6 +1524,7 @@ test.describe(
 
     test('an export restores the same blocks and depths, typed properties, template, done date and files', async ({
       page,
+      bridge,
     }) => {
       const day = '2018-07-09'
       const keys = new Set(['g6effort', 'g6due', 'template', 'completed_at'])
@@ -1536,7 +1546,7 @@ test.describe(
       const template = await createPage(page, PERSONAL, 'g6-a:b template', 'g6-template-body')
       await setValue(page, template.pageId, 'template', { value_text: 'true' })
       const journal = await createPage(page, PERSONAL, day, 'g6-day')
-      const files = await exportSpaceZip(page)
+      const files = await exportSpaceZip(page, bridge)
       const notes = Object.keys(files).filter((name) => name.endsWith('.md')).length
 
       await switchToEmptyWork(page)
@@ -1609,6 +1619,7 @@ test.describe(
     // A note names a tag only by `#name`, so its colour and offered keys travel in the space file.
     test("an export restores each tag's colour and the keys it offers its blocks", async ({
       page,
+      bridge,
     }) => {
       const key = 'rstagkey'
       await ipc(page, 'create_property_def', {
@@ -1644,7 +1655,7 @@ test.describe(
       await expect
         .poll(async () => (await tagNames(PERSONAL)).map((tag) => tag.name).toSorted())
         .toEqual(['rs-offering', 'rs-unused'])
-      const files = await exportSpaceZip(page)
+      const files = await exportSpaceZip(page, bridge)
       const notes = Object.keys(files).filter((name) => name.endsWith('.md')).length
 
       await switchToEmptyWork(page)
@@ -1695,6 +1706,7 @@ test.describe(
 
     test('a whole-vault export recreates each space with its typed definition and page, and a second pick duplicates none', async ({
       page,
+      bridge,
     }) => {
       // The seeded Personal and Work cannot be emptied, so "an empty vault" is
       // spaces that do not exist yet: each space folder, and the name its space
@@ -1720,7 +1732,7 @@ test.describe(
         const { pageId } = await createPage(page, fromId, title, `${title}-body`)
         await setValue(page, pageId, key, { value_num: value })
       }
-      const all = await exportZip(page, page.getByTestId('export-all-spaces-button'))
+      const all = await exportZip(page, bridge, page.getByTestId('export-all-spaces-button'))
       const files: Record<string, Buffer> = {}
       for (const { from, to } of restores) {
         for (const [name, bytes] of Object.entries(all)) {

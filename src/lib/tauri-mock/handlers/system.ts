@@ -196,6 +196,14 @@ export const systemHandlers = {
     return String(fileName)
   },
 
+  // A space's export, without the attachments the backend adds from disk.
+  save_export_zip: (args) => {
+    const { fileName, notes } = args as Record<string, unknown>
+    const scope = globalThis as { __mockSavedFiles?: unknown[] }
+    scope.__mockSavedFiles = [...(scope.__mockSavedFiles ?? []), { fileName, bytes: notes }]
+    return String(fileName)
+  },
+
   // The Markdown mirror. The mock has no disk: the folder is only the
   // `app_settings` rows, so nothing is validated, written, ever diverges or
   // is pending.
@@ -281,6 +289,7 @@ export const systemHandlers = {
   | 'compute_reconciliation_report'
   | 'rebuild_derived_state'
   | 'save_to_downloads'
+  | 'save_export_zip'
   | 'pick_mirror_folder'
   | 'set_mirror_folder'
   | 'set_mirror_read_back'

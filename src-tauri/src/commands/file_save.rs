@@ -3,20 +3,22 @@
 //!
 //! The Android WebView handles no `blob:` download, and an app cannot write
 //! into the shared Downloads folder by path as [`super::downloads`] does on
-//! macOS. So on Android the command stages the bytes in the app's cache
+//! macOS. So on Android the command stages the file in the app's cache
 //! directory and has `FileSavePlugin.kt` copy the staged file into
 //! `MediaStore.Downloads`, which needs no permission from Android 10 on and is
 //! what the Files app shows.
 //!
 //! The bytes are staged in a file because a mobile plugin's arguments are one
 //! JSON string: an export sent that way would be held three times over in the
-//! JVM.
+//! JVM. While the copy runs, the device holds the file twice.
 //!
 //! Tests run on the host against a [`FileSaver`] fake. The Kotlin plugin has no
 //! test harness in this repo: CI's `android-build` compiles it, and what it
 //! writes is checked on a phone.
 
+use std::fs::File;
 use std::future::Future;
+use std::io::{Error, ErrorKind};
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -24,6 +26,10 @@ use std::sync::Arc;
 use tauri::{Manager, Runtime};
 
 use agaric_core::error::AppError;
+
+use super::downloads::write_partial;
+#[cfg(any(test, target_os = "android"))]
+use super::downloads::{PARTIAL_PREFIX, PARTIAL_SUFFIX};
 
 /// Why the OS did not take the file: its own message, kept for the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +64,17 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("file-save")
         .setup(|app, api| {
             #[cfg(target_os = "android")]
-            let saver = android::register(&api);
+            let saver = {
+                match app.path().app_cache_dir() {
+                    Ok(dir) => {
+                        if let Err(err) = remove_leftovers(&dir) {
+                            tracing::warn!(error = %err, "could not clear the staged files");
+                        }
+                    }
+                    Err(err) => tracing::warn!(error = %err, "no cache directory to clear"),
+                }
+                android::register(&api)
+            };
             #[cfg(not(target_os = "android"))]
             let saver = {
                 let _ = api;
@@ -70,35 +86,58 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         .build()
 }
 
-/// Stages `bytes` under `staging_dir`, has `saver` copy them into Downloads as
-/// `file_name`, and returns the name the file has there. The staged copy is
-/// removed whether or not the save worked.
+/// Has `write` fill a file under `staging_dir` and `saver` copy it into
+/// Downloads as `file_name`, and returns the name the file has there. The
+/// staged copy is removed whether or not the save worked.
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] when `file_name` is not a bare file name;
-/// [`AppError::Io`] when the bytes cannot be staged or the OS refuses the file.
+/// [`AppError::Io`] when the file cannot be staged or the OS refuses it; what
+/// `write` returns.
 pub async fn save_through(
     saver: &dyn FileSaver,
     staging_dir: &Path,
     file_name: &str,
-    bytes: &[u8],
+    write: impl FnOnce(&mut File) -> Result<(), AppError> + Send + 'static,
 ) -> Result<String, AppError> {
     super::downloads::require_bare_file_name(file_name)?;
     tokio::fs::create_dir_all(staging_dir).await?;
-    let staged = staging_dir.join(format!("save-{}", ulid::Ulid::generate()));
-    let saved = match tokio::fs::write(&staged, bytes).await {
-        Ok(()) => saver
-            .save(&staged, file_name)
-            .await
-            .map_err(|err| AppError::Io(std::io::Error::other(err.0))),
-        Err(err) => Err(err.into()),
-    };
+    let dir = staging_dir.to_owned();
+    let staged = tokio::task::spawn_blocking(move || write_partial(&dir, write))
+        .await
+        .map_err(|e| AppError::Io(Error::other(e.to_string())))??;
+    let saved = saver.save(&staged, file_name).await.map_err(os_refusal);
     // The staged copy is the app's own; the user's file is the one in Downloads.
     if let Err(err) = tokio::fs::remove_file(&staged).await {
         tracing::warn!(error = %err, "a staged file was left in the cache directory");
     }
     saved
+}
+
+/// The plugin rejects with Java's message, which names a full disk by its errno.
+fn os_refusal(SaveError(message): SaveError) -> AppError {
+    let kind = if message.contains("ENOSPC") {
+        ErrorKind::StorageFull
+    } else {
+        ErrorKind::Other
+    };
+    AppError::Io(Error::new(kind, message))
+}
+
+/// Removes the staged copies of saves the app was closed in the middle of:
+/// each is as large as what was being saved.
+#[cfg(any(test, target_os = "android"))]
+fn remove_leftovers(staging_dir: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(staging_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(PARTIAL_PREFIX) && name.ends_with(PARTIAL_SUFFIX) {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
 }
 
 /// What `FileSavePlugin.kt` reads from `saveToDownloads`.
@@ -167,6 +206,7 @@ mod android {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write as _;
     use std::path::PathBuf;
     use std::sync::Mutex;
 
@@ -202,6 +242,11 @@ mod tests {
         }
     }
 
+    /// A `write` that fills the file with `bytes`.
+    fn holding(bytes: &'static [u8]) -> impl FnOnce(&mut File) -> Result<(), AppError> + Send {
+        move |file| Ok(file.write_all(bytes)?)
+    }
+
     fn staged_files(dir: &Path) -> usize {
         std::fs::read_dir(dir).unwrap().count()
     }
@@ -214,7 +259,7 @@ mod tests {
             ..FakeSaver::default()
         };
 
-        let name = save_through(&saver, dir.path(), "export.zip", b"PK\x03\x04")
+        let name = save_through(&saver, dir.path(), "export.zip", holding(b"PK\x03\x04"))
             .await
             .unwrap();
 
@@ -229,7 +274,7 @@ mod tests {
     #[tokio::test]
     async fn leaves_no_staged_file_after_a_save() {
         let dir = tempfile::tempdir().unwrap();
-        save_through(&FakeSaver::default(), dir.path(), "a.md", b"hi")
+        save_through(&FakeSaver::default(), dir.path(), "a.md", holding(b"hi"))
             .await
             .unwrap();
         assert_eq!(staged_files(dir.path()), 0);
@@ -243,7 +288,7 @@ mod tests {
             ..FakeSaver::default()
         };
 
-        let err = save_through(&saver, dir.path(), "a.zip", b"x")
+        let err = save_through(&saver, dir.path(), "a.zip", holding(b"x"))
             .await
             .unwrap_err();
 
@@ -253,10 +298,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_full_disk_is_told_apart_from_other_refusals() {
+        let dir = tempfile::tempdir().unwrap();
+        let saver = FakeSaver {
+            result: Some(Err(SaveError(
+                "write failed: ENOSPC (No space left on device)".into(),
+            ))),
+            ..FakeSaver::default()
+        };
+
+        let err = save_through(&saver, dir.path(), "a.zip", holding(b"x"))
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err.storage_failure(), Some(AppError::StorageFull)),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_write_that_fails_reaches_no_saver_and_leaves_no_staged_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let saver = FakeSaver::default();
+
+        let err = save_through(&saver, dir.path(), "a.zip", |file| {
+            file.write_all(b"half")?;
+            Err(AppError::NotFound("attachment 'A'".into()))
+        })
+        .await
+        .unwrap_err();
+
+        assert!(matches!(err, AppError::NotFound(_)), "{err:?}");
+        assert_eq!(saver.saved.lock().unwrap().len(), 0);
+        assert_eq!(staged_files(dir.path()), 0);
+    }
+
+    #[test]
+    fn a_staged_file_the_app_was_closed_on_is_removed_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        write_partial(dir.path(), holding(b"half")).unwrap();
+        std::fs::write(dir.path().join("agaric-other"), b"").unwrap();
+        std::fs::create_dir(dir.path().join("WebView")).unwrap();
+
+        remove_leftovers(dir.path()).unwrap();
+
+        assert_eq!(staged_files(dir.path()), 2);
+    }
+
+    #[tokio::test]
     async fn creates_the_staging_directory() {
         let dir = tempfile::tempdir().unwrap();
         let staging = dir.path().join("cache");
-        save_through(&FakeSaver::default(), &staging, "a.md", b"hi")
+        save_through(&FakeSaver::default(), &staging, "a.md", holding(b"hi"))
             .await
             .unwrap();
         assert_eq!(staged_files(&staging), 0);
@@ -268,7 +362,7 @@ mod tests {
         let saver = FakeSaver::default();
 
         for name in ["", "..", "../escaped.md", "sub/file.md"] {
-            let err = save_through(&saver, dir.path(), name, b"x")
+            let err = save_through(&saver, dir.path(), name, holding(b"x"))
                 .await
                 .unwrap_err();
             assert!(

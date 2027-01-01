@@ -164,6 +164,8 @@ impl HeadlessApp {
     ) -> Self {
         let builder = tauri_specta::Builder::<MockRuntime>::new().commands(agaric_commands!());
         let app = tauri::test::mock_builder()
+            // Manages the state the file saves read.
+            .plugin(crate::commands::file_save::plugin())
             .invoke_handler(crate::build_invoke_handler(&builder))
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("build headless app");

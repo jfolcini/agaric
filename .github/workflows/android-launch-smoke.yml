@@ -9,6 +9,8 @@ name: Android launch smoke
 # that the app opened again right after Back stays open (same script), that the
 # block menu pastes what it copied (`android-e2e-block-paste.mjs`), that
 # *Import folder* reads the folder picked (`android-e2e-folder-import.mjs`), that
+# *Export this space* leaves a whole ZIP in Downloads (`android-e2e-export.mjs`,
+# #8341), that
 # *Restore and restart* brings the app back (`android-e2e-restart.mjs`), that the
 # icon's shortcuts, the quick settings tile and another app's text selection
 # open the right thing (`android-e2e-entry-points.mjs`, #7613), that a cold start
@@ -176,7 +178,7 @@ jobs:
       - name: Install the Android emulator and its system image (sha256-checked)
         run: bash scripts/install-android-sdk.sh emulator
 
-      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, restart, entry points, look, reminders and picks while composing
+      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, export, restart, entry points, look, reminders and picks while composing
         # No AVD cache: a key this job alone reads costs every other lane its
         # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
         shell: bash
@@ -188,6 +190,7 @@ jobs:
           node scripts/android-e2e-persist.mjs
           node scripts/android-e2e-block-paste.mjs
           node scripts/android-e2e-folder-import.mjs
+          node scripts/android-e2e-export.mjs
           node scripts/android-e2e-restart.mjs
           node scripts/android-e2e-entry-points.mjs "$RUNNER_TEMP/for-result.apk"
           node scripts/android-e2e-look.mjs

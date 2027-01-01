@@ -285,6 +285,9 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
   save_to_downloads:
     'no persistent state — writes a file into the OS Downloads folder (#6652); ' +
     '`commands::downloads` tests pin the backend',
+  save_export_zip:
+    'no persistent state — writes a ZIP into the OS Downloads folder (#8341); ' +
+    '`commands::export_zip` tests pin the backend, `e2e/import-formats.spec.ts (via exportedZip)` the ZIP',
 
   // ── Markdown mirror ──
   pick_mirror_folder: 'no persistent state — an OS folder dialog; it stores nothing',
@@ -356,6 +359,10 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
  * `bindings.ts`.
  */
 const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
+  check_attachment_file:
+    'device-local file I/O: whether the file of an attachment can be read, which a fixture seed ' +
+    'cannot express; `check_attachment_file_*` tests pin the backend',
+
   // ── Point reads over blocks / properties / tags ──
   //
   // #3826 CLOSED this group. Eleven commands (`batch_resolve`,
@@ -588,6 +595,7 @@ const NO_DOMAIN_STATE_MUTATING: ReadonlySet<string> = new Set([
   'pick_mirror_folder',
   // A file in the OS Downloads folder.
   'save_to_downloads',
+  'save_export_zip',
   // The OS file manager.
   'open_data_folder',
 ])
@@ -634,6 +642,8 @@ const NO_DOMAIN_STATE_READ: ReadonlySet<string> = new Set([
  * a guard rather than a paragraph — see the test below.
  */
 const PINNING_BLOCKED_READ: ReadonlySet<string> = new Set([
+  // Reads an attachment's file on disk, which no fixture seed can spell.
+  'check_attachment_file',
   // Selected by an op-log coordinate each stack generates independently, so no
   // static fixture can name the same op on both sides (#3824's conclusion).
   'compute_block_vs_current_diff',

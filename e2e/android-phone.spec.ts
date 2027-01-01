@@ -35,8 +35,8 @@ import { backendTexts, openPageByTitle, seedPage } from './page-mode'
  * half of each flow. The Kotlin half (MediaStore, the share intent) has no
  * harness here and is checked on a device.
  *
- * The mock stands in for the Android backend: `save_to_downloads` records
- * each file in `__mockSavedFiles` and answers with its name.
+ * The mock stands in for the Android backend: `save_to_downloads` and
+ * `save_export_zip` record each file in `__mockSavedFiles` and answer with its name.
  */
 
 const pixel = devices['Pixel 7']
@@ -54,7 +54,7 @@ interface SavedFile {
   bytes: string
 }
 
-/** The files the mock's `save_to_downloads` was handed. */
+/** The files the mock was handed to save. */
 function savedFiles(page: Page): Promise<SavedFile[]> {
   return page.evaluate(
     () => (globalThis as { __mockSavedFiles?: SavedFile[] }).__mockSavedFiles ?? [],
@@ -117,8 +117,6 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     // A ZIP's local file header, base64-encoded: the bytes are the archive.
     expect(file?.bytes.startsWith('UEsDB')).toBe(true)
     await expect(page.getByText(`Saved ${file?.fileName} to Downloads`)).toBeVisible()
-    // The save's toast is the one that says it worked: no second one from the export.
-    await expect(page.getByText('Exported as')).toHaveCount(0)
   })
 
   test('text shared from another app opens Quick Capture; only Capture saves it (#6555)', async ({

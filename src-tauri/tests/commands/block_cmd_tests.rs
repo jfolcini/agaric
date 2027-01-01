@@ -11281,6 +11281,75 @@ async fn read_attachment_missing_id_is_not_found() {
     );
 }
 
+/// What the ZIP export asks and answers about one attachment on disk, one
+/// whose file is gone (as before a sync has brought it) and one with no row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn check_attachment_file_and_the_export_tell_files_apart_8341() {
+    use agaric_core::ulid::AttachmentId;
+    use agaric_lib::commands::attachments::check_attachment_file_inner;
+    use agaric_lib::commands::export_zip::{ExportedAttachment, attachment_files};
+
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let block = create_block_inner(&pool, DEV, &mat, "content".into(), "b".into(), None, None)
+        .await
+        .unwrap();
+    let mut ids = Vec::new();
+    for (name, bytes) in [("a.png", vec![1u8; 32]), ("b.png", vec![2u8; 32])] {
+        let row = add_attachment_with_bytes_inner(
+            &pool,
+            DEV,
+            &mat,
+            dir.path(),
+            block.id.clone(),
+            name.into(),
+            "image/png".into(),
+            bytes,
+        )
+        .await
+        .unwrap();
+        ids.push((row.id, dir.path().join(row.fs_path)));
+    }
+    let [(here, here_path), (gone, gone_path)] = ids.try_into().unwrap();
+    std::fs::remove_file(&gone_path).unwrap();
+
+    check_attachment_file_inner(&pool, dir.path(), here.clone())
+        .await
+        .unwrap();
+    let missing_file = check_attachment_file_inner(&pool, dir.path(), gone.clone()).await;
+    assert!(
+        matches!(missing_file, Err(AppError::Io(_))),
+        "{missing_file:?}"
+    );
+
+    let exported = |id: &AttachmentId, path: &str| ExportedAttachment {
+        attachment_id: id.clone(),
+        path: path.to_owned(),
+    };
+    // In the order asked for, not the table's.
+    assert_eq!(
+        attachment_files(
+            &pool,
+            dir.path(),
+            vec![exported(&gone, "assets/b"), exported(&here, "assets/a")]
+        )
+        .await
+        .unwrap(),
+        [
+            ("assets/b".to_owned(), gone_path),
+            ("assets/a".to_owned(), here_path),
+        ]
+    );
+    let no_row = attachment_files(
+        &pool,
+        dir.path(),
+        vec![exported(&"01HZ0000000000000000NOATT1".into(), "assets/x")],
+    )
+    .await;
+    assert!(matches!(no_row, Err(AppError::NotFound(_))), "{no_row:?}");
+    mat.shutdown();
+}
+
 /// True iff `<app_data_dir>/attachments` exists and contains at least one entry.
 fn attachments_dir_has_files(app_data_dir: &std::path::Path) -> bool {
     let dir = app_data_dir.join("attachments");

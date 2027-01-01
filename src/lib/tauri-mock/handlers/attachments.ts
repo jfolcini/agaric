@@ -222,6 +222,13 @@ export const attachmentsHandlers = {
     return row
   },
 
+  // Every attachment the mock holds has its bytes.
+  check_attachment_file: (args) => {
+    const id = (args as Record<string, unknown>)['attachmentId'] as string
+    if (!attachments.has(id)) throw notFoundRejection(`attachment '${id}'`)
+    return null
+  },
+
   delete_attachment: (args) => {
     const a = args as Record<string, unknown>
     return [deleteAttachment(a['attachmentId'] as string)]
@@ -262,6 +269,7 @@ export const attachmentsHandlers = {
   | 'list_attachments_batch'
   | 'add_attachment_with_bytes'
   | 'read_attachment_meta'
+  | 'check_attachment_file'
   | 'delete_attachment'
   | 'delete_removed_pictures'
   | 'rename_attachment'

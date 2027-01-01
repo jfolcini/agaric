@@ -51,6 +51,7 @@ pub mod daily_snapshot;
 pub mod desktop;
 pub mod downloads;
 pub mod drafts;
+pub mod export_zip;
 pub mod file_save;
 #[cfg(target_os = "android")]
 pub mod folder_import;

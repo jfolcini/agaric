@@ -176,7 +176,7 @@ The page header's menu → *Export* → *Copy as Markdown* (`Ctrl+Shift+E`) copi
 On Linux and Windows the file goes where the webview's downloads go.
 On macOS and Android Agaric writes it into Downloads itself and numbers a taken name (`notes (1).md`) rather than overwrite it; on Android a toast names the file.
 On Android, *Share…* in the same menu gives the page's title and text, with no formatting or properties, to the app you pick; a page too long for that has to be saved as a file.
-Every other file the app saves (the ZIP exports, an attachment, a diagram's SVG) is saved the same way.
+Every other file the app saves but the ZIP exports (an attachment, a diagram's SVG) is saved the same way.
 
 - The file opens with YAML front matter holding the page's properties, aliases and tags (and `template` on a template page), then a `# Title` line, then the blocks laid out as in *Edit as Markdown*.
   Block properties follow their block as `key:: value` lines; dates and times are written with their offset, and ref values as `[[Title]]`.
@@ -189,6 +189,8 @@ The exported text uses the same format as *Edit as Markdown*, block copy and the
 ### Export-as-ZIP (Settings → Data)
 
 Two rows: **Export this space** and **Export all spaces** (one top-level folder per space).
+The ZIP goes to the device's Downloads folder on every platform, under a numbered name when its own is taken, and has that name only once it is complete; an export that fails leaves nothing there.
+The attachments are copied into it from disk, so their total size is limited only by the free space; on Android the export needs twice its own size while it runs.
 
 - One Markdown file per page, with namespaces as folders and the same front matter as the per-page export; the path names the page, so there is no `# Title` line.
 - Attachments go into `assets/<id>/<name>` and are linked by relative paths, so they open in other tools; a file no block text links is listed on an `attachments::` line.

@@ -267,6 +267,7 @@ macro_rules! agaric_commands {
             // does not implement `specta::Type`, so it cannot be a tauri-specta
             // command. It is registered directly on the invoke handler in `run()`.
             $crate::commands::attachments::read_attachment_meta,
+            $crate::commands::attachments::check_attachment_file::<tauri::Wry>,
             $crate::commands::attachments::delete_attachment::<tauri::Wry>,
             $crate::commands::attachments::delete_removed_pictures,
             $crate::commands::attachments::rename_attachment,
@@ -311,6 +312,8 @@ macro_rules! agaric_commands {
             $crate::commands::bug_report::read_logs_for_report::<tauri::Wry>,
             // File saves on macOS and Android, where the webview saves none
             $crate::commands::downloads::save_to_downloads::<tauri::Wry>,
+            // The space export's ZIP, whose attachments never pass the webview
+            $crate::commands::export_zip::save_export_zip::<tauri::Wry>,
             // Reconciliation oracle against the live vault
             $crate::commands::reconciliation::compute_reconciliation_report,
             $crate::commands::reconciliation::rebuild_derived_state,

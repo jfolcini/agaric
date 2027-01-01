@@ -1,10 +1,12 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Locator, Page } from '@playwright/test'
+import JSZip from 'jszip'
 
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
+import type { Bridge } from '../bridge'
 import { expect } from './fixtures'
 import { pauseClock } from './gestures'
 import { navigateToDataSettings } from './navigation'
@@ -20,6 +22,38 @@ export function ipc<T>(page: Page, cmd: string, args: unknown): Promise<T> {
       ).__TAURI_INTERNALS__.invoke(c, a),
     { c: cmd, a: args },
   ) as Promise<T>
+}
+
+/**
+ * Press an export button of the Data tab and read the ZIP it saved: from the
+ * bridge's Downloads folder, or on the mock, which adds no attachment, from
+ * `__mockSavedFiles`.
+ */
+export async function exportedZip(
+  page: Page,
+  bridge: Bridge | null,
+  button: Locator,
+): Promise<{ fileName: string; zip: JSZip }> {
+  await button.click()
+  const toast = page.getByText(/^Saved agaric-export-.*\.zip to Downloads$/)
+  await expect(toast.last()).toBeVisible()
+  if (bridge === null) {
+    const saved = await page.evaluate(
+      () =>
+        (globalThis as { __mockSavedFiles?: Array<{ fileName: string; bytes: string }> })
+          .__mockSavedFiles ?? [],
+    )
+    expect(saved).toHaveLength(1)
+    const [{ fileName, bytes } = { fileName: '', bytes: '' }] = saved
+    return { fileName, zip: await JSZip.loadAsync(bytes, { base64: true }) }
+  }
+  const saved = (): string[] => (existsSync(bridge.downloads) ? readdirSync(bridge.downloads) : [])
+  await expect.poll(saved).toEqual([expect.stringMatching(/\.zip$/)])
+  const [fileName = ''] = saved()
+  const file = join(bridge.downloads, fileName)
+  const zip = await JSZip.loadAsync(readFileSync(file))
+  rmSync(file)
+  return { fileName, zip }
 }
 
 /** The live children of `parentId` as the backend holds them. */
