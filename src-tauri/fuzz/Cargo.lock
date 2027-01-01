@@ -76,7 +76,6 @@ dependencies = [
  "futures-util",
  "gtk",
  "libc",
- "notify-rust",
  "objc2",
  "objc2-app-kit",
  "rand 0.10.5",
@@ -114,6 +113,7 @@ dependencies = [
  "url",
  "webkit2gtk",
  "windows",
+ "zbus",
 ]
 
 [[package]]

@@ -55,6 +55,7 @@ import {
   waitForAppReady,
 } from './helpers'
 import {
+  dbusSend,
   hhmm,
   notifications,
   reminderMinute,
@@ -90,14 +91,6 @@ function theApp(): number {
   const pids = appPids()
   expect(pids).toHaveLength(1)
   return pids[0] as number
-}
-
-function dbusSend(dest: string, path: string, ...call: string[]): string {
-  return execFileSync(
-    'dbus-send',
-    ['--session', '--print-reply', `--dest=${dest}`, path, ...call],
-    { encoding: 'utf8' },
-  )
 }
 
 /** The bus name of the app's tray icon, if it has one. */

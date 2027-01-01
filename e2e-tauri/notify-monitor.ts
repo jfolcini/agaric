@@ -3,7 +3,7 @@
  * app's `Notify` call whether or not a notification daemon answers it.
  */
 
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { ACTION_TIMEOUT } from './helpers'
 
@@ -56,15 +56,29 @@ export function stopNotifyMonitor(): void {
   monitor?.kill()
 }
 
+function notifyCalls(): string[] {
+  return monitorLog.split(/\n(?=\S)/).filter((message) => message.includes('member=Notify'))
+}
+
 /** The captured `Notify` calls' summary and body (their third and fourth top-level strings). */
 export function notifications(): { summary: string; body: string }[] {
-  return monitorLog
-    .split(/\n(?=\S)/)
-    .filter((message) => message.includes('member=Notify'))
-    .map((message) => {
-      const strings = [...message.matchAll(/^ {3}string "(.*)"$/gm)].map((m) => m[1] ?? '')
-      return { summary: strings[2] ?? '', body: strings[3] ?? '' }
-    })
+  return notifyCalls().map((message) => {
+    const strings = [...message.matchAll(/^ {3}string "(.*)"$/gm)].map((m) => m[1] ?? '')
+    return { summary: strings[2] ?? '', body: strings[3] ?? '' }
+  })
+}
+
+/** Whether the connection that sent the notification titled `summary` is still on the bus. */
+export function senderIsOnTheBus(summary: string): boolean {
+  const message = notifyCalls().find((call) => call.includes(`string "${summary}"`))
+  const sender = /sender=(\S+)/.exec(message ?? '')?.[1]
+  if (sender === undefined) throw new Error(`no Notify for ${summary} was captured`)
+  return dbusSend(
+    'org.freedesktop.DBus',
+    '/org/freedesktop/DBus',
+    'org.freedesktop.DBus.NameHasOwner',
+    `string:${sender}`,
+  ).includes('boolean true')
 }
 
 /** Wait until a notification titled `summary` has been captured. */
@@ -91,4 +105,12 @@ export function reminderMinute(now: Date): Date {
 /** The value `reminders.time` stores for `at`. */
 export function hhmm(at: Date): string {
   return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+}
+
+export function dbusSend(dest: string, path: string, ...call: string[]): string {
+  return execFileSync(
+    'dbus-send',
+    ['--session', '--print-reply', `--dest=${dest}`, path, ...call],
+    { encoding: 'utf8' },
+  )
 }

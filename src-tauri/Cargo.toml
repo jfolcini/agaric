@@ -370,12 +370,10 @@ tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "test-ut
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Linux OS notifications are dispatched via notify-rust directly (see
-# commands/notifier.rs): tauri-plugin-notification fires notify-rust's
-# blocking show() on the tokio async runtime and discards the Result, which
-# silently emits no D-Bus call on Linux. Same crate/version the plugin pulls.
+# `commands/notifier.rs` calls the desktop's notification daemon itself. The
+# version the Tauri plugins and the tray icon resolve, so nothing new is built.
 [target.'cfg(target_os = "linux")'.dependencies]
-notify-rust = "4"
+zbus = "5"
 # The crate behind Tauri's `PlatformWebview::inner()` on Linux, which Tauri does
 # not re-export: `enable_mock_capture_devices_under_e2e_sandbox` in lib.rs needs its
 # settings traits, `watch_page_process` in tray.rs a signal of WebKit 2.20. Same version Tauri and wry resolve, so nothing new is built.

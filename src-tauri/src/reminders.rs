@@ -16,9 +16,8 @@
 //! notification is dispatched, so a notification the OS daemon drops (or a
 //! process that dies between the two writes) is a reminder lost for that day,
 //! never a duplicate; the agenda still shows the task as due. At-least-once
-//! would need a retry against a dispatch path that, on Linux, leaves a
-//! detached thread parked per attempt (`commands::notifier`), and that is how
-//! a recovering daemon delivers a burst of stale copies.
+//! would need a retry, and a Linux daemon that did not answer in time still has
+//! the first copy: once it recovers it would show every one of them.
 //!
 //! On desktop only while the process runs: a closed app fires nothing, a
 //! minimised or unfocused one does. On Android the tick announces while Agaric
