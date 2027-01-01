@@ -149,6 +149,7 @@ export const sync: Record<string, string> = {
   'device.sentNever': 'Noch nichts gesendet',
   'device.receivedAndSentAt': 'Erhalten und gesendet {{time}}',
   'device.lastSyncFailed': 'Letzte Synchronisierung fehlgeschlagen',
+  'device.waiting': 'Wartet auf dieses Gerät',
   'device.unpairedByPeerBadge': 'Kopplung verloren',
   'device.unpairedByPeerDescription':
     'Das andere Gerät hat die Kopplung mit diesem aufgehoben. Kopple erneut, um die Synchronisierung fortzusetzen.',

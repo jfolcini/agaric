@@ -285,8 +285,8 @@ pub enum SyncErrorCode {
     /// snapshot catch-up cannot merge that (#7065). The frontend gives the
     /// cause and the recovery, which is done on the peer.
     PeerHistoryFork,
-    /// The dial to a paired peer timed out, mDNS is not announcing it, and it
-    /// has not pulled from us lately (#6523): the device is away, and the frontend
+    /// The dial to a paired peer timed out, and nothing shows that the peer is
+    /// there all the same (#6523, #8281): the device is away, and the frontend
     /// shows a neutral waiting state rather than a failure.
     PeerAway,
     /// A peer that has synced with us before ended the session without

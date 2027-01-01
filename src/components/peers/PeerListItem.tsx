@@ -39,6 +39,7 @@ import { formatRelativeTime } from '@/lib/format-relative-time'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { peerDisplayName, peerName } from '@/lib/peer-display-name'
+import { lastSyncActivityAt } from '@/lib/peer-sync-activity'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { useSyncStore } from '@/stores/sync'
 
@@ -76,6 +77,8 @@ export function PeerListItem({
   // exchange), so the row offers to cancel it.
   const sessionRunning = useSyncStore((s) => s.peerProgress[peer.peer_id] != null)
   const syncFailed = useSyncStore((s) => s.peerErrors[peer.peer_id] !== undefined)
+  const awaySince = useSyncStore((s) => s.awaySince[peer.peer_id])
+  const away = awaySince !== undefined && awaySince > (lastSyncActivityAt(peer) ?? 0)
   const [cancelling, setCancelling] = useState(false)
   const syncNowRef = useRef<HTMLButtonElement>(null)
 
@@ -235,8 +238,10 @@ export function PeerListItem({
                 </div>
               ) : (
                 <>
-                  {syncFailed && (
+                  {syncFailed ? (
                     <p className="text-xs text-destructive">{t('device.lastSyncFailed')}</p>
+                  ) : (
+                    away && <p className="text-xs text-muted-foreground">{t('device.waiting')}</p>
                   )}
                   <PeerSyncTimes peer={peer} />
                 </>

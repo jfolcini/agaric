@@ -78,6 +78,8 @@ interface SyncStore {
   peerErrors: Record<string, string>
   /** The peer the `waiting` state waits for; `null` in every other state. */
   waitingFor: string | null
+  /** When each device was last found away, in epoch ms: a later sync with it outdates the entry. */
+  awaySince: Record<string, number>
   peers: PeerInfo[]
   /** The latest sync known: this session's, or one a paired device's row stored. */
   lastSyncedAt: string | null
@@ -102,6 +104,7 @@ const INITIAL_STATE = {
   errorPeerId: null as string | null,
   peerErrors: {} as Record<string, string>,
   waitingFor: null as string | null,
+  awaySince: {} as Record<string, number>,
   peers: [] as PeerInfo[],
   lastSyncedAt: null as string | null,
   peerProgress: {} as Record<string, PeerSyncProgress>,
@@ -152,12 +155,13 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   },
 
   setWaiting: (peerId: string) => {
-    set((s) =>
-      atRest(
+    set((s) => ({
+      ...atRest(
         withoutErrors(s.peerErrors, (id) => id === peerId),
         peerId,
       ),
-    )
+      awaySince: { ...s.awaySince, [peerId]: Date.now() },
+    }))
   },
 
   dropPeerErrors: (matches) => {
