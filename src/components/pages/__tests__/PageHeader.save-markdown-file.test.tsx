@@ -460,6 +460,7 @@ describe('PageHeader kebab — Share…', () => {
     const shareText = vi.fn()
     window.AgaricShareBridge = {
       readClipboard: () => '',
+      readClipboardHtml: () => undefined,
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},

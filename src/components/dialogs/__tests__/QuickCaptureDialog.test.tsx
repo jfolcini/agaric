@@ -630,6 +630,7 @@ describe('QuickCaptureDialog — text left when it closes', () => {
     const focused: (Element | null)[] = []
     window.AgaricShareBridge = {
       readClipboard: () => '',
+      readClipboardHtml: () => undefined,
       takePendingText: () => null,
       takePendingAction: () => null,
       setShortcutLabels: () => {},

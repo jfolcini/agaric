@@ -11,7 +11,6 @@ import {
   centerOf,
   chooseSelectOption,
   expect,
-  fingerTap,
   focusBlockById,
   ipc,
   navigateToView,
@@ -506,31 +505,44 @@ test.describe('on a phone @mobile @search @pages', () => {
     await expect(activeSheet(page)).toBeFocused()
   })
 
-  test('a date in a sheet opens over it, not in a sheet of its own', async ({ page }) => {
-    await navigateToView(page, 'Search')
-    await pickFilterRow(page, 'Due date', await openFiltersSheet(page))
-    await chooseSelectOption(page, 'Date filter shape', 'Comparison')
-    const sheets = page.locator('[data-slot="sheet-content"]')
-    const before = await sheets.count()
-    const date = activeSheet(page).getByRole('button', { name: 'Date', exact: true })
-    await date.tap()
-    await expect(typeADate(page)).toBeFocused()
-    await expect(sheets).toHaveCount(before)
+  const IN_SHEETS: Record<string, (page: Page) => Promise<void>> = {
+    'New meeting': async (page) => {
+      await openPageMobile(page, PAGE)
+      await runPaletteCommand(page, 'New meeting')
+      // Its first field has the keyboard up.
+      await expect(activeSheet(page).getByRole('textbox', { name: 'Title' })).toBeFocused()
+    },
+    'a filter of Search': async (page) => {
+      await navigateToView(page, 'Search')
+      await pickFilterRow(page, 'Due date', await openFiltersSheet(page))
+      await chooseSelectOption(page, 'Date filter shape', 'Comparison')
+    },
+    'a filter of a page’s references': async (page) => {
+      await seedLinksTo(page, SEED_IDS.PAGE_GETTING_STARTED, 5)
+      await openPageMobile(page, 'Getting Started')
+      await pickFilterRow(page, 'Created date', page.getByTestId('linked-references'))
+    },
+  }
+  const FIELD = /^(Date|Created after)$/
+  for (const [form, open] of Object.entries(IN_SHEETS)) {
+    test(`the date of ${form} opens at the foot of the screen with the whole month to tap, and no keyboard over it`, async ({
+      page,
+    }) => {
+      await open(page)
+      const date = activeSheet(page).getByRole('button', { name: FIELD })
+      await date.tap()
+      const sheet = page.getByRole('dialog', { name: FIELD })
+      await expect(typeADate(page)).toBeVisible()
+      await expect(sheet).toBeFocused()
+      await atRest(sheet)
+      const box = await sheet.boundingBox()
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(page.viewportSize()?.height)
+      for (const day of await sheet.getByRole('gridcell').all())
+        await expect(day).toBeInViewport({ ratio: 1 })
 
-    // With the keyboard up the editor is taller than the room it has, and scrolls.
-    await page.setViewportSize({ width: 412, height: 520 })
-    const editor = activePopover(page)
-    const lastDay = editor.locator('[role="gridcell"][data-day="2026-04-04"]').getByRole('button')
-    await expect(lastDay).not.toBeInViewport({ ratio: 1 })
-    const { x, y } = await centerOf(editor, 'the date editor')
-    await withTouch(page, async (touch) => {
-      await touch.start(x, y)
-      for (let moved = 10; moved <= 200; moved += 10) await touch.move(x, y - moved)
-      await touch.end()
+      await sheet.locator('[data-day="2026-04-04"]').getByRole('button').tap()
+      await expect(sheet).toHaveCount(0)
+      await expect(date).toHaveText('Apr 4')
     })
-    await expect(lastDay).toBeInViewport({ ratio: 1 })
-    await fingerTap(page, lastDay)
-    await expect(editor).toHaveCount(0)
-    await expect(date).toHaveText('Apr 4')
-  })
+  }
 })

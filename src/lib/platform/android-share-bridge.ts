@@ -25,6 +25,8 @@ export interface AndroidShareBridge {
   showKeyboard: () => void
   /** The clipboard's text. Where it holds none, Kotlin's `null`, which the web view gives as `undefined`. */
   readClipboard: () => string | undefined
+  /** The HTML beside that text, where it was copied with some. */
+  readClipboardHtml: () => string | undefined
   /** Offers `text` to the other apps; a mail takes `title` as its subject. */
   shareText: (title: string, text: string) => void
 }
@@ -89,6 +91,11 @@ export function showKeyboard(): void {
  */
 export function readAndroidClipboard(): string | null {
   return callBridge('reading the clipboard failed', (b) => b.readClipboard()) ?? null
+}
+
+/** The HTML on Android's clipboard, or `null` where it has none and off Android. */
+export function readAndroidClipboardHtml(): string | null {
+  return callBridge("reading the clipboard's HTML failed", (b) => b.readClipboardHtml()) ?? null
 }
 
 /** Open Android's list of apps to share `text` with. Whether it did. */

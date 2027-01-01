@@ -69,6 +69,7 @@ import { HtmlPaste } from '@/editor/extensions/html-paste'
 import { Image } from '@/editor/extensions/image'
 import { IssueStatusIcon } from '@/editor/extensions/issue-status-icon'
 import { KeyEndsFocusReset } from '@/editor/extensions/key-ends-focus-reset'
+import { KeyboardPaste } from '@/editor/extensions/keyboard-paste'
 import {
   ListMarkerDecoration,
   setListMarkerMeta,
@@ -701,6 +702,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     UndoRedoKeys,
     KeyEndsFocusReset,
     ShiftEnterInput,
+    KeyboardPaste,
   ]
   const inline: Extensions = [
     ExternalLink,

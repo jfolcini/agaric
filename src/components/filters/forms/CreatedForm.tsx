@@ -31,7 +31,6 @@ export function CreatedForm({
         <label key={label} className="flex flex-col gap-1 text-xs">
           {label}
           <DateField
-            inSheet
             value={value}
             onPick={set}
             onClear={value === '' ? undefined : () => set('')}
