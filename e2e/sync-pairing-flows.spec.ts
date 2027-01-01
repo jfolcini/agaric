@@ -154,6 +154,73 @@ async function openPairNewDevice(
   return dialog
 }
 
+/** The page's camera becomes a canvas showing a host's QR, drawn with the zxing copy html5-qrcode ships. */
+async function pointCameraAtPairingQr(page: import('@playwright/test').Page) {
+  await page.addScriptTag({ path: 'node_modules/html5-qrcode/third_party/zxing-js.umd.js' })
+  await page.evaluate(
+    (payload) => {
+      const zxing = (
+        window as unknown as {
+          ZXing: {
+            QRCodeWriter: new () => {
+              encode: (
+                text: string,
+                format: number,
+                w: number,
+                h: number,
+                hints: Map<unknown, unknown>,
+              ) => { getWidth: () => number; get: (x: number, y: number) => boolean }
+            }
+            BarcodeFormat: { QR_CODE: number }
+          }
+        }
+      ).ZXing
+      const matrix = new zxing.QRCodeWriter().encode(
+        payload,
+        zxing.BarcodeFormat.QR_CODE,
+        0,
+        0,
+        new Map(),
+      )
+      const modules = matrix.getWidth()
+      const side = 800
+      // Half the frame, so the whole code sits inside the scanner's box.
+      const scale = Math.floor(side / 2 / modules)
+      const canvas = document.createElement('canvas')
+      canvas.width = side
+      canvas.height = side
+      const context = canvas.getContext('2d')
+      if (context === null) throw new Error('no 2d canvas')
+      // A canvas stream emits a frame only when the canvas changes, so the QR
+      // moves a pixel each repaint.
+      let jitter = 0
+      const draw = () => {
+        context.fillStyle = '#fff'
+        context.fillRect(0, 0, side, side)
+        context.fillStyle = '#000'
+        const origin = Math.floor((side - scale * modules) / 2) + jitter
+        for (let y = 0; y < modules; y++) {
+          for (let x = 0; x < modules; x++) {
+            if (matrix.get(x, y))
+              context.fillRect(origin + x * scale, origin + y * scale, scale, scale)
+          }
+        }
+        jitter = (jitter + 1) % scale
+      }
+      draw()
+      setInterval(draw, 100)
+      MediaDevices.prototype.getUserMedia = () => Promise.resolve(canvas.captureStream(10))
+    },
+    JSON.stringify({
+      v: 2,
+      passphrase: 'alpha bravo charlie delta',
+      device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+      endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+      addrs: ['192.168.1.42:59553'],
+    }),
+  )
+}
+
 /**
  * The dialog now opens directly on the host path (this device's own
  * code) — no upfront chooser question. Pairing is still asymmetric — one
@@ -316,87 +383,46 @@ test.describe('Sync pairing flows @sync', () => {
     await expect(waiting).toBeVisible()
   })
 
+  // As on an Android phone without Google's barcode module (#8311).
+  test('a pairing code is read on a phone whose BarcodeDetector finds nothing', async ({
+    page,
+  }) => {
+    const dialog = await openPairNewDevice(page)
+    await pointCameraAtPairingQr(page)
+    await page.evaluate(() => {
+      Object.assign(window, {
+        BarcodeDetector: class {
+          detect = () => Promise.resolve([])
+        },
+      })
+    })
+    await chooseJoinerRole(dialog)
+    await dialog.getByRole('tab', { name: 'Scan QR code' }).click()
+    await expect(dialog.locator('input[aria-label*="Passphrase word"]').first()).toHaveValue(
+      'alpha',
+    )
+  })
+
   // A scanned QR names the host's key, so the internet fallback can carry
   // the pair across networks. A scanned host that never answers, on a device with
-  // the fallback off, gets the offer to turn it on. The camera is a canvas showing
-  // the host's QR, drawn with the zxing copy html5-qrcode ships.
+  // the fallback off, gets the offer to turn it on.
   test('a scanned host that never answers offers the internet fallback, and the offer turns it on', async ({
     page,
   }) => {
     const dialog = await openPairNewDevice(page, () => page.clock.install())
-    await page.addScriptTag({ path: 'node_modules/html5-qrcode/third_party/zxing-js.umd.js' })
-    await page.evaluate(
-      (payload) => {
-        const zxing = (
-          window as unknown as {
-            ZXing: {
-              QRCodeWriter: new () => {
-                encode: (
-                  text: string,
-                  format: number,
-                  w: number,
-                  h: number,
-                  hints: Map<unknown, unknown>,
-                ) => { getWidth: () => number; get: (x: number, y: number) => boolean }
-              }
-              BarcodeFormat: { QR_CODE: number }
-            }
-          }
-        ).ZXing
-        const matrix = new zxing.QRCodeWriter().encode(
-          payload,
-          zxing.BarcodeFormat.QR_CODE,
-          0,
-          0,
-          new Map(),
-        )
-        const modules = matrix.getWidth()
-        const side = 800
-        // Half the frame, so the whole code sits inside the scanner's box.
-        const scale = Math.floor(side / 2 / modules)
-        const canvas = document.createElement('canvas')
-        canvas.width = side
-        canvas.height = side
-        const context = canvas.getContext('2d')
-        if (context === null) throw new Error('no 2d canvas')
-        // A canvas stream emits a frame only when the canvas changes, so the QR
-        // moves a pixel each repaint.
-        let jitter = 0
-        const draw = () => {
-          context.fillStyle = '#fff'
-          context.fillRect(0, 0, side, side)
-          context.fillStyle = '#000'
-          const origin = Math.floor((side - scale * modules) / 2) + jitter
-          for (let y = 0; y < modules; y++) {
-            for (let x = 0; x < modules; x++) {
-              if (matrix.get(x, y))
-                context.fillRect(origin + x * scale, origin + y * scale, scale, scale)
-            }
-          }
-          jitter = (jitter + 1) % scale
+    await pointCameraAtPairingQr(page)
+    await page.evaluate(() => {
+      // The mock's `confirm_pairing` answers two seconds later; resolved here
+      // instead, it is a dial that never gets through.
+      const internals = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
         }
-        draw()
-        setInterval(draw, 100)
-        MediaDevices.prototype.getUserMedia = () => Promise.resolve(canvas.captureStream(10))
-        // The mock's `confirm_pairing` answers two seconds later; resolved here
-        // instead, it is a dial that never gets through.
-        const internals = (
-          window as unknown as {
-            __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
-          }
-        ).__TAURI_INTERNALS__
-        const invoke = internals.invoke.bind(internals)
-        internals.invoke = (cmd, ...rest) =>
-          cmd === 'confirm_pairing' ? Promise.resolve(null) : invoke(cmd, ...rest)
-      },
-      JSON.stringify({
-        v: 2,
-        passphrase: 'alpha bravo charlie delta',
-        device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
-        endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
-        addrs: ['192.168.1.42:59553'],
-      }),
-    )
+      ).__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = (cmd, ...rest) =>
+        cmd === 'confirm_pairing' ? Promise.resolve(null) : invoke(cmd, ...rest)
+    })
     await chooseJoinerRole(dialog)
     await dialog.getByRole('tab', { name: 'Scan QR code' }).click()
     const wordInputs = dialog.locator('input[aria-label*="Passphrase word"]')
