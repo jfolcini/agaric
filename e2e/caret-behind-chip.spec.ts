@@ -44,7 +44,7 @@ async function open(page: Page, inPageMode: boolean, line: string, offset: numbe
 
 for (const inPageMode of [false, true]) {
   const where = inPageMode ? 'page mode' : 'a block'
-  test.describe(`right behind a chip, in ${where} @editor @links @mobile`, () => {
+  test.describe(`right behind a chip, in ${where} @editor @mobile`, () => {
     test.beforeEach(({ page }) => waitForBoot(page))
 
     test('typing goes on behind an entry tapped while its word is composed', async ({ page }) => {

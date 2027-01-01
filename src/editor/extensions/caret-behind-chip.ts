@@ -13,7 +13,7 @@ import { Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 /** What can come before the timeout. Its handlers ask the page where the caret is. */
-const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart']
+const NEXT_INPUT = ['keydown', 'beforeinput', 'compositionstart', 'compositionend']
 
 function padBeforeChip(view: EditorView): void {
   // ProseMirror's own, untyped.
