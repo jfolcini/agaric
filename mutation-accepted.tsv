@@ -802,6 +802,13 @@ rust	src/linux_session.rs	replace watch -> Result<(), Error> with Ok(())	let bus
 rust	src/linux_session.rs	delete ! in watch	if !save(Box::new(move || answer(&bus, &answered))) {
 rust	src/linux_session.rs	delete - in watch	-1,
 rust	src/linux_session.rs	replace answer with ()	let message =
+# linux_fonts: only a real web view has the setting, and a unit test would ask the developer's own session bus. The real binary asks a stand-in for the portal: 'code is in the monospace font set in GNOME' in e2e-tauri/keep-running.e2e.ts
+rust	src/linux_fonts.rs	delete ! in use_gnome_monospace	if !is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()) {
+rust	src/linux_fonts.rs	replace monospace_font_name -> Result<String, Error> with Ok("xyzzy".into())	let bus = bus_get_future(BusType::Session).await?;
+rust	src/linux_fonts.rs	replace monospace_font_name -> Result<String, Error> with Ok(String::new())	let bus = bus_get_future(BusType::Session).await?;
+rust	src/linux_fonts.rs	replace use_gnome_monospace with ()	if !is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()) {
+# linux_fonts: -1 is the bus's own time limit and 1 is a millisecond, which a portal on the same machine can keep
+rust	src/linux_fonts.rs	delete - in monospace_font_name	-1,
 # windows_session, and the line of tray.rs that installs it: `#[cfg(windows)]`, so no Linux build sees the mutants. The module's tests run on Windows in the `desktop-boot` lane of scheduled-deep-checks.yml (and under Wine), and that lane's log-off needs ask_first and the line in tray.rs
 rust	src/windows_session.rs	replace ask_first with ()	let save: *mut Save = Box::into_raw(Box::new(Box::new(save)));
 rust	src/windows_session.rs	delete ! in ask_first	if !listening.as_bool() {
@@ -823,6 +830,10 @@ rust	src/tray.rs	replace == with != in desktop::plugin	if _window.label() == "ma
 rust	src/tray.rs	replace desktop::watch_page_process with ()	use webkit2gtk::WebViewExt as _;
 # tray: they differ only when the real clock reads the limit to the nanosecond
 rust	src/tray.rs	replace < with <= in desktop::page_process_ended	if !listened || before.is_some_and(|at| at.elapsed() < RELOAD_LIMIT) {
+# mirror: the system's own folder dialog, which no test can answer on a computer. scripts/android-e2e-folder-import.mjs picks a folder through it on an emulator
+rust	src/commands/mirror.rs	replace pick_mirror_folder -> Result<Option<String>, AppError> with Ok(None)	#[cfg(target_os = "android")]
+rust	src/commands/mirror.rs	replace pick_mirror_folder -> Result<Option<String>, AppError> with Ok(Some("xyzzy".into()))	#[cfg(target_os = "android")]
+rust	src/commands/mirror.rs	replace pick_mirror_folder -> Result<Option<String>, AppError> with Ok(Some(String::new()))	#[cfg(target_os = "android")]
 # folder_import: `#[cfg(target_os = "android")]`, so no Linux build sees the mutants. scripts/android-e2e-folder-import.mjs imports a folder through it on an emulator
 rust	src/commands/folder_import.rs	replace call -> Result<T, AppError> with Ok(Default::default())	app.state::<Folders<R>>()
 rust	src/commands/folder_import.rs	replace list -> Result<Vec<FolderFile>, AppError> with Ok(vec![])	let mut files = call::<Listed, R>(app, "listFolder", ListArgs { folder })
