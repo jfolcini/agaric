@@ -28,26 +28,36 @@ import {
 import { english } from './android-ui-labels.mjs'
 
 const ADD_BLOCK = english('action.addBlock')
-/** Every key pressed below. */
-const KEYS = 's m i p c t o k delete'.split(' ')
+const DELETE = '\b'
+/** The keyboard's keys, and how many of them each row is moved in by. */
+const ROWS = [
+  { keys: 'qwertyuiop', indent: 0 },
+  { keys: 'asdfghjkl', indent: 0.5 },
+  { keys: `zxcvbnm${DELETE}`, indent: 1.5 },
+]
 /** The keyboard writes its word again a moment after the pick, with nothing on screen to wait for. */
 const SETTLE_MS = 1500
 
-/** Where the keyboard's keys are. Read on an empty line: once text is in it, the keys have no node. */
-let keys = new Map()
-async function findKeys() {
-  await waitFor(
-    'the keyboard did not show its keys',
-    (nodes) => {
-      keys = new Map(nodes.map((n) => [n.label.toLowerCase().replace('capital ', ''), n]))
-      return KEYS.every((key) => keys.has(key)) ? nodes[0] : undefined
-    },
-    KEYBOARD,
-  )
+/** Where `key` is on the keyboard, whose keys have a node of their own only at times. */
+function place(key, { left, top, bottom, x }) {
+  const row = ROWS.findIndex(({ keys }) => keys.includes(key))
+  const { keys, indent } = /** @type {{ keys: string, indent: number }} */ (ROWS[row])
+  const [width, height] = [(2 * (x - left)) / 10, (bottom - top) / 4]
+  return {
+    x: Math.round(left + (keys.indexOf(key) + indent + 0.5) * width),
+    y: Math.round(top + (row + 0.5) * height),
+  }
 }
 
-async function press(...names) {
-  for (const name of names) tap(keys.get(name))
+/** Presses the keyboard's own keys. */
+async function press(keys) {
+  const keyboard = await waitFor(
+    'the keyboard did not show',
+    // The one inside the other of that name, which has the suggestions too.
+    (nodes) => nodes.findLast((n) => n.id === `${KEYBOARD}:id/keyboard_view`),
+    KEYBOARD,
+  )
+  for (const key of keys) tap(place(key, keyboard))
   await sleep(SETTLE_MS)
 }
 
@@ -55,12 +65,11 @@ async function press(...names) {
 async function write(start, word, entry, after) {
   tap(await scrollTo(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
   await sleep(SETTLE_MS)
-  if (keys.size === 0) await findKeys()
   adb(['shell', 'input', 'text', `'${start}'`])
-  await press(...word)
+  await press(word)
   tap(await waitFor(`'${start}${word}' offered no entry`, (nodes) => nodes.find(entry)))
   await sleep(SETTLE_MS)
-  await press(...after)
+  await press(after)
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
 }
 
@@ -73,16 +82,16 @@ async function main() {
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
 
-  await write('go :', 'smi', (n) => n.label.includes(':smiling_face_with_3_hearts'), ['o', 'k'])
+  await write('go :', 'smi', (n) => n.label.includes(':smiling_face_with_3_hearts'), 'ok')
   await waitFor("an emoji picked for ':smi' did not read 'go 🥰ok'", labelled('go 🥰ok'))
   console.log('OK: a picked emoji takes the word being composed, and typing goes on behind it')
 
   const page = (n) => n.label.includes('pict') && !n.label.includes('[[')
-  await write('go [[', 'pict', page, ['o', 'k'])
+  await write('go [[', 'pict', page, 'ok')
   await waitFor("'ok' typed behind a picked link did not read 'ok'", labelled('ok'))
   console.log('OK: a picked link takes the word being composed, and typing goes on behind it')
 
-  await write('up [[', 'pict', page, ['delete', 'o', 'k'])
+  await write('up [[', 'pict', page, `${DELETE}ok`)
   await waitFor('Backspace behind a link did not delete the link', labelled('up ok'))
   console.log("OK: the keyboard's Backspace behind a link deletes the link")
 }
