@@ -75,7 +75,7 @@ The arrow keys move the way they point: in a right-to-left block `←` moves tow
 
 ## Printing
 
-*Print…* in the page menu's *Export* submenu prints the open page alone: no sidebar, side pane, header, toolbars or gutter controls, on as many sheets as it needs (not on Android).
+*Print…* in the page menu's *Export* submenu prints the open page alone on white paper: no sidebar, side pane, header, tabs, toolbars or gutter controls, on as many sheets as it needs (not on Android).
 It prints on the light palette in the Plain look, whatever the theme and look, diagrams too, and prints the whole page in either editing mode: also what is folded, and the rows past a very long page's *Show more*.
 What is there to press stays off the paper, and so do the references below the page.
 A print started any other way keeps a diagram's colours as they are on screen.

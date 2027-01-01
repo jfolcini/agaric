@@ -258,6 +258,46 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
     }
   })
 
+  // Over the icon WebKit gives the start of the line for the place under the pointer; Chromium does not.
+  it('keeps the caret at a link as an arrow key takes it over the link’s icon (#8309)', async () => {
+    const shop = runScopedMarker('wdio-shop')
+    await importMarkdownPage(shop, '---\nicon: 🛒\n---\n- aisle\n')
+    const title = runScopedMarker('wdio-icon-page')
+    const plain = 'plain text that is longer than the start of the next'
+    await importMarkdownPage(title, `- ${plain}\n- See the [[${shop}]] for it\n- ${plain}\n`)
+    await openPageTitled(title)
+    await $('.block-link-chip[data-icon]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    for (const [row, key] of [
+      [0, 'ArrowDown'],
+      [2, 'ArrowUp'],
+    ] as const) {
+      const over = await browser.execute((at: number) => {
+        const icon = document.querySelector('.block-link-chip[data-icon]')?.getBoundingClientRect()
+        const lines = document.querySelectorAll('[data-testid="block-static"]')
+        const line = lines[at]?.getBoundingClientRect()
+        if (icon === undefined || line === undefined) throw new Error('no such line')
+        return { x: Math.round(icon.left + 8), y: Math.round(line.top + line.height / 2) }
+      }, row)
+      await browser
+        .action('pointer')
+        .move({ ...over, origin: 'viewport' })
+        .down()
+        .up()
+        .perform()
+      await $('[data-testid="block-editor"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+      await browser.keys([key])
+      await $('[data-testid="block-editor"] .block-link-chip').waitForExist({
+        timeout: ACTION_TIMEOUT,
+      })
+      await browser.keys(['x'])
+      await browser.keys(['Escape'])
+      await expectAbsent('[data-testid="block-editor"]', 'the editor')
+    }
+    await expect($('[data-testid="block-static"]:has(.block-link-chip)')).toHaveText(
+      `•See the xx${shop} for it`,
+    )
+  })
+
   it('draws no frame round the pane when a key scrolls it', async () => {
     await browser.execute(() => document.getElementById('main-content')?.focus())
     await browser.keys(['PageDown'])

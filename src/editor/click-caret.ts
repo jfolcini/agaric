@@ -80,13 +80,23 @@ export function endOfChange(before: string, after: string): TextPoint | null {
   return { textOffset, bias: textOffset === 0 ? 'after' : 'before' }
 }
 
-/** The DOM point under `x, y`: Chromium and Firefox name it a position, WebKit a range. */
-export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+/** The browser's own answer: Chromium and Firefox name it a position, WebKit a range. */
+function browserCaretAt(x: number, y: number): { node: Node; offset: number } | null {
   const position = document.caretPositionFromPoint?.(x, y)
   if (position) return { node: position.offsetNode, offset: position.offset }
   // oxlint-disable-next-line typescript/no-deprecated -- the fallback for WebKit builds that lack caretPositionFromPoint
   const range = document.caretRangeFromPoint?.(x, y)
   return range ? { node: range.startContainer, offset: range.startOffset } : null
+}
+
+/** The DOM point under `x, y`. */
+export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+  const at = browserCaretAt(x, y)
+  const chip = document.elementFromPoint(x, y)?.closest(CHIP)
+  if (at === null || chip == null) return at
+  // Over a chip's icon, its `::before`, WebKitGTK answers with the start of the block.
+  const isBefore = chip.compareDocumentPosition(at.node) & Node.DOCUMENT_POSITION_PRECEDING
+  return isBefore ? { node: chip, offset: 0 } : at
 }
 
 /**

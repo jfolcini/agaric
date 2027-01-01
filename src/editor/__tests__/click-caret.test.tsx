@@ -294,6 +294,30 @@ describe('Arrow Up / Down read their landing on a line of the static render (#65
     root.remove()
   })
 
+  // Over a chip's `::before` WebKitGTK gives the start of the block: its list marker, or else its first text.
+  it.each([
+    ['its list marker', '<span class="list-marker">•</span>'],
+    ['its first text', ''],
+  ])('lands at a link whose icon is under x, where WebKitGTK answers with %s', (_, marker) => {
+    const content = `see [[${TAG}]] now`
+    const root = document.createElement('div')
+    root.innerHTML = `${marker}<span>see </span><span class="block-link-chip" data-icon="🛒">Docs</span><span> now</span>`
+    document.body.append(root)
+    laidOut(root)
+    const first = root.firstElementChild as Element
+    const start = marker === '' ? (first.firstChild as Text) : first
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(root.querySelector('.block-link-chip'))
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: () => ({ offsetNode: start, offset: 0 }),
+    })
+
+    expect(markAt(content, textPointAtLine(root, content, 140, 'first'))).toBe(
+      `see Q[[${TAG}]] now`,
+    )
+    root.remove()
+  })
+
   it('reads no point from a render with no text', () => {
     const root = document.createElement('div')
     root.append(document.createElement('span'))
