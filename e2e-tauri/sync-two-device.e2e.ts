@@ -1243,9 +1243,13 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         peer.resume()
       }
 
-      // A press reaches the peer once it is back, and the row stops waiting.
+      // A press reaches the peer once it is back, and the row stops waiting. The
+      // dial that ran out was pressed, so its toast can cover the button.
       await peer.createBlock(pageId, AFTER_SILENCE)
-      await clickSyncNow(deviceId)
+      await clickUncovered(
+        peerRow(deviceId).$('button[aria-label^="Sync now with device"]'),
+        'Sync now',
+      )
       await peer.waitPulled()
       await browser.waitUntil(async () => !(await readSyncSurface(deviceId)).waiting, {
         timeout: ACTION_TIMEOUT,
