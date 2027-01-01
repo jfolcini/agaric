@@ -86,7 +86,7 @@ const BatchPropertiesLoadingContext = createContext<boolean>(false)
 /** The provider's cache, read synchronously: a block's rows as they show now. */
 export interface BatchPropertiesPeek {
   peek: (blockId: string) => PropertyRow[] | undefined
-  /** Fetches rows the window has not asked for yet; what fails is logged, and shows as unfetched. */
+  /** Reads the blocks again, in the window or not. A failure is logged, and leaves what was known. */
   load: (blockIds: readonly string[]) => Promise<void>
 }
 
@@ -219,7 +219,7 @@ export function BatchPropertiesProvider({
     ref,
     () => ({
       peek: (blockId) => cacheRef.current.get(blockId),
-      load: (ids) => fetchRows(ids.filter((id) => !cacheRef.current.has(id))),
+      load: (ids) => fetchRows([...ids]),
     }),
     [fetchRows],
   )

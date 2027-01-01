@@ -767,14 +767,13 @@ describe('useBatchPropertyRows', () => {
     })
   })
 
-  // A list style shows before its write answers.
-  it('load reads blocks outside the window, and they are not asked for again in it', async () => {
+  it('load reads blocks in the window again and others too, which are then not asked for in it', async () => {
     const asked: unknown[] = []
     const row = makeRow()
     stubInvoke({
       get_batch_properties: (args) => {
         asked.push((args as { blockIds: string[] }).blockIds)
-        return { B1: [row], B2: [row] }
+        return asked.length === 1 ? { B1: [] } : { B1: [row], B2: [row] }
       },
     })
     const ref = createRef<BatchPropertiesPeek>()
@@ -784,14 +783,16 @@ describe('useBatchPropertyRows', () => {
       </BatchPropertiesProvider>
     )
     const { rerender } = render(tree(['B1']))
-    await waitFor(() => expect(ref.current?.peek('B1')).toEqual([row]))
+    await waitFor(() => expect(ref.current?.peek('B1')).toEqual([]))
 
     await act(() => ref.current?.load(['B1', 'B2']))
+    expect(ref.current?.peek('B1')).toEqual([row])
     expect(ref.current?.peek('B2')).toEqual([row])
     rerender(tree(['B1', 'B2']))
-    expect(asked).toEqual([['B1'], ['B2']])
+    expect(asked).toEqual([['B1'], ['B1', 'B2']])
   })
 
+  // A list style shows before its write answers.
   describe('a shown list style', () => {
     function renderPeeked(blockIds: string[]) {
       const ref = createRef<BatchPropertiesPeek>()
