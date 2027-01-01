@@ -205,4 +205,17 @@ test.describe('Command palette actions @search @settings', () => {
     await runPaletteCommand(page, 'Keyboard shortcuts')
     await expect(activeSheet(page).getByRole('heading', { name: 'Quick reference' })).toBeVisible()
   })
+
+  test('words typed on arriving from Search across all pages stay in order', async ({ page }) => {
+    const [id] = await seedSearchBlocks(page, [{ content: 'garden gate' }])
+
+    await runPaletteCommand(page, 'Search across all pages…')
+
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    await expect(field).toBeFocused()
+    await page.keyboard.type('garden')
+
+    await expect(field).toHaveValue('garden')
+    await expect.poll(() => searchResultIds(page)).toEqual([id])
+  })
 })

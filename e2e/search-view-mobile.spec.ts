@@ -15,7 +15,14 @@
 
 import { devices } from '@playwright/test'
 
-import { expect, openSearchSheet, test, waitForBoot } from './helpers'
+import {
+  expect,
+  openSearchSheet,
+  searchResultIds,
+  seedSearchBlocks,
+  test,
+  waitForBoot,
+} from './helpers'
 
 // Per search-sheet-mobile: spread only the per-context fields — including
 // `defaultBrowserType` forces a new worker and Playwright rejects it inside a
@@ -62,6 +69,21 @@ test.describe('Search view — full panel at mobile viewport @search @mobile', (
     // blocks across 2 pages.
     await expect(region.locator('[data-testid^="search-result-group-"]')).toHaveCount(2)
     await expect(region).toContainText(/3 matches in 2 pages/)
+  })
+
+  test('words typed after Open full search with an empty field stay in order', async ({ page }) => {
+    await waitForBoot(page)
+    const [id] = await seedSearchBlocks(page, [{ content: 'garden gate' }])
+    await openSearchSheet(page)
+    await page.getByTestId('palette-escalation-footer').tap()
+    await expect(page.getByTestId('search-sheet')).toHaveCount(0)
+
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    await field.tap()
+    await page.keyboard.type('garden')
+
+    await expect(field).toHaveValue('garden')
+    await expect.poll(() => searchResultIds(page)).toEqual([id])
   })
 
   test('a result row navigates to its owning page on mobile', async ({ page }) => {

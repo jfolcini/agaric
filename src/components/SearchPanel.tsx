@@ -484,6 +484,8 @@ export function SearchPanel(): React.ReactElement {
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const value = e.target.value
+    // A caret stored for a query that did not change was never consumed: the typed one stands.
+    pendingCaretRef.current = null
     setQuery(value)
     // Caret tracking lives in <SearchAutocomplete>; feed it the
     // authoritative caret eagerly so the anchor stays in lockstep.
