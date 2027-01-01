@@ -26,9 +26,15 @@ On the Android 16 emulator, its own keyboard, real taps:
 | letters after Home land elsewhere | 18 of 90 | 0 of 42 |
 | Enter leaving a list closes the keyboard | 83 of 83 | 0 of 41 |
 
-Runs: 53185870953 and 53185859401 before, 53187252861 with the fix.
+Runs: 53185870953 and 53185859401 before, on the code of 1.2.0, and 53192836068 with the fix, on this branch.
+1.2.0 with the fix gave the same (53187252861).
 Seven more tries before had their Enter in a plain line and do not count.
 
 `scripts/android-e2e-pick-while-composing.mjs` leaves a list and types on; without the fix it stops there (run 53181644295).
+
+Not fixed:
+
+- Enter typed before a long paste is in can still close the keyboard (#8345): there the line is not empty.
+- A word typed right behind a picked link came with a capital once in the phone lane (run 53188078147, without the fix). None of 90 tries without it did (53193560947, 53193549615), so nothing says whether this cures it.
 
 Not tried: a real phone, and Gboard.
