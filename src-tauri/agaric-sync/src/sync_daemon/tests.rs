@@ -2810,6 +2810,8 @@ async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
 /// for as long as it is away, and a warning per retry buried every other warning.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281() {
+    use tracing::instrument::WithSubscriber as _;
+
     const PEER: &str = "PEER_AWAY_6523";
 
     /// Mirrors `snapshot::tests::WarnCapture` (test helper duplication is intentional).
@@ -2878,9 +2880,7 @@ async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281
             .with_writer(log.clone())
             .with_ansi(false)
             .finish();
-        {
-            // The block_on thread polls the dial, so its thread-local default sees the warning.
-            let _guard = tracing::subscriber::set_default(subscriber);
+        async {
             for _ in 0..2 {
                 scheduler.expire_backoff(PEER);
                 tokio::time::timeout(
@@ -2891,6 +2891,9 @@ async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281
                 .expect("the dial exhausts its own budget well inside the test timeout");
             }
         }
+        // The case's own, though the others run between its polls.
+        .with_subscriber(subscriber)
+        .await;
         assert_eq!(scheduler.failure_count(PEER), 2, "both cycles are booked");
         materializer.shutdown();
         let logged = String::from_utf8_lossy(&log.0.lock().unwrap()).into_owned();
@@ -2905,7 +2908,7 @@ async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281
     let pulled = |ago: i64| paired(Some(agaric_store::db::now_ms() - ago * 1000));
     let announced = |ago: u64| Some(tokio::time::Instant::now() - secs(ago));
 
-    for (mdns_seen_at, refs, silent_for, expected, why) in [
+    let cases = [
         (
             None,
             paired(None),
@@ -2976,13 +2979,15 @@ async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281
             &failure,
             "a peer this device never paired with is no device to wait for",
         ),
-    ] {
-        assert_eq!(
-            &two_cycles(mdns_seen_at, refs, silent_for).await,
-            expected,
-            "{why}"
-        );
-    }
+    ];
+    // Side by side: a dial nobody answers takes its whole budget.
+    futures_util::future::join_all(cases.map(
+        |(mdns_seen_at, refs, silent_for, expected, why)| async move {
+            let reported = two_cycles(mdns_seen_at, refs, silent_for).await;
+            assert_eq!(&reported, expected, "{why}");
+        },
+    ))
+    .await;
 }
 
 /// Per-peer lock: a second concurrent session with the same peer is refused.

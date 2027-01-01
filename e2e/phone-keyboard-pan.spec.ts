@@ -1,4 +1,4 @@
-import { type CDPSession, devices, type Page } from '@playwright/test'
+import { type CDPSession, devices, type Locator, type Page } from '@playwright/test'
 
 import {
   caretAndToolbar,
@@ -71,9 +71,10 @@ function settled(page: Page): Promise<{ offsetTop: number; scrollTop: number }> 
 test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => {
   test.use(pixel7)
 
-  test('the caret stays above the keyboard, and one scroll reaches the header', async ({
-    page,
-  }) => {
+  const { width, height } = pixel7.viewport
+
+  /** The page with its last line just typed and the keyboard up; that line's editor. */
+  async function typeLastLine(page: Page): Promise<Locator> {
     await waitForBoot(page)
     const { ids } = await seedPage(page, 'Long page', lines.slice(0, -1))
     await openPageMobile(page, 'Long page')
@@ -84,10 +85,13 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => 
     await page.keyboard.press('Enter')
     await page.keyboard.type(`line ${LINES}`)
     await expect(editor).toHaveText(`line ${LINES}`)
-
-    const { width, height } = pixel7.viewport
     await page.setViewportSize({ width, height: height - KEYBOARD })
     await settled(page)
+    return editor
+  }
+
+  test('the caret stays above the keyboard', async ({ page }) => {
+    const editor = await typeLastLine(page)
     // The keyboard opening leaves the caret on screen, above the toolbar pinned
     // on the keyboard, and so does typing on past the end of the line.
     const opened = await caretAndToolbar(page)
@@ -96,10 +100,14 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => 
     await expect(editor).toHaveText(`line ${LINES}${WRAPPING}`)
     const typed = await caretAndToolbar(page)
     expect(typed.caret, 'caret bottom vs the toolbar top').toBeLessThanOrEqual(typed.toolbar)
+  })
 
+  test('one scroll reaches the header', async ({ page }) => {
+    const editor = await typeLastLine(page)
     const cdp = await page.context().newCDPSession(page)
     // Up to the top, which takes a swipe or two more on a busy machine, then once on past it.
     let at = await settled(page)
+    expect(at.scrollTop, 'the page opens scrolled down').toBeGreaterThan(0)
     for (let i = 0; i < 6 && at.scrollTop > 0; i++) {
       await swipeDown(page, cdp)
       at = await settled(page)
@@ -114,7 +122,7 @@ test.describe('a long page with the keyboard up (#6790) @mobile @editor', () => 
     const top = await firstLine.evaluate((el) => el.getBoundingClientRect().top)
     expect(header?.y, 'header top').toBe(0)
     expect(top).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0))
-    await expect(editor).toHaveText(`line ${LINES}${WRAPPING}`)
+    await expect(editor).toHaveText(`line ${LINES}`)
   })
 })
 

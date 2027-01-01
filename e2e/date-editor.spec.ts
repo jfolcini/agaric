@@ -369,63 +369,76 @@ test('a block’s date editor opens at its chip, and a second click on the chip 
   await expect(editor).toHaveCount(0)
 })
 
-test('one date editor is open at a time: a press on another row’s controls closes it @journal @search @pages', async ({
-  page,
-}) => {
-  await seedSearchBlocks(
-    page,
-    ['Oil the hinges', 'Paint the door', 'Sand the frame'].map((content) => ({
-      content: `${content} [[${SEED_IDS.PAGE_MEETINGS}]]`,
-      todo: 'TODO' as const,
-      priority: '2',
-      due: '2026-03-10',
-      tagIds: [SEED_IDS.TAG_IDEA],
-      props: { context: 'house' },
-    })),
-  )
-  await seedSearchBlocks(page, [
-    {
-      content: '{{query type:property key:context value:house}}',
-      parentId: SEED_IDS.PAGE_QUICK_NOTES,
-    },
-  ])
-  const editors = page.getByTestId('date-editor')
+/** The rows that show a date, on each view that lists them, and what stands while they do. */
+const DATED_ROWS: Record<string, (page: Page) => Promise<{ rows: Locator; view: Locator }>> = {
+  'the agenda': async (page) => {
+    await navigateToView(page, 'Agenda')
+    return {
+      rows: page.getByTestId('agenda-results-item'),
+      view: page.getByTestId('agenda-view'),
+    }
+  },
+  'a query': async (page) => {
+    await seedSearchBlocks(page, [
+      {
+        content: '{{query type:property key:context value:house}}',
+        parentId: SEED_IDS.PAGE_QUICK_NOTES,
+      },
+    ])
+    await openPage(page, PAGE)
+    return {
+      rows: page.getByTestId('query-result-item'),
+      view: page.locator('[aria-label="Page title"]').and(page.getByText(PAGE, { exact: true })),
+    }
+  },
+  'a tag': async (page) => {
+    await navigateToView(page, 'Tags')
+    await page.getByTestId('tag-item-idea').click()
+    const view = page.getByTestId('tagged-content')
+    return { rows: view.getByRole('listitem'), view }
+  },
+}
 
-  const eachControlClosesIt = async (rows: Locator) => {
+for (const [list, open] of Object.entries(DATED_ROWS)) {
+  test(`one date editor is open at a time in ${list}: a press on another row’s controls closes it @journal @search @pages`, async ({
+    page,
+  }) => {
+    await seedSearchBlocks(
+      page,
+      ['Oil the hinges', 'Paint the door', 'Sand the frame'].map((content) => ({
+        content: `${content} [[${SEED_IDS.PAGE_MEETINGS}]]`,
+        todo: 'TODO' as const,
+        priority: '2',
+        due: '2026-03-10',
+        tagIds: [SEED_IDS.TAG_IDEA],
+        props: { context: 'house' },
+      })),
+    )
+    const { rows, view } = await open(page)
+    const editors = page.getByTestId('date-editor')
     const row = (text: string) => rows.filter({ hasText: text })
-    const open = async (text: string) => {
+    const openDate = async (text: string) => {
       await row(text)
         .getByRole('button', { name: /Yesterday/ })
         .click()
       await expect(editors).toHaveCount(1)
     }
-    await open('Paint the door')
-    await open('Oil the hinges')
+
+    await openDate('Paint the door')
+    await openDate('Oil the hinges')
     for (const control of ['priority-badge', 'task-marker']) {
       const pressed = row('Sand the frame').getByTestId(control)
       const before = await pressed.getAttribute('aria-label')
       await pressed.click()
       await expect(editors).toHaveCount(0)
       await expect(pressed).not.toHaveAttribute('aria-label', String(before))
-      await open('Paint the door')
+      await openDate('Paint the door')
     }
     await page.keyboard.press('Escape')
     await expect(editors).toHaveCount(0)
-  }
-
-  await navigateToView(page, 'Agenda')
-  await eachControlClosesIt(page.getByTestId('agenda-results-item'))
-  await expect(page.getByTestId('agenda-view')).toBeVisible()
-
-  await openPage(page, PAGE)
-  await eachControlClosesIt(page.getByTestId('query-result-item'))
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(PAGE)
-
-  await navigateToView(page, 'Tags')
-  await page.getByTestId('tag-item-idea').click()
-  await eachControlClosesIt(page.getByTestId('tagged-content').getByRole('listitem'))
-  await expect(page.getByTestId('tagged-content')).toBeVisible()
-})
+    await expect(view).toBeVisible()
+  })
+}
 
 test.describe('on a phone @mobile @search @pages', () => {
   const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']

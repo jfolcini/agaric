@@ -20,6 +20,7 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { activeMenu, attachFile, expect, ipc, setMockLatency, test, waitForBoot } from './helpers'
+import { openPageByTitle, seedPage } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const ROWS = 80
@@ -74,16 +75,8 @@ async function seedHeadedPage(page: Page, title: string): Promise<void> {
   }
 }
 
-async function openSeeded(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Control+k')
-  await page.locator('[cmdk-input]').first().fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-}
-
 async function openInPageMode(page: Page, title: string): Promise<void> {
-  await openSeeded(page, title)
+  await openPageByTitle(page, title)
   await page
     .getByRole('radiogroup', { name: 'Editing mode' })
     .getByRole('radio', { name: 'Page' })
@@ -153,7 +146,7 @@ async function openLongPage(page: Page, last: string): Promise<void> {
       scope: SCOPE,
     })
   }
-  await openSeeded(page, 'One part')
+  await openPageByTitle(page, 'One part')
 }
 
 /** The colour a `var(--token)` of the light palette has on paper. */
@@ -189,11 +182,8 @@ async function paintPicture(page: Page): Promise<Buffer> {
 
 /** `title`: `ROWS` lines, then a bullet, a done task and a block of each kind that loads late. */
 async function seedLateParts(page: Page, title: string): Promise<void> {
-  const pageId = await ipc<string>(page, 'create_page_in_space', {
-    parentId: null,
-    content: title,
-    spaceId: SCOPE.space_id,
-  })
+  const rows = Array.from({ length: ROWS }, (_, i) => [0, `Block number ${i + 1}`] as const)
+  const { pageId } = await seedPage(page, title, rows)
   const add = async (content: string): Promise<string> => {
     const made = await ipc<{ id: string }>(page, 'create_block', {
       blockType: 'content',
@@ -204,7 +194,6 @@ async function seedLateParts(page: Page, title: string): Promise<void> {
     })
     return made.id
   }
-  for (let n = 1; n <= ROWS; n++) await add(`Block number ${n}`)
   const bullet = await add('A bullet')
   await ipc(page, 'set_property', {
     blockId: bullet,
@@ -299,7 +288,7 @@ test.describe('printing a page @pages @editor', () => {
     page,
   }) => {
     await seedLongPage(page, 'Print blocks')
-    await openSeeded(page, 'Print blocks')
+    await openPageByTitle(page, 'Print blocks')
     const placeholders = page.locator('li[data-placeholder]')
     await expect(placeholders).not.toHaveCount(0)
     await expect(page.getByText(LAST, { exact: true })).toHaveCount(0)
@@ -341,7 +330,7 @@ test.describe('printing a page @pages @editor', () => {
         counter.printCalls += 1
       }
     })
-    await openSeeded(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await page.getByRole('button', { name: 'Page actions' }).click()
     await activeMenu(page).getByRole('menuitem', { name: 'Export', exact: true }).click()
 
@@ -355,7 +344,7 @@ test.describe('printing a page @pages @editor', () => {
 
   test('every line of a page with headings is on paper', async ({ page }) => {
     await seedHeadedPage(page, 'Headed')
-    await openSeeded(page, 'Headed')
+    await openPageByTitle(page, 'Headed')
     await expect(page.getByText(headedRow(1), { exact: true })).toBeVisible()
 
     const { text } = await printed(page)
@@ -366,7 +355,7 @@ test.describe('printing a page @pages @editor', () => {
   for (const mode of ['Blocks', 'Page'] as const) {
     test(`${mode}: Print… puts on paper what the reader has not scrolled to`, async ({ page }) => {
       await seedLateParts(page, 'Late parts')
-      await openSeeded(page, 'Late parts')
+      await openPageByTitle(page, 'Late parts')
       await page.getByRole('radio', { name: mode }).click()
       await expect(page.getByText('Block number 1', { exact: true })).toBeVisible()
 
@@ -433,7 +422,7 @@ test.describe('printing a page @pages @editor', () => {
       await attachFile(page, figure, 'figure.jpg', 'image/jpeg', await paintPicture(page))
       await ipc(page, 'add_tag', { blockId: figure, tagId: SEED_IDS.TAG_WORK })
       await add(`Links here: [[${pageId}]]`, SEED_IDS.PAGE_QUICK_NOTES)
-      await openSeeded(page, 'Folded')
+      await openPageByTitle(page, 'Folded')
       await page.getByRole('radio', { name: mode }).click()
       const child = page.locator(`[data-block-id="${words}"], [data-page-block-id="${words}"]`)
       await expect(child.first()).toBeVisible()
@@ -517,7 +506,7 @@ test.describe('printing a page @pages @editor', () => {
   test('with two tabs and backgrounds on, the page is alone on white paper (#8308)', async ({
     page,
   }) => {
-    await openSeeded(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await page
       .locator('#main-content [data-type="block-link"]')
       .filter({ hasText: 'Quick Notes' })
@@ -546,7 +535,7 @@ test.describe('printing a page @pages @editor', () => {
   test('the page in the side pane and the menu *Print…* sits in stay off the paper', async ({
     page,
   }) => {
-    await openSeeded(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await page
       .locator('#main-content [data-type="block-link"]')
       .filter({ hasText: 'Quick Notes' })

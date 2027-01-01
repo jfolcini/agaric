@@ -1494,10 +1494,20 @@ fn a_command_writes_the_rows_a_sync_owed_before_its_own() {
     });
 }
 
-/// The shortest history the search found for each thing a sync cost whose rows
-/// were not written.
+// The shortest history the search found for each thing a sync cost whose rows
+// were not written, by the command that came after it.
+
+fn b_types_in_block0() -> Step {
+    Step::Insert {
+        d: 1,
+        b: 0,
+        at: 1,
+        tok: nth_char(90),
+    }
+}
+
 #[test]
-fn a_sync_whose_rows_were_not_written_costs_nothing() {
+fn an_undo_after_a_sync_whose_rows_were_not_written_costs_nothing() {
     let start = started(2);
     let undone_with_what_came = [
         Step::Insert {
@@ -1520,6 +1530,27 @@ fn a_sync_whose_rows_were_not_written_costs_nothing() {
         Faults::new()
     );
 
+    // What B wrote keeps what A deleted for good in the Trash, and the undo of
+    // its delete takes it from there, as after a sync that wrote its rows.
+    for what in [Target::Page(0), Target::Block(0)] {
+        let undone_out_of_the_trash = [
+            Step::Trash { d: 0, what },
+            Step::Purge { d: 0 },
+            b_types_in_block0(),
+            Step::Unwritten { to: 0, from: 1 },
+            Step::Undo { d: 0 },
+        ];
+        assert_eq!(
+            caught(replay(&start, &undone_out_of_the_trash)),
+            Faults::new(),
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn a_purge_around_a_sync_whose_rows_were_not_written_costs_nothing() {
+    let start = started(2);
     let kept_after_its_purge = [
         Step::Trash {
             d: 1,
@@ -1562,35 +1593,12 @@ fn a_sync_whose_rows_were_not_written_costs_nothing() {
         Faults::new()
     );
 
-    // What B wrote keeps what A deleted for good in the Trash, and the undo of
-    // its delete takes it from there, as after a sync that wrote its rows.
-    let b_types_in_block0 = Step::Insert {
-        d: 1,
-        b: 0,
-        at: 1,
-        tok: nth_char(90),
-    };
-    for what in [Target::Page(0), Target::Block(0)] {
-        let undone_out_of_the_trash = [
-            Step::Trash { d: 0, what },
-            Step::Purge { d: 0 },
-            b_types_in_block0.clone(),
-            Step::Unwritten { to: 0, from: 1 },
-            Step::Undo { d: 0 },
-        ];
-        assert_eq!(
-            caught(replay(&start, &undone_out_of_the_trash)),
-            Faults::new(),
-            "{what}"
-        );
-    }
-
     let purged_with_what_came = [
         Step::Trash {
             d: 0,
             what: Target::Page(0),
         },
-        b_types_in_block0,
+        b_types_in_block0(),
         Step::Unwritten { to: 0, from: 1 },
         Step::Purge { d: 0 },
     ];
@@ -1598,7 +1606,11 @@ fn a_sync_whose_rows_were_not_written_costs_nothing() {
         caught(replay(&start, &purged_with_what_came)),
         Faults::new()
     );
+}
 
+#[test]
+fn a_restore_after_a_sync_whose_rows_were_not_written_costs_nothing() {
+    let start = started(2);
     let restored_after_it_was_deleted_again = [
         Step::Trash {
             d: 0,

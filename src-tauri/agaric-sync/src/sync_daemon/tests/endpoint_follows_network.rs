@@ -83,7 +83,8 @@ impl BindPolicy for MovableBind {
     }
 }
 
-/// A scheduler whose dial that cannot leave fails quickly.
+/// A scheduler whose dial that cannot leave fails quickly, and whose other dials have
+/// the time to be answered.
 fn impatient_scheduler() -> Arc<SyncScheduler> {
     Arc::new(SyncScheduler::new().with_connect_timeout(Duration::from_millis(500)))
 }
@@ -262,7 +263,7 @@ async fn lone_device() -> (
     (
         device,
         MovableBind::at(bind_on(OLD_NETWORK)),
-        impatient_scheduler(),
+        Arc::new(SyncScheduler::new().with_connect_timeout(UNANSWERED_DIAL_BUDGET)),
         LifecycleHooks::new(),
     )
 }
