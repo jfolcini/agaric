@@ -112,13 +112,6 @@ jobs:
             echo "sha256=$sha256"
           } >>"$GITHUB_OUTPUT"
 
-      - name: Upload the snap
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: snap
-          path: ${{ steps.build.outputs.snap }}
-          if-no-files-found: error
-
       # Strict confinement and the content snaps that bring WebKitGTK and Mesa
       # exist only once it is installed, so no earlier test of the .deb covers them.
       - name: Install the snap and start it (Xvfb)
@@ -127,7 +120,14 @@ jobs:
           SNAP: ${{ steps.build.outputs.snap }}
         run: |
           set -euo pipefail
-          sudo snap install --dangerous "$SNAP"
+          # The snaps it needs (GNOME, Mesa) come from the store, whose server
+          # timed out as 1.2.0 was released (HTTP 408).
+          for attempt in 1 2 3; do
+            sudo snap install --dangerous "$SNAP" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::snap install failed (attempt ${attempt}/3)"
+            sleep $((attempt * 20))
+          done
           # snapd starts an app in a scope of the user's systemd session, and a
           # runner step has none.
           sudo loginctl enable-linger "$USER"
@@ -154,6 +154,15 @@ jobs:
           snap connections agaric
           sudo journalctl --no-pager --grep 'apparmor="DENIED".*snap\.agaric' | tail -50 || true
           exit 1
+
+      # Last: a try that failed after it would leave its snap in the run, and
+      # `publish` may then be handed that one instead of the next try's.
+      - name: Upload the snap
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snap
+          path: ${{ steps.build.outputs.snap }}
+          if-no-files-found: error
 
   publish:
     needs: build

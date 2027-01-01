@@ -46,7 +46,8 @@ pub enum VaultBytes {
 }
 
 impl VaultBytes {
-    /// The bytes here, none for a file whose bytes are not.
+    /// The bytes here, none for a file whose bytes are not. An import reads its
+    /// `Listed` files before it asks, so none of theirs go missing here.
     pub fn held(&self) -> &[u8] {
         match self {
             Self::Sent(bytes) => bytes,

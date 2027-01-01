@@ -2444,13 +2444,11 @@ describe('with an Android keyboard (#8322)', () => {
 
   it('leaves an editor closed right after the Backspace alone', async () => {
     const ed = afterBackspace()
-    const failed = vi.fn()
-    const view = ed.view
-    const focus = vi.spyOn(view, 'focus').mockImplementation(failed)
+    const focus = vi.spyOn(ed.view, 'focus').mockImplementation(() => {})
+    onTestFinished(() => focus.mockRestore())
     ed.destroy()
     await nextTask()
 
-    expect(failed).not.toHaveBeenCalled()
-    focus.mockRestore()
+    expect(focus).not.toHaveBeenCalled()
   })
 })
