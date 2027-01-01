@@ -12,6 +12,7 @@
  * - Mod-k keyboard shortcut: opens the link popover (`openLinkPopover`).
  * - Paste-to-link: pasting a bare URL with empty selection inserts a linked
  *   text node instead of plain text.
+ * - On Android, a word composed at the end of a label stays in the link (`keepTextInLink`).
  * - A link to an attachment, `[label](attachment:<id>)`, keeps its href, which
  *   TipTap's scheme allow-list would blank, and Ctrl/Cmd+Click downloads it.
  *
@@ -19,7 +20,7 @@
  * Serialized as `[text](url)` in our Markdown subset.
  */
 
-import { type Editor, getMarkRange } from '@tiptap/core'
+import { type Editor, getMarkRange, isAndroid } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { Mark, Node } from '@tiptap/pm/model'
@@ -30,6 +31,7 @@ import {
   PluginKey,
   type Transaction,
 } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 
 import { inUnclosedCode, outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
@@ -246,6 +248,32 @@ function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
   })
 }
 
+/**
+ * Chromium puts what is typed at the end of a link behind it, in a text of its own, and then takes
+ * that text alone for the word being composed: an Android keyboard, which sends the whole word with
+ * each letter, wrote the label again (#8333). An `<a>` with no address is no link to Chromium.
+ */
+function keepTextInLink(view: EditorView, { inputType }: InputEvent): void {
+  const link = getSelection()?.focusNode?.parentElement?.closest('a[href]')
+  const href = link?.getAttribute('href')
+  if (inputType !== 'insertCompositionText' || !link || !href) return
+  // The caret is behind the link's `](url)`, where typing leaves the link.
+  if (view.state.storedMarks?.every(({ type }) => type.name !== 'link')) return
+  // ProseMirror's own, untyped. It would read the change as an edit of the link.
+  const { domObserver } = view as unknown as {
+    domObserver: { start: () => void; stop: () => void }
+  }
+  const unseen = (change: () => void) => {
+    domObserver.stop()
+    change()
+    domObserver.start()
+  }
+  unseen(() => link.removeAttribute('href'))
+  setTimeout(() => {
+    if (!view.isDestroyed) unseen(() => link.setAttribute('href', href))
+  })
+}
+
 /** Opens the link popover at the selection: `SelectionBubbleMenu`, which hosts it, listens on the editor's element. */
 export function openLinkPopover(editor: Editor): void {
   const { selection } = editor.state
@@ -292,6 +320,7 @@ export const ExternalLink = Link.extend({
       new Plugin({
         key: pastePluginKey,
         props: {
+          handleDOMEvents: isAndroid() ? { beforeinput: keepTextInLink } : {},
           // Open an external link while editing. `openOnClick:false`
           // means a plain click places the caret (so the user can edit the
           // link text); a Ctrl/Cmd+Click opens it — the behaviour the docstring
