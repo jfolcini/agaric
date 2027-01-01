@@ -547,16 +547,22 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
 
     expect(endPage()).toBe(0)
     // Read off the accessibility bus: the WebDriver session ended with the process.
-    await browser.waitUntil(
-      () => {
-        try {
-          return Promise.resolve(readRows().some(({ text }) => text.includes(line)))
-        } catch {
-          return Promise.resolve(false)
-        }
-      },
-      { timeout: NAV_TIMEOUT, timeoutMsg: 'the page was not loaded again' },
-    )
+    let answer: unknown
+    await browser
+      .waitUntil(
+        () => {
+          try {
+            answer = readRows().map(({ text }) => text)
+          } catch (error) {
+            answer = error
+          }
+          return Promise.resolve(JSON.stringify(answer).includes(line))
+        },
+        { timeout: NAV_TIMEOUT },
+      )
+      .catch(() => {
+        throw new Error(`the page was not loaded again: ${String(answer)}`)
+      })
     expect(theApp()).toBe(pid)
 
     // Ended before it listens or within ten seconds: `tray.rs`'s own tests tell the two apart.
