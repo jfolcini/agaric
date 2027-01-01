@@ -118,6 +118,23 @@ describe('useLeaveFieldWithKeyboard', () => {
     expect(document.activeElement === field).toBe(stays)
   })
 
+  // Leaving the app puts the keyboard away. On the way back the page has its new height as it
+  // becomes visible, and hears of it only after.
+  it('stays in the field as the app comes back, until the keyboard is put away', () => {
+    const field = mount(document.createElement('input'))
+    renderHook(() => useLeaveFieldWithKeyboard())
+    field.focus()
+    resize(400, 480)
+    Object.assign(window, { innerHeight: 800 })
+    document.dispatchEvent(new Event('visibilitychange'))
+    resize(400, 800)
+    expect(field).toHaveFocus()
+
+    resize(400, 480)
+    resize(400, 800)
+    expect(field).not.toHaveFocus()
+  })
+
   it('stays in the field as the phone turns', () => {
     const field = mount(document.createElement('input'))
     renderHook(() => useLeaveFieldWithKeyboard())
@@ -125,5 +142,11 @@ describe('useLeaveFieldWithKeyboard', () => {
     resize(800, 200)
     resize(400, 800)
     expect(field).toHaveFocus()
+  })
+
+  it('stops listening once unmounted', () => {
+    const unmounted = () => renderHook(() => useLeaveFieldWithKeyboard()).unmount()
+    expect(listenersLeftBy(document, unmounted)).toEqual([])
+    expect(listenersLeftBy(window, unmounted)).toEqual([])
   })
 })

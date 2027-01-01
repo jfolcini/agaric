@@ -13,11 +13,17 @@ const KEYBOARD_PX = 120
 /**
  * Takes the focus off the text field when the on-screen keyboard is put away with Back, which
  * leaves it there: the app takes a focused field for the keyboard being up. The webview ends at
- * the keyboard's top (`MainActivity.kt`), so it grows by it, in one step or in several.
+ * the keyboard's top (`MainActivity.kt`), so it grows by it, in one step or in several. Leaving the
+ * app puts the keyboard away too, and the field keeps the focus for the way back.
  */
 export function useLeaveFieldWithKeyboard(): void {
   useEffect(() => {
-    let { innerWidth: width, innerHeight: lowest } = window
+    let width: number, lowest: number
+    // As the app comes back the page has its new height already; its `resize` comes after.
+    const measure = () => {
+      ;({ innerWidth: width, innerHeight: lowest } = window)
+    }
+    measure()
     const onResize = () => {
       const { innerWidth, innerHeight } = window
       const grown = innerWidth === width && innerHeight - lowest > KEYBOARD_PX
@@ -26,7 +32,11 @@ export function useLeaveFieldWithKeyboard(): void {
       width = innerWidth
     }
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    document.addEventListener('visibilitychange', measure)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('visibilitychange', measure)
+    }
   }, [])
 }
 
