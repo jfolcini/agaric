@@ -94,6 +94,25 @@ test.describe('typing on at the end of a link label on a phone @editor @mobile',
     await expect.poll(saved).toEqual(['wo**rk** more'])
   })
 
+  // The line is drawn anew then, and Chromium loses the word: the keyboard has to take it up again.
+  test('Backspace in a half-bold word of a link, typed on, restarts the keyboard', async ({
+    page,
+  }) => {
+    const { editor, saved } = await edit(page, `[**wo**rd](${HREF}) more`, 'word'.length)
+
+    await compose(page, 'words', ['['.length, '[word'.length])
+    await expect(editor).toContainText('words')
+    // `restartKeyboard` turns it on or off.
+    const mode = await editor.getAttribute('inputmode')
+    await compose(page, 'word')
+    await expect.poll(() => editor.getAttribute('inputmode')).not.toBe(mode)
+    await compose(page, 'wordy', ['['.length, '[word'.length])
+    await expect(editor).toContainText('wordy')
+    await page.keyboard.insertText('wordy')
+    await editor.blur()
+    await expect.poll(saved).toEqual([`[**wo**rdy](${HREF}) more`])
+  })
+
   test('Backspace in a word that is half bold keeps the link', async ({ page }) => {
     const { editor, saved } = await edit(page, `[**wo**rd](${HREF}) more`, 'word'.length)
 

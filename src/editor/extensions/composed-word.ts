@@ -52,23 +52,29 @@ function sharesMark(node: Node): boolean {
   return parent.childNodes.length > 1 || sharesMark(parent)
 }
 
+/** The word a letter is composed into, if it is in several texts of one mark's element. */
+function wordInPieces(event: InputEvent): StaticRange | null {
+  if (event.inputType !== 'insertCompositionText') return null
+  const [word] = event.getTargetRanges()
+  if (!word || word.startContainer === word.endContainer) return null
+  // Either end: at the end of a link Chromium can put a letter, and so the word's end, behind it.
+  return sharesMark(word.startContainer) || sharesMark(word.endContainer) ? word : null
+}
+
 /**
  * ProseMirror keeps the text being composed out of a redraw by taking the texts beside it out of the
- * mark's element they share, to draw them anew. Of a word in several texts, as a half-bold one in a
- * link is, Chromium then no longer counts them to the word, and it came twice (#8346). Such a word is
- * left to the redraw, which leaves it in its element. One with an element for each text is kept.
+ * mark's element they share, to draw them anew. Of a word in pieces, as a half-bold one in a link is,
+ * Chromium then no longer counts them to the word, and it came twice (#8346). Such a word is left to
+ * the redraw, which changes nothing for a letter added.
  */
-function keepWordWhole(view: EditorView, word: () => StaticRange | undefined): void {
+function keepWordWhole(view: EditorView, isInPieces: () => boolean): void {
   // ProseMirror's own, untyped: the text it keeps, set before each redraw.
   const { input } = view as unknown as { input: { compositionNode: Node | null } }
   let kept = input.compositionNode
   Object.defineProperty(input, 'compositionNode', {
     get: () => kept,
     set: (node: Node | null) => {
-      const { startContainer: start, endContainer: end } = word() ?? {}
-      // Either end: at the end of a link Chromium can put a letter, and so the word's end, behind it.
-      const cut = start && end && start !== end && (sharesMark(start) || sharesMark(end))
-      kept = cut ? null : node
+      kept = isInPieces() ? null : node
     },
   })
 }
@@ -82,8 +88,7 @@ export const ComposedWord = Extension.create({
   name: 'composedWord',
   addProseMirrorPlugins() {
     if (!isAndroid()) return []
-    /** What the last input replaced, if that was the word being composed. */
-    let word: StaticRange | undefined
+    let inPieces: StaticRange | null = null
     /** The text node being composed in, as the keyboard last left it. */
     let composed: { node: Text; text: string } | null = null
     let reading: ReturnType<typeof setTimeout> | undefined
@@ -116,11 +121,17 @@ export const ComposedWord = Extension.create({
     return [
       new Plugin({
         view: (editorView) => {
-          keepWordWhole(editorView, () => word)
+          keepWordWhole(editorView, () => inPieces !== null)
           return {
             update(view) {
-              if (!composed || (composed.node.isConnected && composed.node.data === composed.text))
-                return
+              const isRewritten =
+                composed && !(composed.node.isConnected && composed.node.data === composed.text)
+              // A letter deleted from a word in pieces can have the whole line drawn anew.
+              const isRedrawn =
+                inPieces &&
+                !(inPieces.startContainer.isConnected && inPieces.endContainer.isConnected)
+              if (!isRewritten && !isRedrawn) return
+              inPieces = null
               forget()
               restartKeyboard(view)
             },
@@ -144,8 +155,7 @@ export const ComposedWord = Extension.create({
             mousedown: pressed,
             beforeinput(view, event) {
               edited = true
-              const isComposed = event.inputType === 'insertCompositionText'
-              word = isComposed ? event.getTargetRanges()[0] : undefined
+              inPieces = wordInPieces(event)
               if (event.inputType === 'deleteContentBackward' && deleteChip(view)) {
                 event.preventDefault()
                 return true
