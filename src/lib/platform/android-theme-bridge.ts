@@ -178,7 +178,7 @@ export function resolveToRgb(value: string): { r: number; g: number; b: number }
   return parseComputedRgb(value) ?? resolveViaCanvas(value)
 }
 
-/** The ground of `look` in light or dark, whichever of them the page wears. */
+/** The ground of `look` in the mode the page is not in. */
 function groundOf(look: Look, mode: 'theme-light' | 'dark'): ReturnType<typeof resolveToRgb> {
   const probe = document.createElement('div')
   probe.className = `${mode} bg-background`
@@ -230,8 +230,8 @@ export function pushThemeBackgroundToNative(
   try {
     bridge.applyBackground(rgb.r, rgb.g, rgb.b, isDark)
     // The phone can change between light and dark while the app is closed.
-    const light = followsSystem ? groundOf(look, 'theme-light') : rgb
-    const dark = followsSystem ? groundOf(look, 'dark') : rgb
+    const light = followsSystem && isDark ? groundOf(look, 'theme-light') : rgb
+    const dark = followsSystem && !isDark ? groundOf(look, 'dark') : rgb
     if (light && dark) bridge.keepGrounds(toColorInt(light), toColorInt(dark))
   } catch {
     // See module doc — a native bridge failure is not this call's problem.

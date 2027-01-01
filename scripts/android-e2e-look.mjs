@@ -30,6 +30,7 @@ import { english } from './android-ui-labels.mjs'
 
 const MENU = english('sidebar.openMenu')
 const SETTINGS = english('sidebar.settings')
+const SECTIONS = english('settings.backToSections')
 const APPEARANCE = english('settings.tabAppearance')
 /** Chromium writes what the page stored a few seconds later. */
 const STORED_MS = 6000
@@ -128,6 +129,9 @@ async function main() {
 
   adb(['shell', 'cmd', 'uimode', 'night', 'no'])
   await pickLook(english('settings.lookSpore'))
+  // Settings opens where it was left, and the next check looks for its list.
+  tap(await waitFor(`no '${SECTIONS}'`, labelled(SECTIONS)))
+  await sleep(STORED_MS)
 }
 
 await main()

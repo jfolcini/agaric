@@ -73,7 +73,7 @@ const QUEUED_AT_CLOSE = runScopedMarker('wdio-queued-close')
 const QUEUED_AT_SIGTERM = runScopedMarker('wdio-queued-term')
 const QUEUED_AT_QUERY = runScopedMarker('wdio-queued-query')
 const QUEUED_AT_SESSION_END = runScopedMarker('wdio-queued-end')
-/** What a page's `monospace` is by itself, and another installed font, of a format GTK reads. */
+/** What a page's `monospace` is by itself, and another installed font, of a format WebKit draws. */
 const FONTCONFIG_FONT = fontFamilies('fc-match', '-f', '%{family[0]}\\n', 'monospace')[0] ?? ''
 const GNOME_FONT =
   fontFamilies('fc-list', ':lang=en:fontformat=TrueType', '-f', '%{family[0]}\\n').find(

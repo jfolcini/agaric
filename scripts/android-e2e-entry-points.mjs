@@ -256,6 +256,7 @@ async function main() {
     const running = `${name}running${Date.now()}`
     startAction(shortcuts[1]?.action)
     tap(await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK)))
+    await waitFor('the new block did not open for typing', (nodes) => nodes.find((n) => n.typing))
     adb(['shell', 'input', 'text', typed])
     await waitFor(`the typed '${typed}' never appeared`, (nodes) =>
       nodes.find((n) => n.label.includes(typed)),

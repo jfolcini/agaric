@@ -542,8 +542,12 @@ test.describe('Settings › Appearance @settings @search', () => {
     await expect.poll(kept).toEqual([light, light])
     await pickTheme(page, 'Dark')
     await expect.poll(kept).toEqual([dark, dark])
+    // A ground of one's own, as Custom CSS sets it.
+    await page.addStyleTag({ content: ':root { --background: rgb(200, 220, 255) }' })
     await pickTheme(page, 'System')
-    await expect.poll(kept).toEqual([light, dark])
+    await expect.poll(kept).toEqual([[200, 220, 255], dark])
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(kept).toEqual([light, [200, 220, 255]])
   })
 
   for (const { look, ground, dark, title } of [

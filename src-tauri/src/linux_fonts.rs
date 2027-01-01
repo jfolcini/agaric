@@ -29,7 +29,8 @@ pub fn use_gnome_monospace<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) 
         MainContext::default().spawn_local(async move {
             match monospace_font_name().await {
                 Ok(font) => {
-                    if let Some(family) = installed_family(&font) {
+                    // The setting has a style and a size too.
+                    if let Some(family) = FontDescription::from_string(&font).family() {
                         settings.set_monospace_font_family(&family);
                     }
                 }
@@ -71,17 +72,6 @@ async fn monospace_font_name() -> Result<String, Error> {
         value = value.child_value(0);
     }
     Ok(value.str().unwrap_or_default().to_owned())
-}
-
-/// The family in `font`, if it is installed. With one that is not, WebKit would
-/// draw code in its proportional font.
-fn installed_family(font: &str) -> Option<String> {
-    let family = FontDescription::from_string(font).family()?;
-    gtk::gdk::pango_context_get()?
-        .list_families()
-        .iter()
-        .any(|installed| installed.name().eq_ignore_ascii_case(&family))
-        .then(|| family.to_string())
 }
 
 #[cfg(test)]
