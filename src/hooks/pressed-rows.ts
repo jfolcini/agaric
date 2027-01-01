@@ -3,7 +3,9 @@
  * so do the rows around it, until two seconds after the last press: the next
  * press is aimed at what stands there now. Then the lists show what they have
  * read since, all together. Every list of tasks follows this one hold: its rows
- * come through `useRowsInPlace`, and draw what `usePressedRow` says.
+ * come through `useRowsInPlace`, and draw what `usePressedRow` says. Any other
+ * press holds them too, until its click: a row read again between the pointer
+ * going down and coming up would take the click of the one that stood there.
  */
 
 import { useState, useSyncExternalStore } from 'react'
@@ -14,6 +16,8 @@ import { logger } from '@/lib/logger'
 
 /** How long after the last press the rows stand still. */
 export const HOLD_MS = 2000
+/** How long after the pointer went up a click still comes: a tap's is a task of its own. */
+const CLICK_MS = 100
 
 /** What a press changes of a row. */
 type Pressed = Partial<Pick<BlockRow, 'todo_state' | 'priority'>>
@@ -35,9 +39,46 @@ function notify(): void {
   for (const callback of subscribers) callback()
 }
 
+const NONE_PRESSED: Hold['pressed'] = new Map()
+
+function holdForPointer(): void {
+  if (hold?.writing) return
+  // For as long as a press whose end never arrives, as one that left the window.
+  startTimer()
+  if (hold !== null) return
+  hold = { pressed: NONE_PRESSED, writing: false, refused: false }
+  notify()
+}
+
+function releaseForPointer(ms: number): void {
+  if (hold?.pressed !== NONE_PRESSED) return
+  clearTimeout(timer)
+  timer = setTimeout(releaseRows, ms)
+}
+
+/** Once every handler of the click has run. */
+const releaseAfterClick = (): void => releaseForPointer(0)
+const releaseWithoutClick = (): void => releaseForPointer(CLICK_MS)
+
+const POINTER_LISTENERS = {
+  pointerdown: holdForPointer,
+  pointerup: releaseWithoutClick,
+  pointercancel: releaseWithoutClick,
+  click: releaseAfterClick,
+}
+
 function subscribe(callback: () => void): () => void {
+  if (subscribers.size === 0) {
+    for (const [type, listener] of Object.entries(POINTER_LISTENERS))
+      document.addEventListener(type, listener, { capture: true })
+  }
   subscribers.add(callback)
-  return () => subscribers.delete(callback)
+  return () => {
+    subscribers.delete(callback)
+    if (subscribers.size > 0) return
+    for (const [type, listener] of Object.entries(POINTER_LISTENERS))
+      document.removeEventListener(type, listener, { capture: true })
+  }
 }
 
 /** Let the rows go where they belong now, as for a change that is meant to move one. */
@@ -122,8 +163,6 @@ export function pressedRow(id: string | null | undefined): Pressed | undefined {
 export function usePressedRow(id: string | null | undefined): Pressed | undefined {
   return useSyncExternalStore(subscribe, () => pressedRow(id))
 }
-
-const NONE_PRESSED: Hold['pressed'] = new Map()
 
 /** `usePressedRow` for a list that draws its rows itself, by id. */
 export function usePressedRows(): Hold['pressed'] {

@@ -9,9 +9,8 @@
  * The counter's first value is the mount, not a change, so the initial render
  * never invalidates.
  *
- * A Load more in flight waits to land first: invalidating cancels a
- * running fetch and refetches only the pages the cache already holds, so the
- * page the user asked for would be dropped. Once it lands, the refetch covers it.
+ * `quietMs` waits for the counter to stand still that long, for a query too
+ * expensive to run again at every pause in the typing.
  *
  * `queryKey` is a prefix — `invalidateQueries` prefix-matches, so every variant
  * under it refetches. Memoize it at the call site: it is an effect dependency.
@@ -25,17 +24,37 @@ import { useEffect, useRef } from 'react'
 
 import { queryClient } from '@/lib/query-client'
 
-export function useInvalidateOnCounter(counter: number, queryKey: readonly unknown[]): void {
+/**
+ * Read every mounted query under `queryKey` again, all its loaded pages.
+ *
+ * A Load more in flight waits to land first: invalidating cancels a
+ * running fetch and refetches only the pages the cache already holds, so the
+ * page the user asked for would be dropped. Once it lands, the refetch covers it.
+ */
+export function readAgain(queryKey: readonly unknown[]): void {
+  const loadingMore = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, fetchStatus: 'fetching' })
+    .filter((query) => query.state.fetchMeta?.fetchMore != null)
+    .flatMap((query) => query.promise ?? [])
+  void Promise.allSettled(loadingMore).then(() => queryClient.invalidateQueries({ queryKey }))
+}
+
+export function useInvalidateOnCounter(
+  counter: number,
+  queryKey: readonly unknown[],
+  quietMs = 0,
+): void {
   const seenCounterRef = useRef(counter)
 
   useEffect(() => {
     if (seenCounterRef.current === counter) return
     seenCounterRef.current = counter
-    const loadingMore = queryClient
-      .getQueryCache()
-      .findAll({ queryKey, fetchStatus: 'fetching' })
-      .filter((query) => query.state.fetchMeta?.fetchMore != null)
-      .flatMap((query) => query.promise ?? [])
-    void Promise.allSettled(loadingMore).then(() => queryClient.invalidateQueries({ queryKey }))
-  }, [counter, queryKey])
+    if (quietMs === 0) {
+      readAgain(queryKey)
+      return
+    }
+    const timer = setTimeout(() => readAgain(queryKey), quietMs)
+    return () => clearTimeout(timer)
+  }, [counter, queryKey, quietMs])
 }

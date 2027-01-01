@@ -45,11 +45,6 @@ export function collectUniquePageIds(blocks: readonly BlockRow[]): string[] {
  * Transform an `executeAgendaFilters` result into an {@link AgendaFetchOutcome}:
  * pass the blocks through untruncated (see
  * {@link AgendaFetchOutcome.blocks}) alongside the pagination state.
- *
- * Deliberately does NOT derive page IDs: title resolution is keyed on the
- * accumulated `filteredBlocks` (which load-more appends to), not on this
- * single query's blocks, so it calls {@link collectUniquePageIds} itself.
- * Deriving them here as well was dead work on every fetch.
  */
 export function processFilterResult(result: ExecuteFiltersResult): AgendaFetchOutcome {
   return {

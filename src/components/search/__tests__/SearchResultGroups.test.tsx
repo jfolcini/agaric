@@ -28,6 +28,7 @@ import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { groupResultsByPage, SearchResultGroups } from '@/components/search/SearchResultGroups'
+import { showListCursor } from '@/hooks/useListKeyboardNavigation'
 import type { SearchBlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 
@@ -55,6 +56,8 @@ vi.mock('@tanstack/react-virtual', () =>
 let scrollIntoViewSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
+  // As the key that moved the cursor leaves it: only then is there a row to scroll to.
+  showListCursor()
   scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
 })
 
@@ -197,6 +200,21 @@ describe('SearchResultGroups (virtualized)', () => {
     // PAGE_A's group has no focused row → no scroll. PAGE_B scrolls to 2.
     expect(scrollCalls).toContain(2)
     expect(scrollCalls).not.toContain(3)
+  })
+
+  it('scrolls to no row nobody has moved the cursor to, as rows read again put another first', () => {
+    document.documentElement.removeAttribute('data-list-cursor')
+    const page = (rows: string[]) => ({
+      groups: [
+        {
+          pageId: 'PAGE_A',
+          title: 'Alpha',
+          rows: rows.map((id) => makeRow({ id, page_id: 'PAGE_A' })),
+        },
+      ],
+    })
+    setup(page(['A1', 'A2']))
+    expect(scrollCalls).toEqual([])
   })
 
   it('windows large groups: renders only the virtual slice, but the active row is reachable', () => {

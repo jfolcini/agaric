@@ -35,6 +35,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { HistoryView } from '@/components/history/HistoryView'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import {
   _resetAttachmentInvalidationForTest,
   getAttachmentInvalidationKey,
@@ -550,6 +551,78 @@ describe('HistoryView', () => {
 
     expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
     expect(screen.getByTestId('history-item-0')).not.toHaveClass('list-cursor')
+  })
+
+  describe('a change that comes in while the list is open', () => {
+    const edit = (seq: number) =>
+      makeHistoryEntry(seq, 'edit_block', { block_id: 'B', to_text: `edit ${seq}` })
+    const answer = (...seqs: number[]) => ({
+      items: seqs.map(edit),
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    /** The list with these edits of one block, and what brings edit 3 in. */
+    async function renderEdits(...seqs: number[]): Promise<() => Promise<void>> {
+      let page = answer(...seqs)
+      stubHistory({
+        list_page_history: () => page,
+        compute_edit_diff: () => [{ tag: 'Insert', value: 'the open diff' }],
+      })
+      render(<HistoryView />)
+      await screen.findByText('edit 2')
+      return async () => {
+        page = answer(3, ...seqs)
+        act(() => invalidateDomains(['structure']))
+        await screen.findByText('edit 3')
+      }
+    }
+
+    it('joins the row of the edits before it', async () => {
+      const addEdit = await renderEdits(2, 1)
+      await addEdit()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+      expect(screen.queryByText('edit 2')).not.toBeInTheDocument()
+    })
+
+    it('starts a row of its own over a ticked one, which stays ticked for the same edits', async () => {
+      const user = userEvent.setup()
+      const addEdit = await renderEdits(2, 1)
+      await user.click(screen.getByRole('checkbox'))
+      const ticked = screen.getByText(t('batch.selectedCount', { count: 2 }))
+      await addEdit()
+      const [added, before] = screen.getAllByRole('checkbox')
+      expect(added).not.toBeChecked()
+      expect(before).toBeChecked()
+      expect(ticked).toBeInTheDocument()
+    })
+
+    it('starts a row of its own over one whose diff is open, which stays open', async () => {
+      const user = userEvent.setup()
+      const addEdit = await renderEdits(2)
+      await user.click(screen.getByRole('button', { name: 'Diff' }))
+      await screen.findByText('the open diff')
+      await addEdit()
+      expect(screen.getByText('the open diff')).toBeInTheDocument()
+      expect(screen.getByText('edit 2')).toBeInTheDocument()
+    })
+
+    it('comes in over the cursor’s row, which keeps the cursor', async () => {
+      const user = userEvent.setup()
+      const other = makeHistoryEntry(9, 'move_block', { block_id: 'C' })
+      let items = [edit(2), makeHistoryEntry(1, 'edit_block', { block_id: 'D', to_text: 'mine' })]
+      stubHistory({
+        list_page_history: () => ({ items, next_cursor: null, has_more: false, total_count: null }),
+      })
+      render(<HistoryView />)
+      await screen.findByText('mine')
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      expect(screen.getByTestId('history-item-1')).toHaveClass('list-cursor')
+      items = [other, ...items]
+      act(() => invalidateDomains(['structure']))
+      await waitFor(() => expect(screen.getByTestId('history-item-2')).toHaveClass('list-cursor'))
+      expect(screen.getByTestId('history-item-2')).toHaveTextContent('mine')
+    })
   })
 
   it('op type filter updates query', async () => {

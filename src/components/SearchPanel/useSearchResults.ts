@@ -35,8 +35,12 @@ import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/sear
 import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
 import { findTextOf } from '@/components/SearchPanel/useSearchReplace'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { showListCursor, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useToday } from '@/hooks/useToday'
@@ -75,6 +79,9 @@ import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 /** The accumulated-results ceiling. See the capped derive below. */
 const MAX_ITEMS = 5000
+
+/** How long the text stands still before the results are read again. */
+export const TEXT_QUIET_MS = 2000
 
 export interface UseSearchResultsOptions {
   /** The debounced query parsed to an AST (free text + structural filters). */
@@ -195,19 +202,12 @@ export function useSearchResults({
   // that key's observer-less cache entry instead of being grafted onto the new
   // list. `hashKey` deep-hashes the `filterParams` object deterministically.
   //
-  // EVENT-DRIVEN LIVE-REFRESH: the module-level, debounced `invalidationKey`
-  // (bumped on every `block:properties-changed` Tauri event) is folded into the
-  // key, so a block-property mutation re-runs the visible search against the
-  // mutated data. In jsdom the hook returns 0, so the key is stable under test.
-  //
-  // Tradeoff (accepted): because a bump mints a NEW key, a refresh restarts from
-  // `initialPageParam` (page 1), so a session that had paged deep via "Load more"
-  // collapses back to the first page on the next property change anywhere in the
-  // workspace (`keepPreviousData` masks the collapse until the page-1 refetch
-  // resolves). A stable key + an `invalidateQueries` effect would preserve depth
-  // but re-run N backend search scans per bump; for a potentially expensive
-  // full-text scan the page-1 reset is cheaper.
-  const { invalidationKey } = useBlockPropertyEvents()
+  // A change elsewhere is not in the key: it reads every loaded page again in
+  // place, so nobody who loaded more loses their place. Each page is a full-text
+  // scan of its own, since a page's cursor cuts only what has been ranked. A
+  // ticked task is one press and is read at once; typing saves at every pause,
+  // so the text waits until it has stood still (`TEXT_QUIET_MS`), and a minute
+  // of typing costs one round of scans, not one per pause.
   // `due:today` is sent as the word, so the day is what makes it another query past midnight.
   const today = useToday()
   const queryKey = useMemo(
@@ -220,7 +220,6 @@ export function useSearchResults({
         toggles.caseSensitive,
         toggles.wholeWord,
         toggles.isRegex,
-        invalidationKey,
         today,
       ] as const,
     [
@@ -230,10 +229,13 @@ export function useSearchResults({
       toggles.caseSensitive,
       toggles.wholeWord,
       toggles.isRegex,
-      invalidationKey,
       today,
     ],
   )
+  const { invalidationKey } = useBlockPropertyEvents()
+  const { structureKey } = useGraphStructureEvents()
+  useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnCounter(structureKey, queryKey, TEXT_QUIET_MS)
   // Held in a ref too so the stable `setItems` setter can target this exact cache
   // entry without re-deriving the key. Mirrored from a layout effect with no dep
   // array — refreshed on every commit, before any passive effect or user event
@@ -259,8 +261,9 @@ export function useSearchResults({
     (debouncedAst.freeText.length > 0 || debouncedAst.filters.length > 0)
 
   const {
-    data,
+    data: read,
     isFetching,
+    isPlaceholderData,
     isError,
     error: rawError,
     hasNextPage,
@@ -311,19 +314,26 @@ export function useSearchResults({
       getNextPageParam: (last) =>
         last.has_more && last.next_cursor != null ? last.next_cursor : undefined,
       enabled: queryEnabled,
-      // `invalidationKey` mints a fresh key on every block-property change, which
-      // would flash a skeleton mid-search; `keepPreviousData` retains the prior
-      // key's pages until the new fetch resolves. The `!queryEnabled` derive
-      // below keeps a retained placeholder from surviving an emptied query.
+      // The last query's rows stand until the new one is answered. The
+      // `!queryEnabled` derive below keeps them from surviving an emptied query.
       placeholderData: keepPreviousData,
       // Page 1 is re-fetched on every mount.
       refetchOnMount: 'always',
-      // A content edit fires no event the key folds in, so a query asked again
-      // re-reads the backend instead of a cached answer.
+      // A query asked again re-reads the backend instead of a cached answer.
       staleTime: 0,
     },
     queryClient,
   )
+
+  const asked = JSON.stringify(queryKey)
+  const data = useRowsInPlace(read, asked)
+  // The question last answered here. Reading its rows again is not loading: they
+  // stay as they are, and so does *Load more*, until the new ones are in.
+  const [answered, setAnswered] = useState<string | null>(null)
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- notes that the query settled, which only the query knows
+    if (queryEnabled && !isFetching && !isPlaceholderData) setAnswered(asked)
+  }, [queryEnabled, isFetching, isPlaceholderData, asked])
 
   // Flatten the accumulated pages. `keepPreviousData` would otherwise retain the
   // last query's pages as a placeholder after the input empties, so derive `[]`
@@ -346,16 +356,15 @@ export function useSearchResults({
     () => (keepRow ? candidates.filter(keepRow) : candidates),
     [candidates, keepRow],
   )
-  // `loading` is true during ANY in-flight fetch (initial AND load-more), driving
-  // the skeleton and the LoadMoreButton busy state alike (`isLoading` would be
-  // false during load-more).
+  // `loading` is true during the fetch of an answer and of a further page, driving
+  // the skeleton and the LoadMoreButton busy state alike.
   //
   // It is OR'd with `namesPending` to keep the busy state continuous
   // across the tag-resolution→search handoff. The query is HELD (disabled) until
   // tag name→id resolution settles, so `isFetching` alone is false in that window
   // and would surface a transient "No results" frame that flickers back to
   // "Searching…" the instant the query enables.
-  const searchLoading = namesPending || isFetching
+  const searchLoading = namesPending || isFetchingNextPage || (isFetching && answered !== asked)
 
   // CAPPED at `MAX_ITEMS`: `loadMore` / `hasMore` are GATED on
   // `candidates.length < MAX_ITEMS`, so once the set reaches the cap with more
@@ -382,13 +391,15 @@ export function useSearchResults({
         : (errorDetail?.message ?? 'Request failed')
       : null
 
+  const loadNextPage = useLoadMore({ data: read, fetchNextPage })
   const loadMore = useCallback(() => {
     // Match the cap: never fetch once the flattened set has reached MAX_ITEMS.
-    if (hasNextPage && !isFetchingNextPage && candidates.length < MAX_ITEMS) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, candidates.length])
+    if (hasNextPage && !isFetchingNextPage && candidates.length < MAX_ITEMS) loadNextPage()
+  }, [hasNextPage, isFetchingNextPage, loadNextPage, candidates.length])
 
   // Re-fire the current query from page 1 (the error-recovery affordance).
   const reload = useCallback(() => {
+    setAnswered(null)
     void refetch()
   }, [refetch])
 
@@ -439,31 +450,27 @@ export function useSearchResults({
     return t('search.invalidRegex', { message: errorDetail.message.split('error: ').at(-1) })
   }, [errorDetail, t, toggles.isRegex])
 
-  // Every page_id ever fed into `resolveTitles` for
-  // breadcrumb resolution, regardless of outcome. The breadcrumb
-  // `useEffect` below consults this ref before assembling the next
-  // batch, so a permanently-unresolvable id (soft-deleted parent,
-  // missing page) costs exactly one IPC for the life of the hook.
-  const attemptedBreadcrumbIdsRef = useRef<Set<string>>(new Set<string>())
+  // Every page_id fed into `resolveTitles` since a title last changed,
+  // regardless of outcome, so a permanently-unresolvable id (soft-deleted
+  // parent, missing page) costs one IPC and not one per `loadMore`.
+  const titlesVersion = useResolveStore((s) => s.version)
+  const attemptedBreadcrumbIdsRef = useRef({ titlesVersion, ids: new Set<string>() })
 
   // Resolve page titles for breadcrumbs when results change.
-  //
-  // Unresolvable page_ids (soft-deleted, missing) never
-  // land in `pageTitles`, so without `attemptedBreadcrumbIdsRef` the
-  // `!pageTitles.has(id)` filter below would re-fire `resolveTitles` for
-  // them on every `loadMore`.
   useEffect(() => {
-    // Only resolve page ids we haven't already resolved or
-    // already attempted.
     if (currentSpaceId == null) return
+    if (attemptedBreadcrumbIdsRef.current.titlesVersion !== titlesVersion) {
+      attemptedBreadcrumbIdsRef.current = { titlesVersion, ids: new Set() }
+    }
+    const attempted = attemptedBreadcrumbIdsRef.current.ids
     const parentIds = [
       ...new Set(results.map((b) => b.page_id).filter((id): id is string => id != null)),
-    ].filter((id) => !pageTitles.has(id) && !attemptedBreadcrumbIdsRef.current.has(id))
+    ].filter((id) => !attempted.has(id))
     if (parentIds.length === 0) return
     // Record the attempt up front so a rejected promise (or a resolved
     // result that omits some ids) cannot cause a re-fire on the next
     // `loadMore`.
-    for (const id of parentIds) attemptedBreadcrumbIdsRef.current.add(id)
+    for (const id of parentIds) attempted.add(id)
     resolveTitles(currentSpaceId, parentIds)
       .then((titles) => {
         setPageTitles((prev) => {
@@ -477,9 +484,7 @@ export function useSearchResults({
       .catch((err) => {
         logger.warn('SearchPanel', 'breadcrumb resolution failed', undefined, err)
       })
-    // `pageTitles` participates so the already-resolved filter above sees the
-    // latest map; the empty-`parentIds` guard makes the follow-up a no-op.
-  }, [results, pageTitles, currentSpaceId])
+  }, [results, currentSpaceId, titlesVersion])
 
   // A monotonic "navigation generation". Each click claims the next
   // generation; only the latest may resolve the spinner / perform the
@@ -563,15 +568,17 @@ export function useSearchResults({
     return out
   }, [groups, expandedGroups])
 
+  const visibleRowIds = useMemo(() => visibleRows.map((row) => row.id), [visibleRows])
+
   const {
     focusedIndex,
     setFocusedIndex,
     handleKeyDown: handleListKeyDown,
   } = useListKeyboardNavigation({
     itemCount: visibleRows.length,
-    // `debouncedQuery` is the query-change signal: a new query resets
-    // focus to row 0, but a plain `itemCount` change clamps the existing focus.
+    // A new query resets the cursor to row 0; otherwise it stays on its row.
     resetKey: debouncedQuery,
+    rowKeys: visibleRowIds,
     homeEnd: true,
     pageUpDown: true,
     onSelect: (idx) => {
@@ -589,17 +596,18 @@ export function useSearchResults({
 
   const focusResult = useCallback(
     (index: number, options?: FocusOptions) => {
+      if (document.querySelector('.search-result-listbox') === null) return false
+      // First: a list scrolls to its row only once the cursor shows.
+      showListCursor()
       // The one listbox in the tab order holds the current row, this one by then.
       flushSync(() => setFocusedIndex(index))
       const list = document.querySelector<HTMLElement>('.search-result-listbox[tabindex="0"]')
       if (list === null) return false
-      showListCursor()
       list.focus(options)
       return true
     },
     [setFocusedIndex],
   )
-  const visibleRowIds = useMemo(() => visibleRows.map((row) => row.id), [visibleRows])
   useReturnToRow('search', visibleRowIds, (index) => focusResult(index, { preventScroll: true }))
 
   const handleRecentClick = useCallback(

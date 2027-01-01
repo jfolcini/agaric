@@ -26,9 +26,12 @@ import { SectionGroupHeader } from '@/components/ui/section-group-header'
 import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { useListScroller } from '@/hooks/useListScroller'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
@@ -71,20 +74,26 @@ export function DonePanel({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [collapsed, setCollapsed] = useState(false)
 
-  // The query key carries the fetch inputs (space / date / excludePageId /
-  // invalidationKey), so a change to any is a fresh query: a late load-more
-  // response for a superseded day/space lands in that key's observer-less
-  // cache entry instead of being grafted onto the new day's list.
-  // `invalidationKey` (a block-property change) sits in the key to force a
-  // refetch when it bumps.
+  // The query key carries the fetch inputs (space / date / excludePageId), so a
+  // change to any is a fresh query: a late load-more response for a superseded
+  // day/space lands in that key's observer-less cache entry instead of being
+  // grafted onto the new day's list. A change to a task or a text is not in it:
+  // it reads every loaded page again in place.
   //
   // `excludeParentId` and `contentNonEmpty` are passed straight to the backend so
   // cursor pagination, `has_more`, and the header count reflect the visible
   // (post-filter) set rather than the raw page. `queryByProperty` takes no
   // AbortSignal, so none is forwarded.
+  const queryKey = useMemo(
+    () => ['donePanelCompleted', currentSpaceId, date, excludePageId ?? null],
+    [currentSpaceId, date, excludePageId],
+  )
+  useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
   const {
     data,
-    isFetching,
+    isPending,
+    isPlaceholderData,
     isError,
     error: queryError,
     hasNextPage,
@@ -93,13 +102,7 @@ export function DonePanel({
     refetch,
   } = useInfiniteQuery(
     {
-      queryKey: [
-        'donePanelCompleted',
-        currentSpaceId,
-        date,
-        excludePageId ?? null,
-        invalidationKey,
-      ],
+      queryKey,
       queryFn: async ({ pageParam }): Promise<DonePage> => {
         // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
@@ -136,10 +139,10 @@ export function DonePanel({
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
       // Page 1 is re-fetched on every mount.
       refetchOnMount: 'always',
-      // A key change (esp. the debounced `invalidationKey` on every
-      // `block:properties-changed`) switches to a fresh empty entry; keeping
-      // the prior key's pages until the new fetch resolves stops the panel
-      // vanishing and losing scroll/focus on every task edit.
+      // Re-keys while mounted: a day it returns to is read again.
+      staleTime: 0,
+      // The last day's rows stand until the new one's are in, or the panel would
+      // vanish in between.
       placeholderData: keepPreviousData,
     },
     queryClient,
@@ -148,9 +151,7 @@ export function DonePanel({
   const shown = useRowsInPlace(data, `${currentSpaceId}|${date}|${excludePageId}`)
   const blocks = useMemo<BlockRow[]>(() => shown?.pages.flatMap((p) => p.items) ?? [], [shown])
   const pageTitles = useMemo(() => new Map(shown?.pages.flatMap((p) => [...p.titles])), [shown])
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data, fetchNextPage })
   // Surface the error/retry panel only on an INITIAL-load failure. In TanStack
   // v5 a fetch error flips `status` to `error` (→ `isError`) even when `data` is
   // retained (a failed load-more, or a failed refetch under keepPreviousData), so
@@ -259,7 +260,7 @@ export function DonePanel({
   // while the read is in flight only to vanish when it comes back empty blinks
   // under the page.
   if (blocks.length === 0) {
-    return isFetching ? <PanelUnread /> : null
+    return isPending || isPlaceholderData ? <PanelUnread /> : null
   }
 
   const virtualItems = virtualizer.getVirtualItems()
@@ -387,8 +388,7 @@ export function DonePanel({
           {/* Load more */}
           <LoadMoreButton
             hasMore={hasNextPage}
-            // `isFetching`, not `isLoading`: the button is busy during a load-more too.
-            loading={isFetching}
+            loading={isFetchingNextPage || isPlaceholderData}
             onLoadMore={loadMore}
             className="done-panel-load-more"
             label={t('donePanel.loadMore')}

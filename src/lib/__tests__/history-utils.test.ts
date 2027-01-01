@@ -81,6 +81,11 @@ describe('groupEdits', () => {
     expect(seqs([op(1, { payload }), op(0, { payload })])).toEqual([[1], [0]])
   })
 
+  it('starts a row at an edit that is told to, and counts its five minutes from there', () => {
+    const rows = groupEdits([op(9), op(8), op(6), op(3)], (entry) => entry.seq === 8)
+    expect(rows.map((group) => group.map((entry) => entry.seq))).toEqual([[9], [8, 6, 3]])
+  })
+
   it('puts the edits of one revert together, and keeps the revert of it apart', () => {
     const second = 1 / 60
     const undo = (seq: number, minutes: number) =>

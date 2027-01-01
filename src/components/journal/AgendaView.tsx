@@ -2,6 +2,7 @@
  * AgendaView — filtered task panels (AgendaResults, AgendaFilterBuilder).
  */
 
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import type React from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -12,6 +13,7 @@ import {
   appendUniqueBlocks,
   collectUniquePageIds,
   processFilterResult,
+  type AgendaFetchOutcome,
 } from '@/components/journal/AgendaView.helpers'
 import { ViewHeader } from '@/components/layout/ViewHeader'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -20,6 +22,9 @@ import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { DEFAULT_AGENDA_FILTERS, useAgendaPreferences } from '@/hooks/useAgendaPreferences'
 import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { readAgain, useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import {
   executeAgendaFilters,
@@ -31,6 +36,7 @@ import { t } from '@/lib/i18n'
 import { lazyPart } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { queryClient } from '@/lib/query-client'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
@@ -76,6 +82,43 @@ async function titlesOf(blocks: BlockRow[], spaceId: string | null): Promise<Map
   }
 }
 
+type AgendaPage = AgendaFetchOutcome & {
+  /** The `today` page 1's date presets counted from, which a page read after midnight keeps. */
+  today: Date | undefined
+  titles: Map<string, string>
+}
+
+/**
+ * Two cursor namespaces are in play here — they cannot be mixed:
+ * - Active filters → page 1 came from `filteredBlocksQuery`; page 2 must
+ *   continue that AND-intersection through the same IPC with the same filter
+ *   payload AND the same `today`.
+ * - No filters → page 1 came from the merged due/scheduled/undated window; the
+ *   cursor is the composite `agenda-unfiltered:` one.
+ */
+async function readAgendaPage(
+  filters: AgendaFilter[],
+  after: { cursor: string; today: Date | undefined } | undefined,
+  spaceId: string | null,
+  signal: AbortSignal,
+): Promise<AgendaPage> {
+  const first = async () => {
+    const result = await executeAgendaFilters(filters, spaceId, signal)
+    return { ...processFilterResult(result), today: result.today }
+  }
+  const next = async ({ cursor, today }: NonNullable<typeof after>) => {
+    const result =
+      filters.length > 0
+        ? await loadMoreAgendaFilters(filters, cursor, spaceId, today)
+        : await loadMoreUnfilteredAgenda(cursor, spaceId)
+    return { ...result, today }
+  }
+  const page = await (after === undefined ? first() : next(after))
+  // With the rows: an open task without a date is under the day its page is
+  // titled by, and would jump there from *No date*.
+  return { ...page, titles: await titlesOf(page.blocks, spaceId) }
+}
+
 export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // ── Agenda filter, sort and group state (persisted in localStorage) ──
@@ -92,86 +135,78 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     () => chosenFilters.filter((f) => f.values.length > 0),
     [chosenFilters],
   )
-  const [filteredBlocks, setFilteredBlocks] = useState<BlockRow[]>([])
-  const [agendaLoading, setAgendaLoading] = useState(false)
-  // A swallowed initial-query failure (logged + empty results) would look
-  // identical to a genuinely empty
-  // agenda. Track the error so AgendaResults can render a distinct,
-  // retryable error card instead of the benign "No tasks found" state.
-  const [agendaError, setAgendaError] = useState(false)
-  const [agendaHasMore, setAgendaHasMore] = useState(false)
-  const [agendaCursor, setAgendaCursor] = useState<string | null>(null)
-  // The `today` page 1's date-preset translation used. Threaded
-  // back into loadMoreAgendaFilters so a page fetched after midnight
-  // continues page 1's predicate instead of recomputing a new one.
-  const [agendaToday, setAgendaToday] = useState<Date | undefined>(undefined)
-  // Aborted once the query page 1 came from runs again: its cursor and any
-  // page still on its way belong to a list no longer on screen.
-  const [agendaSignal, setAgendaSignal] = useState<AbortSignal | null>(null)
-  const [agendaPageTitles, setAgendaPageTitles] = useState<Map<string, string>>(new Map())
-  // Counter to force re-fetch after inline date edits
-  const [refreshKey, setRefreshKey] = useState(0)
-  // And after a task changes anywhere else, a synced peer included.
   const { invalidationKey } = useBlockPropertyEvents()
   const today = useToday()
   const projected = useAgendaProjectedEntries(agendaFilters)
+
+  // ── Agenda filter execution ────────────────────────────────────────
+  // A change to a task or a text, here or from a peer, reads every loaded page
+  // again in place. `today` is in the key because the date filters' presets
+  // count from the clock.
+  const queryKey = useMemo(
+    () => ['agendaFiltered', currentSpaceId, agendaFilters, today],
+    [currentSpaceId, agendaFilters, today],
+  )
+  useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
+  const {
+    data,
+    isPending,
+    isPlaceholderData,
+    isFetching,
+    isError,
+    isFetchNextPageError,
+    errorUpdatedAt,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery(
+    {
+      queryKey,
+      queryFn: ({ pageParam, signal }) =>
+        readAgendaPage(agendaFilters, pageParam, currentSpaceId, signal),
+      initialPageParam: undefined as { cursor: string; today: Date | undefined } | undefined,
+      getNextPageParam: ({ hasMore, cursor, today: from }) =>
+        hasMore && cursor !== null ? { cursor, today: from } : undefined,
+      // Re-keys while mounted: filters it returns to are read again.
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+    },
+    queryClient,
+  )
+  // A failed read would look like an empty agenda, so it shows its own card.
+  const agendaError = isError && !isFetchNextPageError && !isFetching
+  const filteredBlocks = useMemo(
+    () =>
+      agendaError
+        ? []
+        : (data?.pages ?? []).reduce<BlockRow[]>(
+            (rows, page) => appendUniqueBlocks(rows, page.blocks),
+            [],
+          ),
+    [data, agendaError],
+  )
   const shownBlocks = useRowsInPlace(
     filteredBlocks,
     JSON.stringify([currentSpaceId, agendaFilters]),
   )
-
-  // ── Agenda filter execution ────────────────────────────────────────
+  const loadMore = useLoadMore({ data, fetchNextPage })
   useEffect(() => {
-    const run = new AbortController()
-    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the agenda filter query this effect runs; loading tracks that async request, not props or other state; see #4407
-    setAgendaLoading(true)
-    // Clear any prior failure at the start of a fresh run so a successful
-    // retry drops the error card.
-    setAgendaError(false)
-
-    async function runFilters() {
-      try {
-        const result = await executeAgendaFilters(agendaFilters, currentSpaceId, run.signal)
-        const outcome = processFilterResult(result)
-        // Before the rows are drawn: an open task without a date is under the
-        // day its page is titled by, and would jump there from *No date*.
-        const titles = await titlesOf(outcome.blocks, currentSpaceId)
-        if (run.signal.aborted) return
-
-        setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
-        setFilteredBlocks(outcome.blocks)
-        setAgendaHasMore(outcome.hasMore)
-        setAgendaCursor(outcome.cursor)
-        setAgendaToday(result.today)
-        setAgendaSignal(run.signal)
-        setAgendaLoading(false)
-      } catch (err) {
-        logger.warn(
-          'AgendaView',
-          'Agenda filter query failed, showing empty results',
-          undefined,
-          err,
-        )
-        if (run.signal.aborted) return
-        setFilteredBlocks([])
-        setAgendaError(true)
-        setAgendaLoading(false)
-      }
-    }
-
-    void runFilters()
-    return () => run.abort()
-    // `today` is a trigger: the date filters' presets count from the clock.
-  }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId, today])
+    if (!isFetchNextPageError) return
+    notify.retry(t('agenda.loadMoreFailed'), loadMore)
+    // `errorUpdatedAt`: a second failure in a row says so too.
+  }, [isFetchNextPageError, errorUpdatedAt, loadMore])
+  const readRowsAgain = useCallback(() => readAgain(queryKey), [queryKey])
 
   // ── Page-title resolution ──────────────────────────────────
   // Each page of rows brings its own (`titlesOf`); this is for the projected
-  // entries. Titles are MERGED, never rebuilt (mirrors DonePanel): a later
+  // entries. Those titles are MERGED, never rebuilt (mirrors DonePanel): a later
   // partial or failed resolve must not drop one already resolved for a page that
   // is still visible from an earlier cursor page.
   //
   // The projected pages ride as an id string: every refetch replaces
   // `projected.entries` with an equal array.
+  const [projectedTitles, setProjectedTitles] = useState<Map<string, string>>(new Map())
   const projectedPageIds = collectUniquePageIds(projected.entries.map((e) => e.block)).join(',')
   useEffect(() => {
     if (currentSpaceId == null || projectedPageIds === '') return
@@ -179,7 +214,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     resolveTitles(currentSpaceId, projectedPageIds.split(','))
       .then((titles) => {
         if (cancelled) return
-        setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
+        setProjectedTitles((prev) => new Map([...prev, ...titles]))
       })
       .catch((err: unknown) => {
         logger.warn('AgendaView', 'Failed to resolve agenda page titles', undefined, err)
@@ -189,53 +224,10 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     }
   }, [projectedPageIds, currentSpaceId])
 
-  /**
-   * Load the next page of agenda results.
-   *
-   * Two cursor namespaces are in play here — they cannot be mixed:
-   * - Active filters → page 1 came from `filteredBlocksQuery`; page 2
-   *   must continue that AND-intersection by routing back through the
-   *   same IPC with the same filter payload AND the same `today`
-   *   reference date. Done via `loadMoreAgendaFilters`.
-   * - No filters → page 1 came from the merged due/scheduled/undated
-   *   window in `executeAgendaFilters`; the cursor is the composite
-   *   `agenda-unfiltered:` cursor consumed by `loadMoreUnfilteredAgenda`.
-   */
-  const loadMoreAgenda = useCallback(
-    async function loadMoreAgenda() {
-      if (!agendaCursor || agendaSignal?.aborted) return
-      setAgendaLoading(true)
-      try {
-        const result =
-          agendaFilters.length > 0
-            ? await loadMoreAgendaFilters(agendaFilters, agendaCursor, currentSpaceId, agendaToday)
-            : await loadMoreUnfilteredAgenda(agendaCursor, currentSpaceId)
-        const titles = await titlesOf(result.blocks, currentSpaceId)
-        if (agendaSignal?.aborted) return
-        setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
-        setFilteredBlocks((prev) => appendUniqueBlocks(prev, result.blocks))
-        setAgendaHasMore(result.hasMore)
-        setAgendaCursor(result.cursor)
-      } catch (err) {
-        logger.warn('AgendaView', 'Failed to load more agenda items', undefined, err)
-        if (agendaSignal?.aborted) return
-        // A load-more failure must not silently return the button to idle with no
-        // feedback or retry path. Surface a retryable toast so
-        // the user can re-attempt the same page fetch.
-        notify.retry(t('agenda.loadMoreFailed'), () => void loadMoreAgenda())
-      }
-      setAgendaLoading(false)
-    },
-    [agendaCursor, agendaFilters, currentSpaceId, agendaToday, agendaSignal],
+  const pageTitles = useMemo(
+    () => new Map([...projectedTitles, ...(data?.pages.flatMap((p) => [...p.titles]) ?? [])]),
+    [projectedTitles, data],
   )
-
-  // Re-run the initial filter query after a failure. Reuses the
-  // `refreshKey` bump (which also re-triggers the fetch effect) so the
-  // error card's Retry action and inline date-edit refreshes share one
-  // path.
-  const retryFilters = useCallback(() => {
-    setRefreshKey((k) => k + 1)
-  }, [])
 
   return (
     // One boundary for the filter bar's chunk and the rows: the bar wraps to a
@@ -264,19 +256,19 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
         </ViewHeader>
         <AgendaResults
           blocks={shownBlocks}
-          loading={agendaLoading}
+          loading={isPending || isPlaceholderData || isFetchingNextPage}
           error={agendaError}
-          onRetry={retryFilters}
-          hasMore={agendaHasMore}
-          onLoadMore={() => void loadMoreAgenda()}
+          onRetry={readRowsAgain}
+          hasMore={hasNextPage}
+          onLoadMore={loadMore}
           onNavigateToPage={onNavigateToPage}
           hasActiveFilters={isNonDefaultAgendaFilters(agendaFilters)}
           filters={agendaFilters}
           onClearFilters={() => setAgendaFilters(DEFAULT_AGENDA_FILTERS)}
-          pageTitles={agendaPageTitles}
+          pageTitles={pageTitles}
           groupBy={agendaGroupBy}
           sortBy={agendaSortBy}
-          onDateChanged={() => setRefreshKey((k) => k + 1)}
+          onDateChanged={readRowsAgain}
           projected={projected}
         />
       </div>

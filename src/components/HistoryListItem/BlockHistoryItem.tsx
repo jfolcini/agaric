@@ -61,7 +61,7 @@ export interface BlockHistoryItemProps {
   index: number
   /** Whether the row is expanded. Owned by the parent so keyboard nav can drive it. */
   isExpanded: boolean
-  /** Goes up when the block's text is written, which ends every comparison with it. */
+  /** Goes up when the block's text may have been written: every comparison with it is then made again. */
   writes: number
   /** Loading state for the t('history.diffMode.justThisChange') diff (single-step). */
   isLoadingDiff: boolean
@@ -107,7 +107,8 @@ export function BlockHistoryItem({
   // because the panel exists to support the restore decision.
   const [diffMode, setDiffMode] = React.useState<BlockHistoryDiffMode>(DIFF_MODE_DEFAULT)
   const [compared, setCompared] = React.useState<{ spans: DiffSpan[]; writes: number } | null>(null)
-  const comparedDiff = compared?.writes === writes ? compared.spans : null
+  // The last one shows until the next is in, or an open row would flicker at every change.
+  const comparedDiff = compared?.spans ?? null
   const [comparedLoading, setComparedLoading] = React.useState(false)
   const [comparedFailed, setComparedFailed] = React.useState(false)
   // Bumped by the retry affordance to force the lazy-fetch effect to
@@ -120,7 +121,7 @@ export function BlockHistoryItem({
   // when the entry's seq changes (e.g. parent renders a different row
   // into this slot under the same React key — defensive, not expected).
   //
-  // The early-return guards (comparedDiff / comparedFailed) and
+  // The early-return guards (compared / comparedFailed) and
   // comparedLoading are intentionally NOT in the dep array — they are
   // SET by this effect, and including them creates a self-cancelling
   // loop: `setComparedLoading(true)` schedules a re-render, the effect
@@ -136,10 +137,10 @@ export function BlockHistoryItem({
   // the spinner stuck on subsequent re-expand.
   React.useEffect(() => {
     if (!isExpanded || !isRestorable) return
-    if (comparedDiff != null || comparedFailed) return
+    if (compared?.writes === writes || comparedFailed) return
     let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the `computeBlockVsCurrentDiff` IPC this effect dispatches; the diff comes from the backend, not from props; see #4407
-    setComparedLoading(true)
+    setComparedLoading(compared === null)
     commands
       .computeBlockVsCurrentDiff(blockId, entry.created_at, entry.seq)
       .then((res) => {
@@ -173,7 +174,7 @@ export function BlockHistoryItem({
       // flag.
       setComparedLoading(false)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- comparedDiff and comparedFailed are set by this effect; listing them cancels its own fetch (see above)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- compared and comparedFailed are set by this effect; listing them cancels its own fetch (see above)
   }, [isExpanded, isRestorable, blockId, entry.seq, t, retryNonce, writes])
 
   // Clear the failure guard (and any stale diff) and bump the nonce so

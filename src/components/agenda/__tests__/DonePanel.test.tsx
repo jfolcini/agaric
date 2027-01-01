@@ -26,6 +26,7 @@ import { makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { toast } from '@/__tests__/mocks/sonner'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -506,6 +507,29 @@ describe('DonePanel', () => {
         { kind: 'active', space_id: 'SPACE_1' },
       )
     })
+  })
+
+  it('keeps the pages loaded when a text changes, and shows what each now reads', async () => {
+    const user = userEvent.setup()
+    let second = 'second block'
+    mockedQueryByProperty.mockImplementation(async ({ cursor }: { cursor: string | null }) => ({
+      items: [
+        cursor === null
+          ? makeBlock({ id: 'B1', content: 'first block' })
+          : makeBlock({ id: 'B2', content: second }),
+      ],
+      next_cursor: cursor === null ? 'cursor_page2' : null,
+      has_more: cursor === null,
+      total_count: null,
+    }))
+    render(<DonePanel date="2025-06-15" />)
+    await user.click(await screen.findByRole('button', { name: /load more completed items/i }))
+    expect(await screen.findByText('second block')).toBeInTheDocument()
+
+    second = 'second block, rewritten'
+    act(() => recordGraphStructureChange())
+    expect(await screen.findByText('second block, rewritten')).toBeInTheDocument()
+    expect(screen.getByText('first block')).toBeInTheDocument()
   })
 
   it('loads more, and opens no task, on Enter on the button (#8049)', async () => {

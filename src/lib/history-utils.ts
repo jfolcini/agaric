@@ -64,9 +64,12 @@ const EDIT_GROUP_MS = 5 * 60_000
 /**
  * `entries`, newest first, with the edits that one spell of typing saved put together, and those of
  * one revert, written at once. A row that held a revert and what it reverted, itself a revert or
- * not, would revert to no change.
+ * not, would revert to no change. One that `startsRow` joins none newer than itself.
  */
-export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
+export function groupEdits(
+  entries: readonly HistoryEntry[],
+  startsRow: (entry: HistoryEntry) => boolean = () => false,
+): HistoryEntry[][] {
   const groups: HistoryEntry[][] = []
   for (const entry of entries) {
     const group = groups.at(-1)
@@ -81,7 +84,8 @@ export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       newest.created_at - entry.created_at <=
         (entry.is_undo ? UNDO_GROUP_WINDOW_MS : EDIT_GROUP_MS) &&
       blockId !== null &&
-      blockId === changedBlockId(newest)
+      blockId === changedBlockId(newest) &&
+      !startsRow(entry)
     ) {
       ;(group as HistoryEntry[]).push(entry)
     } else groups.push([entry])

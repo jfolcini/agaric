@@ -12,6 +12,7 @@ import { DayDone } from '@/components/journal/DayDone'
 import { pressRow, releaseRows } from '@/hooks/pressed-rows'
 import type { QueryByPropertyRequest } from '@/lib/bindings'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
@@ -54,6 +55,27 @@ describe('DayDone', () => {
     await user.click(fold)
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('reads a finished task’s new text in place', async () => {
+    const user = userEvent.setup()
+    let content = 'Did it'
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        query_by_property: () => ({
+          items: [makeBlockRow({ id: 'A', content, todo_state: 'DONE' })],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        }),
+        batch_resolve: () => [],
+      }),
+    )
+    render(<DayDone dateStr="2025-01-15" pageId={null} />)
+    await user.click(await screen.findByRole('button', { name: 'Completed 1' }))
+    content = 'Did all of it'
+    act(() => recordGraphStructureChange())
+    expect(await screen.findByText('Did all of it')).toBeInTheDocument()
   })
 
   it('keeps a task just opened again in its place until the hold ends', async () => {

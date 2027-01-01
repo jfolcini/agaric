@@ -13,6 +13,7 @@
  * load of its store), and the space list, which only a peer changes.
  */
 
+import { readAgain } from '@/hooks/useInvalidateOnCounter'
 import { recordAttachmentInvalidation } from '@/lib/attachment-invalidation'
 import type { ChangeDomain } from '@/lib/bindings'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
@@ -29,6 +30,8 @@ export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
 export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
 export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
 export const TAG_FIELDS_QUERY_ROOT = 'tagProperties'
+export const PAGE_HISTORY_QUERY_ROOT = 'pageHistory'
+export const BLOCK_HISTORY_QUERY_ROOT = 'blockHistory'
 
 /**
  * Mark the Pages list stale: after any local write (the change feed's
@@ -39,6 +42,12 @@ export const TAG_FIELDS_QUERY_ROOT = 'tagProperties'
  */
 export function invalidatePageBrowserData(): void {
   void queryClient.invalidateQueries({ queryKey: [PAGE_BROWSER_QUERY_ROOT] })
+}
+
+/** The open History list and a block's: every op is an entry, whatever its domain. */
+function invalidateHistory(): void {
+  readAgain([PAGE_HISTORY_QUERY_ROOT])
+  readAgain([BLOCK_HISTORY_QUERY_ROOT])
 }
 
 /** The fields and defaults a tag gives, which are properties of the tag. */
@@ -60,8 +69,9 @@ function invalidateBlockQueries(): void {
 /**
  * The caches each change domain can stale, for the change feed's
  * `blocks:changed`, which names the domains of the local commits it covers.
- * The Pages list is in every domain an op can carry: a row shows its page's
- * own task fields and the time of the newest op on any block of the page.
+ * The Pages list and History are in every domain an op can carry: a row shows
+ * its page's own task fields and the time of the newest op on any block of the
+ * page, and History lists the ops.
  */
 const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
   // Links: the Graph, the references panels and query blocks. Pages: the Pages
@@ -72,6 +82,7 @@ const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
     invalidatePageBrowserData,
     invalidateCalendarPageDates,
     invalidateBlockQueries,
+    invalidateHistory,
   ],
   // Task state and dates: the agenda, Due, Done and Unfinished panels, search;
   // and the property key and value lists, and the open page's own properties.
@@ -80,14 +91,20 @@ const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
     invalidatePropertyCaches,
     invalidatePageBrowserData,
     invalidateTagFields,
+    invalidateHistory,
   ],
   // The space's definitions, which `invalidatePropertyCaches` also drops.
   property_defs: [invalidatePropertyCaches],
   // Page and tag names: the `[[` and `#` pickers, tag views, and the bookmark
   // list (`src/lib/starred-pages.ts`); a title is also a journal date.
-  names: [invalidateNameCaches, invalidatePageBrowserData, invalidateCalendarPageDates],
+  names: [
+    invalidateNameCaches,
+    invalidatePageBrowserData,
+    invalidateCalendarPageDates,
+    invalidateHistory,
+  ],
   // Attachment lists and badges, which re-read only on this signal.
-  attachments: [recordAttachmentInvalidation, invalidatePageBrowserData],
+  attachments: [recordAttachmentInvalidation, invalidatePageBrowserData, invalidateHistory],
 }
 
 const ALL_DOMAINS = Object.keys(DOMAIN_INVALIDATIONS) as ChangeDomain[]

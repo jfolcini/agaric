@@ -5,25 +5,20 @@
  * projected) and their state management. Returns fetched data, loading states,
  * page titles, and a loadMore function.
  *
- * Deliberately not a `useInfiniteQuery` wrapper like the other paginated
- * panels (HistoryView / HistoryPanel / DonePanel each drive a single cursor
- * list): this hook is a multi-source coordinator.
- *  - It runs distinct fetches (the day's agenda rows, the open tasks,
- *    projected agenda), merging all of their parent-title resolutions into a
- *    single shared `pageTitles` map.
- *  - `projected` uses a module-level 30s TTL cache keyed by space+date, and
- *    the open tasks are read to the end, so neither is a cursor list.
- * Routing only the main-blocks sub-fetch through a query would fracture this
- * coordinated state into a hybrid. The hook carries its own request-id
- * stale-guard.
+ * The projected entries have a module-level 30s TTL cache keyed by space+date,
+ * which a change to a task or a text clears.
  */
 
-import type { Dispatch, SetStateAction } from 'react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
+import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
@@ -32,6 +27,7 @@ import { commands } from '@/lib/bindings'
 import { collectResolveIds } from '@/lib/block-refs'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { queryClient } from '@/lib/query-client'
 import { listBlocksLimit, listProjectedAgendaLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { resolveTitles } from '@/stores/resolve-titles'
@@ -47,11 +43,11 @@ interface ProjectedCacheEntry {
 
 const projectedCache = new Map<string, ProjectedCacheEntry>()
 /**
- * The block-property key `projectedCache` was last checked against. At module
- * scope with the cache, so a property change made while no Due panel was
- * mounted still clears it at the next mount.
+ * The count of changes `projectedCache` was last checked against. At module
+ * scope with the cache, so a change made while no Due panel was mounted still
+ * clears it at the next mount.
  */
-let projectedCacheInvalidationKey = 0
+let projectedCacheChanges = 0
 
 /** @internal — exported for test isolation only. */
 export function clearProjectedCache(): void {
@@ -106,21 +102,28 @@ function listBlocksForAgenda(
     .then(unwrap)
 }
 
-/**
- * Shared tail of the "fetch → filter → resolve → merge titles" effects
- * in this hook: resolves `ids` and, unless `isStale()` after the await,
- * merges the titles into the shared map.
- */
-export async function resolveAndMergeTitles(
-  ids: string[],
+type DayPage = PageResponse<BlockRow> & { titles: Map<string, string> }
+
+/** A page of the day's rows with the titles they name: none when those cannot be read. */
+async function readDayPage(
+  date: string,
+  cursor: string | undefined,
   spaceId: string | null,
-  isStale: () => boolean,
-  setPageTitles: Dispatch<SetStateAction<Map<string, string>>>,
-): Promise<void> {
-  if (ids.length === 0 || spaceId == null) return
-  const titles = await resolveTitles(spaceId, ids)
-  if (isStale()) return
-  setPageTitles((prev) => new Map([...prev, ...titles]))
+): Promise<DayPage> {
+  const page = await listBlocksForAgenda(date, cursor, 50, spaceId)
+  const items = nonEmpty(page.items)
+  let titles = new Map<string, string>()
+  try {
+    titles = await readTitles(items, spaceId)
+  } catch (err) {
+    logger.warn('useDuePanelData', 'block title fetch failed', { date }, err)
+  }
+  return { ...page, items, titles }
+}
+
+async function readTitles(rows: BlockRow[], spaceId: string | null): Promise<Map<string, string>> {
+  const ids = collectResolveIds(rows)
+  return ids.length === 0 || spaceId == null ? new Map() : resolveTitles(spaceId, ids)
 }
 
 export interface UseDuePanelDataOptions {
@@ -150,7 +153,7 @@ export interface UseDuePanelDataReturn {
   readFailed: boolean
   /** The page is today's or a later one's, which list every open task under tabs. */
   fromToday: boolean
-  /** Some of the day's rows are not read yet, or are being read again. */
+  /** Some of the day's rows are not read yet. */
   unread: boolean
   loadMore: () => void
 }
@@ -162,24 +165,11 @@ export function useDuePanelData({
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const { invalidationKey } = useBlockPropertyEvents()
-  const [blocks, setBlocks] = useState<BlockRow[]>([])
-  const [loading, setLoading] = useState(false)
-  const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(false)
-  const [pageTitles, setPageTitles] = useState<Map<string, string>>(new Map())
-  // `fetchBlocks` appends to the committed list without `blocks` in its deps.
-  const blocksRef = useRef<BlockRow[]>(blocks)
-  useLayoutEffect(() => {
-    blocksRef.current = blocks
-  })
-  // Request token guarding `fetchBlocks` (loadMore) against a
-  // response for a date or space the panel has since left.
-  const requestIdRef = useRef(0)
+  const { structureKey } = useGraphStructureEvents()
   const [projectedEntries, setProjectedEntries] = useState<ActiveProjectedAgendaEntry[]>([])
+  const [projectedTitles, setProjectedTitles] = useState<Map<string, string>>(new Map())
   const [projectedLoading, setProjectedLoading] = useState(false)
-  const [readFailed, setReadFailed] = useState(false)
-  /** The list `blocks` were last read for, which a new day's first render is not. */
-  const [readList, setReadList] = useState<string | null>(null)
+  const [projectedFailed, setProjectedFailed] = useState(false)
 
   const todayStr = useToday()
   const fromToday = date >= todayStr
@@ -191,110 +181,64 @@ export function useDuePanelData({
     failed: openTasksFailed,
   } = useOpenTasks(fromToday)
 
-  const fetchBlocks = useCallback(
-    async (cursor?: string) => {
-      const myReqId = requestIdRef.current
-      setLoading(true)
-      try {
-        const resp = await listBlocksForAgenda(date, cursor, 50, currentSpaceId)
-        if (myReqId !== requestIdRef.current) return
-        const items = nonEmpty(resp.items)
-        const newBlocks = cursor ? [...blocksRef.current, ...items] : items
-        setBlocks(newBlocks)
-        setNextCursor(resp.next_cursor)
-        setHasMore(resp.has_more)
-        await resolveAndMergeTitles(
-          collectResolveIds(items),
-          currentSpaceId,
-          () => myReqId !== requestIdRef.current,
-          setPageTitles,
-        )
-      } catch (err) {
-        logger.warn('useDuePanelData', 'fetchBlocks failed', { date }, err)
-      } finally {
-        if (myReqId === requestIdRef.current) setLoading(false)
-      }
+  const queryKey = useMemo(() => ['dueAgenda', currentSpaceId, date], [currentSpaceId, date])
+  useInvalidateOnCounter(invalidationKey, queryKey)
+  useInvalidateOnGraphStructure(queryKey)
+  const {
+    data,
+    isPending,
+    isError,
+    isFetchNextPageError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery(
+    {
+      queryKey,
+      queryFn: ({ pageParam }) => readDayPage(date, pageParam, currentSpaceId),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (last) => (last.has_more ? (last.next_cursor ?? undefined) : undefined),
+      // A day it returns to is read before any of it shows.
+      gcTime: 0,
     },
-    [date, currentSpaceId],
+    queryClient,
   )
-
-  // The day and space the listed rows belong to.
-  const rowsKeyRef = useRef<string | null>(null)
-  useEffect(() => {
-    requestIdRef.current += 1
-    // oxlint-disable-next-line react/set-state-in-effect -- marks the agenda refetch in flight as date or space changes, alongside the token bump that voids stale pages; see #4407
-    setLoading(true)
-    setReadFailed(false)
-    setNextCursor(null)
-    setHasMore(false)
-    // A property change reads the same day again: its rows stay until the new
-    // page replaces them, or a panel listing only them would vanish meanwhile.
-    const rowsKey = `${currentSpaceId}|${date}`
-    if (rowsKeyRef.current !== rowsKey) {
-      rowsKeyRef.current = rowsKey
-      setBlocks([])
-      setPageTitles(new Map())
-    }
-
-    let cancelled = false
-    const doFetch = async () => {
-      try {
-        const resp = await listBlocksForAgenda(date, undefined, 50, currentSpaceId)
-        if (cancelled) return
-        const items = nonEmpty(resp.items)
-        setBlocks(items)
-        setNextCursor(resp.next_cursor)
-        setHasMore(resp.has_more)
-        await resolveAndMergeTitles(
-          collectResolveIds(items),
-          currentSpaceId,
-          () => cancelled,
-          setPageTitles,
-        )
-      } catch (err) {
-        logger.warn('useDuePanelData', 'block fetch failed', undefined, err)
-        if (!cancelled) setReadFailed(true)
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-          setReadList(rowsKey)
-        }
-      }
-    }
-    void doFetch()
-    return () => {
-      cancelled = true
-    }
-  }, [date, invalidationKey, currentSpaceId])
+  const blocks = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
+  const loadMore = useLoadMore({ data, fetchNextPage })
 
   // Fetch projected agenda entries with caching.
   // Cache key includes the active space so two
   // spaces don't share entries.
+  const changes = invalidationKey + structureKey
+  /** The day and space the entries on screen were read for. */
+  const projectedFor = useRef<string | null>(null)
   useEffect(() => {
     // No active space: nothing to project, never dispatch.
     if (currentSpaceId == null) return
     let stale = false
     const cacheKey = `${currentSpaceId}|${date}`
 
-    // Clear the projected cache only when `invalidationKey`
-    // moved since the cache was last checked, not on every effect re-run: the
-    // 30s TTL outlives date / space navigations and remounts, never a
-    // property change.
-    if (invalidationKey !== projectedCacheInvalidationKey) {
-      projectedCacheInvalidationKey = invalidationKey
+    // Clear the projected cache only when something changed since it was last
+    // checked, not on every effect re-run: the 30s TTL outlives date / space
+    // navigations and remounts, never a change.
+    if (changes !== projectedCacheChanges) {
+      projectedCacheChanges = changes
       projectedCache.clear()
     }
 
-    const resolveProjectedTitles = (entries: ActiveProjectedAgendaEntry[]) => {
-      const idsToResolve = collectResolveIds(entries.map((entry) => entry.block))
-      return resolveAndMergeTitles(idsToResolve, currentSpaceId, () => stale, setPageTitles).catch(
-        (err) => {
-          // Skip side effects (logging, toast) if the effect has unmounted.
-          if (stale) return
-          logger.warn('useDuePanelData', 'nested agenda fetch failed', undefined, err)
-          notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
-        },
-      )
+    const resolveProjectedTitles = async (entries: ActiveProjectedAgendaEntry[]) => {
+      try {
+        const titles = await readTitles(
+          entries.map((entry) => entry.block),
+          currentSpaceId,
+        )
+        if (!stale) setProjectedTitles(titles)
+      } catch (err) {
+        // Skip side effects (logging, toast) if the effect has unmounted.
+        if (stale) return
+        logger.warn('useDuePanelData', 'nested agenda fetch failed', undefined, err)
+        notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
+      }
     }
 
     // Serve cached data immediately if available
@@ -304,6 +248,8 @@ export function useDuePanelData({
       // oxlint-disable-next-line react/set-state-in-effect -- publishes a hit from the module-level 30s projected-agenda cache, an external store this render has no other access to; see #4407
       setProjectedEntries(nonEmptyEntries)
       setProjectedLoading(false)
+      setProjectedFailed(false)
+      projectedFor.current = cacheKey
       void resolveProjectedTitles(nonEmptyEntries)
       return () => {
         stale = true
@@ -317,7 +263,8 @@ export function useDuePanelData({
       setProjectedEntries(cached.entries.filter((e) => e.block.content?.trim()))
     }
 
-    setProjectedLoading(true)
+    // The same day read again keeps its rows, and is not loading.
+    if (projectedFor.current !== cacheKey) setProjectedLoading(true)
     // `listProjectedAgenda` is cursor-paginated. The Due panel only
     // needs today's projected entries, which fit comfortably under the
     // limit, so this hook is first-page-only by design — `next_cursor`
@@ -339,6 +286,7 @@ export function useDuePanelData({
           // Filter out empty-content projected entries
           const nonEmptyEntries = entries.filter((e) => e.block.content?.trim())
           setProjectedEntries(nonEmptyEntries)
+          setProjectedFailed(false)
           void resolveProjectedTitles(nonEmptyEntries)
         }
       })
@@ -348,24 +296,28 @@ export function useDuePanelData({
         // same contract as the nested handler above.
         if (stale) return
         setProjectedEntries([])
-        setReadFailed(true)
+        setProjectedFailed(true)
         notify.error(t('duePanel.loadAgendaFailed'), { id: 'due-panel-load-failed' })
       })
       .finally(() => {
-        if (!stale) setProjectedLoading(false)
+        if (stale) return
+        projectedFor.current = cacheKey
+        setProjectedLoading(false)
       })
     return () => {
       stale = true
     }
-  }, [date, t, invalidationKey, currentSpaceId])
+  }, [date, t, changes, currentSpaceId])
 
-  const loadMore = useCallback(() => {
-    if (nextCursor) {
-      void fetchBlocks(nextCursor)
-    }
-  }, [nextCursor, fetchBlocks])
-
-  const allTitles = useMemo(() => new Map([...pageTitles, ...taskTitles]), [pageTitles, taskTitles])
+  const allTitles = useMemo(
+    () =>
+      new Map([
+        ...(data?.pages.flatMap((page) => [...page.titles]) ?? []),
+        ...projectedTitles,
+        ...taskTitles,
+      ]),
+    [data, projectedTitles, taskTitles],
+  )
   const list = `${currentSpaceId}|${date}`
   const listed = useRowsInPlace(blocks, list)
   const projected = useRowsInPlace(projectedEntries, list)
@@ -384,16 +336,16 @@ export function useDuePanelData({
 
   return {
     blocks: filteredBlocks,
-    loading,
-    hasMore,
+    loading: isPending || isFetchingNextPage,
+    hasMore: hasNextPage,
     pageTitles: allTitles,
     projectedEntries: filteredProjectedEntries,
     projectedLoading,
     openTasks: filteredOpenTasks,
     openTasksLoading,
-    readFailed: readFailed || openTasksFailed,
+    readFailed: (isError && !isFetchNextPageError) || projectedFailed || openTasksFailed,
     fromToday,
-    unread: readList !== list || projectedLoading || openTasksLoading,
+    unread: isPending || projectedLoading || openTasksLoading,
     loadMore,
   }
 }

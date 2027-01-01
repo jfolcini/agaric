@@ -18,6 +18,7 @@ import type { EditGroup } from '@/components/HistoryListItem/HistoryItemCore'
 import { listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
 import { entryKey, isRevertible } from '@/hooks/useHistorySelection'
+import { isListCursorShown } from '@/hooks/useListKeyboardNavigation'
 import type { DiffSpan, HistoryEntry, ResolvedBlock } from '@/lib/bindings'
 import { displayPageTitle } from '@/lib/date-utils'
 import { changedBlockId } from '@/lib/history-utils'
@@ -37,10 +38,12 @@ export interface HistoryListViewProps {
   diffCache: Map<string, DiffSpan[]>
   loadingDiffs: Set<string>
   listRef: React.RefObject<HTMLDivElement | null>
-  /** The key of the first row before a revert, which put its own changes above it; the list then keeps its place. */
-  newestBefore: React.RefObject<string | null>
-  /** `added` rows came in above the others. */
-  onRowsAdded: (added: number) => void
+  /** The filter and scope `entries` were read for: within one, rows that come in leave the others in place. */
+  list: string | undefined
+  /** Whether a row is ticked or its diff is open. */
+  rowHeld: boolean
+  /** The cursor's row is now at `index`. */
+  onCursorRowMoved: (index: number) => void
   hasMore: boolean
   loading: boolean
   onLoadMore: () => void
@@ -80,8 +83,9 @@ export function HistoryListView({
   diffCache,
   loadingDiffs,
   listRef,
-  newestBefore,
-  onRowsAdded,
+  list,
+  rowHeld,
+  onCursorRowMoved,
   hasMore,
   loading,
   onLoadMore,
@@ -131,30 +135,47 @@ export function HistoryListView({
     },
   })
 
+  const virtualItems = virtualizer.getVirtualItems()
+
+  // Changes that come in above the rows leave them where they are: the scroll moves by as much as
+  // the first row in view did, and the cursor goes with its row. At the top with no row in use, the
+  // new ones show.
   const scrolledIndexRef = useRef(focusedIndex)
-  const seenRef = useRef(entries)
+  const seenRef = useRef({ entries, list, rows: virtualItems })
   useLayoutEffect(() => {
-    if (seenRef.current === entries) return
-    seenRef.current = entries
-    const newest = newestBefore.current
-    if (newest === null) return
-    newestBefore.current = null
-    // The rows read again after a revert are not ones *Load more* brought.
+    const seen = seenRef.current
+    seenRef.current = { entries, list, rows: virtualItems }
+    const newest = seen.entries[0]
+    if (seen.entries === entries || seen.list !== list || !newest || !entries[0]) return
+    if (entryKey(entries[0]) === entryKey(newest)) return
+    // They are not ones *Load more* brought.
     prevLoadedRef.current = loadedCount
-    const added = entries.findIndex((entry) => {
-      const group = groups.get(entryKey(entry))
-      const parts = group && !group.open ? group.parts : [entry]
-      return parts.some((part) => entryKey(part) === newest)
-    })
-    if (added <= 0) return
-    const list = listRef.current
-    if (list && list.scrollTop > 0) {
-      list.scrollTop += virtualizer.measurementsCache[added]?.start ?? 0
+    const rowOf = new Map(
+      entries.flatMap((entry, index) => {
+        const group = groups.get(entryKey(entry))
+        const parts = group && !group.open ? group.parts : [entry]
+        return parts.map((part) => [entryKey(part), index] as const)
+      }),
+    )
+    const indexNow = (index: number): number | undefined => {
+      const entry = seen.entries[index]
+      return entry && rowOf.get(entryKey(entry))
     }
+    const viewport = listRef.current
+    const cursorInUse = focusedIndex > 0 || (focusedIndex === 0 && isListCursorShown())
+    if (viewport && (viewport.scrollTop > 0 || rowHeld || cursorInUse)) {
+      const inView = seen.rows.find(
+        (row) => row.end > viewport.scrollTop && indexNow(row.index) !== undefined,
+      )
+      const now = inView && virtualizer.measurementsCache[indexNow(inView.index) ?? 0]
+      if (now) viewport.scrollTop += now.start - inView.start
+    }
+    const cursor = cursorInUse ? indexNow(focusedIndex) : undefined
+    if (cursor === undefined || cursor === focusedIndex) return
     // The cursor stays on its row, which is no move to scroll to.
-    if (scrolledIndexRef.current >= 0) scrolledIndexRef.current += added
-    onRowsAdded(added)
-  }, [entries, groups, loadedCount, newestBefore, listRef, virtualizer, onRowsAdded])
+    scrolledIndexRef.current = cursor
+    onCursorRowMoved(cursor)
+  })
 
   // Keep the keyboard-focused row in view (mirrors TrashListView). A jump
   // (End / PageDown) can land outside the mounted window, where a DOM lookup
@@ -172,8 +193,6 @@ export function HistoryListView({
     virtualizer.scrollToIndex(focusedIndex, { align: 'auto' })
     revealPendingRef.current = true
   }, [focusedIndex, entries.length, virtualizer])
-
-  const virtualItems = virtualizer.getVirtualItems()
 
   // `scrollToIndex` scrolls only the list, whose bottom can sit below the page
   // fold (mirrors VirtualizedResultListbox). Once the row is mounted, scroll the

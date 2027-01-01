@@ -15,7 +15,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -24,9 +24,13 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { HistoryFilterBar } from '@/components/history/HistoryFilterBar'
 import { BlockHistoryItem } from '@/components/HistoryListItem'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { BLOCK_HISTORY_QUERY_ROOT } from '@/hooks/derived-caches'
+import { useRowsInPlace } from '@/hooks/pressed-rows'
 import { offerUndo } from '@/hooks/undo-message'
+import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
 import { useHistoryDiffToggle } from '@/hooks/useHistoryDiffToggle'
 import { entryKey } from '@/hooks/useHistorySelection'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { unwrap } from '@/lib/app-error'
 import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -88,9 +92,11 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   const { diffCache, loadingDiffs, handleToggleDiff } = useHistoryDiffToggle<string>(entryKey)
   // Counts what this panel wrote to the block, after which every comparison with its text is stale.
   const [writes, setWrites] = useState(0)
+  // And what was written anywhere else, this block perhaps among it.
+  const { structureKey } = useGraphStructureEvents()
   const reloadHistory = useCallback(() => {
     setWrites((n) => n + 1)
-    void queryClient.invalidateQueries({ queryKey: ['blockHistory', blockId] })
+    void queryClient.invalidateQueries({ queryKey: [BLOCK_HISTORY_QUERY_ROOT, blockId] })
   }, [blockId])
   const listRef = useRef<HTMLUListElement | null>(null)
   // Ref attached to the currently-expanded row's primary `Restore` button;
@@ -112,8 +118,11 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // backend, so entries arrive pre-filtered. The client is passed EXPLICITLY as
   // the 2nd arg so no `QueryClientProvider` ancestor is required.
   // `getBlockHistory` takes no AbortSignal, so none is forwarded.
+  const queryKey = [BLOCK_HISTORY_QUERY_ROOT, blockId, opTypeFilter]
   const {
-    data,
+    data: read,
+    isLoading,
+    isPlaceholderData,
     isFetching,
     isError,
     errorUpdatedAt,
@@ -122,7 +131,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
     isFetchingNextPage,
   } = useInfiniteQuery(
     {
-      queryKey: ['blockHistory', blockId, opTypeFilter],
+      queryKey,
       queryFn: async ({ pageParam }): Promise<PageResponse<HistoryEntry>> => {
         // `enabled` gates the fetch on a non-null blockId, so this guard is
         // only a type-narrowing safety net — the query never runs when
@@ -150,15 +159,29 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   )
 
   // Flatten the page list into the single entries array the panel renders.
+  const data = useRowsInPlace(read, queryKey.join('|'))
   const entries = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  // `loading` is true during ANY in-flight fetch (initial AND load-more): it
-  // drives both the skeleton and the LoadMoreButton's busy state, which
-  // `isLoading` would not (it is false during load-more).
-  const loading = isFetching
+  // The first read and a Load more: rows read again for a change stay as they are.
+  const loading = isLoading || isPlaceholderData || isFetchingNextPage
   const hasMore = hasNextPage
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data: read, fetchNextPage })
+
+  // An entry that comes in on top leaves the open row, and a list scrolled down, where they are.
+  const placedRef = useRef<{ entries: HistoryEntry[]; row: HTMLElement; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const placed = placedRef.current
+    const viewport = list?.closest('[data-slot="scroll-area-viewport"]')
+    if (viewport && placed?.row.isConnected && placed.entries !== entries) {
+      if (viewport.scrollTop > 0 || placed.row.dataset['entryKey'] === expandedKey) {
+        viewport.scrollTop += placed.row.offsetTop - placed.top
+      }
+    }
+    const row =
+      list?.querySelector<HTMLElement>(`[data-entry-key="${expandedKey}"]`) ??
+      list?.querySelector<HTMLElement>('[data-entry-key]')
+    placedRef.current = row ? { entries, row, top: row.offsetTop } : null
+  })
 
   // Toast on EACH failed load (initial and every load-more). TanStack keeps
   // `isError` latched `true` across consecutive same-key failures, so keying
@@ -430,7 +453,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- intentional keyboard-event delegation: arrow/enter keys bubble up from the focused row buttons to drive list navigation. The interactive controls are the row <button>s; the <ul> only routes keys, so it must not claim an interactive role.
           <ul
             ref={listRef}
-            className="history-list space-y-0 list-none p-0 m-0 focus:outline-none"
+            className="history-list space-y-0 list-none p-0 m-0 focus:outline-none [overflow-anchor:none]"
             // List-level keydown handler; tabIndex=-1 keeps the list outside
             // the tab order while still accepting keys delegated from rows.
             tabIndex={-1}
@@ -447,7 +470,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
                   entry={entry}
                   index={i}
                   isExpanded={isExpanded}
-                  writes={writes}
+                  writes={writes + structureKey}
                   isLoadingDiff={loadingDiffs.has(key)}
                   diffSpans={diffCache.get(key)}
                   onExpandToggle={handleExpandToggle}

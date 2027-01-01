@@ -36,19 +36,20 @@ const NO_GROUPS: ReadonlyMap<string, EditGroup> = new Map()
 /** Wrapper owning the list ref so `entries` can be driven via `rerender`. */
 function Harness({
   entries,
-  newestBefore = null,
-  onRowsAdded = vi.fn(),
+  list = 'all',
+  rowHeld = false,
+  onCursorRowMoved = vi.fn(),
   groups = NO_GROUPS,
   focusedIndex = -1,
 }: {
   entries: HistoryEntry[]
-  newestBefore?: string | null
-  onRowsAdded?: (added: number) => void
+  list?: string
+  rowHeld?: boolean
+  onCursorRowMoved?: (index: number) => void
   groups?: ReadonlyMap<string, EditGroup>
   focusedIndex?: number
 }) {
   const listRef = useRef<HTMLDivElement | null>(null)
-  const newestBeforeRef = useRef(newestBefore)
   return (
     <HistoryListView
       entries={entries}
@@ -62,8 +63,9 @@ function Harness({
       diffCache={new Map()}
       loadingDiffs={new Set()}
       listRef={listRef}
-      newestBefore={newestBeforeRef}
-      onRowsAdded={onRowsAdded}
+      list={list}
+      rowHeld={rowHeld}
+      onCursorRowMoved={onCursorRowMoved}
       hasMore={false}
       loading={false}
       onLoadMore={vi.fn()}
@@ -125,52 +127,80 @@ describe('HistoryListView live region (#2245)', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''))
   })
 
-  it('keeps its place when a revert adds its own changes on top', () => {
-    const onRowsAdded = vi.fn()
+  it('keeps its place and the cursor its row when changes come in on top', () => {
+    const onCursorRowMoved = vi.fn()
     const all = makeEntries(5)
-    const shown = { newestBefore: 'DEVICE01:3', onRowsAdded }
+    const shown = { focusedIndex: 1, onCursorRowMoved }
     const { rerender } = render(<Harness entries={all.slice(2)} {...shown} />)
     const list = screen.getByRole('grid')
     list.scrollTop = 100
 
     rerender(<Harness entries={all} {...shown} />)
-    expect(onRowsAdded).toHaveBeenCalledExactlyOnceWith(2)
-    expect(list.scrollTop).toBeGreaterThan(100)
+    expect(onCursorRowMoved).toHaveBeenCalledExactlyOnceWith(3)
+    expect(list.scrollTop).toBe(100 + 2 * 64)
     expect(screen.getByRole('status')).toHaveTextContent('')
 
-    // Only the reload after the revert moves the list, not every later one.
-    rerender(<Harness entries={[...all]} {...shown} />)
-    expect(onRowsAdded).toHaveBeenCalledTimes(1)
+    // The same rows read again move nothing.
+    rerender(<Harness entries={[...all]} {...shown} focusedIndex={3} />)
+    expect(onCursorRowMoved).toHaveBeenCalledTimes(1)
+    expect(list.scrollTop).toBe(100 + 2 * 64)
   })
 
-  it('stays where it is on Load more, once a revert’s reload no longer holds its old newest row', () => {
-    const onRowsAdded = vi.fn()
+  it('at the top shows what comes in, but under a row in use', () => {
+    const all = makeEntries(5)
+    const { rerender } = render(<Harness entries={all.slice(2)} focusedIndex={0} />)
+    const list = screen.getByRole('grid')
+    rerender(<Harness entries={all.slice(1)} focusedIndex={0} />)
+    expect(list.scrollTop).toBe(0)
+    rerender(<Harness entries={all} focusedIndex={0} rowHeld />)
+    expect(list.scrollTop).toBe(64)
+  })
+
+  it('starts another filter’s rows where they are, moving neither scroll nor cursor', () => {
+    const onCursorRowMoved = vi.fn()
+    const all = makeEntries(5)
+    const shown = { focusedIndex: 1, onCursorRowMoved }
+    const { rerender } = render(<Harness entries={all.slice(2)} {...shown} />)
+    const list = screen.getByRole('grid')
+    list.scrollTop = 100
+    rerender(<Harness entries={all} list="edits" {...shown} />)
+    expect(list.scrollTop).toBe(100)
+    expect(onCursorRowMoved).not.toHaveBeenCalled()
+  })
+
+  it('stays where it is on Load more, once a re-read no longer holds its old newest row', () => {
+    const onCursorRowMoved = vi.fn()
     const all = makeEntries(6)
-    const shown = { newestBefore: 'DEVICE01:5', onRowsAdded }
-    const { rerender } = render(<Harness entries={all.slice(4)} {...shown} />)
-    rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
+    const { rerender } = render(<Harness entries={all.slice(4)} {...{ onCursorRowMoved }} />)
+    rerender(<Harness entries={all.slice(0, 3)} {...{ onCursorRowMoved }} />)
     expect(screen.getByRole('status')).toHaveTextContent('')
-    rerender(<Harness entries={all} {...shown} />)
-    expect(onRowsAdded).not.toHaveBeenCalled()
+    rerender(<Harness entries={all} {...{ onCursorRowMoved }} />)
+    expect(onCursorRowMoved).not.toHaveBeenCalled()
   })
 
-  it('counts what Load more brings after a revert under a full first page', () => {
+  it('counts what Load more brings after a change came in over a full first page', () => {
     const all = makeEntries(6)
-    const shown = { newestBefore: 'DEVICE01:2' }
-    const { rerender } = render(<Harness entries={all.slice(1, 4)} {...shown} />)
-    rerender(<Harness entries={all.slice(0, 3)} {...shown} />)
-    rerender(<Harness entries={all} {...shown} />)
+    const { rerender } = render(<Harness entries={all.slice(1, 4)} />)
+    rerender(<Harness entries={all.slice(0, 3)} />)
+    rerender(<Harness entries={all} />)
     expect(screen.getByRole('status')).toHaveTextContent('Loaded 3 more entries')
   })
 
-  it('counts the rows added above an edit of an open group, not above the group', () => {
-    const onRowsAdded = vi.fn()
-    const all = makeEntries(4)
-    const groups = new Map([['DEVICE01:1', { parts: all.slice(0, 3), open: true }]])
-    const shown = { newestBefore: 'DEVICE01:2', onRowsAdded, groups }
-    const { rerender } = render(<Harness entries={all.slice(1)} {...shown} />)
-    rerender(<Harness entries={all} {...shown} />)
-    expect(onRowsAdded).toHaveBeenCalledWith(1)
+  it('finds the cursor’s edit in the row of several that it joined', () => {
+    const onCursorRowMoved = vi.fn()
+    const all = makeEntries(5)
+    const shown = { focusedIndex: 1, onCursorRowMoved }
+    const { rerender } = render(<Harness entries={all.slice(2)} {...shown} />)
+    // 1 alone, then 2, 3 and 4 in one row.
+    const groups = new Map([['DEVICE01:2', { parts: all.slice(1, 4), open: false }]])
+    rerender(
+      <Harness entries={[all[0], all[1], all[4]] as HistoryEntry[]} groups={groups} {...shown} />,
+    )
+    expect(onCursorRowMoved).not.toHaveBeenCalled()
+    rerender(
+      <Harness entries={[all[4], all[0], all[1]] as HistoryEntry[]} groups={groups} {...shown} />,
+    )
+    expect(onCursorRowMoved).toHaveBeenCalledExactlyOnceWith(2)
   })
 
   it('says nothing of a load when a row of several edits opens', () => {
