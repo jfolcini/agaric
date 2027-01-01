@@ -79,7 +79,6 @@ dependencies = [
  "gtk",
  "insta",
  "libc",
- "notify-rust",
  "objc2",
  "objc2-app-kit",
  "proptest",
@@ -120,6 +119,7 @@ dependencies = [
  "url",
  "webkit2gtk",
  "windows",
+ "zbus",
 ]
 
 [[package]]
