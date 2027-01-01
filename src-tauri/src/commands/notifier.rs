@@ -136,7 +136,9 @@ pub(crate) async fn notify_task_inner<R: tauri::Runtime>(
                 .as_deref()
                 .unwrap_or(reminders::DEFAULT_CHANNEL_NAME);
             create_reminder_channel(app, channel_name)?;
-            builder = builder.channel_id(REMINDER_CHANNEL_ID);
+            builder = builder
+                .channel_id(REMINDER_CHANNEL_ID)
+                .icon(NOTIFICATION_ICON);
         }
         builder.show().map_err(|e| {
             AppError::InvalidOperation(format!("failed to dispatch OS notification: {e}"))
@@ -152,6 +154,12 @@ pub(crate) async fn notify_task_inner<R: tauri::Runtime>(
 /// existing channel's importance, so changing it means a new id.
 #[cfg(target_os = "android")]
 const REMINDER_CHANNEL_ID: &str = "reminders";
+
+/// The drawable in the status bar and on the notification. Without one the
+/// plugin shows Android's own "i" in a circle. A reminder set as an alarm
+/// names it in `src/hooks/useAndroidReminders.ts`.
+#[cfg(target_os = "android")]
+const NOTIFICATION_ICON: &str = "ic_notification";
 
 /// Create the reminder channel. Creating one that exists changes nothing the
 /// user set, only its name, so it runs before every notification instead of

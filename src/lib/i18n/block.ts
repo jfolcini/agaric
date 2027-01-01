@@ -438,7 +438,7 @@ export const block: Record<string, string> = {
   // as plain text; {{lines}} = those lines, separated by commas; {{date}} = a date, 2026-11-26.
   'blockTree.propertyKeptAsText': 'Kept as text: {{lines}}',
   'blockTree.dateKeptAsText': 'Kept as text: {{lines}}. Write a date as {{date}}.',
-  'blockTree.pasteKeptAsText': 'Some of the paste was kept as text',
+  'blockTree.pasteDiffers': 'Some of the paste differs from the original',
 
   // Translators: Screen-reader label while a page's blocks load.
   'blockTree.loadingLabel': 'Loading blocks',

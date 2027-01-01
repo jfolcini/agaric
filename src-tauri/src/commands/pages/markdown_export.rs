@@ -180,15 +180,24 @@ pub(super) enum PageRead {
     /// An export: the attachments, the page's own properties, aliases and
     /// tags, and the titles of the pages ref-typed property values name.
     Export,
-    /// The buffer, the clipboard and a buffer save: the page's own
-    /// properties, aliases and tags, and the names a block and a
+    /// The buffer, the page an MCP agent reads and a buffer save: the page's
+    /// own properties, aliases and tags, and the names a block and a
     /// ref-typed value may be written with.
     Buffer,
+    /// The clipboard: the buffer's reads and the attachments.
+    Clipboard,
     /// A duplicate, which writes every id raw: nothing more.
     Duplicate,
     /// The mirror's file: the buffer's reads and the blocks something
     /// addresses, which alone carry an anchor.
     File,
+}
+
+impl PageRead {
+    /// Whether ids are written as names, for a reader that looks them up again.
+    fn writes_names(self) -> bool {
+        matches!(self, Self::Buffer | Self::Clipboard | Self::File)
+    }
 }
 
 /// How a render writes a page's block tree, each block laid out as a Document
@@ -316,8 +325,8 @@ pub(super) fn render_page_document_spans(data: &PageExportData) -> (String, Vec<
 
 /// Writes one block where `layout` places it ([`DocumentLayout::place`]),
 /// then, at its text's column, the reserved-column task metadata, the block's
-/// custom `key:: value` properties, and its non-inline attachments, which an
-/// export's read alone loads. The orphan safety net renders a stray through this same path
+/// custom `key:: value` properties, and its attachments, which the reads of an
+/// export and the clipboard alone load. The orphan safety net renders a stray through this same path
 /// at depth 0, so a stray and a walked block cannot drift apart.
 fn render_block(
     output: &mut String,
@@ -382,10 +391,15 @@ fn render_block(
         output.push_str(&format!("{prop_indent}{}:: {value}\n", prop.key));
     }
 
-    // The block's own files, those its text does not link, as
-    // one `attachments::` line, which an import reads back as
-    // the block's attachments.
-    let links = scoped_attachment_links(&id, content, data);
+    // The block's own files as one `attachments::` line, which an import reads
+    // back as the block's attachments: those its text does not link, and in a
+    // block copy all, as its paste makes a file of its own of each.
+    let linked = if mode.anchors == Anchors::Needed {
+        ""
+    } else {
+        content
+    };
+    let links = scoped_attachment_links(&id, linked, data);
     if !links.is_empty() {
         output.push_str(&format!(
             "{prop_indent}attachments:: {}\n",
@@ -395,8 +409,8 @@ fn render_block(
 }
 
 /// The block `id`'s attachments that `content` does not already link as an
-/// `attachment:<id>` token, each as a `[name](attachment:<id>)` link. Only
-/// an export's read loads them: in the buffer, attachments have their own UI.
+/// `attachment:<id>` token, each as a `[name](attachment:<id>)` link. The
+/// buffer's read loads none: there, attachments have their own UI.
 fn scoped_attachment_links(id: &str, content: &str, data: &PageExportData) -> Vec<String> {
     data.attachments_by_block
         .get(id)
@@ -1857,11 +1871,11 @@ pub(super) fn render_clipboard_source(
 
 /// Leave out of the blocks' properties the app's keys `read` does not write. A
 /// PDF highlight's place in its file: the buffer and the mirror's file
-/// leave it out, so their save keeps it, while a duplicate points back to the
-/// same page and the export writes it. A canvas's keys: only a
+/// leave it out, so their save keeps it, while a duplicate points to the same
+/// page of its file and the export writes it. A canvas's keys: only a
 /// duplicate writes them.
 fn drop_app_keys(properties: &mut HashMap<String, Vec<FrontmatterRow>>, read: PageRead) {
-    let pdf = matches!(read, PageRead::Buffer | PageRead::File);
+    let pdf = read.writes_names();
     let canvas = read != PageRead::Duplicate;
     for rows in properties.values_mut() {
         rows.retain(|prop| {
@@ -1883,7 +1897,7 @@ pub(super) async fn load_page_export_data(
     let front_matter = read != PageRead::Duplicate;
     let page = load_page_row(conn, page_id).await?;
     let descendants = load_descendants(conn, page_id).await?;
-    let attachments_by_block = if export {
+    let attachments_by_block = if export || read == PageRead::Clipboard {
         load_attachments(conn, page_id, &descendants).await?
     } else {
         HashMap::new()
@@ -1930,7 +1944,7 @@ pub(super) async fn load_page_export_data(
     } else {
         (Vec::new(), Vec::new())
     };
-    let name_snapshot = if matches!(read, PageRead::Buffer | PageRead::File) {
+    let name_snapshot = if read.writes_names() {
         load_page_name_snapshot(conn, &page.id, &contents, &refs, &ref_titles, headings).await?
     } else {
         NameSnapshot::default()

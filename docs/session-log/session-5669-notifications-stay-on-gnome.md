@@ -1,4 +1,4 @@
-# Session 5668 — a notification that stays on GNOME
+# Session 5669 — a notification that stays on GNOME
 
 #8259, in 1.1.2, seen on GNOME 46.
 

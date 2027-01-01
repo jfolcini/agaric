@@ -1,10 +1,10 @@
 /**
- * Tests for the folder imports: the desktop app picks the folder in the
- * system's dialog and reads it from disk, a phone opens the browser's folder
- * picker; and restoring a whole-vault export, where a folder
- * pick of an unzipped *Export all spaces* ZIP lists its spaces in one dialog,
- * and on a confirm imports each space folder into the live space of its name,
- * created when there is none. The backend is a small in-test fake, so each
+ * Tests for the folder imports: the app picks the folder in the system's
+ * dialog and reads its files from there, on a phone as on a desktop; and
+ * restoring a whole-vault export, where a folder pick of an unzipped
+ * *Export all spaces* ZIP lists its spaces in one dialog, and on a confirm
+ * imports each space folder into the live space of its name, created when
+ * there is none. The backend is a small in-test fake, so each
  * test re-reads the spaces, pages and definitions the run left behind.
  */
 
@@ -136,6 +136,10 @@ beforeEach(() => {
   })
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 function file(text: string, path: string): File {
   const f = new File([text], path.slice(path.lastIndexOf('/') + 1))
   Object.defineProperty(f, 'webkitRelativePath', { value: `Vault/${path}` })
@@ -175,7 +179,11 @@ describe.each([
   ['folder', 'import-folder-button', 'import-folder-input'],
   ['Obsidian vault', 'import-obsidian-button', 'import-obsidian-input'],
 ])('ImportSection %s button', (_, buttonId, inputId) => {
-  it('on desktop picks the folder in the system dialog and imports its notes from disk', async () => {
+  it.each([
+    ['desktop', navigator.userAgent],
+    ['phone', PHONE_UA],
+  ])('on a %s picks the folder in the system dialog and imports its notes', async (_where, ua) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua)
     const user = userEvent.setup()
     render(card)
     const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
@@ -235,7 +243,7 @@ describe.each([
     await act(async () => finish?.())
   })
 
-  it('on desktop asks for the folder again on Retry, also once the card is gone', async () => {
+  it('asks for the folder again on Retry, also once the card is gone', async () => {
     const user = userEvent.setup()
     const { unmount } = render(card)
     mockImportMarkdown.mockRejectedValueOnce({ kind: 'validation', message: 'the disk is full' })
@@ -252,7 +260,7 @@ describe.each([
     )
   })
 
-  it('on a phone opens its own folder input on Retry', async () => {
+  it('opens its own folder input on Retry of a pick made there', async () => {
     render(card)
     const input = screen.getByTestId(inputId) as HTMLInputElement
     const inputClick = vi.spyOn(input, 'click')
@@ -269,7 +277,7 @@ describe.each([
     expect(inputClick).toHaveBeenCalledOnce()
   })
 
-  it('on desktop does nothing when the pick is cancelled', async () => {
+  it('does nothing when the pick is cancelled', async () => {
     const user = userEvent.setup()
     picked = null
     render(card)
@@ -283,7 +291,7 @@ describe.each([
     expect(notified.error).not.toHaveBeenCalled()
   })
 
-  it('on desktop says why a folder it could not list was not imported, and stays usable', async () => {
+  it('says why a folder it could not list was not imported, and stays usable', async () => {
     const user = userEvent.setup()
     listAdoptionFolder.mockImplementation(() =>
       Promise.reject({ kind: 'io', message: 'permission denied' }),
@@ -300,29 +308,6 @@ describe.each([
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(screen.getByTestId(buttonId)).toBeEnabled()
     expect(screen.queryByTestId('import-cancel-button')).not.toBeInTheDocument()
-  })
-
-  describe('on a phone', () => {
-    let userAgent: ReturnType<typeof vi.spyOn>
-
-    beforeEach(() => {
-      userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(PHONE_UA)
-    })
-
-    afterEach(() => {
-      userAgent.mockRestore()
-    })
-
-    it("opens the browser's folder picker, not the system dialog", async () => {
-      const user = userEvent.setup()
-      render(card)
-      const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
-
-      await user.click(screen.getByTestId(buttonId))
-
-      expect(inputClick).toHaveBeenCalledTimes(1)
-      expect(pickMirrorFolder).not.toHaveBeenCalled()
-    })
   })
 })
 

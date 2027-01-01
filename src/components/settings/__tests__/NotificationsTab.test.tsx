@@ -298,6 +298,36 @@ describe('NotificationsTab', () => {
     expect(screen.queryAllByTestId('notifications-request-permission-button')).toHaveLength(+mobile)
   })
 
+  it.each([
+    ['says nothing more when it is granted', true],
+    ['says so when it is refused, and keeps the switch on', false],
+  ])('turning reminders on asks a phone for the permission, and %s', async (_what, granted) => {
+    mockIsMobile.mockReturnValue(true)
+    mockEnsure.mockResolvedValue(granted)
+    const user = userEvent.setup()
+    await renderLoaded()
+    const toggle = screen.getByTestId('notifications-enabled-switch')
+
+    await user.click(toggle)
+    await waitFor(() => expect(mockEnsure).toHaveBeenCalledOnce())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(+!granted))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(stored.enabled).toBe(true)
+    expect(toggle).toBeChecked()
+
+    await user.click(toggle)
+    await waitFor(() => expect(stored.enabled).toBe(false))
+    expect(mockEnsure).toHaveBeenCalledOnce()
+  })
+
+  it('turning reminders on asks a desktop for nothing', async () => {
+    const user = userEvent.setup()
+    await renderLoaded()
+    await user.click(screen.getByTestId('notifications-enabled-switch'))
+    await waitFor(() => expect(stored.enabled).toBe(true))
+    expect(mockEnsure).not.toHaveBeenCalled()
+  })
+
   it('request permission: success toasts on grant', async () => {
     mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()

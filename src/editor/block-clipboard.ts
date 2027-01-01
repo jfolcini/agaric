@@ -15,10 +15,15 @@ import { COPIED_BLOCKS_ATTRIBUTE } from '@/editor/pasted-input'
 import {
   type DocumentBlock,
   DocumentLayout,
+  filesLine,
   parsePastedText,
   pushDocumentLines,
+  withoutFiles,
+  writeSourcePropertyValue,
 } from '@/editor/source-buffer-document'
 import type { BlockLevelNode, DocNode, InlineNode, PMMark, TableNode } from '@/editor/types'
+import type { InlineProperty } from '@/hooks/useExtraBlockProperties'
+import type { AttachmentRow } from '@/lib/bindings'
 import type { CopiedForms } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
@@ -37,7 +42,13 @@ export interface ShownBlock {
   style: ListStyle
   todoState: string | null
   doc: DocNode
+  /** The files attached to it that are copied with it. */
+  files: readonly Pick<AttachmentRow, 'id' | 'filename'>[]
+  /** Its properties, of which a copy takes how its attached picture is laid out. */
+  properties: readonly InlineProperty[]
 }
+
+const PICTURE_LAYOUT = new Set(['image_width', 'image_alignment', 'image_caption'])
 
 /** The Document text of `blocks`, in the order shown. */
 export function documentTextOf(blocks: readonly ShownBlock[]): string {
@@ -45,9 +56,9 @@ export function documentTextOf(blocks: readonly ShownBlock[]): string {
   const lines: string[] = []
   /** The depths of the block before and those it is under: the blocks can start deeper than they end. */
   const open: number[] = []
-  for (const { depth, style, todoState, doc } of blocks) {
+  for (const { depth, style, todoState, doc, files, properties } of blocks) {
     while ((open.at(-1) ?? -1) >= depth) open.pop()
-    const { blank, indent, marker, taskMarker } = layout.place(
+    const { blank, indent, marker, taskMarker, childIndent } = layout.place(
       open.length,
       style === 'none' ? '' : style === 'bullet' ? '- ' : '1. ',
       todoState,
@@ -56,6 +67,11 @@ export function documentTextOf(blocks: readonly ShownBlock[]): string {
     open.push(depth)
     if (blank) lines.push('')
     pushDocumentLines(lines, indent, marker, taskMarker, serialize(doc, notifyUnknownNodeTypeToast))
+    if (files.length === 0) continue
+    for (const { key, value } of properties)
+      if (PICTURE_LAYOUT.has(key))
+        lines.push(`${childIndent}${key}:: ${writeSourcePropertyValue(value)}`)
+    lines.push(childIndent + filesLine(files))
   }
   return `${lines.join('\n')}\n`
 }
@@ -263,15 +279,15 @@ interface CopiedBlock {
 }
 
 /**
- * The blocks of `documentText` as a tree, `names` being the property names of
- * its space, whose lines are properties. A block is a list item in a list, as
+ * The blocks of `documentText` as a tree, without its files' lines, which are for Agaric alone;
+ * `names` are the property names of its space, whose lines are properties. A block is a list item in a list, as
  * a task, and under another block; a paragraph with blocks under it is one too,
  * so what is under it reads as its own. Any other block stands on its own.
  */
 function copiedBlocks(documentText: string, names: readonly string[]): CopiedBlock[] {
   const roots: CopiedBlock[] = []
   const open: CopiedBlock[] = []
-  for (const block of parsePastedText(documentText, names)) {
+  for (const block of parsePastedText(withoutFiles(documentText), names)) {
     const copied: CopiedBlock = {
       block,
       doc: parse(block.contentAsWritten),

@@ -35,6 +35,7 @@ import {
   isBlank,
   siblingHead,
 } from '@/editor/source-buffer-blocks'
+import { withoutFiles } from '@/editor/source-buffer-document'
 import { SourceBufferKeys } from '@/editor/source-buffer-keys'
 import { clampSelectionToTokens, SourceBufferUlids } from '@/editor/source-buffer-ulids'
 import {
@@ -221,7 +222,8 @@ function textLines(schema: Schema, text: string): Slice {
  */
 function textIn(data: DataTransfer | null): string {
   const [html, plain] = [data?.getData('text/html') ?? '', data?.getData('text/plain') ?? '']
-  return copiedDocumentText(html, plain) ?? markdownSource(html) ?? plain
+  const own = copiedDocumentText(html, plain)
+  return own === null ? (markdownSource(html) ?? plain) : withoutFiles(own)
 }
 
 /** What a paste or a drop brings in: a buffer's lines, or anything else as its text (D-a). */

@@ -192,10 +192,9 @@ describe('page-blocks pasteBlocks (#5140 Phase 3b)', () => {
     const ids = await store.getState().pasteBlocks('A', { kind: 'text', text: 'x' })
 
     expect(ids).toEqual(['PASTED'])
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledExactlyOnceWith(
-      t('blockTree.pasteKeptAsText'),
-      { description: warnings.join('\n') },
-    )
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledExactlyOnceWith(t('blockTree.pasteDiffers'), {
+      description: warnings.join('\n'),
+    })
   })
 
   it('says that a long paste is at work until it has landed, and nothing of a short one', async () => {

@@ -303,7 +303,8 @@ Android may deliver one up to an hour late, and later in battery saver; a change
 Each task is announced once on its due date; opening Agaric later that day still announces it.
 A reminder whose day has passed is not sent any more.
 On GNOME, reminders still in the notification list leave it when Agaric quits.
-The same tab sends a test notification, and on Android asks for the permission to show them.
+The same tab sends a test notification.
+On Android, turning the reminders on asks for the permission to show notifications when it is not given yet, and so does *Request permission*; refused, a message says so and the reminders stay on, unseen until it is given.
 Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor

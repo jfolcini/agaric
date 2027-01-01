@@ -954,6 +954,28 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     await cdp.detach()
   }
 
+  /**
+   * Put `word` in as WebKitGTK does, which shows nothing of it until it is whole: with no
+   * `compositionstart`, and after a delete no handler can cancel. It sends nothing for a word given
+   * up; '' is here because an empty word must not remove the highlight.
+   */
+  async function composeUnseen(page: Page, word: string): Promise<void> {
+    await page.evaluate((data) => {
+      const host = document.activeElement as HTMLElement
+      const input = (inputType: string, init: InputEventInit) =>
+        host.dispatchEvent(
+          new InputEvent('beforeinput', { inputType, bubbles: true, isComposing: true, ...init }),
+        )
+      input('deleteCompositionText', { cancelable: false })
+      // It deletes, and then asks for the word, only where the text may be edited.
+      if (host.isContentEditable) {
+        getSelection()?.deleteFromDocument()
+        input('insertFromComposition', { cancelable: true, data })
+      }
+      host.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data }))
+    }, word)
+  }
+
   async function paste(page: Page, words: string): Promise<void> {
     await page.evaluate((plain) => navigator.clipboard.writeText(plain), words)
     await page.keyboard.press('Control+v')
@@ -1332,6 +1354,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     for (const [what, type, put] of [
       ['a letter', (page: Page) => page.keyboard.press('X'), 'X'],
       ['a word composed with an input method', (page: Page) => compose(page, 'にほん'), 'にほん'],
+      ['a word composed unseen', (page: Page) => composeUnseen(page, 'にほん'), 'にほん'],
       [
         'a pasted line',
         (page: Page) => paste(page, 'now [here](https://e.com/)'),
@@ -1435,6 +1458,8 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await compose(page, '')
       // The app waits a task for a next syllable before it gives the highlight back.
       await expect.poll(() => highlighted(page)).toBe(words)
+      await composeUnseen(page, '')
+      expect(await highlighted(page)).toBe(words)
       for (const key of ['Shift', 'Control+Shift+k', 'Alt+x'])
         await test.step(key, async () => {
           await page.keyboard.press(key)

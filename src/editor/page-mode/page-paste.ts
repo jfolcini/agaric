@@ -102,7 +102,7 @@ import { treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import { ownCopy, type PastedBlocksInput, pasteFiles, takePictures } from '@/editor/pasted-input'
 import { asLinesOf, outsideText } from '@/editor/pasted-text'
-import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
+import { type DocumentBlock, parsePastedText, withoutFiles } from '@/editor/source-buffer-document'
 import { pastesCells } from '@/editor/table-edit'
 import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
 import { onOneLine, typeInto } from '@/editor/type-ahead'
@@ -406,7 +406,7 @@ export function pasteAsText(view: EditorView, { from, to, input }: BlockPathPast
   view.dispatch(
     view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
   )
-  view.pasteText(input.text)
+  view.pasteText(withoutFiles(input.text))
 }
 
 /** Block mode's paste into a block, the page store's: the content blocks pasted, none if refused. */
@@ -654,8 +654,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)
-              if (literal && filledLines(own.text).length > 1) view.pasteText(text)
-              else pasteDocument(view, html, own.text, true)
+              const words = withoutFiles(own.text)
+              if (literal && filledLines(words).length > 1) view.pasteText(text)
+              else pasteDocument(view, html, words, true)
               return true
             }
             if (holdsWholeBlocks(slice) && takesBlockPath(view.state.selection)) {

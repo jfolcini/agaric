@@ -424,7 +424,7 @@ fn kept_front_matter(line: &str, text: &str, own: &str) -> Option<usize> {
 
 /// A file of a folder offered for adoption, by its path below the folder,
 /// `/`-separated, and its size.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FolderFile {
     pub path: String,
     pub size_bytes: i64,

@@ -475,8 +475,10 @@ impl PasteInput {
     /// The blocks the input holds, read for a space whose names are `names`,
     /// and the warnings of reading them.
     pub(super) fn blocks(&self, names: &PropertyNames) -> (Vec<import::ParsedBlock>, Vec<String>) {
-        let (Self::Text { text } | Self::Blocks { text, .. }) = self;
-        let read = import::read_pasted_text(text, names);
+        let read = match self {
+            Self::Text { text } => import::read_pasted_text(text, names),
+            Self::Blocks { text, .. } => import::read_copied_blocks(text, names),
+        };
         (read.blocks, read.warnings)
     }
 }

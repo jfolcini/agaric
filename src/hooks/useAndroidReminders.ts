@@ -30,11 +30,13 @@ import { isAndroid } from '@/lib/platform'
 
 /** `REMINDER_CHANNEL_ID` in `src-tauri/src/commands/notifier.rs`. */
 const CHANNEL_ID = 'reminders'
+/** `NOTIFICATION_ICON` there. */
+const ICON = 'ic_notification'
 
 function toNotification({ id, title, body, at }: ScheduledReminder): Record<string, unknown> {
   // Without `allowWhileIdle` the alarm waits for someone to wake the phone.
   const schedule = Schedule.at(new Date(at), false, true)
-  const notification = { id, title, body, channelId: CHANNEL_ID, schedule }
+  const notification = { id, title, body, channelId: CHANNEL_ID, icon: ICON, schedule }
   // An alarm whose time passed while the phone was off is stored again at the
   // start, as the `sourceJson` inside what was stored.
   const stored = { ...notification, sourceJson: JSON.stringify(notification) }
