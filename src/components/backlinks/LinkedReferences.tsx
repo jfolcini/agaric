@@ -52,10 +52,10 @@ export interface LinkedReferencesProps {
 
 /**
  * A reference section's controls (the kind toggle, the filter row) start under
- * its header's title, on the outline's text edge (`--block-task-shift`). A touch
+ * its header's title, on the outline's text edge (`--block-cell`). A touch
  * screen spaces the rows a 44 px target apart.
  */
-export const REFERENCE_CONTROLS_CLASS = 'mt-1 pl-(--block-task-shift) coarse:mt-2'
+export const REFERENCE_CONTROLS_CLASS = 'mt-1 pl-(--block-cell) coarse:mt-2'
 
 /**
  * A reference section's groups, hung by a group header's `px-3` so its chevron

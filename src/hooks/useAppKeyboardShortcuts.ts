@@ -48,6 +48,7 @@ import { focusPart } from '@/hooks/window-parts'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { getCurrentShortcuts, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import {
   CLOSE_ALL_OVERLAYS_EVENT,
   isPopupOpen,
@@ -100,6 +101,14 @@ function isTypingInField(target: HTMLElement | null): boolean {
   // listener in `KeyboardShortcuts.tsx`.
   if (target.isContentEditable) return true
   return target.getAttribute?.('contenteditable') === 'true'
+}
+
+/** Leave the clipboard as it is at a copy of nothing, which WebKitGTK empties it with. */
+function dropEmptyCopy(e: KeyboardEvent): void {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || chordKey(e).toLowerCase() !== 'c')
+    return
+  if (isTypingInField(e.target as HTMLElement | null)) return
+  if (getSelection()?.isCollapsed !== false) e.preventDefault()
 }
 
 /**
@@ -570,6 +579,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
   // Dispatcher within oxlint's eslint/complexity budget.
   useEffect(() => {
     function handleGlobalShortcuts(e: KeyboardEvent) {
+      dropEmptyCopy(e)
       // Ignore auto-repeat so holding the shortcut doesn't
       // re-fire view changes / new-page creation on every keypress.
       if (e.repeat) return

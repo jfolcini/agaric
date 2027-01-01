@@ -15,6 +15,7 @@ import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { ColumnFilterForm } from '@/components/query/ColumnFilterForm'
 import { QueryResult } from '@/components/query/QueryResult'
 import type { FilterExpr } from '@/lib/bindings'
@@ -247,6 +248,8 @@ describe('a query block', () => {
     expect(await screen.findByRole('combobox', { name: 'What to ask' })).toHaveValue('gte')
     const value = screen.getByRole('textbox', { name: 'Value' })
     expect(value).toHaveValue('4')
+    expect(keyReachesWindow(value, { key: 'End', ctrlKey: true })).toBe(false)
+    expect(keyReachesWindow(value, CTRL_Q)).toBe(true)
     await user.clear(value)
     await user.type(value, '3')
     await user.click(screen.getByRole('button', { name: 'Save' }))

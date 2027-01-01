@@ -399,6 +399,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
   The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
   `Escape` gives up a drag of its edge, or a caption being typed.
+  The app's shortcuts, `Ctrl+Q` too, work from the caption, and one that leaves the page saves it first.
   Alignment and caption belong to attached images: one in the text has neither.
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
   Once seen on this device, an attached image keeps its place while its file is read, and one that cannot be shown leaves its file to download.

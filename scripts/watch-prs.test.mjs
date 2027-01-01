@@ -116,6 +116,9 @@ void test('while main is red only the PR whose body names a run of that red can 
   assert.equal(said(NEWEST_RUN), 'can merge: #7 at abcdef0')
   // The one that was red when the PR opened; another has ended red since.
   assert.equal(said(NEWEST_RUN - 2), 'can merge: #7 at abcdef0')
+  // A longer number that holds a red run's.
+  assert.equal(said(`1${NEWEST_RUN}`), '')
+  assert.equal(said(`${NEWEST_RUN}1`), '')
   // Red before main was last green.
   assert.equal(said(NEWEST_RUN - 4), '')
   assert.equal(watch({}), 'can merge: #7 at abcdef0')

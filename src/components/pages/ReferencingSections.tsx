@@ -145,7 +145,7 @@ function ReferencingSection({
                 ref={listRef}
                 aria-label={title}
                 // The rows' `px-3` starts their text under the heading's.
-                className="@container/task-list m-0 ml-(--block-task-shift) list-none p-0"
+                className="@container/task-list m-0 ml-(--block-cell) list-none p-0"
                 onKeyDown={(e) => {
                   if (handleKeyDown(e)) e.preventDefault()
                 }}

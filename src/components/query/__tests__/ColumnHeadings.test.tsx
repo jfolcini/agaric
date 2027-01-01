@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import { ColumnDrag, ColumnHeadings } from '@/components/query/ColumnHeadings'
 import type { TableColumn } from '@/components/query/ColumnHeadings'
 import type { SortKey } from '@/lib/bindings'
@@ -111,6 +112,13 @@ describe('with a mouse and a keyboard', () => {
     await user.pointer({ target: row('Hide'), keys: '[MouseRight]' })
     expect(onContextMenu).not.toHaveBeenCalled()
     expect(row('Hide')).toBeInTheDocument()
+  })
+
+  it('keeps the keys of its menu from the block around the table, and leaves the app its own', async () => {
+    render(<Table />)
+    await userEvent.setup().click(menuButton('Rating'))
+    expect(keyReachesWindow(row('Hide'), { key: 'Enter' })).toBe(false)
+    expect(keyReachesWindow(row('Hide'), CTRL_Q)).toBe(true)
   })
 
   it('has no place for the title but the first', async () => {

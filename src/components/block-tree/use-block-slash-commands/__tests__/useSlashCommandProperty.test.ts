@@ -70,6 +70,13 @@ function stubPropertySlashInvoke(overrides: TypedInvokeHandlers = {}): void {
         todo_state: args['state'] as string | null,
       }),
     }),
+    set_priority: (args) => ({
+      op_refs: [{ device_id: 'dev1', seq: 4 }],
+      ...makeBlockRow({
+        id: args['blockId'] as string,
+        priority: args['level'] as string | null,
+      }),
+    }),
     // The `blocked_by` probe /done fires; "no such property" by default.
     get_property: () => null,
     get_batch_properties: () => ({}),
@@ -227,22 +234,15 @@ describe('useSlashCommandProperty — priority', () => {
     const { result } = renderHook(() => useSlashCommandProperty())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact[id]?.(ctx, { id, label: id })
-    expect(mockedInvoke).toHaveBeenCalledWith(
-      'set_property',
-      expect.objectContaining({
-        blockId: 'BLOCK_1',
-        key: 'priority',
-        value: expect.objectContaining({ value_text: level }),
-      }),
-    )
-    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 1 }], undefined, {
+    expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'BLOCK_1', level })
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 4 }], undefined, {
       opens: true,
     })
   })
 
   it('toasts on priority failure', async () => {
     stubPropertySlashInvoke({
-      set_property: () => {
+      set_priority: () => {
         throw new Error('fail')
       },
     })
@@ -751,6 +751,26 @@ describe('useSlashCommandProperty — attach', () => {
     }
   })
 
+  // What WebKit frees while the dialog is open is an input nothing holds; jsdom cannot show that.
+  it.each(['change', 'cancel'])(
+    'the page holds the input until its dialog answers with %s',
+    async (answer) => {
+      const input = interceptFileInput()
+      try {
+        const { result } = renderHook(() => useSlashCommandProperty())
+        const { ctx } = makeSyntheticCtx()
+        await result.current.exact['attach']?.(ctx, { id: 'attach', label: 'ATTACH' })
+
+        expect(input.get()).toBeInTheDocument()
+        expect(input.get()).not.toBeVisible()
+        input.get().dispatchEvent(new Event(answer))
+        expect(input.get()).not.toBeInTheDocument()
+      } finally {
+        input.restore()
+      }
+    },
+  )
+
   it('surfaces toast + logger.warn when input.click() throws', async () => {
     const clickMock = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {
       throw new Error('mock click')
@@ -767,6 +787,7 @@ describe('useSlashCommandProperty — attach', () => {
         undefined,
         expect.any(Error),
       )
+      expect(document.querySelector('input[type="file"]')).toBeNull()
     } finally {
       clickMock.mockRestore()
     }

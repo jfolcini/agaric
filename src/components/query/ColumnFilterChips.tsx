@@ -10,6 +10,7 @@ import { ColumnFilterForm, OP_LABELS } from '@/components/query/ColumnFilterForm
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import {
   changeColumnFilter,
   type ColumnFilter,
@@ -88,7 +89,7 @@ function Chip({
         className="w-72 p-3"
         aria-label={summary}
         // The keys and presses of the form are not the note's it stands in.
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={stopRowKeys}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}

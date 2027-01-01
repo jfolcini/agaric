@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process'
 import {
   ACTION_TIMEOUT,
   NAV_TIMEOUT,
+  blockStaticByMarker,
   dismissWelcomeModalIfPresent,
   importMarkdownPage,
   navigateTo,
@@ -202,6 +203,55 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
       }
     }, title)
     expect(seen).toEqual({ before: false, after: true, emptied: 0 })
+  })
+
+  // Over the sidebar WebKit takes the next text it may select, the top bar's; Chromium does not.
+  it('keeps a highlight dragged into the sidebar in the notes', async () => {
+    const lines = Array.from({ length: 40 }, (_, n) => runScopedMarker(`wdio-drag-${n}`))
+    const [above, pressed] = lines.slice(19) as [string, string]
+    const title = runScopedMarker('wdio-drag-page')
+    await importMarkdownPage(title, lines.map((line) => `- ${line}\n`).join(''))
+    await openPageTitled(title)
+    await blockStaticByMarker(pressed).waitForExist({ timeout: NAV_TIMEOUT })
+    const at = (marker: string) =>
+      browser.execute((words: string) => {
+        const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        while (text.nextNode()) if (text.currentNode.textContent === words) break
+        const range = document.createRange()
+        range.setStart(text.currentNode, 5)
+        range.setEnd(text.currentNode, 6)
+        const { left, top, height } = range.getBoundingClientRect()
+        return { x: Math.round(left), y: Math.round(top + height / 2) }
+      }, marker)
+    const highlighted = () =>
+      browser.execute(() => (getSelection()?.toString() ?? '').split(/\s+/).filter(Boolean))
+
+    // At the top bar's height the page's lines go under the bar, and WebKit scrolls by itself.
+    for (const overTheBar of [false, true]) {
+      await blockStaticByMarker(pressed).scrollIntoView({ block: 'center' })
+      const from = await at(pressed)
+      const y = overTheBar ? 10 : (await at(above)).y
+      await browser
+        .action('pointer')
+        .move({ ...from, origin: 'viewport' })
+        .down()
+        .move({ x: from.x - 30, y: from.y, origin: 'viewport', duration: 100 })
+        .move({ x: 60, y, origin: 'viewport', duration: 200 })
+        .pause(300)
+        .up()
+        .perform()
+      if (overTheBar) {
+        const endsInARow = await browser.execute(() => {
+          const node = getSelection()?.focusNode
+          const end = node instanceof Element ? node : node?.parentElement
+          return Boolean(end?.closest('li[data-block-id]'))
+        })
+        expect(endsInARow).toBe(true)
+      } else {
+        expect(await highlighted()).toEqual([above, pressed.slice(0, 5)])
+      }
+      await browser.keys(['Escape'])
+    }
   })
 
   it('draws no frame round the pane when a key scrolls it', async () => {

@@ -22,6 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
+import { CTRL_Q, keyReachesWindow } from '@/__tests__/helpers/keys'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
 
@@ -236,6 +237,15 @@ describe('TrashRowItem', () => {
 
     expect(onRowClick).toHaveBeenCalledExactlyOnceWith('B1', expect.anything())
     expect(onToggleSelection).not.toHaveBeenCalled()
+  })
+
+  it('keeps a press of a button from the row, and no key of the app', () => {
+    const onRowClick = vi.fn()
+    renderRow({ onRowClick })
+    const restore = screen.getByTestId('trash-restore-btn')
+    expect(keyReachesWindow(restore, { key: 'Enter' })).toBe(false)
+    expect(keyReachesWindow(restore, CTRL_Q)).toBe(true)
+    expect(onRowClick).not.toHaveBeenCalled()
   })
 
   it('lets Escape on the checkbox through to the list', () => {

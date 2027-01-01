@@ -912,6 +912,16 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       expect(requests).toEqual([{ blockIds: ['A', 'B'], withChildren: true }])
     })
 
+    it('Ctrl+C in a field copies the text of the field, not the ticked blocks', () => {
+      const { opts } = clipboardOpts({ selectedBlockIds: ['A'] })
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+      const field = document.createElement('input')
+      document.body.append(field)
+      onTestFinished(() => field.remove())
+
+      expect(fireEvent.keyDown(field, { key: 'c', ctrlKey: true })).toBe(true)
+    })
+
     it('Ctrl+C sends only the selection roots (a selected child travels with its parent)', async () => {
       const requests = stubSource('- alpha\n  - alpha-child\n')
       const { opts } = clipboardOpts({ selectedBlockIds: ['A1', 'A'] })
