@@ -15,7 +15,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subDays } from 'date-fns'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
@@ -149,10 +149,6 @@ function defaultProps(overrides: Partial<AgendaResultsProps> = {}): AgendaResult
 }
 
 describe('AgendaResults', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   beforeEach(() => {
     vi.clearAllMocks()
     mockInvalidationKey = 0

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   builderLeafLabel,
@@ -51,8 +51,6 @@ function group(
 }
 
 describe('builderLeafLabel', () => {
-  afterEach(() => localStorage.clear())
-
   it('names a tag and a link by the title their id resolves to', () => {
     expect(label({ type: 'Tag', tag: 'TAG_A' })).toBe('tag: work')
     expect(label({ type: 'LinksTo', target: 'PAGE_X' })).toBe('links to Roadmap')

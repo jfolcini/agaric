@@ -11,15 +11,12 @@ import {
 } from '@/hooks/useEmojiRecents'
 
 beforeEach(() => {
-  localStorage.clear()
   // Reset the module-level snapshot shared across mounts/tests.
   clearEmojiRecents()
-  localStorage.clear()
 })
 
 afterEach(() => {
   clearEmojiRecents()
-  localStorage.clear()
 })
 
 describe('useEmojiRecents (frequently-used)', () => {

@@ -28,7 +28,6 @@ afterEach(async () => {
   await act(async () => {
     await i18n.changeLanguage('en')
   })
-  localStorage.clear()
   document.documentElement.style.removeProperty('--agaric-font-size')
   document.documentElement.style.removeProperty('--motion-scale')
   document.documentElement.style.removeProperty('--code-font')

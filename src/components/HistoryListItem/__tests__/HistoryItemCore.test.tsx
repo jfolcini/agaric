@@ -13,7 +13,7 @@
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { HistoryItemCore } from '@/components/HistoryListItem/HistoryItemCore'
@@ -69,10 +69,6 @@ beforeEach(() => {
 })
 
 describe('HistoryItemCore', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('labels the op type badge in words, keeping the raw op type in data-op-type', () => {
     renderCore(<HistoryItemCore entry={makeEntry(1, 'edit_block', { to_text: 'hi' })} />)
     const badge = screen.getByTestId('history-type-badge')

@@ -21,7 +21,6 @@ import {
 } from '@/lib/external-image-policy'
 
 afterEach(() => {
-  localStorage.clear()
   vi.restoreAllMocks()
 })
 

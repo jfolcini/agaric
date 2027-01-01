@@ -1116,7 +1116,6 @@ describe('FormattingToolbar', () => {
     })
 
     afterEach(() => {
-      localStorage.clear()
       resetAllShortcuts()
     })
 

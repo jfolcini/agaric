@@ -47,7 +47,7 @@ use super::sanitizer::prepare_query;
 /// split CJK incorrectly; the trigram switch is what fixes that.
 ///
 /// [`sanitize_fts_query`]: super::sanitizer::sanitize_fts_query
-#[allow(clippy::too_many_arguments)] //  added include/exclude path glob params; refactor to a struct lives in .
+#[allow(clippy::too_many_arguments)] // grew with the include/exclude path glob params
 pub async fn search_fts(
     pool: &SqlitePool,
     query: &str,

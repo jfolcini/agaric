@@ -35,7 +35,6 @@ const mockedInvoke = vi.mocked(invoke)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   // Compound-filter chips now live in a module-global per-space store that
   // persists to localStorage; reset both the in-memory slice and the

@@ -126,7 +126,7 @@ A picker shows 50 tags and says when there are more; the search box suggests 20.
 Only tags added to a block are inherited, not a tag chip in a block's text.
 Inheritance and nesting combine: a block under one tagged `projects/website` is found by `under:#projects`.
 `not-tag:` is never widened: beside `under:` it still drops only the blocks that carry the tag themselves.
-The page header shows inherited tags as dashed, italic chips; a `tag:` search does not match them, `under:` does.
+The page header shows inherited tags as dashed, italic chips, which open the tag as its own chips do; a `tag:` search does not match them, `under:` does.
 
 ## Block & page links
 

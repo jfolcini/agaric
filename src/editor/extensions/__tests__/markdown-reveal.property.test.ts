@@ -43,7 +43,6 @@ const editors: Array<{ editor: Editor; host: HTMLElement }> = []
 beforeEach(() => {
   // A pause of the machine between the two editors would start a new undo step in one of them.
   vi.useFakeTimers({ toFake: ['Date'] })
-  localStorage.clear()
   writePreference(PREFERENCES.revealMarkdownSyntax, true)
 })
 

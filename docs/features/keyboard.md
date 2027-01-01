@@ -72,7 +72,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Alt+Shift+←` / `Alt+Shift+→` (in a table) | Move the cursor's table column left / right. On macOS these four stay the system's selection keys (Option+Shift+arrows), so move from the Table menu or by dragging, or rebind them |
 | `Tab` / `Shift+Tab` | Indent / outdent the focused block. On by default; turn it off with *Tab indents blocks* in Settings → Editor to get plain focus navigation back, and give *Indent block* and *Outdent block*, which have no other default key, one of your own in Settings → Keyboard. While a picker has something to pick, `Tab` picks it |
 | `Tab` / `Shift+Tab` (in a code block) | Put two spaces at the cursor / take two off the start of its line; with a selection, both act where it starts and on each further line it covers; follows *Tab indents blocks* too |
-| `Enter` / `F2` (on a selected equation) | Edit its LaTeX |
+| `Enter` / `F2` (on a selected equation) | Edit its LaTeX; right after a display equation was written, `Enter` starts the next block |
 | `Ctrl+.` | Collapse / expand block children |
 | `Alt+.` (`⌘⇧O` on macOS) | Zoom in to the focused block |
 | `Escape` | Zoom back out |

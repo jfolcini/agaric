@@ -28,7 +28,6 @@ beforeEach(() => {
     configurable: true,
     writable: true,
   })
-  localStorage.clear()
 })
 
 describe('useSidebarState', () => {

@@ -16,13 +16,11 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 beforeEach(() => {
-  localStorage.clear()
   useSearchSheetStore.setState({ open: false, mode: 'in-page', query: '' })
   useNavigationStore.setState({ currentView: 'journal', selectedBlockId: null })
 })
 
 afterEach(() => {
-  localStorage.clear()
   useSearchSheetStore.setState({ open: false, mode: 'in-page', query: '' })
 })
 

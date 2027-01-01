@@ -81,7 +81,7 @@ import {
 } from '@/editor/page-mode/page-document'
 import { readDomSelection } from '@/editor/read-dom-selection'
 import { linkAtCaret } from '@/editor/revealed-markers'
-import { selectedMath } from '@/editor/selected-math'
+import { onWrittenMathBlock, selectedMath } from '@/editor/selected-math'
 import { deleteSelected, tableAround, tableCaret } from '@/editor/table-edit'
 import { blockIdOf } from '@/editor/token-ids'
 import { pickerHasChoice } from '@/editor/use-block-keyboard'
@@ -150,11 +150,15 @@ function openLineUnder(state: EditorState, tr: Transaction, index: number): Tran
   return tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView()
 }
 
-/** An empty line under the divider or image `state` has selected; null for any other selection. */
+/**
+ * An empty line under the divider, the image or the display equation just written that `state` has
+ * selected; null for any other selection.
+ */
 function underSelected(state: EditorState): Transaction | null {
   const { selection } = state
   const name = 'node' in selection ? (selection.node as PMNode).type.name : null
-  if (name !== 'horizontalRule' && name !== 'image') return null
+  const takesLine = name === 'horizontalRule' || name === 'image' || onWrittenMathBlock(state)
+  if (!takesLine) return null
   return openLineUnder(state, state.tr, selection.$from.index(0))
 }
 
@@ -185,16 +189,16 @@ function leftBehind({ selection }: EditorState): { from: number; to: number } | 
  * Enter: split the block at the cursor; past a heading's end the new block is a paragraph, and at
  * the end of a block whose sub-lines show it is the first of them, so they keep their parent. At a
  * heading's start the empty block left above is a paragraph. A typed fence becomes code. In a quote or a code block, only where Enter leaves it; a selected
- * equation has an Enter of its own (`MathKeys`).
+ * equation has an Enter of its own (`MathKeys`), but for one just written (`underSelected`).
  */
 export const splitPageBlock: Command = (state, dispatch, view) => {
-  if (selectedMath(state) !== null) return false
-  if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
   const under = underSelected(state)
   if (under !== null) {
     dispatch?.(under)
     return true
   }
+  if (selectedMath(state) !== null) return false
+  if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
   const left = leftBehind(state)
   if (left !== null) {
     const tr = state.tr.delete(left.from, left.to)

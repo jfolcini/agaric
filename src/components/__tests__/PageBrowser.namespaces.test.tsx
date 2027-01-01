@@ -66,9 +66,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   capturedEstimateSizes.length = 0
   scrollToOffsetMock.mockClear()
-  // PageBrowser pagination UX — scroll-restoration tests
-  // round-trip values through sessionStorage; isolate each test.
-  sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   localStorage.removeItem('agaric:pages-folded:SPACE_TEST')
   localStorage.removeItem('agaric:pages-folded:SPACE_OTHER')

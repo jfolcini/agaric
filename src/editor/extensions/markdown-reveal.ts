@@ -118,7 +118,7 @@ class OutsideHeadingMarkerBookmark {
   }
 }
 
-function markerDom(text: string, kind = 'marker', closing = false): HTMLElement {
+function markerDom(text: string, kind: string, closing = false): HTMLElement {
   const span = document.createElement('span')
   span.className = `md-reveal-${kind}`
   span.setAttribute('data-testid', `md-reveal-${kind}`)
@@ -470,7 +470,7 @@ function keepCaret(view: EditorView): void {
 }
 
 /**
- * Behind a closing marker an Android keyboard takes up the word it reads before the caret, and
+ * Behind a marker an Android keyboard takes up the word it reads before the caret, and
  * writes it anew. Its Backspace makes it a letter shorter: that letter goes back, and the marker
  * goes. A suggestion that only drops the last letter reads the same. Any other puts letters in the
  * word's place, which keep its marks; only what follows the word has those typing there carries.
@@ -480,7 +480,7 @@ function rewriteFormattedWord(old: EditorState, state: EditorState): Transaction
   if (marker?.kind !== 'mark') return null
   const { pos } = marker
   const word = old.doc.resolve(pos).nodeBefore
-  const letter = pos - graphemeAt(word?.text ?? '', -1)
+  const letter = pos - graphemeAt(old.doc.textBetween(marker.run.from, pos), -1)
   if (state.doc.eq(old.tr.delete(letter, pos).doc)) {
     const { from, to, mark } = marker.run
     return state.tr.replace(letter, letter, old.doc.slice(letter, pos)).removeMark(from, to, mark)

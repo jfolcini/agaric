@@ -91,12 +91,10 @@ const MIGRATE_DEF: PreferenceDefinition<Flavor> = {
 }
 
 beforeEach(() => {
-  localStorage.clear()
   vi.restoreAllMocks()
 })
 
 afterEach(() => {
-  localStorage.clear()
   vi.restoreAllMocks()
 })
 

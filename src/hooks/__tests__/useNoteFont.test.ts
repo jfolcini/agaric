@@ -7,7 +7,6 @@ const KEY = 'agaric:note-font'
 const applied = () => document.documentElement.getAttribute('data-note-font')
 
 afterEach(() => {
-  localStorage.clear()
   document.documentElement.removeAttribute('data-note-font')
 })
 

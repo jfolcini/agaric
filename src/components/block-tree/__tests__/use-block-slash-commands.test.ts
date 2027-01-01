@@ -152,10 +152,6 @@ function stubSlashInvoke(overrides: TypedInvokeHandlers = {}): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The slash MRU is localStorage-backed; clear it so the
-  // empty-query test sees an empty recents band and cross-test recents
-  // never leak.
-  localStorage.clear()
   stubSlashInvoke()
   pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({
@@ -185,7 +181,7 @@ describe('searchSlashCommands', () => {
   it('returns all base commands for empty query (no recents recorded)', () => {
     // With an empty MRU the band is omitted, so empty `/` still
     // yields exactly the full base catalog (re-export shares the lib MRU,
-    // localStorage is cleared in beforeEach).
+    // `src/test-setup.ts` empties localStorage before each test).
     const results = searchSlashCommands('', getRecentCommands(RECENT_SLASH_PREFIX))
     expect(results.length).toBe(SLASH_COMMANDS.length)
   })

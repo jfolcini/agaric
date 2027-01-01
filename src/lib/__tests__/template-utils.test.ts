@@ -975,7 +975,6 @@ describe('deleteSpaceTextJournalTemplates', () => {
   }
 
   beforeEach(() => {
-    localStorage.clear()
     seedBlocks()
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
   })

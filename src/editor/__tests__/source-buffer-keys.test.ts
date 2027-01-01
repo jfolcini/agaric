@@ -28,7 +28,6 @@ type Line = [text: string, id: string | null]
 let editor: Editor | null = null
 
 beforeEach(() => {
-  localStorage.clear()
   // The two have no default key.
   setCustomShortcut('indentBlock', 'Ctrl + Shift + Arrow Right')
   setCustomShortcut('dedentBlock', 'Ctrl + Shift + Arrow Left')
@@ -37,7 +36,6 @@ beforeEach(() => {
 afterEach(() => {
   editor?.destroy()
   editor = null
-  localStorage.clear()
 })
 
 function build(rows: Line[]): Editor {

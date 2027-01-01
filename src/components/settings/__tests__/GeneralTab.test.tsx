@@ -31,7 +31,6 @@ afterEach(async () => {
   await act(async () => {
     await i18n.changeLanguage('en')
   })
-  localStorage.clear()
 })
 
 describe('GeneralTab', () => {

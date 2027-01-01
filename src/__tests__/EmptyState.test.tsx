@@ -12,7 +12,7 @@
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -184,8 +184,6 @@ describe('EmptyState', () => {
   })
 
   describe('picture (#7594)', () => {
-    afterEach(() => localStorage.clear())
-
     it('is the drawing the look has for the screen, in place of the icon', async () => {
       localStorage.setItem('agaric:look', 'spore')
       const drawings = (['trash', 'agenda', 'pages'] as const).map((picture) => {

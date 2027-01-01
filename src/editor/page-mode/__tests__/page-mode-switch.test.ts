@@ -176,18 +176,7 @@ describe('restoreScrollPlace', () => {
     await Promise.resolve()
   }
 
-  it('scrolls until the block, as the mode draws it, starts where it did', () => {
-    const box = scroller(`
-      <li data-block-id="A" data-box="0 40"></li>
-      <div data-page-block-id="ABOVE" data-box="150 190"></div>
-      <div data-page-block-id="A" data-box="200 240"></div>`)
-    box.scrollTop = 100
-    restoreScrollPlace({ blockId: 'A', top: 12 }, 'page')
-    // It starts 150 below the top, and is to start 12 below it.
-    expect(box.scrollTop).toBe(238)
-  })
-
-  it('with no mode named, scrolls to the block in the mode on screen', () => {
+  it('scrolls to the block in the mode on screen', () => {
     const box = scroller(`
       <li data-block-id="A" data-box="60 100"></li>
       <li data-block-id="B" data-box="200 240"></li>`)
@@ -200,7 +189,7 @@ describe('restoreScrollPlace', () => {
     const box = scroller('<li data-block-id="H" data-placeholder data-box="200 240"></li>')
     box.scrollTop = 100
     const again = vi.fn(() => expect(box.scrollTop).toBe(278))
-    restoreScrollPlace({ blockId: 'H', top: 12 }, 'blocks', again)
+    restoreScrollPlace({ blockId: 'H', top: 12 }, again)
     expect(box.scrollTop).toBe(238)
     expect(again).not.toHaveBeenCalled()
 
@@ -220,17 +209,17 @@ describe('restoreScrollPlace', () => {
 
   it('leaves the scrolling to the reader once a block that was drawn already is in place', async () => {
     const box = scroller('<li data-block-id="A" data-box="200 240"></li>')
-    restoreScrollPlace({ blockId: 'A', top: 12 }, 'blocks')
+    restoreScrollPlace({ blockId: 'A', top: 12 })
     expect(box.scrollTop).toBe(138)
 
     await redraw(document.querySelector('li') as HTMLElement)
     expect(box.scrollTop).toBe(138)
   })
 
-  it('stays put when the mode does not draw the block', () => {
+  it('stays put when the block is not drawn', () => {
     const box = scroller('<li data-block-id="A" data-box="200 240"></li>')
     box.scrollTop = 100
-    restoreScrollPlace({ blockId: 'A', top: 12 }, 'page')
+    restoreScrollPlace({ blockId: 'GONE', top: 12 })
     expect(box.scrollTop).toBe(100)
   })
 })

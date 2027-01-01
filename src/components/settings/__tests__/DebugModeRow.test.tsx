@@ -6,14 +6,10 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { DebugModeRow } from '@/components/settings/DebugModeRow'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('DebugModeRow', () => {
   it('renders unchecked by default (debug off)', () => {

@@ -23,12 +23,10 @@ import { useBlockStore } from '@/stores/blocks'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.clear()
   useBlockStore.setState({ focusedBlockId: null })
 })
 
 afterEach(() => {
-  localStorage.clear()
   vi.restoreAllMocks()
 })
 

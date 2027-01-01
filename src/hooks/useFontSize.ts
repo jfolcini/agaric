@@ -21,9 +21,25 @@ export const FONT_SIZE_PX: Record<FontSize, string> = {
   large: '18px',
 }
 
+/**
+ * How many times larger than its `font-size` the web view draws text: Android's own text size,
+ * which enlarges a line but no `rem` or `em` length, so only a laid out line shows it.
+ */
+function textZoom(): number {
+  const line = document.createElement('div')
+  line.dataset['textZoom'] = ''
+  line.style.cssText =
+    'position:absolute;visibility:hidden;font-size:100px;line-height:1;height:1lh'
+  document.documentElement.append(line)
+  const height = line.offsetHeight
+  line.remove()
+  return height > 0 ? height / 100 : 1
+}
+
 /** Apply the preference to the document root. Idempotent and SSR-safe. */
 export function applyFontSize(size: FontSize): void {
   if (typeof document === 'undefined') return
+  document.documentElement.style.setProperty('--text-zoom', String(textZoom()))
   document.documentElement.style.setProperty('--agaric-font-size', FONT_SIZE_PX[size])
 }
 

@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
@@ -20,8 +20,6 @@ beforeEach(() => {
   useSpaceStore.setState({ currentSpaceId: null })
   cacheTitle('Old title')
 })
-
-afterEach(() => localStorage.clear())
 
 describe('PageRefInput', () => {
   it("names a selected journal page in the user's date format", () => {

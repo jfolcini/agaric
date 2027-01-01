@@ -12,7 +12,7 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { LinkPreviewState } from '@/hooks/useLinkPreview'
@@ -73,10 +73,6 @@ describe('LinkPreviewTooltip', () => {
     // "external-image policy gating" describe block below overrides
     // this per test to exercise `click` / `never` / allowlist behaviour.
     localStorage.setItem(EXTERNAL_IMAGE_POLICY_KEY, 'always')
-  })
-
-  afterEach(() => {
-    localStorage.clear()
   })
 
   it('returns null when no link is hovered', () => {

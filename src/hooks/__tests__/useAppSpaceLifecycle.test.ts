@@ -35,7 +35,6 @@ vi.mock('@/lib/platform/window', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   document.documentElement.style.removeProperty('--accent-current')
-  localStorage.clear()
   // Only the suite below runs the text journal template deletion.
   writePreference(PREFERENCES.spaceTextJournalTemplatesDeleted, true)
 

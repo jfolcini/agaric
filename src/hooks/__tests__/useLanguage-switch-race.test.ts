@@ -13,7 +13,7 @@
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useLanguage } from '@/hooks/useLanguage'
 import { i18n } from '@/lib/i18n'
@@ -31,12 +31,7 @@ vi.mock('@/lib/i18n/es', async () => {
   return { es: { 'error.generic': 'Algo ha salido mal' } }
 })
 
-beforeEach(() => {
-  localStorage.clear()
-})
-
 afterEach(async () => {
-  localStorage.clear()
   // A test that failed before releasing would otherwise leave the chunk —
   // and the worker's module graph — waiting forever.
   spanishChunk.release()

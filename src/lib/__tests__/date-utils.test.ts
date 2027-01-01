@@ -423,7 +423,6 @@ it('writes a day in full, its weekday first, and beside its week without the yea
 describe('nextWeekDay', () => {
   afterEach(() => {
     vi.useRealTimers()
-    localStorage.clear()
   })
 
   it('is the first day of the week after this one, by the week-start setting', () => {
@@ -448,14 +447,12 @@ describe('getDateRangeForFilter', () => {
   const FAKE_NOW = new Date(2026, 3, 10)
 
   beforeEach(() => {
-    localStorage.clear()
     vi.useFakeTimers()
     vi.setSystemTime(FAKE_NOW)
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    localStorage.clear()
   })
 
   it('returns today range for "today"', () => {
@@ -656,10 +653,6 @@ describe('JOURNAL_PAGE_GLOB', () => {
 })
 
 describe('getWeekOptions', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('returns weekStartsOn: 1 by default', () => {
     localStorage.clear()
     expect(getWeekOptions()).toEqual({ weekStartsOn: 1 })
@@ -852,13 +845,6 @@ describe('matchesPageTitle', () => {
 })
 
 describe('displayPageTitle (#6544)', () => {
-  beforeEach(() => {
-    localStorage.clear()
-  })
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('shows a journal page in the localized default when no format is set', () => {
     expect(displayPageTitle('2026-06-17')).toBe(formatDateDisplay(new Date(2026, 5, 17)))
   })

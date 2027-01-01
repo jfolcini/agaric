@@ -98,8 +98,8 @@ function createCaretBehindChipPlugin(): Plugin {
   })
 }
 
-export const CaretBehindChip = Extension.create({
-  name: 'caretBehindChip',
+export const CaretBehindMarker = Extension.create({
+  name: 'caretBehindMarker',
   // After TipTap's own `input` handler, by which ProseMirror reads the deletion.
   priority: 1,
   addProseMirrorPlugins: () => (isAndroid() ? [createCaretBehindChipPlugin()] : []),

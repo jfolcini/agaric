@@ -72,6 +72,7 @@ import {
 } from '@/lib/in-page-find/block-text'
 import {
   clear as clearHighlights,
+  giveRoomBack,
   paint,
   scrollIntoViewMatch,
 } from '@/lib/in-page-find/highlighter'
@@ -231,6 +232,17 @@ export function InPageFind({
   const blockRunKeyRef = useRef<string | null>(null)
   const textCacheRef = useRef(new Map<string, { content: string | null; text: string }>())
 
+  const bringIntoView = useCallback(
+    // The search sheet's toolbar floats over no page.
+    (match: FindMatch) =>
+      scrollIntoViewMatch(match, variant === 'embedded' ? null : toolbarRef.current, container),
+    [container, variant],
+  )
+  useEffect(() => {
+    if (!open || !container) return undefined
+    return () => giveRoomBack(container)
+  }, [open, container])
+
   // Paint the matches whose rows are hydrated and bring the current one in:
   // ask its tree to mount the row, scroll the placeholder in so it hydrates,
   // then scroll to the match. Runs again on every DOM change while open.
@@ -246,7 +258,7 @@ export function InPageFind({
     if (pending === null || pending.index !== index || target === undefined) return
     const currentMatch = painted[current]
     if (currentMatch !== undefined) {
-      scrollIntoViewMatch(currentMatch)
+      bringIntoView(currentMatch)
       pendingScrollRef.current = null
       return
     }
@@ -262,7 +274,7 @@ export function InPageFind({
       pending.rowScrolled = true
       row.scrollIntoView({ block: 'center' })
     }
-  }, [container, setRevealBlockId])
+  }, [container, setRevealBlockId, bringIntoView])
 
   const hasBlockMatches = useCallback(() => blockMatchesRef.current !== null, [])
   const forgetTexts = useCallback(() => textCacheRef.current.clear(), [])
@@ -454,7 +466,7 @@ export function InPageFind({
         paint(final.matches, startIndex)
         if (startIndex >= 0) {
           const first = final.matches[startIndex]
-          if (first) scrollIntoViewMatch(first)
+          if (first) bringIntoView(first)
         }
       },
     })
@@ -472,6 +484,7 @@ export function InPageFind({
     replaceRun,
     syncBlockHighlights,
     showFound,
+    bringIntoView,
   ])
 
   const blockMatches = useCallback(() => blockMatchesRef.current, [])
@@ -515,9 +528,9 @@ export function InPageFind({
     paint(matches, currentIndex)
     if (currentIndex >= 0) {
       const m = matches[currentIndex]
-      if (m) scrollIntoViewMatch(m)
+      if (m) bringIntoView(m)
     }
-  }, [open, currentIndex, syncBlockHighlights])
+  }, [open, currentIndex, syncBlockHighlights, bringIntoView])
 
   // ── Clear highlights on unmount.
   useEffect(

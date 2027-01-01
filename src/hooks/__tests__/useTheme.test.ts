@@ -46,7 +46,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockDarkQuery = false
   mockPlainOnlyQuery = false
-  localStorage.clear()
   __resetThemeStoreForTests()
   for (const cls of ALL_THEME_CLASSES) document.documentElement.classList.remove(cls)
 
@@ -67,7 +66,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  localStorage.clear()
   document.documentElement.removeAttribute('data-look')
   for (const cls of ALL_THEME_CLASSES) document.documentElement.classList.remove(cls)
 })

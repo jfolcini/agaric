@@ -26,14 +26,14 @@ unsound = "all"
 unmaintained = "all"
 ignore = [
     # Tauri transitive unmaintained crates
-    # zbus 5.x folded zvariant, zvariant_derive and zbus_names into itself; the
-    # standalone crates are marked unmaintained. zbus 5.14 reaches us through
-    # notify-rust, tauri-plugin-opener and tauri-plugin-single-instance, which
-    # have not moved yet, and our own `zbus` stays on their version. Drops when
-    # those plugins release on the merged zbus.
-    { id = "RUSTSEC-2026-0370", reason = "Tauri transitive dep: zvariant (via zbus 5.14; folded into zbus upstream)" },
-    { id = "RUSTSEC-2026-0371", reason = "Tauri transitive dep: zbus_names (via zbus 5.14; folded into zbus upstream)" },
-    { id = "RUSTSEC-2026-0372", reason = "Tauri transitive dep: zvariant_derive (via zbus 5.14; folded into zbus upstream)" },
+    # zbus 6 folded zvariant, zvariant_derive and zbus_names into itself; the
+    # standalone crates are marked unmaintained. zbus 5 reaches us through ksni
+    # (the tray icon), tauri-plugin-notification (with notify-rust),
+    # tauri-plugin-opener and tauri-plugin-single-instance, and our own `zbus`
+    # stays on their version. Drops when the versions we build are on zbus 6.
+    { id = "RUSTSEC-2026-0370", reason = "Tauri transitive dep: zvariant (via zbus 5; folded into zbus upstream)" },
+    { id = "RUSTSEC-2026-0371", reason = "Tauri transitive dep: zbus_names (via zbus 5; folded into zbus upstream)" },
+    { id = "RUSTSEC-2026-0372", reason = "Tauri transitive dep: zvariant_derive (via zbus 5; folded into zbus upstream)" },
     # zbus: fixed in 5.19.3, which we take once it clears the 7-day release-age gate.
     { id = "RUSTSEC-2026-0752", reason = "zbus object-server deadlock, which needs a service that registers or unregisters objects while it answers calls; Agaric's only D-Bus services (the tray icon's ksni and tauri-plugin-single-instance) register theirs before they answer the first call and never change them" },
     # Loro transitive unmaintained crate (atomic-polyfill via heapless → postcard → loro)

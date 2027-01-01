@@ -65,34 +65,37 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe('a tag set on the page', () => {
+describe.each([
+  ['set on the page', TAG_1, 'urgent'],
+  ['inherited', TAG_INHERITED, t('pageHeader.inheritedTag', { name: 'project' })],
+])('a tag %s', (_kind, tag, name) => {
   beforeEach(() => {
     useTabsStore.setState({
       tabs: [{ id: '0', pageStack: [{ pageId: 'CUR', title: 'Current' }], label: 'Current' }],
       activeTabIndex: 0,
     })
     vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
-    useResolveStore.getState().set(TAG_1.id, TAG_1.name, false)
+    useResolveStore.getState().set(tag.id, tag.name, false)
   })
   const opened = () => useTabsStore.getState().tabs.map((tab) => tab.pageStack.at(-1)?.pageId)
 
   it.each([
-    ['opens on a click', (chip: HTMLElement) => fireEvent.click(chip), ['TAG_1']],
+    ['opens on a click', (chip: HTMLElement) => fireEvent.click(chip), () => [tag.id]],
     [
       'opens behind on a Ctrl+click',
       (chip: HTMLElement) => fireEvent.click(chip, { ctrlKey: true }),
-      ['CUR', 'TAG_1'],
+      () => ['CUR', tag.id],
     ],
     [
       'opens behind on a middle click',
       (chip: HTMLElement) =>
         fireEvent(chip, new MouseEvent('auxclick', { bubbles: true, button: 1 })),
-      ['CUR', 'TAG_1'],
+      () => ['CUR', tag.id],
     ],
   ])('%s, and stays on the page', (_, click, tabs) => {
-    render(<PageTagSection {...defaultProps} appliedTags={[TAG_1]} />)
-    click(screen.getByRole('button', { name: 'urgent' }))
-    expect(opened()).toEqual(tabs)
+    render(<PageTagSection {...defaultProps} appliedTags={[tag]} />)
+    click(screen.getByRole('button', { name }))
+    expect(opened()).toEqual(tabs())
     expect(defaultProps.onRemoveTag).not.toHaveBeenCalled()
   })
 })
@@ -231,7 +234,7 @@ describe('PageTagSection inherited chips (#1423)', () => {
     // Distinct styling + the data hook for the derived state.
     const chip = container.querySelector('[data-inherited="true"]')
     expect(chip).not.toBeNull()
-    expect(chip).toHaveClass('opacity-70')
+    expect(chip).toHaveClass('*:opacity-70')
     expect(chip).toHaveClass('border-dashed')
 
     // Perceivable beyond color: the propagation icon + screen-reader text

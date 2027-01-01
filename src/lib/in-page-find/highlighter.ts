@@ -1,7 +1,7 @@
 /**
  * Highlighter — paints {@link FindMatch} ranges onto the page via the
  * CSS Custom Highlight Registry (`CSS.highlights`). Non-destructive:
- * no DOM mutation, no React tree changes, no `dangerouslySetInnerHTML`.
+ * no DOM mutation but for the room under the find bar, no React tree changes, no `dangerouslySetInnerHTML`.
  *
  * The registry exposes two named highlights:
  *
@@ -29,6 +29,7 @@
 
 import type { FindMatch } from '@/lib/in-page-find/matcher'
 import { shouldReduceMotion } from '@/lib/preferences'
+import { scrollParentY } from '@/lib/scroll-parent'
 
 const HIGHLIGHT_ALL = 'find-match'
 const HIGHLIGHT_CURRENT = 'find-match-current'
@@ -191,21 +192,66 @@ export function clear(): void {
 }
 
 /**
- * Scroll the given match into view so the user can see the current
- * highlight. Uses the match's parent element's `scrollIntoView` —
- * Range itself has no scrollIntoView method.
- *
- * `behavior: 'smooth'` is suppressed when the user prefers reduced motion
- * (`shouldReduceMotion()`). The `block: 'center'` keeps the match away from
- * sticky overlays (the in-page-find toolbar lives at the top of the viewport,
- * so `block: 'start'` would scroll the match _under_ the toolbar).
+ * At the page's top there is nothing left to scroll, so where the find `bar` lies over `range`
+ * there, `container` starts lower by what the bar covers, until `giveRoomBack`.
  */
-export function scrollIntoViewMatch(match: FindMatch): void {
+function makeRoomUnder(
+  bar: HTMLElement,
+  range: Range,
+  container: HTMLElement,
+  scroller: HTMLElement,
+): void {
+  const from = scroller.scrollTop
+  // The bar stands lower there than over a page scrolled down.
+  scroller.scrollTo({ top: 0, behavior: 'instant' })
+  const match = range.getBoundingClientRect()
+  const over = bar.getBoundingClientRect()
+  scroller.scrollTo({ top: from, behavior: 'instant' })
+  const covered = over.bottom - match.top
+  const apart = match.bottom <= over.top || match.right <= over.left || match.left >= over.right
+  if (covered <= 0 || apart) return
+  const padding = Number.parseFloat(getComputedStyle(container).paddingTop) || 0
+  container.style.paddingTop = `${padding + covered + 8}px`
+}
+
+/** Take the room `scrollIntoViewMatch` made back out of `container`, what is on the screen staying. */
+export function giveRoomBack(container: HTMLElement): void {
+  if (container.style.paddingTop === '') return
+  const scroller = scrollParentY(container)
+  const { bottom } = container.getBoundingClientRect()
+  container.style.paddingTop = ''
+  scroller?.scrollBy({
+    top: container.getBoundingClientRect().bottom - bottom,
+    behavior: 'instant',
+  })
+}
+
+/**
+ * Scroll the given match to the middle of the view, away from the find `bar` at its top.
+ *
+ * The match's element is scrolled, as a Range cannot be, but for one higher than the view, whose
+ * middle can be a screen away from the match. `behavior: 'smooth'` is suppressed when the user
+ * prefers reduced motion (`shouldReduceMotion()`).
+ */
+export function scrollIntoViewMatch(
+  match: FindMatch,
+  bar: HTMLElement | null,
+  container: HTMLElement | null,
+): void {
   const parent = match.node.parentElement
   if (!parent) return
-  parent.scrollIntoView({
-    behavior: shouldReduceMotion() ? 'auto' : 'smooth',
-    block: 'center',
-    inline: 'nearest',
-  })
+  const behavior = shouldReduceMotion() ? 'auto' : 'smooth'
+  const range = rangeFor(match)
+  // Not the match's own, which in a table is the table's box.
+  const scroller = container && scrollParentY(container)
+  if (range !== null && container !== null && scroller !== null) {
+    if (bar !== null) makeRoomUnder(bar, range, container, scroller)
+    const view = scroller.getBoundingClientRect()
+    if (parent.getBoundingClientRect().height > view.height) {
+      const { top, bottom } = range.getBoundingClientRect()
+      scroller.scrollBy({ top: (top + bottom - view.top - view.bottom) / 2, behavior })
+      return
+    }
+  }
+  parent.scrollIntoView({ behavior, block: 'center', inline: 'nearest' })
 }

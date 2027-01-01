@@ -5,17 +5,9 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { pageSortWireFor, usePageBrowserSort } from '@/hooks/usePageBrowserSort'
-
-beforeEach(() => {
-  localStorage.clear()
-})
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('usePageBrowserSort', () => {
   it('defaults to "alphabetical" when no preference is stored', () => {

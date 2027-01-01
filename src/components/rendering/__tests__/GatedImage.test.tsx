@@ -28,7 +28,6 @@ vi.mock('@/lib/ipc-helpers', () => ({
 }))
 
 afterEach(() => {
-  localStorage.clear()
   mockReadAttachment.mockReset()
 })
 

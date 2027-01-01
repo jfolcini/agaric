@@ -75,6 +75,41 @@ test.describe('math and diagrams in page mode (#5691) @editor @pages @markdown',
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['above', '$x+$ tail'])
   })
 
+  test('Enter after a display equation was typed, or its LaTeX closed, goes on under it', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, 'Math written', [
+      [0, 'above'],
+      [0, 'x'],
+      [0, 'below'],
+    ])
+    await openInPageMode(page, 'Math written', 3)
+    await caret(page, 1, 'end')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('$$a^2$$')
+    const block = page.locator(`[data-page-block-id="${ids[1]}"]`)
+    await expect(block.locator('.katex-display')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('next')
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual(['above', '$$\na^2\n$$', 'next', 'below'])
+
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Enter')
+    const source = page.getByTestId('math-source-input')
+    await expect(source).toBeFocused()
+    await page.keyboard.type('+b')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(source).toHaveCount(0)
+    await page.keyboard.type('then')
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual(['above', '$$\na^2+b\n$$', 'then', 'next', 'below'])
+  })
+
   test('a Mermaid fence draws its diagram, shows its source to the caret, and saves an edit of it', async ({
     page,
   }) => {

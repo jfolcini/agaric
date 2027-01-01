@@ -107,12 +107,12 @@ function StaticBlockInner({
     onRemoveBrokenLink,
   })
 
-  // The outer wrapper is a passive container — no role, no
-  // tabIndex, no keyboard handler. Inner controls (rich-content link/tag
-  // chips, attachment buttons, QueryResult chevron) keep their own focus
-  // and keyboard handling. Click on a non-interactive area still focuses
-  // the block via handleOuterClick / handleQueryBlockClickCapture so the
-  // roving editor can mount.
+  // The outer wrapper is a passive container — no role, no keyboard
+  // handler, not in the tab order; a script focuses it (`focusHeldLine`).
+  // Inner controls (rich-content link/tag chips, attachment buttons,
+  // QueryResult chevron) keep their own focus and keyboard handling. Click on
+  // a non-interactive area still focuses the block via handleOuterClick /
+  // handleQueryBlockClickCapture so the roving editor can mount.
   const handleOuterClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if ((e.ctrlKey || e.metaKey) && onSelect) {
@@ -166,11 +166,6 @@ function StaticBlockInner({
     )
   }
 
-  // passive container — no role/tabIndex/aria-label/onKeyDown.
-  // The wrapper accepts mouse clicks (which mount the roving TipTap
-  // editor via onFocus) but is not in the tab order. Inner rich-content
-  // chips (block-link, tag-ref, external-link) retain their own
-  // role/tabIndex/keyboard handling.
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a passive surface whose click mounts the editor; keyboard users reach the same content through the inner chips and buttons
     <div

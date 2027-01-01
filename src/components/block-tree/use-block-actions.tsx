@@ -80,7 +80,7 @@ export interface BlockActions {
    */
   onDuplicate?: ((blockId: string) => void) | undefined
   /**
-   * Fix 6 — batch delete of the active multi-selection (BlockTree's
+   * Batch delete of the active multi-selection (BlockTree's
    * `handleBatchDelete`: confirm dialog + undo toast). Read by the long-press /
    * right-click context menu when it opens on a block that is part of a
    * multi-selection so "Delete N selected" applies to the whole selection.

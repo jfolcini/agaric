@@ -47,7 +47,7 @@ export interface UseBlockTreeContextBagsParams {
   // Optional duplicate-block handler (context menu
   // "Duplicate"); optional so existing callers/tests don't break.
   onDuplicate?: BlockActions['onDuplicate']
-  // Fix 6 — optional bulk-delete handler for the multi-selection (context
+  // Optional bulk-delete handler for the multi-selection (context
   // menu "Delete N selected"); optional so existing callers/tests don't break.
   onBatchDelete?: BlockActions['onBatchDelete']
   onBatchMove?: BlockActions['onBatchMove']

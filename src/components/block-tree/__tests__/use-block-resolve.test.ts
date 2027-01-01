@@ -913,10 +913,6 @@ describe('onCreateTag — tagsListRef cache staleness (#3277 finding 1)', () => 
 // ── searchPages ─────────────────────────────────────────────────────────
 
 describe('searchPages — short query (<=2 chars)', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('uses pagesListRef cache for substring match', async () => {
     const { result } = renderHook(() => useBlockResolve())
 

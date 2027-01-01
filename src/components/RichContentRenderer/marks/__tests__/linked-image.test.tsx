@@ -5,7 +5,7 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 const mockOpenUrl = vi.hoisted(() => vi.fn(() => Promise.resolve(true)))
@@ -24,7 +24,6 @@ function linkedImage(href: string, src = '/badge.svg'): ImageNode {
 }
 
 beforeEach(() => mockOpenUrl.mockClear())
-afterEach(() => localStorage.clear())
 
 describe('renderImage — an image inside a link (#6342)', () => {
   it.each([true, false])('opens its link on click (interactive: %s)', async (interactive) => {

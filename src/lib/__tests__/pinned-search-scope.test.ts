@@ -3,21 +3,13 @@
  * preference for the mobile search sheet's default segment.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   clearPinnedSearchScope,
   getPinnedSearchScope,
   setPinnedSearchScope,
 } from '@/lib/pinned-search-scope'
-
-beforeEach(() => {
-  localStorage.clear()
-})
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('pinned-search-scope', () => {
   it('returns null when nothing is pinned', () => {

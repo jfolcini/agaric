@@ -26,6 +26,42 @@ import { dashedTagName } from '@/lib/name-tokens'
 import { cn } from '@/lib/utils'
 import { useNavigationStore } from '@/stores/navigation'
 
+/** What a press on a tag's chip does: opens the tag, in a tab behind with Ctrl or the middle button. */
+function useOpenTagProps(tag: TagEntry) {
+  const openTag = useTagClickHandler()
+  const openBehind = useOpenInBackgroundTab()
+  return {
+    onClick: (e: React.MouseEvent) => {
+      if ((e.ctrlKey || e.metaKey) && openBehind) openBehind(tag.id, tag.name)
+      else openTag(tag.id)
+    },
+    ...delegatedMiddleClickProps(() => openBehind && (() => openBehind(tag.id, tag.name))),
+  }
+}
+
+/**
+ * A tag the page has from a page or block above it: dashed, in italics and with an icon, so it is
+ * told from the page's own by more than colour. It opens the tag as those do, and is removed where
+ * it was set.
+ */
+function InheritedTag({ tag }: { tag: TagEntry }) {
+  const { t } = useTranslation()
+  return (
+    <Badge
+      asChild
+      tone="outline"
+      data-inherited="true"
+      className="gap-1 border-dashed italic *:opacity-70 cursor-pointer hover:bg-accent touch-hit-area"
+    >
+      <button type="button" {...useOpenTagProps(tag)}>
+        <CornerDownRight aria-hidden="true" className="h-3 w-3" />
+        <span aria-hidden="true">{tag.name}</span>
+        <span className="sr-only">{t('pageHeader.inheritedTag', { name: tag.name })}</span>
+      </button>
+    </Badge>
+  )
+}
+
 /** A tag set on the page itself: the tag chip, in the tag's colour, which opens the tag, with its remove button. */
 function AppliedTag({
   tag,
@@ -37,18 +73,12 @@ function AppliedTag({
   onFocusLost: () => void
 }) {
   const { t } = useTranslation()
-  const openTag = useTagClickHandler()
-  const openBehind = useOpenInBackgroundTab()
   return (
     <FilterPill
       tone="tag"
       style={useTagColorStyle(tag.id)}
       label={tag.name}
-      onClick={(e) => {
-        if ((e.ctrlKey || e.metaKey) && openBehind) openBehind(tag.id, tag.name)
-        else openTag(tag.id)
-      }}
-      {...delegatedMiddleClickProps(() => openBehind && (() => openBehind(tag.id, tag.name)))}
+      {...useOpenTagProps(tag)}
       onRemove={() => onRemoveTag(tag.id)}
       onFocusLost={onFocusLost}
       removeAriaLabel={t('pageHeader.removeTag', { name: tag.name })}
@@ -140,22 +170,9 @@ export function PageTagSection({
     <div className="flex flex-wrap items-center gap-1.5">
       {appliedTags.map((tag) =>
         tag.inherited ? (
-          // Inherited (derived) tag chip. Distinguished from a
-          // direct chip by an outlined (not solid) tone, reduced opacity,
-          // italic name, and a propagation icon — not color alone. The
-          // chip is NOT directly removable (the tag lives on an ancestor);
-          // its screen-reader text names it as inherited. The first one
-          // carries the ⓘ that explains inherited tags.
+          // The first one carries the ⓘ that explains inherited tags.
           <Fragment key={tag.id}>
-            <Badge
-              tone="outline"
-              data-inherited="true"
-              className="gap-1 border-dashed italic opacity-70"
-            >
-              <CornerDownRight aria-hidden="true" className="h-3 w-3" />
-              <span aria-hidden="true">{tag.name}</span>
-              <span className="sr-only">{t('pageHeader.inheritedTag', { name: tag.name })}</span>
-            </Badge>
+            <InheritedTag tag={tag} />
             {tag.id === firstInheritedId && (
               <InfoPopover
                 variant="icon"

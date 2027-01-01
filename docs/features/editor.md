@@ -293,7 +293,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes the lines as they are, in the block the cursor is in.
 - **Dividers, equations, images and tables take part in the text.**
   Backspace under a divider or equation, or Delete above it, selects it, with a ring; the next one deletes it. At a table they go into its nearest cell.
-  With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX.
+  With a divider or image selected, Enter or a letter starts a line under it; Enter on an equation opens its LaTeX, but starts a line under a display equation just typed or whose LaTeX you have just closed.
   When a table, divider, equation or code block ends the page, `↓` from its last line, or a click under it, starts a new line; in blocks `↓` does too.
 - **A click beside the text goes to the nearest line**, left of it or in the gap between two blocks, and a drag from there selects.
   Three clicks select the line's text alone.
@@ -394,7 +394,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Drag the corner handle** of an image to resize it, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
   The width is stored as Obsidian's `![alt|300](url)`, so images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it) for its bubble: *Edit alt text*, *Open image … in full screen* and *Remove image*.
-- **An image taken out of the text** (*Remove image*, `Backspace`, a removed highlight, or undoing its paste) is deleted with its file when you leave the block, or the page in page mode, and undo brings both back.
+- **An image taken out of the text** (*Remove image*, `Backspace`, a removed highlight, undoing its paste, or an *Edit as Markdown* save without it) is deleted with its file when you leave the block, or the page in page mode, and undo brings both back.
   The file stays where another block still names the image, also one in the Trash, where the block has a size, an alignment or a caption for it, and while it is what you last copied or cut.
 - **An attached image** (shown under the block, not written in its text) opens full screen on a click, and has a size bar, *Small*, *Medium*, *Large* or *Full* width (dragging its edge snaps to one), left, centre or right alignment, and a caption; all three are saved on the block.
   The bar shows inside the image, or above a narrow one, while the mouse is on either; on touch, the button with the two arrows opens and closes it.
@@ -514,7 +514,7 @@ While you edit the block, moving the cursor into the diagram shows its source; *
 Where its source has a mistake, a message names the line, with what the diagram language says about it.
 
 An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
-A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; in block mode the next `Enter` then starts a new block.
+A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation; the next `Enter` then starts a new block.
 One with a mistake shows in red what could not be read, and a display equation says what is wrong under it.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.

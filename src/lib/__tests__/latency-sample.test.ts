@@ -12,7 +12,6 @@ const mockedLogFrontend = vi.mocked(logFrontend)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.clear()
   vi.spyOn(performance, 'now').mockReturnValue(130.25)
 })
 

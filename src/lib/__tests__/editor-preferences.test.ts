@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   EMOJI_PICKER_ENABLED_KEY,
@@ -8,10 +8,6 @@ import {
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 
 describe('editor-preferences — isEmojiPickerEnabled', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('defaults to enabled when the key is absent', () => {
     expect(isEmojiPickerEnabled()).toBe(true)
   })
@@ -30,10 +26,6 @@ describe('editor-preferences — isEmojiPickerEnabled', () => {
 })
 
 describe('editor-preferences — isMarkdownRevealEnabled', () => {
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('is on for a device that never set it', () => {
     expect(isMarkdownRevealEnabled()).toBe(true)
   })

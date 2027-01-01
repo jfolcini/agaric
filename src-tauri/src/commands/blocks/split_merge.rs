@@ -129,8 +129,9 @@ pub async fn split_block_inner(
 }
 
 /// Merge `block_id` into `into_id`: `into_id` takes `merged_text`, the live
-/// children of `block_id` move under it after its own, and `block_id` is
-/// deleted, in one transaction.
+/// children of `block_id` move under it, and `block_id` is deleted, in one
+/// transaction. The children follow `into_id`'s own, or take `block_id`'s place
+/// when it is one of those, so the page keeps its reading order.
 ///
 /// The edit precedes the delete for the reason [`split_block_inner`]
 /// gives; the moves precede it so the delete's cascade takes the block alone.
@@ -180,6 +181,10 @@ pub async fn merge_blocks_inner(
     let moves = if children.is_empty() {
         Vec::new()
     } else {
+        let slot = ordered_live_children(&mut tx, Some(request.into_id.as_str()))
+            .await?
+            .iter()
+            .position(|id| *id == block_id);
         Box::pin(move_blocks_batch_in_tx(
             &mut tx,
             state,
@@ -190,7 +195,8 @@ pub async fn merge_blocks_inner(
                 .collect(),
             Some(request.into_id),
             // A slot past the last child is an append.
-            i64::MAX,
+            slot.and_then(|slot| i64::try_from(slot).ok())
+                .unwrap_or(i64::MAX),
         ))
         .await?
     };

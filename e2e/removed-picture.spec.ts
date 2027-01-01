@@ -6,7 +6,8 @@
  * What the delete must spare beyond that (the Trash, a caption, an add no undo could repeat) is
  * `removed_picture_tests.rs`.
  */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import type { Editor } from '@tiptap/core'
 
 import {
   answerHeld,
@@ -64,6 +65,24 @@ async function backspacePicture(page: Page, within: string): Promise<void> {
     await page.keyboard.press('Backspace')
     await expect(page.locator(`${within} img[alt="a cat"]`)).toHaveCount(0, { timeout: 200 })
   }).toPass()
+}
+
+/** The page as Markdown, its text focused. */
+async function openSource(page: Page) {
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+  const source = page.getByRole('textbox', { name: 'Markdown source', exact: true })
+  await expect(source).toBeFocused()
+  return source
+}
+
+/** What the Markdown's editor has selected, after the text before it in its line: a moment after the keys. */
+function selectionIn(source: Locator): Promise<[before: string, selected: string]> {
+  return source.evaluate((el) => {
+    const { doc, selection } = (el as unknown as { editor: Editor }).editor.state
+    const { $from, from, to } = selection
+    return [doc.textBetween($from.start(), from), doc.textBetween(from, to)]
+  })
 }
 
 /** A picture pasted at the end of `line`, the caret after it. */
@@ -124,6 +143,63 @@ test.describe('A picture taken out of the text @attachments @editor @pages', () 
     await expect.poll(() => text(page, two)).toBe('two')
     await expect.poll(() => files(page, two)).toEqual([])
     await expect(pictures(page)).toHaveCount(0)
+  })
+
+  test('goes when it is edited out as Markdown, and one undo brings both back', async ({
+    page,
+  }) => {
+    const { line, picture } = await openWithPicture(page, 'Source')
+    const source = await openSource(page)
+    await source.getByText(shown(picture)).click({ clickCount: 3 })
+    await page.keyboard.type('the sea')
+    await page.keyboard.press('Control+s')
+    await expect(source).toHaveCount(0)
+    await expect.poll(() => text(page, line)).toBe('the sea')
+    await expect.poll(() => files(page, line)).toEqual([])
+    await expect(pictures(page)).toHaveCount(0)
+    await expect(page.getByTestId('attachment-badge')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.poll(() => text(page, line)).toBe(shown(picture))
+    await expect.poll(() => files(page, line)).toEqual([picture])
+    await expect(pictures(page)).toHaveAttribute('src', /^blob:/)
+  })
+
+  test('stays when it moves to another line as Markdown', async ({ page }) => {
+    const { line, below, picture } = await openWithPicture(page, 'Source move')
+    const source = await openSource(page)
+    await source.getByText(shown(picture)).click({ clickCount: 3 })
+    await page.keyboard.type('the sea')
+    await source.getByText('below').click({ clickCount: 3 })
+    await page.keyboard.type(shown(picture))
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => text(page, below)).toBe(shown(picture))
+    await expect(source).toHaveCount(0)
+    await expect(pictures(page)).toHaveAttribute('src', /^blob:/)
+    expect(await files(page, line)).toEqual([picture])
+  })
+
+  test('stays when it is cut out of the Markdown to paste later', async ({ page }) => {
+    const { line, below, picture } = await openWithPicture(page, 'Source cut')
+    let source = await openSource(page)
+    await source.getByText(shown(picture)).click()
+    await page.keyboard.press('Home')
+    for (const _ of 'the sea') await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+End')
+    await expect.poll(() => selectionIn(source)).toEqual(['the sea', shown(picture).slice(7)])
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => text(page, line)).toBe('the sea')
+    await expect(source).toHaveCount(0)
+    source = await openSource(page)
+    await source.getByText('below').click()
+    await page.keyboard.press('End')
+    await expect.poll(() => selectionIn(source)).toEqual(['below', ''])
+    await page.keyboard.press('Control+v')
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => text(page, below)).toContain(`attachment:${picture}`)
+    await expect(pictures(page)).toHaveAttribute('src', /^blob:/)
+    expect(await files(page, line)).toEqual([picture])
   })
 
   test('stays while another page shows it', async ({ page }) => {

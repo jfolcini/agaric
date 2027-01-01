@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_JOURNAL_DATE_FORMAT,
@@ -10,12 +10,7 @@ import {
 const KEY = 'journal-date-format'
 
 beforeEach(() => {
-  localStorage.clear()
   vi.clearAllMocks()
-})
-
-afterEach(() => {
-  localStorage.clear()
 })
 
 describe('useJournalDateFormat', () => {

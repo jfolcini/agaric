@@ -4,7 +4,7 @@
  */
 
 import { fireEvent, renderHook } from '@testing-library/react'
-import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 import { expect, it, vi } from 'vitest'
 
 import { usePdfZoom } from '@/hooks/usePdfZoom'
