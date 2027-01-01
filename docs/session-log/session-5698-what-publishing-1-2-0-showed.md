@@ -8,4 +8,4 @@ Small things found while 1.2.0 went to the stores, in one PR.
 
 **Two review notes:** one of the two spies in the reveal test that #8350's review found redundant is gone, and the comment on `VaultBytes::held()` says why a listed file's missing bytes are never read as an empty file (#7338).
 
-Suites run: the retry loop against a stand-in `sudo` that fails zero to three times (goes on after up to two failures, stops the job after three), the vitest file of the reveal extension with the remaining spy shown red, the workflow linters. The moved upload itself runs first with the next release, or with a dry run of `publish-snap.yml`.
+Suites run: the retry loop against a stand-in `sudo` that fails zero to three times (goes on after up to two failures, stops the job after three), the vitest file of the reveal extension with the remaining spy shown red, the workflow linters. The moved upload first runs in a build-only dispatch of `publish-snap.yml` from this branch (run 53192432150, nothing sent to the store); the PR says how it ended.
