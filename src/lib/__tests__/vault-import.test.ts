@@ -5,15 +5,18 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
 import { enexNoteToMarkdown, type EnexNote } from '@/lib/enex-import'
+import { MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
+import { formatBytes } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { jexNoteToMarkdown, type JexNote } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { parse } from '@/lib/search-query'
 import {
@@ -237,16 +240,113 @@ describe('collectVaultFiles', () => {
     expect(collected).toEqual([{ path: 'assets/diagram.png', bytes: 'AQIDBA==' }])
   })
 
-  it('refuses a sibling it has no way to read', async () => {
-    const png = {
-      name: 'diagram.png',
-      webkitRelativePath: 'MyVault/assets/diagram.png',
+  it('leaves out a sibling that cannot be read, and says why', async () => {
+    const entry = (name: string): VaultEntry => ({
+      name,
+      webkitRelativePath: `V/${name}`,
       size: 4,
       text: async () => '',
+    })
+    const broken = { ...entry('b.png'), base64: () => Promise.reject(new Error('gone')) }
+    const index = indexVaultFiles([entry('a.png'), broken])
+    expect(await collectVaultFiles('![](a.png) ![](b.png)', '', index)).toEqual([
+      { path: 'a.png', bytes: { left_out: 'a.png has no reader' } },
+      { path: 'b.png', bytes: { left_out: 'gone' } },
+    ])
+  })
+
+  describe('large files (#8331)', () => {
+    const MB = 1024 * 1024
+    /** A file of the folder picked on a phone, `read` counting its reads and naming its bytes. */
+    const large = (name: string, size: number) => {
+      const read = vi.fn(async () => btoa(name))
+      return {
+        read,
+        entry: {
+          name,
+          webkitRelativePath: `V/${name}`,
+          size,
+          text: async () => '',
+          base64: read,
+        } satisfies VaultEntry,
+      }
     }
-    await expect(
-      collectVaultFiles('![](assets/diagram.png)', '', indexVaultFiles([png])),
-    ).rejects.toThrow('diagram.png has no reader')
+    const collect = (files: VaultEntry[]) =>
+      collectVaultFiles(files.map((f) => `![[${f.name}]]`).join('\n'), '', indexVaultFiles(files))
+
+    it('does not read a file over the limit, and says its size', async () => {
+      const over = large('atlas.pdf', MAX_ATTACHMENT_BYTES + 1)
+      const at = large('map.pdf', MAX_ATTACHMENT_BYTES)
+      expect(await collect([over.entry, at.entry])).toEqual([
+        {
+          path: 'atlas.pdf',
+          bytes: {
+            left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }),
+          },
+        },
+        { path: 'map.pdf', bytes: btoa('map.pdf') },
+      ])
+      expect(over.read).not.toHaveBeenCalled()
+      expect(at.read).toHaveBeenCalledOnce()
+    })
+
+    it('leaves the files of a folder the app listed to the backend', async () => {
+      const listed = { folder: 'content://tree', file: 'map.pdf' }
+      const map = large('map.pdf', 45 * MB)
+      const over = large('atlas.pdf', MAX_ATTACHMENT_BYTES + 1)
+      expect(
+        await collect([
+          { ...map.entry, listed },
+          { ...over.entry, listed: { ...listed, file: 'atlas.pdf' } },
+        ]),
+      ).toEqual([
+        { path: 'map.pdf', bytes: listed },
+        {
+          path: 'atlas.pdf',
+          bytes: {
+            left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }),
+          },
+        },
+      ])
+      expect(map.read).not.toHaveBeenCalled()
+    })
+
+    it('leaves out what goes over the limit of a note, and takes a smaller file after it', async () => {
+      const files = Array.from({ length: 11 }, (_, i) => large(`f${i}`, 50 * MB))
+      const last = large('small', 12 * MB)
+      const collected = (await collect([...files, last].map((f) => f.entry))) ?? []
+      expect(collected[9]?.bytes).toBe(btoa('f9'))
+      expect(collected[10]?.bytes).toEqual({
+        left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(512 * MB) }),
+      })
+      expect(files[10]?.read).not.toHaveBeenCalled()
+      expect(collected[11]?.bytes).toBe(btoa('small'))
+    })
+
+    it('sends less with a note on Android, but names as much of a listed folder', async () => {
+      const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 16')
+      __resetPlatformCacheForTests()
+      onTestFinished(() => {
+        agent.mockRestore()
+        __resetPlatformCacheForTests()
+      })
+      const [a, b] = [large('a', 30 * MB), large('b', 30 * MB)]
+      expect(await collect([a.entry, b.entry])).toEqual([
+        { path: 'a', bytes: btoa('a') },
+        {
+          path: 'b',
+          bytes: {
+            left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(50 * MB) }),
+          },
+        },
+      ])
+      const listed = { folder: 'f', file: 'x' }
+      const named = await collect([
+        { ...a.entry, listed },
+        { ...b.entry, listed },
+      ])
+      expect(named?.map((f) => f.bytes)).toEqual([listed, listed])
+    })
   })
 
   it('returns null when there are no refs or none resolve', async () => {

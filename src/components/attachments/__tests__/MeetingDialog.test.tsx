@@ -20,6 +20,7 @@ import { MeetingDialog } from '@/components/attachments/MeetingDialog'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { AddMeetingInput, MeetingResult, OpRef, WithOps } from '@/lib/bindings'
 import { formatCompactDate } from '@/lib/date-utils'
+import { MAX_ATTACHMENT_BYTES } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -246,6 +247,24 @@ describe('MeetingDialog', () => {
       },
     ])
     expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
+  })
+
+  it('refuses a recording over the limit without reading it (#8331)', async () => {
+    const user = userEvent.setup()
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL')
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
+    const call = file('call.ogg', [1], 'audio/ogg')
+    Object.defineProperty(call, 'size', { value: MAX_ATTACHMENT_BYTES + 1 })
+    await user.upload(screen.getByLabelText(t('meeting.audioLabel')), call)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      t('blockTree.attachmentTooLarge', { size: '50.0 MB' }),
+    )
+    expect(read).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+    read.mockRestore()
   })
 
   it('stays until the caller has loaded the link, which the block then opens with', async () => {

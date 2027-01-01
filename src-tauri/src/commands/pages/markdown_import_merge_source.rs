@@ -47,17 +47,31 @@ pub(super) struct MergeVault<'a> {
 }
 
 impl MergeVault<'_> {
-    /// The page's attachment holding the bytes of the file `reference` names,
-    /// under the file's own name: the file is the attachment it was exported
-    /// from, or one imported from it before.
+    /// The page's attachment that is the file `reference` names ([`held_as`]).
     fn held<'h>(&self, held: &'h [HeldFile], reference: &str) -> Option<&'h HeldFile> {
         let (index, _) = import::match_vault_file(reference, self.dir, self.files)?;
-        let file = &self.files[index];
-        let name = file.path.rsplit(['/', '\\']).next().unwrap_or(&file.path);
-        let hash = blake3::hash(&file.bytes).to_hex().to_string();
-        held.iter()
-            .find(|held| held.filename == name && held.hash.as_deref() == Some(hash.as_str()))
+        held_as(&self.files[index], held)
     }
+}
+
+/// The attachment of `held` with the bytes of `file`, under the file's own
+/// name: the file is the attachment it was exported from, or one imported from
+/// it before. A file left out has no bytes to tell it by, so it is the one
+/// whose id an export put in its path, or the only one of its name: the page
+/// keeps its link rather than one to nothing.
+fn held_as<'h>(file: &VaultFile, held: &'h [HeldFile]) -> Option<&'h HeldFile> {
+    let name = file.path.rsplit(['/', '\\']).next().unwrap_or(&file.path);
+    let mut named = held.iter().filter(|held| held.filename == name);
+    if let VaultBytes::LeftOut { .. } = file.bytes {
+        let named: Vec<&HeldFile> = named.collect();
+        let exported = named.iter().find(|held| file.path.contains(&held.id));
+        return exported.copied().or(match named[..] {
+            [only] => Some(only),
+            _ => None,
+        });
+    }
+    let hash = blake3::hash(file.bytes.held()).to_hex().to_string();
+    named.find(|held| held.hash.as_deref() == Some(hash.as_str()))
 }
 
 /// A file read for a merge: its text as a buffer save reads it, and what the
@@ -251,6 +265,16 @@ pub(super) async fn finish_merge(
     }
     let mut pending = PendingAttachments::default();
     let held = held_files(&mut *ctx.pool.acquire().await?, &ctx.page_id).await?;
+    for file in &vault_files {
+        if let VaultBytes::LeftOut { left_out } = &file.bytes
+            && held_as(file, &held).is_some()
+        {
+            ctx.warnings.push(format!(
+                "attachment '{}' was left out, and the page keeps its own: {left_out}",
+                file.path
+            ));
+        }
+    }
     let dir = import::title_folder(&ctx.page_title).to_owned();
     let vault = MergeVault {
         files: &vault_files,

@@ -462,15 +462,14 @@ pub fn list_folder(folder: &Path, hidden: bool) -> Result<Vec<FolderFile>, AppEr
         .collect()
 }
 
-/// The bytes of the file at `path` below `folder`, as base64, one of those
-/// [`list_folder`] lists.
+/// The bytes of the file at `path` below `folder`, one of those [`list_folder`]
+/// lists.
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] when `path` climbs out of the folder or names no
 /// file of it.
-pub fn read_folder_file(folder: &Path, path: &str) -> Result<String, AppError> {
-    use base64::Engine;
+pub fn read_folder_file(folder: &Path, path: &str) -> Result<Vec<u8>, AppError> {
     let refuse = || AppError::validation(format!("{path} is no file of the folder"));
     let below = Path::new(path)
         .components()
@@ -488,9 +487,7 @@ pub fn read_folder_file(folder: &Path, path: &str) -> Result<String, AppError> {
     if !inside {
         return Err(refuse());
     }
-    let bytes = std::fs::read(&file)
-        .map_err(|e| AppError::validation(format!("cannot read {path}: {e}")))?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+    std::fs::read(&file).map_err(|e| AppError::validation(format!("cannot read {path}: {e}")))
 }
 
 /// Every file below `dir`, as `/`-separated paths below `root`; hidden

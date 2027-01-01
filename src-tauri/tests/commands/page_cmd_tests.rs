@@ -18452,6 +18452,54 @@ async fn import_markdown_within_attachment_budget_still_ingests_2724() {
     mat.shutdown();
 }
 
+/// A file of a note left out of its import (#8331) is warned of with its reason,
+/// and is never swapped for the file of its name in another folder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_markdown_names_a_file_left_out_8331() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    ensure_test_space(&pool).await;
+    mark_block_as_space(&pool, TEST_SPACE_ID).await;
+
+    let files: Vec<VaultFile> = serde_json::from_value(serde_json::json!([
+        { "path": "b/map.pdf", "bytes": { "left_out": "too large" } },
+        { "path": "map.pdf", "bytes": "AQI=" },
+    ]))
+    .unwrap();
+
+    let result = import_markdown_inner(
+        &pool,
+        DEV,
+        &mat,
+        dir.path(),
+        "- ![](b/map.pdf)\n- ![](map.pdf)".into(),
+        Some("Trip.md".into()),
+        TEST_SPACE_ID.into(),
+        Some(files),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        result.warnings,
+        ["attachment 'b/map.pdf' was left out: too large"]
+    );
+    let stored: Vec<Vec<u8>> = attachment_rows(&pool)
+        .await
+        .iter()
+        .map(|row| std::fs::read(dir.path().join(&row.2)).unwrap())
+        .collect();
+    assert_eq!(stored, [vec![1, 2]]);
+    assert_eq!(
+        block_starting(&pool, "![](b/").await,
+        "![](b/map.pdf)",
+        "a ref to a file left out stays as written"
+    );
+
+    mat.shutdown();
+}
+
 /// #2724 (regression) — the move-vs-clone pre-pass must count ingest ATTEMPT
 /// OCCURRENCES, not DISTINCT refs. The original pre-pass de-duped occurrences
 /// within a block, so a file referenced twice in ONE block was counted `1`,

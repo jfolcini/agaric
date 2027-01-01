@@ -178,6 +178,8 @@ test('in a narrow window Tab moves the ticked blocks after their menu @editor', 
   await expect(activeMenu(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(activeMenu(page)).toHaveCount(0)
+  // The row gets the focus back a moment after the sheet has left.
+  await expect(row(page, GS3)).toBeFocused()
   await page.keyboard.press('Tab')
   for (const id of [GS2, GS3]) await expect(row(page, id)).toHaveAttribute('aria-level', '2')
 })

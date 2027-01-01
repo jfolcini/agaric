@@ -64,6 +64,8 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
   A file name with spaces needs `<…>` or `%20`, as in CommonMark.
   A single-file pick brings no attachments.
   Video and other types Agaric does not attach are skipped with a warning, but every `.webm` is taken as audio, so a video in one plays without its picture; the file itself is kept whole.
+  A file over 50 MB, one that cannot be read, and what takes the files of one note past 512 MB (on Android, 50 MB for an Evernote or Joplin note) are left out, each named in a warning.
+  The note comes in all the same, its link as written; a page it merges into that holds the file already keeps it.
 - **Highlight, math and comments.**
   Logseq's `^^x^^` becomes a highlight, LaTeX `\(x\)` and `\[x\]` and GitHub's ```` ```math ```` become math, and Obsidian's coloured highlights keep their colour.
   A block that is one Obsidian `%%comment%%` becomes a quiet `> [!comment]` callout; export writes it back as a callout, which Obsidian shows rather than hides.

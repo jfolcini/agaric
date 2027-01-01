@@ -100,6 +100,8 @@ export const data: Record<string, string> = {
     '{{name}} ist nicht UTF-8. Die Datei wurde als ältere Windows-Textdatei gelesen: Prüfe ihre Umlaute und Akzente.',
   'data.importBrokenLetters':
     'Einige Buchstaben von {{name}} konnten nicht gelesen werden und erscheinen als \uFFFD.',
+  'data.importNoteFilesTooLarge':
+    'Die Dateien einer Notiz dürfen zusammen höchstens {{limit}} groß sein.',
   'data.importPropertyDefFailed':
     'Die Eigenschaft “{{key}}” konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importTagFailed': 'Der Tag “{{name}}” konnte nicht wiederhergestellt werden: {{reason}}',

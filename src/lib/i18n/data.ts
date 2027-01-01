@@ -188,6 +188,9 @@ export const data: Record<string, string> = {
   'data.importOldEncoding':
     '{{name}} is not UTF-8. It was read as an older Windows text file: check its accented letters.',
   'data.importBrokenLetters': 'Some letters of {{name}} could not be read, and show as \uFFFD.',
+  // Translators: why a file was left out of an import, after "attachment '…' was left out: ";
+  // {{limit}} = a size, such as "512 MB".
+  'data.importNoteFilesTooLarge': 'The files of one note may not be over {{limit}} together.',
   'data.importPropertyDefFailed': 'The property “{{key}}” could not be restored: {{reason}}',
   'data.importTagFailed': 'The tag “{{name}}” could not be restored: {{reason}}',
 
