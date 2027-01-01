@@ -53,7 +53,7 @@ async function reopen(page: Page): Promise<void> {
   await expect(pageTitle(page)).toHaveText(TITLE)
 }
 
-test('an icon set from the page menu stands before the name everywhere, until it is removed @pages', async ({
+test('an icon set from the page menu stands before the name everywhere, until it is removed @pages @search', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -93,6 +93,8 @@ test('an icon set from the page menu stands before the name everywhere, until it
   await expect(icon(pagesRow(page))).toHaveText('🌱')
   await navigateToView(page, 'Search')
   await expect(icon(recentPage(page))).toHaveText('🌱')
+  await page.getByPlaceholder('Search blocks...').fill(TITLE)
+  await expect(icon(page.getByRole('option', { name: TITLE }))).toHaveText('🌱')
 
   await reopen(page)
   await pageAction(page, 'Remove icon')

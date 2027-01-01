@@ -75,18 +75,7 @@ async function handlePriority(ctx: SlashCommandContext, priority: string): Promi
   try {
     await saveTyping(ctx)
     const release = ctx.pageStore.getState().holdLoads()
-    // Not `setPriority`, which names no op: the undo would then take the typing before it too.
-    const { op_refs } = unwrap(
-      await commands
-        .setProperty(ctx.blockId, 'priority', {
-          value_text: priority,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        })
-        .finally(release),
-    )
+    const { op_refs } = unwrap(await commands.setPriority(ctx.blockId, priority).finally(release))
     notifyUndo(ctx.rootParentId, op_refs, true)
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, priority } : b)),

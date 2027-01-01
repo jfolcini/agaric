@@ -127,6 +127,13 @@ function stubSlashInvoke(overrides: TypedInvokeHandlers = {}): void {
       block_id: args['blockId'] as string,
       key: args['key'] as string,
     }),
+    set_priority: (args) => ({
+      op_refs: [{ device_id: 'dev1', seq: 3 }],
+      ...makeBlockRow({
+        id: args['blockId'] as string,
+        priority: args['level'] as string | null,
+      }),
+    }),
     set_todo_state: (args) => ({
       op_refs: [{ device_id: 'dev1', seq: 4 }],
       ...makeBlockRow({
@@ -357,14 +364,7 @@ describe('useBlockSlashCommands handleSlashCommand', () => {
       await result.current.handleSlashCommand({ id: 'priority-high', label: 'PRIORITY 1' })
     })
 
-    expect(mockedInvoke).toHaveBeenCalledWith(
-      'set_property',
-      expect.objectContaining({
-        blockId: 'BLOCK_1',
-        key: 'priority',
-        value: expect.objectContaining({ value_text: '1' }),
-      }),
-    )
+    expect(mockedInvoke).toHaveBeenCalledWith('set_priority', { blockId: 'BLOCK_1', level: '1' })
   })
 
   it('records the run into the slash MRU (#1105)', async () => {
