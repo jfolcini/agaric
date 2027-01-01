@@ -515,6 +515,37 @@ test.describe('Settings › Appearance @settings @search', () => {
     }
   })
 
+  test('Android is told the look’s ground in light and in dark, for its next start (#8268)', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const keepGrounds = (...grounds: number[]): void => {
+        document.documentElement.dataset['grounds'] = grounds.join()
+      }
+      Object.assign(window, { AgaricThemeBridge: { applyBackground: () => {}, keepGrounds } })
+    })
+    const kept = () =>
+      page.evaluate(() =>
+        document.documentElement.dataset['grounds']
+          ?.split(',')
+          .map((color) =>
+            [Number(color) >> 16, Number(color) >> 8, Number(color)].map((c) => c & 255),
+          ),
+      )
+    const ground = async (color: string) => (await painted(page, color)).slice(0, 3)
+    const light = await ground('oklch(0.975 0.009 160)')
+    const dark = await ground('oklch(0.185 0.017 175)')
+    await openAppearance(page)
+    await lookCard(page, 'Foxfire').click()
+    await expect.poll(kept).toEqual([light, dark])
+    await pickTheme(page, 'Light')
+    await expect.poll(kept).toEqual([light, light])
+    await pickTheme(page, 'Dark')
+    await expect.poll(kept).toEqual([dark, dark])
+    await pickTheme(page, 'System')
+    await expect.poll(kept).toEqual([light, dark])
+  })
+
   for (const { look, ground, dark, title } of [
     {
       look: 'Fly agaric',

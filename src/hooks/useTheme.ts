@@ -298,15 +298,16 @@ export function useTheme(): UseThemeReturn {
   const isDark = isResolvedDark(resolved)
   const chosenLook = useLook().look
   const look = isPrinting ? 'plain' : shownLook(resolved, chosenLook)
+  const followsSystem = theme === 'auto'
 
   useEffect(() => {
     applyTheme(resolved, look)
     // Re-painted on every change of theme or look, not only once at
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
-    pushThemeBackgroundToNative(isResolvedDark(resolved))
+    pushThemeBackgroundToNative(isResolvedDark(resolved), look, followsSystem)
     rememberWindowBackground()
-  }, [resolved, look])
+  }, [resolved, look, followsSystem])
 
   const setTheme = useCallback((next: ThemePreference) => {
     setPreference(next)

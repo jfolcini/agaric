@@ -58,10 +58,13 @@
  */
 
 import { logger } from '@/lib/logger'
+import type { Look } from '@/lib/preferences'
 
 export interface AndroidThemeBridge {
   /** `r`/`g`/`b` are 0-255 integer channels; `isDark` mirrors `useTheme.ts`'s `isDark`. */
   applyBackground: (r: number, g: number, b: number, isDark: boolean) => void
+  /** What the next start opens on, with the phone in light and in dark, as Android's colour ints. */
+  keepGrounds: (light: number, dark: number) => void
 }
 
 declare global {
@@ -175,9 +178,26 @@ export function resolveToRgb(value: string): { r: number; g: number; b: number }
   return parseComputedRgb(value) ?? resolveViaCanvas(value)
 }
 
+/** The ground of `look` in light or dark, whichever of them the page wears. */
+function groundOf(look: Look, mode: 'theme-light' | 'dark'): ReturnType<typeof resolveToRgb> {
+  const probe = document.createElement('div')
+  probe.className = `${mode} bg-background`
+  probe.dataset['look'] = look
+  document.body.append(probe)
+  const rgb = resolveToRgb(getComputedStyle(probe).backgroundColor)
+  probe.remove()
+  return rgb
+}
+
+/** Opaque, as Android's `Color` packs it: a signed 32-bit ARGB. */
+function toColorInt({ r, g, b }: { r: number; g: number; b: number }): number {
+  return (0xff << 24) | (r << 16) | (g << 8) | b
+}
+
 /**
  * Reads the app's currently-resolved background colour and pushes it to
- * native, if the Android bridge is present.
+ * native, if the Android bridge is present, with what the next start opens on
+ * before its page paints (#8268).
  *
  * A no-op everywhere else (desktop, iOS, tests without the bridge) —
  * presence of `window.AgaricThemeBridge` IS the platform gate here, rather
@@ -190,7 +210,11 @@ export function resolveToRgb(value: string): { r: number; g: number; b: number }
  * this app's control (WebView update mid-session, restricted work profile).
  * A cosmetic paint must never take the app down.
  */
-export function pushThemeBackgroundToNative(isDark: boolean): void {
+export function pushThemeBackgroundToNative(
+  isDark: boolean,
+  look: Look,
+  followsSystem: boolean,
+): void {
   const bridge = typeof window === 'undefined' ? undefined : window.AgaricThemeBridge
   if (!bridge) return
   const computed = getComputedStyle(document.body).backgroundColor
@@ -205,6 +229,10 @@ export function pushThemeBackgroundToNative(isDark: boolean): void {
   }
   try {
     bridge.applyBackground(rgb.r, rgb.g, rgb.b, isDark)
+    // The phone can change between light and dark while the app is closed.
+    const light = followsSystem ? groundOf(look, 'theme-light') : rgb
+    const dark = followsSystem ? groundOf(look, 'dark') : rgb
+    if (light && dark) bridge.keepGrounds(toColorInt(light), toColorInt(dark))
   } catch {
     // See module doc — a native bridge failure is not this call's problem.
   }
