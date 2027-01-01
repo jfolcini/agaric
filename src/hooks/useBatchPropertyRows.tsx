@@ -86,6 +86,8 @@ const BatchPropertiesLoadingContext = createContext<boolean>(false)
 /** The provider's cache, read synchronously: a block's rows as they show now. */
 export interface BatchPropertiesPeek {
   peek: (blockId: string) => PropertyRow[] | undefined
+  /** Reads the blocks again, in the window or not. A failure is logged, and leaves what was known. */
+  load: (blockIds: readonly string[]) => Promise<void>
 }
 
 interface ProviderProps {
@@ -186,7 +188,41 @@ export function BatchPropertiesProvider({
   // have read from before the write.
   const shownRef = useRef(new Map<string, ListStyle>())
 
-  useImperativeHandle(ref, () => ({ peek: (blockId) => cacheRef.current.get(blockId) }), [])
+  const fetchRows = useCallback(async (ids: string[]): Promise<void> => {
+    const generation = generationRef.current
+    const inFlight = inFlightRef.current
+    for (const id of ids) inFlight.add(id)
+    setLoading(true)
+    try {
+      const record = unwrap(await printWaitsFor(commands.getBatchProperties(ids)))
+      if (generation !== generationRef.current) return
+      for (const [id, style] of shownRef.current) {
+        if (ids.includes(id)) record[id] = withListStyle(record[id] ?? [], style)
+      }
+      const { map, changed } = mergeFetchedIntoCache(cacheRef.current, ids, record)
+      cacheRef.current = map
+      if (changed) setPropertiesByBlock(map)
+    } catch (err) {
+      if (generation !== generationRef.current) return
+      logger.warn(
+        'BatchPropertiesProvider',
+        'batch properties fetch failed',
+        { count: ids.length },
+        err,
+      )
+    }
+    for (const id of ids) inFlight.delete(id)
+    setLoading(inFlight.size > 0)
+  }, [])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      peek: (blockId) => cacheRef.current.get(blockId),
+      load: (ids) => fetchRows([...ids]),
+    }),
+    [fetchRows],
+  )
 
   useEffect(() => {
     const show = (blockId: string, style: ListStyle) => {
@@ -271,35 +307,7 @@ export function BatchPropertiesProvider({
       return
     }
 
-    const generation = generationRef.current
-    for (const id of idsToFetch) inFlight.add(id)
-    setLoading(true)
-    const settle = (): void => {
-      for (const id of idsToFetch) inFlight.delete(id)
-      setLoading(inFlight.size > 0)
-    }
-    printWaitsFor(commands.getBatchProperties(idsToFetch))
-      .then(unwrap)
-      .then((record) => {
-        if (generation !== generationRef.current) return
-        for (const [id, style] of shownRef.current) {
-          if (idsToFetch.includes(id)) record[id] = withListStyle(record[id] ?? [], style)
-        }
-        const { map, changed } = mergeFetchedIntoCache(cacheRef.current, idsToFetch, record)
-        cacheRef.current = map
-        if (changed) setPropertiesByBlock(map)
-        settle()
-      })
-      .catch((err) => {
-        if (generation !== generationRef.current) return
-        logger.warn(
-          'BatchPropertiesProvider',
-          'batch properties fetch failed',
-          { count: idsToFetch.length },
-          err,
-        )
-        settle()
-      })
+    void fetchRows(idsToFetch)
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- blockIds/blockIds.length are read inside the effect, but stableKey is their membership digest (intentional substitute for the array dep); depending on blockIds directly would refetch on every reallocation with identical contents. invalidationToken/invalidationKey are manual refresh signals.
   }, [stableKey, invalidationToken, invalidationKey])
 

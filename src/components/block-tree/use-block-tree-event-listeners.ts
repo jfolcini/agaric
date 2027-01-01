@@ -64,6 +64,7 @@ export interface UseBlockTreeEventListenersOptions {
   handleOpenQueryBuilder: () => void
   handleOpenEmojiPicker: () => void
   listStyleOf: (blockId: string) => ListStyle
+  loadProperties: (blockIds: readonly string[]) => Promise<void>
   // Full handle (BlockTree passes the real `RovingEditorHandle`): the
   // date-picker handlers read `editor.state.selection`, while the structural
   // toolbar handlers need `editor.getJSON()` + `mount` to edit content.
@@ -84,6 +85,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     handleOpenQueryBuilder,
     handleOpenEmojiPicker,
     listStyleOf,
+    loadProperties,
     rovingEditor,
     datePickerCursorPos,
     setDatePickerMode,
@@ -253,6 +255,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
         rootParentId,
         pageStore,
         listStyleOf,
+        loadProperties,
         rovingEditor: () => rovingEditorRef.current,
       }
       void pasteIntoBlock(target, { ...payload, input }).catch((err: unknown) => {
@@ -288,6 +291,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     handleOpenQueryBuilder,
     handleOpenEmojiPicker,
     listStyleOf,
+    loadProperties,
     datePickerCursorPos,
     setDatePickerMode,
     setDatePickerOpen,

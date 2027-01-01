@@ -1360,6 +1360,10 @@ export function BlockTree({
     (blockId: string) => listStyleFromRows(batchPropertiesRef.current?.peek(blockId)),
     [],
   )
+  const loadProperties = useCallback(
+    async (blockIds: readonly string[]) => batchPropertiesRef.current?.load(blockIds),
+    [],
+  )
   const {
     handleFocusPrev,
     handleFocusNext,
@@ -1651,6 +1655,7 @@ export function BlockTree({
     handleOpenQueryBuilder: openQueryBuilder,
     handleOpenEmojiPicker: openEmojiPicker,
     listStyleOf,
+    loadProperties,
     rovingEditor,
     datePickerCursorPos,
     setDatePickerMode,

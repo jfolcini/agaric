@@ -68,6 +68,7 @@ function target(): PasteIntoBlockTarget {
     rootParentId: PAGE,
     pageStore,
     listStyleOf: () => 'none',
+    loadProperties: async () => {},
     rovingEditor: () => editor,
   }
 }
@@ -100,6 +101,7 @@ function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandl
       rootParentId: PAGE,
       pageStore,
       listStyleOf: () => 'none',
+      loadProperties: async () => {},
       rovingEditor: () => handle,
     },
     handle,
@@ -426,6 +428,27 @@ describe('pasteIntoBlock (#5160 D4)', () => {
 
     expect(heard).toEqual(['Enter'])
     expect(textBeforeCaret(handle)).not.toContain('Hello')
+  })
+
+  // A bullet drawn once the caret is in the line puts Android's keyboard out of step.
+  it('has the pasted lines’ properties read before the caret is in the last one', async () => {
+    const order: string[] = []
+    const { target: live, handle } = liveTarget()
+    const mounts = handle.mount
+    handle.mount = (...args) => {
+      order.push(`caret in ${args[1]}`)
+      mounts(...args)
+    }
+    live.loadProperties = async (ids) => {
+      await Promise.resolve()
+      order.push(`read ${ids.map((id) => pageStore.getState().blocksById.get(id)?.content).join()}`)
+    }
+    await pasteIntoBlock(live, PASTE)
+    expect(order).toEqual([
+      'caret in Hello First',
+      'read Hello First,Secondworld',
+      'caret in Secondworld',
+    ])
   })
 
   it('keeps the keyboard when showing the last pasted block takes it from the editor', async () => {
