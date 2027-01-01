@@ -2329,6 +2329,16 @@ describe('with an Android keyboard (#8322)', () => {
     expect(markdown(ed)).toBe(`${corrected}!`)
   })
 
+  it('a suggestion it puts in with a space keeps the space plain', () => {
+    const ed = createEditor('**form**')
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, 5)).setStoredMarks([]),
+    )
+    const suggestion = ed.schema.text('rom ')
+    ed.view.dispatch(ed.state.tr.replaceWith(2, 5, suggestion).setMeta('composition', 1))
+    expect(ed.getHTML()).toBe('<p><strong>from</strong> </p>')
+  })
+
   it.each([
     ['with a letter more', 'go **on**s', 6, 6, 's'],
     ['without a letter in it', 'go **n**', 4, 5, ''],
