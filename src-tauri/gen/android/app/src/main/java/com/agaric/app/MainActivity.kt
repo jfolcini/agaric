@@ -7,6 +7,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -122,6 +123,13 @@ import java.util.concurrent.atomic.AtomicReference
  * nothing left to go back to, the web layer calls
  * `AgaricBackBridge.moveTaskToBack()`, and the app leaves the screen with its
  * process still running; that file says why it does not exit.
+ *
+ * STARTING AGAIN: THE `RestartBridge`
+ * -----------------------------------
+ * A snapshot restore is applied when the process starts, so the app has to end
+ * and come back. Tauri's own restart runs the current executable again, which
+ * here is the system's `app_process`: the app only closed. `relaunchApp`
+ * (`src/lib/relaunch-app.ts`) calls `AgaricRestartBridge.restart()` instead.
  */
 class MainActivity : TauriActivity() {
   companion object {
@@ -204,6 +212,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(ThemeBridge(), "AgaricThemeBridge")
     webView.addJavascriptInterface(ShareBridge(), "AgaricShareBridge")
     webView.addJavascriptInterface(BackBridge(), "AgaricBackBridge")
+    webView.addJavascriptInterface(RestartBridge(), "AgaricRestartBridge")
 
     // The listener is attached to the webview rather than to its parent
     // because `setContentView` has not run yet — at this point the webview has
@@ -389,6 +398,22 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun moveTaskToBack() {
       runOnUiThread { this@MainActivity.moveTaskToBack(true) }
+    }
+  }
+
+  /**
+   * JS-callable bridge that ends the process and has Android start the app in a
+   * new one — see the class doc's "STARTING AGAIN" section. Bound to the webview
+   * in [onWebViewCreate].
+   */
+  private inner class RestartBridge {
+    @JavascriptInterface
+    fun restart() {
+      // Both on the UI thread: this process cannot take the new activity before it ends.
+      runOnUiThread {
+        startActivity(Intent.makeRestartActivityTask(componentName))
+        Process.killProcess(Process.myPid())
+      }
     }
   }
 }

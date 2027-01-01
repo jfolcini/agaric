@@ -125,6 +125,7 @@ describe('useAndroidReminders', () => {
       title: 'Task 1',
       body: 'Due today',
       channelId: 'reminders',
+      icon: 'ic_notification',
       schedule: {
         at: { date: '2026-09-07T09:00:00.001Z', repeating: false, allowWhileIdle: true },
       },

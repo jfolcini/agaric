@@ -340,6 +340,11 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
         // Android's check for a newer release: the HTTPS plugin, and
         // the state the check command reads on every build.
         .plugin(commands::release_check::plugin());
+    // Android's folder import: the system's folder picker and the files it gives.
+    #[cfg(target_os = "android")]
+    {
+        tauri_builder = tauri_builder.plugin(commands::folder_import::plugin());
+    }
 
     // Remember window size / position / monitor / maximized
     // state across launches.  Operates entirely Rust-side (no frontend

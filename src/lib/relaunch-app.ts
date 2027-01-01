@@ -3,11 +3,19 @@ import { relaunch } from '@tauri-apps/plugin-process'
 import { logger } from '@/lib/logger'
 import { saveBeforeExit } from '@/lib/unanswered-writes'
 
+declare global {
+  interface Window {
+    /** Present only inside the Android webview, bound by `MainActivity.kt`. */
+    AgaricRestartBridge?: { restart: () => void }
+  }
+}
+
 /**
  * Relaunch the Agaric app.
  *
- * Uses the Tauri process plugin when available (desktop + Android), which
- * restarts both the WebView and the Rust side. In browser/dev fallback mode
+ * Restarts both the WebView and the Rust side: on desktop through the Tauri
+ * process plugin, on Android through `MainActivity`, since the plugin's
+ * `relaunch()` only closes the app there. In browser/dev fallback mode
  * where the `relaunch()` call has no Tauri backend, we degrade gracefully to
  * `window.location.reload()` (which only reloads the WebView — fine for
  * web-only dev but insufficient if the error is in managed Rust state).
@@ -24,7 +32,8 @@ import { saveBeforeExit } from '@/lib/unanswered-writes'
 export async function relaunchApp(): Promise<void> {
   try {
     await saveBeforeExit()
-    await relaunch()
+    if (window.AgaricRestartBridge) window.AgaricRestartBridge.restart()
+    else await relaunch()
   } catch (err) {
     logger.warn('relaunch-app', 'process plugin unavailable, reloading webview', undefined, err)
     window.location.reload()
