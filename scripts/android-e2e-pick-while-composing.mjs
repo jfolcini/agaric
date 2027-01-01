@@ -49,12 +49,14 @@ function place(key, { left, top, bottom, x }) {
   }
 }
 
+/** Read once: a later dump can leave the letters out. */
+let keyboard
 /** Presses the keyboard's own keys. */
 async function press(keys) {
-  const keyboard = await waitFor(
+  keyboard ??= await waitFor(
     'the keyboard did not show',
-    // The one inside the other of that name, which has the suggestions too.
-    (nodes) => nodes.findLast((n) => n.id === `${KEYBOARD}:id/keyboard_view`),
+    // Two have that id: the one with the suggestions, and in it the one with the keys.
+    (nodes) => nodes.filter((n) => n.id === `${KEYBOARD}:id/keyboard_view`)[1],
     KEYBOARD,
   )
   for (const key of keys) tap(place(key, keyboard))
