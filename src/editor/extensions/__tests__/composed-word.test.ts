@@ -107,6 +107,17 @@ describe.each([
     expect(editor.view.dom).not.toHaveAttribute('inputmode')
   })
 
+  it('the keyboard starts again once Enter on a connected one has picked an entry', async () => {
+    await start(open, 'go sm')
+    await compose('go smi')
+    editor.view.dom.dispatchEvent(
+      new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true }),
+    )
+    editor.commands.insertContentAt({ from: 4, to: 7 }, '🥰')
+
+    expect(editor.view.dom).not.toHaveAttribute('inputmode')
+  })
+
   it('the keyboard goes on once its word is over', async () => {
     await start(open, 'go sm')
     await compose('go smi')

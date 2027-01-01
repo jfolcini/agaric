@@ -100,8 +100,9 @@ export const ComposedWord = Extension.create({
                 return true
               }
               // A connected keyboard's letter rewrites nothing: Chromium still holds the word, and a
-              // keyboard started again would put its next one in the word's place.
-              if (composed) read()
+              // keyboard started again would put its next one in the word's place. Its Enter can
+              // pick an entry, which does rewrite it.
+              if (composed && event.inputType !== 'insertParagraph') read()
               return false
             },
           },
