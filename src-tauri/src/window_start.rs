@@ -4,8 +4,9 @@
 //! because that plugin's is in the screen's, and a screen of another scale halves
 //! or doubles the window.
 //!
-//! No lane shows the first frame, or a window under Wayland, where GTK draws its title bar and
-//! shadow. Both are checked by hand: `gnome-shell --headless` gives a container a Wayland desktop.
+//! No lane shows the first frame, a window under Wayland, where GTK draws its title bar and
+//! shadow, or two screens of different scales. The first two are checked by hand:
+//! `gnome-shell --headless` gives a container a Wayland desktop. The last needs a device.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -29,6 +30,8 @@ const BACKGROUND_EVENT: &str = "window-background";
 struct Start {
     background: Option<[u8; 3]>,
     size: Option<(f64, f64)>,
+    /// Of the screen the window had that size on. None in a file from before it was kept.
+    scale: Option<f64>,
 }
 
 struct State {
@@ -119,18 +122,50 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
 
 fn page_shows<R: Runtime>(app: &AppHandle<R>, background: [u8; 3]) {
     let state = app.state::<Mutex<State>>();
-    let size = {
+    let kept = {
         let mut state = state.lock().unwrap();
         let first = !std::mem::replace(&mut state.sized, true);
-        state.start.size.filter(|_| first)
+        first.then_some(state.start)
     };
-    if let (Some(size), Some(window)) = (size, app.get_webview_window("main"))
-        && has_own_size(&window)
-        && let Err(e) = set_size(&window, size)
+    if let (Some(kept), Some(window)) = (kept, app.get_webview_window("main"))
+        && let Some(size) = kept.size
     {
-        tracing::warn!(error = %e, "could not size the window for this screen");
+        let sized = if has_own_size(&window) {
+            set_size(&window, size)
+        } else {
+            size_under_maximized(app, &window, size, kept.scale)
+        };
+        if let Err(e) = sized {
+            tracing::warn!(error = %e, "could not size the window for this screen");
+        }
     }
     keep(app, |start| start.background = Some(background));
+}
+
+/// A maximized window goes back to the size `tauri-plugin-window-state` gave it, in the screen's
+/// pixels. On a screen of another scale it leaves that state for a moment to get its kept size.
+fn size_under_maximized<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &WebviewWindow<R>,
+    size: (f64, f64),
+    kept_scale: Option<f64>,
+) -> tauri::Result<()> {
+    let scale = window.scale_factor()?;
+    // On Linux it has the size from the start (`on_webview_ready`).
+    if cfg!(target_os = "linux") || !other_scale(kept_scale, scale) || !window.is_maximized()? {
+        return Ok(());
+    }
+    window.unmaximize()?;
+    let sized = set_size(window, size);
+    window.maximize()?;
+    sized?;
+    keep(app, |start| start.scale = Some(scale));
+    Ok(())
+}
+
+/// Not where the file says no scale: the window then opens as it did before one was kept.
+fn other_scale(kept: Option<f64>, now: f64) -> bool {
+    kept.is_some_and(|kept| (kept - now).abs() > f64::EPSILON)
 }
 
 /// No larger than the screen has room for.
@@ -157,8 +192,11 @@ pub fn keep_size<R: Runtime>(app: &AppHandle<R>) {
     if !sized || !has_own_size(&window) {
         return;
     }
-    match size_to_set(&window) {
-        Ok(size) => keep(app, |start| start.size = Some(size)),
+    match size_to_set(&window).and_then(|size| Ok((size, window.scale_factor()?))) {
+        Ok((size, scale)) => keep(app, |start| {
+            start.size = Some(size);
+            start.scale = Some(scale);
+        }),
         Err(e) => tracing::warn!(error = %e, "could not read the window's size"),
     }
 }
@@ -208,10 +246,29 @@ mod tests {
         let start = Start {
             background: Some([12, 34, 56]),
             size: Some((900.0, 650.0)),
+            scale: Some(1.5),
         };
         write(dir.path(), &start).unwrap();
         assert_eq!(read(dir.path()), start);
         std::fs::write(dir.path().join(FILE), "{").unwrap();
         assert_eq!(read(dir.path()), Start::default());
+    }
+
+    #[test]
+    fn a_file_from_before_the_scale_keeps_its_size_and_asks_for_no_other() {
+        let dir = tempfile::tempdir().unwrap();
+        // `later` stands for a field that an older build does not know.
+        let file = r#"{"background":null,"size":[900.0,650.0],"later":1}"#;
+        std::fs::write(dir.path().join(FILE), file).unwrap();
+        let start = read(dir.path());
+        assert_eq!((start.size, start.scale), (Some((900.0, 650.0)), None));
+        assert!(!other_scale(start.scale, 2.0));
+    }
+
+    #[test]
+    fn only_a_screen_of_another_scale_asks_for_the_kept_size() {
+        assert!(other_scale(Some(2.0), 1.0));
+        assert!(other_scale(Some(1.25), 1.5));
+        assert!(!other_scale(Some(1.5), 1.5));
     }
 }

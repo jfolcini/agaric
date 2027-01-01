@@ -47,7 +47,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { isAppError, unwrap, validationCode } from '@/lib/app-error'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
-import { commands, type PageBuffer } from '@/lib/bindings'
+import { commands, type PageBuffer, type PageSourceReport } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import type { UiCopy } from '@/lib/i18n'
@@ -58,8 +58,10 @@ import { notify } from '@/lib/notify'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import { cn } from '@/lib/utils'
-import { usePageBlockStore } from '@/stores/page-blocks'
+import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { deletePicturesEditedOut } from '@/stores/removed-pictures'
 import { latestUndoEntry } from '@/stores/undo'
+import { holdUndoWhile } from '@/stores/undo-holds'
 
 const LazyPageSourceBuffer = lazy(() =>
   import('@/components/pages/PageSourceBuffer').then((m) => ({ default: m.PageSourceBuffer })),
@@ -217,6 +219,7 @@ export function PageSourceEditor({
   const isTouch = useIsTouch()
   const keyboardHints = useKeyboardHints()
   const applyPageSource = usePageBlockStore((s) => s.applyPageSource)
+  const pageStore = usePageBlockStoreApi()
   const hintId = useId()
   const draftNoteId = useId()
   const legacyNoteId = useId()
@@ -334,8 +337,14 @@ export function PageSourceEditor({
     try {
       const before = latestUndoEntry(pageId)
       const { text, lineIds } = currentLines(opened)
-      const report = await applyPageSource(text, against, merge, lineIds)
-      discardDraft()
+      const { blocks } = pageStore.getState()
+      let report!: PageSourceReport
+      // One undo brings back the text and the files of the pictures taken out of it.
+      await holdUndoWhile(pageId, async () => {
+        report = await applyPageSource(text, against, merge, lineIds)
+        discardDraft()
+        await deletePicturesEditedOut(pageId, blocks, pageStore.getState().blocksById)
+      })
       notifyPageSourceSaved(pageId, report, before)
       exit()
     } catch (err) {

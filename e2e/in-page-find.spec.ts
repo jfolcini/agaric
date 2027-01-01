@@ -31,6 +31,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  openPageMobile,
   test,
   waitForBoot,
 } from './helpers'
@@ -79,6 +80,30 @@ async function openFind(page: import('@playwright/test').Page) {
   const toolbar = page.getByRole('toolbar', { name: /find/i })
   await expect(toolbar).toBeVisible()
   return toolbar
+}
+
+/** Whether the current match has come to rest on the screen with the find bar not over it. */
+function inSight(page: import('@playwright/test').Page): Promise<boolean> {
+  return page.evaluate(async () => {
+    const places = () => {
+      const [range] = (
+        window.CSS as unknown as { highlights: Map<string, Iterable<Range>> }
+      ).highlights.get('find-match-current') ?? [null]
+      const bar = document.querySelector('[data-testid="in-page-find-toolbar"]')
+      const view = document.getElementById('main-content')
+      return [range, bar, view].map((it) => it?.getBoundingClientRect() ?? new DOMRect())
+    }
+    let now = places()
+    for (let still = 0; still < 20;) {
+      await new Promise(requestAnimationFrame)
+      const next = places()
+      still = JSON.stringify(next) === JSON.stringify(now) ? still + 1 : 0
+      now = next
+    }
+    const [match, bar, view] = now as [DOMRect, DOMRect, DOMRect]
+    const clear = match.top >= bar.bottom || match.right <= bar.left || match.left >= bar.right
+    return match.height > 0 && clear && match.top >= view.top && match.bottom <= view.bottom
+  })
 }
 
 test.describe('In-page find (Ctrl+F) @pages @search', () => {
@@ -658,4 +683,61 @@ test.describe('In-page find starts and ends where you are @pages @editor @search
     await expect(last).toHaveText('row 199 needle thread')
     await expect(last).toBeInViewport()
   })
+})
+
+test.describe('The current match and the find bar @pages @search', () => {
+  /** A page whose first line and whose one block higher than the view hold the word. */
+  async function seedHarbourLog(page: import('@playwright/test').Page) {
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Harbour log',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const filler = 'the tide turns '.repeat(400)
+    for (const content of ['lantern first', `lantern start ${filler} lantern end`, 'last']) {
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        index: null,
+        scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      })
+    }
+  }
+
+  for (const [name, device] of [
+    ['a phone', { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true }],
+    ['a narrow window', { viewport: { width: 768, height: 800 } }],
+    ['a wide window', { viewport: { width: 1280, height: 800 } }],
+  ] as const) {
+    test.describe(name, () => {
+      test.use(device)
+
+      test('shows each match clear of the bar', async ({ page }) => {
+        await waitForBoot(page)
+        await seedHarbourLog(page)
+        await ('isMobile' in device ? openPageMobile : openPage)(page, 'Harbour log')
+        const first = page.getByTestId('sortable-block').first()
+        const before = await first.evaluate((el) => el.getBoundingClientRect().top)
+        await openFind(page)
+        const input = page.getByTestId('in-page-find-input')
+        await input.fill('lantern')
+        for (const n of [1, 2, 3]) {
+          await expect(page.getByTestId('in-page-find-counter')).toHaveText(`${n} of 3`)
+          await expect.poll(() => inSight(page), { message: `match ${n}` }).toBe(true)
+          await input.press('Enter')
+        }
+        await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
+        await expect.poll(() => inSight(page)).toBe(true)
+        await page.getByTestId('in-page-find-close').click()
+        // The page has its own top again, with nothing added over its first line.
+        const top = () =>
+          first.evaluate((el) => {
+            document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'instant' })
+            return el.getBoundingClientRect().top
+          })
+        await expect.poll(top).toBeCloseTo(before, 0)
+      })
+    })
+  }
 })

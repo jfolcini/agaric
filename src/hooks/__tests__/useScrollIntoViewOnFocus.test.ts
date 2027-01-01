@@ -38,6 +38,19 @@ describe('useScrollIntoViewOnFocus', () => {
     expect(el.style.scrollMarginTop).toBe('calc(48px - var(--recents-h, 0px))')
   })
 
+  it('leaves the element no margins once focus has gone, so a later jump centres it', async () => {
+    const el = document.createElement('div')
+    const { rerender } = renderHook(
+      ({ focused }) => useScrollIntoViewOnFocus({ current: el }, focused),
+      { initialProps: { focused: true } },
+    )
+    await nextFrame()
+    expect(el.style.scrollMarginBottom).toBe('48px')
+    rerender({ focused: false })
+    expect(el.style.scrollMarginTop).toBe('')
+    expect(el.style.scrollMarginBottom).toBe('')
+  })
+
   it("scrolls the editor's caret into view when the window resizes, as the keyboard opens", async () => {
     renderHook(() => useScrollIntoViewOnFocus({ current: document.createElement('div') }, true))
     await nextFrame()

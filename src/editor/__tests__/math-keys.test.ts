@@ -7,6 +7,7 @@ import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { MathBlock, MathInline, MathKeys } from '@/editor/extensions/math'
@@ -109,6 +110,26 @@ describe('a selected equation', () => {
     ed.commands.setTextSelection(2)
     ed.commands.setNodeSelection(0)
     expect(enterOpensMath(ed.state)).toBe(true)
+  })
+
+  it('of its own just written leaves a plain Enter to page mode, and every other key as it was', () => {
+    const ed = setup(BLOCK)
+    ed.commands.setNodeSelection(0)
+    writtenMath.add(ed.state.doc.child(0))
+    expect(press(ed, 'Enter', { shiftKey: true })).toBe(true)
+    expect(press(ed, 'F2')).toBe(true)
+    expect(opened).toHaveBeenCalledTimes(2)
+
+    press(ed, 'Enter')
+    expect(opened).toHaveBeenCalledTimes(2)
+  })
+
+  it('in the text just written still opens on Enter, which would split the block over it', () => {
+    const ed = setup(INLINE)
+    ed.commands.setNodeSelection(3)
+    writtenMath.add(ed.state.doc.nodeAt(3) as PMNode)
+    expect(press(ed, 'Enter')).toBe(true)
+    expect(opened).toHaveBeenCalledTimes(1)
   })
 
   it('is one only as a node: a caret beside it types, and Enter is the editor’s', () => {

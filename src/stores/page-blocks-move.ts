@@ -139,9 +139,9 @@ type MoveSet = (updater: (state: PageBlockState) => Partial<PageBlockState>) => 
 /**
  * The page once `blockId` is merged into `intoId`, as `merge_blocks` leaves
  * it: `intoId` holds `mergedText`, the direct children of `blockId` follow the
- * children `intoId` already has, and `blockId` is gone. `childIds` are those
- * children, in order. `null` when `intoId` sits under `blockId`, which the
- * backend refuses.
+ * children `intoId` already has, or take the place of `blockId` when it is one
+ * of those, and `blockId` is gone. `childIds` are those children, in order.
+ * `null` when `intoId` sits under `blockId`, which the backend refuses.
  */
 export function mergedTree(
   state: PageBlockState,
@@ -150,7 +150,10 @@ export function mergedTree(
   mergedText: string,
 ): { blocks: FlatBlock[]; childIds: string[] } | null {
   if (!state.blocksById.has(blockId)) return null
-  const childIds = state.blocks.filter((b) => (b.parent_id ?? null) === blockId).map((b) => b.id)
+  const childrenOf = (id: string) =>
+    state.blocks.filter((b) => (b.parent_id ?? null) === id).map((b) => b.id)
+  const childIds = childrenOf(blockId)
+  const slot = childrenOf(intoId).indexOf(blockId)
   const reparented =
     childIds.length === 0
       ? state.blocks
@@ -159,7 +162,7 @@ export function mergedTree(
           childIds.map((id) => ({ block_id: id, new_parent_id: intoId, new_position: 0 })),
           childIds,
           intoId,
-          Number.MAX_SAFE_INTEGER,
+          slot === -1 ? Number.MAX_SAFE_INTEGER : slot,
         )
   if (reparented === null) return null
   const blocks = reparented

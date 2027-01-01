@@ -30,6 +30,15 @@ export function enterOpensMath(state: Pick<EditorState, 'selection'>): boolean {
   return node !== null && !writtenMath.has(node)
 }
 
+/**
+ * Whether a display equation just written is selected, where page mode's Enter starts a line under
+ * it. Not one in a line of text, which a split over the selection would delete.
+ */
+export function onWrittenMathBlock(state: Pick<EditorState, 'selection'>): boolean {
+  const node = selectedMath(state)
+  return node?.type.name === 'math_block' && writtenMath.has(node)
+}
+
 /** Open the LaTeX field of the equation at `pos`, as a press on it does. */
 export function openMathSource(view: EditorView, pos: number): void {
   const dom = view.nodeDOM(pos)

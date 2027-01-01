@@ -22,6 +22,7 @@ import Text from '@tiptap/extension-text'
 import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 
 import { ComposedWord } from '@/editor/extensions/composed-word'
 import { KeyboardPaste } from '@/editor/extensions/keyboard-paste'
@@ -48,6 +49,7 @@ import {
   type Tokens,
   withPageIds,
 } from '@/editor/token-ids'
+import { rememberCopy } from '@/lib/clipboard'
 
 export interface SourceLines {
   text: string
@@ -271,6 +273,16 @@ interface SourceBufferOptions {
   pageIds: ReadonlySet<string | null>
 }
 
+/** The lines of `slice` as typed. */
+const linesText = ({ content }: Slice): string => content.textBetween(0, content.size, '\n')
+
+/** A picture cut out of the text keeps its file, for where it is pasted (`deleteRemovedPictures`). */
+function rememberLines({ state }: EditorView): void {
+  if (state.selection.empty) return
+  const text = linesText(state.selection.content())
+  rememberCopy({ documentText: text, html: '', text })
+}
+
 const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
   name: 'sourceBuffer',
   // Ahead of TipTap's own Enter, clipboard and drop handling.
@@ -299,8 +311,8 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
         },
         props: {
           // The lines as typed, one per line: no id leaves the buffer as text (D-a).
-          clipboardTextSerializer: (slice) =>
-            slice.content.textBetween(0, slice.content.size, '\n'),
+          clipboardTextSerializer: linesText,
+          handleDOMEvents: { copy: rememberLines, cut: rememberLines },
           clipboardTextParser: (text, $context) => textLines($context.doc.type.schema, text),
           handlePaste(view, event, slice) {
             const pasted = incoming(view.state.schema, event.clipboardData, slice, pageIds)

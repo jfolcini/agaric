@@ -82,13 +82,14 @@ export const splitMergeHandlers = {
     if (children.includes(intoId)) {
       throw invalidOperationRejection(`block '${intoId}' cannot be its own parent`)
     }
+    const slot = liveChildIds(intoId).indexOf(blockId)
     const moved =
       children.length === 0
         ? { moves: [], op_refs: [] }
         : blocksHandlers.move_blocks_batch({
             blockIds: children,
             newParentId: intoId,
-            newIndex: Number.MAX_SAFE_INTEGER,
+            newIndex: slot === -1 ? Number.MAX_SAFE_INTEGER : slot,
           })
     const deleted = blocksHandlers.delete_block({ blockId })
     return {
