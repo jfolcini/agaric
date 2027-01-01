@@ -229,6 +229,10 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marke
 frontend	src/editor/extensions/markdown-reveal.ts	BooleanLiteral	37	1	readonly [OUTSIDE_HEADING_MARKER] = true
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAttribute('data-find-skip', '')
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
+# markdown-reveal: a closing marker has the marked text before it, so `word` is never null, and `findDiffStart` is null only where `findDiffEnd` is, which `!end` returns on; both tests are there for the types
+frontend	src/editor/extensions/markdown-reveal.ts	ConditionalExpression	14	1	if (!word || start === null || !end || start >= pos) return null
+frontend	src/editor/extensions/markdown-reveal.ts	ConditionalExpression	5	1	if (!word || start === null || !end || start >= pos) return null
+frontend	src/editor/extensions/markdown-reveal.ts	LogicalOperator	5	1	if (!word || start === null || !end || start >= pos) return null
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
 # undo: `redo` tells `'ok'` and `'dropped'` from the rest and reads no other status, so a retained attempt with another text, or with none, ends the group the same way; the type admits neither
