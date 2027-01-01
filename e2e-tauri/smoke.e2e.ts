@@ -207,13 +207,12 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
 
   // Over the sidebar WebKit takes the next text it may select, the top bar's; Chromium does not.
   it('keeps a highlight dragged into the sidebar in the notes', async () => {
-    const [first, second, third] = ['one', 'two', 'three'].map((n) =>
-      runScopedMarker(`wdio-drag-${n}`),
-    ) as [string, string, string]
+    const lines = Array.from({ length: 40 }, (_, n) => runScopedMarker(`wdio-drag-${n}`))
+    const [above, pressed] = lines.slice(19) as [string, string]
     const title = runScopedMarker('wdio-drag-page')
-    await importMarkdownPage(title, `- ${first}\n- ${second}\n- ${third}\n`)
+    await importMarkdownPage(title, lines.map((line) => `- ${line}\n`).join(''))
     await openPageTitled(title)
-    await blockStaticByMarker(third).waitForExist({ timeout: NAV_TIMEOUT })
+    await blockStaticByMarker(pressed).waitForExist({ timeout: NAV_TIMEOUT })
     const at = (marker: string) =>
       browser.execute((words: string) => {
         const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -224,15 +223,14 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
         const { left, top, height } = range.getBoundingClientRect()
         return { x: Math.round(left), y: Math.round(top + height / 2) }
       }, marker)
-    const from = await at(third)
     const highlighted = () =>
       browser.execute(() => (getSelection()?.toString() ?? '').split(/\s+/).filter(Boolean))
 
-    for (const [y, words] of [
-      [(await at(second)).y, [second, third.slice(0, 5)]],
-      // The top bar's height, where WebKit goes on to scroll the pane by itself.
-      [10, [first, second, third.slice(0, 5)]],
-    ] as const) {
+    // At the top bar's height the page's lines go under the bar, and WebKit scrolls by itself.
+    for (const overTheBar of [false, true]) {
+      await blockStaticByMarker(pressed).scrollIntoView({ block: 'center' })
+      const from = await at(pressed)
+      const y = overTheBar ? 10 : (await at(above)).y
       await browser
         .action('pointer')
         .move({ ...from, origin: 'viewport' })
@@ -242,7 +240,16 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
         .pause(300)
         .up()
         .perform()
-      expect(await highlighted()).toEqual(words)
+      if (overTheBar) {
+        const endsInARow = await browser.execute(() => {
+          const node = getSelection()?.focusNode
+          const end = node instanceof Element ? node : node?.parentElement
+          return Boolean(end?.closest('li[data-block-id]'))
+        })
+        expect(endsInARow).toBe(true)
+      } else {
+        expect(await highlighted()).toEqual([above, pressed.slice(0, 5)])
+      }
       await browser.keys(['Escape'])
     }
   })

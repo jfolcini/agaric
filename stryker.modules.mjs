@@ -342,7 +342,7 @@ export const MODULES = {
   'page-tasks': {
     setup: true,
     src: 'src/editor/page-mode/page-tasks.ts',
-    // No other file: each adds minutes to a run the PR lane stops at 20.
+    // No other file: each adds minutes to a run the PR lane cuts off at its time limit.
     tests: [
       'src/editor/page-mode/__tests__/page-tasks.test.tsx',
       'src/editor/page-mode/__tests__/page-tasks.gate.test.tsx',

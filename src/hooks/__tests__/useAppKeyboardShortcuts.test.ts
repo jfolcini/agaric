@@ -1046,7 +1046,7 @@ describe('useAppKeyboardShortcuts — typing-in-field gating', () => {
 })
 
 describe('useAppKeyboardShortcuts — a copy of nothing', () => {
-  function copyFrom(tag: 'p' | 'input', select: boolean): boolean {
+  function copyFrom(tag: 'p' | 'input', select: boolean, key = 'c'): boolean {
     const el = document.createElement(tag)
     el.textContent = 'words'
     document.body.append(el)
@@ -1054,11 +1054,13 @@ describe('useAppKeyboardShortcuts — a copy of nothing', () => {
     getSelection()?.removeAllRanges()
     if (select) getSelection()?.selectAllChildren(el)
     renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
-    return fireEvent.keyDown(el, { key: 'c', ctrlKey: true, repeat: true })
+    return fireEvent.keyDown(el, { key, code: 'KeyC', ctrlKey: true, repeat: true })
   }
 
   it('is not the web view’s, which would empty the clipboard', () => {
     expect(copyFrom('p', false)).toBe(false)
+    // A Russian layout's key.
+    expect(copyFrom('p', false, 'с')).toBe(false)
   })
 
   it('leaves it a copy of highlighted text, and one in a field', () => {

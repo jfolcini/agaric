@@ -48,6 +48,7 @@ import { focusPart } from '@/hooks/window-parts'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { getCurrentShortcuts, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { chordKey } from '@/lib/keyboard-config/match'
 import {
   CLOSE_ALL_OVERLAYS_EVENT,
   isPopupOpen,
@@ -104,7 +105,8 @@ function isTypingInField(target: HTMLElement | null): boolean {
 
 /** Leave the clipboard as it is at a copy of nothing, which WebKitGTK empties it with. */
 function dropEmptyCopy(e: KeyboardEvent): void {
-  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'c') return
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || chordKey(e).toLowerCase() !== 'c')
+    return
   if (isTypingInField(e.target as HTMLElement | null)) return
   if (getSelection()?.isCollapsed !== false) e.preventDefault()
 }

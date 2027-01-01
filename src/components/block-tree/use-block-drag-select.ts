@@ -225,33 +225,41 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
   /** Whether the highlight is drawn from here, and where it starts. */
   let drawn = false
   let start: ReturnType<typeof caretAt> = null
-  /** Over the sidebar, the start of the notes' line at the pointer's height. */
-  let beside: ReturnType<typeof caretAt> = null
+  /** The pointer's height while it is over the sidebar. */
+  let besideY: number | null = null
   let frame: number | null = null
+
+  /** The start of the notes' line at the pointer's height. */
+  const caretBeside = (): ReturnType<typeof caretAt> => {
+    if (area === null || besideY === null) return null
+    const over = rowAtY(rowsIn(area), besideY)
+    if (over === undefined) return null
+    const text = over.querySelector(TEXT) ?? over
+    const { left, top, bottom } = text.getBoundingClientRect()
+    const at = caretAt(left, Math.min(Math.max(besideY, top + 1), bottom - 1))
+    // Text scrolled out of the pane has the top bar at its place.
+    return at !== null && over.contains(at.node) ? at : { node: text, offset: 0 }
+  }
 
   /**
    * WebKit takes a pointer over the sidebar for the next text it may select, the top bar's, and
-   * does so again by itself near the pane's edges: put right before each frame is drawn.
+   * does so again by itself as it scrolls the pane: put right before each frame is drawn.
    */
   const keepInNotes = (): void => {
-    if (beside?.node.isConnected && getSelection()?.rangeCount)
-      getSelection()?.extend(beside.node, beside.offset)
+    const at = caretBeside()
+    if (at !== null && getSelection()?.rangeCount) getSelection()?.extend(at.node, at.offset)
   }
   const keepEachFrame = (): void => {
-    frame = requestAnimationFrame(keepEachFrame)
     keepInNotes()
+    frame = besideY === null ? null : requestAnimationFrame(keepEachFrame)
   }
 
   const track = (x: number, y: number): boolean => {
     document.documentElement.classList.add(HIGHLIGHTING)
-    beside = null
+    besideY = area !== null && x < area.getBoundingClientRect().left ? y : null
+    if (besideY !== null) frame ??= requestAnimationFrame(keepEachFrame)
     const over = rowAtY(rowsIn(area ?? document), y)
     if (over === undefined) return false
-    if (area !== null && x < area.getBoundingClientRect().left) {
-      const { left, top, bottom } = (over.querySelector(TEXT) ?? over).getBoundingClientRect()
-      beside = caretAt(left, Math.min(Math.max(y, top + 1), bottom - 1))
-      frame ??= requestAnimationFrame(keepEachFrame)
-    }
     const overBlocks = idOf(over) !== id
     const state = useBlockStore.getState()
     if (selectCursorBlockId(state) !== null) state.clearSelected()
@@ -264,7 +272,7 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
     // The browser follows the pointer and the scroll itself. Were its highlight set here too, it
     // would find the press inside it, and drag the text.
     if (!drawn) return overBlocks
-    const end = beside ?? caretAt(x, y)
+    const end = caretBeside() ?? caretAt(x, y)
     if (end === null) return overBlocks
     if (start?.node.isConnected !== true) {
       const at = document.querySelector(`${ROW}[data-block-id="${id}"]`)?.getBoundingClientRect()
@@ -275,10 +283,8 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
   }
   const end = (within: boolean): void => {
     document.documentElement.classList.remove(HIGHLIGHTING)
-    if (frame !== null) cancelAnimationFrame(frame)
     keepInNotes()
-    // The next press ends this drag again: nothing is put back then.
-    beside = null
+    besideY = null
     if (!within || getSelection()?.isCollapsed !== false) return
     // Let go beside the words, the click is the block's all the same: it opens with them selected.
     takeClick((event) => {

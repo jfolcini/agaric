@@ -369,6 +369,43 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     }
   })
 
+  test('on a scrolled page that highlight stays in the notes, and follows the scroll', async ({
+    page,
+  }) => {
+    const title = 'A page longer than the window'
+    const lines = Array.from({ length: 60 }, (_, i) => [0, `Line ${i}.`] as const)
+    const { ids } = await seedPage(page, title, lines)
+    await openPageByTitle(page, title)
+    const middle = ids[30] as string
+    for (const edited of [false, true]) {
+      await row(page, middle).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      if (edited) await focusBlockById(page, middle)
+      const from = await pointAt(edited ? row(page, middle).locator(EDITOR) : text(page, middle), 4)
+      await pressAndDrag(page, from, { x: from.x - 20, y: from.y })
+      await dragTo(page, { x: 60, y: 10 })
+      // The rows it is in, not its words: those of the rows out of sight are left out of a selection's string.
+      const ends = () =>
+        page.evaluate(() => {
+          const { anchorNode, focusNode } = getSelection() as Selection
+          return [anchorNode, focusNode].map((node) => {
+            const at = node instanceof Element ? node : node?.parentElement
+            return at?.closest('li[data-block-id]')?.getAttribute('data-block-id')
+          })
+        })
+      // The browser scrolls the page by itself from here, up to its first line.
+      const seen: Awaited<ReturnType<typeof ends>>[] = []
+      await expect
+        .poll(async () => {
+          seen.push(await ends())
+          return seen.at(-1)
+        })
+        .toEqual([middle, ids[0]])
+      for (const [, end] of seen) expect(ids).toContain(end)
+      await page.mouse.up()
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('a highlight over blocks: Escape or a click drops it', async ({ page }) => {
     const [first, , , , second, third] = seeded.ids as [
       string,

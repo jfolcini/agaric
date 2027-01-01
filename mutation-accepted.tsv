@@ -515,7 +515,7 @@ frontend	src/components/editor/embed/use-embed-target.ts	StringLiteral	18	1	sett
 frontend	src/components/settings/useImportRunner.ts	ArithmeticOperator	30	1	updateImportRun({ adoptions: current.adoptions + 1 })
 frontend	src/components/settings/useImportRunner.ts	StringLiteral	18	1	currentFileName: '',
 # outline-row: class names; the layout they give is Playwright's.
-frontend	src/components/agenda/outline-row.ts	StringLiteral	1	1	'pl-[calc(0.75rem+var(--block-task-shift))] two-line:pl-[calc(0.75rem+var(--block-task-shift))] after:inset-x-3 focus-visible:-outline-offset-3 [&>.task-marker]:absolute [&>.task-marker]:left-2.5 two-line:[&>.task-marker]:ml-0'
+frontend	src/components/agenda/outline-row.ts	StringLiteral	1	1	'pl-[calc(0.75rem+var(--block-cell))] two-line:pl-[calc(0.75rem+var(--block-cell))] after:inset-x-3 focus-visible:-outline-offset-3 [&>.task-marker]:absolute [&>.task-marker]:left-2.5 two-line:[&>.task-marker]:ml-0'
 frontend	src/components/agenda/outline-row.ts	StringLiteral	34	1	export const COLUMN_FILL_CLASS = 'tasks-beside:flex tasks-beside:min-h-0 tasks-beside:flex-col'
 # mermaid-theme: mermaid draws eight branches, git0 to git7, and reads no ninth.
 frontend	src/components/rendering/mermaid-theme.ts	EqualityOperator	17	1	for (let i = 0; i < 8; i++) vars[`git${i}`] = seriesStroke(c, darkMode, i)
