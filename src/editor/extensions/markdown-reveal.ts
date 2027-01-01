@@ -470,18 +470,27 @@ function keepCaret(view: EditorView): void {
 }
 
 /**
- * Behind a closing marker an Android keyboard takes up the word it reads before the caret, and its
- * Backspace writes that word a letter shorter. That letter goes back, and the marker goes.
+ * Behind a closing marker an Android keyboard takes up the word it reads before the caret, and
+ * writes it anew. Its Backspace makes it a letter shorter: that letter goes back, and the marker
+ * goes. A suggestion that only drops the last letter reads the same. Any other puts letters in the
+ * word's place, which keep its marks; only what follows the word has those typing there carries.
  */
-function deleteMarkerNotLetter(old: EditorState, state: EditorState): Transaction | null {
+function rewriteFormattedWord(old: EditorState, state: EditorState): Transaction | null {
   const marker = markerBesideCaret(old, 'before')
   if (marker?.kind !== 'mark') return null
   const { pos } = marker
-  const letter = pos - graphemeAt(old.doc.resolve(pos).nodeBefore?.text ?? '', -1)
-  if (!state.doc.eq(old.tr.delete(letter, pos).doc)) return null
-  const { from, to, mark } = marker.run
-  const tr = state.tr.replace(letter, letter, old.doc.slice(letter, pos)).removeMark(from, to, mark)
-  return tr.setSelection(TextSelection.create(tr.doc, pos))
+  const word = old.doc.resolve(pos).nodeBefore
+  const letter = pos - graphemeAt(word?.text ?? '', -1)
+  if (state.doc.eq(old.tr.delete(letter, pos).doc)) {
+    const { from, to, mark } = marker.run
+    return state.tr.replace(letter, letter, old.doc.slice(letter, pos)).removeMark(from, to, mark)
+  }
+  const start = old.doc.content.findDiffStart(state.doc.content)
+  const end = old.doc.content.findDiffEnd(state.doc.content)
+  if (!word || start === null || !end || start >= pos) return null
+  const tr = state.tr
+  for (const mark of word.marks) tr.addMark(start, end.b, mark)
+  return tr.setStoredMarks(old.storedMarks)
 }
 
 /** The side of the caret a delete key deletes. */
@@ -566,7 +575,7 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
     },
     appendTransaction(trs, old, state) {
       const composed = isAndroid() && trs.some((tr) => tr.docChanged && tr.getMeta('composition'))
-      return composed ? deleteMarkerNotLetter(old, state) : null
+      return composed ? rewriteFormattedWord(old, state) : null
     },
     props: {
       decorations: drawnIn,
