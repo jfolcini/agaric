@@ -1,9 +1,11 @@
-/** An Android keyboard's Backspace on a character right behind a chip (#8315). */
+/** An Android keyboard's edits with the caret right behind a chip (#8315) or a marker (#8332). */
 
 import { renderHook, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
+import { Selection as EditorSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { setListMarkerMeta } from '@/editor/extensions/list-marker-decoration'
 import { useRovingEditor } from '@/editor/use-roving-editor'
 
 // Before the imports: ProseMirror asks once, as it loads.
@@ -35,7 +37,7 @@ afterEach(() => {
   editor.destroy()
 })
 
-const line = () => editor.view.dom.querySelector('p') as HTMLElement
+const line = () => editor.view.dom.querySelector('p, h1') as HTMLElement
 
 /** The text node and place `count` characters into the line, a chip's own counted, as Chromium has it. */
 function placeAt(count: number): [Text, number] {
@@ -64,14 +66,18 @@ function backspace(): void {
   getSelection()?.collapse(...placeAt(before - 1))
 }
 
-const caretIsInChip = () =>
-  getSelection()?.focusNode?.parentElement?.closest('[contenteditable="false"]') != null
+/** Whether `place` takes typing: a chip's text does not, nor that of a marker. */
+const takesTyping = ([node]: [Node | null, number]) =>
+  node?.parentElement?.closest('[contenteditable="false"], .ProseMirror-widget') === null
 
-const caretInEditor = () => {
+const caretInEditor = (): [Node, number] => {
   const { node, offset } = editor.view.domAtPos(editor.state.selection.from)
   return [node, offset]
 }
-const caretInPage = () => [getSelection()?.focusNode, getSelection()?.focusOffset]
+const caretInPage = (): [Node, number] => {
+  const { focusNode, focusOffset } = getSelection() as Selection
+  return [focusNode as Node, focusOffset]
+}
 
 describe('Backspace on a space right behind a chip', () => {
   it.each([
@@ -85,7 +91,7 @@ describe('Backspace on a space right behind a chip', () => {
     await open(`${start} more`)
     const { nodeSize } = editor.state.doc
     backspace()
-    expect(caretIsInChip()).toBe(false)
+    expect(takesTyping(caretInPage())).toBe(true)
 
     await settled()
     expect(editor.state.doc.nodeSize).toBe(nodeSize - 1)
@@ -111,7 +117,7 @@ describe('the end of a composed word with the caret right behind a chip', () => 
   it('leaves the page a caret that takes typing', async () => {
     await endComposition()
     expect(line().contains(getSelection()?.focusNode ?? null)).toBe(true)
-    expect(caretIsInChip()).toBe(false)
+    expect(takesTyping(caretInPage())).toBe(true)
   })
 
   it.each(['keydown', 'beforeinput', 'compositionstart'])(
@@ -158,6 +164,63 @@ describe('the end of a composed word with the caret right behind a chip', () => 
     expect(line().textContent).not.toContain('\u200B')
   })
 })
+
+describe('the end of a composed word with the caret right behind a marker', () => {
+  it.each([
+    ['a heading', '# word', 'word'],
+    ['a quote', '> word', 'word'],
+    ['bold at the start', '**word** x', 'word x'],
+    ['bold further on', 'go **word** x', 'word x'],
+    ['bold in italic', '***word*** x', 'word x'],
+    ['a link', '[word](https://e.org) x', 'word x'],
+  ])('leaves the caret out of the marker of %s', async (_, markdown, behind) => {
+    await open(markdown)
+    const caret =
+      editor.state.doc.content.size - EditorSelection.atEnd(editor.state.doc).$from.depth
+    editor.commands.setTextSelection(caret - behind.length)
+    const { nodeAfter } = editor.state.selection.$from
+    // Past the marker, where an arrow puts it.
+    editor.view.dispatch(editor.state.tr.setStoredMarks(nodeAfter?.marks ?? null))
+    const before = placeOf(caretInEditor())
+    expect(line().textContent?.slice(0, before)).toMatch(/[^\w ] ?$/)
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    // Asked before the caret is there, as ProseMirror puts it right at once here: a phone too late.
+    expect(takesTyping(placeAt(before))).toBe(true)
+    getSelection()?.collapse(...placeAt(before))
+
+    await settled()
+    expect(line().textContent).not.toContain('\u200B')
+    expect(placeOf(caretInPage())).toBe(before)
+    editor.view.dispatch(editor.state.tr.insertText('ok'))
+    expect(editor.state.doc.textContent.endsWith(`ok${behind}`)).toBe(true)
+  })
+
+  it('leaves the caret out of the bullet of a list item', async () => {
+    await open('word')
+    const bullet = { style: 'bullet', ordinal: undefined } as const
+    editor.view.dispatch(setListMarkerMeta(editor.state.tr, bullet))
+    editor.commands.setTextSelection(1)
+    const before = placeOf(caretInEditor())
+    expect(before).toBeGreaterThan(0)
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    expect(takesTyping(placeAt(before))).toBe(true)
+  })
+
+  it('leaves the line alone behind text of its own', async () => {
+    await open('# go word')
+    editor.commands.setTextSelection(4)
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    expect(line().textContent).not.toContain('\u200B')
+  })
+})
+
+/** How many characters of the line come before a place in it, a marker's counted, as Chromium has it. */
+function placeOf([node, offset]: [Node, number]): number {
+  const range = document.createRange()
+  range.setStart(line(), 0)
+  range.setEnd(node, offset)
+  return range.toString().length
+}
 
 function otherField(): HTMLInputElement {
   const field = document.createElement('input')
