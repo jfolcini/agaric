@@ -124,6 +124,17 @@ describe('the end of a composed word with the caret right behind a chip', () => 
     },
   )
 
+  it('has the caret behind the chip when the keyboard lets go of the word it deleted', async () => {
+    await open(`go #[${ID}] more`)
+    backspace()
+    const { from } = editor.state.selection
+    editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    await settled()
+    expect(editor.state.selection.from).toBe(from)
+    expect(caretInPage()).toEqual(caretInEditor())
+    expect(line().textContent).not.toContain('\u200B')
+  })
+
   it('leaves a word still being composed alone', async () => {
     await open(`go #[${ID}]`)
     const inputType = 'insertCompositionText'
