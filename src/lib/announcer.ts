@@ -32,6 +32,12 @@ let flushScheduled = false
  */
 const FLUSH_GAP_MS = 150
 
+/**
+ * A sheet or dialog playing its exit. The focus goes back to the page once it is
+ * gone, and a screen reader drops for that what it has not finished reading.
+ */
+const CLOSING_SELECTOR = '[role$="dialog"][data-state="closed"]'
+
 function getOrCreate(): HTMLElement {
   if (el && document.body.contains(el)) return el
   el = document.createElement('div')
@@ -72,8 +78,7 @@ function schedulePaint(cb: () => void): void {
 
 /** Drain the queue one message at a time, voicing each distinctly. */
 function flushQueue(): void {
-  const message = queue.shift()
-  if (message === undefined) {
+  if (queue.length === 0) {
     flushScheduled = false
     return
   }
@@ -82,7 +87,12 @@ function flushQueue(): void {
   // Clear first, then set — forces screen reader to re-read even if same message
   node.textContent = ''
   schedulePaint(() => {
-    node.textContent = message
+    // Asked only now: a menu row closes its sheet just after the action that announces.
+    if (document.querySelector(CLOSING_SELECTOR) !== null) {
+      setTimeout(flushQueue, FLUSH_GAP_MS)
+      return
+    }
+    node.textContent = queue.shift() ?? ''
     if (queue.length > 0) {
       // More distinct messages pending — voice the next after a short gap so the
       // screen reader registers this one before it's overwritten.

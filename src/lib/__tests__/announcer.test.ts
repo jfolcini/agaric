@@ -118,6 +118,35 @@ describe('announce', () => {
     expect(getAnnouncer().textContent).toBe('Second')
   })
 
+  // TalkBack drops what it has not finished reading when the focus goes back to the page (#8316).
+  it.each(['dialog', 'alertdialog'])('waits until a closing %s is gone', (role) => {
+    const sheet = document.createElement('div')
+    sheet.setAttribute('role', role)
+    sheet.setAttribute('data-state', 'open')
+    document.body.append(sheet)
+
+    announce('Due date set')
+    sheet.setAttribute('data-state', 'closed')
+    vi.advanceTimersByTime(2000)
+    expect(getAnnouncer().textContent).toBe('')
+
+    sheet.remove()
+    vi.advanceTimersByTime(1000)
+    expect(getAnnouncer().textContent).toBe('Due date set')
+  })
+
+  it('does not wait for a dialog that stays open', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-state', 'open')
+    document.body.append(dialog)
+
+    announce('Hello')
+    vi.advanceTimersByTime(16)
+    expect(getAnnouncer().textContent).toBe('Hello')
+    dialog.remove()
+  })
+
   it('voices BOTH of two distinct rapid announcements — neither is clobbered (#1617)', () => {
     const seen: string[] = []
     const el = (() => {
