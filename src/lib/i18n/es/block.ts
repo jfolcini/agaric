@@ -277,7 +277,7 @@ export const block: Record<string, string> = {
   'blockTree.setScheduledDateFailed': 'No se ha podido establecer la fecha programada',
   'blockTree.propertyKeptAsText': 'Conservado como texto: {{lines}}',
   'blockTree.dateKeptAsText': 'Conservado como texto: {{lines}}. Escribe una fecha como {{date}}.',
-  'blockTree.pasteKeptAsText': 'Parte de lo pegado se ha conservado como texto',
+  'blockTree.pasteDiffers': 'Parte de lo pegado difiere del original',
   'blockTree.loadingLabel': 'Cargando bloques',
   'blockTree.truncatedNotice':
     'Se muestran los primeros {{shown}} bloques de {{total}} — esta página es muy grande. Algunos bloques no se muestran; plantéate dividirla en páginas más pequeñas.',

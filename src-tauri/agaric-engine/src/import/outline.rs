@@ -334,7 +334,7 @@ pub fn parse_document_outline(content: &str) -> ParseOutput {
 
 /// [`parse_document_outline`] for a page of a space whose names are `names`.
 pub fn parse_document_outline_of(content: &str, names: &PropertyNames) -> ParseOutput {
-    source_outline(content, false, None, names)
+    source_outline(content, false, false, None, names)
 }
 
 /// [`parse_document_outline`] for a buffer whose block ids travel beside the
@@ -346,15 +346,17 @@ pub fn parse_document_text(
     id_lines: &std::collections::HashSet<usize>,
     names: &PropertyNames,
 ) -> ParseOutput {
-    source_outline(content, false, Some(id_lines), names)
+    source_outline(content, false, false, Some(id_lines), names)
 }
 
 /// A Document buffer, reading text from outside Agaric when `foreign`:
 /// flattened past [`MAX_IMPORT_DEPTH`] as an import is, an unterminated fence
-/// ending with its list item as CommonMark reads it.
+/// ending with its list item as CommonMark reads it, and a block's
+/// `attachments::` line as a file's when `file`.
 fn source_outline(
     content: &str,
     foreign: bool,
+    file: bool,
     id_lines: Option<&std::collections::HashSet<usize>>,
     names: &PropertyNames,
 ) -> ParseOutput {
@@ -379,7 +381,7 @@ fn source_outline(
     let reading = Reading {
         mode: ParseMode::Document,
         foreign,
-        file: false,
+        file,
         id_lines,
         names,
     };
@@ -469,6 +471,16 @@ pub fn parse_pasted_text(text: &str) -> Vec<ParsedBlock> {
 /// lines stay blank, so a block after it names its own line. `names` are those
 /// of the space it is pasted into.
 pub fn read_pasted_text(text: &str, names: &PropertyNames) -> ParseOutput {
+    read_clipboard(text, names, false)
+}
+
+/// [`read_pasted_text`] for blocks copied in Agaric, whose `attachments::`
+/// lines name their files: each is a property of its block.
+pub fn read_copied_blocks(text: &str, names: &PropertyNames) -> ParseOutput {
+    read_clipboard(text, names, true)
+}
+
+fn read_clipboard(text: &str, names: &PropertyNames, file: bool) -> ParseOutput {
     // The front matter fence and its line count are measured on the normalized text,
     // so this runs before `source_outline`, whose own pass then finds nothing to do.
     let normalized = without_bom(text).replace("\r\n", "\n").replace('\r', "\n");
@@ -479,7 +491,7 @@ pub fn read_pasted_text(text: &str, names: &PropertyNames) -> ParseOutput {
         Some((head, rest)) => format!("{}{rest}", "\n".repeat(head.matches('\n').count())),
         None => normalized,
     };
-    let mut output = source_outline(&body, true, None, names);
+    let mut output = source_outline(&body, true, file, None, names);
     output.blocks.iter_mut().for_each(restore_text_anchor);
     if pasted_front {
         let why = "the front matter the text opens with is a page's, so it was not pasted";

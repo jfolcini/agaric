@@ -280,7 +280,7 @@ export const block: Record<string, string> = {
   'blockTree.propertyKeptAsText': 'Conservé en texte\u00A0: {{lines}}',
   'blockTree.dateKeptAsText':
     'Conservé en texte\u00A0: {{lines}}. Écrivez une date sous la forme {{date}}.',
-  'blockTree.pasteKeptAsText': 'Une partie du collage a été conservée en texte',
+  'blockTree.pasteDiffers': 'Une partie du collage diffère de l’original',
   'blockTree.loadingLabel': 'Chargement des blocs',
   'blockTree.truncatedNotice':
     'Affichage des {{shown}} premiers blocs sur {{total}} — cette page est très volumineuse. Certains blocs ne sont pas affichés\u00A0; envisagez de la diviser en pages plus petites.',

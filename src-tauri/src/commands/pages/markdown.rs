@@ -196,9 +196,9 @@ pub async fn get_page_file_inner(pool: &SqlitePool, page_id: &str) -> Result<Pag
 
 /// The blocks `block_ids` names as the clipboard carries them: the
 /// page's buffer in the Document dialect, which a paste reads back,
-/// for just those blocks, each with its subtree unless `with_children` is
-/// false, in document order, and with a `^ID` only where a block needs one to
-/// read back. The page is the first live content block's;
+/// for just those blocks, each with the line naming its files and its subtree
+/// unless `with_children` is false, in document order, and with a `^ID` only
+/// where a block needs one to read back. The page is the first live content block's;
 /// an id that is not a live content block of that page is skipped, and so is
 /// one under another selected block, which carries it. Nothing to copy is `""`.
 ///
@@ -231,7 +231,7 @@ pub async fn get_blocks_source_inner(
     let Some(page_id) = page_id else {
         return Ok(String::new());
     };
-    let data = load_page_export_data(&mut tx, &page_id, PageRead::Buffer).await?;
+    let data = load_page_export_data(&mut tx, &page_id, PageRead::Clipboard).await?;
     tx.commit().await?;
     Ok(render_clipboard_source(&data, &ids, with_children))
 }
@@ -242,8 +242,8 @@ pub async fn get_blocks_source_inner(
 /// buffer carries: content verbatim with its raw refs, the list marker, the
 /// task state, priority and dates, and the custom properties. A task has no
 /// list style there, so the copy of a block holding both is a task
-/// without one. A nested page is not copied. Returns every created row, the
-/// root copy first, then its descendants depth-first.
+/// without one. Each copy gets its source's files as its own. A nested page
+/// is not copied. Returns every created row, the root copy first, then its descendants depth-first.
 ///
 /// # Errors
 ///
@@ -278,7 +278,7 @@ pub async fn duplicate_block_inner(
         .ok_or_else(|| AppError::validation(format!("block '{block_id}' is on no page")))?;
     let data = load_page_export_data(&mut tx, page_id.as_str(), PageRead::Duplicate).await?;
     let (source, ids) = render_subtree(&data, &root);
-    let blocks = read_copied(&source, &ids, &data).ok_or_else(|| {
+    let mut blocks = read_copied(&source, &ids, &data).ok_or_else(|| {
         AppError::validation(format!(
             "block '{block_id}' holds a value Duplicate cannot copy"
         ))
@@ -289,6 +289,8 @@ pub async fn duplicate_block_inner(
             "block '{block_id}' cannot be duplicated: {why}"
         )));
     }
+    let files = Box::pin(CopiedFiles::attached_to(&mut tx, &blocks)).await?;
+    files.name_copies(&mut blocks);
     let parent_id = root.parent_id.map(BlockId::into_string);
     let siblings =
         super::super::blocks::move_ops::ordered_live_children(&mut tx, parent_id.as_deref())
@@ -309,6 +311,7 @@ pub async fn duplicate_block_inner(
         &lines,
     ))
     .await?;
+    Box::pin(files.attach_in_tx(&mut tx, materializer, device_id, &created)).await?;
     tx.commit_and_dispatch(materializer).await?;
     Ok(created)
 }
@@ -323,6 +326,9 @@ pub async fn duplicate_block_inner(
 /// anchor among its siblings, each deeper one under its parsed parent, with its
 /// task state, priority, dates, list style and properties. Returns the pages
 /// and tags the names created, then the pasted blocks in document order.
+///
+/// Blocks copied in Agaric bring their files, and the warnings name each that
+/// is gone.
 ///
 /// With a `splice`, the caret is in the anchor's text, and
 /// `PasteSplice::landing` says whether the blocks go into it, take an empty
@@ -361,10 +367,11 @@ pub async fn paste_blocks_inner(
 ) -> Result<PastedBlocks, AppError> {
     let anchor_id = BlockId::from_string(anchor_block_id.into_string())?;
     let names = PropertyNames::of_block(&mut *pool.acquire().await?, &anchor_id).await?;
-    let (blocks, read_warnings) = input.blocks(&names);
+    let (mut blocks, read_warnings) = input.blocks(&names);
     if blocks.is_empty() {
         return Err(AppError::validation("there is nothing to paste".into()));
     }
+    let files = take_file_lines(&mut blocks);
     let cut = match input {
         PasteInput::Text { .. } => None,
         PasteInput::Blocks { cut, .. } => Some(cut),
@@ -417,6 +424,7 @@ pub async fn paste_blocks_inner(
         device_id,
         &at,
         blocks,
+        files,
         splice.as_ref(),
     ))
     .await?;
@@ -443,15 +451,19 @@ async fn keeps_anchor_in_tx(
     })
 }
 
-/// Write `blocks` at `at`, joined to the text around the caret with `splice`.
+/// Write `blocks` at `at`, each with the `files` it names, joined to the text
+/// around the caret with `splice`.
 async fn create_pasted_in_tx(
-    tx: CommandTx,
+    mut tx: CommandTx,
     materializer: &Materializer,
     device_id: &str,
     at: &PasteAt,
     mut blocks: Vec<import::ParsedBlock>,
+    files: Vec<Vec<NamedFile>>,
     splice: Option<&PasteSplice>,
 ) -> Result<(CommandTx, PastedBlocks), AppError> {
+    let (files, gone) = CopiedFiles::named(&mut tx, files).await?;
+    files.name_copies(&mut blocks);
     if let Some(splice) = splice {
         splice.write_inline(&mut blocks);
     }
@@ -491,13 +503,14 @@ async fn create_pasted_in_tx(
         &lines,
     ))
     .await?;
-    created.extend(spliced);
-    created.extend(pasted);
+    let written = [spliced, pasted].concat();
+    Box::pin(files.attach_in_tx(&mut tx, materializer, device_id, &written)).await?;
+    created.extend(written);
     Ok((
         tx,
         PastedBlocks {
             blocks: created,
-            warnings,
+            warnings: [warnings, gone].concat(),
         },
     ))
 }
@@ -1211,6 +1224,10 @@ pub use export::*;
 #[path = "markdown_paste.rs"]
 mod paste;
 pub use paste::*;
+
+#[path = "markdown_copied_files.rs"]
+mod copied_files;
+use copied_files::{CopiedFiles, NamedFile, take_file_lines};
 
 #[path = "markdown_import.rs"]
 mod import_core;

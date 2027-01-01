@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   copiedForms,
   copiedTextForms,
+  documentTextOf,
   linkForms,
   markdownOf,
   plainTextOf,
 } from '@/editor/block-clipboard'
 import { parse } from '@/editor/markdown-serializer'
 import { copiedDocumentText } from '@/editor/pasted-input'
+import { filesLine } from '@/editor/source-buffer-document'
 import { useResolveStore } from '@/stores/resolve'
 
 const PAGE = '01HZX9P3QABCDEF0123456789A'
@@ -76,6 +78,48 @@ describe('the HTML of a copy', () => {
     const documentText = '- [ ] "é" 日本 🎉 <b>\n  priority:: 1\n'
     expect(pasted(copiedForms(documentText).html)).toBe(documentText)
     expect(pasted('<p>from elsewhere</p>')).toBeNull()
+  })
+})
+
+describe('the files of a copied block', () => {
+  const line = filesLine([
+    { id: 'ATT1', filename: 'a [1].png' },
+    { id: 'ATT2', filename: 'b.pdf' },
+  ])
+  const documentText = `- one\n  ${line}\n  + two\n`
+
+  it('are in its Document text alone: other apps get what they got without them', () => {
+    expect(line).toBe('attachments:: [a 1.png](attachment:ATT1), [b.pdf](attachment:ATT2)')
+    const forms = copiedForms(documentText)
+    expect(pasted(forms.html)).toBe(documentText)
+    const without = copiedForms('- one\n  + two\n')
+    expect(body(documentText)).toBe(body('- one\n  + two\n'))
+    expect(forms.text).toBe(without.text)
+    expect(plainTextOf(documentText)).toBe(without.text)
+    expect(markdownOf(documentText)).toBe(markdownOf('- one\n  + two\n'))
+  })
+
+  it('come from what page mode or a highlight shows, one line a block', () => {
+    const block = {
+      depth: 0,
+      style: 'none' as const,
+      todoState: null,
+      doc: parse('one'),
+      properties: [
+        { key: 'image_width', value: '50' },
+        { key: 'image_caption', value: 'two\nlines' },
+        { key: 'who', value: 'Ann' },
+      ],
+    }
+    const file = { id: 'ATT1', filename: 'a.png' }
+    // With how its picture is laid out, which no other app gets.
+    const text = documentTextOf([{ ...block, files: [file] }])
+    expect(text).toBe(
+      'one\n  image_width:: 50\n  image_caption:: "two\\nlines"\n' +
+        '  attachments:: [a.png](attachment:ATT1)\n',
+    )
+    expect(body(text)).toBe('<p>one</p>')
+    expect(documentTextOf([{ ...block, files: [] }])).toBe('one\n')
   })
 })
 

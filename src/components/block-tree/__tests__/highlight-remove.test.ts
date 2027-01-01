@@ -10,7 +10,7 @@ import Document from '@tiptap/extension-document'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { removeHighlight } from '@/components/block-tree/highlight-remove'
+import { blocksLeft, removeHighlight } from '@/components/block-tree/highlight-remove'
 import type { TextSpan } from '@/editor/click-caret'
 import { contentExtensions } from '@/editor/use-roving-editor'
 import { MAX_CAPTURE_TEXT_BYTES } from '@/hooks/useDeepLinkRouter'
@@ -87,16 +87,15 @@ async function stored(pageId: string): Promise<Line[]> {
 
 const putCaret = vi.fn()
 
-/** Remove `blocks`' text from character `from` of the first to character `to` of the last; null is its edge. */
-function remove(
+/** `blocks` highlighted from character `from` of the first to character `to` of the last; null is its edge. */
+function over(
   blocks: FlatBlock[],
   from: number | null,
   to: number | null,
   cutInto: FlatBlock[] = [],
   attachedAfter: FlatBlock[] = [],
-  replacement?: Parameters<typeof removeHighlight>[3],
-): Promise<boolean> {
-  const highlighted = blocks.map((block, i) => {
+) {
+  return blocks.map((block, i) => {
     const span: TextSpan = {
       from: i === 0 && from !== null ? { textOffset: from, bias: 'after' } : null,
       to: i === blocks.length - 1 && to !== null ? { textOffset: to, bias: 'before' } : null,
@@ -110,6 +109,18 @@ function remove(
       touched: false,
     }
   })
+}
+
+/** Remove that text. */
+function remove(
+  blocks: FlatBlock[],
+  from: number | null,
+  to: number | null,
+  cutInto: FlatBlock[] = [],
+  attachedAfter: FlatBlock[] = [],
+  replacement?: Parameters<typeof removeHighlight>[3],
+): Promise<boolean> {
+  const highlighted = over(blocks, from, to, cutInto, attachedAfter)
   return removeHighlight(highlighted, schema, putCaret, replacement)
 }
 
@@ -255,6 +266,26 @@ describe('removeHighlight', () => {
     expect(putCaret).toHaveBeenLastCalledWith(
       new Set(code.blocks.slice(0, 2).map((block) => block.id)),
     )
+  })
+
+  it.each([
+    ['ends that join', ['one', 'two', 'end'], 1, 2, false, ['one']],
+    ['blocks highlighted whole', ['one', 'two'], null, null, false, ['one']],
+    ['a file after the last', ['one', 'two'], null, null, true, ['two']],
+    ['code highlighted whole', ['```\none\n```', 'two'], null, null, false, []],
+  ])('tells before a cut which blocks it leaves: %s', async (_, texts, from, to, file, left) => {
+    const { pageId, blocks } = await pageOf(...texts.map((text): Line => [0, text]))
+    const ends: Parameters<typeof over> = [blocks, from, to, [], file ? blocks.slice(-1) : []]
+    const expected = blocks
+      .filter(({ content }) => left.includes(content ?? ''))
+      .map(({ id }) => id)
+
+    expect(await blocksLeft(over(...ends), schema)).toEqual(new Set(expected))
+
+    await remove(...ends)
+    const store = createPageBlockStore(pageId)
+    await store.getState().load()
+    expect(store.getState().blocks.map(({ id }) => id)).toEqual(expected)
   })
 
   it('code highlighted in one block leaves the code around it', async () => {

@@ -13,7 +13,7 @@ use crate::materializer::Materializer;
 use agaric_core::base64_bytes::Base64Bytes;
 use agaric_core::error::AppError;
 use agaric_core::ulid::{AttachmentId, BlockId};
-use agaric_store::op::{OpPayload, OpRef};
+use agaric_store::op::{AddAttachmentPayload, OpPayload, OpRef};
 use agaric_store::op_log;
 use agaric_store::pagination::{Cursor, PageRequest, PageResponse, build_page_response};
 
@@ -224,7 +224,7 @@ pub(crate) struct StoredBytes {
 /// `list_attachments` orders by `created_at, id`, and two attachments made in
 /// the same millisecond (a meeting's audio and transcript) tie on
 /// `created_at`; a random ULID would then list them in either order.
-fn new_attachment_id() -> String {
+pub(crate) fn new_attachment_id() -> String {
     static GENERATOR: std::sync::Mutex<ulid::Generator> =
         std::sync::Mutex::new(ulid::Generator::new());
     let mut generator = GENERATOR
@@ -256,7 +256,6 @@ pub(crate) async fn persist_attachment_in_tx(
     } = stored;
     let attachment_id = new_attachment_id();
     let now = now_ms();
-    let state = materializer.loro_state();
 
     // Validate block exists and is not deleted (TOCTOU-safe inside tx)
     let block_id_str = block_id.as_str();
@@ -280,7 +279,7 @@ pub(crate) async fn persist_attachment_in_tx(
     // shared bytes, and the op and the engine name the path the row stores.
     // `attachment_id` is freshly generated uppercase, so `from_trusted` only
     // normalizes.
-    let payload = OpPayload::AddAttachment(agaric_store::op::AddAttachmentPayload {
+    let payload = AddAttachmentPayload {
         attachment_id: BlockId::from_trusted(&attachment_id),
         block_id: block_id.clone(),
         mime_type: mime_type.clone(),
@@ -288,10 +287,8 @@ pub(crate) async fn persist_attachment_in_tx(
         size_bytes,
         fs_path: row_fs_path.clone(),
         content_hash: Some(content_hash.clone()),
-    });
-    let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now).await?;
-    crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
-    tx.enqueue_background(op_record);
+    };
+    write_attachment_in_tx(tx, materializer, device_id, payload, now).await?;
 
     // On a dedup reuse the duplicate at the supplied `fs_path` is redundant;
     // the GC pass (`cleanup_orphaned_attachments`) reclaims it, not this call.
@@ -305,6 +302,23 @@ pub(crate) async fn persist_attachment_in_tx(
         created_at: now,
         content_hash: Some(content_hash),
     })
+}
+
+/// Append `payload` as an `add_attachment` at `now`, apply it, and enqueue it
+/// for the caller's commit.
+pub(crate) async fn write_attachment_in_tx(
+    tx: &mut CommandTx,
+    materializer: &Materializer,
+    device_id: &str,
+    payload: AddAttachmentPayload,
+    now: i64,
+) -> Result<(), AppError> {
+    let payload = OpPayload::AddAttachment(payload);
+    let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now).await?;
+    crate::materializer::apply_op_projected(tx, &op_record, materializer.loro_state(), false)
+        .await?;
+    tx.enqueue_background(op_record);
+    Ok(())
 }
 
 /// Content-addressed blob dedup. If a blob with this hash
