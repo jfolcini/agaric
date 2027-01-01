@@ -22,6 +22,7 @@ Light and dark follow the theme.
 With Solarized, Dracula or One Dark Pro the cards are off, and your pick comes back with Light, Dark or System.
 They are off as well while the system asks for more contrast or its own colours.
 A typeface you pick yourself wins over the look's, in titles too.
+On Android the start screen with the icon has Spore print's ground under every look; what follows has your look's.
 
 On a device that had Agaric before looks came, the first start decides once: somebody who had picked a theme other than System keeps it in Plain, and everybody else gets Spore print.
 
@@ -46,6 +47,7 @@ When the system asks for more contrast, or a Windows contrast theme is on, the t
 It offers Inter, Literata (a serif for long reading), Hyperlegible (letters that are hard to confuse) and System (your device's own font), each card a sample in its face.
 Until you pick one, the look decides: Literata in Spore print and Inter in the others, with titles and headings in Bricolage Grotesque in Fly agaric.
 Buttons, menus, chips and code keep theirs.
+Code is in your system's monospace font: on GNOME the one set there, read when Agaric starts.
 The faces ship inside the app, so nothing is downloaded.
 Literata covers Latin, Greek and Cyrillic, Hyperlegible and Bricolage Grotesque Latin only; a letter a face lacks shows in Inter, then in your device's font.
 

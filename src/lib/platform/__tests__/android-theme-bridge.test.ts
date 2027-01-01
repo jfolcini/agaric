@@ -70,38 +70,38 @@ describe('pushThemeBackgroundToNative', () => {
 
   it('does nothing when window.AgaricThemeBridge is absent (desktop / iOS / plain tests)', () => {
     stubComputedBackground('rgb(255, 255, 255)')
-    expect(() => pushThemeBackgroundToNative(false)).not.toThrow()
+    expect(() => pushThemeBackgroundToNative(false, 'plain', false)).not.toThrow()
     // No bridge was ever installed, so there is nothing to assert a call
     // against — the absence of a throw and of any bridge mutation IS the
     // behavior under test.
   })
 
   it('forwards the resolved background colour and isDark flag to the bridge', () => {
-    const bridge: AndroidThemeBridge = { applyBackground }
+    const bridge: AndroidThemeBridge = { applyBackground, keepGrounds: vi.fn() }
     window.AgaricThemeBridge = bridge
     stubComputedBackground('rgb(30, 30, 30)')
 
-    pushThemeBackgroundToNative(true)
+    pushThemeBackgroundToNative(true, 'plain', false)
 
     expect(applyBackground).toHaveBeenCalledExactlyOnceWith(30, 30, 30, true)
   })
 
   it('passes isDark=false through unchanged for a light theme', () => {
-    const bridge: AndroidThemeBridge = { applyBackground }
+    const bridge: AndroidThemeBridge = { applyBackground, keepGrounds: vi.fn() }
     window.AgaricThemeBridge = bridge
     stubComputedBackground('rgb(255, 255, 255)')
 
-    pushThemeBackgroundToNative(false)
+    pushThemeBackgroundToNative(false, 'plain', false)
 
     expect(applyBackground).toHaveBeenCalledExactlyOnceWith(255, 255, 255, false)
   })
 
   it('does not call the bridge when the computed colour cannot be parsed', () => {
-    const bridge: AndroidThemeBridge = { applyBackground }
+    const bridge: AndroidThemeBridge = { applyBackground, keepGrounds: vi.fn() }
     window.AgaricThemeBridge = bridge
     stubComputedBackground('')
 
-    pushThemeBackgroundToNative(false)
+    pushThemeBackgroundToNative(false, 'plain', false)
 
     expect(applyBackground).not.toHaveBeenCalled()
   })
@@ -111,11 +111,12 @@ describe('pushThemeBackgroundToNative', () => {
       applyBackground: vi.fn(() => {
         throw new Error('WebView reflection call failed')
       }),
+      keepGrounds: vi.fn(),
     }
     window.AgaricThemeBridge = throwingBridge
     stubComputedBackground('rgb(1, 2, 3)')
 
-    expect(() => pushThemeBackgroundToNative(true)).not.toThrow()
+    expect(() => pushThemeBackgroundToNative(true, 'plain', false)).not.toThrow()
     expect(throwingBridge.applyBackground).toHaveBeenCalledOnce()
   })
 })
