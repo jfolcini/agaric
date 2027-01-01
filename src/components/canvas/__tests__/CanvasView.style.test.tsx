@@ -388,7 +388,7 @@ describe('CanvasView selection toolbar: menu', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'mushroom' }))
 
     await waitFor(() =>
-      expect(cardOf(beta).querySelector('.ProseMirror > p')?.textContent).toBe('Beta🍄'),
+      expect(cardOf(beta).querySelector('.ProseMirror')?.textContent).toBe('Beta🍄'),
     )
     await waitFor(() => expect(screen.queryByRole('button', { name: 'mushroom' })).toBeNull())
   })
@@ -413,7 +413,7 @@ describe('CanvasView selection toolbar: menu', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'mushroom' }))
 
     await waitFor(() =>
-      expect(cardOf(beta).querySelector('.ProseMirror > p')?.textContent).toBe('Be🍄ta'),
+      expect(cardOf(beta).querySelector('.ProseMirror')?.textContent).toBe('Be🍄ta'),
     )
   })
 

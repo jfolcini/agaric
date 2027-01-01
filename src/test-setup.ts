@@ -487,6 +487,14 @@ vi.mock('@/components/ui/tooltip', async () => {
   return { ...actual, Tooltip: TooltipWithProvider }
 })
 
+// happy-dom and jsdom pass for WebKitGTK by their user agent, so every editor would end with the
+// line of spaces meant for its accessibility tree, and a test that reads a row's or a card's text
+// while it is edited would read them too.
+vi.mock('@/editor/extensions/spare-text', async () => {
+  const { Extension } = await import('@tiptap/core')
+  return { SpareText: Extension.create({ name: 'spareText' }) }
+})
+
 // Shared mock for `@/components/ui/select` — Radix Select does not work in
 // jsdom (no layout engine), so component tests mock it with a native
 // `<select>` tree. Consolidates ~17 per-file duplicates of the same mock.

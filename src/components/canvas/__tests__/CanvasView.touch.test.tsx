@@ -106,7 +106,7 @@ const selected = () =>
 const editing = () =>
   cardEls()
     .filter((el) => el.hasAttribute('data-editing'))
-    .map((el) => el.querySelector('.ProseMirror > p')?.textContent)
+    .map((el) => el.textContent)
 
 /** The viewport pixel that shows world point (`x`, `y`). */
 function onScreen(x: number, y: number): { clientX: number; clientY: number } {

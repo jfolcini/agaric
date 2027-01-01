@@ -152,7 +152,7 @@ describe('IssueStatusIcon', () => {
     expect(icons(ed)).toEqual(['pr_merged:label'])
     expect(ed.state.doc).toBe(before)
     expect(markdown(ed)).toBe(LINK)
-    expect(ed.view.dom.querySelector('p')?.textContent).toBe('see label end')
+    expect(ed.view.dom.textContent).toBe('see label end')
     expect(undoDepth(ed.state)).toBe(0)
     expect(onUpdate).not.toHaveBeenCalled()
     // The control: an edit is an update and an undo step.
@@ -331,7 +331,7 @@ describe('IssueStatusIcon with the Markdown syntax revealed', () => {
     ed.commands.setTextSelection(7)
     expect(markers(ed)).toEqual(['[', `](${PR})`])
     expect(icons(ed)).toEqual(['pr_merged:label'])
-    expect(ed.view.dom.querySelector('p')?.textContent).toBe(LINK)
+    expect(ed.view.dom.textContent).toBe(LINK)
     ed.commands.setTextSelection(12)
     expect(markers(ed)).toEqual([])
     expect(icons(ed)).toEqual(['pr_merged:label'])

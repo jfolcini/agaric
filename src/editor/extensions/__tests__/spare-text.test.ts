@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SpareText } from '@/editor/extensions/spare-text'
 
+// Off in every other test (`src/test-setup.ts`).
+vi.unmock('@/editor/extensions/spare-text')
+
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 
 let editor: Editor | undefined

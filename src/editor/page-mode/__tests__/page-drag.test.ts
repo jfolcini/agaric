@@ -335,9 +335,9 @@ describe('a drag', () => {
     const { view } = ed
     const boxes = () => {
       let bottom = 0
-      return ed.state.doc.children.map((block) => {
+      return [...view.dom.children].map((_, index) => {
         const top = bottom
-        bottom += block.textContent === 'tall' ? 320 : 32
+        bottom += ed.state.doc.child(index).textContent === 'tall' ? 320 : 32
         return new DOMRect(0, top, 600, bottom - top)
       })
     }
