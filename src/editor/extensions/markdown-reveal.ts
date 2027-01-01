@@ -489,7 +489,9 @@ function rewriteFormattedWord(old: EditorState, state: EditorState): Transaction
   const end = old.doc.content.findDiffEnd(state.doc.content)
   if (!word || start === null || !end || start >= pos) return null
   const tr = state.tr
-  for (const mark of word.marks) tr.addMark(start, end.b, mark)
+  // A keyboard may put a space in with its suggestion.
+  const written = state.doc.textBetween(start, Math.max(start, end.b)).trimEnd()
+  for (const mark of word.marks) tr.addMark(start, start + written.length, mark)
   return tr.setStoredMarks(old.storedMarks)
 }
 
