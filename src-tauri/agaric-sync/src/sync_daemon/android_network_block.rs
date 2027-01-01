@@ -120,9 +120,9 @@ pub fn blocked_transition(previous: Option<bool>, now: bool) -> Option<SyncEvent
         (Some(prev), now) if prev == now => None,
         // First reading, and it is healthy — nothing happened.
         (None, false) => None,
-        // A recovery removes the banner, so it has no text to show and carries
-        // no key. Sending one would be dead weight: nothing renders it, and the
-        // catalog entry behind it could never be reached.
+        // A recovery has no text to show and carries no key. Sending one would be
+        // dead weight: nothing renders it, and the catalog entry behind it could
+        // never be reached.
         (_, blocked) => Some(SyncEvent::NetworkBlockedByOs {
             blocked,
             reason_key: blocked.then(|| BLOCKED_REASON_KEY.to_owned()),

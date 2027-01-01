@@ -3010,8 +3010,9 @@ describe('PairingDialog', () => {
       expect(banner).not.toHaveTextContent('pairing.osNetworkBlocked')
     })
 
-    it('clears the banner when the OS restores access', async () => {
-      render(<PairingDialog open onOpenChange={vi.fn()} />)
+    // Android lifts the block as the screen comes back on, before anyone can read this (#8317).
+    it('keeps the banner once the OS restores access, until the dialog is closed', async () => {
+      const { rerender } = render(<PairingDialog open onOpenChange={vi.fn()} />)
       await screen.findByText('Pair device')
       await waitFor(() => {
         expect(mockListen).toHaveBeenCalledWith('sync:network_blocked', expect.any(Function))
@@ -3021,12 +3022,13 @@ describe('PairingDialog', () => {
         blocked: true,
         reason_key: 'pairing.osNetworkBlocked',
       })
-      expect(await screen.findByTestId('pairing-network-blocked')).toBeInTheDocument()
-
       await emitToDialog('sync:network_blocked', { blocked: false, reason_key: null })
-      await waitFor(() => {
-        expect(screen.queryByTestId('pairing-network-blocked')).not.toBeInTheDocument()
-      })
+      expect(screen.getByTestId('pairing-network-blocked')).toBeInTheDocument()
+
+      rerender(<PairingDialog open={false} onOpenChange={vi.fn()} />)
+      rerender(<PairingDialog open onOpenChange={vi.fn()} />)
+      await screen.findByText('Pair device')
+      expect(screen.queryByTestId('pairing-network-blocked')).not.toBeInTheDocument()
     })
 
     /**
@@ -3099,26 +3101,6 @@ describe('PairingDialog', () => {
         'This device paused the app’s network access. Keep the screen on and this app open while pairing.',
       )
       expect(banner).not.toHaveTextContent('pairing.osNetworkBlocked')
-    })
-
-    it('a recovery event still clears a banner the status query raised', async () => {
-      mockInvokeByCommand({
-        start_pairing: mockPairingInfo,
-        list_peer_refs: [],
-        get_os_network_block_status: {
-          blocked: true,
-          reason_key: 'pairing.osNetworkBlocked',
-        },
-      })
-
-      render(<PairingDialog open onOpenChange={vi.fn()} />)
-      await screen.findByText('Pair device')
-      expect(await screen.findByTestId('pairing-network-blocked')).toBeInTheDocument()
-
-      await emitToDialog('sync:network_blocked', { blocked: false, reason_key: null })
-      await waitFor(() => {
-        expect(screen.queryByTestId('pairing-network-blocked')).not.toBeInTheDocument()
-      })
     })
 
     it('the query-raised banner is accessible', async () => {

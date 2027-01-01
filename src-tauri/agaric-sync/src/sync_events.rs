@@ -213,8 +213,7 @@ pub enum SyncEvent {
         /// `sync_daemon::android_network_block` for the constant and for why no
         /// human-readable twin rides along.
         ///
-        /// `Some` exactly when `blocked`: a recovery removes the banner, so it
-        /// has no text to name.
+        /// `Some` exactly when `blocked`: a recovery has no text to name.
         reason_key: Option<String>,
     },
     /// A purge that arrived by sync would have taken blocks written on this
@@ -1005,10 +1004,9 @@ mod tests {
         );
     }
 
-    /// The recovery direction has to serialize too — it is what clears the
-    /// banner. A payload that only ever carried `true` would leave the warning
-    /// on screen after the block lifted. It carries `reason_key: null`, because
-    /// a cleared banner has no text.
+    /// The recovery direction has to serialize too. A payload that only ever
+    /// carried `true` would show the warning in every dialog opened after the
+    /// block lifted. It carries `reason_key: null`: there is no text to name.
     #[test]
     fn sync_event_network_blocked_carries_the_recovery_direction() {
         let event = SyncEvent::NetworkBlockedByOs {
