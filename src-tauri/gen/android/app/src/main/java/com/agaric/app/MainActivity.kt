@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Process
@@ -80,7 +81,7 @@ import java.util.concurrent.atomic.AtomicReference
  * stay legible against whichever colour just landed) on every call, not only
  * once at activity creation.
  *
- * Before the page has painted, the web view and the strip have the ground the
+ * Before the page has painted, the window, the web view and the strip have the ground the
  * web layer kept for this start with `keepGrounds` (#8268), one for the phone in
  * light and one for it in dark; the first start of all has `R.color.page`.
  *
@@ -180,6 +181,8 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // On screen from the end of Android's start screen until there is a webview.
+    window.setBackgroundDrawable(ColorDrawable(keptGround()))
     // An activity Android recreates is handed the intent that first started
     // it: without this check an old share or shortcut would open again.
     if (savedInstanceState == null) keepRequest(intent)
@@ -209,8 +212,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     attachedWebView = webView
     // A webview is white until its page paints, over the window's own ground.
-    val mode = if (resources.configuration.isNightModeActive) DARK else LIGHT
-    val ground = getSharedPreferences(GROUNDS, MODE_PRIVATE).getInt(mode, getColor(R.color.page))
+    val ground = keptGround()
     webView.setBackgroundColor(ground)
     paintStrip(ground, Color.luminance(ground) < 0.5f)
     // By default no font goes under 8 px before Android's text size multiplies it, so at the
@@ -295,6 +297,12 @@ class MainActivity : TauriActivity() {
           .build(),
       )
     }
+  }
+
+  /** The ground this start opens on, in the phone's mode. */
+  private fun keptGround(): Int {
+    val mode = if (resources.configuration.isNightModeActive) DARK else LIGHT
+    return getSharedPreferences(GROUNDS, MODE_PRIVATE).getInt(mode, getColor(R.color.page))
   }
 
   private fun paintStrip(color: Int, isDark: Boolean) {
