@@ -26,8 +26,13 @@ mod command_list;
 mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
-// Not in a test: the session bus there is the developer's own.
-#[cfg(all(target_os = "linux", not(test)))]
+#[cfg(target_os = "linux")]
+mod linux_fonts;
+#[cfg(target_os = "linux")]
+#[cfg_attr(
+    test,
+    expect(dead_code, reason = "a test's session bus is the developer's own")
+)]
 mod linux_session;
 #[cfg(target_os = "macos")]
 mod macos_terminate;
@@ -634,6 +639,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         enable_mock_capture_devices_under_e2e_sandbox(app);
         if let Some(window) = app.get_webview_window("main") {
             commands::gtk_clipboard::watch_drags(&window);
+            linux_fonts::use_gnome_monospace(&window);
         }
     }
 

@@ -809,6 +809,8 @@ function createSandboxEnv(): NodeJS.ProcessEnv {
     // environment, and the specs select by English text. Playwright pins its
     // own `en-US`; this lane has no such default.
     LANGUAGE: 'en_US',
+    // On no other desktop does the app ask for the monospace font set in it (`linux_fonts.rs`).
+    XDG_CURRENT_DESKTOP: 'GNOME',
   }
 }
 

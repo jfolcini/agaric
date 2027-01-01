@@ -15,7 +15,8 @@
 // the window is gone.
 //
 // No desktop ends a session here, so `e2e_session_portal` stands in for the
-// portal that reports it (`src-tauri/src/linux_session.rs`).
+// portal that reports it (`src-tauri/src/linux_session.rs`), and that names
+// GNOME's monospace font (`linux_fonts.rs`).
 //
 // Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
 // helpers.ts.
@@ -72,8 +73,18 @@ const QUEUED_AT_CLOSE = runScopedMarker('wdio-queued-close')
 const QUEUED_AT_SIGTERM = runScopedMarker('wdio-queued-term')
 const QUEUED_AT_QUERY = runScopedMarker('wdio-queued-query')
 const QUEUED_AT_SESSION_END = runScopedMarker('wdio-queued-end')
+/** What a page's `monospace` is by itself, and another installed font, of a format GTK reads. */
+const FONTCONFIG_FONT = fontFamilies('fc-match', '-f', '%{family[0]}\\n', 'monospace')[0] ?? ''
+const GNOME_FONT =
+  fontFamilies('fc-list', ':lang=en:fontformat=TrueType', '-f', '%{family[0]}\\n').find(
+    (family) => /^[A-Za-z ]+$/.test(family) && !/mono/i.test(family),
+  ) ?? ''
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const SWITCH = '#keep-running-toggle'
+
+function fontFamilies(command: string, ...args: string[]): string[] {
+  return execFileSync(command, args, { encoding: 'utf8' }).trim().split('\n').toSorted()
+}
 
 function theApp(): number {
   const pids = appPids()
@@ -270,10 +281,14 @@ interface SessionPortal {
   stop(): void
 }
 
-/** Start `e2e_session_portal` in place of the desktop's portal; an app started after it asks it for a monitor. */
-async function startSessionPortal(): Promise<SessionPortal> {
+/**
+ * Start `e2e_session_portal` in place of the desktop's portal, with `font` set as GNOME's
+ * monospace one; an app started after it asks it for a monitor and for the font.
+ */
+async function startSessionPortal(font: string): Promise<SessionPortal> {
   const child = spawn(
     join(import.meta.dirname, '..', 'src-tauri', 'target', 'debug', 'e2e_session_portal'),
+    [font],
     { stdio: ['pipe', 'pipe', 'inherit'] },
   )
   const printed: string[] = []
@@ -647,7 +662,7 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
   }
 
   it('a session that asks whether it may end is answered once a save that waits is in, and the app goes on', async () => {
-    portal = await startSessionPortal()
+    portal = await startSessionPortal(`${GNOME_FONT} 11`)
     await restartApp()
     await portal.monitored()
     await expectSavedAndAppGoesOn(QUEUED_AT_QUERY, 'query-end')
@@ -656,5 +671,29 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
   // Plasma says so before a log-out that can still be cancelled, and goes on saying it.
   it('a session that says it is ending has a save that waits put in too, and the app goes on', async () => {
     await expectSavedAndAppGoesOn(QUEUED_AT_SESSION_END, 'ending')
+  })
+
+  it('code is in the monospace font set in GNOME, not in the one of fontconfig (#8269)', async () => {
+    const widths = () =>
+      browser.execute(
+        (fonts) => {
+          const sample = document.createElement('span')
+          sample.textContent = 'iiiiiiiiWWWW'
+          document.body.append(sample)
+          const measured = fonts.map((font) => {
+            sample.style.fontFamily = font
+            return sample.getBoundingClientRect().width
+          })
+          sample.remove()
+          return measured
+        },
+        ['var(--font-mono)', `'${GNOME_FONT}'`, `'${FONTCONFIG_FONT}'`],
+      )
+    const [, gnome, fontconfig] = await widths()
+    expect(gnome).not.toBe(fontconfig)
+    await browser.waitUntil(async () => (await widths())[0] === gnome, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: `code is not in ${GNOME_FONT}`,
+    })
   })
 })

@@ -75,8 +75,11 @@ async function pickLook(name) {
   await sleep(STORED_MS)
 }
 
+/** On today: the app opens where it was left, and Settings has no menu button. */
+const launch = () => adb(['shell', 'am', 'start', '-n', ACTIVITY, '-a', `${PKG}.action.today`])
+
 async function start() {
-  adb(['shell', 'am', 'start', '-n', ACTIVITY])
+  launch()
   await waitFor(`the app never showed '${MENU}'`, labelled(MENU))
 }
 
@@ -90,7 +93,7 @@ async function stop() {
 
 /** Every empty screen of a cold start, in order, and the ground the app settles on. */
 async function watchStart() {
-  adb(['shell', 'am', 'start', '-n', ACTIVITY])
+  launch()
   const empty = []
   const deadline = Date.now() + START_MS
   while (Date.now() < deadline) {
