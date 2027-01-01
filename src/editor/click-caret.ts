@@ -94,9 +94,10 @@ export function caretAt(x: number, y: number): { node: Node; offset: number } | 
   const at = browserCaretAt(x, y)
   const chip = document.elementFromPoint(x, y)?.closest(CHIP)
   if (at === null || chip == null) return at
+  const range = document.createRange()
+  range.selectNode(chip)
   // Over a chip's icon, its `::before`, WebKitGTK answers with the start of the block.
-  const isBefore = chip.compareDocumentPosition(at.node) & Node.DOCUMENT_POSITION_PRECEDING
-  return isBefore ? { node: chip, offset: 0 } : at
+  return range.comparePoint(at.node, at.offset) < 0 ? { node: chip, offset: 0 } : at
 }
 
 /**

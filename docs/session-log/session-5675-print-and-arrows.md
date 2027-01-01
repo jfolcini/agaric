@@ -19,6 +19,8 @@ Over a chip's `::before` WebKitGTK answers, from `caretPositionFromPoint` and `c
 
 Page Up and Page Down read their landing in the mounted editor through ProseMirror's `posAtCoords`, which is given the same wrong answer; they now ask `caretAt` for a chip first. The review found that one.
 
+`caretAt` compares the point with the chip, not its node: over a chip's right edge in the editor both engines answer with the paragraph around it, past the chip, and an element around another counts as preceding it.
+
 ## Reds
 
 - `npx playwright test e2e/print-page.spec.ts -g "two tabs|folded section"`: the sheet holds `#fdfbf9`, and the bullet has the ring.

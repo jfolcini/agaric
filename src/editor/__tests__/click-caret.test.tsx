@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
+  caretAt,
   clickedNode,
   endOfChange,
   equationAt,
@@ -316,6 +317,19 @@ describe('Arrow Up / Down read their landing on a line of the static render (#65
       `see Q[[${TAG}]] now`,
     )
     root.remove()
+  })
+
+  it('keeps the browser’s answer past a link at its right edge, given in the paragraph it is in', () => {
+    const line = document.createElement('p')
+    line.innerHTML = 'see <span class="block-link-chip">Docs</span>'
+    document.body.append(line)
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(line.querySelector('.block-link-chip'))
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: () => ({ offsetNode: line, offset: 2 }),
+    })
+    expect(caretAt(140, 5)).toEqual({ node: line, offset: 2 })
+    line.remove()
   })
 
   it('reads no point from a render with no text', () => {
