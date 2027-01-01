@@ -126,15 +126,25 @@ function takeClick(handle: (event: MouseEvent) => void): void {
 
 const dropHighlight = (): void => getSelection()?.removeAllRanges()
 
+/** Whether `range` is drawn at `x, y`. */
+const drawnOver = (range: Range, x: number, y: number): boolean =>
+  [...range.getClientRects()].some(
+    (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+  )
+
+/** Whether the highlight is at `x, y`. */
+function isHighlightAt(x: number, y: number): boolean {
+  const selection = getSelection()
+  return selection?.isCollapsed === false && drawnOver(selection.getRangeAt(0), x, y)
+}
+
 /** Whether text is drawn at `x, y`. */
 function isTextAt(x: number, y: number): boolean {
   const at = caretAt(x, y)
   if (!(at?.node instanceof Text)) return false
   const range = document.createRange()
   range.selectNodeContents(at.node)
-  return [...range.getClientRects()].some(
-    (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
-  )
+  return drawnOver(range, x, y)
 }
 
 interface Drag {
@@ -222,6 +232,12 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
   const box = target.closest(ROW)?.getBoundingClientRect()
   /** Where in its row the drag starts. */
   const from = { x: press.clientX - (box?.left ?? 0), y: press.clientY - (box?.top ?? 0) }
+  const onHighlight = isHighlightAt(press.clientX, press.clientY)
+  /**
+   * The browser asks at the first move whether the press drags the highlight's text, which it must
+   * still find there. After a second click it drags none, and the moves go on as any others.
+   */
+  let leaveMove = onHighlight
   /** Whether the highlight is drawn from here, and where it starts. */
   let drawn = false
   let start: ReturnType<typeof caretAt> = null
@@ -255,6 +271,7 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
   }
 
   const track = (x: number, y: number): boolean => {
+    if (leaveMove) return (leaveMove = false)
     document.documentElement.classList.add(HIGHLIGHTING)
     besideY = area !== null && x < area.getBoundingClientRect().left ? y : null
     if (besideY !== null) frame ??= requestAnimationFrame(keepEachFrame)
@@ -281,7 +298,17 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
     if (start) getSelection()?.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
     return overBlocks
   }
+  /**
+   * Where the first move is already out of the block, the highlight is under the press when the
+   * browser asks, and it would drag that text. A picture or a link is still dragged.
+   */
+  const keepHighlighting = (event: DragEvent): void => {
+    const own = event.target instanceof HTMLElement && event.target.draggable
+    if (!onHighlight && !own) event.preventDefault()
+  }
+  window.addEventListener('dragstart', keepHighlighting, true)
   const end = (within: boolean): void => {
+    window.removeEventListener('dragstart', keepHighlighting, true)
     document.documentElement.classList.remove(HIGHLIGHTING)
     keepInNotes()
     besideY = null
