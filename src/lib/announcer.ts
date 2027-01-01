@@ -40,7 +40,7 @@ const CLOSING_SELECTOR = '[role$="dialog"][data-state="closed"]'
  * TalkBack drops for that focus what it has not finished reading, and follows
  * it well after the sheet is gone; only a short text is exempt.
  */
-const FOCUS_BACK_MS = 1500
+const FOCUS_BACK_MS = 3000
 
 function getOrCreate(): HTMLElement {
   if (el && document.body.contains(el)) return el

@@ -132,7 +132,7 @@ describe('announce', () => {
       vi.advanceTimersByTime(300)
       sheet.remove()
       // The longest TalkBack took on the emulator to follow the focus.
-      vi.advanceTimersByTime(700)
+      vi.advanceTimersByTime(2000)
       expect(getAnnouncer().textContent).toBe('')
 
       vi.advanceTimersByTime(1000)
