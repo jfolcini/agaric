@@ -318,65 +318,6 @@ async fn peer_ref_lookup_returns_none_for_unknown_device() {
     );
 }
 
-// ── stale mDNS peer eviction ─────────────────────────────────
-
-/// The periodic round forgets a discovered peer last seen `MDNS_STALE_AFTER` ago or
-/// earlier, and keeps every peer seen since.
-///
-/// The clock stands still across the round's first poll, which is where the round
-/// reads it, so the edge is exact. It runs again before the round waits on the
-/// database.
-#[tokio::test]
-async fn the_resync_round_evicts_the_peers_mdns_stopped_announcing() {
-    use discovery::MDNS_STALE_AFTER;
-
-    let (pool, _dir) = test_pool().await;
-    let apply_host: Arc<dyn crate::apply_host::ApplyHost> =
-        Arc::new(crate::apply_host::test_support::RecordingApplyHost::new());
-    let scheduler = SyncScheduler::new();
-    let sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let cancel = AtomicBool::new(false);
-    let harness = ServiceHarness::new().await;
-    let ctx = SyncSessionContext {
-        pool: &pool,
-        device_id: "DEV_EVICTION",
-        materializer: &apply_host,
-        scheduler: &scheduler,
-        event_sink: &sink,
-        cancel: &cancel,
-        endpoint: &harness.client_endpoint,
-        bind_prefix_len: None,
-        relay_url: None,
-    };
-
-    tokio::time::pause();
-    let now = tokio::time::Instant::now();
-    let edge = now - MDNS_STALE_AFTER;
-    let mut discovered: DiscoveredPeers = [
-        ("SEEN_NOW", now),
-        ("JUST_INSIDE", edge + std::time::Duration::from_nanos(1)),
-        ("ON_THE_EDGE", edge),
-        ("LONG_GONE", edge - MDNS_STALE_AFTER),
-    ]
-    .into_iter()
-    .map(|(id, last_seen)| (id.to_string(), (discovered_peer(id), last_seen)))
-    .collect();
-    let mut ticks = 0;
-    tokio::join!(
-        biased;
-        session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks),
-        async { tokio::time::resume() },
-    );
-
-    let mut kept: Vec<&str> = discovered.keys().map(String::as_str).collect();
-    kept.sort_unstable();
-    assert_eq!(
-        kept,
-        ["JUST_INSIDE", "SEEN_NOW"],
-        "a peer is evicted from exactly MDNS_STALE_AFTER since its last announcement"
-    );
-}
-
 // ── identity ───────────────────────────────────────────────────────────
 //
 // "Is this claimed identity really the peer's" is answered by the QUIC
@@ -3008,6 +2949,13 @@ async fn a_dial_timeout_is_a_failure_only_for_a_peer_known_to_be_there_6523_8281
             "it is still announced, a minute into its silence",
         ),
         (
+            announced(3600),
+            paired(None),
+            Some(secs(600)),
+            &failure,
+            "its one announcement is old, and never expired",
+        ),
+        (
             None,
             pulled(30),
             Some(secs(180)),
@@ -4518,8 +4466,7 @@ fn resolve_peer_address_prefers_discovered_over_fallback() {
 /// An expiry names a key, and the map is keyed by device id, so eviction has to find
 /// the row holding that key. Two rows, one expiry: exactly the right one goes and the
 /// call returns `None` (no peer to sync with — eviction is the side effect). A
-/// key-by-device-id removal would evict nothing and leave the 5-minute stale-entry
-/// window the enum exists to close.
+/// key-by-device-id removal would evict nothing, and nothing else evicts.
 #[test]
 fn an_expired_event_evicts_the_row_holding_that_endpoint_id() {
     let mut discovered = HashMap::new();
@@ -15085,7 +15032,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
         bind_prefix_len: None,
         relay_url: None,
     };
-    let mut discovered: DiscoveredPeers = [(
+    let discovered: DiscoveredPeers = [(
         JOINER.to_string(),
         (
             mdns::DiscoveredPeer {
@@ -15102,7 +15049,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     let mut ticks = 0;
 
     // The joiner has not confirmed yet: nothing answers.
-    session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks).await;
+    session_supervisor::run_resync_round(&ctx, &discovered, &mut ticks).await;
     assert_eq!(
         host_sched.failure_count(JOINER),
         1,
@@ -15147,7 +15094,7 @@ async fn the_resync_round_redials_a_pairing_peer_that_was_not_listening_yet_6451
     );
 
     host_sched.expire_backoff(JOINER);
-    session_supervisor::run_resync_round(&ctx, &mut discovered, &mut ticks).await;
+    session_supervisor::run_resync_round(&ctx, &discovered, &mut ticks).await;
 
     tokio::time::timeout(std::time::Duration::from_secs(40), joiner_task)
         .await

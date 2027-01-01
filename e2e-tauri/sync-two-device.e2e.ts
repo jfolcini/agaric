@@ -95,6 +95,7 @@ const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const SYNC_BUTTON = '[data-slot="sidebar"] button[aria-label="Sync"]'
 const BEFORE_PAUSE = runScopedMarker('wdio-sync-before-pause')
 const AFTER_CANCEL = runScopedMarker('wdio-sync-after-cancel')
+const AFTER_SILENCE = runScopedMarker('wdio-sync-after-silence')
 const UNPRESSED_PAGE = runScopedMarker('wdio-sync-unpressed-page')
 const UNPRESSED_EDIT = runScopedMarker('wdio-sync-unpressed-edit')
 const APP_IMAGE = runScopedMarker('wdio-sync-app-image')
@@ -231,7 +232,8 @@ async function freezeAndDial(device: SyncPeer, deviceId: string) {
 
 /**
  * The device row of `deviceId` as one read: whether it shows a running session
- * (its progress or its Cancel), and the sync state card's label.
+ * (its progress or its Cancel) and that it waits for the device, and the sync
+ * state card's label.
  */
 function readSyncSurface(deviceId: string) {
   return browser.execute(
@@ -242,6 +244,7 @@ function readSyncSurface(deviceId: string) {
       return {
         rowFound: row !== undefined,
         sessionShown: row?.querySelector('.device-peer-progress, .device-cancel-sync-btn') != null,
+        waiting: row?.textContent?.includes('Waiting for this device') ?? false,
         state: document.querySelector('.sync-state-label')?.textContent ?? '',
       }
     },
@@ -1211,6 +1214,43 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       await peer.waitPulled()
       await reopenSharedPage()
       await blockStaticByMarker(AFTER_CANCEL).waitForDisplayed({ timeout: NAV_TIMEOUT })
+    })
+
+    // A phone that left the Wi-Fi is silent like the frozen peer, and it pulled
+    // from us a moment ago: that is no failure.
+    it('a peer that stops answering is waited for from the first dial on (#8281)', async () => {
+      if (peer === undefined || paired === undefined) throw new Error('the pairing test failed')
+      const { deviceId, pageId } = paired
+      await openSyncSettings()
+
+      try {
+        await freezeAndDial(peer, deviceId)
+        let seen = await readSyncSurface(deviceId)
+        await browser
+          .waitUntil(
+            async () => {
+              seen = await readSyncSurface(deviceId)
+              return seen.rowFound && !seen.sessionShown
+            },
+            { timeout: ACTION_TIMEOUT },
+          )
+          .catch(() => {
+            throw new Error(`the dial never ran out: ${JSON.stringify(seen)}`)
+          })
+        seen = await readSyncSurface(deviceId)
+        expect(seen).toMatchObject({ state: 'Waiting', waiting: true })
+      } finally {
+        peer.resume()
+      }
+
+      // A press reaches the peer once it is back, and the row stops waiting.
+      await peer.createBlock(pageId, AFTER_SILENCE)
+      await clickSyncNow(deviceId)
+      await peer.waitPulled()
+      await browser.waitUntil(async () => !(await readSyncSurface(deviceId)).waiting, {
+        timeout: ACTION_TIMEOUT,
+        timeoutMsg: 'the row still waits for a peer that has synced',
+      })
     })
 
     it('an edit here reaches the other device with no Sync press (#6551)', async () => {

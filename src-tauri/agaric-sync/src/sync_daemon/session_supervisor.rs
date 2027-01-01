@@ -78,8 +78,8 @@ use agaric_core::error::AppError;
 use agaric_store::peer_refs::{self, PeerRef};
 
 use super::discovery::{
-    DiscoveredPeers, MDNS_STALE_AFTER, mdns_is_reaching_us, mdns_last_seen, peers_for_change_round,
-    process_discovery_event, resolve_peer_address,
+    DiscoveredPeers, mdns_last_seen, peers_for_change_round, process_discovery_event,
+    resolve_peer_address,
 };
 use super::server::{Rejection, handle_incoming_sync};
 use super::snapshot_transfer;
@@ -556,9 +556,9 @@ fn answer_on_channel(
     });
 }
 
-/// Branch C's round: GC the peer-lock map, evict stale mDNS peers, sync every
-/// peer the scheduler reports due, then, while a pairing window is open, redial
-/// its unpaired candidates — all sequentially.
+/// Branch C's round: GC the peer-lock map, sync every peer the scheduler
+/// reports due, then, while a pairing window is open, redial its unpaired
+/// candidates — all sequentially.
 ///
 /// The pairing tail is the window's only retry. Branch A dials an unpaired
 /// peer on an mDNS event and Branch B on a local change; a peer that did not
@@ -568,22 +568,12 @@ fn answer_on_channel(
 /// retries like any other failed dial.
 pub(super) async fn run_resync_round(
     ctx: &SyncSessionContext<'_>,
-    discovered: &mut DiscoveredPeers,
+    discovered: &DiscoveredPeers,
     resync_ticks_since_gc: &mut u64,
 ) {
     // Prune the scheduler's monotonically-growing
     // `peer_locks` map on a coarse (~hourly) cadence.
     maybe_gc_peer_locks(ctx.scheduler, resync_ticks_since_gc);
-
-    // Evict stale mDNS peers not seen for `MDNS_STALE_AFTER`. The
-    // constant is shared with `mdns_is_reaching_us`, which gates
-    // the egress probe on "still in the map" meaning "still
-    // announcing"; the two must not drift apart.
-    let stale_threshold = tokio::time::Instant::now() - MDNS_STALE_AFTER;
-    discovered.retain(|_, (_, last_seen)| *last_seen > stale_threshold);
-    // Last write to the map this round; the sequential round below only reads it,
-    // and the `FnMut` closure it takes can capture a shared reference by copy.
-    let discovered: &DiscoveredPeers = discovered;
 
     let refs = list_peer_refs_or_empty(ctx.pool, "periodic_resync").await;
     // The scheduler projects `peer_id` / `synced_at` itself, so pass `&refs` directly.
@@ -1547,8 +1537,7 @@ const PEER_AWAY_MESSAGE: &str = "Waiting for the peer: it did not answer";
 ///
 /// Two things must hold. The dial has already failed — this is only ever called
 /// from the timeout arm. And mDNS must currently be reaching us from this peer,
-/// which is [`mdns_is_reaching_us`] over the discovered map's own last-seen
-/// stamp.
+/// which is an entry for it in [`DiscoveredPeers`].
 ///
 /// The mDNS term is what keeps the probe off the common path. Multicast arriving
 /// while unicast dies is the distinctive shape of a tunnel that swallowed the LAN
@@ -1557,12 +1546,12 @@ const PEER_AWAY_MESSAGE: &str = "Waiting for the peer: it did not answer";
 /// already describes correctly. Without this term every sleeping peer on the
 /// network would be probed for a condition it cannot have.
 ///
-/// Neither term alone is a diagnosis and the pair still is not: mDNS freshness
+/// Neither term alone is a diagnosis and the pair still is not: the announcement
 /// says the peer is on the link, the probe says our packets would not reach it
 /// from where we are speaking. Only both together, plus a `RoutedElsewhere`
 /// verdict, produce [`ROUTED_ELSEWHERE_MESSAGE`]. Every other outcome —
-/// `SameEgress`, `Inconclusive`, a stale peer, an endpoint with no usable bound
-/// address — falls through to the unchanged timeout text.
+/// `SameEgress`, `Inconclusive`, an unannounced peer, an endpoint with no usable
+/// bound address — falls through to the unchanged timeout text.
 ///
 /// Synchronous inside an async fn on purpose: the probe is two non-blocking
 /// syscalls that send nothing (see [`crate::transport::egress_probe`]), so there
@@ -1620,9 +1609,7 @@ fn diagnose_dial_timeout_with<F>(
 where
     F: Fn(std::net::SocketAddr) -> Option<std::net::IpAddr>,
 {
-    if !mdns_is_reaching_us(mdns_seen_at) {
-        return None;
-    }
+    mdns_seen_at?;
     // The peer's advertised addresses are dialled on the port it advertised, so that
     // is the destination the route lookup must be asked about: a route is selected
     // per destination address, and the socket the probe opens is a real one.
@@ -1991,9 +1978,7 @@ fn silent_but_there(
     mdns_seen_at: Option<tokio::time::Instant>,
 ) -> bool {
     let window = pull_window(scheduler);
-    let announced_for = mdns_seen_at
-        .filter(|at| mdns_is_reaching_us(Some(*at)))
-        .map(|at| at.elapsed());
+    let announced_for = mdns_seen_at.map(|at| at.elapsed());
     let pulled_ago = since_pull_from_us(peer_refs, peer_id).filter(|ago| *ago <= window);
     let silent_for =
         scheduler.note_unanswered_dial(peer_id, announced_for.is_some() || pulled_ago.is_some());
@@ -4290,36 +4275,6 @@ mod tests {
     // Naming a captured LAN instead of reporting a bare timeout
     // ======================================================================
 
-    /// The freshness predicate the probe is gated on, at both edges of its
-    /// window, and its `None` case.
-    ///
-    /// `None` is the one that matters most: it is what every peer resolved from
-    /// a stored `peer_refs.last_address` carries, and what every direct caller
-    /// of `try_sync_with_peer` in the test suites carries. It must never open
-    /// the gate.
-    #[tokio::test(start_paused = true)]
-    async fn the_probe_gate_only_opens_for_a_peer_mdns_is_still_announcing_4299() {
-        let now = tokio::time::Instant::now();
-
-        assert!(
-            !mdns_is_reaching_us(None),
-            "a peer with no announcement on record is not reaching us; a dial \
-             timeout against it means exactly what it says"
-        );
-        assert!(mdns_is_reaching_us(Some(now)));
-        assert!(
-            mdns_is_reaching_us(Some(
-                now - (MDNS_STALE_AFTER - std::time::Duration::from_secs(1))
-            )),
-            "inside the window the daemon itself keeps the entry in the map"
-        );
-        assert!(
-            !mdns_is_reaching_us(Some(now - MDNS_STALE_AFTER)),
-            "at its end, the periodic-resync sweep would have evicted the entry — \
-             the predicate and the sweep must agree"
-        );
-    }
-
     /// A loopback endpoint (every harness in this tree) plus a peer with an
     /// address: the gate must decide the outcome, not the endpoint.
     ///
@@ -4347,9 +4302,6 @@ mod tests {
             port: 9999,
         };
 
-        let stale =
-            tokio::time::Instant::now() - (MDNS_STALE_AFTER + std::time::Duration::from_secs(1));
-
         assert!(
             diagnose_dial_timeout(&endpoint, Some(32), &peer, None).is_none(),
             "no mDNS recency: the probe must not run at all"
@@ -4360,15 +4312,6 @@ mod tests {
             "…and the text the user sees must be byte-identical to the one this arm \
              reported before #4299 existed — the ordinary sleeping-peer path is \
              exactly what must not change"
-        );
-
-        assert!(
-            diagnose_dial_timeout(&endpoint, Some(32), &peer, Some(stale)).is_none(),
-            "a stale announcement is not 'mDNS is reaching us'"
-        );
-        assert_eq!(
-            dial_timeout_message(&peer.device_id, &endpoint, Some(32), &peer, Some(stale)),
-            connect_timeout_message()
         );
 
         assert!(

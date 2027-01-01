@@ -8,28 +8,19 @@ use agaric_store::peer_refs::PeerRef;
 /// The daemon's live view of peers seen on the network: `device_id` → the last
 /// announcement and when it arrived.
 ///
+/// The lookup reports a peer once, and again only when its record changes, so
+/// the age of a stamp says nothing about whether the peer is still there. An
+/// entry goes when the lookup reports its expiry, or with the endpoint.
+///
 /// Named because `daemon_loop` now *takes* this map rather than declaring it
 /// — a bare local could only ever be filled by a real mDNS resolve,
-/// which left Branch B's pairing-window round unreachable from a test. The
-/// `Instant` is the last-seen stamp Branch C's 5-minute eviction reads.
+/// which left Branch B's pairing-window round unreachable from a test.
 ///
 /// This is the ONLY place the tuple shape is spelled. Every function in
 /// this module that takes the map takes `&DiscoveredPeers` / `&mut
 /// DiscoveredPeers`; four of them still wrote the `HashMap<String, (…)>` out
 /// longhand, which is four places to keep in step the day the stamp changes.
 pub type DiscoveredPeers = HashMap<String, (DiscoveredPeer, tokio::time::Instant)>;
-
-/// How long an entry survives in [`DiscoveredPeers`] without a fresh mDNS
-/// announcement before `daemon_loop`'s periodic-resync branch evicts it.
-///
-/// Named rather than left as a literal, because the same number has a second
-/// reader: an entry that is still in the map *is* an entry mDNS
-/// has refreshed inside this window, which makes this constant the daemon's
-/// existing, in-tree definition of "this peer is still announcing itself to us".
-/// [`mdns_is_reaching_us`] gates the egress probe on exactly that definition
-/// rather than on a second, invented freshness window that could disagree with
-/// the eviction sweep.
-pub const MDNS_STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// When mDNS last resolved this peer, if it is in the discovered map at all.
 ///
@@ -39,35 +30,6 @@ pub const MDNS_STALE_AFTER: std::time::Duration = std::time::Duration::from_secs
 #[must_use]
 pub fn mdns_last_seen(discovered: &DiscoveredPeers, peer_id: &str) -> Option<tokio::time::Instant> {
     discovered.get(peer_id).map(|(_, seen_at)| *seen_at)
-}
-
-/// Is mDNS *currently* reaching us from this peer?
-///
-/// The guard on the egress probe. Multicast-in while unicast-out fails is the
-/// distinctive shape of a captured LAN — a peer that is demonstrably on the link
-/// and demonstrably unreachable — and it is what keeps the probe off the ordinary
-/// sleeping-peer path, where a dial timeout means exactly what it says.
-///
-/// The window is [`MDNS_STALE_AFTER`], reused rather than chosen: it is already
-/// the daemon's answer to "is this announcement still live", and a second number
-/// here would only create a band in which the map says a peer is present and this
-/// predicate says it is not.
-///
-/// A generous window is the right direction because this predicate cannot produce
-/// a false diagnosis on its own — it only decides whether two syscalls run. A
-/// peer that fell asleep four minutes ago still gets probed, and the probe then
-/// finds its routing perfectly healthy and says nothing.
-///
-/// That last sentence holds on a multi-homed host too, because
-/// [`crate::transport::egress_probe::compare`] asks whether the selected source falls
-/// inside the bound interface's own prefix rather than testing it for *equality*
-/// with the bound address. With equality, an ordinary WiFi-plus-`br0` machine would
-/// answer `RoutedElsewhere` for a peer that was merely asleep: the kernel's route
-/// for that peer names the bridge's `prefsrc` while the endpoint is bound to the
-/// WiFi address — two addresses on the same LAN, both of which reach the peer.
-#[must_use]
-pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
-    seen_at.is_some_and(|at| at.elapsed() < MDNS_STALE_AFTER)
 }
 
 /// Determine whether a discovered mDNS peer should trigger an immediate
@@ -396,13 +358,13 @@ pub fn peers_for_change_round(
 ///
 /// # The map update and the decision are separate steps
 ///
-/// The timestamp refresh happens unconditionally and *before* the decision,
-/// because keeping a visible peer out of Branch C's staleness sweep is not the
-/// same question as whether to dial it. Folding the two together with an
-/// `if already_discovered { return None }` between them would return before the
-/// pairing bypass in [`should_attempt_sync_with_discovered_peer`] was ever
-/// consulted — making that bypass unreachable, and a first-ever pair undiallable,
-/// no matter what the bypass said. The decision lives in exactly one function.
+/// The map update happens unconditionally and *before* the decision, because
+/// what the map holds is not the same question as whether to dial. Folding the
+/// two together with an `if already_discovered { return None }` between them
+/// would return before the pairing bypass in
+/// [`should_attempt_sync_with_discovered_peer`] was ever consulted — making that
+/// bypass unreachable, and a first-ever pair undiallable, no matter what the
+/// bypass said. The decision lives in exactly one function.
 pub fn process_discovery_event(
     event: ServiceEventKind,
     device_id: &str,
