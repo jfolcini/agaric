@@ -184,6 +184,8 @@ describe('GatedImage — attachment ref resolution (#1434)', () => {
     })
     expect(mockReadAttachment).toHaveBeenCalledWith('ATT_1')
     expect(screen.getByTestId('image-rendered').getAttribute('alt')).toBe('pasted')
+    // A deferred picture holds a print up.
+    expect(screen.getByTestId('image-rendered').getAttribute('loading')).not.toBe('lazy')
   })
 
   it('shows the broken-image placeholder when the attachment fails to load', async () => {

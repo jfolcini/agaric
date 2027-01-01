@@ -406,7 +406,6 @@ function AttachmentImage({
           <img
             src={src}
             alt={altText}
-            loading="lazy"
             className="rounded-md"
             onLoad={(e) => {
               if (url === null) return
