@@ -8,8 +8,8 @@ use super::*;
 ///
 /// The frontend (PR 2) pre-scans the picked Logseq/Obsidian vault, collects ONLY
 /// the files actually referenced by the markdown being imported (image embeds,
-/// `assets/...` refs, etc.), reads each into a browser `ArrayBuffer`, and sends
-/// the `{ path, bytes }` pairs alongside the markdown `content`. The backend
+/// `assets/...` refs, etc.), and sends the `{ path, bytes }` pairs alongside the
+/// markdown `content`, the bytes as [`VaultBytes`] gives them. The backend
 /// matches each in-content attachment ref against this list, ingests the matched
 /// bytes as a fresh attachment owned by the referencing block (a repeated ref
 /// within one block ingests once; cross-block/cross-page asset dedup is deferred
@@ -38,8 +38,9 @@ pub struct VaultFile {
 pub enum VaultBytes {
     /// In the call itself.
     Sent(Base64Bytes),
-    /// In the `staged`th `stage_vault_bytes` call before it.
-    Staged { staged: u32 },
+    /// On disk, as the `file` of the picked `folder` the app listed. They never
+    /// pass the webview, which on a phone runs out of memory on a few of them.
+    Listed { folder: String, file: String },
     /// Not at all, for the reason `left_out` tells the user.
     LeftOut { left_out: String },
 }
@@ -49,7 +50,7 @@ impl VaultBytes {
     pub fn held(&self) -> &[u8] {
         match self {
             Self::Sent(bytes) => bytes,
-            Self::Staged { .. } | Self::LeftOut { .. } => &[],
+            Self::Listed { .. } | Self::LeftOut { .. } => &[],
         }
     }
 }

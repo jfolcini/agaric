@@ -253,8 +253,6 @@ macro_rules! agaric_commands {
             $crate::commands::release_check::check_latest_release::<tauri::Wry>,
             // Logseq/Markdown import
             $crate::commands::pages::import_markdown::<tauri::Wry>,
-            // The bytes of a note's larger files, each ahead of its import.
-            $crate::commands::pages::stage_vault_bytes,
             // The pages an import merges its files into.
             $crate::commands::pages::list_import_merges,
             // The end of a folder import: links between its notes.

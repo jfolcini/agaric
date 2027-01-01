@@ -87,17 +87,15 @@ pub async fn list<R: Runtime>(
     Ok(files)
 }
 
-/// The bytes of the file at `path` in the folder [`list`] listed last, as base64,
-/// which the JVM holds as one string: a file over the attachment limit is
-/// refused, since a provider may list no size for it.
-pub async fn read<R: Runtime>(app: &AppHandle<R>, path: String) -> Result<String, AppError> {
-    use base64::Engine;
+/// The bytes of the file at `path` in the folder [`list`] listed last. One over
+/// the attachment limit is refused, since a provider may list no size for it.
+pub async fn read<R: Runtime>(app: &AppHandle<R>, path: String) -> Result<Vec<u8>, AppError> {
     let Copied { copy } = call(app, "copyFile", ReadArgs { path }).await?;
     let bytes = read_copy(&copy).await;
     if let Err(err) = tokio::fs::remove_file(&copy).await {
         tracing::warn!(error = %err, "a copied file was left in the cache directory");
     }
-    Ok(base64::engine::general_purpose::STANDARD.encode(bytes?))
+    bytes
 }
 
 async fn read_copy(copy: &Path) -> Result<Vec<u8>, AppError> {

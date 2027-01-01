@@ -8,21 +8,24 @@ Tauri sends every Android call through `postMessage`, one Java string, which ART
 
 What changed:
 
+- The files of a folder picked in the system's dialog no longer pass the webview: the note's call names them (`VaultBytes::Listed`) and the backend reads each itself, as it did already to answer `read_adoption_file`. On Android that is every folder import and both restores; on the desktop too, *Open a folder of notes* included.
 - A file over the limit is not read. It is sent as left out, with the reason, rather than dropped: the backend then still matches the reference to it, warns by name, and does not take a smaller file of the same name from another folder.
-- The first 16 MB of a note's files go in the note's own call as before. Each file past that goes ahead of it in a `stage_vault_bytes` call, whose text is ASCII only, and is read only once the one before it is sent.
-- A file that cannot be read no longer fails its note. Android's documents provider may list no size for a file (`size` is 0 then), so `folder_import::read` refuses one over the limit from the copy it made, and that too ends as a left-out file.
+- A file that cannot be read no longer fails its note, and is left out by name. Android's documents provider may list no size for a file (`size` is 0 then), so `folder_import::read` refuses one over the limit from the copy it made, and that too ends as a left-out file.
 - What takes a note's files past 512 MB, the backend's limit for one import, is left out by name; before, the whole note was refused.
+- A merge finds the page's own attachments by the bytes of the files, so a file left out would have turned a page's working link into a path to nothing. It is matched by the id an export puts in its path, or by a name only one of the page's files has.
 
-A cap on what one Android note may bring would have been smaller, but a merge finds the page's own attachments by the bytes of the files, so a file left out for room would have turned working links of a page back into paths.
+The first build sent each large file ahead of its note in a call of its own. An emulator with 2.5 GB of memory showed that is not enough: the webview keeps the text of every file that passes it, 1.9 GB after 528 MB of files, and Android closes the app. That command is gone again. With the files read by the backend the same emulator took a note of 528 MB and eight more of 48 MB each, and named the one file past the limit.
+Its export then closed the app, since the ZIP goes out through the webview in one string: #8341.
 
-Beside it: *Import folder*, *Import Obsidian vault* and both restores are one path, and Evernote and Joplin notes send their files the same way, so all have the fix.
-`/meeting` read a picked recording of any size; it now refuses one over the limit before reading it, as the other attach paths did already.
+Evernote and Joplin notes hold their files in the webview already, so those still go with the note. On Android the first 50 MB of one note's do, and the rest are left out by name.
+
+Beside it: `/meeting` read a picked recording of any size; it now refuses one over the limit before reading it, as the other attach paths did already.
 Android's share sheet takes text only.
 
 Shown red:
 
+- `scripts/android-e2e-folder-import.mjs` from this branch on an emulator running `main`'s code: "the import did not say 'Imported 3 pages'", and the log has the app's process dead.
 - `npx vitest run src/lib/__tests__/vault-import.test.ts` before the change: 5 failed, on the files read and the payload.
-- `scripts/android-e2e-folder-import.mjs` from this branch on an emulator running `main`'s code: "the import did not say 'Imported 3 pages'", and the log has the app's process dead. With the fix the same script passes: three pages, 45 and 40 MB attached beside an accent, the 94 MB file named.
-- `just falsify` on the size check, the inline budget, the 512 MB limit, the `/meeting` check, the left-out branch of the ingest, a claim that hands no bytes over, one that empties nothing, and (on the real backend) an import that claims nothing.
+- `just falsify`, each with the test it should fail: the size check, the 512 MB limit, Android's 50 MB, the handing over of a listed file and its own limit, the `/meeting` check, the left-out branch of the ingest, and the merge's match by id, by name, and by a name two files have. On the real backend, an import that reads no listed file.
 
-Suites run: every vitest file (the i18n catalogue relates to all), the nextest tests on imports, attachments and bindings, and the import specs of `e2e/` on the mock and on the real backend. The full end-to-end lanes are CI's.
+Suites run: every vitest file on the first build, and the related ones, the nextest tests on imports, attachments, adoption and bindings, and the import and adoption specs on the real backend on the last. The full end-to-end lanes are CI's.

@@ -16939,8 +16939,7 @@ async fn import_export_backslash_led_continuation_round_trip_2716() {
 // Import attachments referenced by Logseq/Obsidian vaults
 // ======================================================================
 
-use agaric_engine::import::{VaultBytes, VaultFile};
-use agaric_lib::commands::pages::StagedVaultBytes;
+use agaric_engine::import::VaultFile;
 
 /// Read every `attachments` row (id, block_id, fs_path, content_hash) for the
 /// page imported into the test space, ordered by id. Module-local helper.
@@ -18453,32 +18452,27 @@ async fn import_markdown_within_attachment_budget_still_ingests_2724() {
     mat.shutdown();
 }
 
-/// The files of one note as an import takes them (#8331): one in the call, one
-/// staged ahead of it, and one left out, which is warned of with its reason
+/// A file of a note left out of its import (#8331) is warned of with its reason,
 /// and is never swapped for the file of its name in another folder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn import_markdown_takes_staged_files_and_names_those_left_out_8331() {
+async fn import_markdown_names_a_file_left_out_8331() {
     let (pool, dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
 
-    let mut files: Vec<VaultFile> = serde_json::from_value(serde_json::json!([
+    let files: Vec<VaultFile> = serde_json::from_value(serde_json::json!([
         { "path": "b/map.pdf", "bytes": { "left_out": "too large" } },
         { "path": "map.pdf", "bytes": "AQI=" },
-        { "path": "photo.png", "bytes": { "staged": 0 } },
     ]))
     .unwrap();
-    let staged = StagedVaultBytes::default();
-    staged.stage(0, vec![3, 4, 5].into());
-    staged.claim(&mut files).unwrap();
 
     let result = import_markdown_inner(
         &pool,
         DEV,
         &mat,
         dir.path(),
-        "- ![](b/map.pdf)\n- ![](map.pdf)\n- ![[photo.png]]".into(),
+        "- ![](b/map.pdf)\n- ![](map.pdf)".into(),
         Some("Trip.md".into()),
         TEST_SPACE_ID.into(),
         Some(files),
@@ -18491,13 +18485,12 @@ async fn import_markdown_takes_staged_files_and_names_those_left_out_8331() {
         result.warnings,
         ["attachment 'b/map.pdf' was left out: too large"]
     );
-    let mut stored: Vec<Vec<u8>> = attachment_rows(&pool)
+    let stored: Vec<Vec<u8>> = attachment_rows(&pool)
         .await
         .iter()
         .map(|row| std::fs::read(dir.path().join(&row.2)).unwrap())
         .collect();
-    stored.sort();
-    assert_eq!(stored, [vec![1, 2], vec![3, 4, 5]]);
+    assert_eq!(stored, [vec![1, 2]]);
     assert_eq!(
         block_starting(&pool, "![](b/").await,
         "![](b/map.pdf)",
@@ -18505,22 +18498,6 @@ async fn import_markdown_takes_staged_files_and_names_those_left_out_8331() {
     );
 
     mat.shutdown();
-}
-
-/// A file whose bytes were not staged fails its note's import (#8331), and a
-/// claim leaves none for the note after it.
-#[test]
-fn a_claim_takes_every_staged_file_and_misses_none_8331() {
-    let staged = StagedVaultBytes::default();
-    staged.stage(0, vec![1].into());
-    staged.claim(&mut []).unwrap();
-
-    let mut files = [VaultFile {
-        path: "a.png".into(),
-        bytes: VaultBytes::Staged { staged: 0 },
-    }];
-    let err = staged.claim(&mut files).unwrap_err();
-    assert!(err.to_string().contains("'a.png' did not arrive"), "{err}");
 }
 
 /// #2724 (regression) — the move-vs-clone pre-pass must count ingest ATTEMPT

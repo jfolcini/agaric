@@ -859,13 +859,6 @@ export const commands = {
 	 */
 	importMarkdown: (content: string, filename: string | null, spaceId: SpaceId, dialect: ImportDialect, vault: VaultImport | null, runPages: PageId[], progress: Channel<ImportProgressUpdate>, options?: InvokeOptions) => typedError<ImportResult, AppError>(__TAURI_INVOKE("import_markdown", { content, filename, spaceId, dialect, vault, runPages, progress }, options)),
 	/**
-	 * Tauri command: take the bytes of one file of the note the next
-	 * [`import_markdown`] imports, which names it by `index`
-	 * ([`VaultBytes::Staged`]). On Android a call is one Java string, and the
-	 * files of a note together can be more than one holds.
-	 */
-	stageVaultBytes: (index: number, bytes: Base64Bytes, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stage_vault_bytes", { index, bytes }, options)),
-	/**
 	 * Tauri command: the pages an import of `filenames` merges into. Delegates to
 	 * [`list_import_merges_inner`].
 	 */
@@ -6217,10 +6210,13 @@ export type ValidationCode =
 export type VaultBytes = 
 /**  In the call itself. */
 Base64Bytes | 
-/**  In the `staged`th `stage_vault_bytes` call before it. */
-({ staged: number }) & { left_out?: never } | 
+/**
+ *  On disk, as the `file` of the picked `folder` the app listed. They never
+ *  pass the webview, which on a phone runs out of memory on a few of them.
+ */
+({ folder: string; file: string }) & { left_out?: never } | 
 /**  Not at all, for the reason `left_out` tells the user. */
-({ left_out: string }) & { staged?: never };
+({ left_out: string }) & { file?: never; folder?: never };
 
 /**
  *  A single referenced sibling file carried over IPC for an attachment-aware
@@ -6228,8 +6224,8 @@ Base64Bytes |
  * 
  *  The frontend (PR 2) pre-scans the picked Logseq/Obsidian vault, collects ONLY
  *  the files actually referenced by the markdown being imported (image embeds,
- *  `assets/...` refs, etc.), reads each into a browser `ArrayBuffer`, and sends
- *  the `{ path, bytes }` pairs alongside the markdown `content`. The backend
+ *  `assets/...` refs, etc.), and sends the `{ path, bytes }` pairs alongside the
+ *  markdown `content`, the bytes as [`VaultBytes`] gives them. The backend
  *  matches each in-content attachment ref against this list, ingests the matched
  *  bytes as a fresh attachment owned by the referencing block (a repeated ref
  *  within one block ingests once; cross-block/cross-page asset dedup is deferred

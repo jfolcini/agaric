@@ -1158,7 +1158,6 @@ pub async fn import_markdown<R: tauri::Runtime>(
     // The pages earlier files of this run created or merged into.
     run_pages: Vec<PageId>,
     progress: tauri::ipc::Channel<ImportProgressUpdate>,
-    staged: State<'_, StagedVaultBytes>,
     ctx: State<'_, WriteCtx>,
 ) -> Result<ImportResult, AppError> {
     // b2: required-target-space commands take the `SpaceId` newtype at
@@ -1170,7 +1169,9 @@ pub async fn import_markdown<R: tauri::Runtime>(
     // the same directory this process opened `notes.db` in.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     let mut vault = vault;
-    staged.claim(vault.as_mut().map_or(&mut [], |vault| &mut vault.files))?;
+    if let Some(vault) = &mut vault {
+        read_listed(&app, &mut vault.files).await;
+    }
     let (vault_files, vault_notes) =
         vault.map_or((None, None), |vault| (Some(vault.files), Some(vault.notes)));
     let run_pages: Vec<String> = run_pages.into_iter().map(PageId::into_string).collect();

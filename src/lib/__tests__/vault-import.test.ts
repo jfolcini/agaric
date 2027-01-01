@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -16,6 +16,7 @@ import { formatBytes } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { jexNoteToMarkdown, type JexNote } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { parse } from '@/lib/search-query'
 import {
@@ -272,63 +273,79 @@ describe('collectVaultFiles', () => {
     }
     const collect = (files: VaultEntry[]) =>
       collectVaultFiles(files.map((f) => `![[${f.name}]]`).join('\n'), '', indexVaultFiles(files))
-    const stagings = () =>
-      vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'stage_vault_bytes')
 
     it('does not read a file over the limit, and says its size', async () => {
       const over = large('atlas.pdf', MAX_ATTACHMENT_BYTES + 1)
       const at = large('map.pdf', MAX_ATTACHMENT_BYTES)
-      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
-      const [left, kept] = (await collect([over.entry, at.entry])) ?? []
-      expect(left).toEqual({
-        path: 'atlas.pdf',
-        bytes: { left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }) },
-      })
+      expect(await collect([over.entry, at.entry])).toEqual([
+        {
+          path: 'atlas.pdf',
+          bytes: {
+            left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }),
+          },
+        },
+        { path: 'map.pdf', bytes: btoa('map.pdf') },
+      ])
       expect(over.read).not.toHaveBeenCalled()
-      expect(kept).toEqual({ path: 'map.pdf', bytes: { staged: 0 } })
       expect(at.read).toHaveBeenCalledOnce()
     })
 
-    it('sends what the call of the note cannot carry ahead of it, a file a call', async () => {
-      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
-      const files = [large('a', 10 * MB), large('b', 45 * MB), large('c', 6 * MB), large('d', 1)]
-      expect(await collect(files.map((f) => f.entry))).toEqual([
-        { path: 'a', bytes: btoa('a') },
-        { path: 'b', bytes: { staged: 0 } },
-        { path: 'c', bytes: btoa('c') },
-        { path: 'd', bytes: { staged: 1 } },
-      ])
-      expect(stagings().map(([, args]) => args)).toEqual([
-        { index: 0, bytes: btoa('b') },
-        { index: 1, bytes: btoa('d') },
-      ])
-    })
-
-    it('reads a file only once the one before it is sent', async () => {
-      const [a, b] = [large('a', 20 * MB), large('b', 20 * MB)]
-      vi.mocked(invoke).mockImplementation(
-        mockInvokeCommands({
-          stage_vault_bytes: (args) => {
-            if ((args as { index: number }).index === 0) expect(b.read).not.toHaveBeenCalled()
-            return null
+    it('leaves the files of a folder the app listed to the backend', async () => {
+      const listed = { folder: 'content://tree', file: 'map.pdf' }
+      const map = large('map.pdf', 45 * MB)
+      const over = large('atlas.pdf', MAX_ATTACHMENT_BYTES + 1)
+      expect(
+        await collect([
+          { ...map.entry, listed },
+          { ...over.entry, listed: { ...listed, file: 'atlas.pdf' } },
+        ]),
+      ).toEqual([
+        { path: 'map.pdf', bytes: listed },
+        {
+          path: 'atlas.pdf',
+          bytes: {
+            left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(50 * MB + 1) }),
           },
-        }),
-      )
-      await collect([a.entry, b.entry])
-      expect(stagings()).toHaveLength(2)
+        },
+      ])
+      expect(map.read).not.toHaveBeenCalled()
     })
 
     it('leaves out what goes over the limit of a note, and takes a smaller file after it', async () => {
-      vi.mocked(invoke).mockImplementation(mockInvokeCommands({ stage_vault_bytes: () => null }))
       const files = Array.from({ length: 11 }, (_, i) => large(`f${i}`, 50 * MB))
       const last = large('small', 12 * MB)
       const collected = (await collect([...files, last].map((f) => f.entry))) ?? []
-      expect(collected[9]?.bytes).toEqual({ staged: 9 })
+      expect(collected[9]?.bytes).toBe(btoa('f9'))
       expect(collected[10]?.bytes).toEqual({
         left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(512 * MB) }),
       })
       expect(files[10]?.read).not.toHaveBeenCalled()
       expect(collected[11]?.bytes).toBe(btoa('small'))
+    })
+
+    it('sends less with a note on Android, but names as much of a listed folder', async () => {
+      const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 16')
+      __resetPlatformCacheForTests()
+      onTestFinished(() => {
+        agent.mockRestore()
+        __resetPlatformCacheForTests()
+      })
+      const [a, b] = [large('a', 30 * MB), large('b', 30 * MB)]
+      expect(await collect([a.entry, b.entry])).toEqual([
+        { path: 'a', bytes: btoa('a') },
+        {
+          path: 'b',
+          bytes: {
+            left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(50 * MB) }),
+          },
+        },
+      ])
+      const listed = { folder: 'f', file: 'x' }
+      const named = await collect([
+        { ...a.entry, listed },
+        { ...b.entry, listed },
+      ])
+      expect(named?.map((f) => f.bytes)).toEqual([listed, listed])
     })
   })
 

@@ -311,36 +311,6 @@ test.describe(
       await expectImageRendered(rowOf(page, 'folder-caption'))
     })
 
-    test('the large files of one note all come in, and one over the limit is named (#8331)', async ({
-      page,
-    }) => {
-      // Bytes after a PNG's end are ignored: two images the note's own call cannot carry together.
-      const large = (png: Buffer) => Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)])
-      await importFolder(
-        page,
-        'import-folder-input',
-        'large-dir',
-        {
-          'large-note.md':
-            '- large-atlas Café ![[atlas.pdf]]\n- large-one ![[one.png]]\n- large-two ![[two.png]]\n',
-          'later-note.md': '- large-later\n',
-          'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
-          'one.png': large(PNG),
-          'two.png': large(WIDE_PNG),
-        },
-        'Imported 2 pages',
-      )
-      await expect(page.getByTestId('import-warning-item')).toHaveText([
-        /^large-note\.md: attachment 'atlas\.pdf' was left out: File is 50\.0 MB/,
-      ])
-      await reopenTitled(page, 'large-note')
-      expect(await expectImageRendered(rowOf(page, 'large-one'))).toBe(1)
-      expect(await expectImageRendered(rowOf(page, 'large-two'))).toBe(2)
-      await expect(rowOf(page, 'large-atlas')).toContainText('atlas.pdf')
-      await reopenTitled(page, 'later-note')
-      await expect(rowOf(page, 'large-later')).toBeVisible()
-    })
-
     test('#6032 — the image beside the note is attached, of two sharing a name with a space', async ({
       page,
     }) => {
@@ -768,11 +738,11 @@ test.describe('Logseq tag pages @markdown @pages', { tag: '@real-only' }, () => 
 })
 
 /** A folder named `name` in a fresh temp directory, holding `files` keyed by their paths in it. */
-function folderOnDisk(name: string, files: Record<string, string>): string {
+function folderOnDisk(name: string, files: Record<string, string | Buffer>): string {
   const root = path.join(mkdtempSync(path.join(os.tmpdir(), 'pw-7201-')), name)
-  for (const [rel, text] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
-    writeFileSync(path.join(root, rel), text)
+    writeFileSync(path.join(root, rel), content)
   }
   return root
 }
@@ -974,6 +944,32 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
 
     await reopenTitled(page, 'pw7201-notes')
     await expect(rowOf(page, 'pw7201-first')).toBeVisible()
+  })
+
+  test('the files a note embeds come in from disk, and one over the limit is named (#8331)', async ({
+    page,
+  }) => {
+    await stubFolderPick(
+      page,
+      folderOnDisk('pw8331-vault', {
+        'pw8331-note.md': '- pw8331-atlas Café ![[atlas.pdf]]\n- pw8331-photo ![[photo.png]]\n',
+        'pw8331-later.md': '- pw8331-later-body\n',
+        'atlas.pdf': Buffer.alloc(50 * 1024 * 1024 + 1),
+        'photo.png': WIDE_PNG,
+      }),
+    )
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-folder-button').click()
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 pages')
+    await expect(page.getByTestId('import-warning-item')).toHaveText([
+      /^pw8331-note\.md: attachment 'atlas\.pdf' was left out: File is 50\.0 MB/,
+    ])
+
+    await reopenTitled(page, 'pw8331-note')
+    expect(await expectImageRendered(rowOf(page, 'pw8331-photo'))).toBe(2)
+    await expect(rowOf(page, 'pw8331-atlas')).toContainText('atlas.pdf')
+    await reopenTitled(page, 'pw8331-later')
+    await expect(rowOf(page, 'pw8331-later-body')).toBeVisible()
   })
 
   test('an unzipped all-spaces export restores each space from its hidden space file', async ({

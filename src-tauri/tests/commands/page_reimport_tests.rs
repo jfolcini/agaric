@@ -2,7 +2,7 @@
 //! page as an Edit as Markdown save writes its buffer.
 
 use crate::prelude::*;
-use agaric_engine::import::{ImportDialect, ImportResult, VaultFile};
+use agaric_engine::import::{ImportDialect, ImportResult, VaultBytes, VaultFile};
 
 use super::page_cmd_tests::{dup_child, dup_page, import_folder};
 
@@ -805,6 +805,88 @@ async fn reimporting_an_export_folder_into_its_space_leaves_it_as_it_was() {
         (page_state(&pool, &page).await, attachments(&pool).await),
         before
     );
+    mat.shutdown();
+}
+
+/// A note merged with its files left out (#8331) keeps the page's own: by the id
+/// an export puts in a file's path, of two of one name too, or by a name only
+/// one of them has. A name two of them have tells neither.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merged_file_left_out_keeps_the_one_the_page_has_8331() {
+    let (pool, dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let (page, _, _) = exported_page_with_files(&pool, &mat, dir.path()).await;
+    let second = add_attachment_with_bytes_inner(
+        &pool,
+        DEV,
+        &mat,
+        dir.path(),
+        page.as_str().into(),
+        "pic.png".into(),
+        "image/png".into(),
+        b"another".to_vec(),
+    )
+    .await
+    .unwrap()
+    .id
+    .into_string();
+    let (block, text) = children(&pool, &page)
+        .await
+        .into_iter()
+        .find(|(_, text)| text.contains("![pic]"))
+        .unwrap();
+    let before = attachments(&pool).await;
+    let left_out = |path: &str| VaultFile {
+        path: path.into(),
+        bytes: VaultBytes::LeftOut {
+            left_out: "gone".into(),
+        },
+    };
+    let text_after = |path: String| {
+        let (pool, mat, dir, block) = (&pool, &mat, dir.path(), &block);
+        let md = format!("- See the report ![pic]({path}) ^{block}\n");
+        let file = left_out(&path);
+        async move {
+            let result = import_note(pool, mat, dir, &md, &[file]).await.unwrap();
+            let text = sqlx::query_scalar::<_, String>("SELECT content FROM blocks WHERE id = ?1")
+                .bind(block)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            (text, result.warnings)
+        }
+    };
+    let first = text
+        .split_once("attachment:")
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .unwrap()
+        .0
+        .to_owned();
+
+    for id in [&first, &second] {
+        let path = format!("assets/{id}/pic.png");
+        assert_eq!(
+            text_after(path.clone()).await,
+            (
+                format!("See the report ![pic](attachment:{id})"),
+                vec![format!(
+                    "attachment '{path}' was left out, and the page keeps its own: gone"
+                )]
+            )
+        );
+    }
+    assert_eq!(
+        text_after("report.pdf".into()).await.1,
+        ["attachment 'report.pdf' was left out, and the page keeps its own: gone"]
+    );
+    assert_eq!(
+        text_after("pic.png".into()).await,
+        (
+            "See the report ![pic](pic.png)".into(),
+            vec!["attachment 'pic.png' was left out: gone".into()]
+        )
+    );
+    assert_eq!(attachments(&pool).await, before);
     mat.shutdown();
 }
 

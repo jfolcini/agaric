@@ -54,6 +54,7 @@ import {
 } from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
 import { cleanPath } from '@/lib/page-tree'
+import { isAndroid } from '@/lib/platform'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 
@@ -93,6 +94,8 @@ export interface VaultEntry {
   readonly size: number
   text(): Promise<string>
   base64?: (() => Promise<string>) | undefined
+  /** Where the backend reads the bytes itself: the file of a folder the app listed. */
+  listed?: { folder: string; file: string } | undefined
 }
 
 /** `entry`'s path below the picked folder, or its name in a pick of files. */
@@ -500,13 +503,6 @@ export function resolveVaultRef(
   return (index.byBase.get(basename(want)) ?? []).slice(0, 2)
 }
 
-/**
- * How many bytes of a note's files go in the note's own call; the rest go ahead
- * of it. On Android a call is one Java string, of two bytes a letter once
- * the note has one outside ASCII, and a string past the heap closes the app.
- */
-const NOTE_CALL_BYTES = 16 * 1024 * 1024
-
 /** The most one note's files may hold together, the backend's `MAX_TOTAL_ATTACHMENT_BYTES`. */
 const MAX_NOTE_FILE_BYTES = 512 * 1024 * 1024
 
@@ -515,44 +511,40 @@ interface FileToSend {
   path: string
   size: number
   base64: () => Promise<string>
+  listed?: VaultEntry['listed']
 }
 
 /**
- * Read a note's `files` in turn, each only once the one before it is sent, and
- * answer them as the note's import takes them. One over a limit, which is not
- * read, and one that cannot be read go as left out: the import names them.
+ * A note's `files` as its import takes them: one the backend reads itself is
+ * only named, and the others are read here, in turn. One over a limit, which
+ * is not read, and one that cannot be read are left out: the import names them.
  */
 async function sendFiles(files: readonly FileToSend[]): Promise<VaultFile[]> {
+  // What is read here goes in the note's own call. On Android that is one Java
+  // string, of two bytes a letter once the note has one outside ASCII, and a
+  // string past the heap closes the app.
+  const maxRead = isAndroid() ? MAX_ATTACHMENT_BYTES : MAX_NOTE_FILE_BYTES
   let total = 0
-  let inCall = 0
-  let staged = 0
-  const bytesOf = async ({ path, size, base64 }: FileToSend): Promise<VaultBytes> => {
+  const bytesOf = async ({ size, base64, listed }: FileToSend): Promise<VaultBytes> => {
     if (size > MAX_ATTACHMENT_BYTES) {
       return { left_out: t('blockTree.attachmentTooLarge', { size: formatBytes(size) }) }
     }
-    if (total + size > MAX_NOTE_FILE_BYTES) {
-      return {
-        left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(MAX_NOTE_FILE_BYTES) }),
-      }
+    const max = listed === undefined ? maxRead : MAX_NOTE_FILE_BYTES
+    if (total + size > max) {
+      return { left_out: t('data.importNoteFilesTooLarge', { limit: formatBytes(max) }) }
     }
-    let bytes: string
-    try {
-      bytes = await base64()
-    } catch (err) {
-      logger.warn('vault-import', 'an attachment could not be read', { path }, err)
-      return { left_out: formatErrorForDisplay(err) }
-    }
-    const read = Math.max(size, bytes.length * 0.75)
-    total += read
-    if (inCall + read <= NOTE_CALL_BYTES) {
-      inCall += read
-      return bytes
-    }
-    unwrap(await commands.stageVaultBytes(staged, bytes))
-    return { staged: staged++ }
+    total += size
+    return listed ?? base64()
   }
   const sent: VaultFile[] = []
-  for (const file of files) sent.push({ path: file.path, bytes: await bytesOf(file) })
+  for (const file of files) {
+    try {
+      sent.push({ path: file.path, bytes: await bytesOf(file) })
+    } catch (err) {
+      logger.warn('vault-import', 'an attachment could not be read', { path: file.path }, err)
+      sent.push({ path: file.path, bytes: { left_out: formatErrorForDisplay(err) } })
+    }
+  }
   return sent
 }
 
@@ -588,6 +580,7 @@ export async function collectVaultFiles(
       path,
       size: file.size,
       base64: () => entryBase64(file),
+      listed: file.listed,
     })),
   )
 }

@@ -211,13 +211,12 @@ pub fn list_adoption_folder_inner(folder: &str, hidden: bool) -> Result<Vec<Fold
     mirror::adopt::list_folder(Path::new(folder), hidden)
 }
 
-/// The bytes of one file of `folder`, as base64
-/// ([`mirror::adopt::read_folder_file`]).
+/// The bytes of one file of `folder` ([`mirror::adopt::read_folder_file`]).
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] on mobile, or when `path` is no file of it.
-pub fn read_adoption_file_inner(folder: &str, path: &str) -> Result<String, AppError> {
+pub fn read_adoption_file_inner(folder: &str, path: &str) -> Result<Vec<u8>, AppError> {
     if cfg!(mobile) {
         return Err(unsupported());
     }
@@ -599,16 +598,29 @@ pub async fn read_adoption_file<R: tauri::Runtime>(
     folder: String,
     path: String,
 ) -> Result<String, AppError> {
+    use base64::Engine;
+    let bytes = listed_file_bytes(&app, &folder, path)
+        .await
+        .map_err(sanitize_internal_error)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+/// The bytes of the file at `path` in `folder`, the folder
+/// [`list_adoption_folder`] listed last.
+pub(super) async fn listed_file_bytes<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    folder: &str,
+    path: String,
+) -> Result<Vec<u8>, AppError> {
     #[cfg(target_os = "android")]
-    let bytes = {
+    {
         // The plugin reads from the folder it listed last.
         let _ = folder;
-        super::folder_import::read(&app, path).await
-    };
+        super::folder_import::read(app, path).await
+    }
     #[cfg(not(target_os = "android"))]
-    let bytes = {
+    {
         let _ = app;
-        read_adoption_file_inner(&folder, &path)
-    };
-    bytes.map_err(sanitize_internal_error)
+        read_adoption_file_inner(folder, &path)
+    }
 }
