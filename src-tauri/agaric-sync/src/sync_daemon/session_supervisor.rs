@@ -4064,6 +4064,32 @@ mod tests {
         );
     }
 
+    /// A sign of a silent peer has to outlast its grace: at the limit the peer
+    /// may still have just left.
+    #[tokio::test(start_paused = true)]
+    async fn a_sign_of_a_silent_peer_counts_only_past_its_grace() {
+        let scheduler = SyncScheduler::new();
+        let a_moment = std::time::Duration::from_secs(1);
+        let long = pull_window(&scheduler) * 2;
+        let there = |silent_for, refs: &[PeerRef], announced_for: Option<std::time::Duration>| {
+            scheduler.begin_silence(RESPONDER_ONLY_PEER, silent_for);
+            let seen_at = announced_for.map(|ago| tokio::time::Instant::now() - ago);
+            silent_but_there(&scheduler, refs, RESPONDER_ONLY_PEER, seen_at)
+        };
+
+        assert!(!there(RESYNC_TICK, &[], Some(long)));
+        assert!(!there(long, &[], Some(RESYNC_TICK)));
+        assert!(there(long, &[], Some(RESYNC_TICK + a_moment)));
+
+        // Ahead of this clock, so the pull is no time ago however slow the test.
+        let pulled = [responder_only_ref(Some(
+            agaric_store::db::now_ms() + 3_600_000,
+        ))];
+        let window = pull_window(&scheduler);
+        assert!(!there(window, &pulled, None));
+        assert!(there(window + a_moment, &pulled, None));
+    }
+
     // ======================================================================
     // Alternating causes, and the Display stability the key rests on
     // ======================================================================
