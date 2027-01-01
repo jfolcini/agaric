@@ -154,6 +154,7 @@ import {
 } from '@/components/layout/ViewHeaderOutlet'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
+import { PrimaryFocusProvider, usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import type { BlockRow } from '@/lib/bindings'
 import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import { getCalendarMonthRange } from '@/lib/date-utils'
@@ -321,6 +322,32 @@ describe('JournalPage', () => {
 
       const todayDisplay = formatDateDisplay(new Date())
       expect(sections[0]).toHaveAccessibleName(`Journal for ${todayDisplay}`)
+    })
+
+    it('the view takes the focus on its tab panel, in no other focusable box', async () => {
+      mockEmptyResponses()
+      let focusView: (() => boolean) | undefined
+      function Opener() {
+        const registry = usePrimaryFocusRegistry()
+        focusView = () => registry?.focus() ?? false
+        return null
+      }
+      render(
+        <PrimaryFocusProvider>
+          <JournalControls />
+          <JournalPage />
+          <Opener />
+        </PrimaryFocusProvider>,
+      )
+      await waitFor(() => {
+        expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
+      })
+
+      act(() => expect(focusView?.()).toBe(true))
+
+      const panel = screen.getByRole('tabpanel')
+      expect(panel).toHaveFocus()
+      expect(panel.parentElement?.closest('[tabindex]')).toBeNull()
     })
 
     it('daily mode hides date heading (shown in header bar instead)', async () => {

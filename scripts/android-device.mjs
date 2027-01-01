@@ -52,7 +52,10 @@ export function adb(args, { allowFail = false } = {}) {
   }
 }
 
-/** Sync write so the message lands before `process.exit` (see android-e2e-safe-area.mjs). */
+/**
+ * Sync write so the message lands before `process.exit` (see android-e2e-safe-area.mjs).
+ * @returns {never}
+ */
 export function fail(message, detail) {
   writeSync(2, `\n::error::${message}\n`)
   if (detail) writeSync(2, `${detail}\n`)
@@ -174,15 +177,23 @@ export async function openSettings(tab) {
 
 /** The screen's colours: `at(x, y)` is `[r, g, b]` of that pixel. */
 export function screenshot() {
-  const take = () => execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
-  let raw = take()
-  // Now and then it succeeds with no picture.
-  for (let t = 0; t < 10 && raw.length === 0; t++) raw = take()
-  if (raw.length === 0) fail('screencap gave no picture')
-  const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)]
-  // Width, height, pixel format and colour space, then RGBA.
-  const at = (x, y) => [...raw.subarray(16 + (y * width + x) * 4).subarray(0, 3)]
-  return { width, height, at }
+  // adb can drop the connection in the middle of a picture, or before it, and come back.
+  for (let t = 0; t < 10; t++) {
+    let raw
+    try {
+      raw = execFileSync(ADB, ['exec-out', 'screencap'], OUTPUT)
+    } catch {
+      adb(['wait-for-device'])
+      continue
+    }
+    // Width, height, pixel format and colour space, then RGBA.
+    if (raw.length < 16) continue
+    const [width, height] = [raw.readUInt32LE(0), raw.readUInt32LE(4)]
+    if (raw.length < 16 + width * height * 4) continue
+    const at = (x, y) => [...raw.subarray(16 + (y * width + x) * 4).subarray(0, 3)]
+    return { width, height, at }
+  }
+  return fail('screencap gave no whole picture')
 }
 
 export function pidOf() {
