@@ -255,3 +255,56 @@ test.describe('at phone width @sync @mobile', () => {
     })
   }
 })
+
+test('a barcode in front of the camera is not taken for the pairing code @sync @mobile', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // `04003700` as an ITF barcode: each pair of digits is five bars (the first
+    // digit) and the five gaps after them (the second), wide where there is a 1.
+    const wide = ['00110', '10001', '01001', '11000', '00101', '10100', '01100', '00011', '10010']
+    const widths = [1, 1, 1, 1]
+    for (const [bar = 0, gap = 0] of [
+      [0, 4],
+      [0, 0],
+      [3, 7],
+      [0, 0],
+    ]) {
+      for (let i = 0; i < 5; i++) {
+        widths.push(wide[bar]?.[i] === '1' ? 3 : 1, wide[gap]?.[i] === '1' ? 3 : 1)
+      }
+    }
+    widths.push(3, 1, 1)
+    const canvas = document.createElement('canvas')
+    canvas.width = 800
+    canvas.height = 800
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('no 2d canvas')
+    const w = window as unknown as { __framesShown: number }
+    w.__framesShown = 0
+    const draw = () => {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 800, 800)
+      context.fillStyle = '#000'
+      let x = 220
+      widths.forEach((width, i) => {
+        if (i % 2 === 0) context.fillRect(x, 250, width * 5, 300)
+        x += width * 5
+      })
+    }
+    draw()
+    MediaDevices.prototype.getUserMedia = () => {
+      setInterval(() => {
+        draw()
+        w.__framesShown++
+      }, 100)
+      return Promise.resolve(canvas.captureStream(10))
+    }
+  })
+  const viewfinder = await startScanner(page)
+  await expect(viewfinder.locator('video')).toBeVisible()
+  await page.waitForFunction(
+    () => (window as unknown as { __framesShown: number }).__framesShown > 30,
+  )
+  await expect(viewfinder).toBeVisible()
+})

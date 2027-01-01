@@ -1,4 +1,4 @@
-import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode'
+import { Html5Qrcode, Html5QrcodeScannerState, Html5QrcodeSupportedFormats } from 'html5-qrcode'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -100,7 +100,11 @@ export function QrScanner({ onScan }: QrScannerProps) {
     if (!element) return
 
     try {
-      const scanner = new Html5Qrcode(element.id)
+      const scanner = new Html5Qrcode(element.id, {
+        verbose: false,
+        // By default it reads barcodes too, and takes part of a moving QR code for one.
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      })
       const stopIfStarted = () =>
         scanner.getState() === Html5QrcodeScannerState.NOT_STARTED
           ? Promise.resolve()
