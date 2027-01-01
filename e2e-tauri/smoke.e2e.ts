@@ -383,7 +383,7 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
       { timeout: ACTION_TIMEOUT, timeoutMsg: 'the click did not reach the last row’s third cell' },
     )
     await browser.keys(['Escape'])
-    await $(open).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await expectAbsent(open, 'the open table')
     await barHasRoom('.markdown-table')
   })
 
