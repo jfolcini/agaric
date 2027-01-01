@@ -94,8 +94,8 @@ export function composeOverHighlight(typed: (text: string) => void): () => void 
   // A word being composed is kept, as the browser keeps one in a text that is left.
   const onLeave = (): void => (box === null ? stop() : onEnd())
   const ends = ['pointerdown', 'copy', 'cut', 'paste'] as const
-  // It loses the focus by itself. In WebKitGTK `host.blur()` would end the syllable a Korean key has
-  // started, which no spec shows, as it takes a real input method.
+  // No `blur()`: in WebKitGTK it ends the Korean syllable the last key has begun. No spec shows that,
+  // as it takes a real input method.
   const stop = (): void => {
     clearTimeout(ending)
     host.removeEventListener('compositionstart', onStart)
