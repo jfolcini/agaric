@@ -1236,3 +1236,42 @@ describe('useAppKeyboardShortcuts — a window over the page', () => {
     expect(useCommandPaletteStore.getState()).toMatchObject({ open: true, mode: 'commands' })
   })
 })
+
+describe('zoom keys on a phone (#8300)', () => {
+  const press = (init: KeyboardEventInit) => {
+    const field = document.createElement('input')
+    // As the filter of a query's column does (`ColumnFilterChips`).
+    field.addEventListener('keydown', (e) => e.stopPropagation())
+    document.body.append(field)
+    try {
+      return fireEvent.keyDown(field, init)
+    } finally {
+      field.remove()
+    }
+  }
+  const KEYS = [
+    { key: '=', ctrlKey: true },
+    { key: '+', ctrlKey: true, shiftKey: true },
+    { key: '-', ctrlKey: true },
+    { key: 'ZoomIn' },
+    { key: 'ZoomOut' },
+    { key: '=', ctrlKey: true, repeat: true },
+  ]
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each(KEYS)('%o stays from the web view and zooms nothing', (init) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Linux; Android 16; Pixel 7) AppleWebKit/537.36',
+    )
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: true }))
+    expect(press(init)).toBe(false)
+    expect(readPreference(PREFERENCES.interfaceZoom)).toBe(1)
+    expect(press({ key: '=' })).toBe(true)
+  })
+
+  it('a computer keeps its own', () => {
+    renderHook(() => useAppKeyboardShortcuts({ t, isTouchPhone: false }))
+    expect(press({ key: 'ZoomIn' })).toBe(true)
+  })
+})

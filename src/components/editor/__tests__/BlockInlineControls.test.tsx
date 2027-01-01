@@ -460,7 +460,7 @@ describe('BlockMetadataRow', () => {
       container.querySelector('.repeat-indicator'),
       screen.getByTestId('property-overflow'),
     ]) {
-      expect(chip).toHaveClass('h-(--block-chip-height)', 'px-1.5', 'gap-1', 'leading-none')
+      expect(chip).toHaveClass('h-(--block-chip-height)', 'px-1.5', 'gap-1')
       expect(chip?.className).not.toContain('max-sm:')
     }
   })

@@ -60,7 +60,7 @@ The rest of the interface, page names in the sidebar, tabs and breadcrumbs inclu
 *Zoom* (desktop only, 50% to 250%) scales the whole interface, sidebar, menus and dialogs included, and the layout reflows rather than magnifies.
 `Ctrl+=`, `Ctrl+-` and `Ctrl+0` zoom in, out and back to 100% (rebindable), and a message says the new level, with *Reset* back to 100%.
 Note text size applies on top of it.
-Android has no Zoom; whether the app follows the system font size there is not yet checked.
+Android has no Zoom, and the keys do nothing there; the text follows the text size in Android's settings, and fields and a block's chips grow with it.
 
 ## Right-to-left text
 

@@ -454,6 +454,16 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
   return true
 }
 
+/**
+ * Keep the zoom keys from a phone's web view, which enlarges the page past the screen on those
+ * the page leaves to it. They are its own, whatever `interfaceZoomIn` is bound to.
+ */
+function dropWebViewZoom(e: KeyboardEvent): void {
+  if (!isMobilePlatform()) return
+  const zooms = e.ctrlKey ? /^[=+-]$/ : /^Zoom(In|Out)$/
+  if (zooms.test(e.key)) e.preventDefault()
+}
+
 /** `nextPart` / `previousPart` (F6 / Shift+F6). A canvas takes F6 for its toolbar. */
 function tryFocusPart(e: KeyboardEvent): boolean {
   if (e.defaultPrevented) return false
@@ -599,8 +609,13 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       if (tryOpenSettings(e)) return
       tryCreateNewPage(e)
     }
+    // Captured: a menu or a filter that keeps its keys to itself would let these through.
+    window.addEventListener('keydown', dropWebViewZoom, true)
     window.addEventListener('keydown', handleGlobalShortcuts)
-    return () => window.removeEventListener('keydown', handleGlobalShortcuts)
+    return () => {
+      window.removeEventListener('keydown', dropWebViewZoom, true)
+      window.removeEventListener('keydown', handleGlobalShortcuts)
+    }
   }, [t])
 
   // ── digit hotkeys for instant space switching (`Alt+1` … `Alt+9`) ──

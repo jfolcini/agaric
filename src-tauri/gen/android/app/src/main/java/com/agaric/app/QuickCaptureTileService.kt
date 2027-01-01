@@ -12,16 +12,18 @@ import android.service.quicksettings.TileService
  */
 class QuickCaptureTileService : TileService() {
   override fun onClick() {
-    unlockAndRun {
-      val intent = Intent(MainActivity.ACTION_PREFIX + "capture")
-        .setClass(this, MainActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      // From Android 14 the plain intent throws; before it there is only that one.
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        startActivityAndCollapse(
-          PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE),
-        )
-      } else {
+    val intent = Intent(MainActivity.ACTION_PREFIX + "capture")
+      .setClass(this, MainActivity::class.java)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // From Android 14 the plain intent throws; before it there is only that one.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      // It asks for the unlock itself. Inside `unlockAndRun` it asks a second time, while the
+      // lock screen is already leaving, and the start is lost.
+      startActivityAndCollapse(
+        PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE),
+      )
+    } else {
+      unlockAndRun {
         @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
         startActivityAndCollapse(intent)
       }
