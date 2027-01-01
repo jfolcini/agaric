@@ -1,8 +1,9 @@
-//! `e2e_session_portal` stands in for the desktop portal's session monitor in
-//! the real-backend e2e lane, where no desktop ends a session.
+//! `e2e_session_portal` stands in for the desktop portal in the real-backend e2e
+//! lane, where no desktop ends a session or has a font set: its session monitor,
+//! and GNOME's monospace font, which is the argument it is started with.
 //!
 //! It takes the portal's name on the session bus and answers the two calls
-//! `src-tauri/src/linux_session.rs` makes. `e2e-tauri/keep-running.e2e.ts`
+//! `src-tauri/src/linux_session.rs` makes and the one of `linux_fonts.rs`. `e2e-tauri/keep-running.e2e.ts`
 //! drives it: a line on stdin, `query-end` or `ending`, is the session state it
 //! reports to the app that asked for a monitor, and it prints `ready` once it
 //! has the name, `monitor` when the app asks for one and `answered` when the
@@ -16,7 +17,8 @@ mod portal {
 
     use gio::IOErrorEnum;
     use gio::prelude::*;
-    use gio::{BusNameOwnerFlags, BusType, Cancellable, DBusMethodInvocation, DBusNodeInfo};
+    use gio::{BusNameOwnerFlags, BusType, Cancellable};
+    use gio::{DBusInterfaceInfo, DBusMethodInvocation, DBusNodeInfo};
     use glib::variant::ObjectPath;
     use glib::{MainLoop, Variant, VariantDict};
 
@@ -31,6 +33,23 @@ mod portal {
         <method name="QueryEndResponse"><arg type="o" direction="in"/></method>
         <signal name="StateChanged"><arg type="o"/><arg type="a{sv}"/></signal>
     </interface></node>"#;
+
+    const SETTINGS: &str = "org.freedesktop.portal.Settings";
+    const SETTINGS_INTERFACE: &str = r#"<node><interface name="org.freedesktop.portal.Settings">
+        <method name="Read">
+            <arg type="s" direction="in"/><arg type="s" direction="in"/>
+            <arg type="v" direction="out"/>
+        </method>
+    </interface></node>"#;
+    /// What an app on GNOME reads its code's font from.
+    const MONOSPACE: (&str, &str) = ("org.gnome.desktop.interface", "monospace-font-name");
+
+    fn interface(xml: &str, name: &str) -> DBusInterfaceInfo {
+        DBusNodeInfo::for_xml(xml)
+            .expect("the interface parses")
+            .lookup_interface(name)
+            .expect("the interface is in it")
+    }
 
     /// The bus name of the app that asked for a monitor, and its session.
     type Monitor = Mutex<Option<(String, ObjectPath)>>;
@@ -103,10 +122,9 @@ mod portal {
     pub fn run() {
         let monitor = Arc::new(Monitor::default());
         let asked = Arc::clone(&monitor);
-        let interface = DBusNodeInfo::for_xml(INTERFACE)
-            .expect("the interface parses")
-            .lookup_interface(INHIBIT)
-            .expect("the interface is in it");
+        let font = std::env::args().nth(1).expect("the monospace font");
+        let inhibit = interface(INTERFACE, INHIBIT);
+        let settings = interface(SETTINGS_INTERFACE, SETTINGS);
         gio::bus_own_name(
             BusType::Session,
             PORTAL,
@@ -114,13 +132,28 @@ mod portal {
             BusNameOwnerFlags::REPLACE,
             move |bus, _| {
                 let asked = Arc::clone(&asked);
-                bus.register_object(PATH, &interface)
+                bus.register_object(PATH, &inhibit)
                     .method_call(move |_, app, _, _, method, arguments, call| {
                         let app = app.expect("a call over the bus has a sender");
                         called(&asked, app, method, &arguments, call);
                     })
                     .build()
                     .expect("the portal's object registers");
+                let font = font.clone();
+                bus.register_object(PATH, &settings)
+                    .method_call(move |_, _, _, _, _, arguments, call| {
+                        if arguments != MONOSPACE.to_variant() {
+                            return call.return_error(
+                                IOErrorEnum::NotFound,
+                                "Requested setting not found",
+                            );
+                        }
+                        // The reply's own variant, and the one `Read` puts around the value.
+                        let value = font.to_variant().to_variant().to_variant();
+                        call.return_value(Some(&Variant::tuple_from_iter([value])));
+                    })
+                    .build()
+                    .expect("the settings register");
             },
             |_, _| println!("ready"),
             |_, _| {

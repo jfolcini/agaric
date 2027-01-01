@@ -21,8 +21,8 @@ use gtk::gio::{DBusSendMessageFlags, bus_get_future};
 use gtk::glib::variant::ObjectPath;
 use gtk::glib::{Error, MainContext, VariantDict};
 
-const PORTAL: &str = "org.freedesktop.portal.Desktop";
-const PATH: &str = "/org/freedesktop/portal/desktop";
+pub const PORTAL: &str = "org.freedesktop.portal.Desktop";
+pub const PATH: &str = "/org/freedesktop/portal/desktop";
 const INHIBIT: &str = "org.freedesktop.portal.Inhibit";
 
 /// `session-state` in the portal's `StateChanged`.
