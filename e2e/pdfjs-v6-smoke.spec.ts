@@ -1,4 +1,5 @@
-import { expect, test } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { activeDialog, attachFile, expect, openPage, test, waitForBoot } from './helpers'
 
 // Pdfjs-dist v5 → v6 major bump. The worker is hand-vendored at
 // public/pdf.worker.min.mjs and pdfjs requires the API and worker versions
@@ -11,14 +12,15 @@ import { expect, test } from './helpers'
 //
 // EVERY pdfjs-dist bump (including Dependabot's) must re-vendor the worker in
 // the same commit, or this spec goes red and PDF attachments stop opening:
-//   cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/pdf.worker.min.mjs
+//   cp node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs public/pdf.worker.min.mjs
 //   printf '\n' >> public/pdf.worker.min.mjs
 // then update the pinned `result.version` assertion below to the new version.
 // The trailing newline is NOT optional: npm's build output ends without one,
 // the repo's end-of-file-fixer hook adds it, and a bare `cp` therefore aborts
 // the commit. The vendored file is the npm artifact plus exactly one \n —
 // verified by sha256 of `head -c -1 public/pdf.worker.min.mjs` against
-// node_modules/pdfjs-dist/build/pdf.worker.min.mjs.
+// node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs. The legacy build,
+// because the other one calls built-ins an older WebView lacks (#8334).
 //
 // When this spec fails, Playwright surfaces only a bare `UnknownErrorException`
 // — the version-mismatch text never reaches the log. Do not go hunting for a
@@ -78,4 +80,51 @@ test('pdfjs v6 worker + API render the vendored worker without version mismatch 
   expect(result.paintedPixels).toBeGreaterThan(0)
   // No "API version does not match the Worker version" (or any) page error.
   expect(pageErrors.join('\n')).not.toMatch(/does not match the Worker version/i)
+})
+
+/** Takes away what pdf.js calls and WebView 125, the oldest a PDF shows in, lacks (#8334). */
+const LIKE_WEBVIEW_125 = `
+  delete Map.prototype.getOrInsert
+  delete Map.prototype.getOrInsertComputed
+  delete WeakMap.prototype.getOrInsert
+  delete WeakMap.prototype.getOrInsertComputed
+  delete Math.sumPrecise
+  delete Promise.try
+  delete RegExp.escape
+  delete URL.parse
+  delete Uint8Array.fromBase64
+  delete Uint8Array.fromHex
+  delete Uint8Array.prototype.setFromBase64
+  delete Uint8Array.prototype.setFromHex
+  delete Uint8Array.prototype.toBase64
+  delete Uint8Array.prototype.toHex
+`
+
+test('the reader opens and searches a PDF in an older WebView @attachments', async ({ page }) => {
+  await page.addInitScript(LIKE_WEBVIEW_125)
+  await page.route('**/pdf.worker.min.mjs', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: LIKE_WEBVIEW_125 + (await response.text()) })
+  })
+  await waitForBoot(page)
+  await attachFile(
+    page,
+    SEED_IDS.BLOCK_GS_1,
+    'report.pdf',
+    'application/pdf',
+    Buffer.from(PDF_B64, 'base64'),
+  )
+  await openPage(page, 'Getting Started')
+  await page.getByRole('button', { name: 'Open file report.pdf' }).click()
+
+  const reader = activeDialog(page)
+  await expect(reader.getByTestId('pdf-page-indicator')).toHaveText('Page 1 / 1', {
+    timeout: 15000,
+  })
+  await expect(reader.locator('.textLayer')).toHaveText('Hi 6.0')
+
+  await page.keyboard.press('Control+f')
+  // The full stop goes through `RegExp.escape`.
+  await reader.getByRole('textbox', { name: 'Find in PDF' }).fill('6.0')
+  await expect(reader.getByTestId('pdf-find-counter')).toHaveText('1 of 1')
 })

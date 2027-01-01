@@ -152,7 +152,7 @@ export function StaticBlockAttachments({
         onPdfOpen={handlePdfOpen}
       />
       {/* Gate the lazy dialog on `pdfViewerOpen` so React.lazy only triggers
-          the dynamic import (pulling in the ~450KB pdfjs-dist chunk + its
+          the dynamic import (pulling in the pdfjs-dist chunk + its
           module-scope side effects) when the user actually opens a PDF — not on
           every static-block render. The dialog tears down its document/viewer on
           close, so unmounting here loses no state we need to keep (#2035). */}

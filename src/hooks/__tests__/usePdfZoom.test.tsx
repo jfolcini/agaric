@@ -9,7 +9,7 @@ import { expect, it, vi } from 'vitest'
 
 import { usePdfZoom } from '@/hooks/usePdfZoom'
 
-vi.mock('pdfjs-dist', () => ({
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
   TouchManager: class {
     destroy(): void {}
   },

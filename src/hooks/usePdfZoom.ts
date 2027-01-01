@@ -4,7 +4,7 @@
  * wheel, a trackpad pinch and a two-finger pinch.
  */
 
-import { TouchManager } from 'pdfjs-dist'
+import { TouchManager } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
