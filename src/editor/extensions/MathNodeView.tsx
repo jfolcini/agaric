@@ -21,6 +21,7 @@
  * of the editor/index chunk, exactly like the Mermaid node view.
  */
 
+import { isAndroid } from '@tiptap/core'
 import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react'
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -134,6 +135,12 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   }
 
   const wrapperClass = display ? 'math-block-node-view' : 'math-inline-node-view'
+  // As `withChipEdges`; an equation is no part of a line.
+  const edge = !display && isAndroid() && (
+    <span className="chip-edge" data-find-skip="">
+      {'\u00A0'}
+    </span>
+  )
   const testId = display ? 'math-block-node-view' : 'math-inline-node-view'
 
   return (
@@ -145,6 +152,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
       // field below, never as inline ProseMirror text.
       contentEditable={false}
     >
+      {edge}
       {showSource ? (
         <span
           className={cn('math-source-editor', display ? 'block' : 'inline-flex items-center gap-1')}
@@ -201,6 +209,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
           )}
         </button>
       )}
+      {edge}
     </NodeViewWrapper>
   )
 }

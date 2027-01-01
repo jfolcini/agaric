@@ -12,8 +12,10 @@ name: Android launch smoke
 # *Restore and restart* brings the app back (`android-e2e-restart.mjs`), that the
 # icon's shortcuts, the quick settings tile and another app's text selection
 # open the right thing (`android-e2e-entry-points.mjs`, #7613), that a cold start
-# is in the look that was picked (`android-e2e-look.mjs`, #8268), and that a due
-# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613).
+# is in the look that was picked (`android-e2e-look.mjs`, #8268), that a due
+# task is announced with the app closed (`android-e2e-reminders.mjs`, #7613),
+# and that an entry picked while the keyboard composes a word takes that word
+# with it (`android-e2e-pick-while-composing.mjs`, #8304).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
@@ -174,7 +176,7 @@ jobs:
       - name: Install the Android emulator and its system image (sha256-checked)
         run: bash scripts/install-android-sdk.sh emulator
 
-      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, restart, entry points, look and reminders
+      - name: Launch the APK on an emulator, then check insets, persistence, block paste, folder import, restart, entry points, look, reminders and picks while composing
         # No AVD cache: a key this job alone reads costs every other lane its
         # share of the repo's cache quota (`.github/AGENTS.md` § Caches).
         shell: bash
@@ -190,3 +192,4 @@ jobs:
           node scripts/android-e2e-entry-points.mjs "$RUNNER_TEMP/for-result.apk"
           node scripts/android-e2e-look.mjs
           node scripts/android-e2e-reminders.mjs
+          node scripts/android-e2e-pick-while-composing.mjs

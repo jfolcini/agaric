@@ -9,6 +9,8 @@ import { english } from './android-ui-labels.mjs'
 
 export const PKG = 'com.agaric.app'
 export const ACTIVITY = `${PKG}/${PKG}.MainActivity`
+/** Android's own keyboard. */
+export const KEYBOARD = 'com.android.inputmethod.latin'
 /**
  * `t('welcome.getStarted')` and `t('gestures.coachmark.dismiss')`: a fresh install
  * opens on the modal welcome dialog, and the first line written brings the gestures.
@@ -68,7 +70,9 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 function dumpNodes(of = PKG) {
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
-  adb(['shell', 'uiautomator', 'dump', DUMP_PATH], { allowFail: true })
+  // The keyboard is a window beside the app's, which alone is dumped otherwise.
+  const windows = of === KEYBOARD ? ['--windows'] : []
+  adb(['shell', 'uiautomator', 'dump', ...windows, DUMP_PATH], { allowFail: true })
   const xml = adb(['shell', 'cat', DUMP_PATH], { allowFail: true })
   adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   const nodes = []
@@ -79,7 +83,12 @@ function dumpNodes(of = PKG) {
     )
     if (attr('package') !== of || !b || +b[3] <= +b[1] || +b[4] <= +b[2]) continue
     nodes.push({
-      label: (attr('text') || attr('content-desc')).replaceAll('&amp;', '&').trim(),
+      label: (attr('text') || attr('content-desc'))
+        // The dump writes an emoji by its number.
+        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+        .replaceAll('&amp;', '&')
+        .trim(),
+      id: attr('resource-id'),
       enabled: attr('enabled') === 'true',
       /** The field a key goes to. */
       typing: attr('class') === 'android.widget.EditText' && attr('focused') === 'true',

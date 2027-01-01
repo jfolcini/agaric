@@ -23,6 +23,7 @@ import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
+import { ComposedWord } from '@/editor/extensions/composed-word'
 import { KeyboardPaste } from '@/editor/extensions/keyboard-paste'
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
 import { ShiftEnterInput } from '@/editor/extensions/shift-enter-input'
@@ -344,5 +345,6 @@ export function sourceBufferExtensions(pageIds: ReadonlyArray<string | null>) {
     SourceBufferUlids,
     ShiftEnterInput,
     KeyboardPaste,
+    ComposedWord,
   ]
 }

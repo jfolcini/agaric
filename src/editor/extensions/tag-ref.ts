@@ -13,6 +13,7 @@
 
 import { mergeAttributes, Node } from '@tiptap/core'
 
+import { withChipEdges } from '@/editor/chip-edges'
 import { getTagColor, tagColorStyle } from '@/lib/tag-colors'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -94,7 +95,7 @@ export const TagRef = Node.create<TagRefOptions>({
           useResolveStore.getState().tagColors[tagId] ?? getTagColor(tagId),
         )
 
-        dom.textContent = currentName
+        dom.replaceChildren(...withChipEdges(currentName))
         dom.className = 'tag-ref-chip'
         dom.setAttribute('data-type', 'tag-ref')
         dom.setAttribute('data-id', currentId)
