@@ -7,10 +7,11 @@ import {
   focusBlockById,
   ipc,
   openPageMobile,
+  openSearchSheet,
   test,
   waitForBoot,
 } from './helpers'
-import { seedPage } from './page-mode'
+import { caret, PAGE_EDITOR, seedPage, shownBlocks } from './page-mode'
 
 /**
  * On Android the on-screen keyboard shrinks the layout viewport: the
@@ -173,5 +174,91 @@ test.describe('the keyboard put away with Back @mobile @editor', () => {
     await expect(page.getByTestId('phone-nav-bar')).toBeVisible()
     await expect(page.getByTestId('formatting-toolbar')).toHaveCount(0)
     await expect(page.getByTestId('block-static').first()).toContainText('Written.')
+  })
+})
+
+/** The app comes back from another one, the keyboard put away by the leaving (Android 16, WebView 133):
+ * the page has its new height as it becomes visible, and hears of it only after. */
+async function leaveAndComeBack(page: Page): Promise<void> {
+  const { width, height } = pixel7.viewport
+  await page.evaluate(() => {
+    const show = (visibilityState: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: visibilityState,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    show('hidden')
+    Object.assign(window, { __beforeResize: () => show('visible') })
+  })
+  await page.setViewportSize({ width, height })
+  await settled(page)
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible')
+}
+
+test.describe('coming back from another app with the keyboard up (#8275) @mobile @editor @search', () => {
+  test.use(pixel7)
+
+  const { width, height } = pixel7.viewport
+  const keyboardUp = { width, height: height - KEYBOARD }
+
+  test.beforeEach(async ({ page }) => {
+    // Before the app's own listeners, which a resize reaches in the order they were added.
+    await page.addInitScript(() => {
+      window.addEventListener('resize', () => {
+        const held = window as unknown as { __beforeResize?: () => void }
+        held.__beforeResize?.()
+        delete held.__beforeResize
+      })
+    })
+    await waitForBoot(page)
+  })
+
+  test('the line stays open at its cursor, until Back puts the keyboard away', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Half written', [[0, 'first and last']])
+    await openPageMobile(page, 'Half written')
+    const editor = await focusBlockById(page, ids[0] as string)
+    await page.keyboard.press('Home')
+    for (let i = 0; i < 'first'.length; i++) await page.keyboard.press('ArrowRight')
+    await page.setViewportSize(keyboardUp)
+    await settled(page)
+
+    await leaveAndComeBack(page)
+    await page.keyboard.type(', second')
+    await expect(editor).toHaveText('first, second and last')
+
+    await page.setViewportSize(keyboardUp)
+    await settled(page)
+    await page.setViewportSize({ width, height })
+    await expect(page.getByTestId('phone-nav-bar')).toBeVisible()
+    await expect(page.getByTestId('block-static')).toHaveText('first, second and last')
+  })
+
+  test('the page stays open at its cursor in Page mode', async ({ page }) => {
+    await seedPage(page, 'Half written', [[0, 'first']])
+    await openPageMobile(page, 'Half written')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(1)
+    await caret(page, 0, 'end')
+    await page.setViewportSize(keyboardUp)
+    await settled(page)
+
+    await leaveAndComeBack(page)
+    await page.keyboard.type(', second')
+    expect((await shownBlocks(page)).map((b) => b.text)).toEqual(['first, second'])
+  })
+
+  test('the field of a dialog keeps the focus', async ({ page }) => {
+    await openSearchSheet(page)
+    const field = page.getByTestId('command-palette-input')
+    await page.keyboard.type('mush')
+    await page.setViewportSize(keyboardUp)
+    await settled(page)
+
+    await leaveAndComeBack(page)
+    await page.keyboard.type('room')
+    await expect(field).toHaveValue('mushroom')
   })
 })
