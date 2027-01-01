@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Agaric's mark (public/agaric.svg) in one colour. Android tints a notification's
+     icon, so only its shape counts: the spots are holes, placed so that no
+     two of them read as eyes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+  <group android:translateX="3" android:translateY="0">
+    <path
+        android:fillColor="#ffffff"
+        android:fillType="evenOdd"
+        android:pathData="M5,52 C5,10 95,10 95,52 C72,58 28,58 5,52Z M28,34 a9,9 0 1 0 18,0 a9,9 0 1 0 -18,0Z M67,43 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0Z M53,27 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0Z M18,47 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0Z M50,48 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0Z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M42,60 L58,60 L56,86 L44,86 Z" />
+  </group>
+</vector>

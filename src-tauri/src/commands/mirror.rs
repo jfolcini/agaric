@@ -2,7 +2,9 @@
 //! choose whether outside changes are read back and whether attachments are
 //! copied in, and read the mirror's status. They exist on every target, because the
 //! bindings are generated once; on mobile, where the mirror does not run, the
-//! status says `supported: false` and setting a folder is refused.
+//! status says `supported: false` and setting a folder is refused. On Android
+//! the three that pick a folder, list it and read its files answer from
+//! `folder_import`, for the folder import.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -430,10 +432,17 @@ pub async fn get_mirror_status_inner(
 
 #[tauri::command]
 #[tracing::instrument(skip_all, err(level = "info"))]
-pub async fn pick_mirror_folder() -> Result<Option<String>, AppError> {
-    pick_mirror_folder_inner()
-        .await
-        .map_err(sanitize_internal_error)
+pub async fn pick_mirror_folder<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<Option<String>, AppError> {
+    #[cfg(target_os = "android")]
+    let picked = super::folder_import::pick(&app).await;
+    #[cfg(not(target_os = "android"))]
+    let picked = {
+        let _ = app;
+        pick_mirror_folder_inner().await
+    };
+    picked.map_err(sanitize_internal_error)
 }
 
 #[tauri::command]
@@ -564,15 +573,42 @@ pub async fn adopt_mirror_folder(
 
 #[tauri::command]
 #[tracing::instrument(skip_all, err(level = "info"))]
-pub async fn list_adoption_folder(
+pub async fn list_adoption_folder<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     folder: String,
     hidden: bool,
 ) -> Result<Vec<FolderFile>, AppError> {
-    list_adoption_folder_inner(&folder, hidden).map_err(sanitize_internal_error)
+    #[cfg(target_os = "android")]
+    let files = {
+        // Only an adoption leaves the hidden files out, and a phone has none.
+        let _ = hidden;
+        super::folder_import::list(&app, folder).await
+    };
+    #[cfg(not(target_os = "android"))]
+    let files = {
+        let _ = app;
+        list_adoption_folder_inner(&folder, hidden)
+    };
+    files.map_err(sanitize_internal_error)
 }
 
 #[tauri::command]
 #[tracing::instrument(skip_all, err(level = "info"))]
-pub async fn read_adoption_file(folder: String, path: String) -> Result<String, AppError> {
-    read_adoption_file_inner(&folder, &path).map_err(sanitize_internal_error)
+pub async fn read_adoption_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    folder: String,
+    path: String,
+) -> Result<String, AppError> {
+    #[cfg(target_os = "android")]
+    let bytes = {
+        // The plugin reads from the folder it listed last.
+        let _ = folder;
+        super::folder_import::read(&app, path).await
+    };
+    #[cfg(not(target_os = "android"))]
+    let bytes = {
+        let _ = app;
+        read_adoption_file_inner(&folder, &path)
+    };
+    bytes.map_err(sanitize_internal_error)
 }

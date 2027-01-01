@@ -18,6 +18,7 @@ describe('relaunchApp', () => {
       value: originalLocation,
     })
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('calls relaunch() from @tauri-apps/plugin-process when available', async () => {
@@ -45,6 +46,25 @@ describe('relaunchApp', () => {
     save.resolve()
     await relaunched
     expect(mockRelaunch).toHaveBeenCalledTimes(1)
+  })
+
+  it('on Android restarts through the activity once the saves are answered, not through the plugin', async () => {
+    vi.doMock('@tauri-apps/plugin-process', () => ({ relaunch: mockRelaunch }))
+    const restart = vi.fn()
+    vi.stubGlobal('AgaricRestartBridge', { restart })
+    const { relaunchApp } = await import('@/lib/relaunch-app')
+    const { trackWrite } = await import('@/lib/unanswered-writes')
+    const save = deferred<void>()
+    void trackWrite(save.promise)
+
+    const relaunched = relaunchApp()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(restart).not.toHaveBeenCalled()
+
+    save.resolve()
+    await relaunched
+    expect(restart).toHaveBeenCalledOnce()
+    expect(mockRelaunch).not.toHaveBeenCalled()
   })
 
   // NOTE: there is intentionally no "plugin import fails" test. `relaunch`

@@ -6,7 +6,8 @@
 // It dates a task tomorrow and fails unless leaving the app sets one alarm for
 // it, the alarm is there again after a restart of the phone, finishing the task
 // takes it away, and, with the app closed and the clock moved past the reminder
-// time, the task is announced, once, and not again when the app is opened.
+// time, the task is announced, once, with Agaric's own icon, and not again when
+// the app is opened. Turning the reminders on has to ask for the permission.
 //
 // It moves the device's clock a day ahead and leaves it there, so it runs last.
 // Needs one booted emulator whose image allows `adb root`, without a lock, on
@@ -21,6 +22,8 @@ import {
   fail,
   KEYCODE_ESCAPE,
   KEYCODE_HOME,
+  labelled,
+  openSettings,
   PKG,
   pidOf,
   sleep,
@@ -32,9 +35,6 @@ import { english } from './android-ui-labels.mjs'
 const ADD_BLOCK = english('action.addBlock')
 const CAPTURE = english('quickCapture.saveButton')
 const CAPTURED = english('quickCapture.successToast')
-const MENU = english('sidebar.openMenu')
-const SETTINGS = english('sidebar.settings')
-const REMINDERS_TAB = english('settings.tabNotifications')
 const REMIND_ME = english('notifications.enableLabel')
 const DUE = english('block.dueDate').split('{{')[0]
 const TOMORROW = english('dateChip.tomorrow')
@@ -50,7 +50,6 @@ const PAST_A_TICK_MS = 75_000
 
 const TASK = `agaricreminder${Date.now()}`
 
-const labelled = (label) => (nodes) => nodes.find((n) => n.label === label)
 // The checkbox is named with its task's text, then its state.
 const isBox = (n, state) => n.label.startsWith(TASK) && n.label.endsWith(state)
 const box = (state) => (nodes) => nodes.find((n) => isBox(n, state))
@@ -92,11 +91,14 @@ async function leave() {
   if (appOnTop()) fail('the app was still on screen after Home')
 }
 
-/** How many notifications on the device carry the task's title. */
-const announced = () =>
+/** The notifications on the device that carry the task's title. */
+const announcements = () =>
   adb(['shell', 'dumpsys', 'notification', '--noredact'])
     .split('NotificationRecord(')
-    .filter((record) => record.includes(`pkg=${PKG} `) && record.includes(TASK)).length
+    .filter((record) => record.includes(`pkg=${PKG} `) && record.includes(TASK))
+const announced = () => announcements().length
+/** A drawable of the app's own; Android's start with 0x01. */
+const OWN_ICON = /icon=Icon\(typ=RESOURCE pkg=\S+ id=0x7f/
 
 async function restartPhone() {
   adb(['reboot'])
@@ -114,16 +116,21 @@ async function restartPhone() {
 
 async function main() {
   adb(['wait-for-device'])
-  adb(['shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'])
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS'])
   // From a closed app, whatever an earlier script left open.
   adb(['shell', 'am', 'force-stop', PKG])
 
   open('today')
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))
-  tap(await waitFor('no menu button', labelled(MENU)))
-  tap(await waitFor(`the menu never showed '${SETTINGS}'`, labelled(SETTINGS)))
-  tap(await waitFor(`Settings never showed '${REMINDERS_TAB}'`, labelled(REMINDERS_TAB)))
+  await openSettings(english('settings.tabNotifications'))
   tap(await waitFor(`no switch '${REMIND_ME}'`, labelled(REMIND_ME)))
+  tap(
+    await waitFor(
+      `'${REMIND_ME}' did not ask for the permission`,
+      labelled('Allow'),
+      'com.android.permissioncontroller',
+    ),
+  )
   await waitFor(`'${REMIND_ME}' did not turn on`, (nodes) =>
     nodes.find((n) => n.label === REMIND_ME && n.checked),
   )
@@ -207,7 +214,11 @@ async function main() {
         .join('\n'),
     )
   }
-  console.log('OK: the task was announced on its date with the app closed')
+  const [record = ''] = announcements()
+  if (!OWN_ICON.test(record)) {
+    fail("the announcement did not carry Agaric's icon", record.match(/icon=.*/)?.[0])
+  }
+  console.log("OK: the task was announced on its date with the app closed, with Agaric's icon")
 
   open('today')
   await waitFor(`the journal never showed '${ADD_BLOCK}'`, labelled(ADD_BLOCK))

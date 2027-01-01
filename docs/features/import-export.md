@@ -4,7 +4,7 @@
 ## Import (Settings → Data)
 
 Settings → Data has one import button per source: *Markdown, text or Org files*; *Folder* (a Logseq graph, a Notion export or any folder of Markdown, recognised automatically); *Obsidian vault*; *Evernote* (`.enex`); *Joplin* (`.jex`); and *Bibliography* (`.bib`, `.json`).
-On desktop the folder and Obsidian vault buttons open the system folder dialog; on Android they ask the system for a folder, which has not been tried on a phone yet (#6513).
+The folder and Obsidian vault buttons open the system's folder dialog, also on Android, which then asks whether Agaric may read the folder; it refuses the top of the phone's storage and *Download* itself, so there the notes go into a folder of their own first.
 Imports land in the **active space**, which the card names under its title; to import into another space, switch first.
 The one exception is restoring an all-spaces export, below.
 

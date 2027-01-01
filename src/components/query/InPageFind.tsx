@@ -62,6 +62,7 @@ import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useBlockFindVersion } from '@/hooks/useBlockFindVersion'
 import { rememberFocus, type RememberedFocus } from '@/hooks/useReturnFocus'
+import { leaveFieldOnDrag } from '@/hooks/useTyping'
 import {
   type BlockFindMatch,
   blockFindText,
@@ -525,6 +526,18 @@ export function InPageFind({
     },
     [],
   )
+
+  // ── A finger scrolling the page drops the on-screen keyboard, which leaves it a few lines.
+  useEffect(() => {
+    if (!open) return
+    function onTouchMove(e: TouchEvent) {
+      const bar = toolbarRef.current
+      if (bar?.contains(document.activeElement) && !bar.contains(e.target as Node))
+        leaveFieldOnDrag()
+    }
+    document.addEventListener('touchmove', onTouchMove, { passive: true })
+    return () => document.removeEventListener('touchmove', onTouchMove)
+  }, [open])
 
   // ── findInPageNext / findInPagePrev (F3 / Shift+F3 by default) — global
   // next/prev while the toolbar is open. Bound at window so the user

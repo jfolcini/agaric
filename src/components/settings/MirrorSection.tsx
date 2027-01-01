@@ -34,7 +34,7 @@
  * so that shows the next time the card mounts.
  *
  * Where the backend cannot mirror (`supported: false`, the mobile builds) the
- * card says so and offers no folder picker, which would only fail there.
+ * card says so and offers no folder to choose, since setting one fails there.
  */
 
 import type { TFunction } from 'i18next'

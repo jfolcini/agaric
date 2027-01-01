@@ -80,6 +80,31 @@ describe('InPageFind — visibility', () => {
   })
 })
 
+describe('InPageFind — a finger on the page', () => {
+  it('takes the focus off the field as it scrolls the page, not as it moves in the bar', async () => {
+    render(<InPageFind />)
+    openToolbar('alpha')
+    const input = screen.getByTestId('in-page-find-input')
+    fireEvent.touchMove(input)
+    expect(input).toHaveFocus()
+    fireEvent.touchMove(host)
+    expect(input).not.toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByTestId('in-page-find-counter')).toHaveTextContent('1 of 4'),
+    )
+  })
+
+  it('leaves the focus of a field in the page alone', () => {
+    const field = document.createElement('textarea')
+    host.append(field)
+    render(<InPageFind />)
+    openToolbar('alpha')
+    act(() => field.focus())
+    fireEvent.touchMove(host)
+    expect(field).toHaveFocus()
+  })
+})
+
 describe('InPageFind — typing drives the counter', () => {
   it('counts literal matches across multiple blocks', async () => {
     render(<InPageFind />)

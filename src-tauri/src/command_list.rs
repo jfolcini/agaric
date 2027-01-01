@@ -228,7 +228,7 @@ macro_rules! agaric_commands {
             // Misspelt words marked in the user's languages
             $crate::commands::desktop::set_spell_check_language::<tauri::Wry>,
             // The Markdown mirror
-            $crate::commands::mirror::pick_mirror_folder,
+            $crate::commands::mirror::pick_mirror_folder::<tauri::Wry>,
             $crate::commands::mirror::set_mirror_folder,
             $crate::commands::mirror::set_mirror_read_back,
             $crate::commands::mirror::set_mirror_copy_files,
@@ -237,8 +237,8 @@ macro_rules! agaric_commands {
             $crate::commands::mirror::get_mirror_status,
             $crate::commands::mirror::preview_mirror_adoption,
             $crate::commands::mirror::adopt_mirror_folder,
-            $crate::commands::mirror::list_adoption_folder,
-            $crate::commands::mirror::read_adoption_file,
+            $crate::commands::mirror::list_adoption_folder::<tauri::Wry>,
+            $crate::commands::mirror::read_adoption_file::<tauri::Wry>,
             // The daily snapshot row
             $crate::commands::daily_snapshot::get_last_snapshot_ms::<tauri::Wry>,
             $crate::commands::daily_snapshot::open_data_folder::<tauri::Wry>,

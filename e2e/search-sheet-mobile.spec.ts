@@ -287,6 +287,32 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect(editor).toContainText('Hey ')
   })
 
+  test('scrolling the page with a finger drops the keyboard, and find stays', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await openFindInPageMobile(page)
+    const field = page.getByTestId('in-page-find-input')
+    await field.fill('block')
+    await expect(field).toBeFocused()
+
+    const title = page.locator('[aria-label="Page title"]')
+    const before = (await box(title)).top
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        // Beside the blocks' own gestures, short of the scrollbar.
+        touchPoints: y === undefined ? [] : [{ x: iPhone13.viewport.width - 20, y }],
+      })
+    await touch('touchStart', 400)
+    for (let y = 385; y >= 250; y -= 15) await touch('touchMove', y)
+    await touch('touchEnd')
+    await expect.poll(async () => (await box(title)).top).toBeLessThan(before)
+    await expect(field).not.toBeFocused()
+    await expect(page.getByTestId('search-sheet')).toHaveAttribute('data-state', 'open')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 3')
+  })
+
   test('closing find gives the focus to the page', async ({ page }) => {
     await waitForBoot(page)
     await openPageMobile(page, 'Getting Started')
