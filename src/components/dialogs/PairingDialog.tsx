@@ -130,6 +130,18 @@ function formatCountdown(seconds: number | null): string | null {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+/**
+ * The i18n key for a block of the network by the OS since the dialog opened. Kept until it
+ * closes: a block that the dark screen caused is over by the time anyone can read of it.
+ */
+function useNetworkBlockWhileOpen(open: boolean): string | null {
+  const { reasonKey } = useOsNetworkBlock()
+  const [shown, setShown] = useState<string | null>(null)
+  const kept = open ? (reasonKey ?? shown) : null
+  if (kept !== shown) setShown(kept)
+  return shown
+}
+
 export function PairingDialog({
   open,
   onOpenChange,
@@ -175,7 +187,7 @@ export function PairingDialog({
   // revoked the lock, an OEM ignores it), say so instead of spinning to the
   // 5-minute TTL. This is the platform stating its own firewall decision, not an
   // inference from silence.
-  const osNetworkBlock = useOsNetworkBlock()
+  const shownBlockKey = useNetworkBlockWhileOpen(open)
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const retryBtnRef = useRef<HTMLButtonElement>(null)
@@ -899,13 +911,9 @@ export function PairingDialog({
 
           <Body>
             <div ref={dialogRef}>
-              {/* The OS is dropping this app's packets. Rendered ABOVE the error
-                  banner because it explains failures the banner cannot: while
-                  this is showing, every pairing symptom downstream has it as its
-                  cause. Not dismissible and not a toast — it is a live
-                  condition, and it clears itself when the daemon reports the
-                  block lifted. */}
-              {osNetworkBlock.blocked && (
+              {/* The OS dropped this app's packets. Above the error banner because
+                  it explains failures the banner cannot. */}
+              {shownBlockKey !== null && (
                 <div
                   className="pairing-network-blocked mb-4"
                   role="alert"
@@ -913,9 +921,8 @@ export function PairingDialog({
                   data-testid="pairing-network-blocked"
                 >
                   {/* The daemon names an i18n KEY, never a sentence, which would
-                      be English in every locale. `blocked` narrows the union, so
-                      `reasonKey` is a `string` here. */}
-                  <p className="text-sm text-destructive">{t(osNetworkBlock.reasonKey)}</p>
+                      be English in every locale. */}
+                  <p className="text-sm text-destructive">{t(shownBlockKey)}</p>
                 </div>
               )}
 

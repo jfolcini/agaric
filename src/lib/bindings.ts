@@ -5752,8 +5752,7 @@ blocked: boolean;
  *  `sync_daemon::android_network_block` for the constant and for why no
  *  human-readable twin rides along.
  * 
- *  `Some` exactly when `blocked`: a recovery removes the banner, so it
- *  has no text to name.
+ *  `Some` exactly when `blocked`: a recovery has no text to name.
  */
 reason_key: string | null } | 
 /**
