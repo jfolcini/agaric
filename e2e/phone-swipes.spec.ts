@@ -475,9 +475,13 @@ test.describe('a finger in page mode @editor @pages @mobile', () => {
     await openAsPage(page, 'Below', 2)
     const editor = page.locator(PAGE_EDITOR)
     const end = await page.locator(`${PAGE_EDITOR} [data-page-block]`).last().boundingBox()
-    if (!end) throw new Error('the last block has no box')
-    for (const below of [20, 30, 45, 60]) {
-      await page.touchscreen.tap(200, end.y + end.height + below)
+    const frame = await page.locator('.page-mode-frame').boundingBox()
+    if (!end || !frame) throw new Error('the last block or the frame has no box')
+    // Down to the frame's end: a tap further down starts a new line (`WriteBelow`).
+    const room = frame.y + frame.height - (end.y + end.height)
+    expect(room).toBeGreaterThan(40)
+    for (const part of [0.1, 0.4, 0.7, 0.98]) {
+      await page.touchscreen.tap(200, end.y + end.height + room * part)
       await expect(editor).toBeFocused()
       await expect
         .poll(() =>

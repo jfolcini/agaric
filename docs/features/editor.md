@@ -318,7 +318,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection. *Indent* and *Outdent* stay on it before *Turn into* and the task button, which that menu has too.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
-  A tap under the text puts the cursor at its end.
+  A tap just under the text puts the cursor at its end; further down it starts a new line, as in block mode.
 - **Changes from other devices** arrive block by block while the page is open; text you were typing into a block deleted elsewhere is kept as a new block, with a notice.
 - **Long pages open in blocks**: *Page* is disabled on a page past the limit its tooltip names, and a page that grows past it while open goes back to blocks with a notice.
 
