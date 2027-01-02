@@ -267,6 +267,19 @@ describe('MeetingDialog', () => {
     read.mockRestore()
   })
 
+  it('sends a recording of exactly the limit', async () => {
+    const user = userEvent.setup()
+    render(<MeetingDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.addRecording') }))
+    const call = file('call.ogg', [1], 'audio/ogg')
+    Object.defineProperty(call, 'size', { value: MAX_ATTACHMENT_BYTES })
+    await user.upload(screen.getByLabelText(t('meeting.audioLabel')), call)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ audio: { filename: 'call.ogg', bytes: 'AQ==' } })
+  })
+
   it('stays until the caller has loaded the link, which the block then opens with', async () => {
     const user = userEvent.setup()
     let loaded = (): void => {}

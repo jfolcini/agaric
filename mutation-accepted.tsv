@@ -894,3 +894,7 @@ frontend	src/editor/page-mode/page-collapse.ts	StringLiteral	20	1	const [outermo
 # remote-patch: `true` and `>=` arms: with one stretch changed the walk through the undo history finds that same stretch or none; the test only saves the walk
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	1	1	edges.length > 1
 frontend	src/editor/page-mode/remote-patch.ts	EqualityOperator	1	1	edges.length > 1
+# history-utils: a page with `has_more` holds an entry, and the loop reads on only then, so the `?.` is for the indexed type
+frontend	src/lib/history-utils.ts	OptionalChaining	6	1	if ((items.at(-1)?.created_at ?? 0) < last.created_at) break
+# history-utils: `startsRow` is only asked `!startsRow(entry)`, which `undefined` answers as `false` does
+frontend	src/lib/history-utils.ts	ArrowFunction	47	1	startsRow: (entry: HistoryEntry) => boolean = () => false,

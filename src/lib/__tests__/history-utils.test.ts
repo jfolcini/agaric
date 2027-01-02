@@ -668,21 +668,21 @@ describe('getPayloadDisplayContent (#6544)', () => {
 describe('readFirstPage', () => {
   const entry = (seq: number): HistoryEntry =>
     makeHistoryEntry(seq, 'edit_block', { block_id: 'B' }, seq)
-  /** Two entries a page of the log `9 … 1` without `gone`, and the cursors asked for. */
-  const log = (gone?: number) => {
-    const entries = [9, 8, 7, 6, 5, 4, 3, 2, 1].filter((seq) => seq !== gone).map(entry)
+  const ALL = [9, 8, 7, 6, 5, 4, 3, 2, 1].map(entry)
+  /** `entries`, newest first, `size` a page, and the cursors asked for. */
+  const log = (entries = ALL, size = 2) => {
     const asked: (string | null)[] = []
     const read = async (cursor: string | null) => {
       asked.push(cursor)
       const from = entries.findIndex((e) => `C${e.seq}` === cursor) + 1
-      const items = entries.slice(from, from + 2)
-      const has_more = from + 2 < entries.length
+      const items = entries.slice(from, from + size)
+      const has_more = from + size < entries.length
       return { items, next_cursor: `C${items.at(-1)?.seq}`, has_more, total_count: null }
     }
     return { asked, read }
   }
   const before = {
-    items: [entry(6), entry(5)],
+    items: [entry(7), entry(6), entry(5)],
     next_cursor: 'C5',
     has_more: true,
     total_count: null,
@@ -695,6 +695,25 @@ describe('readFirstPage', () => {
     expect(seqs(page)).toEqual([9, 8, 7, 6, 5])
     expect(page).toMatchObject({ next_cursor: 'C5', has_more: true })
     expect(asked).toEqual([null, 'C8', 'C6'])
+  })
+
+  it.each([1, 2])('reads no further than the entry it ended with, %i a page', async (size) => {
+    const { asked, read } = log(ALL, size)
+    const page = await readFirstPage(read, { ...before, items: [entry(9)], next_cursor: 'C9' })
+    expect(seqs(page)).toEqual([9])
+    expect(page).toMatchObject({ next_cursor: 'C9', has_more: true })
+    expect(asked).toEqual([null])
+  })
+
+  it('reads on past an entry of another device with the same number', async () => {
+    const theirs = { ...entry(5), device_id: 'OTHER', created_at: 8.5 }
+    const { read } = log([entry(9), theirs, ...ALL.slice(1)])
+    expect(seqs(await readFirstPage(read, before))).toEqual([9, 5, 8, 7, 6, 5])
+  })
+
+  it('reads on through entries written at the same moment as the one it ended with', async () => {
+    const { read } = log(ALL.map((e) => (e.seq === 6 ? { ...e, created_at: 5 } : e)))
+    expect(seqs(await readFirstPage(read, before))).toEqual([9, 8, 7, 6, 5])
   })
 
   it('shows what came in below the end of a history read whole', async () => {
@@ -726,8 +745,15 @@ describe('readFirstPage', () => {
     expect(asked).toEqual([null])
   })
 
+  it('reads one page when the history was empty before', async () => {
+    const { asked, read } = log()
+    const empty = { items: [], next_cursor: null, has_more: false, total_count: null }
+    expect(seqs(await readFirstPage(read, empty))).toEqual([9, 8])
+    expect(asked).toEqual([null])
+  })
+
   it('stops past the entry it ended with once that is gone', async () => {
-    const { asked, read } = log(5)
+    const { asked, read } = log(ALL.filter((e) => e.seq !== 5))
     const page = await readFirstPage(read, before)
     expect(seqs(page)).toEqual([9, 8, 7, 6, 4, 3])
     expect(page).toMatchObject({ next_cursor: 'C3', has_more: true })

@@ -240,7 +240,8 @@ describe('collectVaultFiles', () => {
     expect(collected).toEqual([{ path: 'assets/diagram.png', bytes: 'AQIDBA==' }])
   })
 
-  it('leaves out a sibling that cannot be read, and says why', async () => {
+  it('leaves out a sibling that cannot be read, says why and logs it', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const entry = (name: string): VaultEntry => ({
       name,
       webkitRelativePath: `V/${name}`,
@@ -253,6 +254,13 @@ describe('collectVaultFiles', () => {
       { path: 'a.png', bytes: { left_out: 'a.png has no reader' } },
       { path: 'b.png', bytes: { left_out: 'gone' } },
     ])
+    expect(warn).toHaveBeenCalledWith(
+      'vault-import',
+      'an attachment could not be read',
+      { path: 'b.png' },
+      new Error('gone'),
+    )
+    warn.mockRestore()
   })
 
   describe('large files (#8331)', () => {
