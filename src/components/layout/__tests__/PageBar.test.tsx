@@ -37,17 +37,21 @@ beforeEach(() => {
   vi.stubGlobal(
     'IntersectionObserver',
     class {
+      readonly callback: IntersectionObserverCallback
       constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback
+      }
+      observe(el: Element) {
+        observed.push(el)
+        // An open tooltip watches its own trigger.
+        if (el !== titleRow) return
         report = (...shown) =>
           act(() =>
-            callback(
+            this.callback(
               shown.map((isIntersecting) => ({ isIntersecting })) as IntersectionObserverEntry[],
               this as unknown as IntersectionObserver,
             ),
           )
-      }
-      observe(el: Element) {
-        observed.push(el)
       }
       disconnect() {
         observed = []
