@@ -440,14 +440,15 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal @settings', ()
   // is written, below any row at its end.
   it('tells a screen reader of lines within the row it asks about (#8272)', async () => {
     const marker = runScopedMarker('spoken')
-    await importMarkdownPage(marker, `- ab\n- ${marker}\n- last\n`)
+    // In capitals, which the marker has none of: it can end in any small letters.
+    await importMarkdownPage(marker, `- AB\n- ${marker}\n- LAST\n`)
     await openPageTitled(marker)
     await blockStaticByMarker(marker).waitForClickable({ timeout: ACTION_TIMEOUT })
     await $('[data-testid="block-static"]').click()
     await $('[data-testid="block-editor"]').waitForDisplayed({ timeout: ACTION_TIMEOUT })
 
     // The row being written ends with its editor's spare line (`spare-text.ts`), an image here.
-    const rows = () => readRows().filter(({ text }) => /(ab|last)\n(\uFFFC\n)?$/.test(text))
+    const rows = () => readRows().filter(({ text }) => /(AB|LAST)\n(\uFFFC\n)?$/.test(text))
     // WebKit draws its accessibility tree up after the first question.
     await browser.waitUntil(() => Promise.resolve(rows().length === 2), {
       timeout: ACTION_TIMEOUT,
