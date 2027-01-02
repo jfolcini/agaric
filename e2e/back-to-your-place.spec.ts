@@ -485,7 +485,12 @@ test.describe('Back from a day to the place in the journal @journal', () => {
     // The seed's own tasks for yesterday and tomorrow stand here too, on a Sunday or a Friday.
     const errands = section(page, saturday).getByTestId('day-task').filter({ hasText: 'errand' })
     await expect(errands).toHaveCount(6)
-    await section(page, saturday).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    // Its heading, which is clicked next: a day that is today holds the seed's notes too, so centring
+    // the day leaves its heading under the week's sticky title, and the click scrolls the view.
+    await section(page, saturday)
+      .getByRole('heading')
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await placeAtRest(page)
     const left = await topOf(page, saturday)
 
