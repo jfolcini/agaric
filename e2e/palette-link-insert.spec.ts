@@ -146,8 +146,6 @@ test.describe('a page link from the quick switcher @search @editor @pages', () =
     await expect(page.getByTestId('block-editor')).toHaveText('')
     await searchLink(page)
     await page.keyboard.press('Escape')
-    // It gives the caret back once more as it has faded out.
-    await expect(page.getByTestId('command-palette-input')).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     await expect(page.getByTestId('sortable-block')).toHaveCount(3)
     await page.keyboard.press('Escape')

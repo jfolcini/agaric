@@ -17,7 +17,7 @@ import { isOverlayOpen } from '@/stores/back-handlers'
 import { useBlockStore } from '@/stores/blocks'
 
 export interface RememberedFocus {
-  /** Puts the focus back where it was. False when that is gone, or nothing had it. */
+  /** Puts the focus back where it was, once. False when that is gone, or nothing had it. */
   giveBack: () => boolean
   /** Keeps what is typed until `giveBack`, when it was an editor that had the focus. */
   keepTyped: () => void
@@ -58,6 +58,8 @@ export function rememberFocus(): RememberedFocus {
   let release: (() => void) | null = null
   let typeAhead: TypeAhead | null = null
   let keeping = false
+  /** Given back already: a later call would open a block again that was left since. */
+  let given = false
   const hold = () => {
     // Open again after StrictMode's unmount, which started keeping what is typed.
     typeAhead?.drop()
@@ -70,6 +72,7 @@ export function rememberFocus(): RememberedFocus {
   }
 
   const keepTyped = () => {
+    if (given) return
     // It has the focus again already, as after the menu's *Cut*, and hears the keys itself.
     if (element?.matches('.ProseMirror') && element === document.activeElement) return
     keeping = true
@@ -116,7 +119,7 @@ export function rememberFocus(): RememberedFocus {
     return opener?.giveBack() ?? false
   }
   const giveBack = () => {
-    const given = refocus()
+    given ||= refocus()
     letGo()
     return given
   }
@@ -160,7 +163,7 @@ export function useGiveBackOnClose(
 
 /**
  * For a modal's content: gives the focus back to what had it as `open` turned true, as soon as the
- * modal closes and again when its exit has ended, unless something else took it. Radix knows only a
+ * modal closes, else once its exit has ended, unless something else took it. Radix knows only a
  * trigger, and most of ours are opened by a key, a command or a menu row that has gone.
  *
  * `own` is the caller's `onCloseAutoFocus`: it decides at the end of the exit, and its

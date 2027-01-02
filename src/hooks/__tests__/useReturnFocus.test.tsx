@@ -222,6 +222,35 @@ describe('useReturnFocus', () => {
       expect(fireEvent.keyDown(editor.view.dom, { key: 'x' })).toBe(true)
     })
 
+    it('gives it back once, a layer opened from another one too, and keeps no keys after', async () => {
+      const editor = focusedEditor()
+      const opener = rememberFocus()
+      const first = render(
+        <div
+          role="menu"
+          ref={(el) => {
+            if (el) noteOpener(el, opener)
+          }}
+        >
+          <button type="button" role="menuitem">
+            Row
+          </button>
+        </div>,
+      )
+      screen.getByRole('menuitem').focus()
+      const nested = rememberFocus()
+      onTestFinished(nested.dropTyped)
+      first.unmount()
+      expect(opener.giveBack()).toBe(true)
+      await anExit()
+      expect(editor.view.dom).toHaveFocus()
+      editor.view.dom.blur()
+
+      expect(nested.giveBack()).toBe(true)
+      expect(editor.view.dom).not.toHaveFocus()
+      expect(fireEvent.keyDown(document.body, { key: 'x' })).toBe(true)
+    })
+
     it('keeps it too for a layer opened from another one', async () => {
       const editor = focusedEditor()
       const first = render(<Layer open />)
