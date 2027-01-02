@@ -4,3 +4,4 @@ Dependabot's #8364 moved radix-ui from 1.9.1 to 1.10.0 and failed one unit test,
 
 - An open tooltip now watches its own trigger with an `IntersectionObserver`. The test replaces that class and kept the callback of whichever instance was made last, so its report went to the tooltip instead of to the title's row. It keeps the callback of the instance that watches the row now.
 - 1.10.1 is too young to take. Its fixes for the parts we use are for faults that 1.9.1 has too, such as an arrow key lost when two are pressed in quick succession, so 1.10.0 loses nothing against what we ship.
+- The `ui-radix` chunk outgrew its size budget: 53,097 bytes gzipped against 50,774. The build holds only the parts we import and no package twice, so the growth is the library's own, and only that chunk's budget moved.
