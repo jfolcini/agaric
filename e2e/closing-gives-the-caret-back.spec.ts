@@ -170,6 +170,40 @@ for (const [name, key] of [
   })
 }
 
+test('a new line left empty as the palette has faded out is not kept @editor @pages @search', async ({
+  page,
+}) => {
+  const { pageId, ids } = await seedPage(page, 'Garden', [[0, 'roses']])
+  await openPageByTitle(page, 'Garden')
+  await focusBlockById(page, ids[0] as string)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses', ''])
+  // The fade lasts until the key that leaves the line ends it.
+  await page.addStyleTag({
+    content: '[role="dialog"][data-state="closed"] { animation-duration: 60s !important }',
+  })
+  await page.keyboard.press('Control+o')
+  await expect(page.getByTestId('command-palette-input')).toBeFocused()
+  await page.keyboard.press('Escape')
+  const fading = page.locator('[role="dialog"][data-state="closed"]')
+  await expect(fading).toHaveCount(1)
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await fading.evaluate((el) =>
+    document.addEventListener(
+      'keydown',
+      () => {
+        for (const animation of el.getAnimations()) animation.finish()
+      },
+      { capture: true, once: true },
+    ),
+  )
+  await page.keyboard.press('Escape')
+  await expect(fading).toHaveCount(0)
+  await expect.poll(() => backendTexts(page, pageId)).toEqual(['roses'])
+  await expect(page.getByTestId('block-editor')).toHaveCount(0)
+})
+
 test('a new line left empty for another page is not kept @editor @pages @search', async ({
   page,
 }) => {
