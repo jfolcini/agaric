@@ -1711,8 +1711,6 @@ function PageModeDocument({
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
           isTouch && phoneLayout && 'rounded-none border-x-0 border-t-0 pt-px',
-          // A journal day's Add block button stands this much nearer its last block.
-          onEditSource === undefined && '-mb-2',
         )}
         data-editing={editing || undefined}
       >

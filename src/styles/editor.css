@@ -229,6 +229,10 @@
   --frame-lift: min(1px, var(--marker-drop));
   margin-left: calc(-1 * var(--block-hang));
 }
+/* A journal day's Add block button stands this much nearer its last block. */
+.journal-day-page .page-mode-frame {
+  margin-bottom: -0.5rem;
+}
 .ProseMirror.page-mode-editor {
   margin-top: calc(-1px - var(--frame-lift));
   padding-top: 0;
