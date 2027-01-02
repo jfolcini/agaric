@@ -23,7 +23,7 @@ Of 1168 lines 63 come out wrong with the fix and 92 without it, and none only wi
 It takes the word up again where the keyboard was started again, as a keyboard does.
 Nearly all of those had a letter deleted or replaced in a word in several formats.
 
-Left: a letter deleted or replaced in a word of several formats, with the caret in its middle, can still double it, as before.
+Left: a letter deleted or replaced in a word of several formats can still double it, as before.
 
 `e2e/external-link-typing.spec.ts` has five new tests: three are red on `main`'s source, one on the fix without the new start of the keyboard, one on the version the review turned down.
 Whether the keyboard takes the word up again only an emulator shows.
