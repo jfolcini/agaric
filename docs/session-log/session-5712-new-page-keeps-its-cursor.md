@@ -4,7 +4,7 @@
 
 Opening a page, the app gives `#main-content` the focus a frame later. An editor that mounts before that frame asks for its own in `focusSoon`, whose frame comes second, and took the focused view for the user having gone elsewhere. A box around the editor is now not elsewhere; a field and an open menu keep their focus as before. `CanvasView` already judges a focus around its viewport the same way.
 
-To force the order in a browser: after typing the title, replace `requestAnimationFrame` with one that only keeps the callbacks, call them in order once `#main-content .ProseMirror` exists, then press Enter. Page mode failed that way without the fix and passed with it.
+To force the order in a browser: after typing the title, replace `requestAnimationFrame` with one that only keeps the callbacks, press Enter, and call them in order once `#main-content .ProseMirror` exists. Page mode failed that way without the fix and passed with it.
 
 ## Tests
 
