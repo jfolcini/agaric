@@ -14,7 +14,14 @@ test.use({ hasTouch, isMobile, userAgent, viewport })
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 
 interface EditorDom extends HTMLElement {
-  editor: { commands: { setTextSelection: (at: number) => boolean }; view: { focus: () => void } }
+  editor: {
+    commands: {
+      selectAll: () => boolean
+      setTextSelection: (at: number) => boolean
+      toggleItalic: () => boolean
+    }
+    view: { focus: () => void }
+  }
 }
 
 /** What the keyboard sends for `text`, the first time in place of the characters `over` covers. */
@@ -60,6 +67,76 @@ test.describe('typing on at the end of a link label on a phone @editor @mobile',
       await editor.blur()
       await expect.poll(saved).toEqual([`See [wordsh](${HREF})${after}`])
     })
+
+  // ProseMirror drew the first half of the word anew, which Chromium then no longer replaced (#8346).
+  for (const { line, longer, drawn } of [
+    { line: `[**wo**rd](${HREF})`, longer: `[**wo**rdsh](${HREF})`, drawn: '[' },
+    { line: `[**wo**rd](${HREF}) more`, longer: `[**wo**rdsh](${HREF}) more`, drawn: '[' },
+    { line: '**a *wo*rd**', longer: '**a *wo*rdsh**', drawn: '**a ' },
+  ])
+    test(`puts the letters once behind a word in two formats: ${line}`, async ({ page }) => {
+      const at = drawn.replace(/[[*]/g, '').length + 'word'.length
+      const { editor, saved } = await edit(page, line, at)
+
+      await compose(page, 'words', [drawn.length, drawn.length + 'word'.length])
+      await expect(editor).toContainText('words')
+      await compose(page, 'wordsh')
+      await expect(editor).toContainText('wordsh')
+      await page.keyboard.insertText('wordsh')
+      await editor.blur()
+      await expect.poll(saved).toEqual([longer])
+    })
+
+  test('Backspace and a letter in a word that is half bold leave the text behind it', async ({
+    page,
+  }) => {
+    const { editor, saved } = await edit(page, 'wo**rd** more', 'word'.length)
+
+    await compose(page, 'wor', [0, 'wo**rd'.length])
+    await expect(editor).not.toContainText('rd')
+    await compose(page, 'work')
+    await expect(editor).toContainText('rk')
+    await page.keyboard.insertText('work')
+    await editor.blur()
+    await expect.poll(saved).toEqual(['wo**rk** more'])
+  })
+
+  // The line is drawn anew then, and Chromium loses the word: the keyboard has to take it up again.
+  test('Backspace in a half-bold word of a link, typed on, restarts the keyboard', async ({
+    page,
+  }) => {
+    const { editor, saved } = await edit(page, `[**wo**rd](${HREF}) more`, 'word'.length)
+
+    await compose(page, 'words', ['['.length, '[word'.length])
+    await expect(editor).toContainText('words')
+    // `restartKeyboard` turns it on or off.
+    const mode = await editor.getAttribute('inputmode')
+    await compose(page, 'word')
+    await expect.poll(() => editor.getAttribute('inputmode')).not.toBe(mode)
+    await compose(page, 'wordy', ['['.length, '[word'.length])
+    await expect(editor).toContainText('wordy')
+    await page.keyboard.insertText('wordy')
+    await editor.blur()
+    await expect.poll(saved).toEqual([`[**wo**rdy](${HREF}) more`])
+  })
+
+  test('formatting a half-bold word once it is typed leaves the keyboard alone', async ({
+    page,
+  }) => {
+    const { editor } = await edit(page, `[**wo**rd](${HREF})`, 'word'.length)
+
+    await compose(page, 'words', ['['.length, '[word'.length])
+    await page.keyboard.insertText('words')
+    await expect(editor).toContainText('words')
+    const mode = await editor.getAttribute('inputmode')
+    await editor.evaluate((dom) => {
+      const { commands } = (dom as EditorDom).editor
+      commands.selectAll()
+      commands.toggleItalic()
+    })
+    await expect(editor.locator('em')).not.toHaveCount(0)
+    expect(await editor.getAttribute('inputmode')).toBe(mode)
+  })
 
   test('Backspace in a word that is half bold keeps the link', async ({ page }) => {
     const { editor, saved } = await edit(page, `[**wo**rd](${HREF}) more`, 'word'.length)

@@ -44,6 +44,41 @@ function takeUpWord(view: EditorView): void {
   input.composing = true
 }
 
+/** Whether a mark's element around `node` holds more than it. */
+function sharesMark(node: Node): boolean {
+  // ProseMirror's own, untyped: an element of a block has a `node`, one of a mark has none.
+  const parent = node.parentNode as (Node & { pmViewDesc?: { node?: unknown } }) | null
+  if (!parent || parent.pmViewDesc?.node) return false
+  return parent.childNodes.length > 1 || sharesMark(parent)
+}
+
+/** The word a letter is composed into, if it is in several texts of one mark's element. */
+function wordInPieces(event: InputEvent): StaticRange | null {
+  if (event.inputType !== 'insertCompositionText') return null
+  const [word] = event.getTargetRanges()
+  if (!word || word.startContainer === word.endContainer) return null
+  // Either end: at the end of a link Chromium can put a letter, and so the word's end, behind it.
+  return sharesMark(word.startContainer) || sharesMark(word.endContainer) ? word : null
+}
+
+/**
+ * ProseMirror keeps the text being composed out of a redraw by taking the texts beside it out of the
+ * mark's element they share, to draw them anew. Of a word in pieces, as a half-bold one in a link is,
+ * Chromium then no longer counts them to the word, and it came twice (#8346). Such a word is left to
+ * the redraw, which changes nothing for a letter added.
+ */
+function keepWordWhole(view: EditorView, isInPieces: () => boolean): void {
+  // ProseMirror's own, untyped: the text it keeps, set before each redraw.
+  const { input } = view as unknown as { input: { compositionNode: Node | null } }
+  let kept = input.compositionNode
+  Object.defineProperty(input, 'compositionNode', {
+    get: () => kept,
+    set: (node: Node | null) => {
+      kept = isInPieces() ? null : node
+    },
+  })
+}
+
 /** Whether the page's caret is in a chip's own text. */
 const isCaretInChip = () =>
   getSelection()?.focusNode?.parentElement?.closest('.ProseMirror [contenteditable="false"]') !=
@@ -53,6 +88,7 @@ export const ComposedWord = Extension.create({
   name: 'composedWord',
   addProseMirrorPlugins() {
     if (!isAndroid()) return []
+    let inPieces: StaticRange | null = null
     /** The text node being composed in, as the keyboard last left it. */
     let composed: { node: Text; text: string } | null = null
     let reading: ReturnType<typeof setTimeout> | undefined
@@ -84,15 +120,24 @@ export const ComposedWord = Extension.create({
     }
     return [
       new Plugin({
-        view: () => ({
-          update(view) {
-            if (!composed || (composed.node.isConnected && composed.node.data === composed.text))
-              return
-            forget()
-            restartKeyboard(view)
-          },
-          destroy: forget,
-        }),
+        view: (editorView) => {
+          keepWordWhole(editorView, () => inPieces !== null)
+          return {
+            update(view) {
+              const isRewritten =
+                composed && !(composed.node.isConnected && composed.node.data === composed.text)
+              // A letter deleted from a word in pieces can have the whole line drawn anew.
+              const isRedrawn =
+                inPieces &&
+                !(inPieces.startContainer.isConnected && inPieces.endContainer.isConnected)
+              if (!isRewritten && !isRedrawn) return
+              inPieces = null
+              forget()
+              restartKeyboard(view)
+            },
+            destroy: forget,
+          }
+        },
         appendTransaction(_trs, old, { selection, tr }) {
           const caret = old.selection.empty ? old.selection.from : -1
           const beside = caret === selection.from || caret === selection.to
@@ -105,11 +150,15 @@ export const ComposedWord = Extension.create({
           handleDOMEvents: {
             compositionstart: compose,
             compositionupdate: compose,
-            compositionend: forget,
+            compositionend() {
+              inPieces = null
+              return forget()
+            },
             keydown: pressed,
             mousedown: pressed,
             beforeinput(view, event) {
               edited = true
+              inPieces = wordInPieces(event)
               if (event.inputType === 'deleteContentBackward' && deleteChip(view)) {
                 event.preventDefault()
                 return true
