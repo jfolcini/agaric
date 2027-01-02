@@ -25,7 +25,7 @@ Nearly all of those had a letter deleted or replaced in a word in several format
 
 Left: a letter deleted or replaced in a word of several formats can still double it, as before.
 
-`e2e/external-link-typing.spec.ts` has five new tests: three are red on `main`'s source, one on the fix without the new start of the keyboard, one on the version the review turned down.
+`e2e/external-link-typing.spec.ts` has six new tests: three are red on `main`'s source, one on the fix without the new start of the keyboard, one on the version the review turned down, and one where a split word was remembered after it was typed: formatting it then started the keyboard again.
 Whether the keyboard takes the word up again only an emulator shows.
 
 On the Android 16 emulator, its own keyboard, real taps: 24 of 24 tries doubled the word before (run 53202093849), 0 of 56 with the fix (53218034304), half of them with a Backspace and 32 typed fast.

@@ -14,7 +14,14 @@ test.use({ hasTouch, isMobile, userAgent, viewport })
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 
 interface EditorDom extends HTMLElement {
-  editor: { commands: { setTextSelection: (at: number) => boolean }; view: { focus: () => void } }
+  editor: {
+    commands: {
+      selectAll: () => boolean
+      setTextSelection: (at: number) => boolean
+      toggleItalic: () => boolean
+    }
+    view: { focus: () => void }
+  }
 }
 
 /** What the keyboard sends for `text`, the first time in place of the characters `over` covers. */
@@ -111,6 +118,24 @@ test.describe('typing on at the end of a link label on a phone @editor @mobile',
     await page.keyboard.insertText('wordy')
     await editor.blur()
     await expect.poll(saved).toEqual([`[**wo**rdy](${HREF}) more`])
+  })
+
+  test('formatting a half-bold word once it is typed leaves the keyboard alone', async ({
+    page,
+  }) => {
+    const { editor } = await edit(page, `[**wo**rd](${HREF})`, 'word'.length)
+
+    await compose(page, 'words', ['['.length, '[word'.length])
+    await page.keyboard.insertText('words')
+    await expect(editor).toContainText('words')
+    const mode = await editor.getAttribute('inputmode')
+    await editor.evaluate((dom) => {
+      const { commands } = (dom as EditorDom).editor
+      commands.selectAll()
+      commands.toggleItalic()
+    })
+    await expect(editor.locator('em')).not.toHaveCount(0)
+    expect(await editor.getAttribute('inputmode')).toBe(mode)
   })
 
   test('Backspace in a word that is half bold keeps the link', async ({ page }) => {

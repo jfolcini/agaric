@@ -150,7 +150,10 @@ export const ComposedWord = Extension.create({
           handleDOMEvents: {
             compositionstart: compose,
             compositionupdate: compose,
-            compositionend: forget,
+            compositionend() {
+              inPieces = null
+              return forget()
+            },
             keydown: pressed,
             mousedown: pressed,
             beforeinput(view, event) {
