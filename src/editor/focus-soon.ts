@@ -12,8 +12,9 @@ import { focusIsFree } from '@/hooks/useFocusOnClose'
 /**
  * What TipTap's `commands.focus(position)` does, but its focus, a frame later, comes not to an
  * editor whose user has gone elsewhere since: a menu that loses the focus closes, and a field its
- * keys. A view that has the focus gets it again: the commit that shows the new block moves the
- * view's DOM into its row, which drops it.
+ * keys. A box around the editor, as the app focuses its view when a page opens, is not elsewhere.
+ * A view that has the focus gets it again: the commit that shows the new block moves the view's DOM
+ * into its row, which drops it.
  */
 export function focusSoon(editor: Editor, position: FocusPosition = null): void {
   const { view } = editor
@@ -28,7 +29,9 @@ export function focusSoon(editor: Editor, position: FocusPosition = null): void 
   if (selection !== null) view.dispatch(state.tr.setSelection(selection))
   requestAnimationFrame(() => {
     if (editor.isDestroyed) return
-    if (!view.hasFocus() && !focusIsFree() && document.activeElement !== asker) return
+    const active = document.activeElement
+    const elsewhere = !focusIsFree() && active !== asker && !active?.contains(view.dom)
+    if (!view.hasFocus() && elsewhere) return
     view.focus()
     if (!hadFocus || position !== null) editor.commands.scrollIntoView()
   })
