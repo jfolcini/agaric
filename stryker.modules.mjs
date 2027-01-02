@@ -109,7 +109,9 @@ export const MODULES = {
       'src/lib/filters/__tests__/model.mutants.test.ts',
     ],
   },
+  // `setup`: test-setup empties localStorage, whose week-start setting these tests change.
   'date-utils': {
+    setup: true,
     src: 'src/lib/date-utils.ts',
     tests: [
       'src/lib/__tests__/date-utils.test.ts',
