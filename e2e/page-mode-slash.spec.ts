@@ -300,6 +300,10 @@ test.describe('page mode’s slash commands write what block mode’s do (#5743)
           ? page.locator(`${PAGE_EDITOR} [data-page-block-id="${seeded.ids[0]}"]`)
           : page.getByTestId('block-editor')
       await expect(line.getByTestId('block-link-chip')).toHaveText(/2026-03-12|March 12/)
+      // The focus is back a frame after the link; a key pressed before that is lost.
+      await expect(
+        mode === 'Page' ? page.locator(PAGE_EDITOR) : line.locator('[contenteditable="true"]'),
+      ).toBeFocused()
 
       await page.keyboard.press('Home')
       for (const _ of 'buy ') await page.keyboard.press('ArrowRight')
