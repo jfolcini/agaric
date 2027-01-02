@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import {
+  dropKeptViewToolbar,
   keepViewToolbar,
   useViewToolbar,
   ViewToolbarSlot,
@@ -121,6 +122,28 @@ describe('ViewToolbarSlot', () => {
       // The switch is over: the bar goes with its surface again.
       rerender(<View edited={null} />)
       expect(bar).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['the switch has no caret to put back', () => dropKeptViewToolbar()],
+      [
+        'the focus goes elsewhere',
+        () => screen.getByRole('textbox', { name: 'Elsewhere' }).focus(),
+      ],
+    ])('drops the bar once %s', (_when, leave) => {
+      const view = (edited: string | null) => (
+        <>
+          <View edited={edited} />
+          <input aria-label="Elsewhere" />
+        </>
+      )
+      const { rerender } = render(view('A'))
+      keepViewToolbar()
+      rerender(view(null))
+      expect(screen.getByRole('toolbar', { hidden: true })).toBeInTheDocument()
+
+      act(leave)
+      expect(screen.queryByRole('toolbar', { hidden: true })).not.toBeInTheDocument()
     })
 
     it('leaves the bar to a surface that stays', () => {

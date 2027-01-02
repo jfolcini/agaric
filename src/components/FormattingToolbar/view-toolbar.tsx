@@ -48,6 +48,22 @@ function subscribe(listener: () => void): () => void {
 function stopKeeping(): void {
   clearTimeout(keeping)
   keeping = undefined
+  document.removeEventListener('focusin', onFocusElsewhere)
+}
+
+/** End `keepViewToolbar`: a bar whose surface is gone goes too. */
+export function dropKeptViewToolbar(): void {
+  if (keeping === undefined) return
+  stopKeeping()
+  if (owner !== null) return
+  current = null
+  emit()
+}
+
+/** The next surface's editor publishes its bar once it has the focus. Anything else, a view opened
+ * in the middle of the switch among them, takes the focus and has no bar. */
+function onFocusElsewhere({ target }: FocusEvent): void {
+  if (!(target as Element).closest('.ProseMirror')) dropKeptViewToolbar()
 }
 
 /**
@@ -57,12 +73,8 @@ function stopKeeping(): void {
 export function keepViewToolbar(): void {
   if (current === null) return
   stopKeeping()
-  keeping = setTimeout(() => {
-    keeping = undefined
-    if (owner !== null) return
-    current = null
-    emit()
-  }, KEEP_MS)
+  keeping = setTimeout(dropKeptViewToolbar, KEEP_MS)
+  document.addEventListener('focusin', onFocusElsewhere)
 }
 
 /**

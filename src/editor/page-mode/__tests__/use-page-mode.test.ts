@@ -12,7 +12,7 @@ vi.mock('@/editor/page-mode/PageModeSlot', () => ({ loadPageMode: vi.fn(async ()
 
 describe('usePageMode, while it waits for the code, a save and a read', () => {
   beforeEach(() => {
-    vi.mocked(loadPageMode).mockClear()
+    vi.mocked(loadPageMode).mockReset()
     useBlockStore.setState({ focusedBlockId: null })
   })
 
@@ -45,8 +45,10 @@ describe('usePageMode, while it waits for the code, a save and a read', () => {
       // Its own page: the mode chosen for one is remembered.
       const { result } = pageMode(`PAGE_${ends}`)
       const code = deferred<void>()
-      vi.mocked(loadPageMode).mockReturnValueOnce(code.promise as never)
+      vi.mocked(loadPageMode).mockReturnValue(code.promise as never)
       useBlockStore.setState({ focusedBlockId: 'B' })
+      await act(async () => result.current.changeMode('page'))
+      // Pressed again, as nothing shows yet: one switch all the same.
       await act(async () => result.current.changeMode('page'))
       expect(result.current.mode).toBe('blocks')
       expect(focused()).toBe('B')

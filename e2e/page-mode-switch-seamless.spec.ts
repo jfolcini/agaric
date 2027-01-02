@@ -284,9 +284,12 @@ async function seedKinds(page: Page): Promise<string[]> {
   })
   await ipc(page, 'add_attachment_with_bytes', {
     blockId: id('a picture'),
-    filename: 'notes.txt',
-    mimeType: 'text/plain',
-    bytes: btoa('hi'),
+    filename: 'picture.png',
+    mimeType: 'image/png',
+    bytes: await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 120, height: 80 })
+      return canvas.toDataURL('image/png').split(',')[1]
+    }),
   })
   return ids
 }
@@ -322,12 +325,15 @@ function firstLetters(page: Page): Promise<Record<string, [x: number, y: number]
         box = [...range.getClientRects()].find((rect) => rect.height > 0)
       }
       if (box) at[id] = [px(box.left), px(box.top)]
+      // Its height alone: page mode draws a chip without a box, so narrower.
       const chip = row.querySelector('.due-date-chip')
       if (chip) at[`${id} date`] = [0, px(chip.getBoundingClientRect().top)]
     }
-    const below = document.querySelector('[data-testid="mode-swap"]')?.nextElementSibling
-    const first = (below?.firstElementChild ?? below) as Element
-    at['below'] = [0, px(first.getBoundingClientRect().top)]
+    let notes = document.querySelector('[data-testid="mode-swap"]')
+    while (notes && !notes.nextElementSibling) notes = notes.parentElement
+    const below = notes?.nextElementSibling as Element
+    at['below'] = [0, px(below.getBoundingClientRect().top)]
+    at['in it'] = [0, px(below.firstElementChild?.getBoundingClientRect().top ?? 0)]
     return at
   })
 }
@@ -362,6 +368,9 @@ for (const [layout, use] of [
         await page.evaluate(() => document.fonts.ready)
         const editor = page.getByTestId('page-mode-editor')
 
+        const picture = page.locator(`li[data-block-id="${ids.at(-2)}"] img`)
+        await expect.poll(() => picture.evaluate((img) => img.clientHeight)).toBeGreaterThan(20)
+
         const atRest = await firstLetters(page)
         const dated = ids.filter((_, i) => KINDS[i]?.[1].includes('dated'))
         expect(Object.keys(atRest)).toEqual(
@@ -388,7 +397,44 @@ for (const [layout, use] of [
   })
 }
 
+test.describe('switching a journal day moves no text @editor @journal', () => {
+  test('every line stands at the same place, and what follows the day', async ({ page }) => {
+    await waitForBoot(page)
+    await page.evaluate(() => document.fonts.ready)
+    const atRest = await firstLetters(page)
+    expect(Object.keys(atRest).length).toBeGreaterThan(3)
+    await toMode(page, 'page')
+    await expect.poll(() => firstLetters(page)).toEqual(atRest)
+    await toMode(page, 'blocks')
+    await expect.poll(() => firstLetters(page)).toEqual(atRest)
+  })
+})
+
 test.describe('the toolbar through a switch of modes @editor @pages', () => {
+  test('goes at once when another view is opened in the middle of it', async ({ page }) => {
+    await waitForBoot(page)
+    const ids = await seedPage(page)
+    await openPage(page)
+    const row = page.locator(`li[data-block-id="${ids[1]}"]`)
+    await row.getByTestId('block-static').click()
+    await expect(row.locator('.ProseMirror')).toBeFocused()
+    // In the page, between one mode's bar and the other's: Playwright's own click comes too late.
+    await page.evaluate(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, bubbles: true }),
+      )
+      while (!document.querySelector('[data-view-toolbar] [inert]')) {
+        await new Promise((resolve) => setTimeout(resolve))
+      }
+      const buttons = [...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] button')]
+      buttons.find((button) => button.textContent?.trim() === 'Settings')?.click()
+    })
+    await expect(page.getByTestId('mode-swap')).toHaveCount(0)
+    await expect(page.locator('[data-view-toolbar] [role="toolbar"]')).toHaveCount(0, {
+      timeout: 1000,
+    })
+  })
+
   test('stays drawn over an edited block both ways, and goes once nothing is edited', async ({
     page,
   }) => {

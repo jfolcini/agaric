@@ -12,9 +12,10 @@
 
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
-import { keepViewToolbar } from '@/components/FormattingToolbar/view-toolbar'
+import { dropKeptViewToolbar, keepViewToolbar } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
 import { blockerIn, blockerMessage, type PageModeBlocker } from '@/editor/page-mode/page-mode-fit'
 import {
@@ -221,11 +222,16 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
           notify.info(blockerMessage(now))
           return
         }
-        const open = (): void => {
-          if (isShown()) keepViewToolbar()
-          takeCursor()
-          choose('page')
-        }
+        if (switching.current) return
+        switching.current = true
+        // Drawn at once, as a press without the wait is: the next press reads the mode this one chose.
+        const open = (): void =>
+          flushSync(() => {
+            switching.current = false
+            if (isShown()) keepViewToolbar()
+            takeCursor()
+            choose('page')
+          })
         // Block mode goes on until the code is here: a render that waited for it would be held back
         // longer than it takes to arrive (`lazyWithPreload`). Without it, that render says so.
         void loadPageMode().then(open, open)
@@ -249,6 +255,7 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             const place = placeToKeep()
             if (place !== null) placeInBlocks.current = { place, read: false }
             if (at !== null && isShown()) keepViewToolbar()
+            else dropKeptViewToolbar()
             choose('blocks')
             if (at === null || !isShown()) return
             placeOnFocus(at)
