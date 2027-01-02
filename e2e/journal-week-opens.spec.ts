@@ -28,7 +28,11 @@ test('Week opens on today, and is where it was left on the way back @journal', a
   await expect(day(page, FRIDAY)).toBeInViewport()
 
   await page.locator('#main-content').hover()
-  await page.mouse.wheel(0, -2000)
+  // A wheel turned while the list still glides to Friday can stop short of the top; the next gets there.
+  await expect(async () => {
+    await page.mouse.wheel(0, -2000)
+    expect(await page.locator('#main-content').evaluate((el) => el.scrollTop)).toBe(0)
+  }).toPass()
   await expect(day(page, MONDAY)).toBeInViewport()
   await expect(day(page, FRIDAY)).not.toBeInViewport()
   await navigateToView(page, 'Pages')
