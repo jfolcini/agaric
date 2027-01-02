@@ -12,7 +12,10 @@
 
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
+import { scheduleIdle } from '@/components/editor/useLazyRovingEditor'
+import { dropKeptViewToolbar, keepViewToolbar } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
 import { blockerIn, blockerMessage, type PageModeBlocker } from '@/editor/page-mode/page-mode-fit'
 import {
@@ -24,8 +27,10 @@ import {
   type ScrollPlace,
 } from '@/editor/page-mode/page-mode-switch'
 import type { PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
+import { loadPageMode } from '@/editor/page-mode/PageModeSlot'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { TOGGLE_PAGE_MODE_EVENT } from '@/lib/overlay-events'
 import { type EditMode, PREFERENCES, usePreference } from '@/lib/preferences'
@@ -196,6 +201,17 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
     [saved, chosen, chosenFor, pageStore],
   )
 
+  // Ahead of the other parts (`loadLazyParts`): the switch is on screen with the page.
+  useEffect(
+    () =>
+      scheduleIdle(() => {
+        loadPageMode().catch((err: unknown) => {
+          logger.warn('usePageMode', 'preload failed', undefined, err)
+        })
+      }),
+    [],
+  )
+
   const changeMode = useCallback(
     (next: EditMode) => {
       if (next === 'page') {
@@ -206,8 +222,19 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
           notify.info(blockerMessage(now))
           return
         }
-        takeCursor()
-        choose('page')
+        if (switching.current) return
+        switching.current = true
+        // Drawn at once, as a press without the wait is: the next press reads the mode this one chose.
+        const open = (): void =>
+          flushSync(() => {
+            switching.current = false
+            if (isShown()) keepViewToolbar()
+            takeCursor()
+            choose('page')
+          })
+        // Block mode goes on until the code is here: a render that waited for it would be held back
+        // longer than it takes to arrive (`lazyWithPreload`). Without it, that render says so.
+        void loadPageMode().then(open, open)
         return
       }
       if (switching.current) return
@@ -227,6 +254,8 @@ export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
             // Read now: the page can be scrolled on during the save.
             const place = placeToKeep()
             if (place !== null) placeInBlocks.current = { place, read: false }
+            if (at !== null && isShown()) keepViewToolbar()
+            else dropKeptViewToolbar()
             choose('blocks')
             if (at === null || !isShown()) return
             placeOnFocus(at)

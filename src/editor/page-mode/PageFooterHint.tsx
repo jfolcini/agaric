@@ -24,27 +24,28 @@ export function PageFooterHint(): React.ReactElement {
     onOpenChange: (next: boolean) => setOpen(next ? sheet : null),
   })
   return (
-    <p>
+    // One line on a phone too, as high as block mode's Add block button beside the same place.
+    <p className="flex min-w-0 items-center">
       <Button
         variant="link"
         size="xs"
-        className="px-0 text-muted-foreground"
+        className="min-w-0 shrink px-0 text-muted-foreground"
         aria-haspopup="dialog"
         onMouseDown={keepFocus}
         onClick={() => setOpen('markdown')}
       >
-        {t('pageMode.footerHint.markdown')}
+        <span className="truncate">{t('pageMode.footerHint.markdown')}</span>
       </Button>
-      {'. '}
+      <span className="whitespace-pre">{'. '}</span>
       <Button
         variant="link"
         size="xs"
-        className="px-0 text-muted-foreground"
+        className="min-w-0 shrink px-0 text-muted-foreground"
         aria-haspopup="dialog"
         onMouseDown={keepFocus}
         onClick={() => setOpen('commands')}
       >
-        {t('pageMode.footerHint.commands')}
+        <span className="truncate">{t('pageMode.footerHint.commands')}</span>
       </Button>
       <MarkdownReferenceSheet {...sheetProps('markdown')} />
       <SlashCommandReferenceSheet {...sheetProps('commands')} />

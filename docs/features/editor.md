@@ -279,6 +279,7 @@ It opens at the block you were at, the one with the caret or else the one at the
 
 Settings › Editor › *Edit pages as* picks how pages open on this device: **Blocks** (the default, one block at a time) or **Page**, the whole page as one document you move through freely.
 The page header's *Blocks | Page* switch, or `Ctrl+E` / `Ctrl+Shift+M`, changes it for the page on screen; on a phone it is *Edit as page* / *Edit as blocks* in the header's *Page actions* menu.
+Switching moves no text: every line stands at the same place in both.
 The journal's Daily view has the same switch; the Weekly and Stream views always show blocks.
 
 While you edit, the footer's *Supports Markdown* and *Type / for commands* each open a reference sheet you can filter, and *Edit as Markdown* opens the [Markdown buffer](#edit-as-markdown) (not on a journal day).
@@ -317,7 +318,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
   Collapsing is shared with block mode.
 - **On touch** the toolbar sits above the keyboard and ends with *Block actions*, the block menu for the cursor's block or selection. *Indent* and *Outdent* stay on it before *Turn into* and the task button, which that menu has too.
   A hold on a link, a chip or an image opens the menu too; one on the text selects a word.
-  A tap under the text puts the cursor at its end.
+  A tap just under the text puts the cursor at its end; further down it starts a new line, as in block mode.
 - **Changes from other devices** arrive block by block while the page is open; text you were typing into a block deleted elsewhere is kept as a new block, with a notice.
 - **Long pages open in blocks**: *Page* is disabled on a page past the limit its tooltip names, and a page that grows past it while open goes back to blocks with a notice.
 

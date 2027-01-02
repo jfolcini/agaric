@@ -114,11 +114,8 @@ test.describe('room above headings @editor @pages', () => {
 
     await openInPageMode(page, TITLE, ROWS.length)
     const editor = page.getByTestId('page-mode-editor')
-    const padding = await editor.evaluate((el) =>
-      Number.parseFloat(getComputedStyle(el).paddingTop),
-    )
-    const heading = await box(editor.locator('h1'))
-    expect(heading.y - (await box(editor)).y).toBeCloseTo(padding, 0)
+    const first = await box(editor.locator('[data-page-block]').first())
+    expect(first.y).toBe((await box(editor)).y)
   })
 
   test("a nested heading's guide runs through the room above it, to its parent's", async ({

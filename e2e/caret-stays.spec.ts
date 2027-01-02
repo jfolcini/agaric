@@ -227,7 +227,7 @@ test.describe('The caret stays where it was put @editor @pages', () => {
     const lines = page.locator(`${PAGE_EDITOR} p`)
     const above = await boxOf(lines.nth(0), 'three')
     const below = await boxOf(lines.nth(1), 'three')
-    expect(below.y - above.y - above.height).toBeGreaterThan(8)
+    expect(below.y - above.y - above.height).toBeGreaterThan(4)
     for (const y of [above.y - 4, above.y + above.height + 2, below.y - 2, below.y + 26]) {
       await page.mouse.click(above.x, y)
       await caretSettled(page)

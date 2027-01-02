@@ -1041,42 +1041,11 @@ describe('the list marker', () => {
     retype('heading', { level: 1 })
     expect(blockEl(container, A)).toBe(block)
     expect(markerIn(container, A)).toBeNull()
-    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
     expect(markerIn(container, B)?.textContent).toBe('•')
 
     retype('paragraph')
     expect(blockEl(container, A)).toBe(block)
     expect(markerIn(container, A)?.textContent).toBe('•')
-    expect(blockEl(container, A)).toHaveAttribute('data-list-item')
-  })
-
-  it('marks a list block, and only one, as a list item, which the CSS sets closer than a paragraph', () => {
-    const { container, lists } = mountList(
-      [
-        [A, 0, 'one'],
-        [B, 0, 'two'],
-      ],
-      { [A]: listStyle('bullet') },
-    )
-    expect(blockEl(container, A)).toHaveAttribute('data-list-item')
-    expect(blockEl(container, B)).not.toHaveAttribute('data-list-item')
-
-    act(() => {
-      lists.want(A, 'none')
-      lists.want(B, 'ordered')
-    })
-    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
-    expect(blockEl(container, B)).toHaveAttribute('data-list-item')
-  })
-
-  it('marks a task as a list item for as long as it is one', () => {
-    const tasks = new FakeTasks()
-    const { container } = mount([[A, 0, 'one']], tasks)
-    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
-    act(() => tasks.setBlock(A, { todo_state: 'TODO' }))
-    expect(blockEl(container, A)).toHaveAttribute('data-list-item')
-    act(() => tasks.setBlock(A, { todo_state: null }))
-    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
   })
 
   it('a block’s view deleted stops listening to its marker', () => {

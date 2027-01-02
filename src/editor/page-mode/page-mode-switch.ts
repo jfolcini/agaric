@@ -4,7 +4,7 @@
  * editor holds one block's content as its document, page mode's `pageBlock`
  * holds the same nodes), and the place the page is scrolled to, as the block
  * at the top of the app's scroller. A block is the place, not the scroll
- * offset: the two modes draw a block at different heights. Back, a closed zoom
+ * offset: a folded callout is higher in page mode. Back, a closed zoom
  * and *Edit as Markdown* come back to a place the same way (`holdScroll`). No
  * TipTap here: `usePageMode` imports it statically.
  */

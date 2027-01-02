@@ -1689,8 +1689,8 @@ function PageModeDocument({
           with a hint and the switch to Edit as Markdown. Drawn while the document is edited
           (`editing` covers the toolbar outside it) or the focus is in the footer; at rest the
           page reads as block mode's does, and the frame keeps its room, so editing moves
-          nothing. It starts what block mode's rows hang left of the column
-          (`page-mode-frame`); a phone's runs to the screen's sides. */}
+          nothing. It starts where block mode's first box does (`page-mode-frame`), and with its
+          footer ends where the Add block button does; a phone's runs to the screen's sides. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a tap under the text writes on at its end, as one further down does (`WriteBelow`); the keyboard has the text itself */}
       <div
         // On the frame, not on the text: an embed's clicks come up beside its element (`ReactRenderer`).
@@ -1710,7 +1710,7 @@ function PageModeDocument({
         }}
         className={cn(
           'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
-          isTouch && phoneLayout && 'rounded-none border-x-0 border-t-0',
+          isTouch && phoneLayout && 'rounded-none border-x-0 border-t-0 pt-px',
         )}
         data-editing={editing || undefined}
       >
@@ -1732,13 +1732,16 @@ function PageModeDocument({
         </BlockResolversProvider>
         <div
           data-slot="under-lines"
-          className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible"
+          className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-1 coarse:py-0.5 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible"
         >
           <PageFooterHint />
           {onEditSource !== undefined && (
-            <Button variant="link" size="xs" className="px-0" onClick={onEditSource}>
+            <Button variant="link" size="xs" className="shrink-0 px-0" onClick={onEditSource}>
               <FileCode aria-hidden="true" />
-              {t('pageSource.edit')}
+              {/* The icon alone on a phone: the hint beside it takes the line. */}
+              <span className={cn(isTouch && phoneLayout && 'sr-only')}>
+                {t('pageSource.edit')}
+              </span>
             </Button>
           )}
         </div>

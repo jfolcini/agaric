@@ -25,10 +25,15 @@ interface ViewBar {
   bar: React.ReactElement
   /** Focus left the bar (or a menu it opened) for `related`. */
   onBlur: (related: Element | null) => void
+  /** Its surface is gone: it shows, and does nothing, until the next one's bar (`keepViewToolbar`). */
+  left?: boolean
 }
 
 let current: ViewBar | null = null
 let owner: object | null = null
+let keeping: ReturnType<typeof setTimeout> | undefined
+/** The longest a bar stays once its surface is gone, if no other takes over. */
+const KEEP_MS = 3000
 const listeners = new Set<() => void>()
 
 function emit(): void {
@@ -38,6 +43,38 @@ function emit(): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+function stopKeeping(): void {
+  clearTimeout(keeping)
+  keeping = undefined
+  document.removeEventListener('focusin', onFocusElsewhere)
+}
+
+/** End `keepViewToolbar`: a bar whose surface is gone goes too. */
+export function dropKeptViewToolbar(): void {
+  if (keeping === undefined) return
+  stopKeeping()
+  if (owner !== null) return
+  current = null
+  emit()
+}
+
+/** The next surface's editor publishes its bar once it has the focus. Anything else, a view opened
+ * in the middle of the switch among them, takes the focus and has no bar. */
+function onFocusElsewhere({ target }: FocusEvent): void {
+  if (!(target as Element).closest('.ProseMirror')) dropKeptViewToolbar()
+}
+
+/**
+ * Keep the bar drawn from one surface to the next: a switch of editing mode takes the focus out of
+ * the one it leaves before the one it opens can have it.
+ */
+export function keepViewToolbar(): void {
+  if (current === null) return
+  stopKeeping()
+  keeping = setTimeout(dropKeptViewToolbar, KEEP_MS)
+  document.addEventListener('focusin', onFocusElsewhere)
 }
 
 /**
@@ -50,6 +87,7 @@ export function useViewToolbar(
 ): void {
   const [token] = useState(() => ({}))
   useLayoutEffect(() => {
+    if (owner !== token) stopKeeping()
     current = { bar, onBlur }
     owner = token
     emit()
@@ -58,7 +96,7 @@ export function useViewToolbar(
     () => () => {
       // A surface that mounted in the meantime owns the bar now.
       if (owner !== token) return
-      current = null
+      current = keeping === undefined ? null : current && { ...current, left: true }
       owner = null
       emit()
     },
@@ -93,7 +131,7 @@ export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement
     return (
       shown && (
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the toolbar's focus and keys bubble here; the bar inside is the role="toolbar"
-        <div data-view-toolbar="" onBlur={onBlur} onKeyDown={onKeyDown}>
+        <div data-view-toolbar="" inert={shown.left} onBlur={onBlur} onKeyDown={onKeyDown}>
           {shown.bar}
         </div>
       )
@@ -111,6 +149,7 @@ export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement
       {shown && (
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the toolbar's focus and keys bubble here; the bar inside is the role="toolbar"
         <div
+          inert={shown.left}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
           className="pointer-events-auto absolute -left-(--pane-gutter) -right-(--pane-end) -top-(--pane-gutter) h-7 border-b border-border/40 bg-background pl-(--pane-gutter) pr-[calc(var(--pane-end)+var(--side-room))]"

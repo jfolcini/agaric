@@ -44,6 +44,7 @@ import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-obser
 // BlockTree consumes the roving editor via the lazy `useLazyRovingEditor`
 // facade; return a stub handle with a null host/surface (no real editor mounts).
 vi.mock('@/components/editor/useLazyRovingEditor', () => ({
+  scheduleIdle: () => () => {},
   useLazyRovingEditor: () => ({
     rovingEditor: {
       editor: null,

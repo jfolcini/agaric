@@ -149,6 +149,7 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => {
 
 // ── Mock page mode's slot: the editor itself is tested on its own ──
 vi.mock('@/editor/page-mode/PageModeSlot', () => ({
+  loadPageMode: async () => {},
   PageModeSlot: ({ pageId }: { pageId: string }) => (
     <div data-testid="page-mode" data-page-id={pageId} />
   ),

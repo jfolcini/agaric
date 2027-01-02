@@ -2,16 +2,21 @@
  * Tests for `view-toolbar` — the view's one formatting toolbar: the
  * edited block's surface hands its bar to the slot, the bar stays one mounted
  * element while the edit moves to another block, and it goes once no block is
- * edited.
+ * edited, or stays through a switch of editing mode (`keepViewToolbar`).
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import type React from 'react'
 import { memo, useEffect } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { useViewToolbar, ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
+import {
+  dropKeptViewToolbar,
+  keepViewToolbar,
+  useViewToolbar,
+  ViewToolbarSlot,
+} from '@/components/FormattingToolbar/view-toolbar'
 
 const mounts = vi.fn()
 const blurs = vi.fn()
@@ -89,6 +94,78 @@ describe('ViewToolbarSlot', () => {
     rerender(<View edited="B" />)
 
     expect(screen.getByRole('toolbar')).toHaveAttribute('data-block-id', 'B')
+  })
+
+  describe('from one editing mode to the other', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('keeps the bar drawn but inert until the next surface has it', () => {
+      const { rerender } = render(<View edited="A" />)
+      const bar = screen.getByRole('toolbar')
+      const inert = (): Element | null => bar.closest('[inert]')
+      keepViewToolbar()
+      expect(inert()).toBeNull()
+
+      rerender(<View edited={null} />)
+      expect(bar).toBeInTheDocument()
+      expect(inert()).not.toBeNull()
+
+      rerender(<View edited="B" />)
+      expect(screen.getByRole('toolbar')).toBe(bar)
+      expect(inert()).toBeNull()
+
+      // The switch is over: the bar goes with its surface again.
+      rerender(<View edited={null} />)
+      expect(bar).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['the switch has no caret to put back', () => dropKeptViewToolbar()],
+      [
+        'the focus goes elsewhere',
+        () => screen.getByRole('textbox', { name: 'Elsewhere' }).focus(),
+      ],
+    ])('drops the bar once %s', (_when, leave) => {
+      const view = (edited: string | null) => (
+        <>
+          <View edited={edited} />
+          <input aria-label="Elsewhere" />
+        </>
+      )
+      const { rerender } = render(view('A'))
+      keepViewToolbar()
+      rerender(view(null))
+      expect(screen.getByRole('toolbar', { hidden: true })).toBeInTheDocument()
+
+      act(leave)
+      expect(screen.queryByRole('toolbar', { hidden: true })).not.toBeInTheDocument()
+    })
+
+    it('leaves the bar to a surface that stays', () => {
+      render(<View edited="A" />)
+      keepViewToolbar()
+      act(() => {
+        vi.runAllTimers()
+      })
+      expect(screen.getByRole('toolbar')).toHaveAttribute('data-block-id', 'A')
+    })
+
+    it('drops the bar when no surface takes it over', () => {
+      const { rerender } = render(<View edited="A" />)
+      keepViewToolbar()
+      rerender(<View edited={null} />)
+      expect(screen.getByRole('toolbar', { hidden: true })).toBeInTheDocument()
+
+      act(() => {
+        vi.runAllTimers()
+      })
+      expect(screen.queryByRole('toolbar', { hidden: true })).not.toBeInTheDocument()
+    })
   })
 
   it('hands focus leaving the bar to the edited block, with where it went', () => {

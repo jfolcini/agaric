@@ -114,13 +114,6 @@ test.describe('page mode document look (#5691) @editor @pages', () => {
       'background-color',
       ink,
     )
-    // Paragraphs spaced as a document's, list items closer.
-    const gap = (id: string | undefined) =>
-      page
-        .locator(`${EDITOR} [data-page-block-id="${id}"]`)
-        .evaluate((el) => getComputedStyle(el).marginTop)
-    expect(await gap(ids[4])).toBe('12px')
-    expect(await gap(ids[7])).toBe('4px')
     expect(await axeViolations(page, '.page-editor')).toEqual([])
   })
 
