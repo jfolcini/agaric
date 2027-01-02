@@ -51,8 +51,8 @@ ignore = [
     { id = "RUSTSEC-2026-0581", reason = "heapless Deque::make_contiguous; Agaric reaches heapless only through postcard, loro-delta and generic-btree, whose non-test code uses heapless::Vec alone, never a Deque" },
     { id = "RUSTSEC-2026-0582", reason = "heapless IndexMap::insert at u16::MAX entries; Agaric reaches heapless only through postcard, loro-delta and generic-btree, whose non-test code uses heapless::Vec alone, never an IndexMap" },
     # chrono: an unmaintained notice, not a vulnerability. Six workspace crates
-    # use it directly, and specta (exact-pinned rc), rmcp and schemars pull it
-    # in too, so moving our own code to jiff would not remove it.
+    # use it directly, and specta, rmcp and schemars pull it in too, so moving
+    # our own code to jiff would not remove it.
     { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (no vulnerability); also required by specta, rmcp and schemars, so dropping it is blocked on them even if Agaric's own code moved to jiff" },
 ]
 

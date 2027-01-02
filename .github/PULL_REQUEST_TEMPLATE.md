@@ -51,7 +51,7 @@ If this PR touches `package.json` or any `Cargo.toml`, confirm the relevant **st
 - [ ] React ecosystem (`react`, `react-dom`, `@types/react*`, `@testing-library/react`, `@tiptap/*`, `radix-ui`, `react-i18next`, `react-day-picker`, …)
 - [ ] TipTap (every `@tiptap/*` package on the same version line)
 - [ ] SQLx + `.sqlx/` cache (`sqlx` crate version + regenerated cache in the same commit)
-- [ ] specta + tauri-specta (both pinned to the exact same `=2.0.0-rc.*`)
+- [ ] specta (`specta`, `specta-typescript` and `tauri-specta`, with the regenerated `src/lib/bindings.ts`)
 
 ## Screenshots / recordings
 

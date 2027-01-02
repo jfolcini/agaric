@@ -384,8 +384,8 @@ updates:
           - 'tauri-plugin-*'
           - 'tauri-utils'
       # specta, tauri-specta and specta-typescript move as one (AGENTS.md
-      # § Coupled Dependency Updates): their rc and 0.0.x lines break
-      # between releases. No `update-types`, so a new rc arrives too. The
+      # § Coupled Dependency Updates): the other two each require one exact
+      # `specta`. No `update-types`, so a major arrives in the group too. The
       # PR fails `ts_bindings_up_to_date` until `just gen-bindings`
       # regenerates `src/lib/bindings.ts` on its branch.
       specta:
