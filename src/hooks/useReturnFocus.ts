@@ -58,7 +58,7 @@ export function rememberFocus(): RememberedFocus {
   let release: (() => void) | null = null
   let typeAhead: TypeAhead | null = null
   let keeping = false
-  /** Left since, a block stays left. */
+  /** Given back already: a later call would open a block again that was left since. */
   let given = false
   const hold = () => {
     // Open again after StrictMode's unmount, which started keeping what is typed.
