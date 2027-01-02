@@ -18,7 +18,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makeBlockRow } from '@/__tests__/fixtures'
@@ -30,7 +30,13 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { SearchPanel } from '@/components/SearchPanel'
+import { TEXT_QUIET_MS } from '@/components/SearchPanel/useSearchResults'
 import { useTrashFilter } from '@/hooks/useTrashFilter'
+import { recordBlockPropertyChange } from '@/lib/block-property-events'
+import {
+  DEBOUNCE_MS as STRUCTURE_DEBOUNCE_MS,
+  recordGraphStructureChange,
+} from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { consumePrefetchedPageSubtree } from '@/lib/prefetch-page-subtree'
@@ -1363,6 +1369,89 @@ describe('SearchPanel', () => {
     })
   })
 
+  it('reads every page again in place once the text has stood still, and never as loading', async () => {
+    const user = userEvent.setup()
+    let edited = ''
+    const asked: (string | null)[] = []
+    stubInvoke({
+      search_blocks: ({ cursor }) => {
+        asked.push(cursor as string | null)
+        return cursor === null
+          ? searchPage([makeSearchResult({ id: 'B1', content: `one${edited}` })], {
+              next_cursor: 'P2',
+              has_more: true,
+            })
+          : searchPage([makeSearchResult({ id: 'B2', content: `two${edited}` })])
+      },
+    })
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'result')
+    await user.click(await screen.findByRole('button', { name: /Load more/i }))
+    expect(await screen.findByText(textContent('two'))).toBeInTheDocument()
+    expect(asked).toEqual([null, 'P2'])
+
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    edited = ' edited'
+    for (let pause = 0; pause < 3; pause++) {
+      recordGraphStructureChange()
+      await act(() => vi.advanceTimersByTimeAsync(TEXT_QUIET_MS - 1))
+      expect(asked).toEqual([null, 'P2'])
+    }
+    await act(() => vi.advanceTimersByTimeAsync(STRUCTURE_DEBOUNCE_MS + 1))
+    expect(asked).toEqual([null, 'P2', null, 'P2'])
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByText(textContent('one edited'))).toBeInTheDocument()
+    expect(screen.getByText(textContent('two edited'))).toBeInTheDocument()
+  })
+
+  it('a failed search read again is searching, not a search without results', async () => {
+    let fail = true
+    let done = () => {}
+    stubInvoke({
+      search_blocks: async () => {
+        if (fail) throw new Error('busy')
+        await new Promise<void>((resolve) => {
+          done = resolve
+        })
+        return searchPage([makeSearchResult({ id: 'B1', content: 'result one' })])
+      },
+    })
+    render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'result')
+    await screen.findByRole('button', { name: /Try again|Retry/i })
+    fail = false
+    act(() => recordBlockPropertyChange())
+    await waitFor(() => expect(screen.queryByText(/Search failed/)).not.toBeInTheDocument())
+    expect(screen.queryByText(/No matches/)).not.toBeInTheDocument()
+    await act(async () => done())
+    expect(await screen.findByText(textContent('result one'))).toBeInTheDocument()
+  })
+
+  it('a re-read under way keeps the rows, shows no skeleton and leaves Load more alone', async () => {
+    let answer: SearchPage | Promise<SearchPage> = searchPage(
+      [makeSearchResult({ id: 'B1', content: 'one' })],
+      { next_cursor: 'P2', has_more: true },
+    )
+    let asked = 0
+    stubInvoke({
+      search_blocks: () => {
+        asked += 1
+        return answer
+      },
+    })
+    const { container } = render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'result')
+    const more = await screen.findByRole('button', { name: /Load more/i })
+    await waitFor(() => expect(more).toBeEnabled())
+    answer = new Promise(() => {})
+    act(() => recordBlockPropertyChange())
+    await waitFor(() => expect(asked).toBe(2))
+    expect(screen.getByRole('button', { name: /Load more/i })).toBeEnabled()
+    expect(screen.getByText(textContent('one'))).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0)
+  })
+
   it('pagination: clicking Load more appends results and hides button when exhausted', async () => {
     const user = userEvent.setup()
 
@@ -1863,6 +1952,10 @@ describe('SearchPanel', () => {
 
     expect(await screen.findByRole('link', { name: 'Cached Breadcrumb' })).toBeInTheDocument()
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'batch_resolve')).toHaveLength(0)
+
+    act(() => useResolveStore.getState().set('PARENT1', 'Renamed', false))
+    expect(await screen.findByText('Renamed')).toBeInTheDocument()
+    expect(screen.queryByText('Cached Breadcrumb')).not.toBeInTheDocument()
   })
 
   // SearchPanel must dedupe parentIds before invoking
@@ -1904,8 +1997,8 @@ describe('SearchPanel', () => {
   // Soft-deleted / missing parents are never cached in
   // `pageTitles`, so before the `attemptedBreadcrumbIdsRef` guard every
   // `loadMore` re-fired `batchResolve` for them. After the fix each
-  // unresolvable id costs exactly one `batchResolve` IPC for the life of
-  // the hook instance, even as more pages accumulate matching results.
+  // unresolvable id costs exactly one `batchResolve` IPC until a title
+  // changes, even as more pages accumulate matching results.
   it('does not re-fire batchResolve for unresolvable parent page_ids across loadMore (#153)', async () => {
     const user = userEvent.setup()
 

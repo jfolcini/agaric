@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 
-import type { HistoryEntry } from '@/lib/bindings'
+import type { HistoryEntry, PageResponse } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
@@ -58,15 +58,46 @@ export function changedBlockId(entry: HistoryEntry): string | null {
   return typeof id === 'string' ? id : null
 }
 
+/** How many pages a history reads down to where its first page ended: a sync can bring thousands. */
+const MAX_READ_DOWN = 10
+
+/**
+ * The first page of a history, whose pages were read before with `before` as the first: read again
+ * down to where that one ended, or what came in since would push as many entries off the last page.
+ */
+export async function readFirstPage(
+  read: (cursor: string | null) => Promise<PageResponse<HistoryEntry>>,
+  before: PageResponse<HistoryEntry> | undefined,
+): Promise<PageResponse<HistoryEntry>> {
+  const last = before?.items.at(-1)
+  let page = await read(null)
+  if (!before || !last) return page
+  const items = [...page.items]
+  const end = () => items.findIndex((e) => e.seq === last.seq && e.device_id === last.device_id)
+  // Newest first, so one older than `last` says that `last` is gone.
+  for (let pages = 1; pages < MAX_READ_DOWN && end() < 0 && page.has_more; pages++) {
+    if ((items.at(-1)?.created_at ?? 0) < last.created_at) break
+    page = await read(page.next_cursor)
+    items.push(...page.items)
+  }
+  // Nothing was left to read below it then, so what is there now came in since.
+  if (end() < 0 || !before.has_more) return { ...page, items }
+  const { next_cursor, has_more } = before
+  return { ...page, items: items.slice(0, end() + 1), next_cursor, has_more }
+}
+
 /** Edits of one block no further than this from the newest of them are one row of the History list. */
 const EDIT_GROUP_MS = 5 * 60_000
 
 /**
  * `entries`, newest first, with the edits that one spell of typing saved put together, and those of
  * one revert, written at once. A row that held a revert and what it reverted, itself a revert or
- * not, would revert to no change.
+ * not, would revert to no change. One that `startsRow` joins none newer than itself.
  */
-export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
+export function groupEdits(
+  entries: readonly HistoryEntry[],
+  startsRow: (entry: HistoryEntry) => boolean = () => false,
+): HistoryEntry[][] {
   const groups: HistoryEntry[][] = []
   for (const entry of entries) {
     const group = groups.at(-1)
@@ -81,7 +112,8 @@ export function groupEdits(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       newest.created_at - entry.created_at <=
         (entry.is_undo ? UNDO_GROUP_WINDOW_MS : EDIT_GROUP_MS) &&
       blockId !== null &&
-      blockId === changedBlockId(newest)
+      blockId === changedBlockId(newest) &&
+      !startsRow(entry)
     ) {
       ;(group as HistoryEntry[]).push(entry)
     } else groups.push([entry])

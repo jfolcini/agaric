@@ -31,7 +31,7 @@ import { vi } from 'vitest'
 
 interface VirtualItem {
   index: number
-  key: number
+  key: number | string | bigint
   start: number
   size: number
   end: number
@@ -40,6 +40,7 @@ interface VirtualItem {
 interface VirtualizerOpts {
   count: number
   estimateSize: (index: number) => number
+  getItemKey?: (index: number) => number | string | bigint
   /** Where the list starts in its scroller; the real rows' offsets count from there. */
   scrollMargin?: number
 }
@@ -108,7 +109,8 @@ export function mockReactVirtual(options: MockReactVirtualOptions = {}) {
       const measurementsCache: VirtualItem[] = Array.from({ length: opts.count }, (_, index) => {
         const size = opts.estimateSize(index)
         const start = rowStart?.(index, packed) ?? packed
-        const item: VirtualItem = { index, key: index, start, size, end: start + size }
+        const key = opts.getItemKey?.(index) ?? index
+        const item: VirtualItem = { index, key, start, size, end: start + size }
         packed += size
         return item
       })

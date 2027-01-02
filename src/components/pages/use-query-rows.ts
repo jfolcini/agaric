@@ -109,6 +109,6 @@ export function useQueryRows(
     () => new Map((pages ?? []).flatMap((p) => Array.from(p.titles))),
     [pages],
   )
-  const loadMore = useLoadMore(query)
+  const loadMore = useLoadMore(query, [queryKey, currentSpaceId])
   return { ...query, rows, properties, pageTitles, total: pages?.[0]?.totalCount ?? null, loadMore }
 }

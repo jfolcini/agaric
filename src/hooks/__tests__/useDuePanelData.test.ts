@@ -74,6 +74,7 @@ import { seedAgendaListBlocks } from '@/__tests__/mocks/agenda-list-blocks'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { clearProjectedCache, useDuePanelData } from '@/hooks/useDuePanelData'
 import type { BlockRow, PageResponse, ResolvedBlock } from '@/lib/bindings'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -580,8 +581,36 @@ describe('useDuePanelData', () => {
     mockedUseBlockPropertyEvents.mockReturnValue({ invalidationKey: 1 })
     rerender()
 
-    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(mockedListBlocks).toHaveBeenCalledTimes(2))
+    expect(result.current.loading).toBe(false)
     expect(result.current.blocks.map((b) => b.id)).toEqual(['B1'])
+  })
+
+  it('a text change reads every page loaded again, and the projected entries, without loading', async () => {
+    let edited = ''
+    mockedListBlocks.mockImplementation(async ({ cursor }: { cursor: string | null }) => ({
+      items: [
+        makeBlock({ id: cursor ? 'B2' : 'B1', content: `${cursor ? 'two' : 'one'}${edited}` }),
+      ],
+      next_cursor: cursor ? null : 'P2',
+      has_more: cursor === null,
+      total_count: null,
+    }))
+    const { result } = renderHook(() => useDuePanelData({ date: '2025-06-15' }))
+    await waitFor(() => expect(result.current.hasMore).toBe(true))
+    act(() => result.current.loadMore())
+    await waitFor(() => expect(result.current.blocks.map((b) => b.content)).toEqual(['one', 'two']))
+    const projections = mockedListProjectedAgenda.mock.calls.length
+
+    edited = ' edited'
+    const loads: boolean[] = []
+    act(() => recordGraphStructureChange())
+    await waitFor(() => {
+      loads.push(result.current.loading || result.current.unread)
+      expect(result.current.blocks.map((b) => b.content)).toEqual(['one edited', 'two edited'])
+    })
+    expect(loads).not.toContain(true)
+    expect(mockedListProjectedAgenda.mock.calls.length).toBe(projections + 1)
   })
 
   it('sets loading=true synchronously when the date changes', async () => {
@@ -811,7 +840,7 @@ describe('useDuePanelData', () => {
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
 
     // Outer listProjectedAgenda resolves so we enter the .then branch and
-    // reach the nested resolveAndMergeTitles().catch(...) site.
+    // reach the read of their titles.
     mockedListProjectedAgenda.mockResolvedValue({
       items: [
         {
@@ -831,7 +860,7 @@ describe('useDuePanelData', () => {
     })
 
     // Hold batchResolve pending so we can unmount before the inner
-    // resolveAndMergeTitles promise rejects.
+    // promise of the titles rejects.
     let rejectBatch!: (e: unknown) => void
     mockedBatchResolve.mockReturnValue(
       new Promise((_, rej) => {

@@ -58,6 +58,9 @@ function place(key, { left, top, bottom, x }) {
   }
 }
 
+/** Finds `text`, typed in small letters: the keyboard can start a line or a word with a capital. */
+const typed = (text) => (nodes) => nodes.find((n) => n.label.toLowerCase() === text)
+
 /** Read once: a later dump can leave the letters out. */
 let keyboard
 /** Presses the keyboard's own keys. */
@@ -111,23 +114,23 @@ async function main() {
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
 
   await write('go :', 'smi', (n) => n.label.includes(':smiling_face_with_3_hearts'), 'ok')
-  await waitFor("an emoji picked for ':smi' did not read 'go 🥰ok'", labelled('go 🥰ok'))
+  await waitFor("an emoji picked for ':smi' did not read 'go 🥰ok'", typed('go 🥰ok'))
   console.log('OK: a picked emoji takes the word being composed, and typing goes on behind it')
 
   const page = (word) => (n) => n.label.includes(word) && !n.label.includes('[[')
   await write('go [[', 'pict', page('pict'), 'ok')
-  await waitFor("'ok' typed behind a picked link did not read 'ok'", labelled('ok'))
+  await waitFor("'ok' typed behind a picked link did not read 'ok'", typed('ok'))
   console.log('OK: a picked link takes the word being composed, and typing goes on behind it')
 
   // A word of its own: the line above shows the first link.
   await write('up [[', 'rose', page('rose'), `${DELETE}ok`)
-  await waitFor('Backspace behind a link did not delete the link', labelled('up ok'))
+  await waitFor('Backspace behind a link did not delete the link', typed('up ok'))
   console.log("OK: the keyboard's Backspace behind a link deletes the link")
 
   await write('at [[', 'moss', page('moss'), ` ${DELETE}by`)
   await waitFor(
     "'by' typed after Backspace on a space behind a link did not read 'by'",
-    labelled('by'),
+    typed('by'),
   )
   console.log('OK: Backspace on a space behind a link keeps the keyboard open')
 
@@ -136,9 +139,7 @@ async function main() {
     { word: 'reed', line: '**reed**' },
   ]) {
     await writeInFront(line, word, 'by')
-    // The keyboard starts a line with a capital.
-    const written = (n) => n.label.toLowerCase() === `by${word}`
-    await waitFor(`'by' did not go in front of '${line}'`, (nodes) => nodes.find(written))
+    await waitFor(`'by' did not go in front of '${line}'`, typed(`by${word}`))
     console.log(`OK: a letter goes in front of '${line}'`)
   }
 
@@ -150,9 +151,7 @@ async function main() {
   await press(ENTER)
   await press('so')
   adb(['shell', 'input', 'keyevent', KEYCODE_ESCAPE])
-  await waitFor("'so' typed after Enter left a list did not read 'so'", (nodes) =>
-    nodes.find((n) => n.label.toLowerCase() === 'so'),
-  )
+  await waitFor("'so' typed after Enter left a list did not read 'so'", typed('so'))
   console.log('OK: the keyboard stays open as Enter leaves a list')
 }
 

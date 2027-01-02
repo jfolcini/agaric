@@ -96,9 +96,7 @@ describe('processFilterResult', () => {
   })
 
   // Page IDs must be derived from ALL blocks, not a capped 200-row
-  // window. `processFilterResult` no longer derives them (AgendaView collects
-  // them from the accumulated `filteredBlocks` instead), so the
-  // no-capped-window property is asserted on the live function.
+  // window.
   it('#721: collectUniquePageIds sees pages beyond the first 200 blocks', () => {
     const blocks = Array.from({ length: 250 }, (_, i) => {
       const pageIndex = i < 200 ? i % 5 : 5 + (i % 5)

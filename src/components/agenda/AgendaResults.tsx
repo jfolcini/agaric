@@ -34,6 +34,7 @@ import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { NO_DATE } from '@/hooks/useDropDay'
+import { useGraphStructureEvents } from '@/hooks/useGraphStructureEvents'
 import {
   pressesFocusedControl,
   useKeepListFocus,
@@ -161,7 +162,9 @@ export function AgendaResults({
   // rather than driving a separate cache-clear effect.
   const { invalidationKey: propertyInvalidationKey } = useBlockPropertyEvents()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const batchInvalidationKey = `${propertyInvalidationKey}|${currentSpaceId ?? ''}`
+  // A *Blocked by* names its task by the text, which a structure change covers.
+  const { structureKey } = useGraphStructureEvents()
+  const batchInvalidationKey = `${propertyInvalidationKey}|${structureKey}|${currentSpaceId ?? ''}`
 
   // ── Keyboard navigation ────────────────────────────────────
   const listRef = useRef<HTMLDivElement>(null)

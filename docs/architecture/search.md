@@ -253,7 +253,7 @@ Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` wit
 ## Related files
 
 - `src/components/SearchPanel.tsx` — orchestrator: input, debounce, IPC call, group + render.
-- `src/components/SearchPanel/useSearchResults.ts` — extracted results pipeline: AST→IPC projection, TanStack `useInfiniteQuery` (with event-driven live-refresh via `useBlockPropertyEvents`), breadcrumbs, grouping, roving nav, navigation.
+- `src/components/SearchPanel/useSearchResults.ts` — extracted results pipeline: AST→IPC projection, TanStack `useInfiniteQuery` (every loaded page is read again in place on a change, a text edit once the text stands still), breadcrumbs, grouping, roving nav, navigation.
 - `src/components/SearchPanel/useSearchHistoryControls.ts` — extracted per-space history surface: store wiring, recall cycling, handlers.
 - `src/components/SearchPanel/searchFilterParams.ts` — pure AST→`searchBlocks` filter-param projection.
 - `src/components/search/filter-forms/` — the forms of *Add filter* only Search has (state / priority / dates / prop + include-exclude); the rest are in `src/components/filters/forms/`.

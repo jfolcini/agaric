@@ -32,6 +32,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 
+import { isListCursorShown } from '@/hooks/useListKeyboardNavigation'
 import type { SearchBlockRow } from '@/lib/bindings'
 
 export interface VirtualizedResultListboxProps {
@@ -107,8 +108,13 @@ export function VirtualizedResultListbox({
   // always the listbox that points at the active option. We focus AFTER
   // `scrollToIndex` has mounted the active row, so the freshly-focused
   // listbox's `aria-activedescendant` already resolves to a real descendant.
+  const seenRowId = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (activeRowIndex < 0) return
+    // Only the keyboard scrolls: rows read again can put the cursor's row
+    // elsewhere, or another under a cursor nobody has moved.
+    const moved = seenRowId.current !== activeRowId
+    seenRowId.current = activeRowId
+    if (activeRowIndex < 0 || !moved || !isListCursorShown()) return
     virtualizer.scrollToIndex(activeRowIndex, { align: 'auto' })
     if (!activeRowId) return
     // The row may have only just been mounted by `scrollToIndex`; resolve it

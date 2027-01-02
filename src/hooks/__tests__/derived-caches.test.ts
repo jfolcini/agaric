@@ -8,8 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  BLOCK_HISTORY_QUERY_ROOT,
   invalidateDerivedCaches,
   invalidateDomains,
+  PAGE_HISTORY_QUERY_ROOT,
   SUGGESTED_PROPERTIES_QUERY_ROOT,
 } from '@/hooks/derived-caches'
 import { getAttachmentInvalidationKey } from '@/lib/attachment-invalidation'
@@ -105,6 +107,26 @@ const DOMAINS: Array<[ChangeDomain, readonly string[]]> = [
   ['names', ['the page and tag name caches', 'the Pages list', "the journal's day-to-page map"]],
   ['attachments', ['the attachment lists', 'the Pages list']],
 ]
+
+/** Not among the probes above: it waits for a Load more in flight, so it goes stale a tick later. */
+describe('the History lists', () => {
+  it.each<[ChangeDomain, boolean]>([
+    ['structure', true],
+    ['properties', true],
+    ['names', true],
+    ['attachments', true],
+    ['property_defs', false],
+  ])('%s: read again is %s', async (domain, again) => {
+    const keys = [
+      [PAGE_HISTORY_QUERY_ROOT, 'PAGE'],
+      [BLOCK_HISTORY_QUERY_ROOT, 'BLOCK'],
+    ]
+    for (const key of keys) queryClient.setQueryData(key, ['cached'])
+    invalidateDomains([domain])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual([again, again])
+  })
+})
 
 describe('invalidateDomains', () => {
   it.each(DOMAINS)('%s drops exactly its caches', (domain, expected) => {

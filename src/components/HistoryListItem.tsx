@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { entryKey } from '@/hooks/useHistorySelection'
 import { stopRowKeys } from '@/hooks/useListKeyboardNavigation'
 import type { DiffSpan, HistoryEntry } from '@/lib/bindings'
 import { formatTimestamp } from '@/lib/format'
@@ -131,6 +132,7 @@ function HistoryListItemInner({
       style={style}
       data-index={dataIndex}
       data-history-item
+      data-entry-key={entryKey(entry)}
       data-testid={`history-item-${index}`}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- row in an aria grid (virtualized flex list); a <tr> requires table ancestry and would break the flex layout
       role="row"

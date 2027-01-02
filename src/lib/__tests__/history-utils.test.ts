@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { makeHistoryEntry } from '@/__tests__/fixtures'
 import type { HistoryEntry } from '@/lib/bindings'
 import {
   ALL_PAGES_HISTORY_ID,
@@ -15,6 +16,7 @@ import {
   OP_TYPE_LABEL_KEYS,
   opTypeLabel,
   parsePayloadObject,
+  readFirstPage,
 } from '@/lib/history-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -79,6 +81,11 @@ describe('groupEdits', () => {
   it('keeps edits apart whose payload does not say which block they changed', () => {
     const payload = 'not json'
     expect(seqs([op(1, { payload }), op(0, { payload })])).toEqual([[1], [0]])
+  })
+
+  it('starts a row at an edit that is told to, and counts its five minutes from there', () => {
+    const rows = groupEdits([op(9), op(8), op(6), op(3)], (entry) => entry.seq === 8)
+    expect(rows.map((group) => group.map((entry) => entry.seq))).toEqual([[9], [8, 6, 3]])
   })
 
   it('puts the edits of one revert together, and keeps the revert of it apart', () => {
@@ -655,5 +662,75 @@ describe('getPayloadDisplayContent (#6544)', () => {
 
   it('returns null for a payload that is not JSON', () => {
     expect(getPayloadDisplayContent(makeEntry('{not json', 'create_block'))).toBeNull()
+  })
+})
+
+describe('readFirstPage', () => {
+  const entry = (seq: number): HistoryEntry =>
+    makeHistoryEntry(seq, 'edit_block', { block_id: 'B' }, seq)
+  /** Two entries a page of the log `9 … 1` without `gone`, and the cursors asked for. */
+  const log = (gone?: number) => {
+    const entries = [9, 8, 7, 6, 5, 4, 3, 2, 1].filter((seq) => seq !== gone).map(entry)
+    const asked: (string | null)[] = []
+    const read = async (cursor: string | null) => {
+      asked.push(cursor)
+      const from = entries.findIndex((e) => `C${e.seq}` === cursor) + 1
+      const items = entries.slice(from, from + 2)
+      const has_more = from + 2 < entries.length
+      return { items, next_cursor: `C${items.at(-1)?.seq}`, has_more, total_count: null }
+    }
+    return { asked, read }
+  }
+  const before = {
+    items: [entry(6), entry(5)],
+    next_cursor: 'C5',
+    has_more: true,
+    total_count: null,
+  }
+  const seqs = (page: { items: HistoryEntry[] }) => page.items.map((e) => e.seq)
+
+  it('reads on down to where the page before ended, and goes on from there', async () => {
+    const { asked, read } = log()
+    const page = await readFirstPage(read, before)
+    expect(seqs(page)).toEqual([9, 8, 7, 6, 5])
+    expect(page).toMatchObject({ next_cursor: 'C5', has_more: true })
+    expect(asked).toEqual([null, 'C8', 'C6'])
+  })
+
+  it('shows what came in below the end of a history read whole', async () => {
+    const { read } = log()
+    const page = await readFirstPage(read, { ...before, next_cursor: null, has_more: false })
+    expect(seqs(page)).toEqual([9, 8, 7, 6, 5, 4])
+    expect(page).toMatchObject({ next_cursor: 'C4', has_more: true })
+  })
+
+  it('reads no more than ten pages down', async () => {
+    const read = vi.fn(async (cursor: string | null) => {
+      const seq = Number(cursor ?? 100)
+      return {
+        items: [entry(seq)],
+        next_cursor: String(seq - 1),
+        has_more: true,
+        total_count: null,
+      }
+    })
+    const page = await readFirstPage(read, before)
+    expect(page).toMatchObject({ next_cursor: '90', has_more: true })
+    expect(page.items).toHaveLength(10)
+    expect(read).toHaveBeenCalledTimes(10)
+  })
+
+  it('reads one page when none was read before', async () => {
+    const { asked, read } = log()
+    expect(seqs(await readFirstPage(read, undefined))).toEqual([9, 8])
+    expect(asked).toEqual([null])
+  })
+
+  it('stops past the entry it ended with once that is gone', async () => {
+    const { asked, read } = log(5)
+    const page = await readFirstPage(read, before)
+    expect(seqs(page)).toEqual([9, 8, 7, 6, 4, 3])
+    expect(page).toMatchObject({ next_cursor: 'C3', has_more: true })
+    expect(asked).toEqual([null, 'C8', 'C6'])
   })
 })

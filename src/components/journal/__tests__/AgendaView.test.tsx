@@ -171,6 +171,7 @@ import {
 } from '@/lib/agenda-filters'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { getTodayString } from '@/lib/date-utils'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
 
@@ -422,7 +423,7 @@ describe('AgendaView', () => {
       titles.resolve([{ id: 'DAY', title: '2026-11-27', block_type: 'page', deleted: false }]),
     )
     const results = screen.getByTestId('agenda-results')
-    expect(results).toHaveAttribute('data-block-count', '1')
+    await waitFor(() => expect(results).toHaveAttribute('data-block-count', '1'))
     expect(JSON.parse(results.dataset['pageTitles'] ?? '[]')).toEqual([['DAY', '2026-11-27']])
   })
 
@@ -848,7 +849,6 @@ describe('AgendaView', () => {
     it.each<[string, () => void]>([
       ['the filter', () => filterChangeRef.current?.(other)],
       ['the space', () => useSpaceStore.setState({ currentSpaceId: 'SPACE_2' })],
-      ['a task', () => recordBlockPropertyChange()],
     ])('%s changed: adds no row and keeps the new cursor', async (_what, change) => {
       const page2 = await renderWithPage2OnItsWay()
       mockedExecuteAgendaFilters.mockResolvedValue({
@@ -867,6 +867,21 @@ describe('AgendaView', () => {
         'old-page2',
         'new-page2',
       ])
+    })
+
+    it.each<[string, () => void]>([
+      ['task', () => recordBlockPropertyChange()],
+      ['text', () => recordGraphStructureChange()],
+    ])('a %s changed: page 2 comes in, and both are read again in place', async (_what, change) => {
+      const page2 = await renderWithPage2OnItsWay()
+      act(change)
+      await act(async () => page2.resolve(OLD_PAGE_2))
+      await waitFor(() => expect(results()).toHaveAttribute('data-block-count', '3'))
+
+      await waitFor(() => expect(mockedLoadMoreAgendaFilters).toHaveBeenCalledTimes(2))
+      expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(2)
+      expect(results()).toHaveAttribute('data-block-count', '3')
+      expect(results()).toHaveAttribute('data-loading', 'false')
     })
 
     it('stays loading while the new list is on its way', async () => {
@@ -944,7 +959,7 @@ describe('AgendaView', () => {
         { id: 'DAY_OF_MORE', title: '2026-11-27', block_type: 'page', deleted: false },
       ]),
     )
-    expect(results()).toHaveAttribute('data-block-count', '1')
+    await waitFor(() => expect(results()).toHaveAttribute('data-block-count', '1'))
   })
 
   // 10b. Load more — no filters routes through loadMoreUnfilteredAgenda,
