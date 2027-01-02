@@ -115,6 +115,8 @@ test('a button scrolled out of the Trash leaves the list where the wheel took it
   await expect(activeAlertDialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(rows.nth(1).getByTestId('trash-purge-btn')).toBeFocused()
+  // The wheel turns nothing until the dialog has faded out.
+  await expect(activeAlertDialog(page)).toHaveCount(0)
   await list.hover()
   for (let at = 300; at <= 1500; at += 300) {
     await page.mouse.wheel(0, 300)
